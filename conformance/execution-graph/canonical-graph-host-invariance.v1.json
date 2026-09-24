@@ -1,0 +1,179 @@
+{
+  "conformanceType": "canonical-graph-host-invariance.v1",
+  "conformanceId": "conformance/execution-graph/canonical-graph-host-invariance.v1.json",
+  "meaning": "One declaration compiles to one canonicalGraphDigest on every host and in every language. The canonical graph carries declared configuration exactly as declared. Host facts (profile and data roots, environment variables, boot locator bindings, OS locale) are realization inputs: they may change which physical vault file or key record a provider opens, never the canonical graph bytes.",
+  "authority": [
+    "sfx-embody/docs/transistor-model.md §1 table row 1: declared authority has one canonical semantic authority identity; §5 digest parity (shared canonical digest, per-target realization)",
+    "docs/dynamic-execution-graph-trace-plan-review-2026-09-23.md §13 G2",
+    "docs/sidefx-protocol-layer-implementation-plan-2026-09-24.md Phase 3 entry gate and D7",
+    "docs/sidefx-protocol-layer-execution-strategy-2026-09-24.md §1 R7, unit U3"
+  ],
+  "fixtureRefs": {
+    "hostLocator": "conformance/execution-graph/fixtures/graph-compilation-host-locator.sources.json",
+    "stringOrder": "conformance/execution-graph/fixtures/graph-compilation-string-order.sources.json"
+  },
+  "sourcesShape": "Each fixture's `sources` is in the estate graph-source shape (top-level capabilityId/rootScenarioId, as the capability-authority read returns graph_source; sfx-embody/sql/migrations/assemble-capability-graph-source.sql:70-89). It compiles through the language's compilation-provider boundary (compilationSources), the same boundary run-declared-graph uses.",
+  "seam": {
+    "rule": "Drive the language boot, not only the compiler. The capability-authority read returns fixture.sources as graph_source, the command operation row declares stopWhen.stateMember = canonicalGraph, and the compile port runs the language's real compilation provider. A compiler-only test cannot fail today (the host expansion happens in the boot, before compile) and does not satisfy the hostLocator vectors.",
+    "node": {
+      "harness": "executeDatabaseCommand (languages/typescript/src/kernel/bootstrap/command-carrier.mjs) with injected readAuthority, readQuery and resolveMechanic; the compile port delegates to compileSemanticExecutionGraph (languages/typescript/runtimes/node/semantic-execution-graph-compilation-provider.mjs). Also cover invokeDeclaredCapabilityInSession (invocation-boot.mjs), the second expansion site.",
+      "precedent": "languages/typescript/test/conformance/command-surface.test.mjs (declared compile-only stop tests)",
+      "hostSwitch": "Set process.env from the host's environment before each run and restore it after. Node resolves %LOCALAPPDATA%, %APPDATA% and %USERPROFILE% through os.homedir() (USERPROFILE on Windows, HOME elsewhere), not through the LOCALAPPDATA variable, so USERPROFILE and HOME must be set. Pass bootConfiguration.credentialVaultLocatorBindings as credentialVault.locatorBindings."
+    },
+    "python": {
+      "harness": "execute_database_command (scenario_kernel.kernel.bootstrap.command_carrier) with a stub DataAccess whose capability-authority read returns graph_source = json.dumps(fixture.sources), and a monkeypatched declared_operation_carrier.resolve_platform_mechanic whose compile mechanic calls compile_semantic_execution_graph.",
+      "precedent": "languages/python/tests/conformance/test_command_carrier_surface.py::_run_declared_compile",
+      "hostSwitch": "monkeypatch.setenv for each environment member"
+    },
+    "csharp": {
+      "harness": "InvocationBoot.InvokeDeclaredCapabilityInSessionAsync with a DataAccess loaded from a stub DataAccessQuery, onPlan capturing the canonical graph, stopWhenStateMember = \"canonicalGraph\"; the compile port runs SemanticExecutionGraphCompilationProvider.CompileSemanticExecutionGraph.",
+      "precedent": "languages/csharp/tests/ScenarioKernel.ConformanceTests/CompileOnlyPlanTests.cs (vocabulary) and ExecutionGraphCapturedProjectionTests.cs (fixture loading)",
+      "hostSwitch": "Environment.SetEnvironmentVariable for each environment member (the C# expansion reads LOCALAPPDATA and the UserProfile special folder); restore after the run. Tests that mutate process environment must not run in parallel with other boot tests."
+    }
+  },
+  "hostEnvironments": [
+    {
+      "hostId": "alpha",
+      "environment": {
+        "USERPROFILE": "C:\\Users\\vector-alpha",
+        "HOME": "C:\\Users\\vector-alpha",
+        "LOCALAPPDATA": "C:\\Users\\vector-alpha\\AppData\\Local",
+        "APPDATA": "C:\\Users\\vector-alpha\\AppData\\Roaming",
+        "XDG_DATA_HOME": "/home/vector-alpha/.local/share"
+      },
+      "bootConfiguration": { "credentialVaultLocatorBindings": {} }
+    },
+    {
+      "hostId": "beta",
+      "environment": {
+        "USERPROFILE": "D:\\Profiles\\vector-beta",
+        "HOME": "D:\\Profiles\\vector-beta",
+        "LOCALAPPDATA": "D:\\Profiles\\vector-beta\\AppData\\Local",
+        "APPDATA": "D:\\Profiles\\vector-beta\\AppData\\Roaming",
+        "XDG_DATA_HOME": "/home/vector-beta/.local/share",
+        "LANG": "cs_CZ.UTF-8",
+        "LC_ALL": "cs_CZ.UTF-8"
+      },
+      "bootConfiguration": { "credentialVaultLocatorBindings": { "%LOCALAPPDATA%\\sfx\\vault": "F:\\vaults\\vector-beta" } },
+      "note": "LANG/LC_ALL change Node's default ICU locale on POSIX runners only; on Windows the OS user locale governs and cannot be switched per process. The entity-order vector therefore also states the expected order directly."
+    },
+    {
+      "hostId": "redirected",
+      "environment": {
+        "USERPROFILE": "C:\\Users\\vector-alpha",
+        "HOME": "C:\\Users\\vector-alpha",
+        "LOCALAPPDATA": "E:\\Redirected\\vector-alpha\\Local",
+        "APPDATA": "E:\\Redirected\\vector-alpha\\Roaming",
+        "XDG_DATA_HOME": "/home/vector-alpha/.local/share"
+      },
+      "bootConfiguration": { "credentialVaultLocatorBindings": {} },
+      "note": "A redirected LOCALAPPDATA (folder redirection, or the C# AppContainer child, ProcessIsolation.cs:445-447, 631-633). Before the fix C# and Node disagree here on the same host."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "declared-locator-one-digest",
+      "fixture": "hostLocator",
+      "hosts": ["alpha", "beta", "redirected"],
+      "targets": ["node", "python", "csharp"],
+      "outcome": {
+        "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+        "authorityDigest": "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0",
+        "cellCount": 7,
+        "edgeCount": 6,
+        "declaredLocatorsPreserved": {
+          "cellIds": ["cell:mechanic:root.hold-credential", "cell:provider:hold-credential", "cell:physical:hold-credential"],
+          "path": "execution.configuration.binding.configuration",
+          "storeLocator": "%LOCALAPPDATA%\\sfx\\vault",
+          "credentialAuthorities[].storeLocator": [
+            "%LOCALAPPDATA%\\sfx\\vault",
+            "~/Library/Application Support/sfx/vault",
+            "${XDG_DATA_HOME:-~/.local/share}/sfx/vault"
+          ]
+        },
+        "canonicalBytesExclude": "No value from the host's environment or bootConfiguration.credentialVaultLocatorBindings (and no expansion of one) appears in the canonical JSON of the compiled graph."
+      }
+    },
+    {
+      "vectorId": "entity-order-is-host-independent",
+      "fixture": "hostLocator",
+      "hosts": ["alpha", "beta", "redirected"],
+      "targets": ["node", "python", "csharp"],
+      "outcome": {
+        "cellOrder": [
+          "cell:mechanic:root.cheque-exchange",
+          "cell:mechanic:root.hold-credential",
+          "cell:physical:cheque-exchange",
+          "cell:physical:hold-credential",
+          "cell:provider:cheque-exchange",
+          "cell:provider:hold-credential",
+          "cell:scenario:root"
+        ],
+        "edgeOrder": [
+          "edge:descent-return:cheque-exchange",
+          "edge:descent-return:hold-credential",
+          "edge:descent:cheque-exchange",
+          "edge:descent:hold-credential",
+          "edge:return:root",
+          "edge:sequence:root:1"
+        ]
+      },
+      "note": "Operation ids contain `ch`. Under a Czech or Slovak ICU default, Node's unpinned normalizer (normalizer.js:2-4, localeCompare with no locale) orders cheque after hold and yields sha256:69b8071d4687ec31935849f2e4de38ca18b16e223309de7b44a94e2e4c39707c (measured by binding the locale explicitly; scratch node-locale-sim.mjs)."
+    },
+    {
+      "vectorId": "string-arrays-are-ordinal",
+      "fixture": "stringOrder",
+      "hosts": ["alpha"],
+      "targets": ["node", "python", "csharp"],
+      "scope": "Unit U3 (strategy §1 R7): cross-language, single host. Included in U3; the same fix makes every target's string-array sort ordinal, so this is part of the same digest closure.",
+      "outcome": {
+        "canonicalGraphDigest": "sha256:85d65af733c0dd2436559c74b92942becf660046c5d4c222477d6eed9fe74f1b",
+        "cellCount": 4,
+        "edgeCount": 3,
+        "variantOrder": ["CANCELLED", "FAILURE", "SUCCESS", "completed", "rejected-endpoint", "retry-now", "retry.later", "retry:queued"]
+      },
+      "note": "Node (Array.prototype.sort) and C# (StringComparer.Ordinal) sort string arrays in UTF-16 code-unit order; Python's _sorted_strings uses the ICU-emulating collation key and yields sha256:01cba4389ff58a3fc357e91449186f4a81e13c1e0bc09d590a77bee732d3c29e."
+    },
+    {
+      "vectorId": "realization-may-vary",
+      "fixture": "hostLocator",
+      "outcome": {
+        "realizedGraphDigest": "NOT_ASSERTED_EQUAL",
+        "rule": "realizedGraphDigest = sha256({canonicalGraphDigest, normalized overlay}); the overlay carries targetId and the declared overlay bindings, so it differs per target by design. This vector asserts nothing about it beyond: it is computed from the canonical digest asserted above."
+      }
+    }
+  ],
+  "decisions": [
+    {
+      "question": "Where does a declared host-rooted locator (storeLocator) become a physical path?",
+      "ruling": "At realization only: the vault/credential-store provider expands it when it opens the vault file or derives the key record id. The boot never rewrites the graph source before compile.",
+      "rationale": "Which configuration is declared (1) and stays canonical; its physical realization is resolver (0) and may vary by host (transistor §1, §3.1 platform effect ports). Every language already expands at use (C# CredentialStore.VaultFilePath and CredentialRealization.KeyRecordId; Node secret-vault-provider vaultFilePath and windows-credential-store-provider keyRecordPath; Python credential_store.vault_file_path and credential_realization._key_reference), and Python's boot already leaves the graph source untouched (invocation_boot.py:246).",
+      "evidence": "Captured equity declaration (sfx-embody evidence 2026-09-19): boot-expanded canonical digest sha256:2f92d0578a0ce1c038dd59c6a5d871647778daf09af0e8665f6b24f282dc0493 on this host (matches the digest recorded by the installed kernel in 7 local evidence files), sha256:e36b77e078a41eec… under USERPROFILE/LOCALAPPDATA D:\\Profiles\\alice, C# sha256:199eb520e8fa59d6… under a redirected LOCALAPPDATA; declared verbatim: sha256:00d0f818bc8df04f480fe97261cf58dd418b2cd4b58771a0e53d88178a239f1d in Node and C# on every host."
+    },
+    {
+      "question": "Which collation orders graph entities (cells, edges, decompositions, groups, recurrences, slots)?",
+      "ruling": "ICU root order of the projectionId alphabet, host-independent: C# and Python keep their fixed table (SemanticExecutionGraphCompiler.cs:1125-1163, semantic_execution_graph_compiler.py:22-35); Node binds localeCompare to the root locale instead of the host default.",
+      "rationale": "projectionId (semantic-primitives.schema.json, commit 5431324) limits these ids to ^[a-z0-9][A-Za-z0-9._:-]*$, the domain where the fixed table and ICU root agree. Pinning reproduces every recorded digest (cross-target-selection, decomposed-recurrence-rejoin, for-each-parity, graph-host-effect, consumer-execution-plan.node.v3, the five graph-compilation fixtures, captured equity).",
+      "evidence": "Scratch node-locale-sim.mjs / node-pin-check.mjs: default(en-US) = und for all of them; lt changes equity, cs/sk change graph-compilation and graph-compilation-classification."
+    },
+    {
+      "question": "Which order do string-array members (sourcePointers, sourceAuthorityDigests, outcome variants, entry/exit ids, edgeIds, requiredSlotIds, profileConstraints, sourceRefs) take?",
+      "ruling": "UTF-16 code-unit (ordinal) order in every language, as Node's Array.prototype.sort and C#'s StringComparer.Ordinal already do (C# comment SemanticExecutionGraphCompiler.cs:1178-1186).",
+      "rationale": "Python's _sorted_strings (semantic_execution_graph_compiler.py:103-104) uses the entity collation key, so any mixed-case or punctuation-differing array diverges; the captured equity graph compiles to sha256:2d4627ca… in Python versus sha256:00d0f818… in Node and C#.",
+      "evidence": "Scratch python_ordinal_sim.py: with ordinal string arrays Python matches every recorded expectedGraphDigest (unchanged) and Node on equity and on the string-order fixture."
+    }
+  ],
+  "measuredBeforeFix": {
+    "hostLocator": {
+      "node": { "alpha": "sha256:a6f63495f9c7f1f2b1253ab36ce411a5bad704df6a908d329cbc17690484fb6f", "beta": "sha256:79b9948e6189a982b1caf7f2b7b1a48a76b7630a757394774cf0125e755494d2", "redirected": "sha256:a6f63495f9c7f1f2b1253ab36ce411a5bad704df6a908d329cbc17690484fb6f" },
+      "csharp": { "alpha": "sha256:b9e3bfe182368d50561334185120cd111671e6c8b7cf650ce5060f5ebebcf8f2", "beta": "sha256:dce3a8613550ef5f338265185c9fbe19463c6a19c3798541025341f6f1c2b56b", "redirected": "sha256:c8c0acdf6f9d161806a9c5a706face339c9acf87512a7d1ae7f07fa702f54701" },
+      "python": { "alpha": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b", "beta": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b", "redirected": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b" },
+      "note": "Measured with the boot's pre-compile step (C# CredentialRealization.ResolveCredentialVaultLocatorsInGraphSource from the Release build of 2026-09-23; Node credential-realization.mjs at 3a036c1) plus the compile provider, without the locale variable (Windows host, en-US). C# expands only locators containing '%', Node also expands `~` and `${VAR:-fallback}`, so they disagree even on host alpha."
+    },
+    "stringOrder": { "node": "sha256:85d65af733c0dd2436559c74b92942becf660046c5d4c222477d6eed9fe74f1b", "csharp": "sha256:85d65af733c0dd2436559c74b92942becf660046c5d4c222477d6eed9fe74f1b", "python": "sha256:01cba4389ff58a3fc357e91449186f4a81e13c1e0bc09d590a77bee732d3c29e" }
+  },
+  "openQuestions": [
+    "Realization parity (not asserted here): on the redirected host Node's vault realization resolves %LOCALAPPDATA% through os.homedir() (native-mechanic-primitives.mjs:30-36) while C# and Python read the LOCALAPPDATA variable, so the languages open different vault files on the same host. Owner decision; trigger: first host with a redirected LOCALAPPDATA or the first AppContainer run of a Node kernel.",
+    "Only Node honours bootConfiguration.credentialVaultLocatorBindings (runtime-configuration.mjs:32, written by kernel-install.mjs:472). A C# or Python kernel on macOS or Linux leaves the Windows-declared locator unresolved and fails closed. Trigger: first non-Windows C# or Python kernel install."
+  ]
+}

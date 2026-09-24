@@ -134,11 +134,11 @@ public static class CredentialRealization
 
     /// <summary>
     /// The declared vault configuration may reference a host path root: the
-    /// store locator is declared as <c>%LOCALAPPDATA%\sfx\vault</c>. The boot
-    /// resolves those references before the kernel or a provider sees the
-    /// configuration, so no provider expands a path and no key material or
-    /// plaintext is involved. An unknown reference is left verbatim and the
-    /// provider then fails closed on the unresolvable locator.
+    /// store locator is declared as <c>%LOCALAPPDATA%\sfx\vault</c>. The
+    /// resolution happens at realization only, when the port is about to reach
+    /// a provider: the canonical graph keeps the declared locator (G2). An
+    /// unknown reference is left verbatim and the provider then fails closed on
+    /// the unresolvable locator.
     /// </summary>
     public static JsonObject ResolveCredentialVaultLocators(JsonObject configuration)
     {
@@ -176,38 +176,6 @@ public static class CredentialRealization
 
     private static string? StringMember(JsonObject source, string property) =>
         source[property] is JsonValue value && value.TryGetValue<string>(out var text) && text.Length > 0 ? text : null;
-
-    /// <summary>
-    /// The declared graph source carries its Port bindings; the boot resolves
-    /// the vault locators once, before the graph is compiled and executed.
-    /// </summary>
-    public static JsonObject ResolveCredentialVaultLocatorsInGraphSource(JsonObject graphSource)
-    {
-        if (graphSource["interfaceAuthority"] is not JsonObject interfaceAuthority
-            || interfaceAuthority["portBindings"] is not JsonArray bindings) return graphSource;
-        var changed = false;
-        var portBindings = new JsonArray();
-        foreach (var node in bindings)
-        {
-            if (node is not JsonObject binding
-                || binding["configuration"] is not JsonObject configuration) { portBindings.Add(node?.DeepClone()); continue; }
-            var resolved = ResolveCredentialVaultLocators(configuration);
-            if (ReferenceEquals(resolved, configuration)) portBindings.Add(binding.DeepClone());
-            else
-            {
-                var clone = (JsonObject)binding.DeepClone();
-                clone["configuration"] = resolved;
-                portBindings.Add(clone);
-                changed = true;
-            }
-        }
-        if (!changed) return graphSource;
-        var result = (JsonObject)graphSource.DeepClone();
-        var resolvedInterface = (JsonObject)interfaceAuthority.DeepClone();
-        resolvedInterface["portBindings"] = portBindings;
-        result["interfaceAuthority"] = resolvedInterface;
-        return result;
-    }
 
     /// <summary>
     /// The credential store's key reference: the deterministic id that names

@@ -101,7 +101,7 @@ def _declared_outcome_variants(values: object, label: str) -> dict[str, Any]:
 
 
 def _sorted_strings(values: Sequence[str]) -> list[str]:
-    return sorted(values, key=_collation_key)
+    return sorted(values, key=lambda value: value.encode("utf-16-be"))
 
 
 def normalize_graph(graph: Mapping[str, Any]) -> dict[str, Any]:

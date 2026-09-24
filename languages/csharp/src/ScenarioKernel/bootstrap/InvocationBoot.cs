@@ -126,7 +126,7 @@ public static class InvocationBoot
                 throw new InvalidOperationException("CAPABILITY_OBSERVATION_ALTITUDE_NOT_OFFERED");
             selectedAltitudes = requested ?? vocabulary;
         }
-        var graphSource = CredentialRealization.ResolveCredentialVaultLocatorsInGraphSource((JsonObject)bundle.GraphSource.DeepClone());
+        var graphSource = (JsonObject)bundle.GraphSource.DeepClone();
         graphSource["input"] = caseInput?.DeepClone();
         JsonObject? display = null;
         if (graphSource["interfaceAuthority"]?["interfaces"] is JsonArray interfaces)

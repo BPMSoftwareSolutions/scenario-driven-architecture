@@ -32,12 +32,12 @@ function normalizedRealization(candidate, realizationId) {
 
 // A declared vault configuration may reference a host path root: the vault
 // store locator is declared as `%LOCALAPPDATA%\sfx\vault` (the OS default home
-// for the ciphertext). The boot resolves those references before the kernel or
-// a provider sees the configuration, so the provider never expands a path and
-// no key material or plaintext is involved. The known roots resolve through the
-// OS API (see native-mechanic-primitives); an unknown reference is left
-// verbatim, and the provider then fails closed on the unresolvable locator
-// rather than guessing a location.
+// for the ciphertext). The reference resolves at realization, when the vault
+// provider opens the store, never before the graph is compiled; no key material
+// or plaintext is involved in a path. The known roots resolve through the OS
+// API (see native-mechanic-primitives); an unknown reference is left verbatim,
+// and the provider then fails closed on the unresolvable locator rather than
+// guessing a location.
 export function resolveDeclaredEnvironmentReference(value) {
   return expandEnvironmentReferences(value);
 }
@@ -64,22 +64,6 @@ export function resolveCredentialVaultLocators(configuration, vault) {
   }
   return resolved;
 }
-// The declared graph source carries its Port bindings; the boot resolves the
-// vault locators once, before the graph is handed to the kernel and compiled.
-export function resolveCredentialVaultLocatorsInGraphSource(graphSource, vault) {
-  const bindings = graphSource?.interfaceAuthority?.portBindings;
-  if (!Array.isArray(bindings)) return graphSource;
-  let changed = false;
-  const portBindings = bindings.map(binding => {
-    if (!isObject(binding) || !isObject(binding.configuration)) return binding;
-    const configuration = resolveCredentialVaultLocators(binding.configuration, vault);
-    if (configuration === binding.configuration) return binding;
-    changed = true;
-    return { ...binding, configuration };
-  });
-  return changed ? { ...graphSource, interfaceAuthority: { ...graphSource.interfaceAuthority, portBindings } } : graphSource;
-}
-
 // Resolve the realization through the ordinary provider-resolution path. A
 // host boot profile overrides the estate's host profile only where the estate
 // declares the credential-store mechanic; absence still supplies no realization.

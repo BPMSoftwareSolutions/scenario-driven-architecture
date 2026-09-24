@@ -15,9 +15,16 @@ function vaultFilePath(locator) {
   return /\.json$/iu.test(resolved) ? path.resolve(resolved) : path.resolve(resolved, "vault.json");
 }
 
-function vaultStoreLocator(configuration) {
-  if (typeof configuration?.storeLocator === "string" && configuration.storeLocator.length > 0) return configuration.storeLocator;
-  return configuration?.vaultLocator;
+// The declared store locator stays exactly as declared in the canonical graph.
+// The host's boot configuration maps a declared locator to the host path where
+// its ciphertext lives; the mapping rides the effect context and is applied
+// here, at realization, before the locator is expanded and used.
+function vaultStoreLocator(configuration, effectContext) {
+  const declared = typeof configuration?.storeLocator === "string" && configuration.storeLocator.length > 0
+    ? configuration.storeLocator : configuration?.vaultLocator;
+  const bindings = effectContext?.vaultLocatorBindings;
+  return typeof declared === "string" && bindings !== null && typeof bindings === "object"
+    && Object.hasOwn(bindings, declared) ? bindings[declared] : declared;
 }
 
 function readVault(filePath) {
@@ -64,7 +71,7 @@ function releaseVaultKey(effectContext, configuration) {
     if (typeof realization.releaseKeyHandle !== "function") return { handle: null, realization: realizationId };
     let released = null;
     try {
-      released = realization.releaseKeyHandle({ storeLocator: vaultStoreLocator(configuration) });
+      released = realization.releaseKeyHandle({ storeLocator: vaultStoreLocator(configuration, effectContext) });
     } catch {
       released = null;
     }
@@ -124,7 +131,7 @@ export async function storeSecret(configuration, input, context, suppliedEffectC
   if (!Number.isInteger(maximumSecretBytes) || maximumSecretBytes < 1 || secretBytes.length > maximumSecretBytes) {
     return receipt("CREDENTIAL_STORE_REJECTED");
   }
-  const filePath = vaultFilePath(vaultStoreLocator(configuration));
+  const filePath = vaultFilePath(vaultStoreLocator(configuration, effectContext));
   let vault;
   try {
     vault = readVault(filePath);
@@ -202,7 +209,7 @@ export async function applyCredential(configuration, input, context, suppliedEff
   }
   let vault;
   try {
-    vault = readVault(vaultFilePath(vaultStoreLocator(configuration)));
+    vault = readVault(vaultFilePath(vaultStoreLocator(configuration, effectContext)));
   } catch {
     return evidence("CREDENTIAL_NOT_AVAILABLE");
   }

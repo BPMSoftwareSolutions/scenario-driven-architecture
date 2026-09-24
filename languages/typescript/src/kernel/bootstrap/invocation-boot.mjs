@@ -6,7 +6,6 @@ import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable }
 import { readAuthority } from './authority-read.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
-import { resolveCredentialVaultLocatorsInGraphSource } from './credential-realization.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { executionGraphCapturedRecord } from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
 
@@ -129,8 +128,12 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   const executionContext = { sdaRoot, credentialVault, deliveryTarget: delivery.defaultTarget,
     spawnDeclared: processEvidence?.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
     onState: capturePlan,
-    ...(typeof onTestimony === 'function' ? { onTestimony } : {}),
-    ...(effectContextOverrides === undefined ? {} : { effectContextOverrides }) };
+    // The host's vault locator bindings ride the effect context to the
+    // realization, so the boot compiles the declared graph exactly as declared.
+    effectContextOverrides: {
+      ...(credentialVault?.locatorBindings === undefined ? {} : { vaultLocatorBindings: credentialVault.locatorBindings }),
+      ...(effectContextOverrides ?? {}) },
+    ...(typeof onTestimony === 'function' ? { onTestimony } : {}) };
   const bundle = await measure('readAuthority', () => readSelectedAuthority(selection,
     { retainObjects: false, documents: false, timings: timings.queries }));
   const cli = readCliConfiguration(bundle);
@@ -144,10 +147,10 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
       catch { throw new Error('CAPABILITY_INPUT_JSON_REJECTED'); }
     } else input = buildCanonicalInput(cli.input, inputType, request.input);
   }
-  // Declared vault locators (`%LOCALAPPDATA%\sfx\vault`) resolve to host paths
-  // here, once, before the graph is compiled and before any provider sees the
-  // configuration. No plaintext or key material is involved in the path.
-  const graphSource = resolveCredentialVaultLocatorsInGraphSource(structuredClone(bundle.graphSource), credentialVault);
+  // The canonical graph carries declared configuration exactly as declared:
+  // a host-rooted vault locator (`%LOCALAPPDATA%\sfx\vault`) resolves only
+  // when a provider realizes it, never before compile.
+  const graphSource = structuredClone(bundle.graphSource);
   graphSource.input = input;
   const display = graphSource?.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli')?.configuration?.display
     ?? cli.display ?? null;

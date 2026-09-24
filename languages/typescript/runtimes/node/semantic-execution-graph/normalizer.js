@@ -1,6 +1,6 @@
 import { sha256 } from "./canonical-json.js";
 function by(selector) {
-    return (left, right) => selector(left).localeCompare(selector(right));
+    return (left, right) => selector(left).localeCompare(selector(right), "und");
 }
 export function normalizeGraph(graph) {
     return Object.freeze({

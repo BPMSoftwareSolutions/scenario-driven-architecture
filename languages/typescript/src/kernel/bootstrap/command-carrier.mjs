@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
-import { resolveCredentialVaultLocatorsInGraphSource } from './credential-realization.mjs';
 import { contentBytes, createDataAccess } from './data-access.mjs';
 import { EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE, executionGraphCapturedRecord }
   from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
@@ -451,8 +450,15 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   const selection = { capabilityId: request.subject,
     ...(request.namespace === undefined ? {} : { namespaceId: request.namespace }),
     ...(requestSpec.scenario === true && selectedScenarioId !== undefined ? { scenarioId: selectedScenarioId } : {}) };
+  // The host's vault locator bindings ride the effect context to the
+  // realization, so the canonical graph carries declared configuration exactly
+  // as declared and the carrier never rewrites it before compile.
   const config = { sdaRoot, credentialVault, spawnDeclared, onObservation: observe, readAuthority: readSelectedAuthority, readQuery,
-    rootExecutionId, signal, collectProviderExecution, effectContextOverrides, ...(resolveMechanic === undefined ? {} : { resolveMechanic }) };
+    rootExecutionId, signal, collectProviderExecution,
+    effectContextOverrides: {
+      ...(credentialVault?.locatorBindings === undefined ? {} : { vaultLocatorBindings: credentialVault.locatorBindings }),
+      ...(object(effectContextOverrides) ? effectContextOverrides : {}) },
+    ...(resolveMechanic === undefined ? {} : { resolveMechanic }) };
   let delivery;
   if (execution === 'invocation' || object(requestSpec.request)) {
     delivery = await measure('readExecutionDelivery', () => readExecutionDelivery(config));
@@ -551,10 +557,9 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
     graphSource = structuredClone(bundle.graphSource);
     graphSource.input = input;
   }
-  // Declared vault locators (`%LOCALAPPDATA%\sfx\vault`) resolve to host paths
-  // here, once, before the graph is compiled and before any provider sees the
-  // configuration. No plaintext or key material is involved in the path.
-  graphSource = resolveCredentialVaultLocatorsInGraphSource(graphSource, credentialVault);
+  // The canonical graph carries declared configuration exactly as declared:
+  // a host-rooted vault locator (`%LOCALAPPDATA%\sfx\vault`) resolves only
+  // when a provider realizes it, never before compile.
   // The display projection is declared on the capability's CLI interface, which
   // travels with the graph source's interface authority. The bundle may not carry
   // it now that the boot read uses the estate views.

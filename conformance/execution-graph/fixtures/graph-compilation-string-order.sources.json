@@ -1,0 +1,79 @@
+{
+  "fixtureType": "sda-graph-compilation.fixture.v1",
+  "fixtureId": "graph-compilation-string-order",
+  "sources": {
+    "capabilityId": "string-order-parity",
+    "rootScenarioId": "root",
+    "scenarios": [
+      {
+        "scenarioId": "root",
+        "input": {
+          "inputId": "root-input",
+          "contract": {
+            "contractId": "intent.v1"
+          }
+        },
+        "event": {
+          "eventId": "root-event",
+          "executionAuthorityId": "root.v1"
+        },
+        "outcome": {
+          "outcomeId": "root-outcome",
+          "contract": {
+            "contractId": "result.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "root.v1",
+        "owningScenarioId": "root",
+        "operations": [
+          {
+            "operationId": "exchange",
+            "cellId": "cell:mechanic:root.exchange",
+            "kind": "invoke-port",
+            "portId": "exchange-port",
+            "inputContractId": "intent.v1",
+            "outcomeContractId": "result.v1",
+            "outcomeVariants": [
+              "SUCCESS",
+              {
+                "variantId": "rejected-endpoint",
+                "classification": "failure"
+              },
+              "FAILURE",
+              {
+                "variantId": "completed",
+                "classification": "success"
+              },
+              "CANCELLED",
+              "retry.later",
+              "retry-now",
+              "retry:queued"
+            ]
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "exchange-port",
+          "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+          "configuration": {}
+        }
+      ],
+      "projectionBindings": []
+    }
+  },
+  "expectedGraphDigest": "sha256:85d65af733c0dd2436559c74b92942becf660046c5d4c222477d6eed9fe74f1b",
+  "expectedCellCount": 4,
+  "expectedEdgeCount": 3
+}

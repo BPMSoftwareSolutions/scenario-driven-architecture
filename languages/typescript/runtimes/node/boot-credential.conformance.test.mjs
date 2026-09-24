@@ -11,7 +11,7 @@ import { readKernelBootConfiguration, readRuntimeConfiguration } from "../../src
 import { expandEnvironmentReferences } from "./native-mechanic-primitives.mjs";
 import { applyCredential, storeSecret } from "./secret-vault-provider.mjs";
 import { createGovernedEffectContext } from "./native-mechanic-primitives.mjs";
-import { CREDENTIAL_STORE_REALIZATION_MECHANIC_ID, resolveCredentialVaultLocatorsInGraphSource } from "../../src/kernel/bootstrap/credential-realization.mjs";
+import { CREDENTIAL_STORE_REALIZATION_MECHANIC_ID } from "../../src/kernel/bootstrap/credential-realization.mjs";
 import { executeDeclaredCapability } from "../../src/kernel/bootstrap/declared-operation-carrier.mjs";
 import { invokeSecretVault } from "./secret-vault-provider.mjs";
 import { isVaultKeychainCommand } from "../../src/kernel/bootstrap/process-restriction.mjs";
@@ -99,15 +99,26 @@ test("declared operations use the host realization and locator without changing 
     assert.equal(resolved.disposition, 'CREDENTIAL_BOUND');
     assert.equal(JSON.stringify([stored, resolved]).includes(SENTINEL), false);
     assert.equal(fs.readFileSync(path.join(root, 'vault', 'vault.json'), 'utf8').includes(SENTINEL), false);
-    const source = { interfaceAuthority: { portBindings: [port(), { configuration: {
+    // The declared graph source keeps the declared locator verbatim: the boot
+    // never rewrites it before compile. The host binding rides the effect
+    // context, and the vault provider maps the locator at realization.
+    const source = { interfaceAuthority: { portBindings: [port(), { portId: 'other', configuration: {
       storeLocator: '/other/vault', credentialAuthorities: [{ storeLocator: legacy }]
     } }] } };
-    const mapped = resolveCredentialVaultLocatorsInGraphSource(source, config.credentialVault);
+    const declared = structuredClone(source);
     assert.equal(source.interfaceAuthority.portBindings[0].configuration.storeLocator, legacy);
-    assert.equal(mapped.interfaceAuthority.portBindings[0].configuration.storeLocator, config.credentialVault.storeLocator);
-    assert.equal(mapped.interfaceAuthority.portBindings[1].configuration.storeLocator, '/other/vault');
-    assert.equal(mapped.interfaceAuthority.portBindings[1].configuration.credentialAuthorities[0].storeLocator,
-      config.credentialVault.storeLocator);
+    assert.equal(source.interfaceAuthority.portBindings[1].configuration.storeLocator, '/other/vault');
+    assert.deepEqual(source, declared, 'the boot carries the declared graph source exactly as declared');
+    const realized = await applyCredential({
+      operation: 'apply', storeLocator: legacy, allowedReferenceNames: [REFERENCE_NAME], maximumSecretBytes: 1024,
+      referencePolicy: port().configuration.referencePolicy
+    }, { credentialReference: REFERENCE_NAME, invocationIdentity: 'test', requestingCapabilityId: 'test',
+      endpointAuthorityDigest: 'test', effectScope: 'test' }, ROOT_CONTEXT,
+    createGovernedEffectContext({ credentialStoreRealization: await realizerFor(module),
+      vaultLocatorBindings: config.credentialVault.locatorBindings }));
+    assert.equal(realized.disposition, 'CREDENTIAL_BOUND',
+      'the declared locator maps through the effect context bindings at realization');
+    assert.equal(JSON.stringify(realized).includes(SENTINEL), false);
     const denied = await executeDeclaredCapability({ capabilityId: 'test' }, {
       credentialReference: REFERENCE_NAME, invocationIdentity: 'test', requestingCapabilityId: 'wrong',
       endpointAuthorityDigest: 'test', effectScope: 'test'

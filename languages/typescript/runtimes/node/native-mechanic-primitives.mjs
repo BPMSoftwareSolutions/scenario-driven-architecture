@@ -76,6 +76,11 @@ export function createGovernedEffectContext(overrides = {}) {
     vaultCredentialReader: overrides.vaultCredentialReader,
     secretVaultKeyHandle: overrides.secretVaultKeyHandle,
     credentialStoreRealization: overrides.credentialStoreRealization,
+    // Host locator bindings are non-secret boot configuration: they map a
+    // declared vault locator to the host path where its ciphertext lives. They
+    // ride the effect context so the vault provider applies the mapping at
+    // realization; the canonical graph keeps the declared locator.
+    vaultLocatorBindings: overrides.vaultLocatorBindings ?? {},
     randomId: overrides.randomId ?? (() => crypto.randomUUID()),
     now: overrides.now ?? (() => new Date()),
     fetch: overrides.fetch ?? globalThis.fetch,
