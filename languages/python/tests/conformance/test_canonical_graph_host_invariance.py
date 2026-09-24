@@ -53,6 +53,20 @@ def _fixture(fixture_ref: str) -> dict[str, Any]:
     return cast(dict[str, Any], document)
 
 
+# The estate declares a graph source in either shape: the flat shape
+# (top-level capabilityId/rootScenarioId) or the capability-shaped object
+# (`capability` object plus top-level scenarios) the compilation provider's
+# duck-typed fast path recognises. These accessors read both.
+def _capability_id(sources: Mapping[str, Any]) -> str:
+    capability = sources.get("capability")
+    return str(capability["capabilityId"]) if isinstance(capability, Mapping) else str(sources["capabilityId"])
+
+
+def _root_scenario_id(sources: Mapping[str, Any]) -> str:
+    capability = sources.get("capability")
+    return str(capability["rootScenarioId"]) if isinstance(capability, Mapping) else str(sources["rootScenarioId"])
+
+
 def _operations() -> dict[str, Any]:
     return {
         "operations": {
@@ -92,7 +106,7 @@ def _data_access(fixture: Mapping[str, Any]) -> DataAccess:
         if read_id == "capability-authority":
             return {
                 "recordsets": [[{
-                    "scenario_id": sources["rootScenarioId"],
+                    "scenario_id": _root_scenario_id(sources),
                     "graph_source": json.dumps(sources),
                 }]],
                 **_SESSION_IDENTITY,
@@ -103,7 +117,10 @@ def _data_access(fixture: Mapping[str, Any]) -> DataAccess:
 
 
 def _run_declared_compile(
-    fixture: Mapping[str, Any], environment: Mapping[str, str], monkeypatch: pytest.MonkeyPatch
+    fixture: Mapping[str, Any],
+    environment: Mapping[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    invocation_input: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     for name, value in environment.items():
         monkeypatch.setenv(name, value)
@@ -128,7 +145,8 @@ def _run_declared_compile(
             "request": {
                 "object": "capability",
                 "verb": "compile",
-                "subject": sources["capabilityId"],
+                "subject": _capability_id(sources),
+                **({} if invocation_input is None else {"input": dict(invocation_input)}),
             },
         },
         sda_root=REPOSITORY_ROOT,
@@ -225,3 +243,35 @@ def test_string_arrays_are_ordinal(monkeypatch: pytest.MonkeyPatch) -> None:
         if cell["cellId"] == "cell:mechanic:root.exchange"
     )
     assert cast(Mapping[str, Any], mechanic["outcome"])["variants"] == outcome["variantOrder"]
+
+
+# U12 (authorityDigest hardening): the capability-shaped graph source is the
+# compilation provider's duck-typed fast path, and the command carrier threads
+# the invocation input through it as a sibling `input` member. The invocation
+# input is execution input, never authority: both inputs must compile to one
+# authorityDigest and one canonicalGraphDigest through the boot's declared
+# compile-only stop.
+def test_capability_shaped_source_forgets_the_invocation_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    vector = _vector("capability-shaped-source-forgets-the-invocation-input")
+    outcome = cast(Mapping[str, Any], vector["outcome"])
+    fixture = _fixture(str(_VECTOR["fixtureRefs"][str(vector["fixture"])]))
+    host = _HOSTS[str(cast(list[str], vector["hosts"])[0])]
+    observations: list[dict[str, Any]] = []
+
+    for invocation_input in cast(list[Mapping[str, Any]], vector["invocationInputs"]):
+        result, captured = _run_declared_compile(
+            fixture, cast(Mapping[str, str], host["environment"]), monkeypatch, invocation_input
+        )
+        compiled = cast(Mapping[str, Any], captured["compiled"])
+        assert compiled["input"] == dict(invocation_input)
+        graph = _canonical_graph(captured)
+        observations.append({
+            "authorityDigest": cast(Mapping[str, Any], graph["authority"])["authorityDigest"],
+            "canonicalGraphDigest": _canonical_digest(result),
+        })
+
+    assert observations == [
+        {"authorityDigest": outcome["authorityDigest"], "canonicalGraphDigest": outcome["canonicalGraphDigest"]}
+        for _ in vector["invocationInputs"]
+    ]
+    assert len(observations) == 2

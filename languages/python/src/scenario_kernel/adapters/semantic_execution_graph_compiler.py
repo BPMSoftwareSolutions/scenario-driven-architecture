@@ -77,6 +77,32 @@ _KNOWN_EFFECT_PORT_IDS = (
     "sda-governed-http-exchange-port.v1",
 )
 
+# The declared sources members are exactly the members the compiler reads. The
+# authority digest is a function of these alone: hashing the whole ``sources``
+# mapping would let a member attached beside the graph (the invocation
+# ``input`` the command carrier threads through, command_carrier.py:519) or any
+# future emitter's bookkeeping change authority identity.
+_AUTHORITY_SOURCE_MEMBERS = (
+    "scenarios", "transitions", "executionAuthorities", "interfaceAuthority",
+    "semanticTransformations", "scenarioOutcomes", "edgeGroups", "recurrenceAuthorities",
+    "graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures",
+    "readyArbitration", "sourceRefs", "eventPorts", "mechanicRegistry",
+)
+
+
+def _declared_authority_sources(sources: Mapping[str, Any]) -> dict[str, Any]:
+    capability = cast(Mapping[str, Any], sources["capability"])
+    declared: dict[str, Any] = {
+        "capability": {
+            "capabilityId": capability["capabilityId"],
+            "rootScenarioId": capability["rootScenarioId"],
+        },
+    }
+    for member in _AUTHORITY_SOURCE_MEMBERS:
+        if sources.get(member) is not None:
+            declared[member] = sources[member]
+    return declared
+
 
 def _declared_outcome_variants(values: object, label: str) -> dict[str, Any]:
     variants: list[str] = []
@@ -538,7 +564,7 @@ class SemanticExecutionGraphCompiler:
         capability = _object(sources["capability"], "CAPABILITY")
         capability_id = _text(capability["capabilityId"], "CAPABILITY_ID")
         root_scenario_id = _text(capability["rootScenarioId"], "ROOT_SCENARIO_ID")
-        authority_digest = sources.get("authorityDigest") or sha256(sources)
+        authority_digest = sources.get("authorityDigest") or sha256(_declared_authority_sources(sources))
         cells: list[dict[str, Any]] = []
         edges: list[dict[str, Any]] = []
         edge_groups: list[dict[str, Any]] = []

@@ -48,13 +48,36 @@ const KNOWN_EFFECT_PORT_IDS = Object.freeze([
     "sda-governed-http-exchange-port.v1",
     "sda-credential-vault-port.v1"
 ]);
+// The declared sources members are exactly the members the compiler reads. The
+// authority digest is a function of these alone: hashing the whole `sources`
+// object would let a member attached beside the graph (the invocation `input`
+// the command carrier threads through, command-carrier.mjs:558) or any future
+// emitter's bookkeeping change authority identity. Null/empty declared members
+// the caller did not supply are absent, exactly as they are for a source that
+// carries only the declared set.
+const AUTHORITY_SOURCE_MEMBERS = Object.freeze([
+    "scenarios", "transitions", "executionAuthorities", "interfaceAuthority",
+    "semanticTransformations", "scenarioOutcomes", "edgeGroups", "recurrenceAuthorities",
+    "graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures",
+    "readyArbitration", "sourceRefs", "eventPorts", "mechanicRegistry"
+]);
+function declaredAuthoritySources(sources) {
+    const declared = {
+        capability: { capabilityId: sources.capability.capabilityId, rootScenarioId: sources.capability.rootScenarioId }
+    };
+    for (const member of AUTHORITY_SOURCE_MEMBERS) {
+        if (sources[member] !== undefined)
+            declared[member] = sources[member];
+    }
+    return declared;
+}
 export class SemanticExecutionGraphCompiler {
     #transformationCompiler = new SemanticTransformationGraphCompiler();
     #validator = new SemanticExecutionGraphValidator();
     compile(sources) {
         const capabilityId = text(sources.capability.capabilityId, "CAPABILITY_ID");
         const rootScenarioId = text(sources.capability.rootScenarioId, "ROOT_SCENARIO_ID");
-        const authorityDigest = sources.authorityDigest ?? sha256(sources);
+        const authorityDigest = sources.authorityDigest ?? sha256(declaredAuthoritySources(sources));
         const cells = [];
         const edges = [];
         const edgeGroups = [];

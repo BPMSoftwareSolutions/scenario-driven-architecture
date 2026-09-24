@@ -15,13 +15,38 @@ from .semantic_execution_graph_compiler import SemanticExecutionGraphCompiler, c
 
 _COMPILER = SemanticExecutionGraphCompiler()
 
+# The declared sources members are exactly the members the compiler reads. The
+# invocation carrier threads the request input through the graph source as a
+# sibling ``input`` member (command_carrier.py:519); it is execution input,
+# never authority, so the duck-typed fast path normalizes to the declared member
+# set instead of returning the object whole.
+_DECLARED_SOURCES_MEMBERS = (
+    "scenarios", "transitions", "executionAuthorities", "interfaceAuthority",
+    "semanticTransformations", "scenarioOutcomes", "edgeGroups", "recurrenceAuthorities",
+    "graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures",
+    "readyArbitration", "sourceRefs", "eventPorts", "mechanicRegistry", "authorityDigest",
+)
+
+
+def _declared_sources(input_value: Mapping[str, Any], capability: Mapping[str, Any]) -> dict[str, Any]:
+    sources: dict[str, Any] = {
+        "capability": {
+            "capabilityId": capability["capabilityId"],
+            "rootScenarioId": capability.get("rootScenarioId"),
+        },
+    }
+    for member in _DECLARED_SOURCES_MEMBERS:
+        if input_value.get(member) is not None:
+            sources[member] = input_value[member]
+    return sources
+
 
 def compilation_sources(input_value: object) -> Mapping[str, Any]:
     if not isinstance(input_value, Mapping):
         raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_COMPILATION_INPUT_INVALID")
     capability = input_value.get("capability")
     if isinstance(capability, Mapping) and isinstance(capability.get("capabilityId"), str) and isinstance(input_value.get("scenarios"), list):
-        return cast(Mapping[str, Any], input_value)
+        return _declared_sources(cast(Mapping[str, Any], input_value), capability)
     graph_value = input_value.get("authorityGraph")
     graph = cast(Mapping[str, Any], graph_value) if isinstance(graph_value, Mapping) else cast(Mapping[str, Any], input_value)
     capability_id = capability.get("capabilityId") if isinstance(capability, Mapping) else input_value.get("capabilityId")

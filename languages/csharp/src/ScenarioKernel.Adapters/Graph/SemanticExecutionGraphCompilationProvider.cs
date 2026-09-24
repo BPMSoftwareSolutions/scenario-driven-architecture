@@ -12,12 +12,40 @@ public static class SemanticExecutionGraphCompilationProvider
 {
     private static readonly SemanticExecutionGraphCompiler Compiler = new();
 
+    // The declared sources members are exactly the members the compiler reads.
+    // The invocation carrier threads the request input through the graph source
+    // as a sibling `input` member (InvocationBoot.cs:130); it is execution
+    // input, never authority, so the duck-typed fast path normalizes to the
+    // declared member set instead of returning the object whole.
+    private static readonly string[] DeclaredSourcesMembers = new[]
+    {
+        "scenarios", "transitions", "executionAuthorities", "interfaceAuthority",
+        "semanticTransformations", "scenarioOutcomes", "edgeGroups", "recurrenceAuthorities",
+        "graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures",
+        "readyArbitration", "sourceRefs", "eventPorts", "mechanicRegistry", "authorityDigest"
+    };
+
+    private static JsonObject DeclaredSources(JsonObject input, JsonObject capability)
+    {
+        var sources = new JsonObject
+        {
+            ["capability"] = new JsonObject
+            {
+                ["capabilityId"] = capability["capabilityId"]?.DeepClone(),
+                ["rootScenarioId"] = capability["rootScenarioId"]?.DeepClone()
+            }
+        };
+        foreach (var member in DeclaredSourcesMembers)
+            if (input[member] is not null) sources[member] = input[member]!.DeepClone();
+        return sources;
+    }
+
     public static JsonObject CompilationSources(JsonObject input)
     {
         if (input["capability"] is JsonObject capability
             && capability["capabilityId"]?.GetValue<string>() is { Length: > 0 }
             && input["scenarios"] is JsonArray)
-            return input;
+            return DeclaredSources(input, capability);
         var graph = input["authorityGraph"] as JsonObject ?? input;
         var capabilityId = (input["capability"] as JsonObject)?["capabilityId"]?.GetValue<string>()
             ?? input["capabilityId"]?.GetValue<string>();

@@ -118,6 +118,51 @@ public sealed class CanonicalGraphHostInvarianceTests
         });
     }
 
+    // U12 (authorityDigest hardening): the capability-shaped graph source is
+    // the compilation provider's duck-typed fast path, and the invocation boot
+    // threads the request input through it as a sibling `input` member. The
+    // invocation input is execution input, never authority: both inputs must
+    // compile to one authorityDigest and one canonicalGraphDigest through the
+    // declared compile-only stop.
+    [Fact]
+    public async Task Capability_shaped_sources_forget_the_invocation_input()
+    {
+        var vector = LoadJson(VectorRef);
+        var vectorCase = VectorDefinition(vector, "capability-shaped-source-forgets-the-invocation-input");
+        var fixture = LoadJson(FixtureRef(vector, "capabilityShaped"));
+        var fixtureSources = fixture["sources"]!.AsObject();
+        var hostId = Strings(vectorCase["hosts"]!).First();
+        var host = vector["hostEnvironments"]!.AsArray().OfType<JsonObject>()
+            .Single(item => item["hostId"]!.GetValue<string>() == hostId);
+        var outcome = vectorCase["outcome"]!.AsObject();
+        var expectedAuthority = outcome["authorityDigest"]!.GetValue<string>();
+        var expectedCanonical = outcome["canonicalGraphDigest"]!.GetValue<string>();
+
+        var observations = new List<(string AuthorityDigest, string CanonicalGraphDigest)>();
+        foreach (var input in vectorCase["invocationInputs"]!.AsArray().OfType<JsonObject>())
+        {
+            var graph = await CompileOnHostAsync(fixtureSources, host, input);
+            observations.Add((
+                graph["authority"]!["authorityDigest"]!.GetValue<string>(),
+                SemanticExecutionGraphCompiler.CanonicalGraphDigest(graph)));
+
+            // The compile boundary still threads the invocation input through
+            // its result (execution consumes it); only authority identity drops it.
+            var state = (JsonObject)fixtureSources.DeepClone();
+            state["input"] = input.DeepClone();
+            var compiled = SemanticExecutionGraphCompilationProvider.CompileSemanticExecutionGraph(null, state);
+            Assert.Equal(input.ToJsonString(), compiled["input"]!.ToJsonString());
+        }
+
+        Assert.Equal(2, observations.Count);
+        Assert.All(observations, observation =>
+        {
+            Assert.Equal(expectedAuthority, observation.AuthorityDigest);
+            Assert.Equal(expectedCanonical, observation.CanonicalGraphDigest);
+        });
+        Assert.Single(observations.Select(observation => observation.CanonicalGraphDigest).Distinct());
+    }
+
     private static IReadOnlyList<string> HostIds(JsonObject vector) =>
         vector["hostEnvironments"]!.AsArray()
             .Select(host => host!["hostId"]!.GetValue<string>())
@@ -129,6 +174,20 @@ public sealed class CanonicalGraphHostInvarianceTests
 
     private static string FixtureRef(JsonObject vector, string member) =>
         vector["fixtureRefs"]![member]!.GetValue<string>();
+
+    // The estate declares a graph source in either shape: the flat shape
+    // (top-level capabilityId/rootScenarioId) or the capability-shaped object
+    // (`capability` object plus top-level scenarios) the compilation provider's
+    // duck-typed fast path recognises. These read both.
+    private static string CapabilityId(JsonObject sources) =>
+        sources["capability"]?["capabilityId"]?.GetValue<string>()
+        ?? sources["capabilityId"]?.GetValue<string>()
+        ?? throw new InvalidOperationException("CAPABILITY_ID_NOT_DECLARED");
+
+    private static string RootScenarioId(JsonObject sources) =>
+        sources["capability"]?["rootScenarioId"]?.GetValue<string>()
+        ?? sources["rootScenarioId"]?.GetValue<string>()
+        ?? throw new InvalidOperationException("ROOT_SCENARIO_ID_NOT_DECLARED");
 
     private static JsonObject VectorDefinition(JsonObject vector, string vectorId) =>
         vector["vectors"]!.AsArray().OfType<JsonObject>()
@@ -153,19 +212,22 @@ public sealed class CanonicalGraphHostInvarianceTests
         return observations;
     }
 
-    private static async Task<JsonObject> CompileOnHostAsync(JsonObject fixtureSources, JsonObject host)
+    private static async Task<JsonObject> CompileOnHostAsync(
+        JsonObject fixtureSources, JsonObject host, JsonObject? invocationInput = null)
     {
         var dataAccess = await DeclaredDataAccessAsync(fixtureSources, RunDeclaredGraphSource());
         return await InHostEnvironmentAsync(host, async () =>
         {
+            var request = new JsonObject
+            {
+                ["object"] = "capability",
+                ["verb"] = "compile",
+                ["subject"] = CapabilityId(fixtureSources)
+            };
+            if (invocationInput is not null) request["input"] = invocationInput.DeepClone();
             JsonObject? canonicalGraph = null;
             await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
-                new JsonObject
-                {
-                    ["object"] = "capability",
-                    ["verb"] = "compile",
-                    ["subject"] = fixtureSources["capabilityId"]!.DeepClone()
-                },
+                request,
                 new ReadQuerySession(null!, null!, new JsonObject(), queryRowLimit: 1000),
                 new ReadSessionEvidence(),
                 dataAccess,
@@ -282,7 +344,7 @@ public sealed class CanonicalGraphHostInvarianceTests
                     ? runDeclaredGraphSource : fixtureSources;
                 result["recordsets"] = new JsonArray(new JsonArray(new JsonObject
                 {
-                    ["scenario_id"] = graphSource["rootScenarioId"]?.DeepClone(),
+                    ["scenario_id"] = RootScenarioId(graphSource),
                     ["graph_source"] = graphSource.ToJsonString()
                 }));
                 return result;

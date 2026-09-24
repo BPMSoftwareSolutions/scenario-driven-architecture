@@ -20,13 +20,43 @@ public sealed class SemanticExecutionGraphCompiler
     private readonly SemanticTransformationGraphCompiler transformationCompiler = new();
     private readonly SemanticExecutionGraphValidator validator = new();
 
+    // The declared sources members are exactly the members the compiler reads.
+    // The authority digest is a function of these alone: hashing the whole
+    // `sources` object would let a member attached beside the graph (the
+    // invocation `input` the command carrier threads through,
+    // InvocationBoot.cs:130) or any future emitter's bookkeeping change
+    // authority identity.
+    private static readonly string[] AuthoritySourceMembers = new[]
+    {
+        "scenarios", "transitions", "executionAuthorities", "interfaceAuthority",
+        "semanticTransformations", "scenarioOutcomes", "edgeGroups", "recurrenceAuthorities",
+        "graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures",
+        "readyArbitration", "sourceRefs", "eventPorts", "mechanicRegistry"
+    };
+
+    private static JsonObject DeclaredAuthoritySources(JsonObject sources)
+    {
+        var capability = (JsonObject)sources["capability"]!;
+        var declared = new JsonObject
+        {
+            ["capability"] = new JsonObject
+            {
+                ["capabilityId"] = capability["capabilityId"]?.DeepClone(),
+                ["rootScenarioId"] = capability["rootScenarioId"]?.DeepClone()
+            }
+        };
+        foreach (var member in AuthoritySourceMembers)
+            if (sources[member] is not null) declared[member] = sources[member]!.DeepClone();
+        return declared;
+    }
+
     public JsonObject Compile(JsonObject sources)
     {
         var capability = Obj(sources["capability"], "CAPABILITY");
         var capabilityId = Text(capability, "capabilityId", "CAPABILITY_ID");
         var rootScenarioId = Text(capability, "rootScenarioId", "ROOT_SCENARIO_ID");
         var authorityDigest = sources["authorityDigest"] is JsonValue digestValue
-            ? digestValue.GetValue<string>() : GraphCanonical.Sha256(sources);
+            ? digestValue.GetValue<string>() : GraphCanonical.Sha256(DeclaredAuthoritySources(sources));
         var cells = new List<JsonObject>();
         var edges = new List<JsonObject>();
         var edgeGroups = new List<JsonObject>();

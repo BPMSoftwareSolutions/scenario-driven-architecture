@@ -7,9 +7,30 @@ const isObject = value => value !== null && typeof value === "object" && !Array.
 // its semantic-definition shape (capability + authorityGraph); this adapter
 // maps that shape to sources so the database stays the single source and no
 // bespoke sources document has to be authored.
+//
+// The declared sources members are exactly the members the compiler reads. The
+// invocation carrier threads the request input through the graph source as a
+// sibling `input` member (command-carrier.mjs:558); it is execution input,
+// never authority, so the duck-typed fast path normalizes to the declared
+// member set instead of returning the object whole.
+const SOURCES_MEMBERS = Object.freeze([
+  "scenarios", "transitions", "executionAuthorities", "interfaceAuthority",
+  "semanticTransformations", "scenarioOutcomes", "edgeGroups", "recurrenceAuthorities",
+  "graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures",
+  "readyArbitration", "sourceRefs", "eventPorts", "mechanicRegistry", "authorityDigest"
+]);
+function declaredSources(input) {
+  const sources = {
+    capability: { capabilityId: input.capability.capabilityId, rootScenarioId: input.capability.rootScenarioId }
+  };
+  for (const member of SOURCES_MEMBERS) {
+    if (input[member] !== undefined) sources[member] = input[member];
+  }
+  return sources;
+}
 export function compilationSources(input) {
   if (isObject(input?.capability) && typeof input.capability.capabilityId === "string" && Array.isArray(input.scenarios)) {
-    return input;
+    return declaredSources(input);
   }
   const graph = isObject(input?.authorityGraph) ? input.authorityGraph : input;
   const capabilityId = isObject(input?.capability) ? input.capability.capabilityId : input?.capabilityId;

@@ -10,9 +10,10 @@
   ],
   "fixtureRefs": {
     "hostLocator": "conformance/execution-graph/fixtures/graph-compilation-host-locator.sources.json",
-    "stringOrder": "conformance/execution-graph/fixtures/graph-compilation-string-order.sources.json"
+    "stringOrder": "conformance/execution-graph/fixtures/graph-compilation-string-order.sources.json",
+    "capabilityShaped": "conformance/execution-graph/fixtures/graph-compilation-capability-shaped.sources.json"
   },
-  "sourcesShape": "Each fixture's `sources` is in the estate graph-source shape (top-level capabilityId/rootScenarioId, as the capability-authority read returns graph_source; sfx-embody/sql/migrations/assemble-capability-graph-source.sql:70-89). It compiles through the language's compilation-provider boundary (compilationSources), the same boundary run-declared-graph uses.",
+  "sourcesShape": "Each fixture's `sources` is in one of the estate graph-source shapes: the flat shape (top-level capabilityId/rootScenarioId, as the capability-authority read returns graph_source; sfx-embody/sql/migrations/assemble-capability-graph-source.sql:70-89) or, for capabilityShaped, the capability-shaped object (`capability` object plus top-level `scenarios`) the provider's duck-typed fast path recognises. Both compile through the language's compilation-provider boundary (compilationSources), the same boundary run-declared-graph uses.",
   "seam": {
     "rule": "Drive the language boot, not only the compiler. The capability-authority read returns fixture.sources as graph_source, the command operation row declares stopWhen.stateMember = canonicalGraph, and the compile port runs the language's real compilation provider. A compiler-only test cannot fail today (the host expansion happens in the boot, before compile) and does not satisfy the hostLocator vectors.",
     "node": {
@@ -135,6 +136,24 @@
       "note": "Node (Array.prototype.sort) and C# (StringComparer.Ordinal) sort string arrays in UTF-16 code-unit order; Python's _sorted_strings uses the ICU-emulating collation key and yields sha256:01cba4389ff58a3fc357e91449186f4a81e13c1e0bc09d590a77bee732d3c29e."
     },
     {
+      "vectorId": "capability-shaped-source-forgets-the-invocation-input",
+      "fixture": "capabilityShaped",
+      "hosts": ["alpha"],
+      "targets": ["node", "python", "csharp"],
+      "scope": "Unit U12 (authorityDigest hardening): the graph source is capability-shaped (`capability` object plus top-level `scenarios`), so the compilation provider's duck-typed fast path fires, and the command carrier threads the invocation input as a sibling `input` member (command-carrier.mjs:558, command_carrier.py:519, InvocationBoot.cs:130; the declared compile-port state). The invocation input is execution input, never authority: both inputs must compile to one authorityDigest and one canonicalGraphDigest.",
+      "invocationInputs": [
+        { "name": "alice" },
+        { "name": "bob" }
+      ],
+      "outcome": {
+        "authorityDigest": "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0",
+        "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+        "cellCount": 7,
+        "edgeCount": 6,
+        "rule": "The declared sources members normalize to the declared-locator-one-digest fixture's declared set, so the digests equal that vector's. The reproduction (U12 investigation) measured input-dependent digests before the fix; the fix makes the digest a function of the declared sources members only. The same digests hold on every host."
+      }
+    },
+    {
       "vectorId": "realization-may-vary",
       "fixture": "hostLocator",
       "outcome": {
@@ -170,7 +189,19 @@
       "python": { "alpha": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b", "beta": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b", "redirected": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b" },
       "note": "Measured with the boot's pre-compile step (C# CredentialRealization.ResolveCredentialVaultLocatorsInGraphSource from the Release build of 2026-09-23; Node credential-realization.mjs at 3a036c1) plus the compile provider, without the locale variable (Windows host, en-US). C# expands only locators containing '%', Node also expands `~` and `${VAR:-fallback}`, so they disagree even on host alpha."
     },
-    "stringOrder": { "node": "sha256:85d65af733c0dd2436559c74b92942becf660046c5d4c222477d6eed9fe74f1b", "csharp": "sha256:85d65af733c0dd2436559c74b92942becf660046c5d4c222477d6eed9fe74f1b", "python": "sha256:01cba4389ff58a3fc357e91449186f4a81e13c1e0bc09d590a77bee732d3c29e" }
+    "stringOrder": { "node": "sha256:85d65af733c0dd2436559c74b92942becf660046c5d4c222477d6eed9fe74f1b", "csharp": "sha256:85d65af733c0dd2436559c74b92942becf660046c5d4c222477d6eed9fe74f1b", "python": "sha256:01cba4389ff58a3fc357e91449186f4a81e13c1e0bc09d590a77bee732d3c29e" },
+    "capabilityShaped": {
+      "authorityDigest": {
+        "node": { "alice": "sha256:a8bbbb7e1887b1ae2acf37b9d61bd59686e7e62e0a9c41e07c0012e3621d4fa3", "bob": "sha256:d0f7527c9106e33ced6ab46322bc79c078ffb908a2677901bf24b9d3e2209771" },
+        "python": { "alice": "sha256:a8bbbb7e1887b1ae2acf37b9d61bd59686e7e62e0a9c41e07c0012e3621d4fa3", "bob": "sha256:d0f7527c9106e33ced6ab46322bc79c078ffb908a2677901bf24b9d3e2209771" },
+        "csharp": { "alice": "sha256:a8bbbb7e1887b1ae2acf37b9d61bd59686e7e62e0a9c41e07c0012e3621d4fa3", "bob": "sha256:d0f7527c9106e33ced6ab46322bc79c078ffb908a2677901bf24b9d3e2209771" }
+      },
+      "canonicalGraphDigest": {
+        "alice": "sha256:98df81c8423d37254c1db8e483c1f198bcfb1e99e67d87211f51067f905a647c",
+        "bob": "sha256:1d368c2bfcb5b30aef35d2d20a69ee9585abd4a26c9d5acad7222058ee1d4ab9"
+      },
+      "note": "U12 reproduction, before the fix: the capability-shaped source takes the compilation provider's duck-typed fast path, which returned the object whole, so sha256(sources) covered the invocation `input` member the command carrier attaches beside the graph; the observed authorityDigest and canonicalGraphDigest depended on the invocation input. Measured through each language's real provider seam (Node/Python probes; C# through the conformance test). After the fix both inputs compile to the declared digests in capability-shaped-source-forgets-the-invocation-input."
+    }
   },
   "openQuestions": [
     "Realization parity (not asserted here): on the redirected host Node's vault realization resolves %LOCALAPPDATA% through os.homedir() (native-mechanic-primitives.mjs:30-36) while C# and Python read the LOCALAPPDATA variable, so the languages open different vault files on the same host. Owner decision; trigger: first host with a redirected LOCALAPPDATA or the first AppContainer run of a Node kernel.",

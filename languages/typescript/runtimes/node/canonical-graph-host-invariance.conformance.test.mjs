@@ -26,7 +26,15 @@ const readJson = name => JSON.parse(fs.readFileSync(path.join(REPOSITORY_ROOT, n
 const vector = readJson("conformance/execution-graph/canonical-graph-host-invariance.v1.json");
 const hostLocatorFixture = readJson(vector.fixtureRefs.hostLocator);
 const stringOrderFixture = readJson(vector.fixtureRefs.stringOrder);
+const capabilityShapedFixture = readJson(vector.fixtureRefs.capabilityShaped);
 const vectorOf = vectorId => vector.vectors.find(item => item.vectorId === vectorId);
+
+// The estate declares a graph source in either shape: the flat shape
+// (top-level capabilityId/rootScenarioId) or the capability-shaped object
+// (`capability` object plus top-level scenarios) the compilation provider's
+// duck-typed fast path recognises. These accessors read both.
+const fixtureCapabilityId = sources => sources.capability?.capabilityId ?? sources.capabilityId;
+const fixtureRootScenarioId = sources => sources.capability?.rootScenarioId ?? sources.rootScenarioId;
 
 const SNAPSHOT_ID = "snapshot:canonical-graph-host-invariance";
 const PROJECTION_DIGEST = `sha256:${"0".repeat(64)}`;
@@ -59,7 +67,7 @@ function authorityResult(recordsets) {
 // The declared capability-authority read for a graph source: the estate shape
 // the compiler consumes, exactly as the read returns it.
 function fixtureBundle(sources) {
-  return { authority: authorityResult([[{ scenario_id: sources.rootScenarioId, graph_source: JSON.stringify(sources) }]]),
+  return { authority: authorityResult([[{ scenario_id: fixtureRootScenarioId(sources), graph_source: JSON.stringify(sources) }]]),
     closure: authorityResult([[]]), mechanics: authorityResult([[]]), graphSource: structuredClone(sources) };
 }
 
@@ -103,8 +111,8 @@ const GROUND_AUTHORITY_BYTES = Buffer.from(JSON.stringify(GROUND_AUTHORITY), "ut
 
 function readQueryFor(fixture) {
   const sourcesByCapability = {
-    [fixture.sources.capabilityId]: fixture.sources,
-    [RUN_DECLARED_GRAPH_ID]: compileGraphSource(fixture.sources.rootScenarioId)
+    [fixtureCapabilityId(fixture.sources)]: fixture.sources,
+    [RUN_DECLARED_GRAPH_ID]: compileGraphSource(fixtureRootScenarioId(fixture.sources))
   };
   return async (statement, options = {}) => {
     if (statement === DATA_ACCESS_AUTHORITY_GROUND_READ) {
@@ -114,7 +122,7 @@ function readQueryFor(fixture) {
     const sources = sourcesByCapability[options.input?.capabilityId];
     if (sources === undefined) throw new Error(`DATA_ACCESS_READ_NOT_DECLARED:${statement}`);
     if (statement === "SELECT capability-authority") {
-      return authorityResult([[{ scenario_id: sources.rootScenarioId, graph_source: JSON.stringify(sources) }]]);
+      return authorityResult([[{ scenario_id: fixtureRootScenarioId(sources), graph_source: JSON.stringify(sources) }]]);
     }
     if (statement === "SELECT capability-closure" || statement === "SELECT mechanic-definitions") {
       return authorityResult([[]]);
@@ -134,10 +142,11 @@ function credentialVaultOf(host) {
 // The declared compile-only command: the operation row's stop returns the
 // compiled circuit before any later operation runs. The authority read is
 // injected; the compile port delegates to the real compilation provider.
-function compileViaCommandCarrier(fixture, host) {
+function compileViaCommandCarrier(fixture, host, input) {
   return executeDatabaseCommand({
     deliveryType: "sfx-command-delivery.v1", operation: "capability compile",
-    request: { object: "capability", verb: "compile", subject: fixture.sources.capabilityId }
+    request: { object: "capability", verb: "compile", subject: fixtureCapabilityId(fixture.sources),
+      ...(input === undefined ? {} : { input: structuredClone(input) }) }
   }, {
     sdaRoot: REPOSITORY_ROOT,
     credentialVault: credentialVaultOf(host),
@@ -152,9 +161,9 @@ function compileViaCommandCarrier(fixture, host) {
 // The invocation boot's own ground: the real authority reader resolves the
 // declared reads through the injected session query, and the compile port
 // resolves through the per-language mechanic registry.
-function compileViaInvocationBoot(fixture, host) {
+function compileViaInvocationBoot(fixture, host, input = {}) {
   return invokeDeclaredCapabilityInSession({
-    request: { subject: fixture.sources.capabilityId, input: {} },
+    request: { subject: fixtureCapabilityId(fixture.sources), input: structuredClone(input) },
     sdaRoot: REPOSITORY_ROOT,
     credentialVault: credentialVaultOf(host),
     readQuery: readQueryFor(fixture),
@@ -219,4 +228,37 @@ test("declared string arrays sort ordinally on every host", async () => {
   assert.equal(compiled.canonicalGraph.edges.length, outcome.edgeCount);
   const variantCell = normalizeGraph(compiled.canonicalGraph).cells.find(cell => Array.isArray(cell.outcome?.variants));
   assert.deepEqual(variantCell.outcome.variants, outcome.variantOrder);
+});
+
+// U12 (authorityDigest hardening): the capability-shaped graph source is the
+// compilation provider's duck-typed fast path, and the command carrier threads
+// the invocation input through it as a sibling `input` member. The invocation
+// input is execution input, never authority: both inputs must compile to one
+// authorityDigest and one canonicalGraphDigest, through the provider directly
+// and through both boots.
+test("a capability-shaped source forgets the invocation input", async () => {
+  const vectorCase = vectorOf("capability-shaped-source-forgets-the-invocation-input");
+  const outcome = vectorCase.outcome;
+  const host = vector.hostEnvironments.find(item => item.hostId === vectorCase.hosts[0]);
+  await withHostEnvironment(host.environment, async () => {
+    const compiledByInput = [];
+    for (const input of vectorCase.invocationInputs) {
+      const compiled = await compileSemanticExecutionGraph({}, { ...structuredClone(capabilityShapedFixture.sources), input });
+      assert.deepEqual(compiled.input, input, "the invocation input still threads through the compile result");
+      compiledByInput.push({ authorityDigest: compiled.canonicalGraph.authority.authorityDigest,
+        canonicalGraphDigest: compiled.canonicalGraphDigest });
+    }
+    assert.deepEqual(compiledByInput, vectorCase.invocationInputs.map(() => ({
+      authorityDigest: outcome.authorityDigest, canonicalGraphDigest: outcome.canonicalGraphDigest })));
+    assert.equal(compiledByInput.length, 2);
+
+    for (const input of vectorCase.invocationInputs) {
+      const viaCarrier = await compileViaCommandCarrier(capabilityShapedFixture, host, input);
+      assert.equal(viaCarrier.outcome.result.canonicalGraphDigest, outcome.canonicalGraphDigest,
+        `declared compile-only command with ${JSON.stringify(input)}`);
+      const viaInvocation = await compileViaInvocationBoot(capabilityShapedFixture, host, input);
+      assert.equal(viaInvocation.outcome.result.canonicalGraphDigest, outcome.canonicalGraphDigest,
+        `invocation boot with ${JSON.stringify(input)}`);
+    }
+  });
 });
