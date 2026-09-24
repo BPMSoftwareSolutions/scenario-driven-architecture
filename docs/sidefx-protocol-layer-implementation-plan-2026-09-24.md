@@ -1,6 +1,6 @@
 # SideFX protocol layer — implementation plan (2026-09-24)
 
-**Status:** Revised per review `docs/sidefx-protocol-layer-implementation-plan-review-2026-09-24.md` ("the review"): approved for Phase 0–1, and Phases 2–4 approved with architectural amendments. All seven corrections are incorporated; the two blocking amendments (three altitude axes, two-tier identity) are normative in §1.1–§1.2, and the review's phase entry gates are enforced in §5. Phase 0 remains a decision gate; this plan commits no code. No protocol exists today outside the intent.
+**Status:** Revised per review `docs/sidefx-protocol-layer-implementation-plan-review-2026-09-24.md` ("the review"): approved for Phase 0–1, and Phases 2–4 approved with architectural amendments. All seven corrections are incorporated; the two blocking amendments (three altitude axes, two-tier identity) are normative in §1.1–§1.2, and the review's phase entry gates are enforced in §5. Phase 0 remains a decision gate; this plan commits no code. No protocol exists today outside the intent. **Wave 1 complete (2026-09-24) — see §11 for the close-out.**
 
 **Intent:** `docs/SideFX protocol layer.intent.md` ("the intent"). Its law: *the binary protocol does not become a second semantic authority; numeric IDs are a compact projection of canonical semantic identities* (intent:672).
 
@@ -391,3 +391,41 @@ Consumers that render the circuit fetch the graph (gzip 42.6 KB) either way.
 - **The kernel emits `SFX_TIMING` without being asked.** It does so under the host's environment (205 lines for hello), and the host discards every line.
 - **The documented proof command is wrong.** `--trace` is valid only on `capability observe`, not on `invoke` (`KernelEntry.cs:372`).
 - **Kernel and declared glyphs differ.** `display-output.mjs:8` renders `unobserved` as `—`; the declared presentation uses `–`.
+
+---
+
+## 11. Wave 1 close-out (2026-09-24)
+
+**Status:** Wave 1 complete. Phase 1 closes; Phases 2–4 are **Defer** with the §10.4 trigger; Phases 5–6 unscheduled. D5 and D6 were answered by the builder and are recorded in the header and strategy §5.
+
+### 11.1 Units, commits and releases
+
+| Unit | Commit(s) | Result |
+| --- | --- | --- |
+| **U1** estate allowlist (rows only) | sfx-embody `494af5e` | `read-observation-telemetry-authority` re-declared: `providerEvidence []` (key kept), `shapes` removed, `occurrenceId` removed from `observationFields`; installed definition digest `37afde35e08e1277d7a0bd7a2e1681d61d7207c6efce8d80b1b72855c3ea3e92`; dry run + from-transaction preflight + install + declared-read verification all green |
+| **U2** kernel filter parity | SDA `68c7c41` | 40-vector corpus `conformance/corpus/kernel/observation-filter.v1.json` + schema; C# reference verified 40/40 (no production change); Node and Python gained shapes, recursive deny, payloadRef, `failureMessage` clipping and the event/invocation budgets; Python top-level bool rejected |
+| **U3** G2 closure | SDA `e398cd5` (branch `sidefx-u3`, rebased onto U2, fast-forwarded) | Declared vault locator stays canonical and expands only at realization (C#/Node boot expansion removed); Node normalizer pinned to root collation; Python string-array sort ordinal; host-invariance vector green in all three languages |
+| Kernel release #1 | sfx-embody `6b5570d` | installed `a4d42641…` from SDA `68c7c41`; rollbacks `a2cf7f55` and earlier retained |
+| Kernel release #2 | sfx-embody `8993713` | installed `3224b653…` from SDA `e398cd5`; rollbacks retained |
+| Corpus re-capture | SDA `df1b42b` | `equity-observation.v1` re-captured on the U3 kernel (6,520,651 B raw, digest `f3056461…`, no user-profile paths, 873 cells/920 edges); benchmark replay 5/5 |
+| Consumer fixtures | sfx-platform `78c8817` (pushed `7ac170c..78c8817`) | `run-resolve-equity-market-price-evidence.json` (4,797,776 B, 36 pages) and `equity-rejected-trace.sse` (2,975,976 B) re-captured on `f3056461…`; mapping outputs regenerate byte-identically; 57/57 fixture tests green |
+
+### 11.2 Proofs
+
+- **U1 lane (equity, kernel `a2cf7f55` + U1 rows):** total stderr 2,641,927 → 2,482,127 B (−159,800). Attribution: `occurrenceId` −91,098 B, evidence/shapes −68,736 B; residual +52 B is run-variable values. Zero removed members remain on the lane; `cellExecutionId` unchanged.
+- **U2/U3 suites (post-rebase):** C# 189/189; Node 52/52 + `test:sej` 257/257; Python 558 passed.
+- **U3 digest invariance:** equity `canonicalGraphDigest = sha256:f3056461…` byte-identical under the default and `SIDEFX_PROCESS_ISOLATION=appcontainer` profiles; the vector fixture digest `sha256:9fe05958…` identical on alpha/beta/redirected hosts in C#, Node and Python; string-order `sha256:85d65af7…` (Python was `01cba438…`).
+- **Invocation proof (released kernel):** equity `observe --trace` exit 0, `EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED`, 1,078 observations, no `providerEvidence`/`occurrenceId`/shape members, graph record digest equals the compile digest, no host path anywhere in the record.
+
+### 11.3 Findings surfaced by Wave 1 (candidates for their own units)
+
+1. **`appcontainer` isolation poisons the install root for later low-integrity runs.** `ProcessIsolation.cs:592-612` adds a package-SID `(OI)(CI)(RX)` ACE to the kernel entry directory; subsequent default-profile invocations fail with `0x80008085` (apphost cannot resolve the executable path). The orchestration repaired the installed root by removing the ACE (`icacls ... /remove:g "*S-1-15-2-…"`); `appcontainer` and `off` still run. **Needs a kernel unit.**
+2. **Observation-benchmark capture gap:** the CLI `--json` delivery has no top-level `capabilityId`, which `capture` requires (`Program.cs:30`); the re-capture composed it manually. README fix owed.
+3. **Annotation withheld:** the sfx-platform re-capture worktree prepared the post-U3 note for `docs/circuit-event-material-baseline-2026-09-23.md:37` but it was **not** committed because the builder holds uncommitted edits to that same file. Text to apply:
+
+   > Re-capture basis (2026-09-24, post-U3): the equity fixtures were re-captured on the host-invariant U3 kernel (SDA `e398cd5`, installed kernel `3224b653…`); both equity captures now report `sha256:f3056461b869139d9dbb673793409b4698612f75abadb734cccd2261a52cef1f` (was `sha256:b7772ac1…`); hello-world is unchanged (`sha256:8b859397…`); mapping outputs regenerate byte for byte.
+
+4. **Node U3 test coverage gap:** the Node host-invariance test does not assert `authorityDigest` (C# and Python do).
+5. **Vector bookkeeping:** the U2 vector's `divergences` field still records the pre-fix Node/Python state.
+6. **Runner path bug (pre-existing):** `conformance/execution-graph/run-mechanic-conformance.mjs:15` does not URI-decode its path, so it fails in any repo path containing a space.
+7. **Earlier findings stand** (§10.5): host retention evicts 80 of 1,180 events during an equity run; hello does not bind host-style JSON input; unconditional `SFX_TIMING`; kernel/declared glyph mismatch; latent `authorityDigest` leak for a `capability:{…}`-shaped graph source; CR8 status in the transistor doc.

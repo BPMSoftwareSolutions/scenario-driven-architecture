@@ -127,3 +127,19 @@ Nothing is committed. Untracked or modified in SDA:
 sfx-embody, sfx-platform, fractal-lab and fractal-lab-providers are unchanged by this work; sfx-platform's own uncommitted changes belong to the builder. The installed kernel is still `a2cf7f55…`. The 8787 observer, bridge, host, `sda-telemetry` and Fractal Lab processes were left running, untouched.
 
 **First action next session:** get D5, D6 and the Wave 1 go from the builder. Then launch U1 and U2 in parallel, with U3 in its own worktree, using `docs/handoff/sidefx-protocol-layer-wave0/wave0-brief.md` as the brief template, updated with the unit's write paths.
+
+---
+
+## Addendum (2026-09-24, Wave 1 complete)
+
+Wave 1 ran to completion after this handoff: U1 installed; U2 and U3 committed and released (kernels `a4d42641…` → `3224b653…`, rollbacks retained); SDA corpus and sfx-platform fixtures re-captured. **Read plan §11 for the close-out**, the commits, the proofs, the U1 lane measurement (−159,800 B) and the new findings — notably the `appcontainer` ACL defect that breaks later low-integrity runs from an install root, repaired for the installed root.
+
+The builder answered D5 (stop after Phase 1; Phases 2–4 Defer with the §10.4 trigger) and D6 (keep the 8787 observer demo; no deletion, no Phase 1 observer edits). Both are recorded in the plan header, plan §11 and strategy §5.
+
+Repository state after Wave 1 (all pushed):
+- SDA `main`: U2 `68c7c41`, U3 `e398cd5` (branch `sidefx-u3` fast-forwarded), corpus re-capture `df1b42b`; docs at `bd078e9` plus this close-out.
+- sfx-embody `main`: U1 `494af5e`, kernel switches `6b5570d` and `8993713`.
+- sfx-platform `main`: fixture re-capture `78c8817`; the builder's uncommitted work is untouched, and the baseline-doc annotation is still owed (plan §11.3 item 3).
+- fractal-lab / fractal-lab-providers: untouched by Wave 1.
+
+Next session: no Wave 1 work remains; candidate units are plan §11.3 and the earlier §10.5 findings.
