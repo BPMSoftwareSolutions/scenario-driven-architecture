@@ -1,0 +1,88 @@
+{
+  "fixtureType": "sda-graph-compilation.fixture.v1",
+  "fixtureId": "graph-compilation-camelcase",
+  "sources": {
+    "capability": {
+      "capabilityId": "graph-compilation-camelcase",
+      "rootScenarioId": "root"
+    },
+    "scenarios": [
+      {
+        "scenarioId": "root",
+        "input": {
+          "inputId": "root-input",
+          "contract": {
+            "contractId": "intent.v1"
+          }
+        },
+        "event": {
+          "eventId": "root-event",
+          "executionAuthorityId": "root.v1"
+        },
+        "outcome": {
+          "outcomeId": "root-outcome",
+          "contract": {
+            "contractId": "result.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "root.v1",
+        "owningScenarioId": "root",
+        "operations": [
+          {
+            "operationId": "root.transform",
+            "cellId": "cell:mechanic:root.transform",
+            "kind": "invoke-port",
+            "portId": "root-transform-port",
+            "providerSlotId": "slot:root.transform",
+            "inputContractId": "intent.v1",
+            "outcomeContractId": "result.v1",
+            "dependsOnOperationIds": [],
+            "sourcePointer": "executionAuthorities/root/operations/0"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-fixture-contract-validator.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "root-transform-port",
+          "platformCapabilityId": "sda-authority-transformation-port.v1",
+          "configuration": {
+            "expression": {
+              "op": "object",
+              "fields": {
+                "credentialReference": {
+                  "op": "literal",
+                  "value": "vault"
+                },
+                "fallbackCompleted": {
+                  "op": "literal",
+                  "value": true
+                }
+              }
+            }
+          }
+        }
+      ],
+      "projectionBindings": []
+    },
+    "scenarioOutcomes": [
+      {
+        "scenarioId": "root",
+        "variants": [
+          "SUCCESS",
+          "FAILURE"
+        ]
+      }
+    ]
+  }
+}

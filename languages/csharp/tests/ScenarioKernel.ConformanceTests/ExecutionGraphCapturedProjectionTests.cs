@@ -263,6 +263,54 @@ public sealed class ExecutionGraphCapturedProjectionTests
         }
     }
 
+    // The live equity compile exposed the compiler's actual identity alphabet:
+    // fragment cells are named from the transformation's field paths, so a
+    // camelCase field name (expression.fields.credentialReference) travels
+    // verbatim into cellId, portId and edgeId. The public record declares that
+    // graph-minted projection grammar; it does not widen the estate grammar.
+    [Fact]
+    public async Task Compiler_minted_camel_case_field_path_identities_validate_against_the_public_schema()
+    {
+        var fixture = await FixtureAsync("graph-compilation-camelcase.sources.json");
+        var graph = new SemanticExecutionGraphCompiler()
+            .Compile(fixture["sources"]!.AsObject())["graph"]!.AsObject();
+        var record = SemanticExecutionGraphScheduler.PublicProjection(
+            graph, SemanticExecutionGraphCompiler.CanonicalGraphDigest(graph));
+
+        // The fixture really exercises the camelCase alphabet.
+        var camelCaseIdentities = graph["cells"]!.AsArray().SelectMany(cell => new[]
+        {
+            cell!["cellId"]!.GetValue<string>(),
+            cell["input"]!["portId"]!.GetValue<string>(),
+            cell["outcome"]!["portId"]!.GetValue<string>()
+        }).Where(identity => identity.Any(char.IsUpper)).ToList();
+        Assert.NotEmpty(camelCaseIdentities);
+        Assert.Contains(camelCaseIdentities, identity => identity.EndsWith(":expression.fields.credentialReference", StringComparison.Ordinal));
+
+        var captured = new ContractReference("execution-graph-captured.v1", "execution-graph-captured.v1.schema.json");
+        var validator = Validator(out var registry);
+        using (registry)
+        {
+            using var instance = JsonDocument.Parse(record.ToJsonString());
+            await validator.AdmitAsync(captured, instance.RootElement);
+
+            // The projection grammar never replaces the estate grammar: the same
+            // record still refuses a camelCase contractId.
+            var widenedContract = (JsonObject)record.DeepClone();
+            widenedContract["cells"]!.AsArray()[0]!["ports"]!["input"]!["contractId"] = "intentV1";
+            using var widenedInstance = JsonDocument.Parse(widenedContract.ToJsonString());
+            await Assert.ThrowsAsync<ContractAdmissionException>(() =>
+                validator.AdmitAsync(captured, widenedInstance.RootElement).AsTask());
+        }
+
+        // The exact-string lane join survives: every compiler-minted cell
+        // identity in the record is the canonical string, byte for byte.
+        Assert.True(graph["cells"]!.AsArray()
+            .Select(cell => cell!["cellId"]!.GetValue<string>())
+            .ToHashSet(StringComparer.Ordinal)
+            .SetEquals(record["cells"]!.AsArray().Select(cell => cell!["cellId"]!.GetValue<string>())));
+    }
+
     private const string LeakGraphDigest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private const string LeakSourceAuthorityDigest = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     private const string LeakCellAuthorityDigest = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
