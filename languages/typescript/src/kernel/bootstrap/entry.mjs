@@ -350,9 +350,16 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
     return { disposition: 'terminated', outcome: await runProject({ request: projectionRequest, bootConfiguration }) };
   }
   if (processEvidence && result.outcome?.evidence) {
-    result.outcome.evidence.timings.processSetup = setupTime;
-    result.outcome.evidence.timings.processTotal = performance.now() - started;
-    result.outcome.evidence.process = processEvidence;
+    const evidence = result.outcome.evidence;
+    // A declared stop returns empty evidence (the compile-only result). Both
+    // the C# kernel entry and the Python entry mint the timing envelope for it;
+    // this entry keeps the same observable contract instead of assuming a
+    // full-execution result.
+    if (evidence.timings === null || typeof evidence.timings !== 'object' || Array.isArray(evidence.timings))
+      evidence.timings = { unit: 'milliseconds', queries: {} };
+    evidence.timings.processSetup = setupTime;
+    evidence.timings.processTotal = performance.now() - started;
+    evidence.process = processEvidence;
   }
   return result;
 }

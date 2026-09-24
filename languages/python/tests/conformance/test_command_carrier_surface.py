@@ -10,6 +10,7 @@ and plan).
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import subprocess
@@ -18,11 +19,15 @@ from typing import Any, Mapping
 
 import pytest
 
+from scenario_kernel.kernel.bootstrap import declared_operation_carrier
 from scenario_kernel.kernel.bootstrap.boot_credential import release_boot_credential
 from scenario_kernel.kernel.bootstrap.command_carrier import (
     DatabaseCommandRejected,
+    execute_database_command,
     validate_database_command,
 )
+from scenario_kernel.kernel.bootstrap.data_access import DataAccess
+from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
 from scenario_kernel.kernel.bootstrap.runtime_configuration import read_kernel_boot_configuration
 
 from .repository_paths import REPOSITORY_ROOT
@@ -55,9 +60,11 @@ def _envelope(operation: str, request: Mapping[str, Any]) -> dict[str, Any]:
     return {"deliveryType": "sfx-command-delivery.v1", "operation": operation, "request": dict(request)}
 
 
-def _refusal_code(operation: str, request: Mapping[str, Any]) -> str:
+def _refusal_code(
+    operation: str, request: Mapping[str, Any], operations: Mapping[str, Any] | None = None
+) -> str:
     with pytest.raises(DatabaseCommandRejected) as error:
-        validate_database_command(_envelope(operation, request), _DECLARED_OPERATIONS)
+        validate_database_command(_envelope(operation, request), operations or _DECLARED_OPERATIONS)
     return str(error.value)
 
 
@@ -126,6 +133,152 @@ def test_declared_option_not_offered_is_not_applicable() -> None:
     assert _refusal_code(
         "list", {"object": "capability", "verb": "list", "display": True}
     ) == "OPTION_NOT_APPLICABLE"
+
+
+# The declared compile-only stop (D4): the stop is data on the operation row
+# (`stopWhen.stateMember`), interpreted by the carrier's stop_when seam. No
+# request member, flag or verb branch decides it.
+
+_CANONICAL_GRAPH: dict[str, Any] = {"graphId": "graph:say-hello-world", "cells": [], "edges": []}
+_CANONICAL_DIGEST = "sha256:" + ("a" * 64)
+_SESSION_IDENTITY: dict[str, Any] = {
+    "snapshotId": "snapshot:conformance",
+    "projectionDigest": "sha256:" + ("0" * 64),
+    "viewDefinitionDigest": "sha256:" + ("1" * 64),
+}
+_DECLARED_GRAPH_SOURCE: dict[str, Any] = {
+    "executionAuthorities": [{"owningScenarioId": "say-hello-world", "operations": [
+        {"kind": "invoke-port", "portId": "compile"},
+        {"kind": "invoke-port", "portId": "execute"},
+    ]}],
+    "interfaceAuthority": {"portBindings": [
+        {"portId": "compile", "configuration": {"platformCapabilityId": "test-compile"}},
+        {"portId": "execute", "configuration": {"platformCapabilityId": "test-execute"}},
+    ]},
+}
+
+
+def _compile_operations(stop_when: str | None = "canonicalGraph") -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "object": "capability", "verb": "compile", "subject": True,
+        "execution": "invocation", "subjectField": "capabilityId",
+    }
+    if stop_when is not None:
+        row["stopWhen"] = {"stateMember": stop_when}
+    return {"operations": {"compile": row}, "defaultView": "meaning", "defaultFormat": "text"}
+
+
+def _declared_graph_data_access() -> DataAccess:
+    def read(read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None) -> object:
+        if read_id == "execution-delivery":
+            return {
+                "recordsets": [
+                    [{"configuration": json.dumps({"capabilityId": "run-declared-graph",
+                                                   "requestExpression": "request",
+                                                   "resultExpression": "result"}),
+                      "provider_id": "test-provider"}],
+                    [{"default_target": "test-target"}],
+                ],
+                **_SESSION_IDENTITY,
+            }
+        if read_id == "capability-authority":
+            return {
+                "recordsets": [[{"scenario_id": "say-hello-world",
+                                 "graph_source": json.dumps(_DECLARED_GRAPH_SOURCE)}]],
+                **_SESSION_IDENTITY,
+            }
+        return {"recordsets": [[]], **_SESSION_IDENTITY}
+
+    return DataAccess(authority={}, read=read)
+
+
+def _unused_provider() -> None:
+    return None
+
+
+def _run_declared_compile(
+    monkeypatch: pytest.MonkeyPatch, stop_when: str | None
+) -> tuple[dict[str, Any], dict[str, bool]]:
+    executed = {"later": False}
+
+    def resolve_mechanic(
+        binding: Mapping[str, Any], sda_root: object, *, invocation: str = "configuration"
+    ) -> object:
+        def compile_mechanic(configuration: object, state: object, port_context: object) -> object:
+            return {
+                **(state if isinstance(state, Mapping) else {}),
+                "canonicalGraph": copy.deepcopy(_CANONICAL_GRAPH),
+                "canonicalGraphDigest": _CANONICAL_DIGEST,
+            }
+
+        def execute_mechanic(configuration: object, state: object, port_context: object) -> object:
+            executed["later"] = True
+            return {**(state if isinstance(state, Mapping) else {}), "executed": "ran"}
+
+        return compile_mechanic if binding.get("portId") == "compile" else execute_mechanic
+
+    def scheduler_providers(sda_root: object, host: Mapping[str, Any]) -> dict[str, Any]:
+        return {"test-provider": _unused_provider}
+
+    def read_query(statement: str, options: Mapping[str, object] | None = None) -> dict[str, object]:
+        return {}
+
+    monkeypatch.setattr(declared_operation_carrier, "resolve_platform_mechanic", resolve_mechanic)
+    monkeypatch.setattr(declared_operation_carrier, "resolve_scheduler_providers", scheduler_providers)
+    result = execute_database_command(
+        _envelope("capability compile", {"object": "capability", "verb": "compile", "subject": "say-hello-world"}),
+        sda_root=REPOSITORY_ROOT,
+        data_access=_declared_graph_data_access(),
+        session_evidence=ReadSessionEvidence(),
+        read_query=read_query,
+        command_operations=_compile_operations(stop_when),
+    )
+    return result, executed
+
+
+def test_declared_stop_returns_the_captured_graph_and_runs_no_later_operation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result, executed = _run_declared_compile(monkeypatch, "canonicalGraph")
+    assert executed["later"] is False
+    assert result["disposition"] == "terminated"
+    outcome = result["outcome"]
+    assert outcome["capabilityId"] == "say-hello-world"
+    assert outcome["scenarioId"] == "say-hello-world"
+    compiled = outcome["result"]
+    assert compiled["observationType"] == "execution-graph-captured.v1"
+    assert compiled["graphId"] == "graph:say-hello-world"
+    assert compiled["canonicalGraphDigest"] == _CANONICAL_DIGEST
+    assert compiled["cells"] == []
+    assert compiled["edges"] == []
+    assert "cellTestimony" not in compiled
+    assert outcome["evidence"] == {}
+
+
+def test_operation_without_a_declared_stop_executes_fully(monkeypatch: pytest.MonkeyPatch) -> None:
+    result, executed = _run_declared_compile(monkeypatch, None)
+    assert executed["later"] is True
+    outcome = result["outcome"]
+    assert outcome["result"]["executed"] == "ran"
+    assert outcome["result"]["canonicalGraph"]["graphId"] == "graph:say-hello-world"
+    assert outcome["evidence"]["authoritySource"] == "DATABASE"
+
+
+def test_the_stop_is_declared_on_the_row_never_carried_by_the_request() -> None:
+    admitted = validate_database_command(
+        _envelope("capability compile", {"object": "capability", "verb": "compile", "subject": "say-hello-world"}),
+        _compile_operations("canonicalGraph"),
+    )
+    assert admitted["verb"] == "compile"
+    assert "planOnly" not in admitted
+    assert "stopWhen" not in admitted
+    for member in ({"planOnly": True}, {"stopWhen": "canonicalGraph"}, {"stop": True}):
+        assert _refusal_code(
+            "capability compile",
+            {"object": "capability", "verb": "compile", "subject": "say-hello-world", **member},
+            _compile_operations("canonicalGraph"),
+        ) == "DATABASE_COMMAND_REJECTED", member
+    assert _compile_operations()["operations"]["compile"]["stopWhen"]["stateMember"] == "canonicalGraph"
 
 
 def _entry_environment() -> dict[str, str]:

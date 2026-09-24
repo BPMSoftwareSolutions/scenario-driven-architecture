@@ -288,6 +288,17 @@ def execute_database_command(
     if execution == "invocation":
         observed_plan: dict[str, Any] = {}
         captures_plan = spec.get("formats") is not None
+        # The operation row may declare a stop: the carrier returns the running
+        # state once it carries the declared member, and the invocation stops
+        # there (the declared compile-only verb stops at the compiled plan
+        # before any dispatch). The stop is declared data, never a request
+        # member or a flag.
+        declared_stop = spec.get("stopWhen")
+        stop_when_state_member = (
+            declared_stop.get("stateMember")
+            if isinstance(declared_stop, Mapping) and isinstance(declared_stop.get("stateMember"), str)
+            else None
+        )
 
         def capture_plan(state: Mapping[str, Any]) -> None:
             if "plan" not in observed_plan:
@@ -301,6 +312,7 @@ def execute_database_command(
             session_evidence=session_evidence,
             on_observation=on_observation,
             on_plan=capture_plan if captures_plan else None,
+            stop_when_state_member=stop_when_state_member,
             output_context=output_context,
         )
         if captures_plan and request.get("format") is not None:

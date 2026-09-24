@@ -350,6 +350,13 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // operation's declared reader. No verb names a mechanism here.
   const execution = typeof requestSpec.execution === 'string' ? requestSpec.execution : 'declared-read';
   const capturesPlan = requestSpec.formats !== undefined;
+  // The operation row may declare a stop: the carrier returns the running
+  // state once it carries the declared member, and the invocation stops there
+  // (the declared compile-only verb stops at the compiled plan before any
+  // dispatch). The stop is declared data, never a request member or a flag,
+  // and it applies to the invocation carrier exactly as in the C# carrier.
+  const stopWhenStateMember = execution === 'invocation' && object(requestSpec.stopWhen)
+    && typeof requestSpec.stopWhen.stateMember === 'string' ? requestSpec.stopWhen.stateMember : undefined;
   // A scenario may be selected positionally for a view, or carried in the
   // circuit operation's existing input. Neither is inferred from an identity.
   const selectedScenarioId = request.scenario
@@ -526,7 +533,24 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   } else {
     config.onState = capturePlan;
   }
-  const outcome = await measure('executeDeclaredGraph', () => executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, graphSource, config));
+  const outcome = await measure('executeDeclaredGraph', () => executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, graphSource,
+    stopWhenStateMember === undefined ? config
+      : { ...config, stopWhen: state => object(state) && object(state[stopWhenStateMember]) }));
+  // The declared stop (`stopWhen.stateMember` on the operation row): the carrier
+  // returned once the running state carried the declared member, so no later
+  // operation ran and no provider executed. The output is the compiled circuit
+  // itself. A plan that did not compile is a failure, never an empty or
+  // substitute circuit.
+  if (stopWhenStateMember !== undefined) {
+    const compiled = object(outcome) ? outcome : null;
+    const planGraph = compiled?.[stopWhenStateMember];
+    const planDigest = compiled?.canonicalGraphDigest;
+    if (!object(planGraph) || typeof planDigest !== 'string' || planDigest.length === 0)
+      throw new Error('CAPABILITY_PLAN_NOT_COMPILED');
+    return { disposition: 'terminated',
+      outcome: { capabilityId: selection.capabilityId, scenarioId: selected.scenario_id,
+        result: executionGraphCapturedRecord(planGraph, planDigest), evidence: {} } };
+  }
   if (capturedRecordFailure !== null) throw capturedRecordFailure;
   // A failed read is the domain failure the declared read raised, not an
   // outcome a caller should inspect: the delivery fails with its message.

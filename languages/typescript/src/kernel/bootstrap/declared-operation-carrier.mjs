@@ -81,6 +81,12 @@ export async function executeDeclaredCapability({ capabilityId, scenarioId, name
       const portContext = await declaredAuthorityPortContext(binding, await credentialVaultPortContext(binding, context));
       current = await invokePort(resolveCredentialVaultLocators(binding.configuration, context.credentialVault), current, portContext);
       if (typeof context?.onState === 'function') { try { context.onState(current, operation); } catch { /* State observation is not execution authority. */ } }
+      // A stopping point: after a declared operation whose resulting state
+      // satisfies it, the carrier returns that state and runs no later
+      // operation. The stop is declared by the operation row
+      // (`stopWhen.stateMember`, sda-kernel-command-operations.v1); the
+      // compile-only verb stops at the compiled plan this way.
+      if (context?.stopWhen?.(current) === true) return current;
     } else if (operation.kind === 'invoke-scenario') {
       const owner = ownerOfScenario(bundle, operation.scenarioId);
       if (!owner) throw new Error('ESTATE_TARGET_CAPABILITY_NOT_RESOLVED:' + operation.scenarioId);

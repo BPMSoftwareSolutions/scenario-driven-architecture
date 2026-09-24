@@ -36,6 +36,12 @@ class CarrierContext:
     providers: dict[str, Callable[..., object]] = field(default_factory=dict)
     mechanics: Mapping[str, Any] | None = None
     declarations: dict[str, AuthorityBundle] = field(default_factory=dict)
+    # A stopping point: after a declared operation whose resulting state
+    # satisfies it, the carrier returns that state and runs no later operation.
+    # The stop is declared by the operation row (`stopWhen.stateMember`,
+    # sda-kernel-command-operations.v1); the compile-only verb stops at the
+    # compiled plan this way.
+    stop_when: Callable[[State], bool] | None = None
 
 
 def read_root_authority(bundle: AuthorityBundle, scenario_id: str) -> Mapping[str, Any] | None:
@@ -136,6 +142,8 @@ def execute_declared_capability(
                     context.on_state(current, operation, binding)
                 except Exception:  # noqa: BLE001 - state observation is not execution authority
                     pass
+            if context.stop_when is not None and context.stop_when(current):
+                return current
         elif kind == "invoke-scenario":
             nested_id = str(operation.get("scenarioId"))
             owner = owner_of_scenario(bundle, nested_id)

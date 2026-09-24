@@ -160,6 +160,7 @@ def invoke_declared_capability_in_session(
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
     on_testimony: Callable[[Mapping[str, Any]], None] | None = None,
     on_plan: Callable[[Mapping[str, Any]], None] | None = None,
+    stop_when_state_member: str | None = None,
     output_context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """One invocation after the ground has opened its pinned read session."""
@@ -303,6 +304,15 @@ def invoke_declared_capability_in_session(
         testimony_sink = create_testimony_sink(
             selected_altitudes, plan_altitudes, lambda: coverage["all"], observe
         )
+    # The declared stop (`stopWhen.stateMember` on the operation row): the
+    # carrier returns the running state once it carries the declared member, so
+    # a compile-only verb stops at the compiled plan and no later operation
+    # runs, so no provider executes and no effect happens. The stop is declared
+    # data on the operation row, never a request member.
+    stop_when: Callable[[object], bool] | None = None
+    if stop_when_state_member is not None:
+        stop_member = stop_when_state_member
+        stop_when = lambda state: isinstance(state, Mapping) and isinstance(state.get(stop_member), Mapping)
     context = CarrierContext(
         sda_root=sda_root,
         data_access=data_access,
@@ -311,11 +321,29 @@ def invoke_declared_capability_in_session(
         on_testimony=testimony_sink,
         host=host,
         mechanics=bundle.mechanics,
+        stop_when=stop_when,
     )
     outcome = measure(
         "executeDeclaredGraph",
         lambda: execute_declared_capability("run-declared-graph", graph_source, context),
     )
+    if stop_when_state_member is not None:
+        # The output is the compiled circuit itself. A plan that did not compile
+        # is a failure, never an empty or substitute circuit.
+        compiled = outcome if isinstance(outcome, Mapping) else None
+        plan_graph = compiled.get(stop_when_state_member) if compiled is not None else None
+        plan_digest = compiled.get("canonicalGraphDigest") if compiled is not None else None
+        if not isinstance(plan_graph, Mapping) or not isinstance(plan_digest, str) or not plan_digest:
+            raise RuntimeError("CAPABILITY_PLAN_NOT_COMPILED")
+        return {
+            "disposition": "terminated",
+            "outcome": {
+                "capabilityId": selection.get("capabilityId"),
+                "scenarioId": selected.get("scenario_id"),
+                "result": execution_graph_captured_record(plan_graph, plan_digest),
+                "evidence": {},
+            },
+        }
     if "error" in record_failure:
         raise record_failure["error"]
     # The declared observation projection: the planned-versus-observed overlay and
