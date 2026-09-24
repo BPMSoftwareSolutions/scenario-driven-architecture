@@ -1,8 +1,14 @@
 {
   "fixture": "conformance/corpus/performance/equity-observation.v1.json.gz",
-  "uncompressedBytes": 2639410,
-  "compressedBytes": 130879,
-  "sha256": "0a7566a9e932297de52f75476d518f61c895e1e32dd169ec00b96a4a5e70d481",
-  "inputBytes": 1637367,
-  "expectedBytes": 974400
+  "fixtureType": "observation-projection-benchmark.v1",
+  "uncompressedBytes": 6520651,
+  "compressedBytes": 346872,
+  "sha256": "4908a2781381306fd8d8d8dc1bdeb4787c5e06fc6330df01d1b0824546d5a7a7",
+  "compressedSha256": "cd224159f71855fc8fd97e967d0761893ce3d778fb34b01b49362c53bb8275dc",
+  "inputBytes": 4287172,
+  "expectedBytes": 2205836,
+  "graphId": "graph:resolve-equity-market-price-evidence",
+  "canonicalGraphDigest": "sha256:f3056461b869139d9dbb673793409b4698612f75abadb734cccd2261a52cef1f",
+  "digestBasis": "post-U3, host-independent",
+  "digestBasisNote": "U3 (sda e398cd5) closed G2: the canonical graph keeps the declared vault locator (%LOCALAPPDATA%\\sfx\\vault) and expands it at realization only. The uncompressed capture contains no literal host path (0 matches for C:\\Users, the account name, /Users/ and AppData); canonicalGraphDigest equals the installed kernel's `capability compile` digest under both --input {} and --input SPY."
 }
