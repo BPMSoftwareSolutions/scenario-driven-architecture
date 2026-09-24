@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.Consumer;
 using ScenarioKernel.Adapters.Graph;
+using ScenarioKernel.Adapters.Schema;
 
 namespace ScenarioKernel.Bootstrap;
 
@@ -94,7 +95,7 @@ public static class InvocationBoot
         var rootRows = (bundle.Authority["recordsets"] as JsonArray)?[0] as JsonArray;
         if (rootRows is null || rootRows.Count == 0 || rootRows[0] is not JsonObject selected)
             throw new InvalidOperationException("CAPABILITY_NOT_FOUND");
-        var caseInput = CanonicalInput(request, cli);
+        var caseInput = CanonicalInput(request, cli, bundle.GraphSource);
         // The observed testimony is admitted by its declared altitude. The
         // altitude vocabulary is the interface's declared readings' altitude
         // union; the requested altitudes are admitted against it where the
@@ -591,20 +592,43 @@ public static class InvocationBoot
         return true;
     }
 
-    private static JsonNode? CanonicalInput(JsonObject request, JsonObject cli)
+    /// <summary>
+    /// The canonical input for one invocation. A request that names JSON is bound
+    /// through the capability's declared CLI input mapping (contract, path and
+    /// declared fields), and the resulting document is admitted against the
+    /// declared input contract by the same schema-contract admission the graph
+    /// path enforces. An object already carrying the declared contract id is the
+    /// canonical document and passes through unchanged. A capability that
+    /// declares no input mapping keeps the parsed value verbatim.
+    /// </summary>
+    public static JsonNode? CanonicalInput(JsonObject request, JsonObject cli, JsonObject? graphSource = null)
     {
         if (request["input"] is null) return null;
-        if (request["input"] is not JsonValue value || !value.TryGetValue<string>(out var raw))
-            return request["input"]!.DeepClone();
         var declaredInput = cli["input"] as JsonObject;
         var inputType = request["inputType"]?.GetValue<string>()
             ?? declaredInput?["type"]?.GetValue<string>()
             ?? "json";
         if (inputType == "json")
         {
-            try { return JsonNode.Parse(raw); }
-            catch (Exception error) { throw new InvalidOperationException("CAPABILITY_INPUT_JSON_REJECTED", error); }
+            var raw = request["input"]!;
+            JsonNode? value;
+            if (raw is JsonValue rawScalar && rawScalar.TryGetValue<string>(out var rawText))
+            {
+                try { value = JsonNode.Parse(rawText); }
+                catch (JsonException)
+                {
+                    if (!DeclaredInputMapping(declaredInput))
+                        throw new InvalidOperationException("CAPABILITY_INPUT_JSON_REJECTED");
+                    // An already-parsed JSON string is the scalar value itself.
+                    value = JsonValue.Create(rawText);
+                }
+            }
+            else value = raw.DeepClone();
+            if (!DeclaredInputMapping(declaredInput)) return value;
+            return BindJsonInput(declaredInput!, value, graphSource);
         }
+        if (request["input"] is not JsonValue scalarNode || !scalarNode.TryGetValue<string>(out var text))
+            return request["input"]!.DeepClone();
         if (inputType is "number" or "boolean" or "text")
         {
             var path = declaredInput?["path"]?.GetValue<string>()
@@ -613,9 +637,9 @@ public static class InvocationBoot
                 ?? throw new InvalidOperationException("CAPABILITY_INPUT_NOT_DECLARED");
             JsonNode? scalar = inputType switch
             {
-                "number" => JsonValue.Create(double.Parse(raw, System.Globalization.CultureInfo.InvariantCulture)),
-                "boolean" => JsonValue.Create(raw == "true"),
-                _ => JsonValue.Create(raw)
+                "number" => JsonValue.Create(double.Parse(text, System.Globalization.CultureInfo.InvariantCulture)),
+                "boolean" => JsonValue.Create(text == "true"),
+                _ => JsonValue.Create(text)
             };
             var canonical = new JsonObject { ["contractId"] = contract };
             SetInputPath(canonical, path, scalar);
@@ -625,6 +649,71 @@ public static class InvocationBoot
             return canonical;
         }
         throw new InvalidOperationException("CAPABILITY_INPUT_TYPE_NOT_OFFERED");
+    }
+
+    private static bool DeclaredInputMapping(JsonObject? declared) =>
+        declared?["contract"]?.GetValue<string>() is { Length: > 0 }
+        && declared?["path"]?.GetValue<string>() is { Length: > 0 };
+
+    /// <summary>
+    /// The declared contract catalog: the estate graph source carries its
+    /// contract authorities, and a compiled plan carrier carries the same shape
+    /// as a catalog.
+    /// </summary>
+    private static JsonObject? ContractCatalog(JsonObject? graphSource)
+    {
+        if (graphSource is null) return null;
+        foreach (var key in new[] { "contractCatalog", "contractAuthorities" })
+            if (graphSource[key] is JsonObject catalog && catalog["contracts"] is JsonObject)
+                return catalog;
+        return null;
+    }
+
+    private static void AdmitCanonicalInput(JsonObject? graphSource, string contractId, JsonNode? value)
+    {
+        using var admission = new SemanticContractCatalogAdmission(ContractCatalog(graphSource) ?? new JsonObject());
+        if (!admission.AdmitsAsync(contractId, value).GetAwaiter().GetResult())
+            throw new InvalidOperationException($"CAPABILITY_INPUT_JSON_REJECTED: '{contractId}'");
+    }
+
+    private static JsonNode BindJsonInput(JsonObject declared, JsonNode? value, JsonObject? graphSource)
+    {
+        var contract = declared["contract"]!.GetValue<string>();
+        var path = declared["path"]!.GetValue<string>();
+        if (value is JsonObject document && document["contractId"]?.GetValue<string>() == contract)
+        {
+            var passedThrough = (JsonObject)document.DeepClone();
+            AdmitCanonicalInput(graphSource, contract, passedThrough);
+            return passedThrough;
+        }
+        JsonObject canonical;
+        if (value is JsonObject members)
+        {
+            canonical = new JsonObject { ["contractId"] = contract };
+            var container = canonical;
+            var segments = path.Split('.');
+            foreach (var segment in segments.Take(segments.Length - 1))
+            {
+                if (container[segment] is not JsonObject next)
+                {
+                    next = new JsonObject();
+                    container[segment] = next;
+                }
+                container = next;
+            }
+            foreach (var member in members) container[member.Key] = member.Value?.DeepClone();
+            canonical["contractId"] = contract;
+        }
+        else
+        {
+            canonical = new JsonObject { ["contractId"] = contract };
+            SetInputPath(canonical, path, value?.DeepClone());
+        }
+        if (declared["fields"] is JsonObject fields)
+            foreach (var field in fields)
+                SetInputPath(canonical, field.Key, field.Value?.DeepClone());
+        AdmitCanonicalInput(graphSource, contract, canonical);
+        return canonical;
     }
 
     private static void SetInputPath(JsonObject target, string path, JsonNode? value)

@@ -8,6 +8,7 @@ import { readExecutionDelivery } from './delivery-read.mjs';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { executionGraphCapturedRecord } from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
+import { createSynchronousSchemaAdmission } from '../../../runtimes/node/schema-contract-admission-provider.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -68,6 +69,86 @@ function buildCanonicalInput(declared, type, raw) {
   const input = setInputPath({ contractId: declared.contract }, declared.path, value);
   for (const [path, defaultValue] of Object.entries(declared.fields ?? {})) setInputPath(input, path, defaultValue);
   return input;
+}
+
+function declaredInputMapping(declared) {
+  return object(declared) && typeof declared.contract === 'string' && declared.contract.length > 0
+    && typeof declared.path === 'string' && declared.path.length > 0;
+}
+
+// The declared contract catalog: the estate graph source carries its contract
+// authorities, and a compiled plan carrier carries the same shape as a catalog.
+function contractCatalog(graphSource) {
+  if (!object(graphSource)) return null;
+  for (const key of ['contractCatalog', 'contractAuthorities']) {
+    const catalog = graphSource[key];
+    if (object(catalog) && object(catalog.contracts)) return catalog;
+  }
+  return null;
+}
+
+// The bound canonical document is admitted against the declared input contract
+// by the same scheduler-native schema-contract capability the graph path
+// enforces; a value the contract refuses never reaches a cell.
+function admitCanonicalInput(graphSource, contractId, value) {
+  const admission = createSynchronousSchemaAdmission(contractCatalog(graphSource) ?? { contracts: {} });
+  if (!admission.admits(contractId, value)) throw new Error(`CAPABILITY_INPUT_JSON_REJECTED: '${contractId}'`);
+}
+
+// The host-style JSON input: the declared CLI input mapping (contract, path,
+// declared fields) composes the canonical document from the parsed value, and
+// the result is admitted against the declared contract. An object already
+// carrying the declared contract id is the canonical document and passes
+// through unchanged. A capability that declares no input mapping keeps the
+// parsed value verbatim.
+function bindJsonInput(graphSource, declared, value) {
+  const contract = declared.contract;
+  const path = declared.path;
+  if (object(value) && value.contractId === contract) {
+    const canonical = structuredClone(value);
+    admitCanonicalInput(graphSource, contract, canonical);
+    return canonical;
+  }
+  let canonical;
+  if (object(value)) {
+    canonical = { contractId: contract };
+    const segments = path.split('.');
+    let container = canonical;
+    for (const segment of segments.slice(0, -1)) {
+      if (!object(container[segment])) container[segment] = {};
+      container = container[segment];
+    }
+    for (const [key, member] of Object.entries(value)) container[key] = structuredClone(member);
+    canonical.contractId = contract;
+  } else canonical = setInputPath({ contractId: contract }, path, structuredClone(value));
+  for (const [fieldPath, defaultValue] of Object.entries(declared.fields ?? {}))
+    setInputPath(canonical, fieldPath, structuredClone(defaultValue));
+  admitCanonicalInput(graphSource, contract, canonical);
+  return canonical;
+}
+
+// One canonical input for the invocation. A request that names JSON is bound
+// through the capability's declared input mapping; a declared scalar type is
+// placed at its declared path; without a declared mapping the parsed JSON value
+// (or the typed scalar) passes verbatim.
+export function canonicalInputValue(graphSource, declared, inputType, raw) {
+  if (raw === undefined) return undefined;
+  const resolved = inputType ?? declared?.type ?? 'json';
+  if (resolved === 'json') {
+    let value = structuredClone(raw);
+    if (typeof raw === 'string') {
+      try { value = JSON.parse(raw); }
+      catch (error) {
+        if (!declaredInputMapping(declared)) throw new Error('CAPABILITY_INPUT_JSON_REJECTED');
+        // An already-parsed JSON string is the scalar value itself, not raw text.
+        value = raw;
+      }
+    }
+    if (!declaredInputMapping(declared)) return value;
+    return bindJsonInput(graphSource, declared, value);
+  }
+  if (typeof raw !== 'string') return structuredClone(raw);
+  return buildCanonicalInput(declared, resolved, raw);
 }
 
 // One invocation after the ground has opened its pinned read session: the
@@ -138,15 +219,7 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
     { retainObjects: false, documents: false, timings: timings.queries }));
   const cli = readCliConfiguration(bundle);
   const selected = bundle.authority.recordsets[0][0];
-  let input;
-  if (typeof request.input !== 'string') input = structuredClone(request.input);
-  else {
-    const inputType = request.inputType ?? cli.input?.type ?? 'json';
-    if (inputType === 'json') {
-      try { input = JSON.parse(request.input); }
-      catch { throw new Error('CAPABILITY_INPUT_JSON_REJECTED'); }
-    } else input = buildCanonicalInput(cli.input, inputType, request.input);
-  }
+  const input = canonicalInputValue(bundle.graphSource, cli.input, request.inputType, request.input);
   // The canonical graph carries declared configuration exactly as declared:
   // a host-rooted vault locator (`%LOCALAPPDATA%\sfx\vault`) resolves only
   // when a provider realizes it, never before compile.

@@ -262,6 +262,116 @@ def test_usage_failures_exit_two_without_a_connection() -> None:
     assert rejected.value.code == "COMMAND_REJECTED"
 
 
+# The host-style JSON input binding (U13): the declared CLI input mapping and
+# the declared input contract admission, mirrored across the three carriers.
+
+HELLO_CONTRACT = "hello-world-request.v1"
+HELLO_SCHEMA = {
+    "$id": "https://schemas.example/hello-world-request.v1.schema.json",
+    "type": "object",
+    "required": ["contractId", "payload"],
+    "additionalProperties": False,
+    "properties": {
+        "contractId": {"const": HELLO_CONTRACT},
+        "payload": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": False,
+            "properties": {"name": {"type": "string", "minLength": 1}},
+        },
+    },
+}
+EQUITY_CONTRACT = "live-equity-price-request.v1"
+EQUITY_SCHEMA = {
+    "$id": "https://schemas.example/live-equity-price-request.v1.schema.json",
+    "type": "object",
+    "required": ["contractId", "payload"],
+    "properties": {
+        "contractId": {"const": EQUITY_CONTRACT},
+        "payload": {
+            "type": "object",
+            "required": ["symbol", "region"],
+            "properties": {"symbol": {"type": "string", "minLength": 1}, "region": {"type": "string", "minLength": 1}},
+        },
+    },
+}
+HELLO_INPUT = {"type": "text", "contract": HELLO_CONTRACT, "path": "payload.name"}
+EQUITY_INPUT = {
+    "type": "text",
+    "contract": EQUITY_CONTRACT,
+    "path": "payload.symbol",
+    "fields": {"payload.region": "US"},
+}
+GREETING_EXPRESSION = {
+    "op": "format",
+    "template": "Hello {name}!",
+    "values": {"name": {"op": "path", "from": "scenarioInput", "path": "payload.name"}},
+}
+
+
+def _graph_source_with_catalog(contract_id: str, schema: object, declared: object | None) -> dict[str, object]:
+    return {
+        "interfaceAuthority": {
+            "interfaces": (
+                [{"kind": "cli", "configuration": {"input": declared}}] if declared is not None else []
+            )
+        },
+        "contractAuthorities": {"contracts": {contract_id: {"schema": schema, "schemaId": schema["$id"]}}},
+    }
+
+
+def _bind_input(declared: object | None, graph_source: object | None, value: object) -> object:
+    from scenario_kernel.kernel.bootstrap.invocation_boot import _canonical_input
+
+    return _canonical_input({"inputType": "json", "input": value}, {"input": declared}, graph_source)
+
+
+def test_json_object_input_binds_through_the_declared_cli_mapping() -> None:
+    from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
+
+    bound = _bind_input(HELLO_INPUT, _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT),
+                        {"name": "Sidney"})
+    assert bound == {"contractId": HELLO_CONTRACT, "payload": {"name": "Sidney"}}
+    assert evaluate(GREETING_EXPRESSION, {"scenarioInput": bound}) == "Hello Sidney!"
+
+
+def test_json_string_input_binds_the_scalar_at_the_declared_leaf() -> None:
+    from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
+
+    source = _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT)
+    parsed = _bind_input(HELLO_INPUT, source, "Sidney")
+    assert parsed == {"contractId": HELLO_CONTRACT, "payload": {"name": "Sidney"}}
+    assert evaluate(GREETING_EXPRESSION, {"scenarioInput": parsed}) == "Hello Sidney!"
+    quoted = _bind_input(HELLO_INPUT, source, '"Sidney"')
+    assert quoted == {"contractId": HELLO_CONTRACT, "payload": {"name": "Sidney"}}
+
+
+def test_json_wrong_shape_is_refused_never_hello_null() -> None:
+    from scenario_kernel.kernel.bootstrap.invocation_boot import CapabilityInputError
+
+    with pytest.raises(CapabilityInputError) as error:
+        _bind_input(HELLO_INPUT, _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT),
+                    {"nome": "Sidney"})
+    assert error.value.args[0].startswith("CAPABILITY_INPUT_JSON_REJECTED")
+
+
+def test_json_already_canonical_document_passes_through_unchanged() -> None:
+    canonical = {"contractId": HELLO_CONTRACT, "payload": {"name": "Sidney"}}
+    bound = _bind_input(HELLO_INPUT, _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT), canonical)
+    assert bound == canonical
+
+
+def test_json_declared_fields_merge_at_their_declared_paths() -> None:
+    bound = _bind_input(EQUITY_INPUT, _graph_source_with_catalog(EQUITY_CONTRACT, EQUITY_SCHEMA, EQUITY_INPUT),
+                        {"symbol": "QQQ"})
+    assert bound == {"contractId": EQUITY_CONTRACT, "payload": {"symbol": "QQQ", "region": "US"}}
+
+
+def test_json_without_a_declared_mapping_passes_verbatim() -> None:
+    bound = _bind_input(None, {"interfaceAuthority": {"interfaces": []}}, {"name": "Sidney"})
+    assert bound == {"name": "Sidney"}
+
+
 def test_help_writes_the_carrier_surface_on_standard_output() -> None:
     if not _connection_available():
         pytest.skip("the declared credential vault does not release the boot credential")
@@ -299,6 +409,33 @@ def test_config_rejection_reports_on_stderr_with_json(tmp_path: Path) -> None:
     )
     assert code == 4
     assert "RUNTIME_CONFIGURATION_REJECTED" in stderr.getvalue()
+
+
+@requires_connection
+def test_host_style_json_input_binds_for_hello_world_sql() -> None:
+    for raw in ('{"name":"Sidney"}', '"Sidney"'):
+        completed = subprocess.run(
+            _entry_command("capability", "invoke", "hello-world-sql",
+                           "--input", raw, "--input-type", "json", "--json"),
+            cwd=REPOSITORY_ROOT,
+            env=_entry_environment(),
+            capture_output=True,
+            text=True,
+            timeout=240,
+        )
+        assert completed.returncode == 0, completed.stderr
+        assert "Hello Sidney!" in completed.stdout
+    refused = subprocess.run(
+        _entry_command("capability", "invoke", "hello-world-sql",
+                       "--input", '{"nome":"Sidney"}', "--input-type", "json", "--json"),
+        cwd=REPOSITORY_ROOT,
+        env=_entry_environment(),
+        capture_output=True,
+        text=True,
+        timeout=240,
+    )
+    assert refused.returncode != 0
+    assert "CAPABILITY_INPUT_JSON_REJECTED" in (refused.stderr + refused.stdout)
 
 
 @requires_connection

@@ -132,19 +132,98 @@ def _build_canonical_input(declared: object, input_type: str, raw: object) -> di
     return canonical
 
 
-def _canonical_input(request: Mapping[str, Any], cli: Mapping[str, Any]) -> object:
+def _declared_input_mapping(declared: object) -> bool:
+    return (
+        isinstance(declared, Mapping)
+        and isinstance(declared.get("contract"), str)
+        and bool(declared["contract"])
+        and isinstance(declared.get("path"), str)
+        and bool(declared["path"])
+    )
+
+
+def _contract_catalog(graph_source: object) -> Mapping[str, Any] | None:
+    """The declared contract catalog: the estate graph source carries its
+    contract authorities; a compiled plan carrier carries the same shape as a
+    catalog."""
+
+    if not isinstance(graph_source, Mapping):
+        return None
+    for key in ("contractCatalog", "contractAuthorities"):
+        catalog = graph_source.get(key)
+        if isinstance(catalog, Mapping) and isinstance(catalog.get("contracts"), Mapping):
+            return catalog
+    return None
+
+
+def _admit_canonical_input(graph_source: object, contract_id: str, value: object) -> None:
+    """Admit the bound document through the same schema-contract capability the
+    graph execution path enforces; a value the declared contract refuses never
+    reaches a cell."""
+
+    from scenario_kernel.platform.consumer import _plan_contract_admission
+
+    catalog = _contract_catalog(graph_source)
+    admits = _plan_contract_admission(
+        {"contractCatalog": catalog if isinstance(catalog, Mapping) else {}}
+    )
+    if admits is None or not admits(contract_id, value):
+        raise CapabilityInputError("CAPABILITY_INPUT_JSON_REJECTED: '" + contract_id + "'")
+
+
+def _bind_json_input(declared: object, value: object, graph_source: object) -> dict[str, Any]:
+    """Compose the canonical document from a parsed JSON value through the
+    declared input mapping (contract, path, declared fields) and admit it."""
+
+    contract = str(declared["contract"])
+    path = str(declared["path"])
+    if isinstance(value, Mapping) and value.get("contractId") == contract:
+        canonical = copy.deepcopy(dict(value))
+        _admit_canonical_input(graph_source, contract, canonical)
+        return canonical
+    if isinstance(value, Mapping):
+        canonical: dict[str, Any] = {"contractId": contract}
+        container = canonical
+        for segment in path.split(".")[:-1]:
+            if not _object(container.get(segment)):
+                container[segment] = {}
+            container = container[segment]
+        for key, member in value.items():
+            container[str(key)] = copy.deepcopy(member)
+        canonical["contractId"] = contract
+    else:
+        canonical = _set_input_path({"contractId": contract}, path, copy.deepcopy(value))
+    fields = declared.get("fields")
+    if isinstance(fields, Mapping):
+        for field_path, default in fields.items():
+            if isinstance(field_path, str):
+                _set_input_path(canonical, field_path, copy.deepcopy(default))
+    _admit_canonical_input(graph_source, contract, canonical)
+    return canonical
+
+
+def _canonical_input(request: Mapping[str, Any], cli: Mapping[str, Any], graph_source: object = None) -> object:
     if "input" not in request:
         return None
     raw = request["input"]
-    if not isinstance(raw, str):
-        return copy.deepcopy(raw)
     declared_input = cli.get("input")
     input_type = request.get("inputType") or (declared_input.get("type") if isinstance(declared_input, Mapping) else None) or "json"
     if input_type == "json":
-        try:
-            return json.loads(raw)
-        except ValueError as error:
-            raise CapabilityInputError("CAPABILITY_INPUT_JSON_REJECTED") from error
+        if isinstance(raw, str):
+            try:
+                value = json.loads(raw)
+            except ValueError as error:
+                if not _declared_input_mapping(declared_input):
+                    raise CapabilityInputError("CAPABILITY_INPUT_JSON_REJECTED") from error
+                # An already-parsed JSON string is the scalar value itself, not raw text.
+                value = raw
+        else:
+            value = copy.deepcopy(raw)
+        if not _declared_input_mapping(declared_input):
+            return value
+        return _bind_json_input(declared_input, value, graph_source)
+    if not isinstance(raw, str):
+        return copy.deepcopy(raw)
     if not isinstance(input_type, str):
         raise CapabilityInputError("CAPABILITY_INPUT_TYPE_NOT_OFFERED")
     return _build_canonical_input(declared_input, input_type, raw)
@@ -204,7 +283,7 @@ def invoke_declared_capability_in_session(
     if not isinstance(root_recordsets, list) or not root_recordsets or not root_recordsets[0]:
         raise RuntimeError("CAPABILITY_NOT_FOUND")
     selected = root_recordsets[0][0]
-    case_input = _canonical_input(request, cli)
+    case_input = _canonical_input(request, cli, bundle.graph_source)
     # The observed testimony is admitted by its declared altitude. The altitude
     # vocabulary is the interface's declared readings' altitude union; the
     # requested altitudes are admitted against it where the interface declares

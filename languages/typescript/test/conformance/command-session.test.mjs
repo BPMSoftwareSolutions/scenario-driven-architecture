@@ -71,3 +71,24 @@ for (const profile of ['human', 'evidence']) {
     assert.ok(phases.includes('session-rollback-and-close'));
   });
 }
+
+// Host-style JSON input binds for hello-world-sql on the live estate (U13):
+// the object, the JSON string and the already-canonical document all greet
+// Sidney, and a wrong-shaped object is a declared refusal, never Hello null!.
+test('host-style JSON input binds for hello-world-sql', { skip: process.env.SFX_CLI_SQL_TESTS !== '1' }, () => {
+  const args = nodeEntryArgs(root, host).map(value => value.replaceAll('{installRoot}', root)).slice(0, -3);
+  const env = { ...process.env };
+  delete env.SIDEFX_OBSERVE;
+  const run = input => spawnSync(process.execPath,
+    [...args, 'capability', 'invoke', 'hello-world-sql', '--input', input, '--input-type', 'json', '--json'],
+    { cwd: root, env, encoding: 'utf8', timeout: 90000, maxBuffer: 4 * 1024 * 1024 });
+  for (const input of ['{"name":"Sidney"}', '"Sidney"']) {
+    const result = run(input);
+    assert.equal(result.status, 0, `${input}: ${result.stderr}`);
+  }
+  const bound = run('{"name":"Sidney"}');
+  assert.ok(bound.stdout.includes('Hello Sidney!'), bound.stdout);
+  const refused = run('{"nome":"Sidney"}');
+  assert.notEqual(refused.status, 0);
+  assert.ok((refused.stderr + refused.stdout).includes('CAPABILITY_INPUT_JSON_REJECTED'));
+});

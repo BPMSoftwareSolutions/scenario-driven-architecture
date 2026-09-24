@@ -3,6 +3,7 @@ import { resolveOutput } from './command-output.mjs';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
+import { canonicalInputValue } from './invocation-boot.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { contentBytes, createDataAccess } from './data-access.mjs';
 import { EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE, executionGraphCapturedRecord }
@@ -57,6 +58,10 @@ export async function loadCommandOperations(context = {}) {
 }
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+// A graph source supplied as the invocation input is the authority handed to
+// the kernel, never a capability input to bind through its CLI mapping.
+const suppliedGraphInput = value => object(value) && typeof value.capabilityId === 'string'
+  && Array.isArray(value.scenarios) && Array.isArray(value.executionAuthorities);
 const requestFields = ['object', 'verb', 'subject', 'namespace', 'input', 'inputType', 'query', 'as', 'scenario', 'format', 'display', 'observationAltitudes'];
 
 // The declared display document's rendering styles. A named format outside this
@@ -179,28 +184,6 @@ async function loadExpressionEvaluator(sdaRoot) {
     expressionEvaluators.set(url.href, import(url.href).then(module => module.evaluateExpression));
   }
   return expressionEvaluators.get(url.href);
-}
-
-const INPUT_TYPES = new Set(['json', 'text', 'number', 'boolean']);
-
-function setInputPath(target, path, value) {
-  const segments = path.split('.');
-  let current = target;
-  for (const segment of segments.slice(0, -1)) { if (!object(current[segment])) current[segment] = {}; current = current[segment]; }
-  current[segments[segments.length - 1]] = value;
-  return target;
-}
-
-// Build the canonical input the contract expects from a typed scalar and the
-// capability's declared mapping: the contract, the path for the scalar, and any
-// declared field defaults the capability states for its CLI surface.
-function buildCanonicalInput(declared, type, raw) {
-  if (!declared || typeof declared.contract !== 'string' || typeof declared.path !== 'string') throw new Error('CAPABILITY_INPUT_NOT_DECLARED');
-  if (!INPUT_TYPES.has(type) || type === 'json') throw new Error('CAPABILITY_INPUT_TYPE_NOT_OFFERED');
-  const value = type === 'number' ? Number(raw) : type === 'boolean' ? raw === true || raw === 'true' : String(raw);
-  const input = setInputPath({ contractId: declared.contract }, declared.path, value);
-  for (const [path, defaultValue] of Object.entries(declared.fields ?? {})) setInputPath(input, path, defaultValue);
-  return input;
 }
 
 export function validateDatabaseCommand(envelope, commandOperations) {
@@ -500,15 +483,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
       const subjectBundle = await readSelectedAuthority(selection, { retainObjects: false, documents: false });
       if (!subjectBundle.graphSource) throw new Error('DECLARED_GRAPH_SOURCE_MISSING:' + selection.capabilityId);
       const subjectCli = readCliConfiguration(subjectBundle);
-      let subjectInput;
-      if (typeof request.input !== 'string') subjectInput = structuredClone(request.input);
-      else {
-        const inputType = request.inputType ?? subjectCli.input?.type ?? 'json';
-        if (inputType === 'json') {
-          try { subjectInput = JSON.parse(request.input); }
-          catch { throw new Error('CAPABILITY_INPUT_JSON_REJECTED'); }
-        } else subjectInput = buildCanonicalInput(subjectCli.input, inputType, request.input);
-      }
+      const subjectInput = canonicalInputValue(subjectBundle.graphSource, subjectCli.input, request.inputType, request.input);
       const subjectGraph = structuredClone(subjectBundle.graphSource);
       subjectGraph.input = subjectInput;
       let subjectPlanState = null;
@@ -532,20 +507,13 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   if (readerCapability) {
     const declared = await buildDeclaredRequest(undefined, undefined);
     input = declared ?? declaredReaderInput(requestSpec, request, view, selection, selectedScenarioId);
-  } else if (typeof request.input !== 'string') input = structuredClone(request.input);
-  else {
-    const inputType = request.inputType ?? cli.input?.type ?? 'json';
-    if (inputType === 'json') {
-      try { input = JSON.parse(request.input); }
-      catch { throw new Error('CAPABILITY_INPUT_JSON_REJECTED'); }
-    } else input = buildCanonicalInput(cli.input, inputType, request.input);
-  }
+  } else if (suppliedGraphInput(request.input)) input = structuredClone(request.input);
+  else input = canonicalInputValue(bundle.graphSource, cli.input, request.inputType, request.input);
   // A graph source supplied as the invocation input is the authority handed to
   // the kernel; otherwise the selected capability's declared graph is read from
   // the estate view and the invocation input is threaded through it. The
   // assembled carrier is identical either way.
-  const suppliedGraph = object(input) && typeof input.capabilityId === 'string'
-    && Array.isArray(input.scenarios) && Array.isArray(input.executionAuthorities);
+  const suppliedGraph = suppliedGraphInput(input);
   let graphSource;
   if (readerCapability) {
     if (!bundle.graphSource) throw new Error('DECLARED_GRAPH_SOURCE_MISSING:' + declaredCapabilityId);

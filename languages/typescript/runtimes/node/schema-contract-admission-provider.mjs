@@ -73,7 +73,11 @@ function compileContractValidators(contractAuthorities) {
   const registered = new Set();
   for (const entry of Object.values(contractAuthorities.contracts)) {
     const observedDigest = crypto.createHash("sha256").update(JSON.stringify(entry.schema)).digest("hex");
-    if (observedDigest !== entry.schemaDigest) throw new Error(`CONTRACT_AUTHORITY_DIGEST_MISMATCH: '${entry.schemaId ?? entry.schemaRef}'`);
+    // A declared digest is verified and an absent one is not invented, matching
+    // the C#, Java, Go and C++ admissions (Python verifies none).
+    if (typeof entry.schemaDigest === "string" && entry.schemaDigest.length > 0
+      && observedDigest !== entry.schemaDigest)
+      throw new Error(`CONTRACT_AUTHORITY_DIGEST_MISMATCH: '${entry.schemaId ?? entry.schemaRef}'`);
     const schemaId = entry.schema.$id ?? entry.schemaRef;
     if (!registered.has(schemaId)) { ajv.addSchema(entry.schema, schemaId); registered.add(schemaId); }
   }

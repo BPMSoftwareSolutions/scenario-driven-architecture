@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { executeDatabaseCommand, validateDatabaseCommand } from '../../src/kernel/bootstrap/command-carrier.mjs';
 import { DATA_ACCESS_AUTHORITY_GROUND_READ } from '../../src/kernel/bootstrap/data-access.mjs';
+import { evaluateExpression } from '../../runtimes/node/semantic-transformation-evaluator.mjs';
 
 // The declared command surface on the Node carrier. A declared command never
 // collapses to DATABASE_COMMAND_REJECTED because a carrier did not honor a
@@ -192,4 +194,165 @@ test('the stop is declared on the operation row, never carried by the request', 
     error => error.message === 'DATABASE_COMMAND_REJECTED', JSON.stringify(member));
   }
   assert.equal(compileOperations.operations.compile.stopWhen.stateMember, 'canonicalGraph');
+});
+
+// Host-style JSON input binding (U13). A request that names JSON is bound
+// through the capability's declared CLI input mapping and admitted against the
+// declared input contract by the same schema-contract capability the graph
+// path enforces; the bound document is what the declared graph receives.
+
+const HELLO_CONTRACT = 'hello-world-request.v1';
+const HELLO_SCHEMA = Object.freeze({
+  $id: `https://schemas.example/${HELLO_CONTRACT}.schema.json`,
+  type: 'object',
+  required: ['contractId', 'payload'],
+  additionalProperties: false,
+  properties: {
+    contractId: { const: HELLO_CONTRACT },
+    payload: {
+      type: 'object', required: ['name'], additionalProperties: false,
+      properties: { name: { type: 'string', minLength: 1 } }
+    }
+  }
+});
+const EQUITY_CONTRACT = 'live-equity-price-request.v1';
+const EQUITY_SCHEMA = Object.freeze({
+  $id: `https://schemas.example/${EQUITY_CONTRACT}.schema.json`,
+  type: 'object',
+  required: ['contractId', 'payload'],
+  properties: {
+    contractId: { const: EQUITY_CONTRACT },
+    payload: {
+      type: 'object', required: ['symbol', 'region'],
+      properties: { symbol: { type: 'string', minLength: 1 }, region: { type: 'string', minLength: 1 } }
+    }
+  }
+});
+
+function schemaEntry(contractId, schema) {
+  return {
+    schemaRef: `https://schemas.example/${contractId}.schema.json`,
+    schemaId: `https://schemas.example/${contractId}.schema.json`,
+    schemaDigest: crypto.createHash('sha256').update(JSON.stringify(schema)).digest('hex'),
+    schema
+  };
+}
+
+function contractCatalog(contractId, schema) {
+  return { contracts: { [contractId]: schemaEntry(contractId, schema) } };
+}
+
+const HELLO_INPUT = Object.freeze({ type: 'text', contract: HELLO_CONTRACT, path: 'payload.name' });
+const EQUITY_INPUT = Object.freeze({
+  type: 'text', contract: EQUITY_CONTRACT, path: 'payload.symbol', fields: { 'payload.region': 'US' }
+});
+const GREETING_EXPRESSION = Object.freeze({
+  op: 'format', template: 'Hello {name}!',
+  values: { name: { op: 'path', from: 'scenarioInput', path: 'payload.name' } }
+});
+
+const inputOperations = {
+  operations: {
+    invoke: { object: 'capability', verb: 'invoke', subject: true, subjectField: 'capabilityId',
+      input: 'required', inputType: true, execution: 'invocation' }
+  },
+  defaultView: 'meaning', defaultFormat: 'text'
+};
+
+async function runJsonInput({ declared, catalog, input, inputType = 'json' }) {
+  const captured = [];
+  const bundle = {
+    authority: {
+      recordsets: [[{ scenario_id: 'hello-world-sql' }]],
+      snapshotId: SNAPSHOT_ID, projectionDigest: PROJECTION_DIGEST, viewDefinitionDigest: VIEW_DEFINITION_DIGEST
+    },
+    closure: { recordsets: [[]] },
+    mechanics: {},
+    graphSource: {
+      executionAuthorities: [{ owningScenarioId: 'hello-world-sql', operations: [{ kind: 'invoke-port', portId: 'compile' }] }],
+      interfaceAuthority: {
+        interfaces: declared ? [{ interfaceId: 'hello-cli', kind: 'cli', configuration: { input: declared } }] : [],
+        portBindings: [{ portId: 'compile', configuration: { platformCapabilityId: 'test-compile' } }]
+      },
+      ...(catalog === undefined ? {} : { contractAuthorities: catalog })
+    }
+  };
+  const readQuery = statement => statement === DATA_ACCESS_AUTHORITY_GROUND_READ
+    ? { recordsets: [[{ content_bytes: { base64: GROUND_AUTHORITY_BYTES.toString('base64') } }]] }
+    : {
+        recordsets: [
+          [{ configuration: JSON.stringify({ capabilityId: 'run-declared-graph',
+            requestExpression: 'request', resultExpression: 'result' }), provider_id: 'test-provider' }],
+          [{ default_target: 'test-target' }]
+        ],
+        snapshotId: SNAPSHOT_ID, projectionDigest: PROJECTION_DIGEST, viewDefinitionDigest: VIEW_DEFINITION_DIGEST
+      };
+  const result = await executeDatabaseCommand(
+    { deliveryType: 'sfx-command-delivery.v1', operation: 'invoke',
+      request: { object: 'capability', verb: 'invoke', subject: 'hello-world-sql', input, inputType } },
+    { sdaRoot: process.cwd(), commandOperations: inputOperations, readQuery,
+      readAuthority: async () => structuredClone(bundle),
+      resolveMechanic: async () => (configuration, state) => {
+        captured.push(structuredClone(state.input));
+        return { ...state, canonicalGraph: structuredClone(CANONICAL_GRAPH), canonicalGraphDigest: CANONICAL_DIGEST };
+      } });
+  return { captured, result };
+}
+
+test('a host-style JSON object binds through the declared CLI input mapping', async () => {
+  const { captured } = await runJsonInput({ declared: HELLO_INPUT, catalog: contractCatalog(HELLO_CONTRACT, HELLO_SCHEMA),
+    input: { name: 'Sidney' } });
+  assert.deepEqual(captured[0], { contractId: HELLO_CONTRACT, payload: { name: 'Sidney' } });
+  assert.equal(evaluateExpression(GREETING_EXPRESSION, { scenarioInput: captured[0] }), 'Hello Sidney!');
+});
+
+test('a JSON string binds the scalar at the declared leaf', async () => {
+  const parsed = await runJsonInput({ declared: HELLO_INPUT, catalog: contractCatalog(HELLO_CONTRACT, HELLO_SCHEMA),
+    input: 'Sidney' });
+  assert.deepEqual(parsed.captured[0], { contractId: HELLO_CONTRACT, payload: { name: 'Sidney' } });
+  assert.equal(evaluateExpression(GREETING_EXPRESSION, { scenarioInput: parsed.captured[0] }), 'Hello Sidney!');
+  const quoted = await runJsonInput({ declared: HELLO_INPUT, catalog: contractCatalog(HELLO_CONTRACT, HELLO_SCHEMA),
+    input: '"Sidney"' });
+  assert.deepEqual(quoted.captured[0], { contractId: HELLO_CONTRACT, payload: { name: 'Sidney' } });
+});
+
+test('a wrong-shaped JSON object is refused, never Hello null!', async () => {
+  await assert.rejects(
+    () => runJsonInput({ declared: HELLO_INPUT, catalog: contractCatalog(HELLO_CONTRACT, HELLO_SCHEMA),
+      input: { nome: 'Sidney' } }),
+    error => /CAPABILITY_INPUT_JSON_REJECTED/.test(error.message));
+});
+
+test('an already-canonical document passes through admission unchanged', async () => {
+  const canonical = { contractId: HELLO_CONTRACT, payload: { name: 'Sidney' } };
+  const { captured } = await runJsonInput({ declared: HELLO_INPUT, catalog: contractCatalog(HELLO_CONTRACT, HELLO_SCHEMA),
+    input: canonical });
+  assert.deepEqual(captured[0], canonical);
+});
+
+test('declared fields merge at their declared paths for a JSON object', async () => {
+  const { captured } = await runJsonInput({ declared: EQUITY_INPUT,
+    catalog: contractCatalog(EQUITY_CONTRACT, EQUITY_SCHEMA), input: { symbol: 'QQQ' } });
+  assert.deepEqual(captured[0], {
+    contractId: EQUITY_CONTRACT, payload: { symbol: 'QQQ', region: 'US' }
+  });
+});
+
+test('without a declared input mapping the parsed JSON value passes verbatim', async () => {
+  const { captured } = await runJsonInput({ declared: null, catalog: undefined, input: { name: 'Sidney' } });
+  assert.deepEqual(captured[0], { name: 'Sidney' });
+});
+
+test('a contract authority without a declared digest binds (live estate shape)', async () => {
+  const catalog = {
+    contracts: {
+      [HELLO_CONTRACT]: {
+        schemaRef: `https://schemas.example/${HELLO_CONTRACT}.schema.json`,
+        schemaId: `https://schemas.example/${HELLO_CONTRACT}.schema.json`,
+        schema: HELLO_SCHEMA
+      }
+    }
+  };
+  const { captured } = await runJsonInput({ declared: HELLO_INPUT, catalog, input: { name: 'Sidney' } });
+  assert.deepEqual(captured[0], { contractId: HELLO_CONTRACT, payload: { name: 'Sidney' } });
 });
