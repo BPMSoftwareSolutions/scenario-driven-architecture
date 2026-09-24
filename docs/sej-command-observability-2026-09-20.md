@@ -71,8 +71,9 @@ cmd entry / PowerShell process creation
 ```
 
 In the initial implementation, started records were flushed before expensive work. `--json` leaves canonical
-JSON on stdout and writes `SFX_TIMING` records to stderr; human mode renders kernel
-timing through shared SEJ. The initial Windows launcher always emitted structured
+JSON on stdout; structured `SFX_TIMING` records on stderr require bound capture (`SFX_TIMING_CAPTURE=1`,
+which the Windows launcher binds for an explicit `--trace` or an enabled observability sink), and human
+mode renders kernel timing through shared SEJ. The initial Windows launcher always emitted structured
 timing records. Both versions preserve the child output and exit code and honor the selected
 delivery's interpreter arguments instead of assuming every target is an EXE.
 

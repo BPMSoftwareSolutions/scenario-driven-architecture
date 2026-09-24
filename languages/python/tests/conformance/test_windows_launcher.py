@@ -34,7 +34,8 @@ with open(os.path.join(here, "bindings.json"), "w", encoding="utf-8") as handle:
     handle.write(json.dumps({"args":sys.argv[1:],
         "developerCompact":os.environ.get("SFX_DEVELOPER_COMPACT"),
         "developerEvidence":os.environ.get("SFX_DEVELOPER_EVIDENCE"),
-        "profile":os.environ.get("SFX_OUTPUT_PROFILE")}))
+        "profile":os.environ.get("SFX_OUTPUT_PROFILE"),
+        "timingCapture":os.environ.get("SFX_TIMING_CAPTURE")}))
 print(json.dumps({"contractId":"dispatch-pair-result.v1","disposition":"DISPATCH_PAIR_RESOLVED",
     "payload":{"price":123.45,"currency":"USD","company":{"fixture":"delay"}}}, ensure_ascii=False), flush=True)
 print("SFX_OBSERVATION " + json.dumps({"testimonyType":"cell-execution-testimony.v1",
@@ -46,12 +47,14 @@ if os.environ.get("FIXTURE_ERROR"):
 sys.exit(int(os.environ.get("FIXTURE_EXIT", "0")))
 ''', encoding="utf-8")
 
-    def run(args=(), *, cli=None, developer=None, env=None, direct=False, entry_args=(), warmup_ms=0):
+    def run(args=(), *, cli=None, developer=None, observability=None, env=None, direct=False, entry_args=(), warmup_ms=0):
         config = {"cli": cli or {}, "deliveries": {"database-memory": {
             "command": sys.executable, "cwd": str(tmp_path), "args": [str(child), "--stdin-envelope", *entry_args]
         }}}
         if developer is not None:
             config["developer"] = developer
+        if observability is not None:
+            config["observability"] = observability
         (tmp_path / "sfx.config.json").write_text(json.dumps(config))
         environment = {k: v for k, v in os.environ.items() if k not in (
             "SFX_TIMING", "SFX_OUTPUT_PROFILE", "SFX_TIMING_CAPTURE", "SIDEFX_OBSERVE",
@@ -116,6 +119,30 @@ def test_operator_surface_carries_only_the_scenario_output(launcher, tmp_path):
     assert json.loads(observed.stdout)["contractId"] == "dispatch-pair-result.v1"
     assert "SFX_TIMING" not in observed.stderr
     assert "SFX_OBSERVATION" not in observed.stderr
+
+
+def test_timing_capture_is_bound_for_a_trace_or_an_enabled_sink(launcher, tmp_path):
+    result = launcher(["--input", "example"])
+    assert result.returncode == 0, result.stderr
+    assert bindings(tmp_path)["timingCapture"] is None
+
+    result = launcher(["--input", "example"], env={"SIDEFX_OBSERVE": "1"})
+    assert result.returncode == 0, result.stderr
+    assert bindings(tmp_path)["timingCapture"] is None
+
+    result = launcher(["--input", "example", "--trace"])
+    assert result.returncode == 0, result.stderr
+    assert bindings(tmp_path)["timingCapture"] == "1"
+
+    result = launcher(["--capability", "observe", "example", "--json"],
+                      observability={"enabled": True, "url": "http://127.0.0.1:1/events"})
+    assert result.returncode == 0, result.stderr
+    assert bindings(tmp_path)["timingCapture"] == "1"
+
+    result = launcher(["--capability", "observe", "example", "--json"],
+                      observability={"enabled": False, "url": "http://127.0.0.1:1/events"})
+    assert result.returncode == 0, result.stderr
+    assert bindings(tmp_path)["timingCapture"] is None
 
 
 def test_existing_powershell_session_age_is_not_charged_to_the_command(launcher, tmp_path):

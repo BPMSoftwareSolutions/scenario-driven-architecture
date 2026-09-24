@@ -90,7 +90,7 @@ class CommandTimeline:
             if status != "started":
                 self.records.append(record)
             try:
-                if self.capture or self.presentation == "machine":
+                if self.capture:
                     self.writer.write("SFX_TIMING " + json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
                 text = program().execute("render-console", record)
                 if text is not None:

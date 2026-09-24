@@ -57,7 +57,7 @@ export class CommandTimeline {
       durationMilliseconds: round(duration), selfMilliseconds: round(exclusive) };
     if (status !== 'started') this.records.push(record);
     try {
-      if (this.capture || this.presentation === 'machine') this.writer.write('SFX_TIMING ' + JSON.stringify(record) + '\n');
+      if (this.capture) this.writer.write('SFX_TIMING ' + JSON.stringify(record) + '\n');
       const text = timingProgram().execute('render-console', record);
       if (text !== null) this.writer.write(text + '\n');
     }

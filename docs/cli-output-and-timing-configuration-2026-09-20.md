@@ -59,9 +59,12 @@ the default is quiet. Unknown console values are refused with
 `COMMAND_TIMING_PRESENTATION_INVALID`. `--trace` also retains its existing
 meaning of selecting every observation altitude.
 
-`--json` leaves canonical result JSON on stdout and emits structured
-`SFX_TIMING` records on stderr, including launcher boundaries. It does not mix
-the timing stream into stdout.
+`--json` leaves canonical result JSON on stdout and never mixes a timing stream
+into it. Machine presentation alone does not emit timing: structured
+`SFX_TIMING` records are capture-gated by `SFX_TIMING_CAPTURE=1`, which the
+Windows launcher binds for an explicit `--trace` and for an enabled
+observability sink; a direct native host binds it explicitly from its
+environment.
 
 The Windows launcher writes a unique `command-<id>.ndjson` file under
 `%LOCALAPPDATA%\sfx\observations`. Set `cli.timing.directory` to choose another
@@ -79,10 +82,11 @@ that mode. Earlier traces labelled `powershell-process-creation` can overstate
 the total by including time spent in the shell before the command was entered.
 
 A file-sink failure is reported without replacing the result or exit status.
-Direct C#/Node/Python hosts honor `SFX_TIMING`; use their `--json` stream to retain
-complete timing when bypassing the Windows launcher. Kernel timing activation
-remains the observe/trace/environment policy. A console setting alone does not
-add kernel spans to other commands; their launcher boundaries remain recorded.
+Direct C#/Node/Python hosts honor `SFX_TIMING` for the console selection; bind
+`SFX_TIMING_CAPTURE=1` explicitly to retain complete structured timing when
+bypassing the Windows launcher. Kernel timing activation remains the
+observe/trace/environment policy. A console setting alone does not add kernel
+spans to other commands; their launcher boundaries remain recorded.
 
 ## cmd.exe input compatibility
 

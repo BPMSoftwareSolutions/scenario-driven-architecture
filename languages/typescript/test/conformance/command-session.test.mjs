@@ -8,9 +8,30 @@ import { nodeEntryArgs } from '../../src/kernel/install/kernel-install.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const host = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macos' : 'linux';
 for (const [verb, expectedExit] of [['observe', 0], ['unknown-operation', 2]]) {
-  test(`one pinned session for grammar and ${verb}, including cleanup`, { skip: process.env.SFX_CLI_SQL_TESTS !== '1' }, () => {
+  test(`--json --trace without capture emits no SFX_TIMING for ${verb}`, { skip: process.env.SFX_CLI_SQL_TESTS !== '1' }, () => {
     const args = nodeEntryArgs(root, host).map(value => value.replaceAll('{installRoot}', root)).slice(0, -3);
     const env = { ...process.env };
+    delete env.SIDEFX_OBSERVE;
+    delete env.SFX_TIMING_CAPTURE;
+    const result = spawnSync(process.execPath,
+      [...args, 'capability', verb, 'say-hello-world', '--input', '{}', '--json', '--trace'],
+      { cwd: root, env, encoding: 'utf8', timeout: 90000, maxBuffer: 4 * 1024 * 1024 });
+    assert.equal(result.status, expectedExit, result.stderr);
+    assert.equal(result.stderr.split('\n').filter(line => line.startsWith('SFX_TIMING ')).length, 0);
+    if (expectedExit === 0) {
+      const value = JSON.parse(result.stdout);
+      assert.equal(value.result.outcome.payload.message, 'Hello, World!');
+      assert.equal(value.result.observedPathDigest, 'sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba');
+      assert.ok(value.result.cellTestimony.length);
+      assert.ok(value.overlay && value.story);
+    } else assert.match(result.stderr, /COMMAND_REJECTED/);
+  });
+}
+
+for (const [verb, expectedExit] of [['observe', 0], ['unknown-operation', 2]]) {
+  test(`one pinned session for grammar and ${verb}, including cleanup`, { skip: process.env.SFX_CLI_SQL_TESTS !== '1' }, () => {
+    const args = nodeEntryArgs(root, host).map(value => value.replaceAll('{installRoot}', root)).slice(0, -3);
+    const env = { ...process.env, SFX_TIMING_CAPTURE: '1' };
     delete env.SIDEFX_OBSERVE;
     const result = spawnSync(process.execPath,
       [...args, 'capability', verb, 'say-hello-world', '--input', '{}', '--json', '--trace'],

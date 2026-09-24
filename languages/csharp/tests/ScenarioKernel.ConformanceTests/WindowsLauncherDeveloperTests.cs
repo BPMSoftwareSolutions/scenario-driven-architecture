@@ -140,6 +140,36 @@ public sealed class WindowsLauncherDeveloperTests
         Assert.True(fixture.TraceRecords().Count > 0);
     }
 
+    [Fact]
+    public void Timing_capture_is_bound_for_a_trace_or_an_enabled_sink()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var fixture = new LauncherFixture();
+        fixture.WriteConfig(compactOutput: true);
+        fixture.WriteChild(exitCode: 0, withDiagnostic: false);
+
+        var quiet = fixture.Run(["--input", "AVGO", "--json"]);
+        Assert.Equal(0, quiet.ExitCode);
+        Assert.Equal("", Binding(fixture, "timingCapture"));
+
+        var observedWithoutSink = fixture.Run(["--input", "AVGO", "--json"], observe: true);
+        Assert.Equal(0, observedWithoutSink.ExitCode);
+        Assert.Equal("", Binding(fixture, "timingCapture"));
+
+        var measured = fixture.Run(["--input", "AVGO", "--json", "--trace"]);
+        Assert.Equal(0, measured.ExitCode);
+        Assert.Equal("1", Binding(fixture, "timingCapture"));
+
+        using var sink = new ObservationSink();
+        fixture.WriteConfig(compactOutput: true, observabilityUrl: sink.Url);
+        var observedWithSink = fixture.Run(["--capability", "observe", "dispatch-pair-demo", "--input", "AVGO", "--json"], observe: true);
+        Assert.Equal(0, observedWithSink.ExitCode);
+        Assert.Equal("1", Binding(fixture, "timingCapture"));
+    }
+
+    private static string? Binding(LauncherFixture fixture, string name) =>
+        JsonNode.Parse(File.ReadAllText(fixture.BindingsPath))!.AsObject()[name]!.GetValue<string>();
+
     private sealed class LauncherFixture : IDisposable
     {
         public string Directory { get; }
@@ -178,7 +208,7 @@ public sealed class WindowsLauncherDeveloperTests
         {
             var script = new StringBuilder();
             script.AppendLine("@echo off");
-            script.AppendLine("> \"%~dp0bindings.json\" echo {\"developerCompact\":\"%SFX_DEVELOPER_COMPACT%\",\"developerEvidence\":\"%SFX_DEVELOPER_EVIDENCE%\"}");
+            script.AppendLine("> \"%~dp0bindings.json\" echo {\"developerCompact\":\"%SFX_DEVELOPER_COMPACT%\",\"developerEvidence\":\"%SFX_DEVELOPER_EVIDENCE%\",\"timingCapture\":\"%SFX_TIMING_CAPTURE%\"}");
             script.AppendLine("echo {\"contractId\":\"dispatch-pair-result.v1\",\"disposition\":\"DISPATCH_PAIR_RESOLVED\",\"payload\":{\"price\":321.5,\"currency\":\"USD\",\"company\":{\"fixture\":\"delay\",\"ms\":400}}}");
             script.AppendLine(">&2 echo SFX_OBSERVATION {\"testimonyType\":\"cell-execution-testimony.v1\",\"cellId\":\"cell:scenario:dispatch-pair-demo\"}");
             script.AppendLine(">&2 echo SFX_TIMING {\"observationType\":\"command-timing.v1\",\"clockDomain\":\"kernel\",\"phase\":\"read\",\"status\":\"completed\"}");
@@ -201,6 +231,8 @@ public sealed class WindowsLauncherDeveloperTests
             foreach (var argument in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(Directory, "sfx.ps1") })
                 start.ArgumentList.Add(argument);
             foreach (var argument in arguments) start.ArgumentList.Add(argument);
+            start.Environment.Remove("SFX_TIMING_CAPTURE");
+            start.Environment.Remove("SIDEFX_OBSERVE");
             start.Environment["SFX_TIMING_DIRECTORY"] = Traces;
             if (observe) start.Environment["SIDEFX_OBSERVE"] = "1";
             using var process = Process.Start(start) ?? throw new InvalidOperationException("the launcher carrier did not start");

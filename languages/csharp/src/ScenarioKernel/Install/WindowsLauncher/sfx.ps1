@@ -166,7 +166,10 @@ try {
         $taskStart.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)
         $taskStart.Arguments = (($taskEntryArgs + @($rest)) | ForEach-Object { Quote-NativeArgument $_ }) -join ' '
         $taskStart.EnvironmentVariables.Remove('SFX_CLI_START_TIME')
-        if ($taskTrace) { $taskStart.EnvironmentVariables['SFX_TIMING_CAPTURE'] = '1' }
+        # Timing capture is explicit: an explicit --trace or an enabled
+        # observability sink requires the kernel's timing testimony. Machine
+        # presentation alone never authorizes it.
+        if ($taskTrace -or $null -ne $taskObservabilityUrl) { $taskStart.EnvironmentVariables['SFX_TIMING_CAPTURE'] = '1' }
         $taskStart.EnvironmentVariables['SFX_DEVELOPER_COMPACT'] = $(if ($taskDeveloperCompact) { '1' } else { '0' })
         if ($taskObserving -and $null -ne $taskObservabilityUrl -and -not $env:SIDEFX_OBSERVE) {
             $taskStart.EnvironmentVariables['SIDEFX_OBSERVE'] = '1'

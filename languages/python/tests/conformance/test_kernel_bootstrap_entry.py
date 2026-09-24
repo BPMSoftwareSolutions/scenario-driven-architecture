@@ -73,7 +73,26 @@ def test_output_policy_defers_only_unused_projections_and_keeps_testimony(profil
 
 @requires_connection
 @pytest.mark.parametrize("verb,expected_exit", [("observe", 0), ("unknown-operation", 2)])
-def test_human_grammar_and_delivery_hold_one_pin_and_close_it_on_denial(verb, expected_exit):
+def test_machine_presentation_without_capture_emits_no_timing(verb, expected_exit, monkeypatch):
+    monkeypatch.delenv("SFX_TIMING_CAPTURE", raising=False)
+    output, errors = io.StringIO(), io.StringIO()
+    code = bootstrap_entry.run_kernel_entry(
+        ["capability", verb, "say-hello-world", "--input", "{}", "--json", "--trace"],
+        stdout=output, stderr=errors)
+    assert code == expected_exit, errors.getvalue()
+    assert not any(line.startswith("SFX_TIMING ") for line in errors.getvalue().splitlines())
+    if expected_exit == 0:
+        value = json.loads(output.getvalue())
+        assert value["result"]["outcome"]["payload"]["message"] == "Hello, World!"
+        assert value["result"]["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
+    else:
+        assert "COMMAND_REJECTED" in errors.getvalue()
+
+
+@requires_connection
+@pytest.mark.parametrize("verb,expected_exit", [("observe", 0), ("unknown-operation", 2)])
+def test_human_grammar_and_delivery_hold_one_pin_and_close_it_on_denial(verb, expected_exit, monkeypatch):
+    monkeypatch.setenv("SFX_TIMING_CAPTURE", "1")
     output, errors = io.StringIO(), io.StringIO()
     code = bootstrap_entry.run_kernel_entry(
         ["capability", verb, "say-hello-world", "--input", "{}", "--json", "--trace"],
