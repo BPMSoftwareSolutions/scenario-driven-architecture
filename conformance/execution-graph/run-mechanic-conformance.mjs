@@ -9,10 +9,10 @@
 // return a value.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
-const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const here = path.dirname(fileURLToPath(import.meta.url));
 const vectorDir = path.join(here, 'mechanics');
 
 const [evaluatorPath, exportName = 'evaluateExpression'] = process.argv.slice(2);
