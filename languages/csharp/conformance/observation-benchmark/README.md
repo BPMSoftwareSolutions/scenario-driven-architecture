@@ -31,15 +31,21 @@ metadata records the decompressed-byte SHA-256 and compact request/result sizes.
 It contains public price evidence and declared credential references, not vault
 secrets. It is a conformance workload, not a new runtime authority source.
 
-To refresh deliberately, first retain an installed `--json` equity delivery,
-then run:
+To refresh deliberately, first retain an installed `--json` equity delivery.
+The CLI document has no top-level `capabilityId`, which `capture` requires
+(`Program.cs:30`), so compose the identity with the retained document (the
+equity fixture names `resolve-equity-market-price-evidence`):
 
 ```powershell
-& ./languages/csharp/conformance/observation-benchmark/bin/Release/net10.0/observation-benchmark.exe capture delivery.json fixture.json SPY
+$delivery = Get-Content delivery.json -Raw | ConvertFrom-Json
+$delivery | Add-Member -NotePropertyName capabilityId -NotePropertyValue resolve-equity-market-price-evidence -Force
+$delivery | ConvertTo-Json -Depth 32 | Out-File -Encoding utf8 delivery.capture.json
+& ./languages/csharp/conformance/observation-benchmark/bin/Release/net10.0/observation-benchmark.exe capture delivery.capture.json fixture.json SPY
 ```
 
-Capture uses that delivery's capability identity, invokes it again under a fresh
-single pin, and verifies the captured graph and authority identity against the
-new delivery. **Capture performs real provider exchanges.** Review the new
-fixture before replacing the retained workload, and update its digest metadata.
-Capture writes plain JSON; replay accepts plain JSON or gzip.
+Capture reads only the composed document's top-level `capabilityId`; it invokes
+that capability again under a fresh single pin with the final argument as input
+and verifies the captured graph and authority identity against the fresh
+outcome. **Capture performs real provider exchanges.** Review the new fixture
+before replacing the retained workload, and update its digest metadata. Capture
+writes plain JSON; replay accepts plain JSON or gzip.

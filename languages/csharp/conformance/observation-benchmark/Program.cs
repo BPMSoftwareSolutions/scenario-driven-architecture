@@ -16,6 +16,8 @@ if (args[0] == "capture")
     // invokes the capability/provider effects. Replay still uses a pinned SQL
     // reader session, executing the retained declared projection read only.
     var delivery = JsonNode.Parse(File.ReadAllText(args[1]))!.AsObject();
+    if (delivery["capabilityId"] is not JsonValue)
+        throw new ArgumentException("CAPTURE_CAPABILITY_ID_MISSING: compose the retained --json delivery with a top-level capabilityId.");
     var boot = RuntimeConfiguration.ReadKernelBootConfiguration();
     var fixture = await DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
         DatabaseConnectBoundary.Create(DatabaseConnectBoundary.ConnectionString(boot), boot.ConnectionCredentialReference, boot.RequestTimeoutMs),
