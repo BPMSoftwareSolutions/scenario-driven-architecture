@@ -5,7 +5,7 @@
   "marks": {
     "completed": "\u2713",
     "failed": "\u00d7",
-    "unobserved": "\u2014"
+    "unobserved": "\u2013"
   },
   "markDefault": "",
   "markSuffix": " ",

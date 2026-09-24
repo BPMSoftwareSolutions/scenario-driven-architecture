@@ -5,7 +5,7 @@
 // heading style only. It holds no capability identity and no command-specific
 // string: an unrecognised block type is skipped, never invented around.
 
-const GLYPHS = Object.freeze({ completed: '\u2713', failed: '\u00d7', unobserved: '\u2014' });
+const GLYPHS = Object.freeze({ completed: '\u2713', failed: '\u00d7', unobserved: '\u2013' });
 
 export const pretty = value => JSON.stringify(value ?? null, null, 2);
 

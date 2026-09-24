@@ -15,7 +15,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-_GLYPHS = {"completed": "\u2713", "failed": "\u00d7", "unobserved": "\u2014"}
+_GLYPHS = {"completed": "\u2713", "failed": "\u00d7", "unobserved": "\u2013"}
 _CONTROL = re.compile(r"[\u0000-\u0008\u000b-\u001f\u007f-\u009f]")
 
 
