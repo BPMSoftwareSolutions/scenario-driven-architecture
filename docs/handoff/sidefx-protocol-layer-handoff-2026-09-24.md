@@ -143,3 +143,9 @@ Repository state after Wave 1 (all pushed):
 - fractal-lab / fractal-lab-providers: untouched by Wave 1.
 
 Next session: no Wave 1 work remains; candidate units are plan §11.3 and the earlier §10.5 findings.
+
+---
+
+## Wave 2 addendum (2026-09-24, Execution Integrity and Observation Truth)
+
+Wave 2 executed `docs/next-wave-focus.md` and completed: U8 ACL lifecycle, U9 retention truthfulness, U10 capture-gated timing, U11 digest parity, U12 authorityDigest hardening (C#/Node/Python; Java/Go/C++ owed), U13 input binding and U13b compile-only admission, plus D1/D2/glyph. **Read plan §12 for the close-out** — commits, kernel releases (`bb575b86…` → `8401abab…`), proofs, the corrected retention convention, and the residuals. The protocol work (U4–U7) remains frozen behind the D5 trigger; candidate units are plan §12.4 and §11.3.

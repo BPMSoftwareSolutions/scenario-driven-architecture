@@ -386,7 +386,7 @@ Consumers that render the circuit fetch the graph (gzip 42.6 KB) either way.
 
 ### 10.5 Findings outside this plan's scope (surfaced by Wave 0)
 
-- **Retention evicts events during the run.** An equity trace produces 1,080 host events; the host retains 1,000 (`sda-api-v1.authority.json:34`, restated at `config.ts:49`). 80 events are evicted during the run. A client that connects afterwards gets a gap starting at cursor 81. Neither G8 nor A3 changes the event count. This is a truthful-reporting failure for late viewers.
+- **Retention evicts events during the run.** An equity trace produces 1,080 host events; the host retains 1,000 (`sda-api-v1.authority.json:34`, restated at `config.ts:49`). 80 events are evicted during the run. A client that connects afterwards gets a gap starting at cursor 81. Neither G8 nor A3 changes the event count. This is a truthful-reporting failure for late viewers. **(Wave 2 correction — see §12.2: the live convention includes `run.admitted`; for this capture it is 1,081 host records / 81 evicted / `retainedFrom` 82, and the disclosure fields now ride every page and the run resource.)**
 - **Host-style JSON input does not bind for hello.** Run with the host's argv (`--input {"name":"Sidney"} --input-type json --json`), hello prints `Hello null!`. Not investigated.
 - **The kernel emits `SFX_TIMING` without being asked.** It does so under the host's environment (205 lines for hello), and the host discards every line.
 - **The documented proof command is wrong.** `--trace` is valid only on `capability observe`, not on `invoke` (`KernelEntry.cs:372`).
@@ -428,4 +428,49 @@ Consumers that render the circuit fetch the graph (gzip 42.6 KB) either way.
 4. **Node U3 test coverage gap:** the Node host-invariance test does not assert `authorityDigest` (C# and Python do).
 5. **Vector bookkeeping:** the U2 vector's `divergences` field still records the pre-fix Node/Python state.
 6. **Runner path bug (pre-existing):** `conformance/execution-graph/run-mechanic-conformance.mjs:15` does not URI-decode its path, so it fails in any repo path containing a space.
-7. **Earlier findings stand** (§10.5): host retention evicts 80 of 1,180 events during an equity run; hello does not bind host-style JSON input; unconditional `SFX_TIMING`; kernel/declared glyph mismatch; latent `authorityDigest` leak for a `capability:{…}`-shaped graph source; CR8 status in the transistor doc.
+7. **Earlier findings — Wave 2 status:** retention disclosure is implemented (U9; the true convention is §12.2 — the "1,180" here was a transcription slip and the "1,080/80/81" came from a harness that omitted `run.admitted`); hello host-style JSON input binds and admits (U13/U13b); `SFX_TIMING` is capture-gated (U10); the unobserved glyph follows the declared presentation; the latent `authorityDigest` leak is closed in C#/Node/Python (U12; Java/Go/C++ owed); CR8 status in the transistor doc still stands. See §12 for the close-out.
+
+---
+
+## 12. Wave 2 close-out — Execution Integrity and Observation Truth (2026-09-24)
+
+**Status:** complete. `docs/next-wave-focus.md` is the directive this wave executed. The D5 trigger remains unmet and **no U4–U7 work started**.
+
+### 12.1 Units, commits, releases
+
+| Unit | Commit(s) | Result |
+| --- | --- | --- |
+| **U8** process-isolation ACL lifecycle | SDA `903b8fa` | The appcontainer package-SID grant is retired on every in-process exit and made idempotent; default → appcontainer → default → appcontainer → off green with the admitted ACL restored; the test fails with retirement disabled |
+| **U9** retention truthfulness | SDA `10115a1` | Pages and the run resource carry `retainedFrom`/`evictedCount`/`partial`; the gap carries `reason: "retention"` + `evictedCount`; authority digest `ae6071b3… → 3baa0f98…`; host suite 29/29 |
+| **U11** digest parity hardening | SDA `b6922ed` | The Node host-invariance test asserts `authorityDigest` on every host; the U2 divergence metadata now records `reference` for C#/Node/Python |
+| **D1** docs hygiene | SDA `82552f9` | Benchmark capture README documents the identity composition; `CAPTURE_CAPABILITY_ID_MISSING` fails fast; no editable `invoke --trace` occurrence existed |
+| **D2** runner path | SDA `4fe6647` | `fileURLToPath`; 157/157 vectors from a spaced path, no regression |
+| **glyph parity** | SDA `754ecda` | `unobserved` is the declared en dash U+2013 in the Node, Python and C# renderers |
+| **U10** capture-gated timing | SDA `20a39c7` | Emission is `capture` only in the three kernels; the launcher binds capture on `--trace` or an enabled observability sink; docs updated; 0 lines without capture, 113 with |
+| **U12** authorityDigest hardening | SDA `6ef0f9e` | Capability-shaped fast path normalized to the declared sources; the three compilers hash the declared set only; the new vector proves input-independent digests (before `a8bbbb7e…`/`d0f7527c…`, after `a059f799…`/`9fe05958…`); Java/Go/C++ owed |
+| **U13** input binding | SDA `984388a` | Bind + admit: `Hello Sidney!`; wrong shapes refuse `CAPABILITY_INPUT_JSON_REJECTED`; JSON-string double-parse fixed; Node catalog digest parity aligned |
+| **U13b** compile-only admission | SDA `89eb86c` | Compile-only skips binding/admission; `capability compile --input {}` and `GET /v1/capabilities/{id}/graph` return the graph again (proof: exit 0, `f3056461…`, host 200) |
+| **Kernel releases** | sfx-embody `e87e25c`, `62749b4` | `bb575b86…` from SDA `984388a`, then `8401abab…` from SDA `89eb86c`; rollbacks `bb575b86`, `3224b653`, `a4d42641`, `a2cf7f55` retained |
+
+### 12.2 Retention convention (corrects §10.5 and §11.3)
+
+The live host appends exactly: each parsed observation + one `graph.captured` fold + `run.admitted` + `run.started` + `run.exited`. Measured (U9): kernelObservationCount **1,076**; hostEventCount **1,079**; retainedEventCount **1,000**; evictedEventCount **79**; retainedFrom **80**. For the §10.5 capture (1,078 observations) the same convention gives 1,081 host records / 81 evicted / `retainedFrom` 82; the §10.5 "1,080/80/81" came from a Wave 0 harness that omitted `run.admitted`, and §11.3's "1,180" was a transcription slip. Retention size stays 1,000: the disclosure is the invariant; a fixed bound cannot satisfy the law.
+
+### 12.3 Proofs (installed build `8401abab…`, SDA `89eb86c`)
+
+- **U8:** copy of the installed root: default → appcontainer → default → appcontainer → off all exit 0; `icacls` shows no `S-1-15-2-*` ACE after every step and the exact admitted DACL; the real install root's default run is clean.
+- **U13/U13b:** `{"name":"Sidney"}` → `Hello Sidney!`; `"Sidney"` → `Hello Sidney!`; `{"nome":"Sidney"}` → exit 4 `CAPABILITY_INPUT_JSON_REJECTED` with no greeting; `capability compile … --input {}` → exit 0, `f3056461…`, identical for wrong/no input; host `GET /v1/capabilities/{id}/graph` → 200 (equity `f3056461…`, hello `8b859397…`).
+- **U10:** `--json --trace` without capture → 0 `SFX_TIMING`, 0 B stderr; `SFX_TIMING_CAPTURE=1` → 113 lines (35,571 B).
+- **U12:** vector both inputs `authorityDigest=a059f799…`, `canonicalGraphDigest=9fe05958…`; equity compile digest input-independent `f3056461…`; zero recorded-digest drift across all fixtures.
+- **U9:** one host equity run: 1,079 host records, retained 1,000, evicted 79, every page `partial: true`; a bounded-retention hello run proved `gap {requestedAfter:0, oldestCursor:22, reason:"retention", evictedCount:21}` and the run resource `{retainedFrom:22, evictedCount:21, partial:true}`.
+- **Suites (merged main):** C# 202/202; Node 60/60 + `test:sej` 259/259; Python 575 passed; mechanic runner 157/157 from a spaced path.
+
+### 12.4 Residuals and candidates
+
+1. **U8 residuals:** a hard kill between grant and retirement leaves the ACE; recovery requires the next appcontainer launch or manual `icacls` (a default run dies in the apphost first); concurrent appcontainer runs sharing one entry root can race the retirement. The comment at `ProcessIsolation.cs:648-649` overstates self-heal.
+2. **U9 residual:** SSE-only clients that connect inside the retained window see no gap; the paged endpoint and run resource carry `partial`. Pre-existing CRLF/autocrlf digest hazard on `sda-api-v1.authority.json`.
+3. **U10 governance:** capture intent is still the `SFX_TIMING_CAPTURE` env binding, not declared observation authority (recorded future seam); C# has no human `render-console` line (pre-existing).
+4. **U12 owed:** Java `SemanticExecutionGraphCompilationProvider.java:21` + `SemanticExecutionGraphCompiler.java:28-29`; Go `graph_compilation_provider.go:14` + `graph_compiler.go:73-75`; C++ `execution_graph_compilation_provider.cpp:31` + `execution_graph_compiler.cpp:239`.
+5. **U13 residuals:** an already-parsed JSON string whose content is itself valid JSON is double-parsed then refused (fails closed, all three, identical); no-declaration input stays verbatim and is not admitted; scalar/text binding does not admit; Node's schema-admission provider no longer treats an absent `schemaDigest` as a mismatch (behavior change aligned with the other languages).
+6. **Still owed from §11.3:** the withheld sfx-platform baseline annotation (apply after the builder's local changes are resolved); CR8 status in the transistor doc.
+7. **Wave 2 checklist:** all ten success items verified in the proof report, including "no U4–U7 work started".
