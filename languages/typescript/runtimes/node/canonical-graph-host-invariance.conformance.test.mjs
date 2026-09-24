@@ -180,6 +180,8 @@ test("one declaration compiles to one canonical digest on every Node host", asyn
       assert.equal(compiled.canonicalGraphDigest, digestOutcome.canonicalGraphDigest, `direct compile on ${host.hostId}`);
       assert.equal(compiled.canonicalGraph.cells.length, digestOutcome.cellCount, `cell count on ${host.hostId}`);
       assert.equal(compiled.canonicalGraph.edges.length, digestOutcome.edgeCount, `edge count on ${host.hostId}`);
+      assert.equal(compiled.canonicalGraph.authority.authorityDigest, digestOutcome.authorityDigest,
+        `authority digest on ${host.hostId}`);
       const normalized = normalizeGraph(compiled.canonicalGraph);
       assert.deepEqual(normalized.cells.map(cell => cell.cellId), orderOutcome.cellOrder, `cell order on ${host.hostId}`);
       assert.deepEqual(normalized.edges.map(edge => edge.edgeId), orderOutcome.edgeOrder, `edge order on ${host.hostId}`);

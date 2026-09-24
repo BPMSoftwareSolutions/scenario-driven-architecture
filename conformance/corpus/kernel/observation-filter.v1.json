@@ -1380,16 +1380,16 @@
     {
       "language": "typescript",
       "file": "languages/typescript/src/kernel/bootstrap/command-carrier.mjs",
-      "lines": "267-273 scalarMember/nestedScalarMember/pickDeclared, 274-296 createObservationFilter",
-      "state": "diverges",
-      "detail": "Top-level and nested type admission already match (scalarMember rejects booleans; nestedScalarMember admits them). The filter picks no objectFields.shapes, never strips denied members, never replaces an over-bound payload with payloadRef, never clips failureMessage, and applies no event or invocation budget. It must gain shape and budget parity."
+      "lines": "269-323 scalarMember/nestedScalarMember/pickDeclared/canonicalJson/payloadDigest/compactByteLength/removeDeniedMembers/pickShape/clipToByteBound, 324-382 createObservationFilter",
+      "state": "reference",
+      "detail": "Implements every rule in this corpus (U2 parity, commit 68c7c41). scalarMember rejects top-level booleans and nestedScalarMember admits nested booleans; the filter picks the declared objectFields.shapes, strips denied members recursively, replaces an over-bound payload with payloadRef, clips failureMessage, and applies the event and invocation budgets in the declared drop order."
     },
     {
       "language": "python",
       "file": "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py",
-      "lines": "31-32 _scalar_member, 35-36 _nested_scalar_member, 39-47 _pick_declared, 50-97 create_observation_filter",
-      "state": "diverges",
-      "detail": "Two divergences. (1) _scalar_member admits bool because bool subclasses int (:31-32), so a top-level boolean is copied; the canonical rule rejects it. _nested_scalar_member already admits booleans on purpose (:35-36) and stays. (2) The filter picks no objectFields.shapes, never strips denied members, never replaces an over-bound payload with payloadRef, never clips failureMessage, and applies no event or invocation budget."
+      "lines": "36-39 _scalar_member, 42-43 _nested_scalar_member, 46-47 _declared_int, 50-58 _pick_declared, 61-90 _compact_json/_canonical/_digest/_clip_to_byte_bound, 93-129 _remove_denied/_pick_shape, 132-133 _size, 136-238 create_observation_filter",
+      "state": "reference",
+      "detail": "Implements every rule in this corpus (U2 parity, commit 68c7c41). _scalar_member rejects top-level booleans (:36-39) and _nested_scalar_member admits nested booleans on purpose (:42-43); the filter picks the declared objectFields.shapes, strips denied members recursively, replaces an over-bound payload with payloadRef, clips failureMessage, and applies the event and invocation budgets in the declared drop order."
     }
   ],
   "decisions": [
