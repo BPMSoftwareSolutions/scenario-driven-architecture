@@ -122,13 +122,13 @@ const GROUND_AUTHORITY_BYTES = Buffer.from(JSON.stringify({ reads: [
   { readId: 'execution-delivery', sourceKind: 'tsql', statement: 'SELECT execution-delivery' }
 ]}), 'utf8');
 
-function declaredGraphFacts() {
+function declaredGraphFacts(graphSource = DECLARED_GRAPH_SOURCE) {
   const executed = { later: false };
   const authority = {
     recordsets: [[{ scenario_id: 'say-hello-world' }]],
     snapshotId: SNAPSHOT_ID, projectionDigest: PROJECTION_DIGEST, viewDefinitionDigest: VIEW_DEFINITION_DIGEST
   };
-  const bundle = { authority, closure: { recordsets: [[]] }, mechanics: {}, graphSource: DECLARED_GRAPH_SOURCE };
+  const bundle = { authority, closure: { recordsets: [[]] }, mechanics: {}, graphSource };
   const readQuery = statement => statement === DATA_ACCESS_AUTHORITY_GROUND_READ
     ? { recordsets: [[{ content_bytes: { base64: GROUND_AUTHORITY_BYTES.toString('base64') } }]] }
     : {
@@ -140,16 +140,18 @@ function declaredGraphFacts() {
         snapshotId: SNAPSHOT_ID, projectionDigest: PROJECTION_DIGEST, viewDefinitionDigest: VIEW_DEFINITION_DIGEST
       };
   const resolveMechanic = async binding => (configuration, state) => {
-    if (binding.portId === 'compile')
+    if (binding.portId === 'compile') {
+      executed.input = structuredClone(state.input);
       return { ...state, canonicalGraph: structuredClone(CANONICAL_GRAPH), canonicalGraphDigest: CANONICAL_DIGEST };
+    }
     executed.later = true;
     return { ...state, executed: 'ran' };
   };
   return { executed, bundle, readQuery, resolveMechanic };
 }
 
-async function runDeclaredCommand(operation, request, operations) {
-  const facts = declaredGraphFacts();
+async function runDeclaredCommand(operation, request, operations, graphSource = DECLARED_GRAPH_SOURCE) {
+  const facts = declaredGraphFacts(graphSource);
   const result = await executeDatabaseCommand(
     { deliveryType: 'sfx-command-delivery.v1', operation, request },
     { sdaRoot: process.cwd(), commandOperations: operations, readQuery: facts.readQuery,
@@ -355,4 +357,44 @@ test('a contract authority without a declared digest binds (live estate shape)',
   };
   const { captured } = await runJsonInput({ declared: HELLO_INPUT, catalog, input: { name: 'Sidney' } });
   assert.deepEqual(captured[0], { contractId: HELLO_CONTRACT, payload: { name: 'Sidney' } });
+});
+
+// U13b (compile-only must not admit invocation input): the U13 binding and
+// admission gate execution, never compilation. The declared compile-only stop
+// returns the same compiled circuit for an empty, bindable or wrong-shaped JSON
+// input, and threads the parsed value verbatim (the declared mapping is not
+// applied), because the compiled graph and its digest are a function of the
+// declared sources, never the invocation input (U12). The execution path still
+// binds or refuses the same documents (the U13 tests above).
+const inputContractGraphSource = () => ({
+  executionAuthorities: [{ owningScenarioId: 'say-hello-world', operations: [
+    { kind: 'invoke-port', portId: 'compile' },
+    { kind: 'invoke-port', portId: 'execute' }
+  ]}],
+  interfaceAuthority: {
+    interfaces: [{ interfaceId: 'hello-cli', kind: 'cli', configuration: { input: HELLO_INPUT } }],
+    portBindings: [
+      { portId: 'compile', configuration: { platformCapabilityId: 'test-compile' } },
+      { portId: 'execute', configuration: { platformCapabilityId: 'test-execute' } }
+    ]
+  },
+  contractAuthorities: contractCatalog(HELLO_CONTRACT, HELLO_SCHEMA)
+});
+
+const inputContractCompileOperations = {
+  operations: { compile: { ...compileOperation('canonicalGraph'), input: 'optional', inputType: true } },
+  defaultView: 'meaning', defaultFormat: 'text'
+};
+
+test('a declared compile-only stop does not bind or admit the invocation input', async () => {
+  for (const input of [{}, { name: 'Sidney' }, { nome: 'Sidney' }]) {
+    const { executed, result } = await runDeclaredCommand('capability compile',
+      { object: 'capability', verb: 'compile', subject: 'say-hello-world', input, inputType: 'json' },
+      inputContractCompileOperations, inputContractGraphSource());
+    assert.equal(executed.later, false, `the later operation must not run for ${JSON.stringify(input)}`);
+    assert.deepEqual(executed.input, input, `compile-only threads ${JSON.stringify(input)} verbatim`);
+    assert.equal(result.disposition, 'terminated');
+    assert.equal(result.outcome.result.observationType, 'execution-graph-captured.v1');
+    assert.equal(result.outcome.result.canonicalGraphDigest, CANONICAL_DIGEST);
+  }
 });

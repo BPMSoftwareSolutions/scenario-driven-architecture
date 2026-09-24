@@ -14,6 +14,9 @@ namespace ScenarioKernel.ConformanceTests;
 /// the canonical document from a parsed JSON value, and the declared input
 /// contract admits it through the same schema-contract admission the graph path
 /// enforces; a wrong-shaped document is a refusal, never a null greeting.
+/// U13b: binding and admission gate execution only; a compile-only invocation
+/// keeps the parsed value verbatim, so the compiled graph and its digest do not
+/// depend on the invocation input.
 /// </summary>
 public sealed class CanonicalInputBindingTests
 {
@@ -56,6 +59,44 @@ public sealed class CanonicalInputBindingTests
         var error = Assert.Throws<InvalidOperationException>(() => InvocationBoot.CanonicalInput(
             Request(new JsonObject { ["nome"] = "Sidney" }), HelloCli(), HelloGraphSource()));
         Assert.Contains("CAPABILITY_INPUT_JSON_REJECTED", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Execution_binding_refuses_an_empty_object_against_the_declared_contract()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => InvocationBoot.CanonicalInput(
+            Request(new JsonObject()), HelloCli(), HelloGraphSource()));
+        Assert.Contains("CAPABILITY_INPUT_JSON_REJECTED", error.Message, StringComparison.Ordinal);
+    }
+
+    // U13b: the binding and admission gate execution, never compilation. A
+    // compile-only invocation (the declared stop) keeps the parsed value
+    // verbatim, so an empty or wrong-shaped document neither refuses nor binds.
+    [Fact]
+    public void Compile_only_keeps_the_parsed_value_without_binding_or_admission()
+    {
+        Assert.True(JsonNode.DeepEquals(
+            InvocationBoot.CanonicalInput(
+                Request(new JsonObject { ["nome"] = "Sidney" }), HelloCli(), HelloGraphSource(),
+                bindDeclaredInput: false),
+            new JsonObject { ["nome"] = "Sidney" }));
+        Assert.True(JsonNode.DeepEquals(
+            InvocationBoot.CanonicalInput(
+                Request(new JsonObject()), HelloCli(), HelloGraphSource(), bindDeclaredInput: false),
+            new JsonObject()));
+        Assert.True(JsonNode.DeepEquals(
+            InvocationBoot.CanonicalInput(
+                Request(new JsonObject { ["name"] = "Sidney" }), HelloCli(), HelloGraphSource(),
+                bindDeclaredInput: false),
+            new JsonObject { ["name"] = "Sidney" }));
+    }
+
+    [Fact]
+    public void Compile_only_still_refuses_unparseable_json_text()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => InvocationBoot.CanonicalInput(
+            Request(JsonValue.Create("Sidney")), HelloCli(), HelloGraphSource(), bindDeclaredInput: false));
+        Assert.Equal("CAPABILITY_INPUT_JSON_REJECTED", error.Message);
     }
 
     [Fact]

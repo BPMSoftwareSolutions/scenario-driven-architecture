@@ -132,7 +132,7 @@ function readQueryFor(fixture) {
 }
 
 const COMPILE_OPERATION = { object: "capability", verb: "compile", subject: true, execution: "invocation",
-  stopWhen: { stateMember: "canonicalGraph" } };
+  input: "optional", inputType: true, stopWhen: { stateMember: "canonicalGraph" } };
 const COMMAND_OPERATIONS = { operations: { compile: COMPILE_OPERATION }, defaultView: "meaning", defaultFormat: "text" };
 
 function credentialVaultOf(host) {
@@ -146,7 +146,7 @@ function compileViaCommandCarrier(fixture, host, input) {
   return executeDatabaseCommand({
     deliveryType: "sfx-command-delivery.v1", operation: "capability compile",
     request: { object: "capability", verb: "compile", subject: fixtureCapabilityId(fixture.sources),
-      ...(input === undefined ? {} : { input: structuredClone(input) }) }
+      ...(input === undefined ? {} : { input: structuredClone(input), inputType: "json" }) }
   }, {
     sdaRoot: REPOSITORY_ROOT,
     credentialVault: credentialVaultOf(host),
@@ -163,7 +163,7 @@ function compileViaCommandCarrier(fixture, host, input) {
 // resolves through the per-language mechanic registry.
 function compileViaInvocationBoot(fixture, host, input = {}) {
   return invokeDeclaredCapabilityInSession({
-    request: { subject: fixtureCapabilityId(fixture.sources), input: structuredClone(input) },
+    request: { subject: fixtureCapabilityId(fixture.sources), input: structuredClone(input), inputType: "json" },
     sdaRoot: REPOSITORY_ROOT,
     credentialVault: credentialVaultOf(host),
     readQuery: readQueryFor(fixture),
@@ -260,5 +260,60 @@ test("a capability-shaped source forgets the invocation input", async () => {
       assert.equal(viaInvocation.outcome.result.canonicalGraphDigest, outcome.canonicalGraphDigest,
         `invocation boot with ${JSON.stringify(input)}`);
     }
+  });
+});
+
+// U13b (compile-only must not admit invocation input): the U13 binding and
+// admission gate execution, never compilation. A declared input contract that
+// refuses an empty or wrong-shaped document still compiles the same circuit
+// through the declared compile-only stop, because the compiled graph and its
+// digest are a function of the declared sources, never the invocation input
+// (U12). The invocation boot (execution) still binds a valid document and still
+// refuses the wrong-shaped one through the same declared contract (U13).
+const INPUT_CONTRACT = "hello-world-request.v1";
+const INPUT_MAPPING = { type: "text", contract: INPUT_CONTRACT, path: "payload.name" };
+const INPUT_SCHEMA = {
+  $id: `https://schemas.example/${INPUT_CONTRACT}.schema.json`,
+  type: "object",
+  required: ["contractId", "payload"],
+  additionalProperties: false,
+  properties: {
+    contractId: { const: INPUT_CONTRACT },
+    payload: {
+      type: "object", required: ["name"], additionalProperties: false,
+      properties: { name: { type: "string", minLength: 1 } }
+    }
+  }
+};
+
+function inputContractFixture() {
+  const sources = structuredClone(capabilityShapedFixture.sources);
+  sources.interfaceAuthority.interfaces = [
+    { interfaceId: "hello-cli", kind: "cli", configuration: { input: INPUT_MAPPING } }
+  ];
+  sources.contractAuthorities = { contracts: { [INPUT_CONTRACT]: {
+    schemaRef: `https://schemas.example/${INPUT_CONTRACT}.schema.json`,
+    schemaId: `https://schemas.example/${INPUT_CONTRACT}.schema.json`,
+    schema: INPUT_SCHEMA
+  } } };
+  return { ...capabilityShapedFixture, sources };
+}
+
+test("a declared compile-only stop does not admit the invocation input", async () => {
+  const host = vector.hostEnvironments.find(item => item.hostId === "alpha");
+  const fixture = inputContractFixture();
+  await withHostEnvironment(host.environment, async () => {
+    const reference = await compileViaCommandCarrier(fixture, host);
+    for (const input of [{}, { nome: "Sidney" }]) {
+      const compiled = await compileViaCommandCarrier(fixture, host, input);
+      assert.equal(compiled.outcome.result.canonicalGraphDigest, reference.outcome.result.canonicalGraphDigest,
+        `declared compile-only command with ${JSON.stringify(input)}`);
+    }
+    await assert.rejects(() => compileViaInvocationBoot(fixture, host, { nome: "Sidney" }),
+      error => /CAPABILITY_INPUT_JSON_REJECTED/.test(error.message),
+      "the execution path still refuses the wrong-shaped document");
+    const bound = await compileViaInvocationBoot(fixture, host, { name: "Sidney" });
+    assert.equal(bound.outcome.result.canonicalGraphDigest, reference.outcome.result.canonicalGraphDigest,
+      "the execution path still binds the valid document");
   });
 });

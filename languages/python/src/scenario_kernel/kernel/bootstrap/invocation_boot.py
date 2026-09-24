@@ -202,7 +202,13 @@ def _bind_json_input(declared: object, value: object, graph_source: object) -> d
     return canonical
 
 
-def _canonical_input(request: Mapping[str, Any], cli: Mapping[str, Any], graph_source: object = None) -> object:
+def _canonical_input(
+    request: Mapping[str, Any],
+    cli: Mapping[str, Any],
+    graph_source: object = None,
+    *,
+    bind_declared_input: bool = True,
+) -> object:
     if "input" not in request:
         return None
     raw = request["input"]
@@ -213,13 +219,13 @@ def _canonical_input(request: Mapping[str, Any], cli: Mapping[str, Any], graph_s
             try:
                 value = json.loads(raw)
             except ValueError as error:
-                if not _declared_input_mapping(declared_input):
+                if not bind_declared_input or not _declared_input_mapping(declared_input):
                     raise CapabilityInputError("CAPABILITY_INPUT_JSON_REJECTED") from error
                 # An already-parsed JSON string is the scalar value itself, not raw text.
                 value = raw
         else:
             value = copy.deepcopy(raw)
-        if not _declared_input_mapping(declared_input):
+        if not bind_declared_input or not _declared_input_mapping(declared_input):
             return value
         return _bind_json_input(declared_input, value, graph_source)
     if not isinstance(raw, str):
@@ -283,7 +289,13 @@ def invoke_declared_capability_in_session(
     if not isinstance(root_recordsets, list) or not root_recordsets or not root_recordsets[0]:
         raise RuntimeError("CAPABILITY_NOT_FOUND")
     selected = root_recordsets[0][0]
-    case_input = _canonical_input(request, cli, bundle.graph_source)
+    # The binding and admission gate execution only: a declared compile-only stop
+    # returns the compiled plan before any cell runs, and the compiled graph and
+    # its digest are a function of the declared sources, never the invocation
+    # input (U12), so the compile-only path keeps the parsed input verbatim.
+    case_input = _canonical_input(
+        request, cli, bundle.graph_source, bind_declared_input=stop_when_state_member is None
+    )
     # The observed testimony is admitted by its declared altitude. The altitude
     # vocabulary is the interface's declared readings' altitude union; the
     # requested altitudes are admitted against it where the interface declares

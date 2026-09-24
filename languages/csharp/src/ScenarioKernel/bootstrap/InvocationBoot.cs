@@ -95,7 +95,15 @@ public static class InvocationBoot
         var rootRows = (bundle.Authority["recordsets"] as JsonArray)?[0] as JsonArray;
         if (rootRows is null || rootRows.Count == 0 || rootRows[0] is not JsonObject selected)
             throw new InvalidOperationException("CAPABILITY_NOT_FOUND");
-        var caseInput = CanonicalInput(request, cli, bundle.GraphSource);
+        // The declared compile-only stop (`stopWhen.stateMember` on the operation
+        // row) returns the compiled plan before any cell runs, and the compiled
+        // graph and its digest are a function of the declared sources, never the
+        // invocation input (U12). Binding and admission gate execution, so a
+        // compile-only invocation threads the parsed input through exactly as the
+        // pre-binding compile path did.
+        var caseInput = stopWhenStateMember is null
+            ? CanonicalInput(request, cli, bundle.GraphSource)
+            : CanonicalInput(request, cli, bindDeclaredInput: false);
         // The observed testimony is admitted by its declared altitude. The
         // altitude vocabulary is the interface's declared readings' altitude
         // union; the requested altitudes are admitted against it where the
@@ -599,9 +607,13 @@ public static class InvocationBoot
     /// declared input contract by the same schema-contract admission the graph
     /// path enforces. An object already carrying the declared contract id is the
     /// canonical document and passes through unchanged. A capability that
-    /// declares no input mapping keeps the parsed value verbatim.
+    /// declares no input mapping keeps the parsed value verbatim. The binding
+    /// and admission gate execution only: a compile-only invocation
+    /// (<paramref name="bindDeclaredInput"/> false) keeps the parsed value
+    /// verbatim through the declared mapping.
     /// </summary>
-    public static JsonNode? CanonicalInput(JsonObject request, JsonObject cli, JsonObject? graphSource = null)
+    public static JsonNode? CanonicalInput(
+        JsonObject request, JsonObject cli, JsonObject? graphSource = null, bool bindDeclaredInput = true)
     {
         if (request["input"] is null) return null;
         var declaredInput = cli["input"] as JsonObject;
@@ -617,14 +629,14 @@ public static class InvocationBoot
                 try { value = JsonNode.Parse(rawText); }
                 catch (JsonException)
                 {
-                    if (!DeclaredInputMapping(declaredInput))
+                    if (!bindDeclaredInput || !DeclaredInputMapping(declaredInput))
                         throw new InvalidOperationException("CAPABILITY_INPUT_JSON_REJECTED");
                     // An already-parsed JSON string is the scalar value itself.
                     value = JsonValue.Create(rawText);
                 }
             }
             else value = raw.DeepClone();
-            if (!DeclaredInputMapping(declaredInput)) return value;
+            if (!bindDeclaredInput || !DeclaredInputMapping(declaredInput)) return value;
             return BindJsonInput(declaredInput!, value, graphSource);
         }
         if (request["input"] is not JsonValue scalarNode || !scalarNode.TryGetValue<string>(out var text))

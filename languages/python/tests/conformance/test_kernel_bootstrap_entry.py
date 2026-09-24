@@ -355,6 +355,45 @@ def test_json_wrong_shape_is_refused_never_hello_null() -> None:
     assert error.value.args[0].startswith("CAPABILITY_INPUT_JSON_REJECTED")
 
 
+def test_json_empty_object_is_refused_never_hello_null() -> None:
+    from scenario_kernel.kernel.bootstrap.invocation_boot import CapabilityInputError
+
+    with pytest.raises(CapabilityInputError) as error:
+        _bind_input(HELLO_INPUT, _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT), {})
+    assert error.value.args[0].startswith("CAPABILITY_INPUT_JSON_REJECTED")
+
+
+# U13b: the binding and admission gate execution, never compilation. A
+# compile-only invocation (the declared stop) keeps the parsed value verbatim,
+# so an empty or wrong-shaped document neither refuses nor binds.
+
+
+def test_compile_only_keeps_the_parsed_value_without_binding_or_admission() -> None:
+    from scenario_kernel.kernel.bootstrap.invocation_boot import _canonical_input
+
+    source = _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT)
+    for raw, expected in (
+        ({"nome": "Sidney"}, {"nome": "Sidney"}),
+        ({}, {}),
+        ({"name": "Sidney"}, {"name": "Sidney"}),
+    ):
+        bound = _canonical_input(
+            {"inputType": "json", "input": raw}, {"input": HELLO_INPUT}, source, bind_declared_input=False
+        )
+        assert bound == expected
+
+
+def test_compile_only_still_refuses_unparseable_json_text() -> None:
+    from scenario_kernel.kernel.bootstrap.invocation_boot import CapabilityInputError, _canonical_input
+
+    with pytest.raises(CapabilityInputError) as error:
+        _canonical_input(
+            {"inputType": "json", "input": "Sidney"}, {"input": HELLO_INPUT},
+            _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT), bind_declared_input=False
+        )
+    assert error.value.args[0] == "CAPABILITY_INPUT_JSON_REJECTED"
+
+
 def test_json_already_canonical_document_passes_through_unchanged() -> None:
     canonical = {"contractId": HELLO_CONTRACT, "payload": {"name": "Sidney"}}
     bound = _bind_input(HELLO_INPUT, _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT), canonical)

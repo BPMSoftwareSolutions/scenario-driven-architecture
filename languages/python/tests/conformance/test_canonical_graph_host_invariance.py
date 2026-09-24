@@ -12,6 +12,7 @@ realization inputs, so no host value may enter the canonical bytes.
 
 from __future__ import annotations
 
+import copy
 import json
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -76,6 +77,8 @@ def _operations() -> dict[str, Any]:
                 "subject": True,
                 "execution": "invocation",
                 "subjectField": "capabilityId",
+                "input": "optional",
+                "inputType": True,
                 "stopWhen": {"stateMember": "canonicalGraph"},
             }
         },
@@ -146,7 +149,9 @@ def _run_declared_compile(
                 "object": "capability",
                 "verb": "compile",
                 "subject": _capability_id(sources),
-                **({} if invocation_input is None else {"input": dict(invocation_input)}),
+                **({} if invocation_input is None else {
+                    "input": dict(invocation_input), "inputType": "json"
+                }),
             },
         },
         sda_root=REPOSITORY_ROOT,
@@ -275,3 +280,57 @@ def test_capability_shaped_source_forgets_the_invocation_input(monkeypatch: pyte
         for _ in vector["invocationInputs"]
     ]
     assert len(observations) == 2
+
+
+# U13b (compile-only must not admit invocation input): the U13 binding and
+# admission gate execution, never compilation. A declared input contract that
+# refuses an empty or wrong-shaped document still compiles the same circuit
+# through the declared compile-only stop, and threads the parsed value verbatim
+# (the declared mapping is not applied): the compiled graph and its digest are a
+# function of the declared sources, never the invocation input (U12).
+_INPUT_CONTRACT = "hello-world-request.v1"
+_INPUT_SCHEMA: dict[str, Any] = {
+    "$id": "https://schemas.example/hello-world-request.v1.schema.json",
+    "type": "object",
+    "required": ["contractId", "payload"],
+    "additionalProperties": False,
+    "properties": {
+        "contractId": {"const": _INPUT_CONTRACT},
+        "payload": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": False,
+            "properties": {"name": {"type": "string", "minLength": 1}},
+        },
+    },
+}
+
+
+def _input_contract_fixture() -> dict[str, Any]:
+    fixture = _fixture(str(_VECTOR["fixtureRefs"]["capabilityShaped"]))
+    sources = copy.deepcopy(fixture["sources"])
+    interface = sources.setdefault("interfaceAuthority", {})
+    interface["interfaces"] = [{
+        "interfaceId": "hello-cli",
+        "kind": "cli",
+        "configuration": {"input": {"type": "text", "contract": _INPUT_CONTRACT, "path": "payload.name"}},
+    }]
+    sources["contractAuthorities"] = {"contracts": {_INPUT_CONTRACT: {
+        "schema": _INPUT_SCHEMA,
+        "schemaId": _INPUT_SCHEMA["$id"],
+    }}}
+    return {**fixture, "sources": sources}
+
+
+def test_compile_only_does_not_admit_the_invocation_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    vector = _vector("capability-shaped-source-forgets-the-invocation-input")
+    fixture = _input_contract_fixture()
+    host = _HOSTS[str(cast(list[str], vector["hosts"])[0])]
+    environment = cast(Mapping[str, str], host["environment"])
+    reference, _ = _run_declared_compile(fixture, environment, monkeypatch)
+    expected_digest = _canonical_digest(reference)
+
+    for invocation_input in ({}, {"nome": "Sidney"}, {"name": "Sidney"}):
+        result, captured = _run_declared_compile(fixture, environment, monkeypatch, invocation_input)
+        assert _canonical_digest(result) == expected_digest
+        assert cast(Mapping[str, Any], captured["compiled"])["input"] == invocation_input

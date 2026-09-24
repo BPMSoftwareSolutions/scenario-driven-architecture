@@ -130,8 +130,10 @@ function bindJsonInput(graphSource, declared, value) {
 // One canonical input for the invocation. A request that names JSON is bound
 // through the capability's declared input mapping; a declared scalar type is
 // placed at its declared path; without a declared mapping the parsed JSON value
-// (or the typed scalar) passes verbatim.
-export function canonicalInputValue(graphSource, declared, inputType, raw) {
+// (or the typed scalar) passes verbatim. The binding and admission gate
+// execution only: a compile-only invocation (`bindDeclaredInput` false) keeps
+// the parsed value verbatim through the declared mapping.
+export function canonicalInputValue(graphSource, declared, inputType, raw, { bindDeclaredInput = true } = {}) {
   if (raw === undefined) return undefined;
   const resolved = inputType ?? declared?.type ?? 'json';
   if (resolved === 'json') {
@@ -139,12 +141,12 @@ export function canonicalInputValue(graphSource, declared, inputType, raw) {
     if (typeof raw === 'string') {
       try { value = JSON.parse(raw); }
       catch (error) {
-        if (!declaredInputMapping(declared)) throw new Error('CAPABILITY_INPUT_JSON_REJECTED');
+        if (!bindDeclaredInput || !declaredInputMapping(declared)) throw new Error('CAPABILITY_INPUT_JSON_REJECTED');
         // An already-parsed JSON string is the scalar value itself, not raw text.
         value = raw;
       }
     }
-    if (!declaredInputMapping(declared)) return value;
+    if (!bindDeclaredInput || !declaredInputMapping(declared)) return value;
     return bindJsonInput(graphSource, declared, value);
   }
   if (typeof raw !== 'string') return structuredClone(raw);

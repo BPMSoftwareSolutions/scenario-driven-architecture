@@ -508,7 +508,12 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
     const declared = await buildDeclaredRequest(undefined, undefined);
     input = declared ?? declaredReaderInput(requestSpec, request, view, selection, selectedScenarioId);
   } else if (suppliedGraphInput(request.input)) input = structuredClone(request.input);
-  else input = canonicalInputValue(bundle.graphSource, cli.input, request.inputType, request.input);
+  // The binding and admission gate execution only: a declared compile-only stop
+  // returns the compiled plan before any cell runs, and the compiled graph and
+  // its digest are a function of the declared sources, never the invocation
+  // input (U12), so the compile-only path keeps the parsed input verbatim.
+  else input = canonicalInputValue(bundle.graphSource, cli.input, request.inputType, request.input,
+    { bindDeclaredInput: stopWhenStateMember === undefined });
   // A graph source supplied as the invocation input is the authority handed to
   // the kernel; otherwise the selected capability's declared graph is read from
   // the estate view and the invocation input is threaded through it. The

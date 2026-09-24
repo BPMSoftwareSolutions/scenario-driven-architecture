@@ -163,6 +163,144 @@ public sealed class CanonicalGraphHostInvarianceTests
         Assert.Single(observations.Select(observation => observation.CanonicalGraphDigest).Distinct());
     }
 
+    // U13b (compile-only must not admit invocation input): the U13 binding and
+    // admission gate execution, never compilation. A declared input contract
+    // that refuses an empty or wrong-shaped document still compiles the same
+    // circuit through the declared compile-only stop, because the compiled graph
+    // and its digest are a function of the declared sources, never the
+    // invocation input (U12). The execution path still binds or refuses the same
+    // documents (CanonicalInputBindingTests).
+    [Fact]
+    public async Task Compile_only_command_does_not_admit_the_invocation_input()
+    {
+        var vector = LoadJson(VectorRef);
+        var fixture = LoadJson(FixtureRef(vector, "capabilityShaped"));
+        var host = HostEnvironment(vector, "alpha");
+        var sources = InputContractSources((JsonObject)fixture["sources"]!.DeepClone());
+        var vocabulary = CompileVocabulary();
+
+        var reference = await RunCompileCommandAsync(sources, host, input: null, vocabulary);
+        var referenceDigest = reference["outcome"]!["result"]!["canonicalGraphDigest"]!.GetValue<string>();
+
+        foreach (var input in new JsonNode?[] { new JsonObject(), new JsonObject { ["nome"] = "Sidney" } })
+        {
+            var result = await RunCompileCommandAsync(sources, host, input, vocabulary);
+            var projection = (JsonObject)result["outcome"]!["result"]!;
+            Assert.Equal("execution-graph-captured.v1", projection["observationType"]!.GetValue<string>());
+            Assert.Equal(referenceDigest, projection["canonicalGraphDigest"]!.GetValue<string>());
+        }
+    }
+
+    private static async Task<JsonObject> RunCompileCommandAsync(
+        JsonObject sources, JsonObject host, JsonNode? input, JsonObject vocabulary)
+    {
+        var dataAccess = await DeclaredDataAccessAsync(sources, RunDeclaredGraphSource());
+        return await InHostEnvironmentAsync(host, () => CommandCarrier.ExecuteDatabaseCommandAsync(
+            CompileEnvelope(CapabilityId(sources), input),
+            RepositoryPaths.RepositoryRoot,
+            dataAccess,
+            new ReadSessionEvidence(),
+            new ReadQuerySession(null!, null!, new JsonObject(), queryRowLimit: 1000),
+            vocabulary));
+    }
+
+    private static JsonObject CompileEnvelope(string capabilityId, JsonNode? input)
+    {
+        var request = new JsonObject
+        {
+            ["object"] = "capability",
+            ["verb"] = "compile",
+            ["subject"] = capabilityId
+        };
+        if (input is not null)
+        {
+            request["input"] = input.DeepClone();
+            request["inputType"] = "json";
+        }
+        return new JsonObject
+        {
+            ["deliveryType"] = "sfx-command-delivery.v1",
+            ["operation"] = "capability compile",
+            ["request"] = request
+        };
+    }
+
+    private static JsonObject CompileVocabulary() => new()
+    {
+        ["operations"] = new JsonObject
+        {
+            ["compile"] = new JsonObject
+            {
+                ["object"] = "capability",
+                ["verb"] = "compile",
+                ["subject"] = true,
+                ["execution"] = "invocation",
+                ["subjectField"] = "capabilityId",
+                ["input"] = "optional",
+                ["inputType"] = true,
+                ["stopWhen"] = new JsonObject { ["stateMember"] = "canonicalGraph" }
+            }
+        },
+        ["defaultView"] = "meaning",
+        ["defaultFormat"] = "text"
+    };
+
+    // A declared CLI input mapping and contract catalog on the fixture source: a
+    // wrong-shaped document is refused on the execution path (U13), so the
+    // compile-only stop must not reach the admission at all.
+    private static JsonObject InputContractSources(JsonObject sources)
+    {
+        const string contract = "hello-world-request.v1";
+        var schema = new JsonObject
+        {
+            ["$id"] = "https://schemas.example/hello-world-request.v1.schema.json",
+            ["type"] = "object",
+            ["required"] = new JsonArray("contractId", "payload"),
+            ["additionalProperties"] = false,
+            ["properties"] = new JsonObject
+            {
+                ["contractId"] = new JsonObject { ["const"] = contract },
+                ["payload"] = new JsonObject
+                {
+                    ["type"] = "object",
+                    ["required"] = new JsonArray("name"),
+                    ["additionalProperties"] = false,
+                    ["properties"] = new JsonObject
+                    {
+                        ["name"] = new JsonObject { ["type"] = "string", ["minLength"] = 1 }
+                    }
+                }
+            }
+        };
+        ((JsonObject)sources["interfaceAuthority"]!)["interfaces"] = new JsonArray(new JsonObject
+        {
+            ["interfaceId"] = "hello-cli",
+            ["kind"] = "cli",
+            ["configuration"] = new JsonObject
+            {
+                ["input"] = new JsonObject
+                {
+                    ["type"] = "text",
+                    ["contract"] = contract,
+                    ["path"] = "payload.name"
+                }
+            }
+        });
+        sources["contractAuthorities"] = new JsonObject
+        {
+            ["contracts"] = new JsonObject
+            {
+                [contract] = new JsonObject
+                {
+                    ["schemaRef"] = schema["$id"]!.DeepClone(),
+                    ["schemaId"] = schema["$id"]!.DeepClone(),
+                    ["schema"] = schema
+                }
+            }
+        };
+        return sources;
+    }
+
     private static IReadOnlyList<string> HostIds(JsonObject vector) =>
         vector["hostEnvironments"]!.AsArray()
             .Select(host => host!["hostId"]!.GetValue<string>())
