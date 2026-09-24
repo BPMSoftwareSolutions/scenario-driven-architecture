@@ -15,7 +15,9 @@ public sealed class CarrierContext
     public Dictionary<string, AuthorityBundle> Declarations { get; } = new(StringComparer.Ordinal);
     /// <summary>
     /// A stopping point: after a declared operation whose resulting state satisfies it, the
-    /// carrier returns that state and runs no later operation (plan-only: stop at the compiled plan).
+    /// carrier returns that state and runs no later operation. The stop is declared by the
+    /// operation row (`stopWhen.stateMember`, sda-kernel-command-operations.v1); the compile-only
+    /// verb stops at the compiled plan this way.
     /// </summary>
     public Func<JsonNode?, bool>? StopWhen { get; set; }
 }

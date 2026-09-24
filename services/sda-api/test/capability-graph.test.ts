@@ -11,16 +11,16 @@ import { RunSupervisor } from '../src/supervisor.js';
 
 const DIGEST = `sha256:${'b'.repeat(64)}`;
 
-// The compile-only child: it emits the declared public projection only when the host asks the
-// kernel to stop at the compiled plan (--plan-only). Without that flag it behaves like an
-// executing run and emits testimony instead, so a regression that executes the capability fails
-// the endpoint's contract rather than passing on stdout.
+// The compile-only child: it emits the declared public projection only when the host invokes the
+// declared compile verb (`capability compile`), whose operation row declares the compile stop. A
+// regression that sends the observing verb instead executes the capability and emits testimony,
+// so it fails the endpoint's contract rather than passing on stdout.
 const compileChildScript = [
   "const fs = require('node:fs');",
   "const argv = process.argv;",
   "if (process.env.CAPABILITY_GRAPH_ARGV_LOG) fs.appendFileSync(process.env.CAPABILITY_GRAPH_ARGV_LOG, JSON.stringify(argv.slice(1)) + '\\n');",
-  "const subject = argv[argv.indexOf('observe') + 1];",
-  "if (!argv.includes('--plan-only')) {",
+  "const subject = argv[argv.indexOf('compile') + 1];",
+  "if (!argv.includes('compile')) {",
   "  console.error('SFX_OBSERVATION ' + JSON.stringify({ observationType: 'cell-execution-testimony.v1', cellId: 'cell:test:0', disposition: 'completed' }));",
   "  console.log(JSON.stringify({ contractId: 'test-output.v1', payload: { ok: true } }));",
   "  process.exit(0);",
@@ -127,11 +127,12 @@ test('capability graph: compile-only read serves the declared public projection'
       const argv = JSON.parse(readFileSync(argvLog, 'utf8').trim().split('\n')[0]!) as string[];
       assert.deepEqual(
         argv.slice(0, 2),
-        ['capability', 'observe'],
-        'the endpoint invokes the declared capability observation operation'
+        ['capability', 'compile'],
+        'the endpoint invokes the declared compile-only operation'
       );
       assert.ok(argv.includes('hello-world'), 'the subject is the requested capability');
-      assert.ok(argv.includes('--plan-only'), 'the compile-only mode is requested');
+      assert.equal(argv.includes('--plan-only'), false, 'no retired plan-only flag is sent');
+      assert.equal(argv.includes('observe'), false, 'the compile-only read is not an observation run');
       assert.ok(argv.includes('--namespace') && argv.includes('sidefx'), 'the namespace selects the declared capability');
       assert.equal(argv.includes('--trace'), false, 'the compile-only read is not an observation run');
     });

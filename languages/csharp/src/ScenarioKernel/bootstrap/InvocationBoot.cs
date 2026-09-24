@@ -28,6 +28,7 @@ public static class InvocationBoot
         CancellationToken cancellationToken = default,
         string? credentialStoreRealizationId = null,
         Action<JsonObject>? onPlan = null,
+        string? stopWhenStateMember = null,
         JsonObject? outputContext = null,
         Action<JsonObject>? onPresentation = null)
     {
@@ -221,9 +222,11 @@ public static class InvocationBoot
             InvokePlatformEffect = MechanicRegistry.CreateEffectDispatcher(sdaRoot, effectContext),
             ObservationSink = observationSink
         };
-        // Plan-only observation compiles the capability's circuit and stops at the compiled
-        // plan: no later operation runs, so no provider executes and no effect happens.
-        var planOnly = observing && request["planOnly"]?.GetValueKind() == JsonValueKind.True;
+        // The declared stop (`stopWhen.stateMember` on the operation row): the
+        // carrier returns the running state once it carries the declared member,
+        // so a compile-only verb stops at the compiled plan and no later
+        // operation runs, so no provider executes and no effect happens. The
+        // stop is declared data on the operation row, never a request member.
         var context = new CarrierContext
         {
             SdaRoot = sdaRoot,
@@ -232,16 +235,18 @@ public static class InvocationBoot
             OnState = Capture,
             Host = hostBindings,
             Mechanics = bundle.Mechanics,
-            StopWhen = planOnly ? state => state is JsonObject planState && planState["canonicalGraph"] is JsonObject : null
+            StopWhen = stopWhenStateMember is null
+                ? null
+                : state => state is JsonObject stopState && stopState[stopWhenStateMember] is JsonObject
         };
         var outcome = await MeasureAsync("executeDeclaredGraph",
             () => DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
                 "run-declared-graph", graphSource, context, cancellationToken: cancellationToken));
-        if (planOnly)
+        if (stopWhenStateMember is not null)
         {
             // The output is the compiled circuit itself. A plan that did not compile is a failure,
             // never an empty or substitute circuit.
-            if (outcome is not JsonObject compiled || compiled["canonicalGraph"] is not JsonObject planGraph
+            if (outcome is not JsonObject compiled || compiled[stopWhenStateMember] is not JsonObject planGraph
                 || compiled["canonicalGraphDigest"]?.GetValue<string>() is not { Length: > 0 } planDigest)
                 throw new InvalidOperationException("CAPABILITY_PLAN_NOT_COMPILED");
             ObservePhase("delivery-finalization", "completed");

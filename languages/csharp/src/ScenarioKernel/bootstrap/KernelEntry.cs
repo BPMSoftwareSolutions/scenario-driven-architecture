@@ -57,7 +57,6 @@ public static class KernelEntry
         ["--display"] = "display",
         ["--full-mechanics"] = "full-mechanics",
         ["--trace"] = "trace",
-        ["--plan-only"] = "plan-only",
         ["--json"] = "json",
         ["--help"] = "help",
         ["-h"] = "help"
@@ -87,8 +86,6 @@ public static class KernelEntry
           --scenario NAME    Select a declared scenario
           --observation-altitude NAME  Stream only the named semantic altitude (repeatable)
           --trace            Select every observation altitude; observe only
-          --plan-only        Compile the capability's circuit and stop before execution:
-                             no provider runs; the output is the circuit structure; observe only
           --json             Canonical scenario output on standard output (compact)
           --timeout MS       Delivery timeout in milliseconds (default 600000)
           --help, -h         Show this help
@@ -373,10 +370,6 @@ public static class KernelEntry
         var isObservation = spec["observationAltitudes"]?.GetValue<bool>() == true;
         if (trace && !isObservation)
             throw new CarrierError("OPTION_NOT_APPLICABLE", "--trace applies only to observation operations.", 2);
-        var planOnly = parsed.Values.TryGetValue("plan-only", out var planOnlyValue) && planOnlyValue?.GetValue<bool>() == true;
-        if (planOnly && !isObservation)
-            throw new CarrierError("OPTION_NOT_APPLICABLE", "--plan-only applies only to observation operations.", 2);
-        if (planOnly) request["planOnly"] = true;
         var altitudes = parsed.Values.TryGetValue("observation-altitude", out var altitudeNode) ? altitudeNode as JsonArray : null;
         if (altitudes is not null && !isObservation)
             throw new CarrierError("OPTION_NOT_APPLICABLE",

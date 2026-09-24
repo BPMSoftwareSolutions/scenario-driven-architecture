@@ -6,63 +6,70 @@ namespace ScenarioKernel.ConformanceTests;
 
 public sealed class CompileOnlyPlanTests
 {
-    private static JsonObject ObserveVocabulary(bool observationAltitudes) => new()
+    // The declared compile-only verb (sda-kernel-command-operations.v1): the stop is data on the
+    // operation row (`stopWhen.stateMember`), interpreted by the carrier's StopWhen seam. No
+    // request member, flag or verb branch decides it.
+    private static JsonObject CompileVocabulary() => new()
     {
         ["operations"] = new JsonObject
         {
-            ["capability observe"] = new JsonObject
+            ["compile"] = new JsonObject
             {
                 ["object"] = "capability",
-                ["verb"] = "observe",
+                ["verb"] = "compile",
                 ["subject"] = true,
                 ["execution"] = "invocation",
-                ["observationAltitudes"] = observationAltitudes
+                ["subjectField"] = "capabilityId",
+                ["stopWhen"] = new JsonObject { ["stateMember"] = "canonicalGraph" }
             }
         }
     };
 
-    private static JsonObject ObserveEnvelope(JsonNode? planOnly) => new()
+    private static JsonObject CompileEnvelope() => new()
     {
         ["deliveryType"] = "sfx-command-delivery.v1",
-        ["operation"] = "capability observe",
+        ["operation"] = "capability compile",
         ["request"] = new JsonObject
         {
             ["object"] = "capability",
-            ["verb"] = "observe",
-            ["subject"] = "say-hello-world",
-            ["planOnly"] = planOnly
+            ["verb"] = "compile",
+            ["subject"] = "say-hello-world"
         }
     };
 
     [Fact]
-    public void Plan_only_is_admitted_and_survives_request_validation()
+    public void The_declared_compile_verb_is_admitted_with_no_request_member()
     {
-        var validated = CommandCarrier.Validate(ObserveEnvelope(true), ObserveVocabulary(true));
-        Assert.True(validated["planOnly"]!.GetValue<bool>());
+        var validated = CommandCarrier.Validate(CompileEnvelope(), CompileVocabulary());
+        Assert.Equal("compile", validated["verb"]!.GetValue<string>());
+        Assert.False(validated.ContainsKey("planOnly"));
     }
 
     [Fact]
-    public void Plan_only_is_not_applicable_outside_a_declared_observation_operation()
+    public void The_retired_plan_only_request_member_is_rejected()
     {
+        var envelope = CompileEnvelope();
+        ((JsonObject)envelope["request"]!)["planOnly"] = true;
         var refusal = Assert.Throws<DatabaseCommandRejectedException>(
-            () => CommandCarrier.Validate(ObserveEnvelope(true), ObserveVocabulary(false)));
-        Assert.Equal("OPTION_NOT_APPLICABLE", refusal.Message);
+            () => CommandCarrier.Validate(envelope, CompileVocabulary()));
+        Assert.Equal("DATABASE_COMMAND_REJECTED", refusal.Message);
     }
 
     [Fact]
-    public void Plan_only_must_be_true_when_present()
+    public void The_compile_operation_row_declares_the_stop_as_data()
     {
-        var refusal = Assert.Throws<DatabaseCommandRejectedException>(
-            () => CommandCarrier.Validate(ObserveEnvelope(false), ObserveVocabulary(true)));
-        Assert.Equal("OPTION_NOT_APPLICABLE", refusal.Message);
+        var spec = (JsonObject)CompileVocabulary()["operations"]!["compile"]!;
+        Assert.Equal("invocation", spec["execution"]!.GetValue<string>());
+        Assert.Equal("capabilityId", spec["subjectField"]!.GetValue<string>());
+        Assert.Equal("canonicalGraph", spec["stopWhen"]!["stateMember"]!.GetValue<string>());
     }
 
     [Fact]
-    public void The_operator_surface_declares_plan_only_as_a_compile_stop()
+    public void The_operator_surface_declares_the_compile_verb_and_no_plan_only_flag()
     {
-        var help = KernelEntry.RenderHelp(ObserveVocabulary(true));
-        Assert.Contains("--plan-only", help);
-        Assert.Contains("Compile the capability's circuit and stop before execution", help);
-        Assert.Contains("no provider runs", help);
+        var help = KernelEntry.RenderHelp(CompileVocabulary());
+        Assert.Contains("capability compile", help);
+        Assert.DoesNotContain("--plan-only", help);
+        Assert.DoesNotContain("plan-only", help);
     }
 }

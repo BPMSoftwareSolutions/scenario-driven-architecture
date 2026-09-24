@@ -30,7 +30,7 @@ public static class CommandCarrier
     private static readonly string[] RequestFields =
     [
         "object", "verb", "subject", "namespace", "input", "inputType", "query",
-        "as", "scenario", "format", "display", "observationAltitudes", "planOnly"
+        "as", "scenario", "format", "display", "observationAltitudes"
     ];
 
     public static async Task<JsonObject> ReadOperationsAsync(DataAccess dataAccess, CancellationToken cancellationToken = default)
@@ -207,9 +207,6 @@ public static class CommandCarrier
             throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
         if (request.ContainsKey("observationAltitudes") && spec["observationAltitudes"]?.GetValue<bool>() != true)
             throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
-        if (request.ContainsKey("planOnly")
-            && (spec["observationAltitudes"]?.GetValue<bool>() != true || request["planOnly"]?.GetValueKind() != System.Text.Json.JsonValueKind.True))
-            throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
         if (request.ContainsKey("format"))
         {
             if (!OffersAnyFormat(spec))
@@ -275,10 +272,19 @@ public static class CommandCarrier
             // plan and testimony; an operation that declares no formats offers no
             // presentation and its invocation needs no captured plan.
             var capturesPlan = spec["formats"] is not null;
+            // The operation row may declare a stop: the carrier returns the
+            // running state once it carries the declared member, and the
+            // invocation stops there (the declared compile-only verb stops at
+            // the compiled plan before any dispatch). The stop is declared
+            // data, never a request member or a flag.
+            var stopWhenStateMember = spec["stopWhen"] is JsonObject stopWhen
+                ? stopWhen["stateMember"]?.GetValue<string>()
+                : null;
             var result = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
                 request, readQuery, sessionEvidence, dataAccess, sdaRoot, timings, onObservation, cancellationToken,
                 credentialStoreRealizationId,
                 onPlan: capturesPlan ? graph => observedPlan ??= (JsonObject)graph.DeepClone() : null,
+                stopWhenStateMember: stopWhenStateMember,
                 outputContext: outputContext,
                 onPresentation: onPresentation);
             if (capturesPlan && request["format"] is not null)

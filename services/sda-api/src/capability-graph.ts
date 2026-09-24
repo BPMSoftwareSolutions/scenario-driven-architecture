@@ -11,13 +11,14 @@ export type CapabilityGraphRead =
 
 /**
  * A capability's composed execution graph, compiled without executing it. The
- * installed CLI observes the capability with --plan-only: the kernel reads the
- * composition, compiles it and stops at the compiled plan, so no scheduler
- * dispatch, provider call or effect happens. The kernel emits the declared
- * public projection (execution-graph-captured.v1) at plan capture on the
- * observation lane; the host ingests that record exactly as the run lane does.
- * A composition that cannot compile is reported with its cause: no substitute
- * graph is ever fabricated.
+ * installed CLI invokes the declared compile verb (`capability compile`): the
+ * operation row declares the compile stop (`stopWhen.stateMember`), so the
+ * kernel reads the composition and compiles it, then stops at the compiled
+ * plan -- no scheduler dispatch, provider call or effect happens. The kernel
+ * emits the declared public projection (execution-graph-captured.v1) at plan
+ * capture on the observation lane; the host ingests that record exactly as the
+ * run lane does. A composition that cannot compile is reported with its cause:
+ * no substitute graph is ever fabricated.
  */
 export function readCapabilityGraph(
   cli: EstateCli,
@@ -26,9 +27,9 @@ export function readCapabilityGraph(
   timeoutMs: number,
   byteCap: number
 ): Promise<CapabilityGraphRead> {
-  const args = [...cli.baseArgs, 'capability', 'observe', capabilityId];
+  const args = [...cli.baseArgs, 'capability', 'compile', capabilityId];
   if (namespace) args.push('--namespace', namespace);
-  args.push('--input', '{}', '--input-type', 'json', '--json', '--plan-only');
+  args.push('--input', '{}', '--input-type', 'json', '--json');
   const schema = declaredProjectionSchema(process.env, 'capabilityGraphProjection');
   return new Promise((resolve) => {
     let graph: RunGraphProjection | undefined;

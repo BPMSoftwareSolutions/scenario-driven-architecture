@@ -98,7 +98,7 @@
     "note": "The resolver never serves content inline; until a provider is named and implemented every resolution returns 501 EVIDENCE_PROVIDER_NOT_CONFIGURED."
   },
   "hostScope": {
-    "v1": "Process supervisor + in-memory per-run buffer, plus one per-run execution-graph projection store that is held outside RunBuffer and never truncated, plus a compile-only capability-graph read that spawns the CLI child in plan-only mode and admits no run. Run = one child process; spawn = start; exit = terminal; the child's own event order is the sequence. No persistence, no run correlation, no DB/vault/pins in the host.",
+    "v1": "Process supervisor + in-memory per-run buffer, plus one per-run execution-graph projection store that is held outside RunBuffer and never truncated, plus a compile-only capability-graph read that spawns the CLI child with the declared compile verb and admits no run. Run = one child process; spawn = start; exit = terminal; the child's own event order is the sequence. No persistence, no run correlation, no DB/vault/pins in the host.",
     "cliInvocation": {
       "source": "estate sfx.config.json deliveries.database-memory",
       "argv": "<delivery.command> <delivery.args minus --stdin-envelope> capability observe <subject> --input <json> --input-type json --json --trace [--namespace <ns>]",
@@ -111,9 +111,9 @@
       "note": "Spawned directly rather than through the operator-surface launcher because the launcher forwards observation lines to a configured sink and never prints them; direct argv is the same installed entry the estate delivery declares."
     },
     "compileOnly": {
-      "argv": "<delivery.command> <delivery.args minus --stdin-envelope> capability observe <capabilityId> --input {} --input-type json --json --plan-only [--namespace <ns>]",
+      "argv": "<delivery.command> <delivery.args minus --stdin-envelope> capability compile <capabilityId> --input {} --input-type json --json [--namespace <ns>]",
       "environment": { "SIDEFX_OBSERVE": "1" },
-      "rule": "The compile-only read boots the composition read and compile steps only: the kernel stops at the compiled plan (no scheduler dispatch, no provider call, no effect) and emits the declared public projection execution-graph-captured.v1 on the observation lane before anything else. The host ingests that record exactly as the run lane does and serves it at GET /v1/capabilities/{capabilityId}/graph; no run is admitted and no testimony is produced. A composition that cannot compile is reported as GRAPH_UNAVAILABLE with the CLI's declared cause; a projection is never fabricated from stdout, an empty graph or a substitute."
+      "rule": "The compile-only read invokes the declared compile operation (`capability compile` in sda-kernel-command-operations.v1). Its operation row declares the stop as data (`stopWhen.stateMember = canonicalGraph`), so the kernel boots the composition read and compile steps only and stops at the compiled plan (no scheduler dispatch, no provider call, no effect) and emits the declared public projection execution-graph-captured.v1 on the observation lane before anything else. The host ingests that record exactly as the run lane does and serves it at GET /v1/capabilities/{capabilityId}/graph; no run is admitted and no testimony is produced. A composition that cannot compile is reported as GRAPH_UNAVAILABLE with the CLI's declared cause; a projection is never fabricated from stdout, an empty graph or a substitute."
     }
   },
   "schemas": {
@@ -388,6 +388,6 @@
       "idempotency": "NOT_APPLICABLE"
     }
   ],
-  "authorityDigest": "sha256:18ad67837a2da9325263e1f20eeab44ea9a84443dc535c8346c641d2700d98a9",
+  "authorityDigest": "sha256:d727e55d902157e31edd8c8a1522b0708d5e867148112d8b5ef25bd266312386",
   "authorityDigestMethod": "sha256 over this document's UTF-8 bytes with the authorityDigest value replaced by \"\""
 }
