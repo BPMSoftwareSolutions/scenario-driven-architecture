@@ -1,0 +1,656 @@
+{
+  "conformanceType": "graph-symbol-table-conformance.v1",
+  "conformanceId": "conformance/execution-graph/graph-symbol-table.v1.json",
+  "status": "TARGET. Authored by F0-V (wave F, P0) on 2026-09-24. This vector and kernel/schemas/graph-symbol-table.v1.schema.json are the specification, and the C#, Node and Python derivations must satisfy them. The expected values were computed by three scratch instruments that agree exactly. Two independent derivations, one in Node and one in Python, each fed through its own language's compile-only command and captured builder, reproduce every expected value and every refusal message. A C# derivation, fed by the C# compiler and PublicProjection and digested with GraphCanonical.Sha256, reproduces every tableDigest, every count and every full table.",
+  "meaning": "One pinned canonical graph yields one graph-local symbol table and one tableDigest in every language, on every host and for every invocation input. The table is derived from the public projection (execution-graph-captured.v1) under the pinned canonicalGraphDigest. Each typed table is re-sorted explicitly in UTF-16 code-unit order of the identity string and then digested with the canonical JSON the kernel already uses for canonicalGraphDigest. The projection's arrival (collation) order is never the index order.",
+  "specification": "kernel/schemas/graph-symbol-table.v1.schema.json",
+  "authority": [
+    "docs/sidefx-protocol-layer-foundations-plan-2026-09-24.md: section 1 laws 1, 3 and 4; section 3 (P0 evidence and probe); section 9 (P0 acceptance); section 12.1 rulings DP0-a and DP0-b",
+    "docs/sidefx-protocol-layer-implementation-plan-2026-09-24.md section 1.2: the graph-local symbol table is valid only under the preamble's canonicalGraphDigest and is sorted by canonical identity",
+    "docs/execution-plan-encoding-remediation-strategy-2026-08-17.md, graph-local integer refs laws 1 and 7: tables sorted by full canonical identity, index never from traversal or emission order, duplicate entries rejected",
+    "kernel/schemas/execution-graph-captured.v1.schema.json:18-58: the projection, the derivation's only input",
+    "sfx-embody/docs/transistor-model.md section 1 (declared authority exists once) and section 5 (digest parity across the per-language resolvers)",
+    "docs/decisions/0013-hand-authored-surface-is-language-resolvers-only.md and 0015-remove-the-hand-authored-tooling-surface.md: the derivation is resolver code in each languages/<lang> tree, and this vector is declared authority"
+  ],
+  "rulings": [
+    "DP0-a: provider identities are keyed by cellId. There is no providerSlotId table, and P0 makes no projection change.",
+    "DP0-b: the tables are identity-only and typed (cells, edges, ports, groups), 0-based, with ports and group links deduped. Order is UTF-16 code units. The table is derived from the public projection and explicitly re-sorted; projection (collation) order is never used. tableDigest is sha256 over the canonical JSON the kernel already uses for canonicalGraphDigest.",
+    "DP1-e: zero recorded-digest drift. This vector changes no existing expectation and no execution-graph-captured.v1 byte."
+  ],
+  "fixtureRefs": {
+    "hostLocator": "conformance/execution-graph/fixtures/graph-compilation-host-locator.sources.json",
+    "stringOrder": "conformance/execution-graph/fixtures/graph-compilation-string-order.sources.json",
+    "capabilityShaped": "conformance/execution-graph/fixtures/graph-compilation-capability-shaped.sources.json",
+    "equityCorpus": "conformance/corpus/performance/equity-observation.v1.json.gz",
+    "hostInvariance": "conformance/execution-graph/canonical-graph-host-invariance.v1.json"
+  },
+  "hostEnvironmentsRef": "conformance/execution-graph/canonical-graph-host-invariance.v1.json#/hostEnvironments. The hosts alpha, beta and redirected are read from that vector, not copied here.",
+  "seam": {
+    "rule": "Each language exposes one derivation, derive(projection, canonicalGraphDigest), which returns {table, tableDigest} or refuses as kernel/schemas/graph-symbol-table.v1.schema.json#/$defs/derivation declares. The output has the same shape in all three languages. The derivation lives next to the language's captured-graph builder, reads only identity members of the projection, and computes tableDigest with the kernel's existing canonical-graph canonicalizer: never a new one, and never the P1 encoder. Tests obtain projections in three ways. (1) compiled: drive the declared compile-only command exactly as the U3 host-invariance tests do; its outcome.result is the execution-graph-captured.v1 projection in all three languages (command-carrier.mjs:617, InvocationBoot.cs:269, invocation_boot.py:434). (2) corpus: build the projection with the captured builder from the canonical graph that the equity corpus carries. (3) inline: inlineProjections below. No database is read.",
+    "node": {
+      "derivation": "languages/typescript/runtimes/node/semantic-execution-graph/graph-symbol-table.js, with a .d.ts beside it and an export from index.js: export function graphSymbolTable(projection, canonicalGraphDigest) returning { table, tableDigest }",
+      "canonicalizer": "sha256(value) in languages/typescript/runtimes/node/semantic-execution-graph/canonical-json.js:14-16 (canonicalize, then JSON.stringify). canonicalGraphDigest uses the same function (normalizer.js:36-38).",
+      "order": "[...identities].sort() with no comparator, which is UTF-16 code-unit order. Never localeCompare.",
+      "capturedBuilder": "executionGraphCapturedRecord(canonicalGraph, canonicalGraphDigest) in languages/typescript/runtimes/node/semantic-execution-graph/execution-graph-captured.js:114-129",
+      "projectionSource": "compiled: executeDatabaseCommand's compile-only stop, taking outcome.result. Use the harness in languages/typescript/runtimes/node/canonical-graph-host-invariance.conformance.test.mjs: compileViaCommandCarrier (lines 145-159) with readQueryFor (112-132) under withHostEnvironment (50-61).",
+      "corpusRead": "JSON.parse(zlib.gunzipSync(fs.readFileSync(path)))",
+      "test": "languages/typescript/runtimes/node/graph-symbol-table.conformance.test.mjs",
+      "suite": "Append the test to test:sej in languages/typescript/package.json:14, as U3 did."
+    },
+    "python": {
+      "derivation": "languages/python/src/scenario_kernel/platform/graph_symbol_table.py: def graph_symbol_table(projection, canonical_graph_digest), returning {\"table\": ..., \"tableDigest\": ...}",
+      "canonicalizer": "sha256(value) in languages/python/src/scenario_kernel/adapters/semantic_execution_graph_compiler.py:46-48. canonical_graph_digest uses the same function (:188-189). Import it from the platform module; platform already imports adapters (platform/consumer.py:14).",
+      "order": "sorted(identities, key=lambda value: value.encode('utf-16-be')), the key of _sorted_strings (semantic_execution_graph_compiler.py:129-130). Never _collation_key; never bare sorted() (code-point order).",
+      "capturedBuilder": "execution_graph_captured_record(canonical_graph, canonical_graph_digest) in languages/python/src/scenario_kernel/platform/execution_graph_captured.py:144-162",
+      "projectionSource": "compiled: execute_database_command's compile-only stop, taking result['outcome']['result']. Use the harness in languages/python/tests/conformance/test_canonical_graph_host_invariance.py: _run_declared_compile (lines 122-163) with _data_access (90-119), _operations (71-87) and monkeypatch.setenv per host.",
+      "corpusRead": "json.loads(gzip.decompress(path.read_bytes()))",
+      "test": "languages/python/tests/conformance/test_graph_symbol_table.py",
+      "suite": "python -m pytest languages/python/tests/conformance -q collects it by name."
+    },
+    "csharp": {
+      "derivation": "languages/csharp/src/ScenarioKernel.Adapters/Graph/GraphSymbolTable.cs: public static JsonObject Derive(JsonNode? projection, string? canonicalGraphDigest), returning {\"table\": {...}, \"tableDigest\": \"sha256:...\"}. It goes in the ScenarioKernel.Adapters assembly because GraphCanonical is internal there.",
+      "canonicalizer": "GraphCanonical.Sha256(JsonNode) in languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphCompiler.cs:1205-1206. CanonicalGraphDigest uses the same function (:523, :1278). Do not use SemanticExecutionGraphScheduler.Digest; it gives the same bytes on this domain, but it is not the canonicalGraphDigest path.",
+      "order": "OrderBy(identity => identity, StringComparer.Ordinal). Never GraphCanonical.CompareCollated.",
+      "capturedBuilder": "SemanticExecutionGraphScheduler.PublicProjection(canonicalGraph, canonicalGraphDigest) in languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphScheduler.cs:1768-1808",
+      "projectionSource": "compiled: CommandCarrier.ExecuteDatabaseCommandAsync's compile-only stop, taking outcome.result. Follow CanonicalGraphHostInvarianceTests.RunCompileCommandAsync (languages/csharp/tests/ScenarioKernel.ConformanceTests/CanonicalGraphHostInvarianceTests.cs:194-205) with its DeclaredDataAccessAsync (:433), RunDeclaredGraphSource (:498), CompileVocabulary (:228) and InHostEnvironmentAsync (:382-397). Those helpers are private, so share them or replicate them. The test class joins [Collection(CanonicalGraphHostInvarianceTests.CollectionName)], because it mutates the process environment.",
+      "corpusRead": "JsonNode.Parse(new GZipStream(File.OpenRead(path), CompressionMode.Decompress))",
+      "test": "languages/csharp/tests/ScenarioKernel.ConformanceTests/GraphSymbolTableTests.cs",
+      "suite": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests"
+    }
+  },
+  "projectionSources": {
+    "compiled": {
+      "fixtures": "hostLocator, stringOrder, capabilityShaped",
+      "readsDatabase": false,
+      "arrivalOrder": "Compiled projections arrive in the graph's collation order. For these three fixtures the collation order and the identity order coincide, so a derivation that kept arrival order would still pass them. The equity and typed-minimal vectors are the discriminating cases."
+    },
+    "equity": {
+      "fixture": "conformance/corpus/performance/equity-observation.v1.json.gz",
+      "fixtureDigests": "sha256 4908a278... uncompressed / cd224159... compressed, per equity-observation.v1.metadata.json",
+      "carries": "observation-projection-benchmark.v1. input.payload.plan.canonicalGraph is the full canonical graph (873 cells, 920 edges, 48 edgeGroups, 36 decompositions, 831 requiredProviderSlots), and input.payload.canonicalGraphDigest is sha256:f3056461b869139d9dbb673793409b4698612f75abadb734cccd2261a52cef1f. The corpus carries the canonical graph, not the projection, so each language builds the projection with its own captured-graph builder, the same step its boot performs.",
+      "counts": { "cells": 873, "edges": 920, "ports": 1746, "groups": 48 },
+      "readsDatabase": false,
+      "choice": "Chosen over equity-observation.post-shape.v1.json.gz. The post-shape capture carries the projection that the C# kernel emitted, but under the pre-U3, host-expanded digest sha256:b7772ac1... (its metadata digestBasis), so it is not the pinned post-U3 graph. v1 was re-captured on the U3 kernel (SDA df1b42b). Its canonical graph recomputes to its own pin in Node, Python and C# (scratch instruments), so the pin can be checked without the database.",
+      "crossCheck": "The post-shape projection, exactly as the C# kernel emitted it, gives identical cells, edges, ports and groups tables and an identical arrival order. Only canonicalGraphDigest differs; its tableDigest is sha256:31a553b991199660438e0b83dbd68682f5020aa9236bf3721c3787cdd843043c under b7772ac1. U3 changed no graph identity."
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "host-locator-one-table-on-every-host",
+      "purpose": "The U3 host-locator declaration gives one table and one tableDigest on the alpha, beta and redirected hosts, in every language.",
+      "targets": ["node", "python", "csharp"],
+      "source": { "kind": "compiled", "fixture": "hostLocator", "hosts": ["alpha", "beta", "redirected"] },
+      "expected": {
+        "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+        "tableDigest": "sha256:daf2a04409c088e33442f4733cb429ca95b75c643414e1f7b4a31ede2b1f57a4",
+        "counts": { "cells": 7, "edges": 6, "ports": 14, "groups": 0 },
+        "table": {
+          "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+          "cells": [
+            "cell:mechanic:root.cheque-exchange",
+            "cell:mechanic:root.hold-credential",
+            "cell:physical:cheque-exchange",
+            "cell:physical:hold-credential",
+            "cell:provider:cheque-exchange",
+            "cell:provider:hold-credential",
+            "cell:scenario:root"
+          ],
+          "edges": [
+            "edge:descent-return:cheque-exchange",
+            "edge:descent-return:hold-credential",
+            "edge:descent:cheque-exchange",
+            "edge:descent:hold-credential",
+            "edge:return:root",
+            "edge:sequence:root:1"
+          ],
+          "ports": [
+            "cell:mechanic:root.cheque-exchange:input",
+            "cell:mechanic:root.cheque-exchange:outcome",
+            "cell:mechanic:root.hold-credential:input",
+            "cell:mechanic:root.hold-credential:outcome",
+            "cell:physical:cheque-exchange:input",
+            "cell:physical:cheque-exchange:outcome",
+            "cell:physical:hold-credential:input",
+            "cell:physical:hold-credential:outcome",
+            "cell:provider:cheque-exchange:input",
+            "cell:provider:cheque-exchange:outcome",
+            "cell:provider:hold-credential:input",
+            "cell:provider:hold-credential:outcome",
+            "cell:scenario:root:input",
+            "cell:scenario:root:outcome"
+          ],
+          "groups": []
+        },
+        "index": [
+          { "table": "cells", "index": 0, "identity": "cell:mechanic:root.cheque-exchange" },
+          { "table": "cells", "index": 6, "identity": "cell:scenario:root" },
+          {
+            "table": "cells",
+            "index": 5,
+            "identity": "cell:provider:hold-credential",
+            "note": "DP0-a: a provider is addressed by its provider cell's index. There is no slot table."
+          },
+          { "table": "edges", "index": 0, "identity": "edge:descent-return:cheque-exchange" },
+          { "table": "edges", "index": 5, "identity": "edge:sequence:root:1" }
+        ],
+        "ports": [
+          {
+            "cellIndex": 5,
+            "cellId": "cell:provider:hold-credential",
+            "direction": "outcome",
+            "portIndex": 11,
+            "portId": "cell:provider:hold-credential:outcome"
+          }
+        ]
+      }
+    },
+    {
+      "vectorId": "string-order-one-table-on-every-host",
+      "purpose": "The U3 string-order declaration gives one table and one tableDigest on every host, in every language.",
+      "targets": ["node", "python", "csharp"],
+      "source": { "kind": "compiled", "fixture": "stringOrder", "hosts": ["alpha", "beta", "redirected"] },
+      "expected": {
+        "canonicalGraphDigest": "sha256:85d65af733c0dd2436559c74b92942becf660046c5d4c222477d6eed9fe74f1b",
+        "tableDigest": "sha256:b102a46bf8e510ecd6b3a3ccf439ffa61c1894bc8da23aa12a5bb878b186b939",
+        "counts": { "cells": 4, "edges": 3, "ports": 8, "groups": 0 },
+        "table": {
+          "canonicalGraphDigest": "sha256:85d65af733c0dd2436559c74b92942becf660046c5d4c222477d6eed9fe74f1b",
+          "cells": ["cell:mechanic:root.exchange", "cell:physical:exchange", "cell:provider:exchange", "cell:scenario:root"],
+          "edges": ["edge:descent-return:exchange", "edge:descent:exchange", "edge:return:root"],
+          "ports": [
+            "cell:mechanic:root.exchange:input",
+            "cell:mechanic:root.exchange:outcome",
+            "cell:physical:exchange:input",
+            "cell:physical:exchange:outcome",
+            "cell:provider:exchange:input",
+            "cell:provider:exchange:outcome",
+            "cell:scenario:root:input",
+            "cell:scenario:root:outcome"
+          ],
+          "groups": []
+        },
+        "index": [
+          { "table": "cells", "index": 0, "identity": "cell:mechanic:root.exchange" },
+          { "table": "cells", "index": 3, "identity": "cell:scenario:root" },
+          { "table": "edges", "index": 0, "identity": "edge:descent-return:exchange" }
+        ],
+        "ports": [
+          {
+            "cellIndex": 0,
+            "cellId": "cell:mechanic:root.exchange",
+            "direction": "outcome",
+            "portIndex": 1,
+            "portId": "cell:mechanic:root.exchange:outcome"
+          }
+        ]
+      }
+    },
+    {
+      "vectorId": "capability-shaped-both-inputs-one-table",
+      "purpose": "U12 both-input case. The capability-shaped source compiled with each invocation input gives one tableDigest. The invocation input is execution input, never authority.",
+      "targets": ["node", "python", "csharp"],
+      "source": { "kind": "compiled", "fixture": "capabilityShaped", "hosts": ["alpha"], "invocationInputs": [{ "name": "alice" }, { "name": "bob" }] },
+      "expected": {
+        "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+        "tableDigest": "sha256:daf2a04409c088e33442f4733cb429ca95b75c643414e1f7b4a31ede2b1f57a4",
+        "counts": { "cells": 7, "edges": 6, "ports": 14, "groups": 0 },
+        "index": [
+          { "table": "cells", "index": 0, "identity": "cell:mechanic:root.cheque-exchange" },
+          { "table": "cells", "index": 6, "identity": "cell:scenario:root" }
+        ]
+      },
+      "note": "Both inputs compile to canonicalGraphDigest 9fe05958... (canonical-graph-host-invariance.v1.json vector capability-shaped-source-forgets-the-invocation-input), which is the host-locator graph. The table is therefore host-locator's, and tableDigest equals that vector's. The scratch instruments also measured the same digest on the beta and redirected hosts."
+    },
+    {
+      "vectorId": "equity-at-scale",
+      "purpose": "The equity graph (873 cells, 920 edges) gives one table and one tableDigest in every language.",
+      "targets": ["node", "python", "csharp"],
+      "source": {
+        "kind": "corpus",
+        "fixture": "equityCorpus",
+        "graphPath": "input.payload.plan.canonicalGraph",
+        "canonicalGraphDigestPath": "input.payload.canonicalGraphDigest"
+      },
+      "expected": {
+        "canonicalGraphDigest": "sha256:f3056461b869139d9dbb673793409b4698612f75abadb734cccd2261a52cef1f",
+        "tableDigest": "sha256:ad9246d65a2c979959f7a73321b0da0b73bee85deab5c07475011522e6af7b27",
+        "counts": { "cells": 873, "edges": 920, "ports": 1746, "groups": 48 },
+        "index": [
+          { "table": "cells", "index": 0, "identity": "cell:mechanic:resolve-equity-market-price-evidence.operation.1" },
+          { "table": "cells", "index": 872, "identity": "cell:scenario:resolve-equity-market-price-evidence" },
+          {
+            "table": "edges",
+            "index": 0,
+            "identity": "cell:mechanic:resolve-equity-market-price-evidence.operation.10:expression.bindings.fallbackCompleted:dependency:1"
+          },
+          { "table": "edges", "index": 919, "identity": "edge:sequence:resolve-equity-market-price-evidence:9" },
+          {
+            "table": "ports",
+            "index": 0,
+            "identity": "cell:mechanic:resolve-equity-market-price-evidence.operation.10:expression.bindings.fallbackCompleted.left:input"
+          },
+          { "table": "ports", "index": 1745, "identity": "cell:scenario:resolve-equity-market-price-evidence:outcome" },
+          {
+            "table": "groups",
+            "index": 0,
+            "identity": "group:cell:mechanic:resolve-equity-market-price-evidence.operation.10:expression.value.then.value.bindings.absent.where:selection"
+          },
+          {
+            "table": "groups",
+            "index": 47,
+            "identity": "group:recurrence:resolve-equity-market-price-evidence.operation.5:expression.bindings.missing"
+          }
+        ],
+        "ports": [
+          {
+            "cellIndex": 0,
+            "cellId": "cell:mechanic:resolve-equity-market-price-evidence.operation.1",
+            "direction": "outcome",
+            "portIndex": 465,
+            "portId": "cell:mechanic:resolve-equity-market-price-evidence.operation.1:outcome"
+          }
+        ],
+        "groupLinks": [
+          {
+            "edgeId": "cell:mechanic:resolve-equity-market-price-evidence.operation.10:expression.value:selection:false",
+            "edgeIndex": 53,
+            "groupId": "group:cell:mechanic:resolve-equity-market-price-evidence.operation.10:expression.value:selection",
+            "groupIndex": 2
+          }
+        ]
+      },
+      "diagnostics": {
+        "arrivalOrderTableDigest": "sha256:6aa8e4cd8539abefc835fdce107327eb405e059ae293b9c658530123b71c400a is the digest produced by a derivation that keeps the projection's arrival (collation) order. It is refused; the table must be re-sorted.",
+        "edgesWithCellPrefix": "836 of the 920 edge ids begin with cell:. This is why the tables are typed."
+      }
+    },
+    {
+      "vectorId": "collation-order-is-not-identity-order",
+      "purpose": "The equity projection arrives in the graph's collation order, and identity (UTF-16) order differs from it at hundreds of positions. The table must re-sort explicitly (DP0-b).",
+      "targets": ["node", "python", "csharp"],
+      "source": {
+        "kind": "corpus",
+        "fixture": "equityCorpus",
+        "graphPath": "input.payload.plan.canonicalGraph",
+        "canonicalGraphDigestPath": "input.payload.canonicalGraphDigest"
+      },
+      "expected": {
+        "canonicalGraphDigest": "sha256:f3056461b869139d9dbb673793409b4698612f75abadb734cccd2261a52cef1f",
+        "tableDigest": "sha256:ad9246d65a2c979959f7a73321b0da0b73bee85deab5c07475011522e6af7b27",
+        "counts": { "cells": 873, "edges": 920, "ports": 1746, "groups": 48 },
+        "positionsDiffering": { "cells": 639, "edges": 848, "ports": 1680, "groups": 47 },
+        "arrivalDifferences": [
+          {
+            "table": "cells",
+            "arrivalIndex": 1,
+            "identity": "cell:mechanic:resolve-equity-market-price-evidence.operation.1:expression",
+            "tableIndex": 226
+          },
+          {
+            "table": "edges",
+            "arrivalIndex": 0,
+            "identity": "cell:mechanic:resolve-equity-market-price-evidence.operation.1:expression:dependency:1",
+            "tableIndex": 221
+          },
+          {
+            "table": "ports",
+            "arrivalIndex": 0,
+            "identity": "cell:mechanic:resolve-equity-market-price-evidence.operation.1:input",
+            "tableIndex": 464
+          },
+          {
+            "table": "groups",
+            "arrivalIndex": 0,
+            "identity": "group:cell:mechanic:resolve-equity-market-price-evidence.operation.10:expression.value:selection",
+            "tableIndex": 2
+          }
+        ]
+      },
+      "note": "Every language's captured builder preserves the order of the canonical graph it is given, so the arrival order and these counts are the same in all three. Arrival order is declared per table in schema #/$defs/derivation step 3. The count for cells matches the plan section 3 probe (639); edges also match (848)."
+    },
+    {
+      "vectorId": "typed-minimal-inline",
+      "purpose": "A small projection that makes every rule visible. It has punctuation and case variants where collation order and UTF-16 order disagree, cell:-prefixed edge ids, two edges linking one group (the link is deduped), a second group, and endpoint references deduped into declared ports. It arrives in collation order.",
+      "targets": ["node", "python", "csharp"],
+      "source": { "kind": "inline", "projectionRef": "typedMinimal" },
+      "expected": {
+        "canonicalGraphDigest": "sha256:530f7772e6086e5fba233cfbc7ba57209cb4888e56fb4055d093c4182617bd5d",
+        "tableDigest": "sha256:2961e69fb11826cda88c2f1aff9062c836cb39942cf130a98c8c7a91fa9e9f4e",
+        "counts": { "cells": 7, "edges": 6, "ports": 14, "groups": 2 },
+        "table": {
+          "canonicalGraphDigest": "sha256:530f7772e6086e5fba233cfbc7ba57209cb4888e56fb4055d093c4182617bd5d",
+          "cells": [
+            "cell:mechanic:root.a-b",
+            "cell:mechanic:root.a.b",
+            "cell:mechanic:root.a:b",
+            "cell:mechanic:root.aB",
+            "cell:mechanic:root.a_b",
+            "cell:mechanic:root.ab",
+            "cell:scenario:root"
+          ],
+          "edges": [
+            "cell:mechanic:root.a-b:selection:false",
+            "cell:mechanic:root.a-b:selection:true",
+            "cell:mechanic:root.a_b:recur",
+            "edge:descent:root",
+            "edge:return:root",
+            "edge:sequence:root:1"
+          ],
+          "ports": [
+            "cell:mechanic:root.a-b:input",
+            "cell:mechanic:root.a-b:outcome",
+            "cell:mechanic:root.a.b:input",
+            "cell:mechanic:root.a.b:outcome",
+            "cell:mechanic:root.a:b:input",
+            "cell:mechanic:root.a:b:outcome",
+            "cell:mechanic:root.aB:input",
+            "cell:mechanic:root.aB:outcome",
+            "cell:mechanic:root.a_b:input",
+            "cell:mechanic:root.a_b:outcome",
+            "cell:mechanic:root.ab:input",
+            "cell:mechanic:root.ab:outcome",
+            "cell:scenario:root:input",
+            "cell:scenario:root:outcome"
+          ],
+          "groups": ["group:cell:mechanic:root.a-b:selection", "group:cell:mechanic:root.a_b:recurrence"]
+        },
+        "index": [
+          { "table": "cells", "index": 0, "identity": "cell:mechanic:root.a-b" },
+          {
+            "table": "cells",
+            "index": 4,
+            "identity": "cell:mechanic:root.a_b",
+            "note": "Arrives first in collation order, where _ sorts before every other punctuation mark. In UTF-16, _ (U+005F) sorts after B (U+0042) and before b (U+0062)."
+          },
+          { "table": "cells", "index": 6, "identity": "cell:scenario:root" },
+          { "table": "edges", "index": 2, "identity": "cell:mechanic:root.a_b:recur", "note": "An edge id with the cell: prefix, typed as an edge." }
+        ],
+        "ports": [{ "cellIndex": 4, "cellId": "cell:mechanic:root.a_b", "direction": "input", "portIndex": 8, "portId": "cell:mechanic:root.a_b:input" }],
+        "groupLinks": [
+          { "edgeIndex": 0, "edgeId": "cell:mechanic:root.a-b:selection:false", "groupIndex": 0, "groupId": "group:cell:mechanic:root.a-b:selection" },
+          { "edgeIndex": 1, "edgeId": "cell:mechanic:root.a-b:selection:true", "groupIndex": 0, "groupId": "group:cell:mechanic:root.a-b:selection" },
+          { "edgeIndex": 2, "edgeId": "cell:mechanic:root.a_b:recur", "groupIndex": 1, "groupId": "group:cell:mechanic:root.a_b:recurrence" }
+        ],
+        "positionsDiffering": { "cells": 5, "edges": 3, "ports": 10, "groups": 2 },
+        "arrivalDifferences": [
+          { "table": "cells", "arrivalIndex": 0, "identity": "cell:mechanic:root.a_b", "tableIndex": 4 },
+          { "table": "edges", "arrivalIndex": 0, "identity": "cell:mechanic:root.a_b:recur", "tableIndex": 2 },
+          { "table": "ports", "arrivalIndex": 0, "identity": "cell:mechanic:root.a_b:input", "tableIndex": 8 },
+          { "table": "groups", "arrivalIndex": 0, "identity": "group:cell:mechanic:root.a_b:recurrence", "tableIndex": 1 }
+        ]
+      },
+      "diagnostics": {
+        "arrivalOrderTableDigest": "sha256:f4f9ff54e8bd8d038121ca8b72eb07683328f1e537fead501c73afae8c42ddd7 is the digest produced by a derivation that keeps arrival order. It is refused."
+      }
+    },
+    {
+      "vectorId": "pair-base-derives",
+      "purpose": "The refusal base derives cleanly, so each refusal below is caused by exactly the fault it names.",
+      "targets": ["node", "python", "csharp"],
+      "source": { "kind": "inline", "projectionRef": "pair" },
+      "expected": {
+        "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef",
+        "tableDigest": "sha256:7560445fa0febb9b2da828dd89eb16df71cb7907375a4c1bf9666fc2b4de2589",
+        "counts": { "cells": 2, "edges": 1, "ports": 4, "groups": 0 },
+        "table": {
+          "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef",
+          "cells": ["cell:mechanic:root.exchange", "cell:scenario:root"],
+          "edges": ["edge:return:root"],
+          "ports": ["cell:mechanic:root.exchange:input", "cell:mechanic:root.exchange:outcome", "cell:scenario:root:input", "cell:scenario:root:outcome"],
+          "groups": []
+        }
+      }
+    }
+  ],
+  "refusals": [
+    {
+      "vectorId": "duplicate-cell-identity",
+      "purpose": "A cellId listed twice is refused, not deduped. The copy also repeats its ports, but cells are checked first.",
+      "targets": ["node", "python", "csharp"],
+      "input": { "projectionRef": "duplicateCell", "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef" },
+      "expected": { "code": "GRAPH_SYMBOL_TABLE_IDENTITY_DUPLICATE", "message": "GRAPH_SYMBOL_TABLE_IDENTITY_DUPLICATE:cells:cell:mechanic:root.exchange" }
+    },
+    {
+      "vectorId": "duplicate-edge-identity",
+      "purpose": "An edgeId listed twice is refused.",
+      "targets": ["node", "python", "csharp"],
+      "input": { "projectionRef": "duplicateEdge", "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef" },
+      "expected": { "code": "GRAPH_SYMBOL_TABLE_IDENTITY_DUPLICATE", "message": "GRAPH_SYMBOL_TABLE_IDENTITY_DUPLICATE:edges:edge:return:root" }
+    },
+    {
+      "vectorId": "duplicate-port-identity",
+      "purpose": "A portId declared by two cells is refused. Declared ports are identities; only endpoint references dedupe.",
+      "targets": ["node", "python", "csharp"],
+      "input": { "projectionRef": "duplicatePort", "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef" },
+      "expected": { "code": "GRAPH_SYMBOL_TABLE_IDENTITY_DUPLICATE", "message": "GRAPH_SYMBOL_TABLE_IDENTITY_DUPLICATE:ports:cell:mechanic:root.exchange:input" }
+    },
+    {
+      "vectorId": "pinned-digest-missing",
+      "purpose": "No pinned canonicalGraphDigest: the table has no graph to be local to (law 1).",
+      "targets": ["node", "python", "csharp"],
+      "input": { "projectionRef": "pair" },
+      "expected": { "code": "GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISSING", "message": "GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISSING:pinned" }
+    },
+    {
+      "vectorId": "projection-digest-missing",
+      "purpose": "The projection carries no canonicalGraphDigest.",
+      "targets": ["node", "python", "csharp"],
+      "input": {
+        "projectionRef": "projectionDigestMissing",
+        "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef"
+      },
+      "expected": { "code": "GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISSING", "message": "GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISSING:projection" }
+    },
+    {
+      "vectorId": "projection-digest-mismatch",
+      "purpose": "The projection belongs to another graph than the pin (here the pin is the host-locator digest).",
+      "targets": ["node", "python", "csharp"],
+      "input": { "projectionRef": "pair", "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b" },
+      "expected": { "code": "GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISMATCH", "message": "GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISMATCH" }
+    },
+    {
+      "vectorId": "identity-outside-alphabet",
+      "purpose": "A non-ASCII identity would make the three canonicalizers emit different bytes. It is refused identically instead.",
+      "targets": ["node", "python", "csharp"],
+      "input": { "projectionRef": "outsideAlphabet", "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef" },
+      "expected": {
+        "code": "GRAPH_SYMBOL_TABLE_IDENTITY_OUTSIDE_ALPHABET",
+        "message": "GRAPH_SYMBOL_TABLE_IDENTITY_OUTSIDE_ALPHABET:cells:cell:mechanic:root.\u00e9change"
+      }
+    },
+    {
+      "vectorId": "endpoint-undeclared",
+      "purpose": "An edge endpoint names a port its cell does not declare. No index is invented for it (law 3).",
+      "targets": ["node", "python", "csharp"],
+      "input": { "projectionRef": "endpointUndeclared", "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef" },
+      "expected": { "code": "GRAPH_SYMBOL_TABLE_ENDPOINT_UNDECLARED", "message": "GRAPH_SYMBOL_TABLE_ENDPOINT_UNDECLARED:edge:return:root:to" }
+    },
+    {
+      "vectorId": "not-a-captured-projection",
+      "purpose": "Only an execution-graph-captured.v1 record is derivable (law 4).",
+      "targets": ["node", "python", "csharp"],
+      "input": { "projectionRef": "notCaptured", "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef" },
+      "expected": { "code": "GRAPH_SYMBOL_TABLE_PROJECTION_INVALID", "message": "GRAPH_SYMBOL_TABLE_PROJECTION_INVALID:observationType" }
+    }
+  ],
+  "inlineProjections": {
+    "typedMinimal": {
+      "observationType": "execution-graph-captured.v1",
+      "graphId": "graph:graph-symbol-table-typed-minimal",
+      "canonicalGraphDigest": "sha256:530f7772e6086e5fba233cfbc7ba57209cb4888e56fb4055d093c4182617bd5d",
+      "cells": [
+        { "cellId": "cell:mechanic:root.a_b", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.a_b", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/a_b", "ports": { "input": { "portId": "cell:mechanic:root.a_b:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.a_b:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:mechanic:root.a-b", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.a-b", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/a-b", "ports": { "input": { "portId": "cell:mechanic:root.a-b:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.a-b:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:mechanic:root.a:b", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.a:b", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/a:b", "ports": { "input": { "portId": "cell:mechanic:root.a:b:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.a:b:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:mechanic:root.a.b", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.a.b", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/a.b", "ports": { "input": { "portId": "cell:mechanic:root.a.b:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.a.b:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:mechanic:root.ab", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.ab", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/ab", "ports": { "input": { "portId": "cell:mechanic:root.ab:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.ab:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:mechanic:root.aB", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.aB", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/aB", "ports": { "input": { "portId": "cell:mechanic:root.aB:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.aB:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:scenario:root", "altitude": "scenario", "kind": "scenario", "authorityId": "scenario:inline", "parentCellId": null, "semanticAddress": "inline/root", "ports": { "input": { "portId": "cell:scenario:root:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:scenario:root:outcome", "contractId": "semantic-value.v1" } } }
+      ],
+      "edges": [
+        { "edgeId": "cell:mechanic:root.a_b:recur", "kind": "recurrence", "from": { "cellId": "cell:mechanic:root.a_b", "portId": "cell:mechanic:root.a_b:outcome" }, "to": { "cellId": "cell:mechanic:root.a_b", "portId": "cell:mechanic:root.a_b:input" }, "selectsVariant": "CONTINUE", "groupId": "group:cell:mechanic:root.a_b:recurrence" },
+        { "edgeId": "cell:mechanic:root.a-b:selection:false", "kind": "selection", "from": { "cellId": "cell:mechanic:root.a-b", "portId": "cell:mechanic:root.a-b:outcome" }, "to": { "cellId": "cell:mechanic:root.a.b", "portId": "cell:mechanic:root.a.b:input" }, "selectsVariant": "FALSE", "groupId": "group:cell:mechanic:root.a-b:selection" },
+        { "edgeId": "cell:mechanic:root.a-b:selection:true", "kind": "selection", "from": { "cellId": "cell:mechanic:root.a-b", "portId": "cell:mechanic:root.a-b:outcome" }, "to": { "cellId": "cell:mechanic:root.a:b", "portId": "cell:mechanic:root.a:b:input" }, "selectsVariant": "TRUE", "groupId": "group:cell:mechanic:root.a-b:selection" },
+        { "edgeId": "edge:descent:root", "kind": "descent", "from": { "cellId": "cell:scenario:root", "portId": "cell:scenario:root:input" }, "to": { "cellId": "cell:mechanic:root.a-b", "portId": "cell:mechanic:root.a-b:input" } },
+        { "edgeId": "edge:return:root", "kind": "return", "from": { "cellId": "cell:mechanic:root.aB", "portId": "cell:mechanic:root.aB:outcome" }, "to": { "cellId": "cell:scenario:root", "portId": "cell:scenario:root:outcome" } },
+        { "edgeId": "edge:sequence:root:1", "kind": "sequence", "from": { "cellId": "cell:mechanic:root.ab", "portId": "cell:mechanic:root.ab:outcome" }, "to": { "cellId": "cell:mechanic:root.aB", "portId": "cell:mechanic:root.aB:input" } }
+      ]
+    },
+    "pair": {
+      "observationType": "execution-graph-captured.v1",
+      "graphId": "graph:graph-symbol-table-pair",
+      "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef",
+      "cells": [
+        { "cellId": "cell:mechanic:root.exchange", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.exchange", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/exchange", "ports": { "input": { "portId": "cell:mechanic:root.exchange:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.exchange:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:scenario:root", "altitude": "scenario", "kind": "scenario", "authorityId": "scenario:inline", "parentCellId": null, "semanticAddress": "inline/root", "ports": { "input": { "portId": "cell:scenario:root:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:scenario:root:outcome", "contractId": "semantic-value.v1" } } }
+      ],
+      "edges": [
+        { "edgeId": "edge:return:root", "kind": "return", "from": { "cellId": "cell:mechanic:root.exchange", "portId": "cell:mechanic:root.exchange:outcome" }, "to": { "cellId": "cell:scenario:root", "portId": "cell:scenario:root:outcome" } }
+      ]
+    },
+    "duplicateCell": {
+      "observationType": "execution-graph-captured.v1",
+      "graphId": "graph:graph-symbol-table-pair",
+      "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef",
+      "cells": [
+        { "cellId": "cell:mechanic:root.exchange", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.exchange", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/exchange", "ports": { "input": { "portId": "cell:mechanic:root.exchange:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.exchange:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:scenario:root", "altitude": "scenario", "kind": "scenario", "authorityId": "scenario:inline", "parentCellId": null, "semanticAddress": "inline/root", "ports": { "input": { "portId": "cell:scenario:root:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:scenario:root:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:mechanic:root.exchange", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.exchange", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/exchange", "ports": { "input": { "portId": "cell:mechanic:root.exchange:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.exchange:outcome", "contractId": "semantic-value.v1" } } }
+      ],
+      "edges": [
+        { "edgeId": "edge:return:root", "kind": "return", "from": { "cellId": "cell:mechanic:root.exchange", "portId": "cell:mechanic:root.exchange:outcome" }, "to": { "cellId": "cell:scenario:root", "portId": "cell:scenario:root:outcome" } }
+      ]
+    },
+    "duplicateEdge": {
+      "observationType": "execution-graph-captured.v1",
+      "graphId": "graph:graph-symbol-table-pair",
+      "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef",
+      "cells": [
+        { "cellId": "cell:mechanic:root.exchange", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.exchange", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/exchange", "ports": { "input": { "portId": "cell:mechanic:root.exchange:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.exchange:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:scenario:root", "altitude": "scenario", "kind": "scenario", "authorityId": "scenario:inline", "parentCellId": null, "semanticAddress": "inline/root", "ports": { "input": { "portId": "cell:scenario:root:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:scenario:root:outcome", "contractId": "semantic-value.v1" } } }
+      ],
+      "edges": [
+        { "edgeId": "edge:return:root", "kind": "return", "from": { "cellId": "cell:mechanic:root.exchange", "portId": "cell:mechanic:root.exchange:outcome" }, "to": { "cellId": "cell:scenario:root", "portId": "cell:scenario:root:outcome" } },
+        { "edgeId": "edge:return:root", "kind": "return", "from": { "cellId": "cell:mechanic:root.exchange", "portId": "cell:mechanic:root.exchange:outcome" }, "to": { "cellId": "cell:scenario:root", "portId": "cell:scenario:root:outcome" } }
+      ]
+    },
+    "duplicatePort": {
+      "observationType": "execution-graph-captured.v1",
+      "graphId": "graph:graph-symbol-table-pair",
+      "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef",
+      "cells": [
+        { "cellId": "cell:mechanic:root.exchange", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.exchange", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/exchange", "ports": { "input": { "portId": "cell:mechanic:root.exchange:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.exchange:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:scenario:root", "altitude": "scenario", "kind": "scenario", "authorityId": "scenario:inline", "parentCellId": null, "semanticAddress": "inline/root", "ports": { "input": { "portId": "cell:mechanic:root.exchange:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:scenario:root:outcome", "contractId": "semantic-value.v1" } } }
+      ],
+      "edges": [
+        { "edgeId": "edge:return:root", "kind": "return", "from": { "cellId": "cell:mechanic:root.exchange", "portId": "cell:mechanic:root.exchange:outcome" }, "to": { "cellId": "cell:scenario:root", "portId": "cell:scenario:root:outcome" } }
+      ]
+    },
+    "projectionDigestMissing": {
+      "observationType": "execution-graph-captured.v1",
+      "graphId": "graph:graph-symbol-table-pair",
+      "cells": [
+        { "cellId": "cell:mechanic:root.exchange", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.exchange", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/exchange", "ports": { "input": { "portId": "cell:mechanic:root.exchange:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.exchange:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:scenario:root", "altitude": "scenario", "kind": "scenario", "authorityId": "scenario:inline", "parentCellId": null, "semanticAddress": "inline/root", "ports": { "input": { "portId": "cell:scenario:root:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:scenario:root:outcome", "contractId": "semantic-value.v1" } } }
+      ],
+      "edges": [
+        { "edgeId": "edge:return:root", "kind": "return", "from": { "cellId": "cell:mechanic:root.exchange", "portId": "cell:mechanic:root.exchange:outcome" }, "to": { "cellId": "cell:scenario:root", "portId": "cell:scenario:root:outcome" } }
+      ]
+    },
+    "outsideAlphabet": {
+      "observationType": "execution-graph-captured.v1",
+      "graphId": "graph:graph-symbol-table-pair",
+      "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef",
+      "cells": [
+        { "cellId": "cell:mechanic:root.\u00e9change", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.exchange", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/exchange", "ports": { "input": { "portId": "cell:mechanic:root.\u00e9change:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.\u00e9change:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:scenario:root", "altitude": "scenario", "kind": "scenario", "authorityId": "scenario:inline", "parentCellId": null, "semanticAddress": "inline/root", "ports": { "input": { "portId": "cell:scenario:root:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:scenario:root:outcome", "contractId": "semantic-value.v1" } } }
+      ],
+      "edges": [
+        { "edgeId": "edge:return:root", "kind": "return", "from": { "cellId": "cell:mechanic:root.\u00e9change", "portId": "cell:mechanic:root.\u00e9change:outcome" }, "to": { "cellId": "cell:scenario:root", "portId": "cell:scenario:root:outcome" } }
+      ]
+    },
+    "endpointUndeclared": {
+      "observationType": "execution-graph-captured.v1",
+      "graphId": "graph:graph-symbol-table-pair",
+      "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef",
+      "cells": [
+        { "cellId": "cell:mechanic:root.exchange", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.exchange", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/exchange", "ports": { "input": { "portId": "cell:mechanic:root.exchange:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.exchange:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:scenario:root", "altitude": "scenario", "kind": "scenario", "authorityId": "scenario:inline", "parentCellId": null, "semanticAddress": "inline/root", "ports": { "input": { "portId": "cell:scenario:root:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:scenario:root:outcome", "contractId": "semantic-value.v1" } } }
+      ],
+      "edges": [
+        { "edgeId": "edge:return:root", "kind": "return", "from": { "cellId": "cell:mechanic:root.exchange", "portId": "cell:mechanic:root.exchange:outcome" }, "to": { "cellId": "cell:scenario:root", "portId": "cell:scenario:root:result" } }
+      ]
+    },
+    "notCaptured": {
+      "observationType": "cell-execution-testimony.v1",
+      "graphId": "graph:graph-symbol-table-pair",
+      "canonicalGraphDigest": "sha256:615663f6f514f9ee0c1e23c586f2a2a194c586f41f85a3e81231ed77334764ef",
+      "cells": [
+        { "cellId": "cell:mechanic:root.exchange", "altitude": "mechanic", "kind": "mechanic", "authorityId": "operation:inline.exchange", "parentCellId": "cell:scenario:root", "semanticAddress": "inline/exchange", "ports": { "input": { "portId": "cell:mechanic:root.exchange:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:mechanic:root.exchange:outcome", "contractId": "semantic-value.v1" } } },
+        { "cellId": "cell:scenario:root", "altitude": "scenario", "kind": "scenario", "authorityId": "scenario:inline", "parentCellId": null, "semanticAddress": "inline/root", "ports": { "input": { "portId": "cell:scenario:root:input", "contractId": "semantic-value.v1" }, "outcome": { "portId": "cell:scenario:root:outcome", "contractId": "semantic-value.v1" } } }
+      ],
+      "edges": [
+        { "edgeId": "edge:return:root", "kind": "return", "from": { "cellId": "cell:mechanic:root.exchange", "portId": "cell:mechanic:root.exchange:outcome" }, "to": { "cellId": "cell:scenario:root", "portId": "cell:scenario:root:outcome" } }
+      ]
+    }
+  },
+  "probeComparison": {
+    "hostLocator": {
+      "probe": "daf2a04409c088e33442f4733cb429ca95b75c643414e1f7b4a31ede2b1f57a4",
+      "vector": "sha256:daf2a04409c088e33442f4733cb429ca95b75c643414e1f7b4a31ede2b1f57a4",
+      "counts": "7/6/14/0 in both"
+    },
+    "stringOrder": {
+      "probe": "b102a46bf8e510ecd6b3a3ccf439ffa61c1894bc8da23aa12a5bb878b186b939",
+      "vector": "sha256:b102a46bf8e510ecd6b3a3ccf439ffa61c1894bc8da23aa12a5bb878b186b939",
+      "counts": "4/3/8/0 in both"
+    },
+    "equity": {
+      "probe": "ad9246d65a2c979959f7a73321b0da0b73bee85deab5c07475011522e6af7b27",
+      "vector": "sha256:ad9246d65a2c979959f7a73321b0da0b73bee85deab5c07475011522e6af7b27",
+      "counts": "873/920/1746/48 in both"
+    },
+    "difference": "None in the hex. The plan section 3 table printed the bare hex, while under DP0-b tableDigest is the kernel canonicalizer's output and so carries the sha256: prefix. The rulings adopted the probe's shape: arrays of identity strings in UTF-16 order, ports as declared cell ports with endpoint references deduped, and groups from deduped group links. The refusals this vector adds (projection shape, alphabet, duplicate port declaration, undeclared endpoint) change no digest of a valid projection; they only refuse inputs the probe never exercised."
+  },
+  "decisions": [
+    {
+      "question": "What is a port identity?",
+      "ruling": "The portId string a cell declares at ports.input.portId or ports.outcome.portId. Each declared port appears once. A portId declared twice is refused. Edge endpoints are references that dedupe into declared ports; an endpoint naming no declared port of a declared cell is refused.",
+      "rationale": "The projection carries ports in two places: cell declarations (the port and its contract) and edge endpoints (references). Treating endpoints as references keeps one owner per port identity, and refusing an unresolved endpoint obeys law 3 (no wire ID for an undeclared value). On a valid projection this equals the probe's deduped union, so it reproduces the probe digests.",
+      "evidence": "Equity: 1,746 declared ports, all unique; 1,840 endpoint references cover 1,709 distinct ports, all declared; 0 unresolved (scratch inspect-projections.mjs). Every portId equals <cellId>:<direction>, but the derivation does not rely on that."
+    },
+    {
+      "question": "What is a group identity, and how is a group link represented?",
+      "ruling": "A group identity is the groupId string. A group link is an edge's groupId in the projection, where absent or null means no link. The table holds each distinct linked groupId once. The link relation itself (edge to group) is not in the table.",
+      "rationale": "The table is identity-only (DP0-b): it gives each group an index. Membership is structure, which the projection already carries under the same pinned digest, so a consumer that needs membership reads it there. Group attributes are absent from the projection by design (plan section 3).",
+      "evidence": "Equity: 89 links over 48 groups. The canonical graph's 48 edgeGroups equal the 48 linked groupIds, with identical membership (scratch check against input.payload.plan.canonicalGraph.edgeGroups)."
+    },
+    {
+      "question": "Why refuse an identity outside the projectionId alphabet?",
+      "ruling": "Every table entry must match ^[a-z0-9][A-Za-z0-9._:-]*$, or the derivation refuses with GRAPH_SYMBOL_TABLE_IDENTITY_OUTSIDE_ALPHABET.",
+      "rationale": "DP0-b digests the table with the kernel's existing canonicalizers, and those diverge outside ASCII: C# UnsafeRelaxedJsonEscaping versus JSON.stringify and json.dumps (plan section 4). Inside the alphabet the three emit identical bytes, and UTF-16, code-point and byte order coincide, so tableDigest cannot differ by language. Without the refusal, an out-of-contract identity would give each language a different tableDigest silently; with it, all three refuse identically. The projection contract already declares this alphabet for every identity (execution-graph-captured.v1.schema.json:20, 50, 55, 66, 75, 92-93).",
+      "evidence": "Equity: all 3,587 table identities (873 + 920 + 1,746 + 48) are inside the alphabet (scratch inspect-projections.mjs); plan section 3 reports 3,628 checked, 0 outside. Scratch: the Node, Python and C# canonicalizers give identical digests on every table in this vector."
+    },
+    {
+      "question": "Which canonicalizer is 'the canonical JSON the kernel already uses for canonicalGraphDigest'?",
+      "ruling": "Node: sha256 in canonical-json.js. C#: GraphCanonical.Sha256. Python: sha256 in semantic_execution_graph_compiler.py. Each is the function its language's canonicalGraphDigest calls after normalizing the graph. The normalizer itself is not applied to the table: the table's order is its own UTF-16 order.",
+      "rationale": "Reusing the one existing canonicalizer per language keeps P0 independent of P1 (DP0-b, DP1-e). C# has a second, equivalent writer (SemanticExecutionGraphScheduler.Digest), but it is not the canonicalGraphDigest path.",
+      "evidence": "Scratch csharp-check: GraphCanonical.Sha256, reached by reflection on the built ScenarioKernel.Adapters, reproduces every tableDigest here."
+    },
+    {
+      "question": "Does the table carry explicit index members?",
+      "ruling": "No. The index is the 0-based array position.",
+      "rationale": "The table is identity-only (DP0-b). An explicit index would be redundant and could disagree with position; the probe's shape carries none."
+    },
+    {
+      "question": "Where does the pin come from, and what does the derivation check?",
+      "ruling": "The caller passes the pinned canonicalGraphDigest: in tests, expected.canonicalGraphDigest; later, a stream preamble. The derivation requires it in digest form, requires the projection's own digest in digest form, and requires the two to be equal. It never recomputes a canonical graph digest.",
+      "rationale": "Law 1: an index is addressable only as (canonicalGraphDigest, ref). The projection strips configuration, so it cannot reproduce the canonical digest; equality with the pin is the check the derivation can make."
+    }
+  ],
+  "openQuestions": [
+    "projectionId declares maxLength 200, and the compiler does not enforce it. The longest equity identity is 199 characters: the port cell:mechanic:resolve-equity-market-price-evidence.operation.33:expression.bindings.request.fields.requestBodyText.value.fields.contents.items.0.fields.parts.items.0.fields.text.values.symbol:outcome. This vector does not enforce the bound either; see schema #/$defs/identity for why. Owner: the projection contract. Trigger: the first compiled identity longer than 200.",
+    "A group declared in the canonical graph but linked by no edge cannot appear in the table, because the projection carries only links. Equity has none (48 declared, 48 linked). Trigger: the first graph with an unlinked group, or a frame that must address one.",
+    "Provider slots (831 in equity) have no index. DP0-a keys providers by cellId, and adding providerSlotId to the projection is a separate change (plan section 8, DP0-a)."
+  ]
+}

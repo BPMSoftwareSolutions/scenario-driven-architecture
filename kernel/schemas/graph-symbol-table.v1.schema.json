@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/graph-symbol-table.v1.schema.json",
+  "title": "SDA graph symbol table v1",
+  "description": "The graph-local symbol table of one pinned canonical graph (foundations plan section 1 law 4; rulings DP0-a and DP0-b, section 12.1). It gives each graph-minted identity a 0-based index inside a typed table. The table is derived from the public projection (execution-graph-captured.v1) under the pinned canonicalGraphDigest and is sorted in UTF-16 code-unit order of the identity string. An index is meaningful only together with that digest, as the address (canonicalGraphDigest, ref). It is a wire convenience and never a durable reference (implementation plan section 1.2). This document declares two shapes: #/$defs/table is the table itself, and #/$defs/conformance is the shared vector (conformance/execution-graph/graph-symbol-table.v1.json). The derivation rule each language resolves natively is #/$defs/derivation. This file is declared authority (1): no runtime derives behaviour from it; the C#, Node and Python resolvers (0) each implement the rule and are held to the vector.",
+  "oneOf": [
+    { "$ref": "#/$defs/table" },
+    { "$ref": "#/$defs/conformance" }
+  ],
+  "$defs": {
+    "identity": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z0-9][A-Za-z0-9._:-]*$",
+      "description": "A graph-minted identity, restricted to the projectionId alphabet (semantic-primitives.schema.json#/$defs/projectionId). The derivation refuses an identity outside this alphabet, because the alphabet is what keeps the table's canonical JSON byte-identical under the three existing canonicalizers: every entry is ASCII and contains no character that any of them escapes. That is why tableDigest does not depend on P1. The derivation does not enforce the primitive's 200-character bound. Length is a projection-contract concern, not a determinism concern; the longest equity identity is 199 characters."
+    },
+    "identityTable": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/identity" },
+      "description": "Each identity appears exactly once, in strictly ascending UTF-16 code-unit order of the identity string: Node String comparison or default Array.prototype.sort, C# StringComparer.Ordinal, Python key=str.encode('utf-16-be'). An entry's position is its 0-based index. The projection's arrival (collation) order is never the index order."
+    },
+    "table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonicalGraphDigest", "cells", "edges", "ports", "groups"],
+      "description": "Identity-only and typed (DP0-b). The same string may appear in two tables without conflict, because an identity is the pair (table, string). Typing is mandatory: edge ids share the cell: prefix (836 of the 920 equity edges). The table has no providerSlotId member. A provider is identified by its provider cell's cellId (DP0-a), and the projection carries no provider slots.",
+      "properties": {
+        "canonicalGraphDigest": {
+          "$ref": "semantic-primitives.schema.json#/$defs/digest",
+          "description": "The pinned canonical graph. Its value is the pin passed to the derivation, which must equal the projection's canonicalGraphDigest. Every index in the table is valid only under this digest."
+        },
+        "cells": {
+          "$ref": "#/$defs/identityTable",
+          "description": "Every cells[].cellId of the projection. A repeated cellId is refused."
+        },
+        "edges": {
+          "$ref": "#/$defs/identityTable",
+          "description": "Every edges[].edgeId of the projection. A repeated edgeId is refused."
+        },
+        "ports": {
+          "$ref": "#/$defs/identityTable",
+          "description": "Port identity is the portId string that a cell declares at ports.input.portId or ports.outcome.portId. The compiler mints these as <cellId>:input and <cellId>:outcome, but the derivation reads the declared string and never builds one. Every declared port appears once, and a portId declared twice (by two cells, or as both directions of one cell) is refused. Edge endpoints (from and to) are references to declared ports, so they are deduped into those entries and never add one. An endpoint that does not name a declared port of a declared cell is refused (law 3: no wire ID for an undeclared value). In equity, 1,840 endpoint references cover 1,709 distinct ports, all among the 1,746 declared."
+        },
+        "groups": {
+          "$ref": "#/$defs/identityTable",
+          "description": "Group identity is the groupId string. The projection carries groups only as group links: an edge's optional groupId, where an absent or null value means no link. Each distinct linked groupId appears once, because links are deduped (equity: 89 links become 48 groups). The table does not carry the link itself (which edges belong to a group) or any group attribute (kind, policy, exclusivity). Those stay in the projection and the canonical graph, pinned by the same digest. A group that no edge links is not in the projection and therefore not in the table."
+        }
+      }
+    },
+    "tableDigest": {
+      "$ref": "semantic-primitives.schema.json#/$defs/digest",
+      "description": "The table digest is \"sha256:\" followed by the lowercase hex SHA-256 of the table's canonical JSON. That JSON is produced by the canonicalizer the kernel already uses for canonicalGraphDigest (ruling DP0-b; no dependency on P1): Node sha256 in languages/typescript/runtimes/node/semantic-execution-graph/canonical-json.js; C# GraphCanonical.Sha256 in languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphCompiler.cs; Python sha256 in languages/python/src/scenario_kernel/adapters/semantic_execution_graph_compiler.py. On the table's domain (fixed ASCII keys, digest-form and alphabet strings, arrays, no numbers) all three emit the same UTF-8 bytes. The form is {\"canonicalGraphDigest\":\"...\",\"cells\":[...],\"edges\":[...],\"groups\":[...],\"ports\":[...]}: keys in UTF-16 order, no whitespace, no escapes."
+    },
+    "derivationOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table", "tableDigest"],
+      "properties": {
+        "table": { "$ref": "#/$defs/table" },
+        "tableDigest": { "$ref": "#/$defs/tableDigest" }
+      }
+    },
+    "refusalCode": {
+      "description": "A refusal is raised as the language's ordinary error: Node Error, C# InvalidOperationException, Python ValueError. Its message is exactly <code> or <code>:<detail>, as listed under each code. The message is the assertion surface.",
+      "oneOf": [
+        { "const": "GRAPH_SYMBOL_TABLE_PROJECTION_INVALID", "description": "The input is not a derivable execution-graph-captured.v1 record. The detail names the first failing member in check order: projection, observationType, cells, edges, cells/<i>[/cellId|/ports|/ports/<input|outcome>[/portId]], edges/<j>[/edgeId|/<from|to>[/cellId|/portId]|/groupId]. Here <i> and <j> are 0-based arrival positions." },
+        { "const": "GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISSING", "description": "Detail pinned: the pinned canonicalGraphDigest is absent, null, or not ^sha256:[a-f0-9]{64}$. Detail projection: the projection's canonicalGraphDigest is absent, null, or not of that form." },
+        { "const": "GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISMATCH", "description": "No detail. The projection's canonicalGraphDigest differs from the pinned one." },
+        { "const": "GRAPH_SYMBOL_TABLE_IDENTITY_OUTSIDE_ALPHABET", "description": "Detail <table>:<identity>. A declared cellId, edgeId, portId or linked groupId falls outside #/$defs/identity." },
+        { "const": "GRAPH_SYMBOL_TABLE_IDENTITY_DUPLICATE", "description": "Detail <table>:<identity>. A cellId, edgeId or declared portId occurs a second time within its table. Repeated group links are deduped and are never refused." },
+        { "const": "GRAPH_SYMBOL_TABLE_ENDPOINT_UNDECLARED", "description": "Detail <edgeId>:<from|to>. The endpoint's cellId is not a declared cell, or its portId is not that cell's ports.input.portId or ports.outcome.portId." }
+      ]
+    },
+    "derivation": {
+      "description": "The derivation seam each language exposes: derive(projection, canonicalGraphDigest) returns {table, tableDigest} or refuses. It reads only identity members: cellId, ports.input.portId, ports.outcome.portId, edgeId, from/to cellId and portId, and groupId. Checks run in this order, and the first failure refuses. (1) Shape: the projection is an object with observationType execution-graph-captured.v1, and cells and edges are arrays. Then, in arrival order, each cell is an object whose cellId is a string and whose ports.input and ports.outcome are objects with a string portId. Each edge is an object with a string edgeId and from/to objects with string cellId and portId; a groupId that is present and non-null must be a string. Otherwise GRAPH_SYMBOL_TABLE_PROJECTION_INVALID. (2) Pin: the pinned digest, then the projection's digest, must match the digest primitive (else GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISSING:pinned or :projection), and the two must be equal (else GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISMATCH). The derivation never recomputes a canonical graph digest; the projection omits configuration and cannot. (3) Identities, table by table in the order cells, edges, ports, groups. Within a table, identities are taken in arrival order: cells as the projection lists them; edges as listed; ports cell by cell, input before outcome; groups edge by edge where a link is present. Each identity must match #/$defs/identity (else GRAPH_SYMBOL_TABLE_IDENTITY_OUTSIDE_ALPHABET:<table>:<identity>). A second occurrence refuses for cells, edges and ports (GRAPH_SYMBOL_TABLE_IDENTITY_DUPLICATE:<table>:<identity>) and is skipped for groups. (4) Endpoints: edge by edge in arrival order, from before to, each endpoint must resolve to a declared cell and one of that cell's two declared portIds (else GRAPH_SYMBOL_TABLE_ENDPOINT_UNDECLARED:<edgeId>:<from|to>). (5) Emit: sort each table explicitly in UTF-16 code-unit order (#/$defs/identityTable), set canonicalGraphDigest to the pin, and compute tableDigest (#/$defs/tableDigest). Arrival order is never index order. Compiled projections arrive in the graph's collation order (ICU-root entity order), which differs from identity order at 639 cell and 848 edge positions in equity.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "output"],
+      "properties": {
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["projection", "canonicalGraphDigest"],
+          "properties": {
+            "projection": { "$ref": "execution-graph-captured.v1.schema.json" },
+            "canonicalGraphDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" }
+          }
+        },
+        "output": { "$ref": "#/$defs/derivationOutput" }
+      }
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "enum": ["node", "python", "csharp"] }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cells", "edges", "ports", "groups"],
+      "properties": {
+        "cells": { "type": "integer", "minimum": 0 },
+        "edges": { "type": "integer", "minimum": 0 },
+        "ports": { "type": "integer", "minimum": 0 },
+        "groups": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "tableName": { "type": "string", "enum": ["cells", "edges", "ports", "groups"] },
+    "indexAssertion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table", "index", "identity"],
+      "properties": {
+        "table": { "$ref": "#/$defs/tableName" },
+        "index": { "type": "integer", "minimum": 0 },
+        "identity": { "$ref": "#/$defs/identity" },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "portAssertion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cellIndex", "cellId", "direction", "portIndex", "portId"],
+      "description": "table.cells[cellIndex] = cellId, table.ports[portIndex] = portId, and in the projection the cell cellId declares portId at ports.<direction>.portId.",
+      "properties": {
+        "cellIndex": { "type": "integer", "minimum": 0 },
+        "cellId": { "$ref": "#/$defs/identity" },
+        "direction": { "type": "string", "enum": ["input", "outcome"] },
+        "portIndex": { "type": "integer", "minimum": 0 },
+        "portId": { "$ref": "#/$defs/identity" }
+      }
+    },
+    "groupLinkAssertion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["edgeIndex", "edgeId", "groupIndex", "groupId"],
+      "description": "table.edges[edgeIndex] = edgeId, table.groups[groupIndex] = groupId, and in the projection the edge edgeId carries groupId.",
+      "properties": {
+        "edgeIndex": { "type": "integer", "minimum": 0 },
+        "edgeId": { "$ref": "#/$defs/identity" },
+        "groupIndex": { "type": "integer", "minimum": 0 },
+        "groupId": { "$ref": "#/$defs/identity" }
+      }
+    },
+    "arrivalDifference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table", "arrivalIndex", "identity", "tableIndex"],
+      "description": "The identity sits at arrivalIndex in the projection's arrival order for that table (as ordered in #/$defs/derivation step 3) and at tableIndex in the table.",
+      "properties": {
+        "table": { "$ref": "#/$defs/tableName" },
+        "arrivalIndex": { "type": "integer", "minimum": 0 },
+        "identity": { "$ref": "#/$defs/identity" },
+        "tableIndex": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "compiledSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "fixture", "hosts"],
+      "description": "Compile fixtureRefs[fixture].sources through the U3 seam on each host (conformance/execution-graph/canonical-graph-host-invariance.v1.json seam and hostEnvironments). Take the projection that the declared compile-only stop returns as outcome.result, and derive with expected.canonicalGraphDigest as the pin. A host that compiled a different graph is therefore refused (MISMATCH) rather than silently tabled. With invocationInputs, compile once per input.",
+      "properties": {
+        "kind": { "const": "compiled" },
+        "fixture": { "type": "string", "minLength": 1 },
+        "hosts": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "enum": ["alpha", "beta", "redirected"] } },
+        "invocationInputs": { "type": "array", "minItems": 1, "items": { "type": "object" } }
+      }
+    },
+    "corpusSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "fixture", "graphPath", "canonicalGraphDigestPath"],
+      "description": "Gunzip and parse fixtureRefs[fixture]. Assert that the value at canonicalGraphDigestPath equals expected.canonicalGraphDigest, and that the language's canonical graph digest of the graph at graphPath recomputes to it. Then build the projection with the language's existing captured-graph builder from that graph and that digest, and derive with expected.canonicalGraphDigest as the pin.",
+      "properties": {
+        "kind": { "const": "corpus" },
+        "fixture": { "type": "string", "minLength": 1 },
+        "graphPath": { "type": "string", "minLength": 1 },
+        "canonicalGraphDigestPath": { "type": "string", "minLength": 1 }
+      }
+    },
+    "inlineSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "projectionRef"],
+      "description": "Take the projection from inlineProjections[projectionRef]. On a positive vector the pin is expected.canonicalGraphDigest. On a refusal vector it is input.canonicalGraphDigest.",
+      "properties": {
+        "kind": { "const": "inline" },
+        "projectionRef": { "type": "string", "minLength": 1 }
+      }
+    },
+    "vector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vectorId", "purpose", "targets", "source", "expected"],
+      "properties": {
+        "vectorId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "purpose": { "type": "string", "minLength": 1 },
+        "targets": { "$ref": "#/$defs/targets" },
+        "source": { "oneOf": [{ "$ref": "#/$defs/compiledSource" }, { "$ref": "#/$defs/corpusSource" }, { "$ref": "#/$defs/inlineSource" }] },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["canonicalGraphDigest", "tableDigest", "counts"],
+          "properties": {
+            "canonicalGraphDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" },
+            "tableDigest": { "$ref": "#/$defs/tableDigest" },
+            "counts": { "$ref": "#/$defs/counts" },
+            "table": { "$ref": "#/$defs/table" },
+            "index": { "type": "array", "items": { "$ref": "#/$defs/indexAssertion" } },
+            "ports": { "type": "array", "items": { "$ref": "#/$defs/portAssertion" } },
+            "groupLinks": { "type": "array", "items": { "$ref": "#/$defs/groupLinkAssertion" } },
+            "positionsDiffering": {
+              "$ref": "#/$defs/counts",
+              "description": "Per table, the number of positions n at which arrival[n] differs from table[n], with arrival as ordered in #/$defs/derivation step 3."
+            },
+            "arrivalDifferences": { "type": "array", "items": { "$ref": "#/$defs/arrivalDifference" } }
+          }
+        },
+        "diagnostics": {
+          "type": "object",
+          "description": "Not assertions. Values that help a lane locate a divergence.",
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "refusalVector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vectorId", "purpose", "targets", "input", "expected"],
+      "properties": {
+        "vectorId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "purpose": { "type": "string", "minLength": 1 },
+        "targets": { "$ref": "#/$defs/targets" },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["projectionRef"],
+          "description": "The derivation receives inlineProjections[projectionRef] and canonicalGraphDigest as the pin. An absent canonicalGraphDigest means the test passes its language's null (null, None, or null JsonNode/string).",
+          "properties": {
+            "projectionRef": { "type": "string", "minLength": 1 },
+            "canonicalGraphDigest": { "type": "string" }
+          }
+        },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message"],
+          "properties": {
+            "code": { "$ref": "#/$defs/refusalCode" },
+            "message": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "languageSeam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["derivation", "canonicalizer", "order", "capturedBuilder", "projectionSource", "test", "suite"],
+      "properties": {
+        "derivation": { "type": "string", "minLength": 1 },
+        "canonicalizer": { "type": "string", "minLength": 1 },
+        "order": { "type": "string", "minLength": 1 },
+        "capturedBuilder": { "type": "string", "minLength": 1 },
+        "projectionSource": { "type": "string", "minLength": 1 },
+        "corpusRead": { "type": "string", "minLength": 1 },
+        "test": { "type": "string", "minLength": 1 },
+        "suite": { "type": "string", "minLength": 1 }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["question", "ruling", "rationale"],
+      "properties": {
+        "question": { "type": "string", "minLength": 1 },
+        "ruling": { "type": "string", "minLength": 1 },
+        "rationale": { "type": "string", "minLength": 1 },
+        "evidence": { "type": "string", "minLength": 1 }
+      }
+    },
+    "conformance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conformanceType", "conformanceId", "status", "meaning", "specification", "authority", "rulings", "fixtureRefs", "seam", "vectors", "refusals", "inlineProjections", "decisions"],
+      "properties": {
+        "conformanceType": { "const": "graph-symbol-table-conformance.v1" },
+        "conformanceId": { "const": "conformance/execution-graph/graph-symbol-table.v1.json" },
+        "status": { "type": "string", "minLength": 1 },
+        "meaning": { "type": "string", "minLength": 1 },
+        "specification": { "const": "kernel/schemas/graph-symbol-table.v1.schema.json" },
+        "authority": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "rulings": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "fixtureRefs": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "string", "minLength": 1 } },
+        "hostEnvironmentsRef": { "type": "string", "minLength": 1 },
+        "seam": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule", "node", "python", "csharp"],
+          "properties": {
+            "rule": { "type": "string", "minLength": 1 },
+            "node": { "$ref": "#/$defs/languageSeam" },
+            "python": { "$ref": "#/$defs/languageSeam" },
+            "csharp": { "$ref": "#/$defs/languageSeam" }
+          }
+        },
+        "projectionSources": {
+          "type": "object",
+          "additionalProperties": { "type": "object" }
+        },
+        "vectors": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/vector" } },
+        "refusals": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/refusalVector" } },
+        "inlineProjections": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "Small execution-graph-captured.v1 records authored for this vector. The positive ones (typedMinimal, pair) validate against execution-graph-captured.v1.schema.json; each refusal input differs from pair by exactly the fault it names. Their canonicalGraphDigest values are opaque pins (sha256 of a label), not digests of any compiled graph.",
+          "additionalProperties": { "type": "object" }
+        },
+        "probeComparison": { "type": "object" },
+        "decisions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/decision" } },
+        "openQuestions": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    }
+  }
+}
