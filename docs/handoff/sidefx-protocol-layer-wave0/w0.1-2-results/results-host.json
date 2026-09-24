@@ -1,0 +1,517 @@
+{
+  "rules": {
+    "eventPayloadByteBound": 4096,
+    "keyPreservedFields": 12,
+    "evidenceMembers": [
+      "providerEvidence",
+      "inputShape",
+      "outcomeShape",
+      "requestShape",
+      "responseShape",
+      "modelResponse"
+    ],
+    "evidenceRecordKinds": [
+      "provider-exchange-shape.v1",
+      "model-response-shape.v1"
+    ]
+  },
+  "equity": {
+    "as captured": {
+      "stderrHopBytes": 2641927,
+      "timingLinesDroppedByHost": 207,
+      "eventsAppended": 1080,
+      "retained": 1000,
+      "evictedBeforeRunEnd": 80,
+      "lateClientGap": {
+        "requestedAfter": 0,
+        "oldestCursor": 81
+      },
+      "withEvidenceRef": 186,
+      "truncated": 0,
+      "retainedKinds": {
+        "observation": 985,
+        "provider-exchange-shape.v1": 6,
+        "delivery-phase": 8,
+        "run.exited": 1
+      },
+      "retainedEventJsonBytes": {
+        "n": 1000,
+        "min": 187,
+        "p50": 1332,
+        "p90": 1694,
+        "p99": 1814,
+        "max": 1966,
+        "total": 1321926
+      },
+      "retainedPayloadBytes": {
+        "n": 1000,
+        "min": 33,
+        "p50": 1175,
+        "p90": 1399,
+        "p99": 1598,
+        "max": 1768,
+        "total": 1124247
+      },
+      "retainedEnvelopeBytes": 197679,
+      "retainedSseBytes": 1357101,
+      "liveEvents": 1080,
+      "liveEventJsonBytes": {
+        "n": 1080,
+        "min": 162,
+        "p50": 1328,
+        "p90": 1702,
+        "p99": 1817,
+        "max": 1966,
+        "total": 1424218
+      },
+      "livePayloadBytes": 1205639,
+      "liveSseBytes": 1462266,
+      "liveSseGzipStream": 74955,
+      "liveByKind": {
+        "run.started": {
+          "n": 1,
+          "sseBytes": 195,
+          "evidenceRef": 0
+        },
+        "delivery-phase": {
+          "n": 13,
+          "sseBytes": 4308,
+          "evidenceRef": 0
+        },
+        "graph.captured": {
+          "n": 1,
+          "sseBytes": 341,
+          "evidenceRef": 0
+        },
+        "observation": {
+          "n": 1057,
+          "sseBytes": 1452148,
+          "evidenceRef": 216
+        },
+        "provider-exchange-shape.v1": {
+          "n": 7,
+          "sseBytes": 4923,
+          "evidenceRef": 7
+        },
+        "run.exited": {
+          "n": 1,
+          "sseBytes": 222,
+          "evidenceRef": 0
+        }
+      },
+      "graphEndpointBytes": 1283232,
+      "parseAndAppendMs": 51.6828
+    },
+    "kernel G8 (evidence members removed at the kernel)": {
+      "stderrHopBytes": 2573191,
+      "timingLinesDroppedByHost": 207,
+      "eventsAppended": 1080,
+      "retained": 1000,
+      "evictedBeforeRunEnd": 80,
+      "lateClientGap": {
+        "requestedAfter": 0,
+        "oldestCursor": 81
+      },
+      "withEvidenceRef": 6,
+      "truncated": 0,
+      "retainedKinds": {
+        "observation": 985,
+        "provider-exchange-shape.v1": 6,
+        "delivery-phase": 8,
+        "run.exited": 1
+      },
+      "retainedEventJsonBytes": {
+        "n": 1000,
+        "min": 187,
+        "p50": 1328,
+        "p90": 1552,
+        "p99": 1753,
+        "max": 1921,
+        "total": 1278913
+      },
+      "retainedPayloadBytes": {
+        "n": 1000,
+        "min": 33,
+        "p50": 1175,
+        "p90": 1399,
+        "p99": 1598,
+        "max": 1768,
+        "total": 1124247
+      },
+      "retainedEnvelopeBytes": 154666,
+      "retainedSseBytes": 1314088,
+      "liveEvents": 1080,
+      "liveEventJsonBytes": {
+        "n": 1080,
+        "min": 162,
+        "p50": 1322,
+        "p90": 1548,
+        "p99": 1753,
+        "max": 1921,
+        "total": 1372637
+      },
+      "livePayloadBytes": 1205639,
+      "liveSseBytes": 1410685,
+      "liveSseGzipStream": 63818,
+      "liveByKind": {
+        "run.started": {
+          "n": 1,
+          "sseBytes": 195,
+          "evidenceRef": 0
+        },
+        "delivery-phase": {
+          "n": 13,
+          "sseBytes": 4308,
+          "evidenceRef": 0
+        },
+        "graph.captured": {
+          "n": 1,
+          "sseBytes": 341,
+          "evidenceRef": 0
+        },
+        "observation": {
+          "n": 1057,
+          "sseBytes": 1400569,
+          "evidenceRef": 0
+        },
+        "provider-exchange-shape.v1": {
+          "n": 7,
+          "sseBytes": 4921,
+          "evidenceRef": 7
+        },
+        "run.exited": {
+          "n": 1,
+          "sseBytes": 222,
+          "evidenceRef": 0
+        }
+      },
+      "graphEndpointBytes": 1283232,
+      "parseAndAppendMs": 34.4242
+    },
+    "kernel G8 + A3 (also occurrenceId, display)": {
+      "stderrHopBytes": 2320512,
+      "timingLinesDroppedByHost": 207,
+      "eventsAppended": 1080,
+      "retained": 1000,
+      "evictedBeforeRunEnd": 80,
+      "lateClientGap": {
+        "requestedAfter": 0,
+        "oldestCursor": 81
+      },
+      "withEvidenceRef": 6,
+      "truncated": 0,
+      "retainedKinds": {
+        "observation": 985,
+        "provider-exchange-shape.v1": 6,
+        "delivery-phase": 8,
+        "run.exited": 1
+      },
+      "retainedEventJsonBytes": {
+        "n": 1000,
+        "min": 187,
+        "p50": 1074,
+        "p90": 1215,
+        "p99": 1333,
+        "max": 1433,
+        "total": 1043183
+      },
+      "retainedPayloadBytes": {
+        "n": 1000,
+        "min": 33,
+        "p50": 921,
+        "p90": 1062,
+        "p99": 1178,
+        "max": 1280,
+        "total": 888517
+      },
+      "retainedEnvelopeBytes": 154666,
+      "retainedSseBytes": 1078358,
+      "liveEvents": 1080,
+      "liveEventJsonBytes": {
+        "n": 1080,
+        "min": 162,
+        "p50": 1071,
+        "p90": 1214,
+        "p99": 1333,
+        "max": 1433,
+        "total": 1119958
+      },
+      "livePayloadBytes": 952960,
+      "liveSseBytes": 1158006,
+      "liveSseGzipStream": 56437,
+      "liveByKind": {
+        "run.started": {
+          "n": 1,
+          "sseBytes": 195,
+          "evidenceRef": 0
+        },
+        "delivery-phase": {
+          "n": 13,
+          "sseBytes": 4308,
+          "evidenceRef": 0
+        },
+        "graph.captured": {
+          "n": 1,
+          "sseBytes": 341,
+          "evidenceRef": 0
+        },
+        "observation": {
+          "n": 1057,
+          "sseBytes": 1147890,
+          "evidenceRef": 0
+        },
+        "provider-exchange-shape.v1": {
+          "n": 7,
+          "sseBytes": 4921,
+          "evidenceRef": 7
+        },
+        "run.exited": {
+          "n": 1,
+          "sseBytes": 222,
+          "evidenceRef": 0
+        }
+      },
+      "graphEndpointBytes": 1283232,
+      "parseAndAppendMs": 34.2182
+    }
+  },
+  "hello": {
+    "as captured": {
+      "stderrHopBytes": 106699,
+      "timingLinesDroppedByHost": 267,
+      "eventsAppended": 28,
+      "retained": 28,
+      "evictedBeforeRunEnd": 0,
+      "lateClientGap": null,
+      "withEvidenceRef": 7,
+      "truncated": 0,
+      "retainedKinds": {
+        "run.started": 1,
+        "delivery-phase": 12,
+        "graph.captured": 1,
+        "observation": 13,
+        "run.exited": 1
+      },
+      "retainedEventJsonBytes": {
+        "n": 28,
+        "min": 162,
+        "p50": 314,
+        "p90": 1457,
+        "p99": 1580,
+        "max": 1580,
+        "total": 19758
+      },
+      "retainedPayloadBytes": {
+        "n": 28,
+        "min": 13,
+        "p50": 160,
+        "p90": 1071,
+        "p99": 1191,
+        "max": 1191,
+        "total": 13845
+      },
+      "retainedEnvelopeBytes": 5913,
+      "retainedSseBytes": 20739,
+      "liveEvents": 28,
+      "liveEventJsonBytes": {
+        "n": 28,
+        "min": 162,
+        "p50": 314,
+        "p90": 1457,
+        "p99": 1580,
+        "max": 1580,
+        "total": 19758
+      },
+      "livePayloadBytes": 13845,
+      "liveSseBytes": 20866,
+      "liveSseGzipStream": 2226,
+      "liveByKind": {
+        "run.started": {
+          "n": 1,
+          "sseBytes": 195,
+          "evidenceRef": 0
+        },
+        "delivery-phase": {
+          "n": 12,
+          "sseBytes": 3944,
+          "evidenceRef": 0
+        },
+        "graph.captured": {
+          "n": 1,
+          "sseBytes": 320,
+          "evidenceRef": 0
+        },
+        "observation": {
+          "n": 13,
+          "sseBytes": 16064,
+          "evidenceRef": 7
+        },
+        "run.exited": {
+          "n": 1,
+          "sseBytes": 216,
+          "evidenceRef": 0
+        }
+      },
+      "graphEndpointBytes": 6892,
+      "parseAndAppendMs": 0.5721
+    },
+    "kernel G8 (evidence members removed at the kernel)": {
+      "stderrHopBytes": 105230,
+      "timingLinesDroppedByHost": 267,
+      "eventsAppended": 28,
+      "retained": 28,
+      "evictedBeforeRunEnd": 0,
+      "lateClientGap": null,
+      "withEvidenceRef": 0,
+      "truncated": 0,
+      "retainedKinds": {
+        "run.started": 1,
+        "delivery-phase": 12,
+        "graph.captured": 1,
+        "observation": 13,
+        "run.exited": 1
+      },
+      "retainedEventJsonBytes": {
+        "n": 28,
+        "min": 162,
+        "p50": 314,
+        "p90": 1220,
+        "p99": 1342,
+        "max": 1342,
+        "total": 18093
+      },
+      "retainedPayloadBytes": {
+        "n": 28,
+        "min": 13,
+        "p50": 160,
+        "p90": 1071,
+        "p99": 1191,
+        "max": 1191,
+        "total": 13845
+      },
+      "retainedEnvelopeBytes": 4248,
+      "retainedSseBytes": 19074,
+      "liveEvents": 28,
+      "liveEventJsonBytes": {
+        "n": 28,
+        "min": 162,
+        "p50": 314,
+        "p90": 1220,
+        "p99": 1342,
+        "max": 1342,
+        "total": 18093
+      },
+      "livePayloadBytes": 13845,
+      "liveSseBytes": 19201,
+      "liveSseGzipStream": 1818,
+      "liveByKind": {
+        "run.started": {
+          "n": 1,
+          "sseBytes": 195,
+          "evidenceRef": 0
+        },
+        "delivery-phase": {
+          "n": 12,
+          "sseBytes": 3944,
+          "evidenceRef": 0
+        },
+        "graph.captured": {
+          "n": 1,
+          "sseBytes": 320,
+          "evidenceRef": 0
+        },
+        "observation": {
+          "n": 13,
+          "sseBytes": 14399,
+          "evidenceRef": 0
+        },
+        "run.exited": {
+          "n": 1,
+          "sseBytes": 216,
+          "evidenceRef": 0
+        }
+      },
+      "graphEndpointBytes": 6892,
+      "parseAndAppendMs": 0.5175
+    },
+    "kernel G8 + A3 (also occurrenceId, display)": {
+      "stderrHopBytes": 102804,
+      "timingLinesDroppedByHost": 267,
+      "eventsAppended": 28,
+      "retained": 28,
+      "evictedBeforeRunEnd": 0,
+      "lateClientGap": null,
+      "withEvidenceRef": 0,
+      "truncated": 0,
+      "retainedKinds": {
+        "run.started": 1,
+        "delivery-phase": 12,
+        "graph.captured": 1,
+        "observation": 13,
+        "run.exited": 1
+      },
+      "retainedEventJsonBytes": {
+        "n": 28,
+        "min": 162,
+        "p50": 314,
+        "p90": 987,
+        "p99": 1061,
+        "max": 1061,
+        "total": 15667
+      },
+      "retainedPayloadBytes": {
+        "n": 28,
+        "min": 13,
+        "p50": 160,
+        "p90": 838,
+        "p99": 910,
+        "max": 910,
+        "total": 11419
+      },
+      "retainedEnvelopeBytes": 4248,
+      "retainedSseBytes": 16648,
+      "liveEvents": 28,
+      "liveEventJsonBytes": {
+        "n": 28,
+        "min": 162,
+        "p50": 314,
+        "p90": 987,
+        "p99": 1061,
+        "max": 1061,
+        "total": 15667
+      },
+      "livePayloadBytes": 11419,
+      "liveSseBytes": 16775,
+      "liveSseGzipStream": 1695,
+      "liveByKind": {
+        "run.started": {
+          "n": 1,
+          "sseBytes": 195,
+          "evidenceRef": 0
+        },
+        "delivery-phase": {
+          "n": 12,
+          "sseBytes": 3944,
+          "evidenceRef": 0
+        },
+        "graph.captured": {
+          "n": 1,
+          "sseBytes": 320,
+          "evidenceRef": 0
+        },
+        "observation": {
+          "n": 13,
+          "sseBytes": 11973,
+          "evidenceRef": 0
+        },
+        "run.exited": {
+          "n": 1,
+          "sseBytes": 216,
+          "evidenceRef": 0
+        }
+      },
+      "graphEndpointBytes": 6892,
+      "parseAndAppendMs": 0.474
+    }
+  }
+}

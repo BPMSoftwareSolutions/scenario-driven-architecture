@@ -1,0 +1,138 @@
+{
+  "fixtureType": "sda-graph-compilation.fixture.v1",
+  "fixtureId": "graph-compilation-host-locator",
+  "sources": {
+    "capabilityId": "host-locator-invariance",
+    "rootScenarioId": "root",
+    "scenarios": [
+      {
+        "scenarioId": "root",
+        "input": {
+          "inputId": "root-input",
+          "contract": {
+            "contractId": "intent.v1"
+          }
+        },
+        "event": {
+          "eventId": "root-event",
+          "executionAuthorityId": "root.v1"
+        },
+        "outcome": {
+          "outcomeId": "root-outcome",
+          "contract": {
+            "contractId": "result.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "root.v1",
+        "owningScenarioId": "root",
+        "operations": [
+          {
+            "operationId": "hold-credential",
+            "cellId": "cell:mechanic:root.hold-credential",
+            "kind": "invoke-port",
+            "portId": "hold-credential-port",
+            "inputContractId": "intent.v1",
+            "outcomeContractId": "binding.v1"
+          },
+          {
+            "operationId": "cheque-exchange",
+            "cellId": "cell:mechanic:root.cheque-exchange",
+            "kind": "invoke-port",
+            "portId": "cheque-exchange-port",
+            "inputContractId": "binding.v1",
+            "outcomeContractId": "result.v1"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "hold-credential-port",
+          "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
+          "configuration": {
+            "storeLocator": "%LOCALAPPDATA%\\sfx\\vault",
+            "maximumSecretBytes": 4096,
+            "credentialAuthorities": [
+              {
+                "referenceName": "VECTOR_KEY_WINDOWS",
+                "source": "vault",
+                "storeLocator": "%LOCALAPPDATA%\\sfx\\vault",
+                "requestingCapabilityIds": [
+                  "host-locator-invariance"
+                ],
+                "endpointAuthorityDigests": [
+                  "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                ],
+                "effectScopes": [
+                  "ONE_BOUNDED_HTTPS_EXCHANGE"
+                ],
+                "lifetimeMilliseconds": 120000,
+                "injectionRule": {
+                  "id": "vector-header.v1",
+                  "headerName": "x-vector-key"
+                }
+              },
+              {
+                "referenceName": "VECTOR_KEY_MACOS",
+                "source": "vault",
+                "storeLocator": "~/Library/Application Support/sfx/vault",
+                "requestingCapabilityIds": [
+                  "host-locator-invariance"
+                ],
+                "endpointAuthorityDigests": [
+                  "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                ],
+                "effectScopes": [
+                  "ONE_BOUNDED_HTTPS_EXCHANGE"
+                ],
+                "lifetimeMilliseconds": 120000,
+                "injectionRule": {
+                  "id": "vector-header.v1",
+                  "headerName": "x-vector-key"
+                }
+              },
+              {
+                "referenceName": "VECTOR_KEY_LINUX",
+                "source": "vault",
+                "storeLocator": "${XDG_DATA_HOME:-~/.local/share}/sfx/vault",
+                "requestingCapabilityIds": [
+                  "host-locator-invariance"
+                ],
+                "endpointAuthorityDigests": [
+                  "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                ],
+                "effectScopes": [
+                  "ONE_BOUNDED_HTTPS_EXCHANGE"
+                ],
+                "lifetimeMilliseconds": 120000,
+                "injectionRule": {
+                  "id": "vector-header.v1",
+                  "headerName": "x-vector-key"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "portId": "cheque-exchange-port",
+          "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+          "configuration": {}
+        }
+      ],
+      "projectionBindings": []
+    }
+  },
+  "expectedGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+  "expectedCellCount": 7,
+  "expectedEdgeCount": 6
+}

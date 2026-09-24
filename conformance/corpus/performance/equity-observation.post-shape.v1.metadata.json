@@ -1,0 +1,95 @@
+{
+  "fixture": "conformance/corpus/performance/equity-observation.post-shape.v1.json.gz",
+  "fixtureType": "observation-lane-capture.v1",
+  "uncompressedBytes": 2800765,
+  "compressedBytes": 102199,
+  "sha256": "57f431095e44eb70ce9c24e8ccc54a03cfd4da57fec77bfba660236708d55b3a",
+  "compressedSha256": "bdb1e334508ebd50679a633e679ae8067c755fe57c9a993181c8e7f5ba0eeb6d",
+  "capturedStderr": {
+    "bytes": 2641927,
+    "sha256": "bcb2921acc017dcfa09414047ab108af961abbdc74cb037c3da773527b0fdffb",
+    "lines": 1285,
+    "observationEvents": 1078,
+    "timingEvents": 207,
+    "otherLines": 0,
+    "observationEventsByKind": {
+      "delivery-phase": 13,
+      "execution-graph-captured.v1": 1,
+      "cell-execution-testimony.v1": 529,
+      "edge-execution-testimony.v1": 528,
+      "provider-exchange-shape.v1": 7
+    },
+    "observationLineBytes": 2576763
+  },
+  "capturedStdout": {
+    "bytes": 98599,
+    "sha256": "76eb24173e57a9f549069f383784715905a3ead74752ce1c02a0bc71ce17c531",
+    "retained": false
+  },
+  "graph": {
+    "graphId": "graph:resolve-equity-market-price-evidence",
+    "canonicalGraphDigest": "sha256:b7772ac171e119022df78963d2c481cea0357cc1aa75753a168a7a28a57565e3",
+    "cells": 873,
+    "edges": 920
+  },
+  "digestBasis": "pre-U3, host-expanded (C# boot expands storeLocator before compile; see G2)",
+  "digestBasisNote": "The canonicalGraphDigest value is host-dependent (the canonical graph carries 7 credential-reference binding ports whose vault locator the C# boot expands from %LOCALAPPDATA%); it changes when U3 lands. The captured bytes carry no literal user-profile path: 0 bytes in every stderr line, including the execution-graph-captured.v1 projection, which excludes cell configuration.",
+  "profilePathBytesInFixture": 0,
+  "capability": {
+    "capabilityId": "resolve-equity-market-price-evidence",
+    "fixtureInput": "equity-qqq-evidence-resolves: live-equity-price-request.v1 {symbol: QQQ, region: US} (declared CLI input path payload.symbol, field payload.region=US)",
+    "outcome": "exit 0; STATUS EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED; QQQ observedPrice 735.7152 USD, marketState REGULAR, exchange NGM, sourceAttribution Nasdaq Real Time Price. Live routes as rendered on stdout: yahoo-finance166 http 429 (retained-non-success); yahoo-finance-real-time1 http 429 (retained-non-success); finance15 transport timed-out at request-transmission (15011.8515 ms, http 0); finance15bodyproof http 200 (completed, answered); three gemini routes rejected-endpoint at endpoint-admission (calls 0). No retry was made."
+  },
+  "command": {
+    "surface": "sfx capability observe resolve-equity-market-price-evidence --input QQQ --trace",
+    "note": "Executed exactly as the installed launcher (sfx.ps1) starts its child process (same executable, cwd, argv and environment), without the launcher itself so that stderr could be captured: the launcher consumes SFX_OBSERVATION/SFX_TIMING lines and POSTs them to observability.url http://localhost:8787/events, a contested port with a live listener that Wave 0 must not touch. `capability invoke` rejects --trace (OPTION_NOT_APPLICABLE, KernelEntry.cs:369-372); only `observe` declares observationAltitudes (sfx-embody config/sfx.commands.json:92-107).",
+    "shell": "cmd /c \"<scratchpad>\\wave0\\W0.1-2\\capture\\run-equity.cmd\"",
+    "cwd": "C:\\Users\\Sidney Jones\\AppData\\Local\\sfx\\kernel\\a2cf7f555737d825511c31b1992a11ea312b61ba4f709496e6b933d8ef84659f",
+    "argv": [
+      "C:\\Users\\Sidney Jones\\AppData\\Local\\sfx\\kernel\\a2cf7f555737d825511c31b1992a11ea312b61ba4f709496e6b933d8ef84659f\\KernelEntry.exe",
+      "--config",
+      "kernel-host.json",
+      "capability",
+      "observe",
+      "resolve-equity-market-price-evidence",
+      "--input",
+      "QQQ",
+      "--trace"
+    ],
+    "environment": {
+      "SIDEFX_OBSERVE": "1",
+      "SFX_TIMING_CAPTURE": "1",
+      "SFX_DEVELOPER_COMPACT": "1",
+      "SFX_OUTPUT_PROFILE": "human",
+      "SFX_CLI_START_TIME": "(unset)"
+    },
+    "redirection": "1> equity.stdout.txt 2> equity.stderr.txt (cmd.exe redirection; byte-exact)",
+    "exitCode": 0,
+    "startedUtc": "2026-09-24T15:45:52.8955369Z",
+    "endedUtc": "2026-09-24T15:46:15.3945727Z",
+    "wallMilliseconds": 22478.8436
+  },
+  "kernel": {
+    "artifactDigest": "sha256:a2cf7f555737d825511c31b1992a11ea312b61ba4f709496e6b933d8ef84659f",
+    "manifestDigest": "sha256:622d3bf7a729d92a0eadd4cc4a34f136b174b21ae8bbde3973750162335a45ae",
+    "kernelLanguage": "csharp",
+    "rid": "win-x64",
+    "builtFromSdaRevision": "ed97d678068ba74deaa4ab53aaa0413f6960210f",
+    "installedBy": "sfx-embody 462f48a (kernel switched to build a2cf7f55 from SDA ed97d67)",
+    "receipt": "kernel-install-receipt.json in the installed kernel directory (sourceState clean, verified true)"
+  },
+  "revisions": {
+    "sfxEmbodyHead": "47e96e07f0fddc54dac2427169f111f88ac86b9d",
+    "sdaHead": "3a036c1b4d7c0f59f62f5bc4f9e7e03ed5786272",
+    "sdaCommitsNotInInstalledKernel": {
+      "5431324": "schemas only (cell/edge testimony, execution-cell/edge, captured graph, semantic-primitives) plus a C# test: validation patterns, no emitter change; lane bytes unaffected",
+      "8559084": "Node and Python carriers only (compile-only stop): C# lane bytes unaffected",
+      "a55fa92": "schema/test only (execution-graph-captured.v1 schema, camelcase sources, C# test): no C# emitter change; lane bytes unaffected",
+      "3a036c1": "host only (services/sda-api buffer.ts eventId, authority digest): kernel lane bytes unaffected; host-rebuilt RunEvent bytes gain eventId urn:sda-api:run-event:<runId>:<cursor>"
+    },
+    "note": "SDA commits after ed97d67 (a55fa92, 8559084, 5431324, 3a036c1) are not in the installed C# kernel. None changes C# emission; only 3a036c1 changes bytes on a hop, and only host-side (RunEvent.eventId)."
+  },
+  "estateAuthority": "Telemetry allowlist as declared by sfx-embody sql/migrations/extend-observation-failure-testimony.sql:57, read by the kernel at boot through read-observation-telemetry-authority; live rows not re-queried (Wave 0 database rule).",
+  "content": "Public price evidence, declared credential reference names (RAPID_API_KEY), run-scoped opaque credential binding ids and credential injection rule ids; no vault secrets, authorization or key headers, or local paths (scanned before writing).",
+  "recordFormat": "One compact JSON document {fixtureType, capabilityId, stream, lineTerminator, observationPrefix, timingPrefix, lines[]}. lines are the captured stderr lines verbatim (SFX_TIMING lines keep the trailing \\r the kernel wrote); lines.join(\"\\n\") + \"\\n\" reproduces the captured stderr byte for byte (verified at build). The equity-observation.v1 record type (observation-projection-benchmark.v1: a declared-SQL replay input plus expected overlay/story, consumed by languages/csharp/conformance/observation-benchmark) cannot be produced from a lane capture without a second live invocation and an estate read, so this fixture carries its own fixtureType; the container conventions (gzip of one compact JSON document; metadata keys fixture, uncompressedBytes, compressedBytes, sha256 of the decompressed bytes) mirror equity-observation.v1."
+}

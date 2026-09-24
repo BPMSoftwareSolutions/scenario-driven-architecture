@@ -1,0 +1,269 @@
+{
+  "node": "v20.19.0",
+  "flags": [
+    "--expose-gc",
+    "--max-semi-space-size=512"
+  ],
+  "results": [
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 3098,
+      "label": "MEASURED JSON decode (JSON.parse per event)",
+      "medianMs": 3.337,
+      "p90Ms": 5.418,
+      "allocatedBytesApprox": 1394256,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 4428,
+      "label": "MEASURED JSON encode (JSON.stringify per event)",
+      "medianMs": 4.769,
+      "p90Ms": 5.151,
+      "allocatedBytesApprox": 2132632,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 4838,
+      "label": "MEASURED positional JSON encode",
+      "medianMs": 5.21,
+      "p90Ms": 5.482,
+      "allocatedBytesApprox": 2485480,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 3628,
+      "label": "MEASURED positional JSON decode",
+      "medianMs": 3.907,
+      "p90Ms": 4.151,
+      "allocatedBytesApprox": 2305560,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 7744,
+      "label": "MEASURED gzip-6 one stream (encode)",
+      "medianMs": 8.34,
+      "p90Ms": 8.971,
+      "allocatedBytesApprox": 295661,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 1952,
+      "label": "MEASURED gunzip one stream (decode)",
+      "medianMs": 2.102,
+      "p90Ms": 4.105,
+      "allocatedBytesApprox": 2615194,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 11500,
+      "label": "MEASURED host parse+RunBuffer.append (observation.ts + buffer.ts)",
+      "medianMs": 12.386,
+      "p90Ms": 14.294,
+      "allocatedBytesApprox": 8905600,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 17047,
+      "label": "FORECAST frame encode (stateless, scratch codec)",
+      "medianMs": 18.36,
+      "p90Ms": 19.422,
+      "allocatedBytesApprox": 10688376,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 5833,
+      "label": "FORECAST frame decode (stateless, scratch codec)",
+      "medianMs": 6.282,
+      "p90Ms": 6.938,
+      "allocatedBytesApprox": 3144800,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 6386,
+      "label": "FORECAST frame decode from base64 SSE text (stateless)",
+      "medianMs": 6.878,
+      "p90Ms": 7.418,
+      "allocatedBytesApprox": 3186600,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 13553,
+      "label": "FORECAST frame encode (stream-interned, scratch codec)",
+      "medianMs": 14.597,
+      "p90Ms": 15.854,
+      "allocatedBytesApprox": 10067200,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 5224,
+      "label": "FORECAST frame decode (stream-interned, scratch codec)",
+      "medianMs": 5.626,
+      "p90Ms": 5.897,
+      "allocatedBytesApprox": 2858080,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "as emitted",
+      "records": 1077,
+      "nsPerRecord": 5561,
+      "label": "FORECAST frame decode from base64 SSE text (stream-interned)",
+      "medianMs": 5.989,
+      "p90Ms": 6.539,
+      "allocatedBytesApprox": 3026656,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 1448,
+      "label": "MEASURED JSON decode (JSON.parse per event)",
+      "medianMs": 1.56,
+      "p90Ms": 1.685,
+      "allocatedBytesApprox": 1257448,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 2480,
+      "label": "MEASURED JSON encode (JSON.stringify per event)",
+      "medianMs": 2.671,
+      "p90Ms": 2.827,
+      "allocatedBytesApprox": 1620864,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 2932,
+      "label": "MEASURED positional JSON encode",
+      "medianMs": 3.158,
+      "p90Ms": 3.334,
+      "allocatedBytesApprox": 1867688,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 1863,
+      "label": "MEASURED positional JSON decode",
+      "medianMs": 2.006,
+      "p90Ms": 2.193,
+      "allocatedBytesApprox": 1687384,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 4343,
+      "label": "MEASURED gzip-6 one stream (encode)",
+      "medianMs": 4.677,
+      "p90Ms": 4.977,
+      "allocatedBytesApprox": 117929,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 995,
+      "label": "MEASURED gunzip one stream (decode)",
+      "medianMs": 1.072,
+      "p90Ms": 1.295,
+      "allocatedBytesApprox": 1974603,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 6110,
+      "label": "MEASURED host parse+RunBuffer.append (observation.ts + buffer.ts)",
+      "medianMs": 6.581,
+      "p90Ms": 6.887,
+      "allocatedBytesApprox": 5600048,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 9863,
+      "label": "FORECAST frame encode (stateless, scratch codec)",
+      "medianMs": 10.622,
+      "p90Ms": 10.959,
+      "allocatedBytesApprox": 8437040,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 4171,
+      "label": "FORECAST frame decode (stateless, scratch codec)",
+      "medianMs": 4.492,
+      "p90Ms": 5.025,
+      "allocatedBytesApprox": 2582192,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 4459,
+      "label": "FORECAST frame decode from base64 SSE text (stateless)",
+      "medianMs": 4.802,
+      "p90Ms": 5.136,
+      "allocatedBytesApprox": 2517968,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 10514,
+      "label": "FORECAST frame encode (stream-interned, scratch codec)",
+      "medianMs": 11.324,
+      "p90Ms": 17.043,
+      "allocatedBytesApprox": 8065648,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 4289,
+      "label": "FORECAST frame decode (stream-interned, scratch codec)",
+      "medianMs": 4.619,
+      "p90Ms": 4.896,
+      "allocatedBytesApprox": 2386536,
+      "gcDuringAllocationPass": 0
+    },
+    {
+      "variant": "post-G8+A3",
+      "records": 1077,
+      "nsPerRecord": 4591,
+      "label": "FORECAST frame decode from base64 SSE text (stream-interned)",
+      "medianMs": 4.944,
+      "p90Ms": 5.261,
+      "allocatedBytesApprox": 2535800,
+      "gcDuringAllocationPass": 0
+    }
+  ]
+}

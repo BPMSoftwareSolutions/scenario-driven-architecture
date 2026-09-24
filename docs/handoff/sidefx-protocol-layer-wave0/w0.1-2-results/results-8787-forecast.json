@@ -1,0 +1,58 @@
+{
+  "perKindMeans": {
+    "all ring records (one run)": {
+      "env": 270.625,
+      "added": 189.09375
+    },
+    "without execution-graph-captured.v1": {
+      "env": 272.6774193548387,
+      "added": 191.16129032258064
+    },
+    "run-start": {
+      "env": 183,
+      "added": 104
+    },
+    "command-timing.v1": {
+      "env": 244.85714285714286,
+      "added": 163.57142857142858
+    },
+    "delivery-phase": {
+      "env": 240.76923076923077,
+      "added": 159
+    },
+    "execution-graph-captured.v1": {
+      "env": 207,
+      "added": 125
+    },
+    "provider-exchange-shape.v1": {
+      "env": 341.57142857142856,
+      "added": 259.57142857142856
+    },
+    "edge-execution-testimony.v1": {
+      "env": 378,
+      "added": 296
+    },
+    "cell-execution-testimony.v1": {
+      "env": 477,
+      "added": 395
+    },
+    "run-end": {
+      "env": 180,
+      "added": 102
+    }
+  },
+  "forecastEquityTrace8787": {
+    "lane": {
+      "sseBytes": 1741259,
+      "observerAddedBytes": 369127
+    },
+    "graph": {
+      "sseBytes": 1283447,
+      "observerAddedBytes": 125
+    },
+    "timing": {
+      "sseBytes": 114814,
+      "observerAddedBytes": 33859
+    }
+  }
+}

@@ -1,0 +1,2132 @@
+{
+  "generatedAt": "2026-09-24T16:02:12.504Z",
+  "dictionary": {
+    "props": 73,
+    "kinds": 4,
+    "enumTables": 14,
+    "enumValues": 52,
+    "canonicalBytes": 2426,
+    "digest": "b184c15818e304428d14d8a1edc3da7cb703d7b47e40965b08c581475cca8156"
+  },
+  "equity": {
+    "m1": [
+      {
+        "label": "ALL SFX_OBSERVATION records",
+        "n": 1078,
+        "min": 119,
+        "p50": 1179,
+        "p90": 1553,
+        "p99": 2329,
+        "max": 1283232,
+        "total": 2558437
+      },
+      {
+        "label": "testimony lane (SFX_OBSERVATION minus graph capture)",
+        "n": 1077,
+        "min": 119,
+        "p50": 1179,
+        "p90": 1550,
+        "p99": 2322,
+        "max": 3283,
+        "total": 1275205
+      },
+      {
+        "label": "  delivery-phase",
+        "n": 13,
+        "min": 119,
+        "p50": 129,
+        "p90": 160,
+        "p99": 162,
+        "max": 162,
+        "total": 1792
+      },
+      {
+        "label": "  cell-execution-testimony.v1",
+        "n": 529,
+        "min": 1166,
+        "p50": 1399,
+        "p90": 1654,
+        "p99": 2660,
+        "max": 3283,
+        "total": 766298
+      },
+      {
+        "label": "  edge-execution-testimony.v1",
+        "n": 528,
+        "min": 792,
+        "p50": 934,
+        "p90": 1055,
+        "p99": 1253,
+        "max": 1349,
+        "total": 501569
+      },
+      {
+        "label": "  provider-exchange-shape.v1",
+        "n": 7,
+        "min": 477,
+        "p50": 482,
+        "p90": 1761,
+        "p99": 1761,
+        "max": 1761,
+        "total": 5546
+      },
+      {
+        "label": "    cell cellAltitude=scenario",
+        "n": 1,
+        "min": 1215,
+        "p50": 1215,
+        "p90": 1215,
+        "p99": 1215,
+        "max": 1215,
+        "total": 1215
+      },
+      {
+        "label": "    cell cellAltitude=mechanic",
+        "n": 500,
+        "min": 1166,
+        "p50": 1397,
+        "p90": 1648,
+        "p99": 2660,
+        "max": 3283,
+        "total": 721834
+      },
+      {
+        "label": "    cell cellAltitude=provider",
+        "n": 14,
+        "min": 1379,
+        "p50": 1535,
+        "p90": 1877,
+        "p99": 1878,
+        "max": 1878,
+        "total": 21718
+      },
+      {
+        "label": "    cell cellAltitude=physical",
+        "n": 14,
+        "min": 1319,
+        "p50": 1475,
+        "p90": 2031,
+        "p99": 2032,
+        "max": 2032,
+        "total": 21531
+      },
+      {
+        "label": "    edge (destination cell altitude=scenario, from graph)",
+        "n": 1,
+        "min": 798,
+        "p50": 798,
+        "p90": 798,
+        "p99": 798,
+        "max": 798,
+        "total": 798
+      },
+      {
+        "label": "    edge (destination cell altitude=mechanic, from graph)",
+        "n": 513,
+        "min": 792,
+        "p50": 931,
+        "p90": 1059,
+        "p99": 1253,
+        "max": 1349,
+        "total": 487324
+      },
+      {
+        "label": "    edge (destination cell altitude=physical, from graph)",
+        "n": 14,
+        "min": 956,
+        "p50": 962,
+        "p90": 962,
+        "p99": 963,
+        "max": 963,
+        "total": 13447
+      },
+      {
+        "label": "    provider-exchange-shape (cell altitude=provider, from graph)",
+        "n": 7,
+        "min": 477,
+        "p50": 482,
+        "p90": 1761,
+        "p99": 1761,
+        "max": 1761,
+        "total": 5546
+      },
+      {
+        "label": "execution-graph-captured.v1 (graph capture, off-lane at host)",
+        "n": 1,
+        "min": 1283232,
+        "p50": 1283232,
+        "p90": 1283232,
+        "p99": 1283232,
+        "max": 1283232,
+        "total": 1283232
+      },
+      {
+        "label": "command-timing.v1 (SFX_TIMING lines)",
+        "n": 207,
+        "min": 279,
+        "p50": 302,
+        "p90": 311,
+        "p99": 320,
+        "max": 328,
+        "total": 62473
+      }
+    ],
+    "largestLaneEvent": {
+      "kind": "cell-execution-testimony.v1",
+      "cellId": "cell:mechanic:resolve-equity-market-price-evidence.operation.8",
+      "cellAltitude": "mechanic",
+      "semanticAddress": "resolve-equity-market-price-evidence/scenario/resolve-equity-market-price-evidence/operation/resolve-equity-market-price-evidence.operation.8",
+      "bytes": 3283,
+      "stderrLineBytes": 3300,
+      "memberBytes": {
+        "inputShape": 960,
+        "outcomeShape": 960,
+        "display": 183,
+        "semanticAddress": 143,
+        "cellExecutionId": 119,
+        "parentCellExecutionId": 119
+      },
+      "breakdown": {
+        "identity": 656,
+        "propertyNames": 319,
+        "presentation": 183,
+        "enum": 30,
+        "kindTimeOrder": 125,
+        "evidence": 1920,
+        "otherValues": 19,
+        "structure": 21
+      }
+    },
+    "stderr": {
+      "observationLineBytes": 2576763,
+      "laneLineBytes": 1293514,
+      "graphLineBytes": 1283249,
+      "timingLineBytes": 65164,
+      "totalStderrBytes": 2641927,
+      "reserializeDelta": 50
+    },
+    "m2": [
+      {
+        "label": "testimony lane",
+        "records": 1077,
+        "recordsCarryingEvidence": 223,
+        "emitted": 1275205,
+        "reserialized": 1275155,
+        "afterG8": 1206469,
+        "removed": 68686,
+        "removedShare": "5.39%",
+        "perMember": {
+          "providerEvidence": 2712,
+          "inputShape": 31307,
+          "outcomeShape": 32499,
+          "requestShape": 605,
+          "responseShape": 1563,
+          "modelResponse": 0
+        }
+      },
+      {
+        "label": "  cell-execution-testimony.v1",
+        "records": 529,
+        "recordsCarryingEvidence": 216,
+        "emitted": 766298,
+        "reserialized": 766248,
+        "afterG8": 700350,
+        "removed": 65898,
+        "removedShare": "8.60%",
+        "perMember": {
+          "providerEvidence": 2092,
+          "inputShape": 31307,
+          "outcomeShape": 32499,
+          "requestShape": 0,
+          "responseShape": 0,
+          "modelResponse": 0
+        }
+      },
+      {
+        "label": "  edge-execution-testimony.v1",
+        "records": 528,
+        "recordsCarryingEvidence": 0,
+        "emitted": 501569,
+        "reserialized": 501569,
+        "afterG8": 501569,
+        "removed": 0,
+        "removedShare": "0.00%",
+        "perMember": {
+          "providerEvidence": 0,
+          "inputShape": 0,
+          "outcomeShape": 0,
+          "requestShape": 0,
+          "responseShape": 0,
+          "modelResponse": 0
+        }
+      },
+      {
+        "label": "  provider-exchange-shape.v1",
+        "records": 7,
+        "recordsCarryingEvidence": 7,
+        "emitted": 5546,
+        "reserialized": 5546,
+        "afterG8": 2758,
+        "removed": 2788,
+        "removedShare": "50.27%",
+        "perMember": {
+          "providerEvidence": 620,
+          "inputShape": 0,
+          "outcomeShape": 0,
+          "requestShape": 605,
+          "responseShape": 1563,
+          "modelResponse": 0
+        }
+      },
+      {
+        "label": "  delivery-phase",
+        "records": 13,
+        "recordsCarryingEvidence": 0,
+        "emitted": 1792,
+        "reserialized": 1792,
+        "afterG8": 1792,
+        "removed": 0,
+        "removedShare": "0.00%",
+        "perMember": {
+          "providerEvidence": 0,
+          "inputShape": 0,
+          "outcomeShape": 0,
+          "requestShape": 0,
+          "responseShape": 0,
+          "modelResponse": 0
+        }
+      },
+      {
+        "label": "execution-graph-captured.v1",
+        "records": 1,
+        "recordsCarryingEvidence": 0,
+        "emitted": 1283232,
+        "reserialized": 1283232,
+        "afterG8": 1283232,
+        "removed": 0,
+        "removedShare": "0.00%",
+        "perMember": {
+          "providerEvidence": 0,
+          "inputShape": 0,
+          "outcomeShape": 0,
+          "requestShape": 0,
+          "responseShape": 0,
+          "modelResponse": 0
+        }
+      },
+      {
+        "label": "command-timing.v1",
+        "records": 207,
+        "recordsCarryingEvidence": 0,
+        "emitted": 62473,
+        "reserialized": 62473,
+        "afterG8": 62473,
+        "removed": 0,
+        "removedShare": "0.00%",
+        "perMember": {
+          "providerEvidence": 0,
+          "inputShape": 0,
+          "outcomeShape": 0,
+          "requestShape": 0,
+          "responseShape": 0,
+          "modelResponse": 0
+        }
+      }
+    ],
+    "occurrence": {
+      "withOccurrenceId": 529,
+      "equalToCellExecutionId": 529,
+      "unequal": 0
+    },
+    "displayDerivable": {
+      "withDisplay": 1057,
+      "derivableByDeclaredRule": 1057
+    },
+    "m3Steps": [
+      {
+        "step": "as emitted (re-serialized, evidence retained)",
+        "bytes": 1275155,
+        "incremental": 0,
+        "incrementalShareOfPrev": "",
+        "cumulativeVsEmitted": "0.00%",
+        "cumulativeVsG8": ""
+      },
+      {
+        "step": "S0 = G8: drop providerEvidence + shapes (M2)",
+        "bytes": 1206469,
+        "incremental": 68686,
+        "incrementalShareOfPrev": "5.39%",
+        "cumulativeVsEmitted": "5.39%",
+        "cumulativeVsG8": "0.00%"
+      },
+      {
+        "step": "S1 = A3a: drop occurrenceId",
+        "bytes": 1115371,
+        "incremental": 91098,
+        "incrementalShareOfPrev": "7.55%",
+        "cumulativeVsEmitted": "12.53%",
+        "cumulativeVsG8": "7.55%"
+      },
+      {
+        "step": "S2 = A3b: drop kernel display",
+        "bytes": 953790,
+        "incremental": 161581,
+        "incrementalShareOfPrev": "14.49%",
+        "cumulativeVsEmitted": "25.20%",
+        "cumulativeVsG8": "20.94%"
+      },
+      {
+        "step": "S3 = A2: implicit-key positional JSON (names off)",
+        "bytes": 688783,
+        "incremental": 265007,
+        "incrementalShareOfPrev": "27.78%",
+        "cumulativeVsEmitted": "45.98%",
+        "cumulativeVsG8": "42.91%"
+      }
+    ],
+    "m3Alternatives": {
+      "A2 alone on as-emitted lane (positional, evidence+display kept nested)": 985958,
+      "A3 alone on as-emitted lane (drop occurrenceId + display, evidence kept)": 1022476,
+      "A2 on G8 lane (positional; occurrenceId + display kept)": 923458
+    },
+    "positionalSchemaBytes": {
+      "S2": 763
+    },
+    "m3Breakdown": [
+      {
+        "label": "cells only, as emitted (compare plan §2.5)",
+        "total": 766248,
+        "identity": 375815,
+        "propertyNames": 160033,
+        "presentation": 68264,
+        "enum": 16615,
+        "kindTimeOrder": 65534,
+        "evidence": 59438,
+        "otherValues": 10079,
+        "structure": 10470
+      },
+      {
+        "label": "cells only, as emitted minus evidence (pre-shape comparable)",
+        "total": 700350,
+        "identity": 375815,
+        "propertyNames": 153999,
+        "presentation": 68264,
+        "enum": 16615,
+        "kindTimeOrder": 65534,
+        "evidence": 0,
+        "otherValues": 10079,
+        "structure": 10044
+      },
+      {
+        "label": "testimony lane, as emitted",
+        "total": 1275155,
+        "identity": 615705,
+        "propertyNames": 265627,
+        "presentation": 149954,
+        "enum": 22148,
+        "kindTimeOrder": 131892,
+        "evidence": 62020,
+        "otherValues": 10345,
+        "structure": 17464
+      },
+      {
+        "label": "S0 G8",
+        "total": 1206469,
+        "identity": 615705,
+        "propertyNames": 259398,
+        "presentation": 149954,
+        "enum": 22148,
+        "kindTimeOrder": 131892,
+        "evidence": 0,
+        "otherValues": 10345,
+        "structure": 17027
+      },
+      {
+        "label": "S1 -occurrenceId",
+        "total": 1115371,
+        "identity": 533071,
+        "propertyNames": 251463,
+        "presentation": 149954,
+        "enum": 22148,
+        "kindTimeOrder": 131892,
+        "evidence": 0,
+        "otherValues": 10345,
+        "structure": 16498
+      },
+      {
+        "label": "S2 -display",
+        "total": 953790,
+        "identity": 533071,
+        "propertyNames": 240893,
+        "presentation": 0,
+        "enum": 22148,
+        "kindTimeOrder": 131892,
+        "evidence": 0,
+        "otherValues": 10345,
+        "structure": 15441
+      },
+      {
+        "label": "S3 positional",
+        "total": 688783,
+        "identity": 533071,
+        "propertyNames": 0,
+        "presentation": 0,
+        "enum": 22148,
+        "kindTimeOrder": 100835,
+        "evidence": 0,
+        "otherValues": 10345,
+        "structure": 22384
+      }
+    ],
+    "m3Roundtrip": {
+      "occurrenceIdRederived": "1077/1077",
+      "displayRederived": "1077/1077",
+      "positionalRoundTrip": "1077/1077"
+    },
+    "symbolTable": {
+      "cells": 873,
+      "edges": 920,
+      "canonicalGraphDigest": "sha256:b7772ac171e119022df78963d2c481cea0357cc1aa75753a168a7a28a57565e3"
+    },
+    "m4": [
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "JSON as emitted by kernel (C# System.Text.Json)",
+        "bytes": 1275205,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "canonical JSON (JCS: sorted keys)",
+        "bytes": 1275155,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "implicit-key positional JSON (A2)",
+        "bytes": 985958,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "outOfBandSchemaBytes": 895
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "gzip-6 per event (JSON; each event alone)",
+        "bytes": 455734,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "gzip-6 one stream (JSON, newline-delimited)",
+        "bytes": 55333,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "brotli (q11) one stream (JSON)",
+        "bytes": 35706,
+        "roundTrip": "lossless codec (not re-decoded)"
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "gzip-6 one stream (positional JSON)",
+        "bytes": 52124,
+        "roundTrip": "lossless (positional verified above)"
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "SSE JSON `data: <json>\\n\\n` (no envelope)",
+        "bytes": 1283821,
+        "gzipStream": 55398
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "stderr JSON `SFX_OBSERVATION <json>\\n`",
+        "bytes": 1293514
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stateless frames: raw bytes (preamble 130 B + frames)",
+        "bytes": 97238,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "preambleBytes": 130,
+        "frameDist": {
+          "n": 1077,
+          "min": 11,
+          "p50": 59,
+          "p90": 137,
+          "p99": 697,
+          "max": 959,
+          "total": 97108
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stateless frames: gzip-6 one stream (length-prefixed)",
+        "bytes": 31107
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stateless frames: base64 in SSE",
+        "bytes": 139820,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "gzipStream": 36626
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stateless frames: hex in SSE",
+        "bytes": 203100,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stateless frames: stderr `SFX_OBSERVATION <base64>\\n`",
+        "bytes": 149522
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stateless frames: stderr `SFX_OBSERVATION <hex>\\n`",
+        "bytes": 212802
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stream-interned frames: raw bytes (preamble 130 B + frames)",
+        "bytes": 71888,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "preambleBytes": 130,
+        "frameDist": {
+          "n": 1077,
+          "min": 11,
+          "p50": 56,
+          "p90": 84,
+          "p99": 184,
+          "max": 505,
+          "total": 71758
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stream-interned frames: gzip-6 one stream (length-prefixed)",
+        "bytes": 27507
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stream-interned frames: base64 in SSE",
+        "bytes": 106036,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "gzipStream": 30111
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stream-interned frames: hex in SSE",
+        "bytes": 152400,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stream-interned frames: stderr `SFX_OBSERVATION <base64>\\n`",
+        "bytes": 115738
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stream-interned frames: stderr `SFX_OBSERVATION <hex>\\n`",
+        "bytes": 162102
+      },
+      {
+        "variant": "post-G8",
+        "representation": "compact JSON (JSON.stringify)",
+        "bytes": 1206469,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "canonical JSON (JCS: sorted keys)",
+        "bytes": 1206469,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "implicit-key positional JSON (A2)",
+        "bytes": 923458,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "outOfBandSchemaBytes": 798
+      },
+      {
+        "variant": "post-G8",
+        "representation": "gzip-6 per event (JSON; each event alone)",
+        "bytes": 434110,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "gzip-6 one stream (JSON, newline-delimited)",
+        "bytes": 49864,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "brotli (q11) one stream (JSON)",
+        "bytes": 32979,
+        "roundTrip": "lossless codec (not re-decoded)"
+      },
+      {
+        "variant": "post-G8",
+        "representation": "gzip-6 one stream (positional JSON)",
+        "bytes": 46738,
+        "roundTrip": "lossless (positional verified above)"
+      },
+      {
+        "variant": "post-G8",
+        "representation": "SSE JSON `data: <json>\\n\\n` (no envelope)",
+        "bytes": 1215085,
+        "gzipStream": 49926
+      },
+      {
+        "variant": "post-G8",
+        "representation": "stderr JSON `SFX_OBSERVATION <json>\\n`",
+        "bytes": 1224778
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stateless frames: raw bytes (preamble 130 B + frames)",
+        "bytes": 64864,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "preambleBytes": 130,
+        "frameDist": {
+          "n": 1077,
+          "min": 11,
+          "p50": 59,
+          "p90": 67,
+          "p99": 70,
+          "max": 74,
+          "total": 64734
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stateless frames: gzip-6 one stream (length-prefixed)",
+        "bytes": 26237
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stateless frames: base64 in SSE",
+        "bytes": 96600,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "gzipStream": 28027
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stateless frames: hex in SSE",
+        "bytes": 138352,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stateless frames: stderr `SFX_OBSERVATION <base64>\\n`",
+        "bytes": 106302
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stateless frames: stderr `SFX_OBSERVATION <hex>\\n`",
+        "bytes": 148054
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stream-interned frames: raw bytes (preamble 130 B + frames)",
+        "bytes": 62243,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "preambleBytes": 130,
+        "frameDist": {
+          "n": 1077,
+          "min": 11,
+          "p50": 56,
+          "p90": 64,
+          "p99": 67,
+          "max": 71,
+          "total": 62113
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stream-interned frames: gzip-6 one stream (length-prefixed)",
+        "bytes": 23262
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stream-interned frames: base64 in SSE",
+        "bytes": 93256,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "gzipStream": 24936
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stream-interned frames: hex in SSE",
+        "bytes": 133110,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stream-interned frames: stderr `SFX_OBSERVATION <base64>\\n`",
+        "bytes": 102958
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stream-interned frames: stderr `SFX_OBSERVATION <hex>\\n`",
+        "bytes": 142812
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "compact JSON (JSON.stringify)",
+        "bytes": 953790,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "canonical JSON (JCS: sorted keys)",
+        "bytes": 953790,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "implicit-key positional JSON (A2)",
+        "bytes": 688783,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "outOfBandSchemaBytes": 763
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "gzip-6 per event (JSON; each event alone)",
+        "bytes": 397726,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "gzip-6 one stream (JSON, newline-delimited)",
+        "bytes": 42289,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "brotli (q11) one stream (JSON)",
+        "bytes": 27855,
+        "roundTrip": "lossless codec (not re-decoded)"
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "gzip-6 one stream (positional JSON)",
+        "bytes": 39557,
+        "roundTrip": "lossless (positional verified above)"
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "SSE JSON `data: <json>\\n\\n` (no envelope)",
+        "bytes": 962406,
+        "gzipStream": 42348
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "stderr JSON `SFX_OBSERVATION <json>\\n`",
+        "bytes": 972099
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stateless frames: raw bytes (preamble 130 B + frames)",
+        "bytes": 49009,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "preambleBytes": 130,
+        "frameDist": {
+          "n": 1077,
+          "min": 11,
+          "p50": 44,
+          "p90": 52,
+          "p99": 55,
+          "max": 59,
+          "total": 48879
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stateless frames: gzip-6 one stream (length-prefixed)",
+        "bytes": 25464
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stateless frames: base64 in SSE",
+        "bytes": 75460,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "gzipStream": 27360
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stateless frames: hex in SSE",
+        "bytes": 106642,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stateless frames: stderr `SFX_OBSERVATION <base64>\\n`",
+        "bytes": 85162
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stateless frames: stderr `SFX_OBSERVATION <hex>\\n`",
+        "bytes": 116344
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stream-interned frames: raw bytes (preamble 130 B + frames)",
+        "bytes": 46388,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "preambleBytes": 130,
+        "frameDist": {
+          "n": 1077,
+          "min": 11,
+          "p50": 41,
+          "p90": 49,
+          "p99": 52,
+          "max": 56,
+          "total": 46258
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stream-interned frames: gzip-6 one stream (length-prefixed)",
+        "bytes": 22580
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stream-interned frames: base64 in SSE",
+        "bytes": 72116,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        },
+        "gzipStream": 24329
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stream-interned frames: hex in SSE",
+        "bytes": 101400,
+        "roundTrip": {
+          "equal": 1077,
+          "of": 1077,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stream-interned frames: stderr `SFX_OBSERVATION <base64>\\n`",
+        "bytes": 81818
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stream-interned frames: stderr `SFX_OBSERVATION <hex>\\n`",
+        "bytes": 111102
+      },
+      {
+        "variant": "execution-graph-captured.v1",
+        "representation": "JSON as emitted",
+        "bytes": 1283232,
+        "roundTrip": {
+          "equal": 1,
+          "of": 1
+        }
+      },
+      {
+        "variant": "execution-graph-captured.v1",
+        "representation": "canonical JSON (JCS)",
+        "bytes": 1283232
+      },
+      {
+        "variant": "execution-graph-captured.v1",
+        "representation": "gzip-6",
+        "bytes": 42602
+      },
+      {
+        "variant": "execution-graph-captured.v1",
+        "representation": "brotli q11",
+        "bytes": 20903
+      },
+      {
+        "variant": "execution-graph-captured.v1",
+        "representation": "frame: not carried (pinned by preamble canonicalGraphDigest, 32 B)",
+        "bytes": 32
+      },
+      {
+        "variant": "command-timing.v1",
+        "representation": "JSON as emitted",
+        "bytes": 62473
+      },
+      {
+        "variant": "command-timing.v1",
+        "representation": "implicit-key positional JSON",
+        "bytes": 21280
+      },
+      {
+        "variant": "command-timing.v1",
+        "representation": "gzip-6 one stream",
+        "bytes": 4494
+      }
+    ]
+  },
+  "hello": {
+    "m1": [
+      {
+        "label": "ALL SFX_OBSERVATION records",
+        "n": 26,
+        "min": 119,
+        "p50": 627,
+        "p90": 1320,
+        "p99": 6892,
+        "max": 6892,
+        "total": 22028
+      },
+      {
+        "label": "testimony lane (SFX_OBSERVATION minus graph capture)",
+        "n": 25,
+        "min": 119,
+        "p50": 627,
+        "p90": 1283,
+        "p99": 1344,
+        "max": 1344,
+        "total": 15136
+      },
+      {
+        "label": "  delivery-phase",
+        "n": 12,
+        "min": 119,
+        "p50": 128,
+        "p90": 160,
+        "p99": 162,
+        "max": 162,
+        "total": 1667
+      },
+      {
+        "label": "  cell-execution-testimony.v1",
+        "n": 7,
+        "min": 1174,
+        "p50": 1274,
+        "p90": 1344,
+        "p99": 1344,
+        "max": 1344,
+        "total": 8819
+      },
+      {
+        "label": "  edge-execution-testimony.v1",
+        "n": 6,
+        "min": 627,
+        "p50": 793,
+        "p90": 865,
+        "p99": 865,
+        "max": 865,
+        "total": 4650
+      },
+      {
+        "label": "    cell cellAltitude=scenario",
+        "n": 1,
+        "min": 1174,
+        "p50": 1174,
+        "p90": 1174,
+        "p99": 1174,
+        "max": 1174,
+        "total": 1174
+      },
+      {
+        "label": "    cell cellAltitude=mechanic",
+        "n": 6,
+        "min": 1206,
+        "p50": 1274,
+        "p90": 1344,
+        "p99": 1344,
+        "max": 1344,
+        "total": 7645
+      },
+      {
+        "label": "    edge (destination cell altitude=scenario, from graph)",
+        "n": 1,
+        "min": 627,
+        "p50": 627,
+        "p90": 627,
+        "p99": 627,
+        "max": 627,
+        "total": 627
+      },
+      {
+        "label": "    edge (destination cell altitude=mechanic, from graph)",
+        "n": 5,
+        "min": 717,
+        "p50": 806,
+        "p90": 865,
+        "p99": 865,
+        "max": 865,
+        "total": 4023
+      },
+      {
+        "label": "execution-graph-captured.v1 (graph capture, off-lane at host)",
+        "n": 1,
+        "min": 6892,
+        "p50": 6892,
+        "p90": 6892,
+        "p99": 6892,
+        "max": 6892,
+        "total": 6892
+      },
+      {
+        "label": "command-timing.v1 (SFX_TIMING lines)",
+        "n": 267,
+        "min": 279,
+        "p50": 303,
+        "p90": 311,
+        "p99": 320,
+        "max": 322,
+        "total": 80758
+      }
+    ],
+    "largestLaneEvent": {
+      "kind": "cell-execution-testimony.v1",
+      "cellId": "cell:mechanic:hello-world-sql.operation.1:expression.fields.payload.fields.message.values.name",
+      "cellAltitude": "mechanic",
+      "semanticAddress": "hello-world-sql-transform.v1#/expression/fields/payload/fields/message/values/name",
+      "bytes": 1344,
+      "stderrLineBytes": 1361,
+      "memberBytes": {
+        "cellExecutionId": 130,
+        "occurrenceId": 130,
+        "display": 124,
+        "cellId": 96,
+        "semanticAddress": 84,
+        "parentCellExecutionId": 77
+      },
+      "breakdown": {
+        "identity": 588,
+        "propertyNames": 319,
+        "presentation": 124,
+        "enum": 28,
+        "kindTimeOrder": 122,
+        "evidence": 123,
+        "otherValues": 19,
+        "structure": 21
+      }
+    },
+    "stderr": {
+      "observationLineBytes": 22470,
+      "laneLineBytes": 15561,
+      "graphLineBytes": 6909,
+      "timingLineBytes": 84229,
+      "totalStderrBytes": 106699,
+      "reserializeDelta": 0
+    },
+    "m2": [
+      {
+        "label": "testimony lane",
+        "records": 25,
+        "recordsCarryingEvidence": 7,
+        "emitted": 15136,
+        "reserialized": 15136,
+        "afterG8": 13667,
+        "removed": 1469,
+        "removedShare": "9.71%",
+        "perMember": {
+          "providerEvidence": 0,
+          "inputShape": 721,
+          "outcomeShape": 748,
+          "requestShape": 0,
+          "responseShape": 0,
+          "modelResponse": 0
+        }
+      },
+      {
+        "label": "  cell-execution-testimony.v1",
+        "records": 7,
+        "recordsCarryingEvidence": 7,
+        "emitted": 8819,
+        "reserialized": 8819,
+        "afterG8": 7350,
+        "removed": 1469,
+        "removedShare": "16.66%",
+        "perMember": {
+          "providerEvidence": 0,
+          "inputShape": 721,
+          "outcomeShape": 748,
+          "requestShape": 0,
+          "responseShape": 0,
+          "modelResponse": 0
+        }
+      },
+      {
+        "label": "  edge-execution-testimony.v1",
+        "records": 6,
+        "recordsCarryingEvidence": 0,
+        "emitted": 4650,
+        "reserialized": 4650,
+        "afterG8": 4650,
+        "removed": 0,
+        "removedShare": "0.00%",
+        "perMember": {
+          "providerEvidence": 0,
+          "inputShape": 0,
+          "outcomeShape": 0,
+          "requestShape": 0,
+          "responseShape": 0,
+          "modelResponse": 0
+        }
+      },
+      {
+        "label": "  provider-exchange-shape.v1",
+        "records": 0,
+        "recordsCarryingEvidence": 0,
+        "emitted": 0,
+        "reserialized": 0,
+        "afterG8": 0,
+        "removed": 0,
+        "removedShare": "n/a",
+        "perMember": {
+          "providerEvidence": 0,
+          "inputShape": 0,
+          "outcomeShape": 0,
+          "requestShape": 0,
+          "responseShape": 0,
+          "modelResponse": 0
+        }
+      },
+      {
+        "label": "  delivery-phase",
+        "records": 12,
+        "recordsCarryingEvidence": 0,
+        "emitted": 1667,
+        "reserialized": 1667,
+        "afterG8": 1667,
+        "removed": 0,
+        "removedShare": "0.00%",
+        "perMember": {
+          "providerEvidence": 0,
+          "inputShape": 0,
+          "outcomeShape": 0,
+          "requestShape": 0,
+          "responseShape": 0,
+          "modelResponse": 0
+        }
+      },
+      {
+        "label": "execution-graph-captured.v1",
+        "records": 1,
+        "recordsCarryingEvidence": 0,
+        "emitted": 6892,
+        "reserialized": 6892,
+        "afterG8": 6892,
+        "removed": 0,
+        "removedShare": "0.00%",
+        "perMember": {
+          "providerEvidence": 0,
+          "inputShape": 0,
+          "outcomeShape": 0,
+          "requestShape": 0,
+          "responseShape": 0,
+          "modelResponse": 0
+        }
+      },
+      {
+        "label": "command-timing.v1",
+        "records": 267,
+        "recordsCarryingEvidence": 0,
+        "emitted": 80758,
+        "reserialized": 80758,
+        "afterG8": 80758,
+        "removed": 0,
+        "removedShare": "0.00%",
+        "perMember": {
+          "providerEvidence": 0,
+          "inputShape": 0,
+          "outcomeShape": 0,
+          "requestShape": 0,
+          "responseShape": 0,
+          "modelResponse": 0
+        }
+      }
+    ],
+    "occurrence": {
+      "withOccurrenceId": 7,
+      "equalToCellExecutionId": 7,
+      "unequal": 0
+    },
+    "displayDerivable": {
+      "withDisplay": 13,
+      "derivableByDeclaredRule": 13
+    },
+    "m3Steps": [
+      {
+        "step": "as emitted (re-serialized, evidence retained)",
+        "bytes": 15136,
+        "incremental": 0,
+        "incrementalShareOfPrev": "",
+        "cumulativeVsEmitted": "0.00%",
+        "cumulativeVsG8": ""
+      },
+      {
+        "step": "S0 = G8: drop providerEvidence + shapes (M2)",
+        "bytes": 13667,
+        "incremental": 1469,
+        "incrementalShareOfPrev": "9.71%",
+        "cumulativeVsEmitted": "9.71%",
+        "cumulativeVsG8": "0.00%"
+      },
+      {
+        "step": "S1 = A3a: drop occurrenceId",
+        "bytes": 12856,
+        "incremental": 811,
+        "incrementalShareOfPrev": "5.93%",
+        "cumulativeVsEmitted": "15.06%",
+        "cumulativeVsG8": "5.93%"
+      },
+      {
+        "step": "S2 = A3b: drop kernel display",
+        "bytes": 11241,
+        "incremental": 1615,
+        "incrementalShareOfPrev": "12.56%",
+        "cumulativeVsEmitted": "25.73%",
+        "cumulativeVsG8": "17.75%"
+      },
+      {
+        "step": "S3 = A2: implicit-key positional JSON (names off)",
+        "bytes": 7143,
+        "incremental": 4098,
+        "incrementalShareOfPrev": "36.46%",
+        "cumulativeVsEmitted": "52.81%",
+        "cumulativeVsG8": "47.74%"
+      }
+    ],
+    "m3Alternatives": {
+      "A2 alone on as-emitted lane (positional, evidence+display kept nested)": 10614,
+      "A3 alone on as-emitted lane (drop occurrenceId + display, evidence kept)": 12710,
+      "A2 on G8 lane (positional; occurrenceId + display kept)": 9340
+    },
+    "positionalSchemaBytes": {
+      "S2": 614
+    },
+    "m3Breakdown": [
+      {
+        "label": "cells only, as emitted (compare plan §2.5)",
+        "total": 8819,
+        "identity": 3282,
+        "propertyNames": 2213,
+        "presentation": 717,
+        "enum": 201,
+        "kindTimeOrder": 856,
+        "evidence": 1259,
+        "otherValues": 145,
+        "structure": 146
+      },
+      {
+        "label": "cells only, as emitted minus evidence (pre-shape comparable)",
+        "total": 7350,
+        "identity": 3282,
+        "propertyNames": 2017,
+        "presentation": 717,
+        "enum": 201,
+        "kindTimeOrder": 856,
+        "evidence": 0,
+        "otherValues": 145,
+        "structure": 132
+      },
+      {
+        "label": "testimony lane, as emitted",
+        "total": 15136,
+        "identity": 5125,
+        "propertyNames": 4086,
+        "presentation": 1472,
+        "enum": 381,
+        "kindTimeOrder": 2129,
+        "evidence": 1259,
+        "otherValues": 395,
+        "structure": 289
+      },
+      {
+        "label": "S0 G8",
+        "total": 13667,
+        "identity": 5125,
+        "propertyNames": 3890,
+        "presentation": 1472,
+        "enum": 381,
+        "kindTimeOrder": 2129,
+        "evidence": 0,
+        "otherValues": 395,
+        "structure": 275
+      },
+      {
+        "label": "S1 -occurrenceId",
+        "total": 12856,
+        "identity": 4426,
+        "propertyNames": 3785,
+        "presentation": 1472,
+        "enum": 381,
+        "kindTimeOrder": 2129,
+        "evidence": 0,
+        "otherValues": 395,
+        "structure": 268
+      },
+      {
+        "label": "S2 -display",
+        "total": 11241,
+        "identity": 4426,
+        "propertyNames": 3655,
+        "presentation": 0,
+        "enum": 381,
+        "kindTimeOrder": 2129,
+        "evidence": 0,
+        "otherValues": 395,
+        "structure": 255
+      },
+      {
+        "label": "S3 positional",
+        "total": 7143,
+        "identity": 4426,
+        "propertyNames": 0,
+        "presentation": 0,
+        "enum": 381,
+        "kindTimeOrder": 1560,
+        "evidence": 0,
+        "otherValues": 395,
+        "structure": 381
+      }
+    ],
+    "m3Roundtrip": {
+      "occurrenceIdRederived": "25/25",
+      "displayRederived": "25/25",
+      "positionalRoundTrip": "25/25"
+    },
+    "symbolTable": {
+      "cells": 7,
+      "edges": 6,
+      "canonicalGraphDigest": "sha256:bcb3b35850c2753d3df4dcc49b004cf5eff2714782b9f3fe040b1bf7874ca3b0"
+    },
+    "m4": [
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "JSON as emitted by kernel (C# System.Text.Json)",
+        "bytes": 15136,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "canonical JSON (JCS: sorted keys)",
+        "bytes": 15136,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "implicit-key positional JSON (A2)",
+        "bytes": 10614,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "outOfBandSchemaBytes": 677
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "gzip-6 per event (JSON; each event alone)",
+        "bytes": 6817,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "gzip-6 one stream (JSON, newline-delimited)",
+        "bytes": 1396,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "brotli (q11) one stream (JSON)",
+        "bytes": 1137,
+        "roundTrip": "lossless codec (not re-decoded)"
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "gzip-6 one stream (positional JSON)",
+        "bytes": 1168,
+        "roundTrip": "lossless (positional verified above)"
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "SSE JSON `data: <json>\\n\\n` (no envelope)",
+        "bytes": 15336,
+        "gzipStream": 1403
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "stderr JSON `SFX_OBSERVATION <json>\\n`",
+        "bytes": 15561
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stateless frames: raw bytes (preamble 109 B + frames)",
+        "bytes": 1597,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "preambleBytes": 109,
+        "frameDist": {
+          "n": 25,
+          "min": 11,
+          "p50": 49,
+          "p90": 162,
+          "p99": 167,
+          "max": 167,
+          "total": 1488
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stateless frames: gzip-6 one stream (length-prefixed)",
+        "bytes": 815
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stateless frames: base64 in SSE",
+        "bytes": 2372,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "gzipStream": 1042
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stateless frames: hex in SSE",
+        "bytes": 3402,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stateless frames: stderr `SFX_OBSERVATION <base64>\\n`",
+        "bytes": 2606
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stateless frames: stderr `SFX_OBSERVATION <hex>\\n`",
+        "bytes": 3636
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stream-interned frames: raw bytes (preamble 109 B + frames)",
+        "bytes": 1289,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "preambleBytes": 109,
+        "frameDist": {
+          "n": 25,
+          "min": 11,
+          "p50": 48,
+          "p90": 101,
+          "p99": 162,
+          "max": 162,
+          "total": 1180
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stream-interned frames: gzip-6 one stream (length-prefixed)",
+        "bytes": 768
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stream-interned frames: base64 in SSE",
+        "bytes": 1964,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "gzipStream": 922
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stream-interned frames: hex in SSE",
+        "bytes": 2786,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stream-interned frames: stderr `SFX_OBSERVATION <base64>\\n`",
+        "bytes": 2198
+      },
+      {
+        "variant": "as emitted (evidence retained)",
+        "representation": "FORECAST stream-interned frames: stderr `SFX_OBSERVATION <hex>\\n`",
+        "bytes": 3020
+      },
+      {
+        "variant": "post-G8",
+        "representation": "compact JSON (JSON.stringify)",
+        "bytes": 13667,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "canonical JSON (JCS: sorted keys)",
+        "bytes": 13667,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "implicit-key positional JSON (A2)",
+        "bytes": 9340,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "outOfBandSchemaBytes": 649
+      },
+      {
+        "variant": "post-G8",
+        "representation": "gzip-6 per event (JSON; each event alone)",
+        "bytes": 6452,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "gzip-6 one stream (JSON, newline-delimited)",
+        "bytes": 1259,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "brotli (q11) one stream (JSON)",
+        "bytes": 1024,
+        "roundTrip": "lossless codec (not re-decoded)"
+      },
+      {
+        "variant": "post-G8",
+        "representation": "gzip-6 one stream (positional JSON)",
+        "bytes": 1054,
+        "roundTrip": "lossless (positional verified above)"
+      },
+      {
+        "variant": "post-G8",
+        "representation": "SSE JSON `data: <json>\\n\\n` (no envelope)",
+        "bytes": 13867,
+        "gzipStream": 1269
+      },
+      {
+        "variant": "post-G8",
+        "representation": "stderr JSON `SFX_OBSERVATION <json>\\n`",
+        "bytes": 14092
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stateless frames: raw bytes (preamble 109 B + frames)",
+        "bytes": 1014,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "preambleBytes": 109,
+        "frameDist": {
+          "n": 25,
+          "min": 11,
+          "p50": 49,
+          "p90": 62,
+          "p99": 62,
+          "max": 62,
+          "total": 905
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stateless frames: gzip-6 one stream (length-prefixed)",
+        "bytes": 668
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stateless frames: base64 in SSE",
+        "bytes": 1600,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "gzipStream": 750
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stateless frames: hex in SSE",
+        "bytes": 2236,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stateless frames: stderr `SFX_OBSERVATION <base64>\\n`",
+        "bytes": 1834
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stateless frames: stderr `SFX_OBSERVATION <hex>\\n`",
+        "bytes": 2470
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stream-interned frames: raw bytes (preamble 109 B + frames)",
+        "bytes": 995,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "preambleBytes": 109,
+        "frameDist": {
+          "n": 25,
+          "min": 11,
+          "p50": 48,
+          "p90": 61,
+          "p99": 61,
+          "max": 61,
+          "total": 886
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stream-interned frames: gzip-6 one stream (length-prefixed)",
+        "bytes": 623
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stream-interned frames: base64 in SSE",
+        "bytes": 1576,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "gzipStream": 710
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stream-interned frames: hex in SSE",
+        "bytes": 2198,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stream-interned frames: stderr `SFX_OBSERVATION <base64>\\n`",
+        "bytes": 1810
+      },
+      {
+        "variant": "post-G8",
+        "representation": "FORECAST stream-interned frames: stderr `SFX_OBSERVATION <hex>\\n`",
+        "bytes": 2432
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "compact JSON (JSON.stringify)",
+        "bytes": 11241,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "canonical JSON (JCS: sorted keys)",
+        "bytes": 11241,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "implicit-key positional JSON (A2)",
+        "bytes": 7143,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "outOfBandSchemaBytes": 614
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "gzip-6 per event (JSON; each event alone)",
+        "bytes": 6012,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "gzip-6 one stream (JSON, newline-delimited)",
+        "bytes": 1160,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "brotli (q11) one stream (JSON)",
+        "bytes": 935,
+        "roundTrip": "lossless codec (not re-decoded)"
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "gzip-6 one stream (positional JSON)",
+        "bytes": 944,
+        "roundTrip": "lossless (positional verified above)"
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "SSE JSON `data: <json>\\n\\n` (no envelope)",
+        "bytes": 11441,
+        "gzipStream": 1167
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "stderr JSON `SFX_OBSERVATION <json>\\n`",
+        "bytes": 11666
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stateless frames: raw bytes (preamble 109 B + frames)",
+        "bytes": 819,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "preambleBytes": 109,
+        "frameDist": {
+          "n": 25,
+          "min": 11,
+          "p50": 34,
+          "p90": 47,
+          "p99": 47,
+          "max": 47,
+          "total": 710
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stateless frames: gzip-6 one stream (length-prefixed)",
+        "bytes": 631
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stateless frames: base64 in SSE",
+        "bytes": 1340,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "gzipStream": 694
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stateless frames: hex in SSE",
+        "bytes": 1846,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stateless frames: stderr `SFX_OBSERVATION <base64>\\n`",
+        "bytes": 1574
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stateless frames: stderr `SFX_OBSERVATION <hex>\\n`",
+        "bytes": 2080
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stream-interned frames: raw bytes (preamble 109 B + frames)",
+        "bytes": 800,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "preambleBytes": 109,
+        "frameDist": {
+          "n": 25,
+          "min": 11,
+          "p50": 33,
+          "p90": 46,
+          "p99": 46,
+          "max": 46,
+          "total": 691
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stream-interned frames: gzip-6 one stream (length-prefixed)",
+        "bytes": 587
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stream-interned frames: base64 in SSE",
+        "bytes": 1316,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        },
+        "gzipStream": 652
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stream-interned frames: hex in SSE",
+        "bytes": 1808,
+        "roundTrip": {
+          "equal": 25,
+          "of": 25,
+          "streamDigestEqual": true
+        }
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stream-interned frames: stderr `SFX_OBSERVATION <base64>\\n`",
+        "bytes": 1550
+      },
+      {
+        "variant": "post-G8 + A3 (occurrenceId, display dropped)",
+        "representation": "FORECAST stream-interned frames: stderr `SFX_OBSERVATION <hex>\\n`",
+        "bytes": 2042
+      },
+      {
+        "variant": "execution-graph-captured.v1",
+        "representation": "JSON as emitted",
+        "bytes": 6892,
+        "roundTrip": {
+          "equal": 1,
+          "of": 1
+        }
+      },
+      {
+        "variant": "execution-graph-captured.v1",
+        "representation": "canonical JSON (JCS)",
+        "bytes": 6892
+      },
+      {
+        "variant": "execution-graph-captured.v1",
+        "representation": "gzip-6",
+        "bytes": 801
+      },
+      {
+        "variant": "execution-graph-captured.v1",
+        "representation": "brotli q11",
+        "bytes": 675
+      },
+      {
+        "variant": "execution-graph-captured.v1",
+        "representation": "frame: not carried (pinned by preamble canonicalGraphDigest, 32 B)",
+        "bytes": 32
+      },
+      {
+        "variant": "command-timing.v1",
+        "representation": "JSON as emitted",
+        "bytes": 80758
+      },
+      {
+        "variant": "command-timing.v1",
+        "representation": "implicit-key positional JSON",
+        "bytes": 27625
+      },
+      {
+        "variant": "command-timing.v1",
+        "representation": "gzip-6 one stream",
+        "bytes": 5584
+      }
+    ]
+  },
+  "m4Legend": "bytes are payload bytes unless the representation names a framing (SSE / stderr)."
+}

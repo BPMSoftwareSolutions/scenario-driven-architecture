@@ -1,0 +1,86 @@
+{
+  "equity": {
+    "as emitted": [
+      {
+        "label": "lane SSE JSON data:<json> (no envelope)",
+        "rawBytes": 1283821,
+        "gzipOneShot": 55398,
+        "gzipSyncFlushPerEvent": 73842
+      },
+      {
+        "label": "host SSE (RunEvent envelope, lane events only)",
+        "rawBytes": 1461359,
+        "gzipOneShot": 74674,
+        "gzipSyncFlushPerEvent": 98326
+      },
+      {
+        "label": "FORECAST stateless frames base64 SSE",
+        "rawBytes": 139820,
+        "gzipOneShot": 36603,
+        "gzipSyncFlushPerEvent": 51283
+      }
+    ],
+    "post-G8+A3": [
+      {
+        "label": "lane SSE JSON data:<json> (no envelope)",
+        "rawBytes": 962406,
+        "gzipOneShot": 42348,
+        "gzipSyncFlushPerEvent": 59066
+      },
+      {
+        "label": "host SSE (RunEvent envelope, lane events only)",
+        "rawBytes": 1157101,
+        "gzipOneShot": 56164,
+        "gzipSyncFlushPerEvent": 76081
+      },
+      {
+        "label": "FORECAST stateless frames base64 SSE",
+        "rawBytes": 75460,
+        "gzipOneShot": 27343,
+        "gzipSyncFlushPerEvent": 40998
+      }
+    ]
+  },
+  "hello": {
+    "as emitted": [
+      {
+        "label": "lane SSE JSON data:<json> (no envelope)",
+        "rawBytes": 15336,
+        "gzipOneShot": 1403,
+        "gzipSyncFlushPerEvent": 1731
+      },
+      {
+        "label": "host SSE (RunEvent envelope, lane events only)",
+        "rawBytes": 20001,
+        "gzipOneShot": 2071,
+        "gzipSyncFlushPerEvent": 2506
+      },
+      {
+        "label": "FORECAST stateless frames base64 SSE",
+        "rawBytes": 2372,
+        "gzipOneShot": 1036,
+        "gzipSyncFlushPerEvent": 1428
+      }
+    ],
+    "post-G8+A3": [
+      {
+        "label": "lane SSE JSON data:<json> (no envelope)",
+        "rawBytes": 11441,
+        "gzipOneShot": 1167,
+        "gzipSyncFlushPerEvent": 1487
+      },
+      {
+        "label": "host SSE (RunEvent envelope, lane events only)",
+        "rawBytes": 15911,
+        "gzipOneShot": 1528,
+        "gzipSyncFlushPerEvent": 1892
+      },
+      {
+        "label": "FORECAST stateless frames base64 SSE",
+        "rawBytes": 1340,
+        "gzipOneShot": 689,
+        "gzipSyncFlushPerEvent": 1033
+      }
+    ]
+  }
+}

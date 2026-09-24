@@ -1,0 +1,158 @@
+{
+  "source": "scratchpad/wave0/W0.5/observer-ring.sse",
+  "fileBytes": 1309732,
+  "sseFrames": 32,
+  "rows": [
+    {
+      "label": "all ring records (one run)",
+      "records": 32,
+      "sseBytes": 1309719,
+      "withoutObserverAdded": 1303668,
+      "observerAddedBytes": 6051,
+      "envelopeBytes": 8660,
+      "payloadSseBytes": 1301059,
+      "payloadSseAfterG8": 1292473
+    },
+    {
+      "label": "without execution-graph-captured.v1",
+      "records": 31,
+      "sseBytes": 26272,
+      "withoutObserverAdded": 20346,
+      "observerAddedBytes": 5926,
+      "envelopeBytes": 8453,
+      "payloadSseBytes": 17819,
+      "payloadSseAfterG8": 9233
+    },
+    {
+      "label": "  run-start",
+      "records": 1,
+      "sseBytes": 289,
+      "withoutObserverAdded": 185,
+      "observerAddedBytes": 104,
+      "envelopeBytes": 183,
+      "payloadSseBytes": 106,
+      "payloadSseAfterG8": 106
+    },
+    {
+      "label": "  command-timing.v1",
+      "records": 7,
+      "sseBytes": 4002,
+      "withoutObserverAdded": 2857,
+      "observerAddedBytes": 1145,
+      "envelopeBytes": 1714,
+      "payloadSseBytes": 2288,
+      "payloadSseAfterG8": 2288
+    },
+    {
+      "label": "  delivery-phase",
+      "records": 13,
+      "sseBytes": 5025,
+      "withoutObserverAdded": 2958,
+      "observerAddedBytes": 2067,
+      "envelopeBytes": 3130,
+      "payloadSseBytes": 1895,
+      "payloadSseAfterG8": 1895
+    },
+    {
+      "label": "  execution-graph-captured.v1",
+      "records": 1,
+      "sseBytes": 1283447,
+      "withoutObserverAdded": 1283322,
+      "observerAddedBytes": 125,
+      "envelopeBytes": 207,
+      "payloadSseBytes": 1283240,
+      "payloadSseAfterG8": 1283240
+    },
+    {
+      "label": "  provider-exchange-shape.v1",
+      "records": 7,
+      "sseBytes": 12770,
+      "withoutObserverAdded": 10953,
+      "observerAddedBytes": 1817,
+      "envelopeBytes": 2391,
+      "payloadSseBytes": 10379,
+      "payloadSseAfterG8": 2822
+    },
+    {
+      "label": "  edge-execution-testimony.v1",
+      "records": 1,
+      "sseBytes": 1184,
+      "withoutObserverAdded": 888,
+      "observerAddedBytes": 296,
+      "envelopeBytes": 378,
+      "payloadSseBytes": 806,
+      "payloadSseAfterG8": 806
+    },
+    {
+      "label": "  cell-execution-testimony.v1",
+      "records": 1,
+      "sseBytes": 2729,
+      "withoutObserverAdded": 2334,
+      "observerAddedBytes": 395,
+      "envelopeBytes": 477,
+      "payloadSseBytes": 2252,
+      "payloadSseAfterG8": 1223
+    },
+    {
+      "label": "  run-end",
+      "records": 1,
+      "sseBytes": 273,
+      "withoutObserverAdded": 171,
+      "observerAddedBytes": 102,
+      "envelopeBytes": 180,
+      "payloadSseBytes": 93,
+      "payloadSseAfterG8": 93
+    }
+  ],
+  "latencyKernelObservedToObserverReceivedMs": {
+    "n": 22,
+    "min": 7,
+    "p50": 48,
+    "p90": 493,
+    "p99": 545,
+    "max": 545,
+    "total": 3259
+  },
+  "latencyByKind": {
+    "delivery-phase": {
+      "n": 13,
+      "min": 7,
+      "p50": 148,
+      "p90": 494,
+      "p99": 545,
+      "max": 545,
+      "total": 2581
+    },
+    "provider-exchange-shape.v1": {
+      "n": 7,
+      "min": 11,
+      "p50": 26,
+      "p90": 275,
+      "p99": 275,
+      "max": 275,
+      "total": 656
+    },
+    "edge-execution-testimony.v1": {
+      "n": 1,
+      "min": 11,
+      "p50": 11,
+      "p90": 11,
+      "p99": 11,
+      "max": 11,
+      "total": 11
+    },
+    "cell-execution-testimony.v1": {
+      "n": 1,
+      "min": 11,
+      "p50": 11,
+      "p90": 11,
+      "p99": 11,
+      "max": 11,
+      "total": 11
+    }
+  },
+  "graphRecordReceivedAt": "2026-09-24T14:39:19.687Z",
+  "graphRecordSseBytes": 1283447,
+  "gzipOneShotAll": 48731,
+  "gzipOneShotWithoutGraph": 5337
+}
