@@ -9,6 +9,7 @@ export interface EvidenceReference {
 }
 
 export interface RunEvent {
+  eventId: string;
   cursor: number;
   at: string;
   kind: string;

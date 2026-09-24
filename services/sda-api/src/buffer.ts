@@ -71,7 +71,7 @@ export class RunBuffer {
     const cursor = this.nextCursor++;
     const serialized = JSON.stringify(payload ?? null);
     const byteLength = Buffer.byteLength(serialized, 'utf8');
-    const event: RunEvent = { cursor, at: this.now().toISOString(), kind, payload };
+    const event: RunEvent = { eventId: this.eventIdentity(cursor), cursor, at: this.now().toISOString(), kind, payload };
     // Evidence never rides the lane (laneEvidenceSeparation): a record of a declared evidence
     // kind keeps only its key fields, and every declared evidence member leaves every event.
     // The full record stays addressable by reference; the bound then applies to what remains.
@@ -151,10 +151,14 @@ export class RunBuffer {
     return Object.keys(preserved).length > 0 ? preserved : null;
   }
 
+  private eventIdentity(cursor: number): string {
+    return `urn:sda-api:run-event:${this.runId}:${cursor}`;
+  }
+
   private produceReference(cursor: number, serialized: string, byteLength: number): EvidenceReference {
     const digest = createHash('sha256').update(serialized, 'utf8').digest('hex');
     return {
-      ref: `urn:sda-api:run-event:${this.runId}:${cursor}`,
+      ref: this.eventIdentity(cursor),
       digest: `sha256:${digest}`,
       mediaType: 'application/json',
       size: byteLength,

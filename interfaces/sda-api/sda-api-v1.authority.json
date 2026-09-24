@@ -145,6 +145,7 @@
     },
     "runEvent": {
       "members": {
+        "eventId": "STRING (urn:sda-api:run-event:<runId>:<cursor>; source-assigned identity of this emission, identical for every listener)",
         "cursor": "INTEGER (>= 1, monotonic)",
         "at": "RFC3339 UTC",
         "kind": "STRING (kernel observationType, or run.admitted, run.started, run.exited, graph.captured)",
@@ -388,6 +389,6 @@
       "idempotency": "NOT_APPLICABLE"
     }
   ],
-  "authorityDigest": "sha256:d727e55d902157e31edd8c8a1522b0708d5e867148112d8b5ef25bd266312386",
+  "authorityDigest": "sha256:ae6071b35073cf701fe31f481f93c347faeab559811367ff2215ac0d335f2e03",
   "authorityDigestMethod": "sha256 over this document's UTF-8 bytes with the authorityDigest value replaced by \"\""
 }

@@ -9,6 +9,11 @@ test('cursors are monotonic and after is exclusive', () => {
   const second = buffer.append('observation', { value: 2 });
   const third = buffer.append('run.exited', { exitCode: 0 });
   assert.deepEqual([first.cursor, second.cursor, third.cursor], [1, 2, 3]);
+  assert.deepEqual(
+    [first.eventId, second.eventId, third.eventId],
+    ['urn:sda-api:run-event:run-1:1', 'urn:sda-api:run-event:run-1:2', 'urn:sda-api:run-event:run-1:3'],
+    'every event carries its source-assigned identity'
+  );
   assert.equal(buffer.latestCursor, 3);
   assert.equal(buffer.oldestCursor, 1);
   assert.equal(first.at, '2026-09-23T00:00:00.000Z');
@@ -180,6 +185,7 @@ test('evidence members never ride the lane, at any payload size', () => {
     status: 'ok'
   });
   assert.ok(event.evidenceRef, 'the full record stays addressable by reference');
+  assert.equal(event.evidenceRef.ref, event.eventId, 'the reference addresses the event it was separated from');
   assert.deepEqual(buffer.references(), [event.evidenceRef]);
 });
 
