@@ -58,8 +58,8 @@ CLI-1 physical invocation      argv, env, stdin bytes
 
 | # | Provider | Role | Provider contract | Status |
 | --- | --- | --- | --- | --- |
-| P1 | Process/stream floor | argv, env, stdin, stdout, `@file` read | physical; no schema | resolver floor |
-| P2 | Clock/identity | `observedAt`, execution ids | declared effect context | resolver floor |
+| P1 | Process/stream floor | argv, env, stdin, stdout, `@file` read | physical; resolver host boundary | resolver floor |
+| P2 | Clock/identity | `observedAt`, execution ids | declared effect context; provider-resolved, natively bound | provider (not a resolver floor) |
 | P3 | CLI contract authority read | `provider-authority` read of `sda-kernel-cli-invocation-contract.v1` | `declared-read-request.v1` / `declared-read-result.v1` (**authored**) | consumed |
 | P4 | Schema admission | admit value against declared JSON Schema | `schema-admission-request.v1` / `schema-admission-outcome.v1` (**authored**) | consumed (Ajv); declared mechanic `evaluate-bounded-schema` |
 | P5 | Transformation engine | evaluate declared expression over a scope | expression governed by `semantic-transformation-authority.schema.json`; mechanics by `semantic-value-mechanics.authority.v1.json` | consumed (`evaluateExpression`) |

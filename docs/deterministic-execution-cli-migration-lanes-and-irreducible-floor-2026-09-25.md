@@ -1,4 +1,4 @@
-# CLI-1..CLI-4 SEJ migration: lane plan and irreducible floor
+# CLI-1..CLI-4 SEJ migration: lane plan and resolver floor
 
 **Status:** Proposed. Evidence pinned at `c80ddc2`. No kernel code changed.
 
@@ -41,20 +41,40 @@ authority author (R2: rows-only authority change → estate author).
 
 ---
 
-## 3. Irreducible floor (cannot be declared)
+## 3. The resolver floor (corrected)
 
-Every item below is evidence-backed at `c80ddc2`. The common law: the declared transformation engine
-receives a materialized scope of values and returns a value; it has no ambient access to the host.
-Anything that acquires host state or physically acts is a resolver primitive, not a declaration.
+An earlier version of this section classified the database read, the ground read, physical effects,
+and the schema engine as language-resolver irreducibles. **That was wrong**: those are provider
+dependencies, and provider selection, configuration, and contracts are declared authority. The
+distinction:
 
-| # | Floor mechanic | Why not declarable | Node | C# | Python |
-| --- | --- | --- | --- | --- | --- |
-| I1 | Process entry; argv, env, stdin/stdout | The evaluator receives a scope; no declared op reads the host process. The pure mechanic corpus contains no host-input op. | `languages/typescript/src/kernel/bootstrap/entry.mjs:491,501` (`process.argv`, `runKernelEntry`) | `languages/csharp/src/ScenarioKernel/bootstrap/KernelEntry.cs:161` (`Main(string[] args)`); `CommandCarrier.cs:47` (stdin bytes) | `languages/python/src/scenario_kernel/kernel/bootstrap/entry.py:724,732` (`def main`, `sys.argv[1:]`) |
-| I2 | Database ground read and pinned read session | Circular: the declaration that governs reads is itself fetched by a fixed statement. If the ground read were declared, discovering that declaration would require already being able to read the database. | `languages/typescript/src/kernel/bootstrap/data-access.mjs:15` (`SELECT co.byte_length`) | `languages/csharp/src/ScenarioKernel/bootstrap/DataAccess.cs:21` | `languages/python/src/scenario_kernel/kernel/bootstrap/data_access.py:23` |
-| I2e | Ground-read justification (policy evidence) | Enumerated authority, not code habit | `governance/statement-authority.policy.v1.json` (`node-boot-authority-ground-read`, `python-boot-authority-ground-read`, `csharp-boot-authority-ground-read`) | same | same |
-| I3 | Physical effects (HTTP, filesystem, process, vault, clock, identity) | Declarations select effects; the effect itself is a host primitive. The declared platform-effect authority marks the floor. | `languages/typescript/runtimes/node/native-mechanic-primitives.mjs` (`now`, `randomId`, `fetch`) | `platform-effect-mechanics.authority.v1.json` — 26 `"nativeFloor": true` entries, embodied per target | same authority; `governed_effect_ports.py` |
-| I4 | Schema admission engine | The engine that admits declarations cannot be selected by a declaration without circularity: it must run before any declaration can be read. | `languages/typescript/src/kernel/bootstrap/cli-invocation-contract.mjs:74-86` (Ajv 2020 compile/admit) | `languages/csharp/src/ScenarioKernel.Adapters/Consumer/JsonSchemaContractValidator.cs` | `languages/python/src/scenario_kernel/adapters/core.py` (`JsonSchemaContractValidator`, `_matches_schema`) |
-| I5 | Transformation interpreter dispatch | The resolver body that interprets SEJ is the definition of the resolver; it is the one hand-authored executable surface. | `languages/typescript/runtimes/node/semantic-transformation-evaluator.mjs:336-438` (`switch (expression.op)`) | `languages/csharp/src/ScenarioKernel.Adapters/Consumer/SemanticTransformationEngine.cs:49,61` (`Evaluate`, `EvaluateCore`) | `languages/python/src/scenario_kernel/adapters/semantic_transformation_evaluator.py:344,357` (`evaluate`, `_evaluate`) |
+- A **provider** is a dependency. Which provider is selected, how it is configured, and what contract
+  it satisfies are declared; the provider implementation is a package or driver the resolver loads.
+  Different languages may embody the same declared contract with different providers.
+- A **resolver semantic** is what cannot move out even as a declared provider dependency: the host
+  entry/stream boundary, the interpreter and dispatch the declarations run on, and the mechanical
+  loading of the selected dependency.
+
+Corrected classification:
+
+| # | Surface | Class | Evidence |
+| --- | --- | --- | --- |
+| I1 | Process entry; argv, env, stdin/stdout | **RESOLVER FLOOR** — host boundary | Node `entry.mjs:491,501` (`process.argv`, `runKernelEntry`); C# `KernelEntry.cs:161` (`Main(string[] args)`), `CommandCarrier.cs:47` (stdin bytes); Python `entry.py:724,732` (`def main`, `sys.argv[1:]`) |
+| I5 | SEJ interpretation and provider dispatch | **RESOLVER FLOOR** — the resolver itself | Node `semantic-transformation-evaluator.mjs:336-438` (`switch (expression.op)`); C# `SemanticTransformationEngine.cs:49,61` (`Evaluate`, `EvaluateCore`); Python `semantic_transformation_evaluator.py:344,357` (`evaluate`, `_evaluate`) |
+| I6 | Provider/dependency binding (load and invoke the selected provider) | **RESOLVER BINDING** — mechanical, no semantics | Node `node-mechanic-registry-loader.mjs:20-53`; the per-language registry loaders |
+| I2 | Database read and pinned session | **PROVIDER-RESOLVED** — read ids, statements, result mappings, and session policy are declared rows; the driver is a dependency | Node `data-access.mjs:15`; C# `DataAccess.cs:21`; Python `data_access.py:23` |
+| I2e | Statement and ground-read policy | **DECLARED POLICY** — governs provider reads; not a language semantic | `governance/statement-authority.policy.v1.json` (enumerated ground statements) |
+| I3 | Physical effects (HTTP, filesystem, process, vault, clock, identity) | **PROVIDER-RESOLVED** — declared ports select providers; the effect implementation is a dependency | `platform-effect-mechanics.authority.v1.json` (26 `nativeFloor: true` selections); Node `native-mechanic-primitives.mjs`; Python `governed_effect_ports.py` |
+| I4 | Schema admission | **PROVIDER-RESOLVED** — the declared mechanic `evaluate-bounded-schema`; the engine is a dependency | Node Ajv in `cli-invocation-contract.mjs:74-86`; C# `JsonSchemaContractValidator.cs`; Python `core.py` (`JsonSchemaContractValidator`) |
+
+What this means for the migration: I2, I2e, I3, and I4 are **extraction targets**, not floors. The
+CLI lanes consume declared providers through declared contracts; the resolver keeps only I1, I5, and
+the thin I6 binding. A language that cannot load the selected provider refuses; it does not
+reimplement the provider's semantics.
+
+The mistake is recorded rather than silently edited. The wrong criterion was "cannot be declared";
+the right question is "can this move out of the resolver into a declared provider dependency?" For
+I2–I4 the answer is yes; for I1/I5/I6 the resolver is the dependency boundary itself.
 
 **Not irreducible** (already specified; see the inventory): `bind-path` (declared, vectors authored;
 needs a small native body per language like `path`), option applicability, presentation/reader/
