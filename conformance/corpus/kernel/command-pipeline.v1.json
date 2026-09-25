@@ -1,0 +1,778 @@
+{
+  "conformanceType": "kernel-command-pipeline-conformance.v1",
+  "corpusId": "command-pipeline.v1",
+  "status": "TARGET - authored 2026-09-25 (Lane A1). Every vector is evaluated through the Node evaluator before this corpus is written: 35 checks passed (24 assemble-request, 8 select-invocation, plus fixture parity and authority-schema admission). C# and Python must satisfy the same vectors through the same admitted authority.",
+  "meaning": "The combined command pipeline on the declared authority: assemble-request binds the selected operation row, the parsed option values and the positional operands into the admitted CliInvocationRequest (identity, query, option copies, display and observation-altitude defaults), and select-invocation derives the declared capability selection {capabilityId, namespaceId?, scenarioId?}. The vectors are executable specification data: each carries its full scope and its exact result, refusal codes included. operationRef resolves in authorities.operations and contractRef resolves in authorities.cliInvocationContract.",
+  "authority": [
+    "kernel/semantic-authority/consumer/command-pipeline.sej.v1.json (assemble-request, select-invocation; digest sha256:1e66d96c38a5611be94d10f2c690d6869707bf59367fb1b3ed6903da98b02028)",
+    "kernel/contracts/cli/cli-invocation-contract.v1.json (identityPatterns, inputTypes, observationAltitudes, defaultObservationAltitudes, traceObservationAltitudes, formatStyles)",
+    "languages/typescript/src/kernel/bootstrap/entry.mjs parseCarrier :140-218 (grammar, option copies, altitude selection) and prepareEnvelope :431-444 (display defaults)",
+    "languages/typescript/src/kernel/bootstrap/command-carrier.mjs :444-450 (selection derivation)",
+    "docs/deterministic-execution-cli-facade-specification-2026-09-25.md section 4"
+  ],
+  "rules": [
+    "assemble-request is declaration, not code: request.object is operation.object and request.verb is operation.verb ?? operationKey. A row that declares subject takes exactly one operand that must match the contract identity expression; a row that declares query takes at least one operand joined with a single space; a row that declares neither refuses any operand. Every operand-count or identity failure is USAGE_ERROR.",
+    "The identity expression is (contract.identityPatterns[operation.object] ?? contract.identityPatterns.capability). Because the evaluator's matches op carries its pattern literally, the transformation names each identityPatterns key with a branch and falls back to the capability expression for an object the contract does not name; a new object pattern or a changed expression is an authority edit, and the corpus is re-pinned to it.",
+    "Declared options are copied from values only when present: namespace, as, format, scenario, inputType (from values[\"input-type\"]) and display. A present values.query replaces the joined positional query for a query row exactly as parseCarrier's option loop overwrites the assembled member; it is never copied for a non-query row. Applicability is not assemble-request's ruling: a present option the row does not offer is still assembled and admit-options refuses it later with OPTION_NOT_APPLICABLE.",
+    "The observation altitudes member belongs to a row whose observationAltitudes is true: an explicit values[\"observation-altitude\"] value is carried as given; else values.trace true selects contract.traceObservationAltitudes; else contract.defaultObservationAltitudes. The member is omitted for every other row.",
+    "Display follows prepareEnvelope's order: an explicit values.display wins (including false); else an observation row sets display true even under --json; else a row that declares display sets it true only when values.json is not true. An absent member is omitted, never null.",
+    "Absent optional members are omitted, never materialized as null: the request object is object-from-entries over a filtered entry array.",
+    "select-invocation derives capabilityId = request.subject, namespaceId only when request.namespace is present, and scenarioId only when operation.scenario is true and a scenario is selected: request.scenario when it is a string, else request.input.scenarioId when request.input is an object and its scenarioId is a string. No identity is inferred from the capability id.",
+    "Every target resolves the same authority document, the same contract fixture and the same operation rows. Vectors compare the assembled request or the exact refusal code."
+  ],
+  "rulesNotRepresented": [
+    {
+      "refusal": "OPTION_NOT_APPLICABLE",
+      "trigger": "--trace on a row whose observationAltitudes is not true (parseCarrier :199-201)",
+      "ruling": "Not represented by assemble-request as scoped: the assembled request never carries trace, and the member is simply absent. The entry-level refusal remains in parseCarrier and is not a declared transformation result."
+    },
+    {
+      "refusal": "OPTION_NOT_APPLICABLE",
+      "trigger": "--observation-altitude on a row whose observationAltitudes is not true (parseCarrier :202-205)",
+      "ruling": "Not represented by assemble-request as scoped; the altitudes member is omitted for a non-observation row."
+    },
+    {
+      "refusal": "OPTION_NOT_APPLICABLE",
+      "trigger": "An --observation-altitude value outside contract.observationAltitudes (parseCarrier :206-210)",
+      "ruling": "Not represented by assemble-request as scoped: an explicit altitude value is carried as given, exactly as parseCarrier assigns it; the vocabulary check stays in the entry."
+    },
+    {
+      "refusal": "USAGE_ERROR",
+      "trigger": "An --input-type value outside contract.inputTypes (parseCarrier :150-153)",
+      "ruling": "Not represented by assemble-request as scoped: values[\"input-type\"] is copied when present, exactly as parseCarrier's option loop copies it; the vocabulary check stays in the entry."
+    },
+    {
+      "ruling": "The closed-envelope path (--stdin-envelope), capability project and its workspace/targets/full-mechanics/codegen-pattern members, --timeout validation and canonical input binding are entry/facade concerns outside these two transformations; bind-input is the next declared transformation named by the facade specification section 4."
+    }
+  ],
+  "authorities": {
+    "cliInvocationContract": {
+      "note": "The declared contract members assemble-request reads, copied from kernel/contracts/cli/cli-invocation-contract.v1.json. The live contract document is the authority; this fixture is the corpus pin.",
+      "contractType": "cli-invocation-contract.v1",
+      "contractId": "sda-cli-invocation.v1",
+      "identityPatterns": {
+        "capability": "^[a-z][a-z0-9.-]*$",
+        "media": "^[a-f0-9]{64}$",
+        "provider": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"
+      },
+      "inputTypes": [
+        "json",
+        "text",
+        "number",
+        "boolean"
+      ],
+      "observationAltitudes": [
+        "scenario",
+        "mechanic",
+        "provider",
+        "physical"
+      ],
+      "defaultObservationAltitudes": [
+        "scenario"
+      ],
+      "traceObservationAltitudes": [
+        "scenario",
+        "mechanic",
+        "provider",
+        "physical"
+      ],
+      "formatStyles": [
+        "text",
+        "markdown"
+      ]
+    },
+    "operations": {
+      "observe": {
+        "object": "capability",
+        "verb": "observe",
+        "subject": true,
+        "input": "required",
+        "inputType": true,
+        "display": true,
+        "observationAltitudes": true,
+        "formats": true
+      },
+      "circuit": {
+        "object": "capability",
+        "subject": true,
+        "input": "optional",
+        "reader": "read-capability-circuit"
+      },
+      "present": {
+        "object": "capability",
+        "subject": true,
+        "input": "optional",
+        "display": true
+      },
+      "reveal": {
+        "object": "capability",
+        "subject": true,
+        "input": "optional",
+        "scenario": true,
+        "views": [
+          "circuit",
+          "meaning"
+        ],
+        "formats": [
+          "text",
+          "markdown"
+        ],
+        "readers": {
+          "meaning": "read-capability-meaning",
+          "circuit": "read-retained-publication"
+        }
+      },
+      "find": {
+        "object": "capability",
+        "query": true,
+        "input": "optional"
+      },
+      "list": {
+        "object": "capability",
+        "subject": false,
+        "input": "rejected",
+        "reader": "list-capabilities"
+      },
+      "media-read": {
+        "object": "media",
+        "subject": true,
+        "input": "optional"
+      },
+      "provider-read": {
+        "object": "provider",
+        "subject": true,
+        "input": "optional"
+      },
+      "gizmo-read": {
+        "object": "gizmo",
+        "subject": true,
+        "input": "optional"
+      }
+    },
+    "operationsNote": "Operation rows for the vectors: observe/circuit/reveal/find/list mirror the cli-invocation-contract corpus fixtures; present, media-read, provider-read and gizmo-read are declared probe rows for the display-default and identity-pattern branches. An operationRef resolves directly to a row of this map."
+  },
+  "transformations": [
+    {
+      "transformationId": "assemble-request",
+      "entry": "assemble-request",
+      "scope": [
+        "operationKey",
+        "operation",
+        "values",
+        "positionals",
+        "contract"
+      ],
+      "result": "{ request: CliInvocationRequest } or { refused: code }",
+      "vectors": [
+        {
+          "vectorId": "subject-ok",
+          "purpose": "A subject row with exactly one identity-matching operand builds the request: object, verb, subject, the observation display default and the default observation altitudes; no absent optional member is invented.",
+          "operationRef": "observe",
+          "operationKey": "observe",
+          "values": {},
+          "positionals": [
+            "say-hello-world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "observe",
+              "subject": "say-hello-world",
+              "display": true,
+              "observationAltitudes": [
+                "scenario"
+              ]
+            }
+          }
+        },
+        {
+          "vectorId": "subject-missing",
+          "purpose": "A subject row with no operand refuses with USAGE_ERROR; no request is assembled.",
+          "operationRef": "observe",
+          "operationKey": "observe",
+          "values": {},
+          "positionals": [],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "refused": "USAGE_ERROR"
+          }
+        },
+        {
+          "vectorId": "subject-bad-identity",
+          "purpose": "One operand that does not fully match the declared capability identity expression refuses with USAGE_ERROR: the pattern is anchored and case-sensitive.",
+          "operationRef": "observe",
+          "operationKey": "observe",
+          "values": {},
+          "positionals": [
+            "Say-Hello-World"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "refused": "USAGE_ERROR"
+          }
+        },
+        {
+          "vectorId": "subject-extra-operand",
+          "purpose": "A subject row with two operands refuses with USAGE_ERROR even when the first is a valid identity.",
+          "operationRef": "observe",
+          "operationKey": "observe",
+          "values": {},
+          "positionals": [
+            "say-hello-world",
+            "say-goodbye"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "refused": "USAGE_ERROR"
+          }
+        },
+        {
+          "vectorId": "media-identity-ok",
+          "purpose": "A media subject takes the contract identityPatterns.media expression: a 64-character lower-case hex digest is admitted.",
+          "operationRef": "media-read",
+          "operationKey": "media-read",
+          "values": {},
+          "positionals": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "media",
+              "verb": "media-read",
+              "subject": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          }
+        },
+        {
+          "vectorId": "media-identity-bad",
+          "purpose": "A media subject that is not a 64-character hex digest refuses with USAGE_ERROR.",
+          "operationRef": "media-read",
+          "operationKey": "media-read",
+          "values": {},
+          "positionals": [
+            "not-a-digest"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "refused": "USAGE_ERROR"
+          }
+        },
+        {
+          "vectorId": "provider-identity-ok",
+          "purpose": "A provider subject takes identityPatterns.provider: letters, digits, dot, underscore, slash and hyphen after an alphanumeric first character.",
+          "operationRef": "provider-read",
+          "operationKey": "provider-read",
+          "values": {},
+          "positionals": [
+            "rapidapi/yahoo-finance166"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "provider",
+              "verb": "provider-read",
+              "subject": "rapidapi/yahoo-finance166"
+            }
+          }
+        },
+        {
+          "vectorId": "undeclared-object-fallback-ok",
+          "purpose": "An object the contract does not name in identityPatterns falls back to the capability expression (identityPatterns[object] ?? identityPatterns.capability).",
+          "operationRef": "gizmo-read",
+          "operationKey": "gizmo-read",
+          "values": {},
+          "positionals": [
+            "say-hello-world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "gizmo",
+              "verb": "gizmo-read",
+              "subject": "say-hello-world"
+            }
+          }
+        },
+        {
+          "vectorId": "undeclared-object-fallback-bad",
+          "purpose": "The fallback is the capability expression, not an unanchored anything: an upper-case operand is refused.",
+          "operationRef": "gizmo-read",
+          "operationKey": "gizmo-read",
+          "values": {},
+          "positionals": [
+            "Nope"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "refused": "USAGE_ERROR"
+          }
+        },
+        {
+          "vectorId": "query-join",
+          "purpose": "A query row joins every operand with a single space and carries no subject; verb falls back to the operation key when the row declares no verb.",
+          "operationRef": "find",
+          "operationKey": "find",
+          "values": {},
+          "positionals": [
+            "hello",
+            "world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "find",
+              "query": "hello world"
+            }
+          }
+        },
+        {
+          "vectorId": "query-missing",
+          "purpose": "A query row with no operand refuses with USAGE_ERROR.",
+          "operationRef": "find",
+          "operationKey": "find",
+          "values": {},
+          "positionals": [],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "refused": "USAGE_ERROR"
+          }
+        },
+        {
+          "vectorId": "query-values-option-wins",
+          "purpose": "A value under values.query replaces the joined positional query for a query row, exactly as parseCarrier's option loop overwrites the assembled member.",
+          "operationRef": "find",
+          "operationKey": "find",
+          "values": {
+            "query": "exact phrase"
+          },
+          "positionals": [
+            "hello",
+            "world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "find",
+              "query": "exact phrase"
+            }
+          }
+        },
+        {
+          "vectorId": "no-identity-extra-operand",
+          "purpose": "A row that declares neither subject nor query refuses any operand with USAGE_ERROR.",
+          "operationRef": "list",
+          "operationKey": "list",
+          "values": {},
+          "positionals": [
+            "say-hello-world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "refused": "USAGE_ERROR"
+          }
+        },
+        {
+          "vectorId": "no-identity-no-operand",
+          "purpose": "A row that declares neither subject nor query with no operands builds the bare request and invents no subject or query member.",
+          "operationRef": "list",
+          "operationKey": "list",
+          "values": {},
+          "positionals": [],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "list"
+            }
+          }
+        },
+        {
+          "vectorId": "options-copied",
+          "purpose": "Present values are copied: namespace, as, format, scenario, inputType (from values[\"input-type\"]) and an explicit display, with absent members omitted.",
+          "operationRef": "reveal",
+          "operationKey": "reveal",
+          "values": {
+            "namespace": "lab",
+            "as": "circuit",
+            "format": "text",
+            "scenario": "alternate",
+            "input-type": "json",
+            "display": true
+          },
+          "positionals": [
+            "say-hello-world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "reveal",
+              "subject": "say-hello-world",
+              "namespace": "lab",
+              "as": "circuit",
+              "format": "text",
+              "scenario": "alternate",
+              "inputType": "json",
+              "display": true
+            }
+          }
+        },
+        {
+          "vectorId": "options-copied-without-applicability-gate",
+          "purpose": "assemble-request copies a present option whether or not the row offers it: applicability is admit-options' refusal (OPTION_NOT_APPLICABLE), so find carrying as/format/display still assembles them.",
+          "operationRef": "find",
+          "operationKey": "find",
+          "values": {
+            "as": "meaning",
+            "format": "markdown",
+            "display": true
+          },
+          "positionals": [
+            "hello"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "find",
+              "query": "hello",
+              "as": "meaning",
+              "format": "markdown",
+              "display": true
+            }
+          }
+        },
+        {
+          "vectorId": "trace-altitudes",
+          "purpose": "--trace on an observation row selects contract.traceObservationAltitudes (every declared altitude).",
+          "operationRef": "observe",
+          "operationKey": "observe",
+          "values": {
+            "trace": true
+          },
+          "positionals": [
+            "say-hello-world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "observe",
+              "subject": "say-hello-world",
+              "display": true,
+              "observationAltitudes": [
+                "scenario",
+                "mechanic",
+                "provider",
+                "physical"
+              ]
+            }
+          }
+        },
+        {
+          "vectorId": "explicit-altitudes",
+          "purpose": "An explicit --observation-altitude value is carried as given, never merged with the defaults.",
+          "operationRef": "observe",
+          "operationKey": "observe",
+          "values": {
+            "observation-altitude": [
+              "scenario",
+              "mechanic"
+            ]
+          },
+          "positionals": [
+            "say-hello-world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "observe",
+              "subject": "say-hello-world",
+              "display": true,
+              "observationAltitudes": [
+                "scenario",
+                "mechanic"
+              ]
+            }
+          }
+        },
+        {
+          "vectorId": "explicit-altitudes-win-over-trace",
+          "purpose": "When both an explicit altitude and --trace are present the explicit value wins; trace is only the fallback selector.",
+          "operationRef": "observe",
+          "operationKey": "observe",
+          "values": {
+            "observation-altitude": [
+              "physical"
+            ],
+            "trace": true
+          },
+          "positionals": [
+            "say-hello-world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "observe",
+              "subject": "say-hello-world",
+              "display": true,
+              "observationAltitudes": [
+                "physical"
+              ]
+            }
+          }
+        },
+        {
+          "vectorId": "observation-default-altitudes",
+          "purpose": "An observation row with no altitude selector carries contract.defaultObservationAltitudes.",
+          "operationRef": "observe",
+          "operationKey": "observe",
+          "values": {},
+          "positionals": [
+            "say-hello-world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "observe",
+              "subject": "say-hello-world",
+              "display": true,
+              "observationAltitudes": [
+                "scenario"
+              ]
+            }
+          }
+        },
+        {
+          "vectorId": "display-default-observation-json",
+          "purpose": "The observation display default applies even under --json: an observation row always sets display true when display is absent (prepareEnvelope).",
+          "operationRef": "observe",
+          "operationKey": "observe",
+          "values": {
+            "json": true
+          },
+          "positionals": [
+            "say-hello-world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "observe",
+              "subject": "say-hello-world",
+              "display": true,
+              "observationAltitudes": [
+                "scenario"
+              ]
+            }
+          }
+        },
+        {
+          "vectorId": "display-default-human",
+          "purpose": "A row that declares display but not observationAltitudes sets display true for a human invocation (--json not asked) when display is absent.",
+          "operationRef": "present",
+          "operationKey": "present",
+          "values": {},
+          "positionals": [
+            "say-hello-world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "present",
+              "subject": "say-hello-world",
+              "display": true
+            }
+          }
+        },
+        {
+          "vectorId": "display-json-suppresses-human-default",
+          "purpose": "Under --json the human display default is suppressed for a non-observation display row; display stays absent, never false.",
+          "operationRef": "present",
+          "operationKey": "present",
+          "values": {
+            "json": true
+          },
+          "positionals": [
+            "say-hello-world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "present",
+              "subject": "say-hello-world"
+            }
+          }
+        },
+        {
+          "vectorId": "display-explicit-false-observation",
+          "purpose": "An explicit false display value is carried verbatim; the observation display default only fills an absent member.",
+          "operationRef": "observe",
+          "operationKey": "observe",
+          "values": {
+            "display": false
+          },
+          "positionals": [
+            "say-hello-world"
+          ],
+          "contractRef": "cliInvocationContract",
+          "expect": {
+            "request": {
+              "object": "capability",
+              "verb": "observe",
+              "subject": "say-hello-world",
+              "display": false,
+              "observationAltitudes": [
+                "scenario"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "transformationId": "select-invocation",
+      "entry": "select-invocation",
+      "scope": [
+        "operation",
+        "request"
+      ],
+      "result": "{ capabilityId, namespaceId?, scenarioId? }",
+      "vectors": [
+        {
+          "vectorId": "select-subject-only",
+          "purpose": "capabilityId is request.subject; namespaceId and scenarioId are omitted when absent.",
+          "operationRef": "observe",
+          "request": {
+            "object": "capability",
+            "verb": "observe",
+            "subject": "say-hello-world"
+          },
+          "expect": {
+            "capabilityId": "say-hello-world"
+          }
+        },
+        {
+          "vectorId": "select-namespace",
+          "purpose": "A present request.namespace is carried as namespaceId.",
+          "operationRef": "observe",
+          "request": {
+            "object": "capability",
+            "verb": "observe",
+            "subject": "say-hello-world",
+            "namespace": "lab"
+          },
+          "expect": {
+            "capabilityId": "say-hello-world",
+            "namespaceId": "lab"
+          }
+        },
+        {
+          "vectorId": "select-scenario-option",
+          "purpose": "A scenario row selects request.scenario into scenarioId.",
+          "operationRef": "reveal",
+          "request": {
+            "object": "capability",
+            "verb": "reveal",
+            "subject": "say-hello-world",
+            "scenario": "alternate"
+          },
+          "expect": {
+            "capabilityId": "say-hello-world",
+            "scenarioId": "alternate"
+          }
+        },
+        {
+          "vectorId": "select-scenario-input",
+          "purpose": "When request.scenario is absent, request.input.scenarioId supplies the scenario id for a scenario row.",
+          "operationRef": "reveal",
+          "request": {
+            "object": "capability",
+            "verb": "reveal",
+            "subject": "say-hello-world",
+            "input": {
+              "scenarioId": "from-input"
+            }
+          },
+          "expect": {
+            "capabilityId": "say-hello-world",
+            "scenarioId": "from-input"
+          }
+        },
+        {
+          "vectorId": "select-scenario-option-wins-over-input",
+          "purpose": "request.scenario takes precedence over request.input.scenarioId.",
+          "operationRef": "reveal",
+          "request": {
+            "object": "capability",
+            "verb": "reveal",
+            "subject": "say-hello-world",
+            "scenario": "alternate",
+            "input": {
+              "scenarioId": "from-input"
+            }
+          },
+          "expect": {
+            "capabilityId": "say-hello-world",
+            "scenarioId": "alternate"
+          }
+        },
+        {
+          "vectorId": "select-scenario-absent-omitted",
+          "purpose": "A scenario row with no selected scenario omits scenarioId rather than inventing one; no scenario is inferred from the capability id.",
+          "operationRef": "reveal",
+          "request": {
+            "object": "capability",
+            "verb": "reveal",
+            "subject": "say-hello-world"
+          },
+          "expect": {
+            "capabilityId": "say-hello-world"
+          }
+        },
+        {
+          "vectorId": "select-scenario-not-offered-omitted",
+          "purpose": "A row whose scenario is not true omits scenarioId even when request.input.scenarioId is a string.",
+          "operationRef": "observe",
+          "request": {
+            "object": "capability",
+            "verb": "observe",
+            "subject": "say-hello-world",
+            "input": {
+              "scenarioId": "from-input"
+            }
+          },
+          "expect": {
+            "capabilityId": "say-hello-world"
+          }
+        },
+        {
+          "vectorId": "select-namespace-and-scenario",
+          "purpose": "namespaceId and scenarioId ride together when both are declared and present.",
+          "operationRef": "reveal",
+          "request": {
+            "object": "capability",
+            "verb": "reveal",
+            "subject": "say-hello-world",
+            "namespace": "lab",
+            "scenario": "alternate"
+          },
+          "expect": {
+            "capabilityId": "say-hello-world",
+            "namespaceId": "lab",
+            "scenarioId": "alternate"
+          }
+        }
+      ]
+    }
+  ]
+}

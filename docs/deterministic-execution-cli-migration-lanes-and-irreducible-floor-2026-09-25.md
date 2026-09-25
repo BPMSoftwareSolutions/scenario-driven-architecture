@@ -21,10 +21,15 @@ trees → fresh verifier → orchestrator commit → release → invocation proo
 | U4 | CLI configuration read (T6): consume `capability-interface-authority.v1`; retire the record-scan fallback | U3 |
 | U5 | Estate rows: install the updated CLI contract document (resolution, schemas) and any new resolution authority/bundle; rows-only change | U1, U3 |
 
-**Status 2026-09-25:** U2 complete — `bind-path` embodied and vector-proven in Node, C# and Python
-(171/171 vectors and 33/33 mechanics per target; C# `BindPathConformanceTests` 16/16; Python
-`test_bind_path_mechanic.py` 15/15). U1 partial: `admit-options`, `resolve-presentation`,
-`resolve-reader`, `resolve-reading` authored in `command-pipeline.sej.v1.json`. U3 JSON remains.
+**Status 2026-09-25:** U1/U3 authority JSON authored and verified: `command-pipeline.sej.v1.json`
+(6 transformations: admission, presentation/reader/reading resolution, request assembly,
+selection; 32 vectors) and `command-binding.sej.v1.json` (4 transformations: input binding, reader
+input, testimony request, execution request; 42 vectors); both schema-admitted and evaluated
+through the real evaluator; binding digests re-pinned. Recorded limit: multi-segment dotted mapping
+paths and dotted `fields` defaults refuse `DOTTED_PATH_NOT_EXPRESSIBLE` because `bind-path`'s
+declared `path` argument is literal-text and no split/substring op exists. The fix is a decision:
+make `bind-path` accept a path expression (mechanic + vectors + three embodiments) or compile each
+declared mapping into a static expression at admission. U2 complete across Node/C#/Python.
 
 ## 2. Agent count
 

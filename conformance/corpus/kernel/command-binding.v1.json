@@ -1,0 +1,1100 @@
+{
+  "conformanceType": "kernel-command-binding-conformance.v1",
+  "corpusId": "command-binding.v1",
+  "status": "TARGET - authored 2026-09-25 (Lane A2). Every vector is evaluated through the Node evaluator before this corpus is written: 42 checks passed. C# and Python must satisfy the same vectors through the same admitted authority.",
+  "meaning": "The four CLI-4 binding transformations on the declared command-binding authority: bind-input (the canonical input document from the declared CLI input mapping and the parsed request input), build-reader-input (the declared read input from the operation row, the admitted request, the view, the selection and the selected scenario), build-testimony-request (the declared request contract materialized from an executed subject's plan and testimony), and assemble-execution-request (the admitted ScenarioExecutionRequest). The vectors are executable specification data: each carries its full scope and its exact result, refusal codes included.",
+  "authority": [
+    "kernel/semantic-authority/consumer/command-binding.sej.v1.json (the four transformations; digest sha256:78f74bf41322eeb21febd88dead9e29d0e81001b9dcdfd873fc386d9c53ef566)",
+    "kernel/schemas/semantic-transformation-authority.schema.json (authority admission)",
+    "kernel/schemas/semantic-primitives.schema.json (semanticId)",
+    "kernel/schemas/semantic-execution-request.v1.schema.json (assemble-execution-request output contract)",
+    "kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json (bind-path path is literal-text :56-72)",
+    "languages/typescript/src/kernel/bootstrap/invocation-boot.mjs canonicalInputValue/buildCanonicalInput/bindJsonInput/setInputPath :52-160",
+    "languages/typescript/src/kernel/bootstrap/command-carrier.mjs declaredReaderInput/applyInputProjection/executedTestimonyRequest :90-130",
+    "docs/deterministic-execution-cli-facade-specification-2026-09-25.md section 4 (the CLI-4 transformation inventory)"
+  ],
+  "rules": [
+    "Inputs and outputs are JSON values. Conformance compares them by JSON value equality; object member order and whitespace are not significant. Every transformation is read-only over its scope.",
+    "bind-input: raw = request.input; an absent or null raw yields {input: null} (the evaluator's absence model: a missing member and null are one value).",
+    "bind-input type resolution: resolvedType = request.inputType when present, else mapping.type when present, else \"json\".",
+    "bind-input json passthrough: an object whose contractId strictly equals mapping.contract is deep-cloned and returned as {input: <object>}; the declared path shape is not consulted and declared fields are not applied (bindJsonInput returns before the field loop).",
+    "bind-input json object, single-segment mapping path: the path contributes no parent segments, so the object's own members are copied beside the declared contract; the declared contract always stands over a raw contractId member (bindJsonInput assigns canonical.contractId after copying, :122).",
+    "bind-input json object, multi-segment mapping path: Node copies the object's members into the container at the parent path (bindJsonInput :114-122). The parent path cannot be computed in the declared operation set: the bind-path mechanic's path argument is declared literal-text (semantic-value-mechanics.authority.v1.json) and there is no split/substring operation. The authority refuses DOTTED_PATH_NOT_EXPRESSIBLE rather than writing the object at a wrong shape; the ruling is recorded in rulesNotRepresented.",
+    "bind-input scalar at a single-segment path: the value is bound under the declared contract with object-from-entries, which is equivalent to setInputPath({contractId}, path, value) for one segment. The declared bind-path refusals propagate: an empty path refuses PATH_NOT_DECLARED; __proto__, prototype and constructor refuse PROTOTYPE_SEGMENT_REJECTED. Node's setInputPath has no prototype guard; the declared mechanic's refusal stands (the task ruling).",
+    "bind-input scalar at a multi-segment path: not expressible for the same reason and refused DOTTED_PATH_NOT_EXPRESSIBLE; Node's setInputPath would materialize the nested shape.",
+    "bind-input fields: declared fields are applied after the bound value, in object-entries ascending lexical key order (not declaration insertion order). A single-segment field default becomes a top-level override (merge after the base), so a default wins over the bound value or the contract member on the same key, matching setInputPath's after-bind order. A multi-segment field path refuses DOTTED_FIELD_PATH_NOT_EXPRESSIBLE rather than writing the literal dotted key.",
+    "bind-input text: the raw value is bound unchanged at the declared path. No string-coercion operation exists, so String(raw) is the identity on a string. A non-string scalar passes into the path verbatim (declared ruling); Node would return a non-string raw unwrapped, before buildCanonicalInput.",
+    "bind-input number: the raw text is parsed with parse-json. A refusal stands as the result: VALUE_NOT_PARSABLE for malformed text and OPERAND_NOT_PRIMITIVE for a non-string raw (Node's Number(raw) would produce NaN or return the non-string raw unwrapped; the ruling is recorded).",
+    "bind-input boolean: the value is true when raw is the json boolean true or the text \"true\", and false for every other raw value (echoing `raw === true || raw === 'true'`).",
+    "bind-input unoffered type: a resolvedType outside {json, text, number, boolean} refuses CAPABILITY_INPUT_TYPE_NOT_OFFERED.",
+    "build-reader-input: members are materialized only when present (non-null) and are built as entries, filtered, then object-from-entries; absent members are omitted, never null. The fixed members are operation.subjectField <- request.subject, query, namespaceId, scenarioId (selectedScenarioId), input, and viewId when request.input.viewId is a string. A present subject with an undeclared (absent, non-string or empty) operation.subjectField refuses CAPABILITY_READER_SUBJECT_FIELD_NOT_DECLARED (declaredReaderInput :103-104).",
+    "build-reader-input projections: operation.readerInputProjection is merged when it is an object, then operation.viewInputProjection[view] when it is an object and view is a non-empty string; a later projection overwrites an earlier member of the same name. A missing view or view entry contributes nothing.",
+    "build-reader-input duplicate member: a declared subjectField that collides with a fixed member refuses DUPLICATE_OBJECT_KEY (object-from-entries). Node's assignment order would let the later fixed member win; the refusal is the declared ruling.",
+    "build-testimony-request: the plan's canonicalGraph is used when it is an object, otherwise the plan itself is the graph (executedTestimonyRequest :121). plannedCells maps graph.cells when it is an array, else []; each cell becomes {cellId, parentCellId (null when absent), altitude} in source order. Absent cell members materialize as null (Node would carry undefined; JSON value equality over the serialized document is the comparison).",
+    "build-testimony-request: testimony.cellTestimony and testimony.edgeTestimony are carried when they are arrays, else []; scenarioId is carried only when present; capabilityId is the subject.",
+    "assemble-execution-request: requestType is the constant scenario-execution-request.v1; capabilityId is selection.capabilityId; target and input are always carried; namespaceId and scenarioId are carried only when present (non-null), never materialized as null.",
+    "Every target resolves the same authority document and the same vectors. Vectors compare the exact result or the exact refusal code."
+  ],
+  "rulesNotRepresented": [
+    {
+      "refusal": "DOTTED_PATH_NOT_EXPRESSIBLE",
+      "trigger": "bind-input with a multi-segment mapping.path and a non-passthrough raw value (scalar bind or json object splice).",
+      "ruling": "The declared operation set cannot compute the parent path: bind-path's path argument is literal-text (semantic-value-mechanics.authority.v1.json :66-70) and no split/substring operation is declared. Node's bindJsonInput/setInputPath walk the segments of mapping.path at runtime. The authority refuses rather than writing a wrong shape; embodying CLI-4 generically requires either a bind-path path-expression form or a declared split operation (or compiler-emitted per-mapping expressions). Recorded as left incomplete."
+    },
+    {
+      "refusal": "DOTTED_FIELD_PATH_NOT_EXPRESSIBLE",
+      "trigger": "bind-input with a mapping.fields entry whose key is a dotted path.",
+      "ruling": "Applying declared field defaults at runtime dotted paths is a fold over a dynamic entry set with dynamic path literals; neither is expressible (bind-path takes a literal path and there is no fold/reduce operation). Node applies Object.entries(declared.fields) with setInputPath in declaration order. Refused rather than writing the literal dotted key; recorded as left incomplete."
+    },
+    {
+      "refusal": "OPERAND_NOT_PRIMITIVE",
+      "trigger": "bind-input type number with a non-string raw value.",
+      "ruling": "Node returns a non-string raw verbatim before buildCanonicalInput (canonicalInputValue :152). The declared number branch parses with parse-json, which admits text only, so the refusal stands; the divergence is recorded."
+    },
+    {
+      "refusal": "DUPLICATE_OBJECT_KEY",
+      "trigger": "build-reader-input where the declared subjectField equals a fixed member name.",
+      "ruling": "Node assigns members in order and the later assignment wins. The declared composition builds entries and refuses duplicates. Recorded."
+    },
+    {
+      "ruling": "bind-input cannot use the declared bind-path mechanic with a runtime path at all: bind-path carries its path literally and its carrier binding is a scope name. Single-segment paths are therefore materialized with object-from-entries, and multi-segment paths are refused. The prototype/empty refusals of bind-path are re-declared for the single-segment case (PATH_NOT_DECLARED, PROTOTYPE_SEGMENT_REJECTED); for multi-segment paths the wholesale DOTTED_PATH_NOT_EXPRESSIBLE is returned first."
+    },
+    {
+      "ruling": "Node's json string parsing (JSON.parse of a string raw) is an entry/facade concern outside bind-input as scoped: request.input is the already-parsed invocation input. The authority binds it as given."
+    }
+  ],
+  "transformations": [
+    {
+      "transformationId": "bind-input",
+      "entry": "bind-input",
+      "scope": [
+        "mapping",
+        "request",
+        "contract"
+      ],
+      "result": "{ input: <document-or-null> }",
+      "vectors": [
+        {
+          "vectorId": "no-input-yields-null",
+          "purpose": "raw = request.input is absent (absence is one value) and the result is {input: null}.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "name"
+            },
+            "request": {}
+          },
+          "expect": {
+            "result": {
+              "input": null
+            }
+          }
+        },
+        {
+          "vectorId": "json-scalar-single-segment",
+          "purpose": "A json scalar is materialized under the declared contract at a single-segment path.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "value"
+            },
+            "request": {
+              "input": "Sidney"
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "value": "Sidney"
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "json-number-scalar-single-segment",
+          "purpose": "A non-object json value is materialized verbatim at the declared path.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "count"
+            },
+            "request": {
+              "input": 7
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "count": 7
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "json-object-single-segment-path-ignored",
+          "purpose": "For an object value the declared path is not used: with no parent segments the object's members are copied at the top level beside the contract (bindJsonInput :113-122). The vector pins that the single-segment path does not nest the object.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "value"
+            },
+            "request": {
+              "input": {
+                "objective": "x",
+                "extra": true
+              }
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "objective": "x",
+                "extra": true
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "json-object-single-segment-contract-forced",
+          "purpose": "The declared contract member always stands: a raw contractId member is overwritten by the declared contract after the copy (bindJsonInput :122).",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "value"
+            },
+            "request": {
+              "input": {
+                "contractId": "other.v1",
+                "data": 1
+              }
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "data": 1
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "json-object-multi-segment-splice-refused",
+          "purpose": "REQUIRED COVERAGE - json object multi-segment splice. Node's bindJsonInput copies the object's members into the container at the parent path (bindJsonInput :114-122). The parent path cannot be computed in SEJ: bind-path's path is declared literal-text and the declared operation set has no split/substring operation. The authority refuses DOTTED_PATH_NOT_EXPRESSIBLE rather than writing the object at the wrong shape; the ruling is recorded in rulesNotRepresented.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "payload.objective"
+            },
+            "request": {
+              "input": {
+                "objective": "x",
+                "extra": true
+              }
+            }
+          },
+          "expect": {
+            "refused": "DOTTED_PATH_NOT_EXPRESSIBLE"
+          }
+        },
+        {
+          "vectorId": "json-scalar-multi-segment-refused",
+          "purpose": "A scalar at a dotted path needs the same segment walk; the authority refuses rather than dropping the parent. Node's setInputPath would produce {contractId, payload: {name: \"Sidney\"}}.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "payload.name"
+            },
+            "request": {
+              "input": "Sidney"
+            }
+          },
+          "expect": {
+            "refused": "DOTTED_PATH_NOT_EXPRESSIBLE"
+          }
+        },
+        {
+          "vectorId": "fields-defaults-single-segment",
+          "purpose": "Declared fields are applied after the bound value, so a default overrides nothing here and adds both members; entries apply in object-entries lexical order.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "name",
+              "fields": {
+                "note": "default",
+                "retries": 2
+              }
+            },
+            "request": {
+              "input": "Sidney"
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "name": "Sidney",
+                "note": "default",
+                "retries": 2
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "fields-override-bound-member",
+          "purpose": "A field default is applied after the bound value, so a default on the bound path wins (setInputPath order :124-125), exactly as merge(base, overrides) does.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "name",
+              "fields": {
+                "name": "forced"
+              }
+            },
+            "request": {
+              "input": "Sidney"
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "name": "forced"
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "fields-dotted-refused",
+          "purpose": "A dotted field default needs the same segment walk as a dotted bind; the authority refuses DOTTED_FIELD_PATH_NOT_EXPRESSIBLE rather than writing the literal dotted key.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "name",
+              "fields": {
+                "payload.note": "default"
+              }
+            },
+            "request": {
+              "input": "Sidney"
+            }
+          },
+          "expect": {
+            "refused": "DOTTED_FIELD_PATH_NOT_EXPRESSIBLE"
+          }
+        },
+        {
+          "vectorId": "contractid-passthrough",
+          "purpose": "An object already carrying the declared contract id is deep-cloned and returned unchanged; declared fields are not applied on the passthrough path (bindJsonInput returns at :107-111).",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "value",
+              "fields": {
+                "note": "never-applied"
+              }
+            },
+            "request": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "payload": {
+                  "a": 1
+                }
+              }
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "payload": {
+                  "a": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "contractid-passthrough-before-dotted-refusal",
+          "purpose": "The passthrough test precedes the path shape: a contract-carrying object on a multi-segment path passes through instead of refusing.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "payload.objective"
+            },
+            "request": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "objective": "x"
+              }
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "objective": "x"
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "prototype-segment-refused",
+          "purpose": "The declared bind-path refusals propagate for a single-segment path: a prototype-pollution segment is never written.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "__proto__"
+            },
+            "request": {
+              "input": 1
+            }
+          },
+          "expect": {
+            "refused": "PROTOTYPE_SEGMENT_REJECTED"
+          }
+        },
+        {
+          "vectorId": "prototype-constructor-segment-refused",
+          "purpose": "The constructor segment is refused the same way.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": "constructor"
+            },
+            "request": {
+              "input": "x"
+            }
+          },
+          "expect": {
+            "refused": "PROTOTYPE_SEGMENT_REJECTED"
+          }
+        },
+        {
+          "vectorId": "empty-path-refused",
+          "purpose": "An empty single-segment path is refused with the declared bind-path code PATH_NOT_DECLARED.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "path": ""
+            },
+            "request": {
+              "input": "x"
+            }
+          },
+          "expect": {
+            "refused": "PATH_NOT_DECLARED"
+          }
+        },
+        {
+          "vectorId": "number-coercion-parsed",
+          "purpose": "type number parses the text with parse-json; \"42\" becomes the json number 42 at the declared path.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "type": "number",
+              "path": "count"
+            },
+            "request": {
+              "input": "42"
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "count": 42
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "number-parse-refused",
+          "purpose": "Text parse-json refuses is not coerced: the declared VALUE_NOT_PARSABLE stands (Node's Number(raw) would produce NaN instead).",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "type": "number",
+              "path": "count"
+            },
+            "request": {
+              "input": "not-a-number"
+            }
+          },
+          "expect": {
+            "refused": "VALUE_NOT_PARSABLE"
+          }
+        },
+        {
+          "vectorId": "number-non-string-refused",
+          "purpose": "parse-json admits text only; a non-string raw is refused OPERAND_NOT_PRIMITIVE. Node returns a non-string raw verbatim before buildCanonicalInput (canonicalInputValue :152); the ruling is recorded.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "type": "number",
+              "path": "count"
+            },
+            "request": {
+              "input": 42
+            }
+          },
+          "expect": {
+            "refused": "OPERAND_NOT_PRIMITIVE"
+          }
+        },
+        {
+          "vectorId": "text-passthrough",
+          "purpose": "type text binds the raw text unchanged at the declared path; no string-coercion op exists, so String(raw) is the identity on a string.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "type": "text",
+              "path": "name"
+            },
+            "request": {
+              "input": "Sidney"
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "name": "Sidney"
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "text-non-string-bound-verbatim",
+          "purpose": "A non-string raw passes verbatim into the canonical path (the declared ruling for text). Node would return the raw verbatim without the contract wrapper; the divergence is recorded.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "type": "text",
+              "path": "name"
+            },
+            "request": {
+              "input": 7
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "name": 7
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "boolean-text-true",
+          "purpose": "type boolean is true when raw is the text \"true\".",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "type": "boolean",
+              "path": "flag"
+            },
+            "request": {
+              "input": "true"
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "flag": true
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "boolean-json-true",
+          "purpose": "type boolean is true when raw is the json boolean true.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "type": "boolean",
+              "path": "flag"
+            },
+            "request": {
+              "input": true
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "flag": true
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "boolean-else-false",
+          "purpose": "Every other raw value is false: \"yes\" is not true and not the text \"true\".",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "type": "boolean",
+              "path": "flag"
+            },
+            "request": {
+              "input": "yes"
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "flag": false
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "input-type-precedence",
+          "purpose": "request.inputType wins over mapping.type: a number mapping invoked as text binds the text unchanged.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "type": "number",
+              "path": "count"
+            },
+            "request": {
+              "inputType": "text",
+              "input": "42"
+            }
+          },
+          "expect": {
+            "result": {
+              "input": {
+                "contractId": "hello-world-request.v1",
+                "count": "42"
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "unoffered-type-refused",
+          "purpose": "A resolved type outside {json, text, number, boolean} is refused CAPABILITY_INPUT_TYPE_NOT_OFFERED.",
+          "scope": {
+            "mapping": {
+              "contract": "hello-world-request.v1",
+              "type": "yaml",
+              "path": "value"
+            },
+            "request": {
+              "input": "x"
+            }
+          },
+          "expect": {
+            "refused": "CAPABILITY_INPUT_TYPE_NOT_OFFERED"
+          }
+        }
+      ]
+    },
+    {
+      "transformationId": "build-reader-input",
+      "entry": "build-reader-input",
+      "scope": [
+        "operation",
+        "request",
+        "view",
+        "selection",
+        "selectedScenarioId"
+      ],
+      "result": "admitted read input object",
+      "vectors": [
+        {
+          "vectorId": "subject-only",
+          "purpose": "The declared subject field carries request.subject; absent optional members are omitted, never null.",
+          "scope": {
+            "operation": {
+              "subjectField": "capabilityId"
+            },
+            "request": {
+              "subject": "say-hello-world"
+            },
+            "view": "meaning",
+            "selection": {},
+            "selectedScenarioId": null
+          },
+          "expect": {
+            "result": {
+              "capabilityId": "say-hello-world"
+            }
+          }
+        },
+        {
+          "vectorId": "all-fixed-members",
+          "purpose": "subject, query, namespaceId, selectedScenarioId, input and the string viewId under request.input all ride the declared read input.",
+          "scope": {
+            "operation": {
+              "subjectField": "capabilityId"
+            },
+            "request": {
+              "subject": "cap",
+              "query": "hello",
+              "input": {
+                "viewId": "circuit",
+                "objective": "x"
+              }
+            },
+            "view": "circuit",
+            "selection": {
+              "namespaceId": "lab"
+            },
+            "selectedScenarioId": "alternate"
+          },
+          "expect": {
+            "result": {
+              "capabilityId": "cap",
+              "query": "hello",
+              "namespaceId": "lab",
+              "scenarioId": "alternate",
+              "input": {
+                "viewId": "circuit",
+                "objective": "x"
+              },
+              "viewId": "circuit"
+            }
+          }
+        },
+        {
+          "vectorId": "reader-input-projection",
+          "purpose": "operation.readerInputProjection is applied after the fixed members, so a projected member overwrites a fixed one with the same key.",
+          "scope": {
+            "operation": {
+              "subjectField": "capabilityId",
+              "readerInputProjection": {
+                "mode": "declared",
+                "query": "projected"
+              }
+            },
+            "request": {
+              "subject": "cap",
+              "query": "hello"
+            },
+            "view": null,
+            "selection": {},
+            "selectedScenarioId": null
+          },
+          "expect": {
+            "result": {
+              "capabilityId": "cap",
+              "query": "projected",
+              "mode": "declared"
+            }
+          }
+        },
+        {
+          "vectorId": "view-input-projection",
+          "purpose": "operation.viewInputProjection[view] is applied last when view is a declared string key.",
+          "scope": {
+            "operation": {
+              "subjectField": "capabilityId",
+              "viewInputProjection": {
+                "circuit": {
+                  "as": "circuit",
+                  "includeEdges": true
+                },
+                "meaning": {
+                  "as": "meaning"
+                }
+              }
+            },
+            "request": {
+              "subject": "cap"
+            },
+            "view": "circuit",
+            "selection": {},
+            "selectedScenarioId": null
+          },
+          "expect": {
+            "result": {
+              "capabilityId": "cap",
+              "as": "circuit",
+              "includeEdges": true
+            }
+          }
+        },
+        {
+          "vectorId": "absent-view-no-projection",
+          "purpose": "An absent view selects no view projection; the map itself is never merged.",
+          "scope": {
+            "operation": {
+              "subjectField": "capabilityId",
+              "viewInputProjection": {
+                "circuit": {
+                  "as": "circuit"
+                }
+              }
+            },
+            "request": {
+              "subject": "cap"
+            },
+            "view": null,
+            "selection": {},
+            "selectedScenarioId": null
+          },
+          "expect": {
+            "result": {
+              "capabilityId": "cap"
+            }
+          }
+        },
+        {
+          "vectorId": "empty-read-input",
+          "purpose": "No present member and no projection yields the empty object, not null.",
+          "scope": {
+            "operation": {},
+            "request": {},
+            "view": null,
+            "selection": {},
+            "selectedScenarioId": null
+          },
+          "expect": {
+            "result": {}
+          }
+        },
+        {
+          "vectorId": "missing-subject-field-refused",
+          "purpose": "A present subject with no declared operation.subjectField refuses CAPABILITY_READER_SUBJECT_FIELD_NOT_DECLARED (declaredReaderInput :103-104).",
+          "scope": {
+            "operation": {},
+            "request": {
+              "subject": "cap"
+            },
+            "view": null,
+            "selection": {},
+            "selectedScenarioId": null
+          },
+          "expect": {
+            "refused": "CAPABILITY_READER_SUBJECT_FIELD_NOT_DECLARED"
+          }
+        },
+        {
+          "vectorId": "viewid-non-string-omitted",
+          "purpose": "Only a string request.input.viewId becomes the viewId member; the input member still carries the raw value.",
+          "scope": {
+            "operation": {
+              "subjectField": "capabilityId"
+            },
+            "request": {
+              "subject": "cap",
+              "input": {
+                "viewId": 7
+              }
+            },
+            "view": null,
+            "selection": {},
+            "selectedScenarioId": null
+          },
+          "expect": {
+            "result": {
+              "capabilityId": "cap",
+              "input": {
+                "viewId": 7
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "duplicate-member-refused",
+          "purpose": "A declared subjectField that collides with a fixed member refuses DUPLICATE_OBJECT_KEY (object-from-entries) rather than Node's last-wins assignment; the ruling is recorded.",
+          "scope": {
+            "operation": {
+              "subjectField": "query"
+            },
+            "request": {
+              "subject": "cap",
+              "query": "hello"
+            },
+            "view": null,
+            "selection": {},
+            "selectedScenarioId": null
+          },
+          "expect": {
+            "refused": "DUPLICATE_OBJECT_KEY"
+          }
+        }
+      ]
+    },
+    {
+      "transformationId": "build-testimony-request",
+      "entry": "build-testimony-request",
+      "scope": [
+        "contractId",
+        "subject",
+        "scenarioId",
+        "testimony",
+        "plan"
+      ],
+      "result": "{ contractId, payload }",
+      "vectors": [
+        {
+          "vectorId": "empty-plan-and-testimony",
+          "purpose": "An empty plan and empty testimony produce the declared payload with empty arrays and no scenarioId.",
+          "scope": {
+            "contractId": "circuit-view.v1",
+            "subject": "say-hello-world",
+            "scenarioId": null,
+            "testimony": {},
+            "plan": {}
+          },
+          "expect": {
+            "result": {
+              "contractId": "circuit-view.v1",
+              "payload": {
+                "capabilityId": "say-hello-world",
+                "cellTestimony": [],
+                "edgeTestimony": [],
+                "plannedCells": []
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "populated",
+          "purpose": "Cells map to {cellId, parentCellId (null when absent), altitude}; a selected scenarioId is carried and testimony arrays are cloned.",
+          "scope": {
+            "contractId": "circuit-view.v1",
+            "subject": "cap",
+            "scenarioId": "alternate",
+            "testimony": {
+              "cellTestimony": [
+                {
+                  "cellId": "cell:a",
+                  "outcome": "x"
+                }
+              ],
+              "edgeTestimony": [
+                {
+                  "edgeId": "edge:a"
+                }
+              ]
+            },
+            "plan": {
+              "canonicalGraph": {
+                "cells": [
+                  {
+                    "cellId": "cell:root",
+                    "altitude": "scenario"
+                  },
+                  {
+                    "cellId": "cell:a",
+                    "parentCellId": "cell:root",
+                    "altitude": "mechanic"
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "result": {
+              "contractId": "circuit-view.v1",
+              "payload": {
+                "capabilityId": "cap",
+                "scenarioId": "alternate",
+                "cellTestimony": [
+                  {
+                    "cellId": "cell:a",
+                    "outcome": "x"
+                  }
+                ],
+                "edgeTestimony": [
+                  {
+                    "edgeId": "edge:a"
+                  }
+                ],
+                "plannedCells": [
+                  {
+                    "cellId": "cell:root",
+                    "parentCellId": null,
+                    "altitude": "scenario"
+                  },
+                  {
+                    "cellId": "cell:a",
+                    "parentCellId": "cell:root",
+                    "altitude": "mechanic"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "plan-is-the-canonical-graph",
+          "purpose": "When plan.canonicalGraph is not an object the plan itself is the canonical graph (executedTestimonyRequest :121), so a bare cells array still maps.",
+          "scope": {
+            "contractId": "circuit-view.v1",
+            "subject": "cap",
+            "scenarioId": null,
+            "testimony": {},
+            "plan": {
+              "cells": [
+                {
+                  "cellId": "cell:root",
+                  "parentCellId": null,
+                  "altitude": "scenario"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "result": {
+              "contractId": "circuit-view.v1",
+              "payload": {
+                "capabilityId": "cap",
+                "cellTestimony": [],
+                "edgeTestimony": [],
+                "plannedCells": [
+                  {
+                    "cellId": "cell:root",
+                    "parentCellId": null,
+                    "altitude": "scenario"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "vectorId": "non-array-testimony-and-cells-default",
+          "purpose": "A non-array cells member and non-array testimony members default to [] rather than refusing.",
+          "scope": {
+            "contractId": "circuit-view.v1",
+            "subject": "cap",
+            "scenarioId": null,
+            "testimony": {
+              "cellTestimony": "nope",
+              "edgeTestimony": 7
+            },
+            "plan": {
+              "canonicalGraph": {
+                "cells": "nope"
+              }
+            }
+          },
+          "expect": {
+            "result": {
+              "contractId": "circuit-view.v1",
+              "payload": {
+                "capabilityId": "cap",
+                "cellTestimony": [],
+                "edgeTestimony": [],
+                "plannedCells": []
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "transformationId": "assemble-execution-request",
+      "entry": "assemble-execution-request",
+      "scope": [
+        "selection",
+        "target",
+        "input"
+      ],
+      "result": "scenario-execution-request.v1",
+      "vectors": [
+        {
+          "vectorId": "full-selection",
+          "purpose": "The assembled request carries the declared type, selection identity, target and input with namespaceId and scenarioId when present.",
+          "scope": {
+            "selection": {
+              "capabilityId": "cap",
+              "namespaceId": "lab",
+              "scenarioId": "alternate"
+            },
+            "target": "default",
+            "input": {
+              "contractId": "hello-world-request.v1"
+            }
+          },
+          "expect": {
+            "result": {
+              "requestType": "scenario-execution-request.v1",
+              "capabilityId": "cap",
+              "target": "default",
+              "input": {
+                "contractId": "hello-world-request.v1"
+              },
+              "namespaceId": "lab",
+              "scenarioId": "alternate"
+            }
+          }
+        },
+        {
+          "vectorId": "omits-absent-namespace-and-scenario",
+          "purpose": "Absent namespaceId and scenarioId are omitted, never null.",
+          "scope": {
+            "selection": {
+              "capabilityId": "cap"
+            },
+            "target": "default",
+            "input": {}
+          },
+          "expect": {
+            "result": {
+              "requestType": "scenario-execution-request.v1",
+              "capabilityId": "cap",
+              "target": "default",
+              "input": {}
+            }
+          }
+        },
+        {
+          "vectorId": "omits-null-scenario",
+          "purpose": "A null scenarioId is absent and omitted while a present namespaceId rides; input null is carried as declared.",
+          "scope": {
+            "selection": {
+              "capabilityId": "cap",
+              "namespaceId": "lab",
+              "scenarioId": null
+            },
+            "target": "default",
+            "input": null
+          },
+          "expect": {
+            "result": {
+              "requestType": "scenario-execution-request.v1",
+              "capabilityId": "cap",
+              "target": "default",
+              "input": null,
+              "namespaceId": "lab"
+            }
+          }
+        },
+        {
+          "vectorId": "omits-null-namespace",
+          "purpose": "A null namespaceId is absent and omitted while a present scenarioId rides.",
+          "scope": {
+            "selection": {
+              "capabilityId": "cap",
+              "namespaceId": null,
+              "scenarioId": "alternate"
+            },
+            "target": "default",
+            "input": {}
+          },
+          "expect": {
+            "result": {
+              "requestType": "scenario-execution-request.v1",
+              "capabilityId": "cap",
+              "target": "default",
+              "input": {},
+              "scenarioId": "alternate"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1837,6 +1837,2429 @@
           "path": "reading"
         }
       }
+    },
+    {
+      "id": "assemble-request",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "structural-equals",
+          "left": {
+            "op": "lookup",
+            "value": {
+              "op": "path",
+              "from": "operation",
+              "path": ""
+            },
+            "path": "subject"
+          },
+          "right": {
+            "op": "literal",
+            "value": true
+          }
+        },
+        "then": {
+          "op": "if",
+          "when": {
+            "op": "if",
+            "when": {
+              "op": "structural-equals",
+              "left": {
+                "op": "length",
+                "value": {
+                  "op": "path",
+                  "from": "positionals",
+                  "path": ""
+                }
+              },
+              "right": {
+                "op": "literal",
+                "value": 1
+              }
+            },
+            "then": {
+              "op": "if",
+              "when": {
+                "op": "if",
+                "when": {
+                  "op": "structural-equals",
+                  "left": {
+                    "op": "lookup",
+                    "value": {
+                      "op": "path",
+                      "from": "operation",
+                      "path": ""
+                    },
+                    "path": "object"
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": "provider"
+                  }
+                },
+                "then": {
+                  "op": "matches",
+                  "value": {
+                    "op": "path",
+                    "from": "positionals",
+                    "path": "0"
+                  },
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"
+                },
+                "else": {
+                  "op": "if",
+                  "when": {
+                    "op": "structural-equals",
+                    "left": {
+                      "op": "lookup",
+                      "value": {
+                        "op": "path",
+                        "from": "operation",
+                        "path": ""
+                      },
+                      "path": "object"
+                    },
+                    "right": {
+                      "op": "literal",
+                      "value": "media"
+                    }
+                  },
+                  "then": {
+                    "op": "matches",
+                    "value": {
+                      "op": "path",
+                      "from": "positionals",
+                      "path": "0"
+                    },
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "else": {
+                    "op": "matches",
+                    "value": {
+                      "op": "path",
+                      "from": "positionals",
+                      "path": "0"
+                    },
+                    "pattern": "^[a-z][a-z0-9.-]*$"
+                  }
+                }
+              },
+              "then": {
+                "op": "literal",
+                "value": true
+              },
+              "else": {
+                "op": "literal",
+                "value": false
+              }
+            },
+            "else": {
+              "op": "literal",
+              "value": false
+            }
+          },
+          "then": {
+            "op": "object",
+            "fields": {
+              "request": {
+                "op": "object-from-entries",
+                "value": {
+                  "op": "filter",
+                  "from": {
+                    "op": "array",
+                    "items": [
+                      {
+                        "op": "object",
+                        "fields": {
+                          "key": {
+                            "op": "literal",
+                            "value": "object"
+                          },
+                          "value": {
+                            "op": "lookup",
+                            "value": {
+                              "op": "path",
+                              "from": "operation",
+                              "path": ""
+                            },
+                            "path": "object"
+                          }
+                        }
+                      },
+                      {
+                        "op": "object",
+                        "fields": {
+                          "key": {
+                            "op": "literal",
+                            "value": "verb"
+                          },
+                          "value": {
+                            "op": "if",
+                            "when": {
+                              "op": "if",
+                              "when": {
+                                "op": "structural-equals",
+                                "left": {
+                                  "op": "array",
+                                  "items": [
+                                    {
+                                      "op": "type",
+                                      "value": {
+                                        "op": "lookup",
+                                        "value": {
+                                          "op": "path",
+                                          "from": "operation",
+                                          "path": ""
+                                        },
+                                        "path": "verb"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "right": {
+                                  "op": "array",
+                                  "items": [
+                                    {
+                                      "op": "literal",
+                                      "value": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "then": {
+                                "op": "literal",
+                                "value": false
+                              },
+                              "else": {
+                                "op": "literal",
+                                "value": true
+                              }
+                            },
+                            "then": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "operation",
+                                "path": ""
+                              },
+                              "path": "verb"
+                            },
+                            "else": {
+                              "op": "path",
+                              "from": "operationKey",
+                              "path": ""
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "op": "object",
+                        "fields": {
+                          "key": {
+                            "op": "literal",
+                            "value": "subject"
+                          },
+                          "value": {
+                            "op": "if",
+                            "when": {
+                              "op": "structural-equals",
+                              "left": {
+                                "op": "lookup",
+                                "value": {
+                                  "op": "path",
+                                  "from": "operation",
+                                  "path": ""
+                                },
+                                "path": "subject"
+                              },
+                              "right": {
+                                "op": "literal",
+                                "value": true
+                              }
+                            },
+                            "then": {
+                              "op": "path",
+                              "from": "positionals",
+                              "path": "0"
+                            },
+                            "else": {
+                              "op": "literal",
+                              "value": null
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "op": "object",
+                        "fields": {
+                          "key": {
+                            "op": "literal",
+                            "value": "namespace"
+                          },
+                          "value": {
+                            "op": "lookup",
+                            "value": {
+                              "op": "path",
+                              "from": "values",
+                              "path": ""
+                            },
+                            "path": "namespace"
+                          }
+                        }
+                      },
+                      {
+                        "op": "object",
+                        "fields": {
+                          "key": {
+                            "op": "literal",
+                            "value": "as"
+                          },
+                          "value": {
+                            "op": "lookup",
+                            "value": {
+                              "op": "path",
+                              "from": "values",
+                              "path": ""
+                            },
+                            "path": "as"
+                          }
+                        }
+                      },
+                      {
+                        "op": "object",
+                        "fields": {
+                          "key": {
+                            "op": "literal",
+                            "value": "format"
+                          },
+                          "value": {
+                            "op": "lookup",
+                            "value": {
+                              "op": "path",
+                              "from": "values",
+                              "path": ""
+                            },
+                            "path": "format"
+                          }
+                        }
+                      },
+                      {
+                        "op": "object",
+                        "fields": {
+                          "key": {
+                            "op": "literal",
+                            "value": "query"
+                          },
+                          "value": {
+                            "op": "if",
+                            "when": {
+                              "op": "if",
+                              "when": {
+                                "op": "structural-equals",
+                                "left": {
+                                  "op": "lookup",
+                                  "value": {
+                                    "op": "path",
+                                    "from": "operation",
+                                    "path": ""
+                                  },
+                                  "path": "query"
+                                },
+                                "right": {
+                                  "op": "literal",
+                                  "value": true
+                                }
+                              },
+                              "then": {
+                                "op": "if",
+                                "when": {
+                                  "op": "lookup",
+                                  "value": {
+                                    "op": "path",
+                                    "from": "values",
+                                    "path": ""
+                                  },
+                                  "path": "query"
+                                },
+                                "then": {
+                                  "op": "literal",
+                                  "value": true
+                                },
+                                "else": {
+                                  "op": "literal",
+                                  "value": false
+                                }
+                              },
+                              "else": {
+                                "op": "literal",
+                                "value": false
+                              }
+                            },
+                            "then": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "values",
+                                "path": ""
+                              },
+                              "path": "query"
+                            },
+                            "else": {
+                              "op": "if",
+                              "when": {
+                                "op": "if",
+                                "when": {
+                                  "op": "structural-equals",
+                                  "left": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "operation",
+                                      "path": ""
+                                    },
+                                    "path": "query"
+                                  },
+                                  "right": {
+                                    "op": "literal",
+                                    "value": true
+                                  }
+                                },
+                                "then": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "if",
+                                    "when": {
+                                      "op": "structural-equals",
+                                      "left": {
+                                        "op": "lookup",
+                                        "value": {
+                                          "op": "path",
+                                          "from": "operation",
+                                          "path": ""
+                                        },
+                                        "path": "subject"
+                                      },
+                                      "right": {
+                                        "op": "literal",
+                                        "value": true
+                                      }
+                                    },
+                                    "then": {
+                                      "op": "literal",
+                                      "value": false
+                                    },
+                                    "else": {
+                                      "op": "literal",
+                                      "value": true
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "literal",
+                                    "value": true
+                                  },
+                                  "else": {
+                                    "op": "literal",
+                                    "value": false
+                                  }
+                                },
+                                "else": {
+                                  "op": "literal",
+                                  "value": false
+                                }
+                              },
+                              "then": {
+                                "op": "join",
+                                "value": {
+                                  "op": "path",
+                                  "from": "positionals",
+                                  "path": ""
+                                },
+                                "separator": " "
+                              },
+                              "else": {
+                                "op": "literal",
+                                "value": null
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "op": "object",
+                        "fields": {
+                          "key": {
+                            "op": "literal",
+                            "value": "scenario"
+                          },
+                          "value": {
+                            "op": "lookup",
+                            "value": {
+                              "op": "path",
+                              "from": "values",
+                              "path": ""
+                            },
+                            "path": "scenario"
+                          }
+                        }
+                      },
+                      {
+                        "op": "object",
+                        "fields": {
+                          "key": {
+                            "op": "literal",
+                            "value": "inputType"
+                          },
+                          "value": {
+                            "op": "path",
+                            "from": "values",
+                            "path": "input-type"
+                          }
+                        }
+                      },
+                      {
+                        "op": "object",
+                        "fields": {
+                          "key": {
+                            "op": "literal",
+                            "value": "display"
+                          },
+                          "value": {
+                            "op": "if",
+                            "when": {
+                              "op": "if",
+                              "when": {
+                                "op": "structural-equals",
+                                "left": {
+                                  "op": "array",
+                                  "items": [
+                                    {
+                                      "op": "type",
+                                      "value": {
+                                        "op": "lookup",
+                                        "value": {
+                                          "op": "path",
+                                          "from": "values",
+                                          "path": ""
+                                        },
+                                        "path": "display"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "right": {
+                                  "op": "array",
+                                  "items": [
+                                    {
+                                      "op": "literal",
+                                      "value": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "then": {
+                                "op": "literal",
+                                "value": false
+                              },
+                              "else": {
+                                "op": "literal",
+                                "value": true
+                              }
+                            },
+                            "then": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "values",
+                                "path": ""
+                              },
+                              "path": "display"
+                            },
+                            "else": {
+                              "op": "if",
+                              "when": {
+                                "op": "structural-equals",
+                                "left": {
+                                  "op": "lookup",
+                                  "value": {
+                                    "op": "path",
+                                    "from": "operation",
+                                    "path": ""
+                                  },
+                                  "path": "observationAltitudes"
+                                },
+                                "right": {
+                                  "op": "literal",
+                                  "value": true
+                                }
+                              },
+                              "then": {
+                                "op": "literal",
+                                "value": true
+                              },
+                              "else": {
+                                "op": "if",
+                                "when": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "if",
+                                    "when": {
+                                      "op": "structural-equals",
+                                      "left": {
+                                        "op": "lookup",
+                                        "value": {
+                                          "op": "path",
+                                          "from": "values",
+                                          "path": ""
+                                        },
+                                        "path": "json"
+                                      },
+                                      "right": {
+                                        "op": "literal",
+                                        "value": true
+                                      }
+                                    },
+                                    "then": {
+                                      "op": "literal",
+                                      "value": false
+                                    },
+                                    "else": {
+                                      "op": "literal",
+                                      "value": true
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "if",
+                                    "when": {
+                                      "op": "structural-equals",
+                                      "left": {
+                                        "op": "lookup",
+                                        "value": {
+                                          "op": "path",
+                                          "from": "operation",
+                                          "path": ""
+                                        },
+                                        "path": "display"
+                                      },
+                                      "right": {
+                                        "op": "literal",
+                                        "value": true
+                                      }
+                                    },
+                                    "then": {
+                                      "op": "literal",
+                                      "value": true
+                                    },
+                                    "else": {
+                                      "op": "literal",
+                                      "value": false
+                                    }
+                                  },
+                                  "else": {
+                                    "op": "literal",
+                                    "value": false
+                                  }
+                                },
+                                "then": {
+                                  "op": "literal",
+                                  "value": true
+                                },
+                                "else": {
+                                  "op": "literal",
+                                  "value": null
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "op": "object",
+                        "fields": {
+                          "key": {
+                            "op": "literal",
+                            "value": "observationAltitudes"
+                          },
+                          "value": {
+                            "op": "if",
+                            "when": {
+                              "op": "structural-equals",
+                              "left": {
+                                "op": "lookup",
+                                "value": {
+                                  "op": "path",
+                                  "from": "operation",
+                                  "path": ""
+                                },
+                                "path": "observationAltitudes"
+                              },
+                              "right": {
+                                "op": "literal",
+                                "value": true
+                              }
+                            },
+                            "then": {
+                              "op": "if",
+                              "when": {
+                                "op": "if",
+                                "when": {
+                                  "op": "structural-equals",
+                                  "left": {
+                                    "op": "array",
+                                    "items": [
+                                      {
+                                        "op": "type",
+                                        "value": {
+                                          "op": "path",
+                                          "from": "values",
+                                          "path": "observation-altitude"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "right": {
+                                    "op": "array",
+                                    "items": [
+                                      {
+                                        "op": "literal",
+                                        "value": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "then": {
+                                  "op": "literal",
+                                  "value": false
+                                },
+                                "else": {
+                                  "op": "literal",
+                                  "value": true
+                                }
+                              },
+                              "then": {
+                                "op": "path",
+                                "from": "values",
+                                "path": "observation-altitude"
+                              },
+                              "else": {
+                                "op": "if",
+                                "when": {
+                                  "op": "structural-equals",
+                                  "left": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "values",
+                                      "path": ""
+                                    },
+                                    "path": "trace"
+                                  },
+                                  "right": {
+                                    "op": "literal",
+                                    "value": true
+                                  }
+                                },
+                                "then": {
+                                  "op": "lookup",
+                                  "value": {
+                                    "op": "path",
+                                    "from": "contract",
+                                    "path": ""
+                                  },
+                                  "path": "traceObservationAltitudes"
+                                },
+                                "else": {
+                                  "op": "lookup",
+                                  "value": {
+                                    "op": "path",
+                                    "from": "contract",
+                                    "path": ""
+                                  },
+                                  "path": "defaultObservationAltitudes"
+                                }
+                              }
+                            },
+                            "else": {
+                              "op": "literal",
+                              "value": null
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "as": "entry",
+                  "where": {
+                    "op": "if",
+                    "when": {
+                      "op": "structural-equals",
+                      "left": {
+                        "op": "array",
+                        "items": [
+                          {
+                            "op": "type",
+                            "value": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "entry",
+                                "path": ""
+                              },
+                              "path": "value"
+                            }
+                          }
+                        ]
+                      },
+                      "right": {
+                        "op": "array",
+                        "items": [
+                          {
+                            "op": "literal",
+                            "value": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": false
+                    },
+                    "else": {
+                      "op": "literal",
+                      "value": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "op": "object",
+            "fields": {
+              "refused": {
+                "op": "literal",
+                "value": "USAGE_ERROR"
+              }
+            }
+          }
+        },
+        "else": {
+          "op": "if",
+          "when": {
+            "op": "structural-equals",
+            "left": {
+              "op": "lookup",
+              "value": {
+                "op": "path",
+                "from": "operation",
+                "path": ""
+              },
+              "path": "query"
+            },
+            "right": {
+              "op": "literal",
+              "value": true
+            }
+          },
+          "then": {
+            "op": "if",
+            "when": {
+              "op": "greater-than",
+              "left": {
+                "op": "length",
+                "value": {
+                  "op": "path",
+                  "from": "positionals",
+                  "path": ""
+                }
+              },
+              "right": {
+                "op": "literal",
+                "value": 0
+              }
+            },
+            "then": {
+              "op": "object",
+              "fields": {
+                "request": {
+                  "op": "object-from-entries",
+                  "value": {
+                    "op": "filter",
+                    "from": {
+                      "op": "array",
+                      "items": [
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "object"
+                            },
+                            "value": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "operation",
+                                "path": ""
+                              },
+                              "path": "object"
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "verb"
+                            },
+                            "value": {
+                              "op": "if",
+                              "when": {
+                                "op": "if",
+                                "when": {
+                                  "op": "structural-equals",
+                                  "left": {
+                                    "op": "array",
+                                    "items": [
+                                      {
+                                        "op": "type",
+                                        "value": {
+                                          "op": "lookup",
+                                          "value": {
+                                            "op": "path",
+                                            "from": "operation",
+                                            "path": ""
+                                          },
+                                          "path": "verb"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "right": {
+                                    "op": "array",
+                                    "items": [
+                                      {
+                                        "op": "literal",
+                                        "value": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "then": {
+                                  "op": "literal",
+                                  "value": false
+                                },
+                                "else": {
+                                  "op": "literal",
+                                  "value": true
+                                }
+                              },
+                              "then": {
+                                "op": "lookup",
+                                "value": {
+                                  "op": "path",
+                                  "from": "operation",
+                                  "path": ""
+                                },
+                                "path": "verb"
+                              },
+                              "else": {
+                                "op": "path",
+                                "from": "operationKey",
+                                "path": ""
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "subject"
+                            },
+                            "value": {
+                              "op": "if",
+                              "when": {
+                                "op": "structural-equals",
+                                "left": {
+                                  "op": "lookup",
+                                  "value": {
+                                    "op": "path",
+                                    "from": "operation",
+                                    "path": ""
+                                  },
+                                  "path": "subject"
+                                },
+                                "right": {
+                                  "op": "literal",
+                                  "value": true
+                                }
+                              },
+                              "then": {
+                                "op": "path",
+                                "from": "positionals",
+                                "path": "0"
+                              },
+                              "else": {
+                                "op": "literal",
+                                "value": null
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "namespace"
+                            },
+                            "value": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "values",
+                                "path": ""
+                              },
+                              "path": "namespace"
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "as"
+                            },
+                            "value": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "values",
+                                "path": ""
+                              },
+                              "path": "as"
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "format"
+                            },
+                            "value": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "values",
+                                "path": ""
+                              },
+                              "path": "format"
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "query"
+                            },
+                            "value": {
+                              "op": "if",
+                              "when": {
+                                "op": "if",
+                                "when": {
+                                  "op": "structural-equals",
+                                  "left": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "operation",
+                                      "path": ""
+                                    },
+                                    "path": "query"
+                                  },
+                                  "right": {
+                                    "op": "literal",
+                                    "value": true
+                                  }
+                                },
+                                "then": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "values",
+                                      "path": ""
+                                    },
+                                    "path": "query"
+                                  },
+                                  "then": {
+                                    "op": "literal",
+                                    "value": true
+                                  },
+                                  "else": {
+                                    "op": "literal",
+                                    "value": false
+                                  }
+                                },
+                                "else": {
+                                  "op": "literal",
+                                  "value": false
+                                }
+                              },
+                              "then": {
+                                "op": "lookup",
+                                "value": {
+                                  "op": "path",
+                                  "from": "values",
+                                  "path": ""
+                                },
+                                "path": "query"
+                              },
+                              "else": {
+                                "op": "if",
+                                "when": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "structural-equals",
+                                    "left": {
+                                      "op": "lookup",
+                                      "value": {
+                                        "op": "path",
+                                        "from": "operation",
+                                        "path": ""
+                                      },
+                                      "path": "query"
+                                    },
+                                    "right": {
+                                      "op": "literal",
+                                      "value": true
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "if",
+                                    "when": {
+                                      "op": "if",
+                                      "when": {
+                                        "op": "structural-equals",
+                                        "left": {
+                                          "op": "lookup",
+                                          "value": {
+                                            "op": "path",
+                                            "from": "operation",
+                                            "path": ""
+                                          },
+                                          "path": "subject"
+                                        },
+                                        "right": {
+                                          "op": "literal",
+                                          "value": true
+                                        }
+                                      },
+                                      "then": {
+                                        "op": "literal",
+                                        "value": false
+                                      },
+                                      "else": {
+                                        "op": "literal",
+                                        "value": true
+                                      }
+                                    },
+                                    "then": {
+                                      "op": "literal",
+                                      "value": true
+                                    },
+                                    "else": {
+                                      "op": "literal",
+                                      "value": false
+                                    }
+                                  },
+                                  "else": {
+                                    "op": "literal",
+                                    "value": false
+                                  }
+                                },
+                                "then": {
+                                  "op": "join",
+                                  "value": {
+                                    "op": "path",
+                                    "from": "positionals",
+                                    "path": ""
+                                  },
+                                  "separator": " "
+                                },
+                                "else": {
+                                  "op": "literal",
+                                  "value": null
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "scenario"
+                            },
+                            "value": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "values",
+                                "path": ""
+                              },
+                              "path": "scenario"
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "inputType"
+                            },
+                            "value": {
+                              "op": "path",
+                              "from": "values",
+                              "path": "input-type"
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "display"
+                            },
+                            "value": {
+                              "op": "if",
+                              "when": {
+                                "op": "if",
+                                "when": {
+                                  "op": "structural-equals",
+                                  "left": {
+                                    "op": "array",
+                                    "items": [
+                                      {
+                                        "op": "type",
+                                        "value": {
+                                          "op": "lookup",
+                                          "value": {
+                                            "op": "path",
+                                            "from": "values",
+                                            "path": ""
+                                          },
+                                          "path": "display"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "right": {
+                                    "op": "array",
+                                    "items": [
+                                      {
+                                        "op": "literal",
+                                        "value": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "then": {
+                                  "op": "literal",
+                                  "value": false
+                                },
+                                "else": {
+                                  "op": "literal",
+                                  "value": true
+                                }
+                              },
+                              "then": {
+                                "op": "lookup",
+                                "value": {
+                                  "op": "path",
+                                  "from": "values",
+                                  "path": ""
+                                },
+                                "path": "display"
+                              },
+                              "else": {
+                                "op": "if",
+                                "when": {
+                                  "op": "structural-equals",
+                                  "left": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "operation",
+                                      "path": ""
+                                    },
+                                    "path": "observationAltitudes"
+                                  },
+                                  "right": {
+                                    "op": "literal",
+                                    "value": true
+                                  }
+                                },
+                                "then": {
+                                  "op": "literal",
+                                  "value": true
+                                },
+                                "else": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "if",
+                                    "when": {
+                                      "op": "if",
+                                      "when": {
+                                        "op": "structural-equals",
+                                        "left": {
+                                          "op": "lookup",
+                                          "value": {
+                                            "op": "path",
+                                            "from": "values",
+                                            "path": ""
+                                          },
+                                          "path": "json"
+                                        },
+                                        "right": {
+                                          "op": "literal",
+                                          "value": true
+                                        }
+                                      },
+                                      "then": {
+                                        "op": "literal",
+                                        "value": false
+                                      },
+                                      "else": {
+                                        "op": "literal",
+                                        "value": true
+                                      }
+                                    },
+                                    "then": {
+                                      "op": "if",
+                                      "when": {
+                                        "op": "structural-equals",
+                                        "left": {
+                                          "op": "lookup",
+                                          "value": {
+                                            "op": "path",
+                                            "from": "operation",
+                                            "path": ""
+                                          },
+                                          "path": "display"
+                                        },
+                                        "right": {
+                                          "op": "literal",
+                                          "value": true
+                                        }
+                                      },
+                                      "then": {
+                                        "op": "literal",
+                                        "value": true
+                                      },
+                                      "else": {
+                                        "op": "literal",
+                                        "value": false
+                                      }
+                                    },
+                                    "else": {
+                                      "op": "literal",
+                                      "value": false
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "literal",
+                                    "value": true
+                                  },
+                                  "else": {
+                                    "op": "literal",
+                                    "value": null
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "observationAltitudes"
+                            },
+                            "value": {
+                              "op": "if",
+                              "when": {
+                                "op": "structural-equals",
+                                "left": {
+                                  "op": "lookup",
+                                  "value": {
+                                    "op": "path",
+                                    "from": "operation",
+                                    "path": ""
+                                  },
+                                  "path": "observationAltitudes"
+                                },
+                                "right": {
+                                  "op": "literal",
+                                  "value": true
+                                }
+                              },
+                              "then": {
+                                "op": "if",
+                                "when": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "structural-equals",
+                                    "left": {
+                                      "op": "array",
+                                      "items": [
+                                        {
+                                          "op": "type",
+                                          "value": {
+                                            "op": "path",
+                                            "from": "values",
+                                            "path": "observation-altitude"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "right": {
+                                      "op": "array",
+                                      "items": [
+                                        {
+                                          "op": "literal",
+                                          "value": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "literal",
+                                    "value": false
+                                  },
+                                  "else": {
+                                    "op": "literal",
+                                    "value": true
+                                  }
+                                },
+                                "then": {
+                                  "op": "path",
+                                  "from": "values",
+                                  "path": "observation-altitude"
+                                },
+                                "else": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "structural-equals",
+                                    "left": {
+                                      "op": "lookup",
+                                      "value": {
+                                        "op": "path",
+                                        "from": "values",
+                                        "path": ""
+                                      },
+                                      "path": "trace"
+                                    },
+                                    "right": {
+                                      "op": "literal",
+                                      "value": true
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "contract",
+                                      "path": ""
+                                    },
+                                    "path": "traceObservationAltitudes"
+                                  },
+                                  "else": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "contract",
+                                      "path": ""
+                                    },
+                                    "path": "defaultObservationAltitudes"
+                                  }
+                                }
+                              },
+                              "else": {
+                                "op": "literal",
+                                "value": null
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "as": "entry",
+                    "where": {
+                      "op": "if",
+                      "when": {
+                        "op": "structural-equals",
+                        "left": {
+                          "op": "array",
+                          "items": [
+                            {
+                              "op": "type",
+                              "value": {
+                                "op": "lookup",
+                                "value": {
+                                  "op": "path",
+                                  "from": "entry",
+                                  "path": ""
+                                },
+                                "path": "value"
+                              }
+                            }
+                          ]
+                        },
+                        "right": {
+                          "op": "array",
+                          "items": [
+                            {
+                              "op": "literal",
+                              "value": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "then": {
+                        "op": "literal",
+                        "value": false
+                      },
+                      "else": {
+                        "op": "literal",
+                        "value": true
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "op": "object",
+              "fields": {
+                "refused": {
+                  "op": "literal",
+                  "value": "USAGE_ERROR"
+                }
+              }
+            }
+          },
+          "else": {
+            "op": "if",
+            "when": {
+              "op": "greater-than",
+              "left": {
+                "op": "length",
+                "value": {
+                  "op": "path",
+                  "from": "positionals",
+                  "path": ""
+                }
+              },
+              "right": {
+                "op": "literal",
+                "value": 0
+              }
+            },
+            "then": {
+              "op": "object",
+              "fields": {
+                "refused": {
+                  "op": "literal",
+                  "value": "USAGE_ERROR"
+                }
+              }
+            },
+            "else": {
+              "op": "object",
+              "fields": {
+                "request": {
+                  "op": "object-from-entries",
+                  "value": {
+                    "op": "filter",
+                    "from": {
+                      "op": "array",
+                      "items": [
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "object"
+                            },
+                            "value": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "operation",
+                                "path": ""
+                              },
+                              "path": "object"
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "verb"
+                            },
+                            "value": {
+                              "op": "if",
+                              "when": {
+                                "op": "if",
+                                "when": {
+                                  "op": "structural-equals",
+                                  "left": {
+                                    "op": "array",
+                                    "items": [
+                                      {
+                                        "op": "type",
+                                        "value": {
+                                          "op": "lookup",
+                                          "value": {
+                                            "op": "path",
+                                            "from": "operation",
+                                            "path": ""
+                                          },
+                                          "path": "verb"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "right": {
+                                    "op": "array",
+                                    "items": [
+                                      {
+                                        "op": "literal",
+                                        "value": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "then": {
+                                  "op": "literal",
+                                  "value": false
+                                },
+                                "else": {
+                                  "op": "literal",
+                                  "value": true
+                                }
+                              },
+                              "then": {
+                                "op": "lookup",
+                                "value": {
+                                  "op": "path",
+                                  "from": "operation",
+                                  "path": ""
+                                },
+                                "path": "verb"
+                              },
+                              "else": {
+                                "op": "path",
+                                "from": "operationKey",
+                                "path": ""
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "subject"
+                            },
+                            "value": {
+                              "op": "if",
+                              "when": {
+                                "op": "structural-equals",
+                                "left": {
+                                  "op": "lookup",
+                                  "value": {
+                                    "op": "path",
+                                    "from": "operation",
+                                    "path": ""
+                                  },
+                                  "path": "subject"
+                                },
+                                "right": {
+                                  "op": "literal",
+                                  "value": true
+                                }
+                              },
+                              "then": {
+                                "op": "path",
+                                "from": "positionals",
+                                "path": "0"
+                              },
+                              "else": {
+                                "op": "literal",
+                                "value": null
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "namespace"
+                            },
+                            "value": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "values",
+                                "path": ""
+                              },
+                              "path": "namespace"
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "as"
+                            },
+                            "value": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "values",
+                                "path": ""
+                              },
+                              "path": "as"
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "format"
+                            },
+                            "value": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "values",
+                                "path": ""
+                              },
+                              "path": "format"
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "query"
+                            },
+                            "value": {
+                              "op": "if",
+                              "when": {
+                                "op": "if",
+                                "when": {
+                                  "op": "structural-equals",
+                                  "left": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "operation",
+                                      "path": ""
+                                    },
+                                    "path": "query"
+                                  },
+                                  "right": {
+                                    "op": "literal",
+                                    "value": true
+                                  }
+                                },
+                                "then": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "values",
+                                      "path": ""
+                                    },
+                                    "path": "query"
+                                  },
+                                  "then": {
+                                    "op": "literal",
+                                    "value": true
+                                  },
+                                  "else": {
+                                    "op": "literal",
+                                    "value": false
+                                  }
+                                },
+                                "else": {
+                                  "op": "literal",
+                                  "value": false
+                                }
+                              },
+                              "then": {
+                                "op": "lookup",
+                                "value": {
+                                  "op": "path",
+                                  "from": "values",
+                                  "path": ""
+                                },
+                                "path": "query"
+                              },
+                              "else": {
+                                "op": "if",
+                                "when": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "structural-equals",
+                                    "left": {
+                                      "op": "lookup",
+                                      "value": {
+                                        "op": "path",
+                                        "from": "operation",
+                                        "path": ""
+                                      },
+                                      "path": "query"
+                                    },
+                                    "right": {
+                                      "op": "literal",
+                                      "value": true
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "if",
+                                    "when": {
+                                      "op": "if",
+                                      "when": {
+                                        "op": "structural-equals",
+                                        "left": {
+                                          "op": "lookup",
+                                          "value": {
+                                            "op": "path",
+                                            "from": "operation",
+                                            "path": ""
+                                          },
+                                          "path": "subject"
+                                        },
+                                        "right": {
+                                          "op": "literal",
+                                          "value": true
+                                        }
+                                      },
+                                      "then": {
+                                        "op": "literal",
+                                        "value": false
+                                      },
+                                      "else": {
+                                        "op": "literal",
+                                        "value": true
+                                      }
+                                    },
+                                    "then": {
+                                      "op": "literal",
+                                      "value": true
+                                    },
+                                    "else": {
+                                      "op": "literal",
+                                      "value": false
+                                    }
+                                  },
+                                  "else": {
+                                    "op": "literal",
+                                    "value": false
+                                  }
+                                },
+                                "then": {
+                                  "op": "join",
+                                  "value": {
+                                    "op": "path",
+                                    "from": "positionals",
+                                    "path": ""
+                                  },
+                                  "separator": " "
+                                },
+                                "else": {
+                                  "op": "literal",
+                                  "value": null
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "scenario"
+                            },
+                            "value": {
+                              "op": "lookup",
+                              "value": {
+                                "op": "path",
+                                "from": "values",
+                                "path": ""
+                              },
+                              "path": "scenario"
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "inputType"
+                            },
+                            "value": {
+                              "op": "path",
+                              "from": "values",
+                              "path": "input-type"
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "display"
+                            },
+                            "value": {
+                              "op": "if",
+                              "when": {
+                                "op": "if",
+                                "when": {
+                                  "op": "structural-equals",
+                                  "left": {
+                                    "op": "array",
+                                    "items": [
+                                      {
+                                        "op": "type",
+                                        "value": {
+                                          "op": "lookup",
+                                          "value": {
+                                            "op": "path",
+                                            "from": "values",
+                                            "path": ""
+                                          },
+                                          "path": "display"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "right": {
+                                    "op": "array",
+                                    "items": [
+                                      {
+                                        "op": "literal",
+                                        "value": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "then": {
+                                  "op": "literal",
+                                  "value": false
+                                },
+                                "else": {
+                                  "op": "literal",
+                                  "value": true
+                                }
+                              },
+                              "then": {
+                                "op": "lookup",
+                                "value": {
+                                  "op": "path",
+                                  "from": "values",
+                                  "path": ""
+                                },
+                                "path": "display"
+                              },
+                              "else": {
+                                "op": "if",
+                                "when": {
+                                  "op": "structural-equals",
+                                  "left": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "operation",
+                                      "path": ""
+                                    },
+                                    "path": "observationAltitudes"
+                                  },
+                                  "right": {
+                                    "op": "literal",
+                                    "value": true
+                                  }
+                                },
+                                "then": {
+                                  "op": "literal",
+                                  "value": true
+                                },
+                                "else": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "if",
+                                    "when": {
+                                      "op": "if",
+                                      "when": {
+                                        "op": "structural-equals",
+                                        "left": {
+                                          "op": "lookup",
+                                          "value": {
+                                            "op": "path",
+                                            "from": "values",
+                                            "path": ""
+                                          },
+                                          "path": "json"
+                                        },
+                                        "right": {
+                                          "op": "literal",
+                                          "value": true
+                                        }
+                                      },
+                                      "then": {
+                                        "op": "literal",
+                                        "value": false
+                                      },
+                                      "else": {
+                                        "op": "literal",
+                                        "value": true
+                                      }
+                                    },
+                                    "then": {
+                                      "op": "if",
+                                      "when": {
+                                        "op": "structural-equals",
+                                        "left": {
+                                          "op": "lookup",
+                                          "value": {
+                                            "op": "path",
+                                            "from": "operation",
+                                            "path": ""
+                                          },
+                                          "path": "display"
+                                        },
+                                        "right": {
+                                          "op": "literal",
+                                          "value": true
+                                        }
+                                      },
+                                      "then": {
+                                        "op": "literal",
+                                        "value": true
+                                      },
+                                      "else": {
+                                        "op": "literal",
+                                        "value": false
+                                      }
+                                    },
+                                    "else": {
+                                      "op": "literal",
+                                      "value": false
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "literal",
+                                    "value": true
+                                  },
+                                  "else": {
+                                    "op": "literal",
+                                    "value": null
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "op": "object",
+                          "fields": {
+                            "key": {
+                              "op": "literal",
+                              "value": "observationAltitudes"
+                            },
+                            "value": {
+                              "op": "if",
+                              "when": {
+                                "op": "structural-equals",
+                                "left": {
+                                  "op": "lookup",
+                                  "value": {
+                                    "op": "path",
+                                    "from": "operation",
+                                    "path": ""
+                                  },
+                                  "path": "observationAltitudes"
+                                },
+                                "right": {
+                                  "op": "literal",
+                                  "value": true
+                                }
+                              },
+                              "then": {
+                                "op": "if",
+                                "when": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "structural-equals",
+                                    "left": {
+                                      "op": "array",
+                                      "items": [
+                                        {
+                                          "op": "type",
+                                          "value": {
+                                            "op": "path",
+                                            "from": "values",
+                                            "path": "observation-altitude"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "right": {
+                                      "op": "array",
+                                      "items": [
+                                        {
+                                          "op": "literal",
+                                          "value": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "literal",
+                                    "value": false
+                                  },
+                                  "else": {
+                                    "op": "literal",
+                                    "value": true
+                                  }
+                                },
+                                "then": {
+                                  "op": "path",
+                                  "from": "values",
+                                  "path": "observation-altitude"
+                                },
+                                "else": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "structural-equals",
+                                    "left": {
+                                      "op": "lookup",
+                                      "value": {
+                                        "op": "path",
+                                        "from": "values",
+                                        "path": ""
+                                      },
+                                      "path": "trace"
+                                    },
+                                    "right": {
+                                      "op": "literal",
+                                      "value": true
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "contract",
+                                      "path": ""
+                                    },
+                                    "path": "traceObservationAltitudes"
+                                  },
+                                  "else": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "contract",
+                                      "path": ""
+                                    },
+                                    "path": "defaultObservationAltitudes"
+                                  }
+                                }
+                              },
+                              "else": {
+                                "op": "literal",
+                                "value": null
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "as": "entry",
+                    "where": {
+                      "op": "if",
+                      "when": {
+                        "op": "structural-equals",
+                        "left": {
+                          "op": "array",
+                          "items": [
+                            {
+                              "op": "type",
+                              "value": {
+                                "op": "lookup",
+                                "value": {
+                                  "op": "path",
+                                  "from": "entry",
+                                  "path": ""
+                                },
+                                "path": "value"
+                              }
+                            }
+                          ]
+                        },
+                        "right": {
+                          "op": "array",
+                          "items": [
+                            {
+                              "op": "literal",
+                              "value": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "then": {
+                        "op": "literal",
+                        "value": false
+                      },
+                      "else": {
+                        "op": "literal",
+                        "value": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "select-invocation",
+      "expression": {
+        "op": "merge",
+        "values": [
+          {
+            "op": "object",
+            "fields": {
+              "capabilityId": {
+                "op": "path",
+                "from": "request",
+                "path": "subject"
+              }
+            }
+          },
+          {
+            "op": "object-from-entries",
+            "value": {
+              "op": "filter",
+              "from": {
+                "op": "array",
+                "items": [
+                  {
+                    "op": "object",
+                    "fields": {
+                      "key": {
+                        "op": "literal",
+                        "value": "namespaceId"
+                      },
+                      "value": {
+                        "op": "path",
+                        "from": "request",
+                        "path": "namespace"
+                      }
+                    }
+                  },
+                  {
+                    "op": "object",
+                    "fields": {
+                      "key": {
+                        "op": "literal",
+                        "value": "scenarioId"
+                      },
+                      "value": {
+                        "op": "if",
+                        "when": {
+                          "op": "structural-equals",
+                          "left": {
+                            "op": "lookup",
+                            "value": {
+                              "op": "path",
+                              "from": "operation",
+                              "path": ""
+                            },
+                            "path": "scenario"
+                          },
+                          "right": {
+                            "op": "literal",
+                            "value": true
+                          }
+                        },
+                        "then": {
+                          "op": "if",
+                          "when": {
+                            "op": "structural-equals",
+                            "left": {
+                              "op": "type",
+                              "value": {
+                                "op": "path",
+                                "from": "request",
+                                "path": "scenario"
+                              }
+                            },
+                            "right": {
+                              "op": "literal",
+                              "value": "string"
+                            }
+                          },
+                          "then": {
+                            "op": "path",
+                            "from": "request",
+                            "path": "scenario"
+                          },
+                          "else": {
+                            "op": "if",
+                            "when": {
+                              "op": "structural-equals",
+                              "left": {
+                                "op": "type",
+                                "value": {
+                                  "op": "path",
+                                  "from": "request",
+                                  "path": "input"
+                                }
+                              },
+                              "right": {
+                                "op": "literal",
+                                "value": "object"
+                              }
+                            },
+                            "then": {
+                              "op": "if",
+                              "when": {
+                                "op": "structural-equals",
+                                "left": {
+                                  "op": "type",
+                                  "value": {
+                                    "op": "lookup",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "request",
+                                      "path": "input"
+                                    },
+                                    "path": "scenarioId"
+                                  }
+                                },
+                                "right": {
+                                  "op": "literal",
+                                  "value": "string"
+                                }
+                              },
+                              "then": {
+                                "op": "lookup",
+                                "value": {
+                                  "op": "path",
+                                  "from": "request",
+                                  "path": "input"
+                                },
+                                "path": "scenarioId"
+                              },
+                              "else": {
+                                "op": "literal",
+                                "value": null
+                              }
+                            },
+                            "else": {
+                              "op": "literal",
+                              "value": null
+                            }
+                          }
+                        },
+                        "else": {
+                          "op": "literal",
+                          "value": null
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "as": "entry",
+              "where": {
+                "op": "if",
+                "when": {
+                  "op": "structural-equals",
+                  "left": {
+                    "op": "array",
+                    "items": [
+                      {
+                        "op": "type",
+                        "value": {
+                          "op": "lookup",
+                          "value": {
+                            "op": "path",
+                            "from": "entry",
+                            "path": ""
+                          },
+                          "path": "value"
+                        }
+                      }
+                    ]
+                  },
+                  "right": {
+                    "op": "array",
+                    "items": [
+                      {
+                        "op": "literal",
+                        "value": "null"
+                      }
+                    ]
+                  }
+                },
+                "then": {
+                  "op": "literal",
+                  "value": false
+                },
+                "else": {
+                  "op": "literal",
+                  "value": true
+                }
+              }
+            }
+          }
+        ]
+      }
     }
   ]
 }

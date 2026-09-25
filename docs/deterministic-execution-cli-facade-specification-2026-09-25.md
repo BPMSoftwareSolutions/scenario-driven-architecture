@@ -102,7 +102,12 @@ central missing JSON the facade requires.
 | `kernel/schemas/{resolved-command,scenario-execution-request}.v1.schema.json` | CLI-3/CLI-4 output contracts |
 | `kernel/schemas/{declared-read,schema-admission}-*.v1.schema.json`, `capability-interface-authority.v1.schema.json`, `bind-path-*.v1.schema.json` | provider contracts |
 
-**Remaining JSON, same build-and-verify method, next authoring step:**
+**Authored and verified (2026-09-25, later pass):** all CLI-1..CLI-4 transformations now exist:
+`command-pipeline.sej.v1.json` adds `assemble-request` and `select-invocation` (32 vectors);
+`command-binding.sej.v1.json` adds `bind-input`, `build-reader-input`, `build-testimony-request`,
+`assemble-execution-request` (42 vectors). Binding digests re-pinned.
+
+**Remaining JSON, same build-and-verify method:**
 
 | Transformation | Input scope | Output |
 | --- | --- | --- |
