@@ -44,36 +44,44 @@ reachable (`entry.mjs:84-103`; `KernelEntry.cs:110-134`).
 
 ## 2. Scenario inventory
 
-| Scenario | Resolved from vocabulary | Node | C# | Kind |
-| --- | --- | --- | --- | --- |
-| `capability observe` | yes | yes | yes | declared |
-| `capability invoke` | yes | yes | yes | declared |
-| `capability reveal` | yes | yes | yes | declared |
-| `capability list` | yes | yes | yes | declared |
-| `capability catalogue` | yes | yes | yes | declared |
-| `capability find` | yes | yes | yes | declared |
-| `capability circuit` | yes | yes | yes | declared |
-| `capability compile` | yes | yes | yes | declared |
-| `capability project` | direct | yes (refused, see section 4) | no | direct |
-| `media artifact` | yes | yes | yes | declared |
-| `provider list` | yes | yes | yes | declared |
-| `provider reveal` | yes | yes | yes | declared |
-| `provider set` | yes | yes | yes (used by `provider add`) | declared |
-| `kernel acceptance-suite` | yes | yes | yes | declared |
-| `install` | direct | yes | yes | direct |
-| `verify` | direct | yes | yes | direct |
-| `switch` | direct | yes | yes | direct |
-| `provision` | direct | yes | yes | direct |
-| `accept` | direct | yes | yes | direct |
-| `provider add` | direct | yes | yes | direct |
-| `provider update` | direct | no | yes | direct |
-| `help` / no arguments | direct | yes | yes | direct |
-| `--stdin-envelope` | direct | yes | yes | direct |
+| Scenario | Declared row | Handled by | Node | C# | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `capability observe` | yes | carrier | yes | yes | row supplies identity, options, path selection; behavior is carrier code |
+| `capability invoke` | yes | carrier | yes | yes | same |
+| `capability reveal` | yes | carrier | yes | yes | same |
+| `capability list` | yes | carrier | yes | yes | same |
+| `capability catalogue` | yes | carrier | yes | yes | same as `list` |
+| `capability find` | yes | carrier | yes | yes | same |
+| `capability circuit` | yes | carrier | yes | yes | same |
+| `capability compile` | yes | carrier | yes | yes | row declares the stop member |
+| `media artifact` | yes | carrier | yes | yes | reader NOT DETERMINABLE HERE |
+| `provider list` | yes | carrier | yes | yes | reader NOT DETERMINABLE HERE |
+| `provider reveal` | yes | carrier | yes | yes | reader NOT DETERMINABLE HERE |
+| `provider set` | yes | carrier | yes | yes | used internally by `provider add` |
+| `kernel acceptance-suite` | yes | carrier | yes | yes | served to `accept` |
+| `capability project` | no | entry branch | yes | no | row intentionally absent; projector removed; refused |
+| `install` | no | entry branch | yes | yes | resolver bootstrap scenario |
+| `verify` | no | entry branch | yes | yes | resolver bootstrap scenario |
+| `switch` | no | entry branch | yes | yes | resolver bootstrap scenario |
+| `provision` | no | entry branch | yes | yes | resolver bootstrap scenario |
+| `accept` | no | entry branch | yes | yes | resolver bootstrap scenario |
+| `provider add` | no | entry branch | yes | yes | resolver bootstrap scenario |
+| `provider update` | no | entry branch | no | yes | resolver bootstrap scenario |
+| `help` / no arguments | no | entry branch | yes | yes | entry surface, not an estate scenario |
 
-Direct scenarios are handled by the entry before any declared scenario is resolved
-(Node `entry.mjs:380-392`; C# `KernelEntry.cs:170-183`).
+**Correction note.** An earlier revision had one column, "Resolved from vocabulary", with values
+"yes" and "direct". That conflated two questions and read as if a "yes" scenario's behavior were
+declared. It is not: for every row above the behavior lives in carrier or entry code; a declared
+row only supplies presence, options, and path selection. The same column also softened the fact
+that "direct" scenarios have **no declared row at all** — some are admitted resolver bootstrap,
+one is the entry help surface, and `project` is a removed projector. The table now states
+declared-row and handled-by separately.
 
-## 3. Declared scenarios
+`--stdin-envelope` is not a scenario; it is an invocation form that carries any declared scenario
+(see section 1). Entry-branch scenarios are handled by the entry before any declared row is
+resolved (Node `entry.mjs:380-392`; C# `KernelEntry.cs:170-183`).
+
+## 3. Row-declared scenarios
 
 ### 3.1 Shared input shape
 
@@ -135,7 +143,7 @@ vault/credential (connect), clock.
 | `provider set` | provider identity plus input `provider-binding-change.v1` (`provider-add.mjs:110-123`) | reader `author-provider-configuration-change`; returns `{disposition, endpointAuthorityDigest, findings, change}` (`provider-add.mjs:200-216`) | author outcome; `PROVIDER_CHANGE_HELD` exits 0 | held authoring installs nothing (`provider-add.mjs:211-214`) |
 | `kernel acceptance-suite` | `{object:"kernel", verb:"acceptance-suite"}` (`kernel/semantic-authority/consumer/command-envelope.sej.v1.json:198-209`) | installed kernel's declared suite read | `sfx-kernel-acceptance-suite.v1` document (`kernel-acceptance.mjs:118-123`; `KernelAcceptance.cs:186-208`) | `KERNEL_ACCEPTANCE_SUITE_NOT_RESOLVED` (`kernel-acceptance.mjs:118-121`) |
 
-## 4. Direct scenarios
+## 4. Entry-branch scenarios
 
 | Scenario | Input shape | Event providers | Output shape | Outcome |
 | --- | --- | --- | --- | --- |
