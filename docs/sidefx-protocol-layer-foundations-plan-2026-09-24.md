@@ -226,8 +226,9 @@ The builder directed "spin some agents and get this done". The §8 recommendatio
 - **DP1-e:** F1 adds the canonical-record encoder and CE1 as **new** resolver functions. It does not change the existing graph canonicalizer or the live observation filters, so there is **zero recorded-digest drift**. F1 also produces the re-baseline list that a later unification would trigger, for sign-off at that time.
 
 **Still open:**
-- **DC-a:** whether the D5 gate is waived. It gates F2 onward; F0 and F1 land with D5 intact (§2, §11).
-- **DC-b–f:** these are ruled when F2/F3 start.
+- **DC-a — answered per slice:** O1/O2 were consumer-only; **O3 authorized** (builder, 2026-09-24, "proceed"): declared value IDs at the source, thin wire, decoded at the bridge boundary. The F2/F3 horizontal gates are retired by §13.
+- **DC-b–f:** ruled when the corresponding slice starts.
+- Recorded divergence: the authority contract (`observation-telemetry-authority.v1`) declares `objectFields.additionalProperties=false` without `valueDictionaries`/`valueProjections`; the estate follow-up migration declares them.
 
 ### 12.2 Lanes
 
@@ -273,12 +274,12 @@ Governing: `docs/deterministic improvement that crosses the observability-teleme
 | O0 | verbose semantic strings + JSON (host `eventId`) | baseline |
 | O1 | + observation altitude class (OA3 graph; OA5 scenario; OA6 execution/edge/lifecycle/timing; OA7 mechanic; OA8 provider/physical) as `payload.derived.observationAltitude` | **landed — fractal-lab-providers `a740d14`**; verified live 24/24 on a real hello run (graph OA3, edge OA6, cell(scenario) OA5); tests 3/3 + repo 39/39; mapping pinned to `observation-altitudes.md` §2; residual: no behavioral unknown-family relay test |
 | O2 | + stable addressed node (numeric `cellRef`/`edgeRef`) | **landed** (bridge `62497c2`); content-identity `canonicalDigest` from P1 is available but not on the bridge yet |
-| O3 | + numeric signal/value projection (dictionary IDs decode to node/signal/value) | not started |
+| O3 | + numeric signal/value projection (dictionary IDs decode to node/signal/value) | **in progress** — estate installed 2026-09-24 (`definition_digest e1c88b44…`; `disposition` → 1–6, `valueProjections` declared, `dispositionId` on the lane); contract declaration follow-up and the filter/bridge lanes next |
 | O4 | + overlays on addressed nodes (latency, tokens, cost, health, …) | not started |
 | O5 | + configurable resolution (declared profiles/subscriptions) | not started |
 | O6 | + compact frame (`[ADDRESS][SIGNAL][VALUE][ΔTIME]`) | not started |
 
-**Boundary designation (open):** O1/O2 cross the **bridge → telemetry-consumer** boundary (`payload.derived`, visible in the Fractal Lab telemetry entry). The 8787 SSE and the demo page remain unchanged per D6/R3. If the directive expects the raw observer feed/page itself to show the classified shape (its Slice 1/2 wording says "the observer must actually emit"), that requires either a gated observer edit or a producer-side (wire) emission — a decision to take before O3.
+**Boundary designation (decided 2026-09-24):** O1–O3 cross the **bridge → telemetry-consumer** boundary (`payload.derived`, visible in the Fractal Lab telemetry entry and the forwarded records). The raw 8787 SSE and demo page remain unchanged per D6/R3; producer-side emission to the raw feed stays a future option if the directive later requires it.
 
 Every slice pins four things before a lane starts: deterministic goal; starting output shape; required ending output shape with its decoded meaning; proof command (an actual invocation, not only tests).
 
