@@ -21,6 +21,11 @@ trees → fresh verifier → orchestrator commit → release → invocation proo
 | U4 | CLI configuration read (T6): consume `capability-interface-authority.v1`; retire the record-scan fallback | U3 |
 | U5 | Estate rows: install the updated CLI contract document (resolution, schemas) and any new resolution authority/bundle; rows-only change | U1, U3 |
 
+**Status 2026-09-25:** U2 Node lane landed — `bind-path` embodied in
+`semantic-transformation-evaluator.mjs`, `bind-path` added to the transformation-authority op enum,
+and the 14 corpus vectors consumed by the Node conformance test. Mechanic runner: 33/33 mechanics,
+171/171 vectors; Node suite 532/532. C# and Python `bind-path` lanes remain.
+
 ## 2. Agent count
 
 | Role | Count | Notes |

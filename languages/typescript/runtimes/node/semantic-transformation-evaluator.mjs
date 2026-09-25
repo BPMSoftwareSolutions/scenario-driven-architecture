@@ -261,6 +261,30 @@ function sfxMerge(...values) {
   return Object.assign({}, ...values);
 }
 
+// Prototype-pollution segments are refused before any clone or write. The
+// refusal is a result, not a value.
+const sfxPrototypeSegments = new Set(["__proto__", "prototype", "constructor"]);
+
+// Bind a value at a dotted path within a clone of the carrier. An empty path
+// or empty segment is refused with PATH_NOT_DECLARED; a non-object carrier or
+// intermediate is never admitted as a carrier, but a non-object intermediate is
+// replaced by an object so a declared mapping always materializes its shape.
+// The source carrier is never mutated.
+function sfxBindPath(carrier, path, value) {
+  if (typeof path !== "string") sfxNotAdmitted("OPERAND_NOT_TEXT");
+  const segments = path.split(".");
+  if (path === "" || segments.some((segment) => segment === "")) sfxNotAdmitted("PATH_NOT_DECLARED");
+  if (segments.some((segment) => sfxPrototypeSegments.has(segment))) sfxNotAdmitted("PROTOTYPE_SEGMENT_REJECTED");
+  const result = structuredClone(carrier);
+  let current = result;
+  for (const segment of segments.slice(0, -1)) {
+    if (!sfxIsObject(current[segment])) current[segment] = {};
+    current = current[segment];
+  }
+  current[segments[segments.length - 1]] = structuredClone(value);
+  return result;
+}
+
 // Joining is text assembly: absence contributes no text, numbers and booleans
 // coerce by their declared text form, and a composite has no portable text form.
 function sfxJoin(value, separator, execution = null) {
@@ -355,6 +379,11 @@ function evaluateExpressionCore(expression, scope, execution) {
         value = value[part];
       }
       return value;
+    }
+    case "bind-path": {
+      const carrier = scope[expression.from ?? "input"] ?? null;
+      if (!sfxIsObject(carrier)) sfxNotAdmitted("OPERAND_NOT_OBJECT");
+      return sfxBindPath(carrier, expression.path, evaluate(expression.value));
     }
     case "object-entries": {
       const value = evaluate(expression.value);
