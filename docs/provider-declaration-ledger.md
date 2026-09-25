@@ -13,7 +13,9 @@ scenario output (`command-surface.test.mjs:263-269`). The four lanes and work it
 and verify for `invoke` before any other scenario or provider is started. Coverage is tracked in §8.
 
 **References:** the scenario inventory, providers, and boundaries live in
-`docs/sda-cli-capability-node-and-csharp-2026-09-25.md`; this ledger tracks declaration state only.
+`docs/sda-cli-capability-node-and-csharp-2026-09-25.md`; the live scenario declaration mechanics
+(tables, minimum rows, verified recipes, procedures) live in
+`docs/scenario-declaration-mechanics.md`; this ledger tracks declaration state only.
 
 **Evidence symbols:** `—` not started · `K` declared in the kernel registry only (not estate) ·
 `D` dry-run green · `C` committed · `V` verified by a read after commit.
@@ -164,6 +166,7 @@ verify:   read the declaration after commit (read path below)
 | 2026-09-25 | `declare-estate-provider-procedures.sql` added as work item §3.1 with W1–W7 exit criteria |
 | 2026-09-25 | Focus locked to the `invoke` scenario; CLI capability document added as the inventory reference (§8) |
 | 2026-09-25 | §3.1 W1–W5 complete: reusable procedures committed (READY); argv re-declared through `declare_estate_provider` with guarded scaffold; W6 closed as superseded (lane files frozen); W7 evidence recorded |
+| 2026-09-25 | Live-database research complete: scenario declaration tables, minimum row set, recipes A/B/C, and procedure catalog documented in `docs/scenario-declaration-mechanics.md`; `invoke` scenario declaration is the next unit |
 
 ## 8. Scenario coverage register
 
@@ -172,5 +175,5 @@ capability document (section 2); rows are added here as each scenario enters dec
 
 | Scenario | Declared row | In scope | Declaration state | Evidence |
 | --- | --- | --- | --- | --- |
-| `capability invoke` | yes | YES | in progress — argv provider lanes committed; reusable procedures at §3.1 | `declare-argv-*.commit.sql`; `declare-estate-provider-procedures.sql` |
+| `capability invoke` | yes | YES | provider declaration complete (argv); scenario declaration mechanics researched and documented; `invoke` scenario declaration pending | `declare-argv-*.commit.sql`; `declare-estate-provider-procedures.commit.sql`; `docs/scenario-declaration-mechanics.md` |
 | all others | see CLI doc | no | not started | — |
