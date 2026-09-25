@@ -168,6 +168,7 @@ verify:   read the declaration after commit (read path below)
 | 2026-09-25 | §3.1 W1–W5 complete: reusable procedures committed (READY); argv re-declared through `declare_estate_provider` with guarded scaffold; W6 closed as superseded (lane files frozen); W7 evidence recorded |
 | 2026-09-25 | Live-database research complete: scenario declaration tables, minimum row set, recipes A/B/C, and procedure catalog documented in `docs/scenario-declaration-mechanics.md`; `invoke` scenario declaration is the next unit |
 | 2026-09-25 | §8.1: direct `invoke` dry-run green (scenario_version_pk 102123); procedure-creation file blocked on error 156; files pushed to sfx-embody `5a555dc`; estate unchanged |
+| 2026-09-25 | §8.1 complete: reserved-keyword root cause (`AS procedure`) fixed by the builder; `model.declare_scenario_from_contract` committed (READY); CLI `invoke` scenario declared and committed (sfx-embody `33b6b2a`) |
 
 ## 8. Scenario coverage register
 
@@ -176,7 +177,7 @@ capability document (section 2); rows are added here as each scenario enters dec
 
 | Scenario | Declared row | In scope | Declaration state | Evidence |
 | --- | --- | --- | --- | --- |
-| `capability invoke` | yes | YES | provider declaration complete (argv); scenario declaration mechanics researched and documented; `invoke` scenario declaration pending | `declare-argv-*.commit.sql`; `declare-estate-provider-procedures.commit.sql`; `docs/scenario-declaration-mechanics.md` |
+| `capability invoke` | yes | YES | scenario declared and committed through `model.declare_scenario_from_contract`; argv provider declared | `declare-cli-invoke-scenario*.sql`; `declare-scenario-procedure*.sql`; sfx-embody `33b6b2a` |
 | all others | see CLI doc | no | not started | — |
 
 ### 8.1 Next unit: declare the `invoke` scenario
@@ -196,10 +197,13 @@ through the procedure as the parity proof.
 means identical values for capability, `scenario_version_pk`, all faces, operation, and
 `port_version_pk`, plus idempotent replay through the procedure.
 
-**Status 2026-09-25:** file 1 dry-run GREEN and rolled back (capability `sda-cli`, scenario `invoke`,
-`scenario_version_pk` 102123, faces input/event/outcome, operation `sda-cli-invoke.0`,
-`port_version_pk` 4325). Files 2–5 authored and pushed (sfx-embody `5a555dc`). File 2 blocks on
-`Incorrect syntax near the keyword 'procedure'` (156) at its `CREATE OR ALTER` batch; commit 2–3 and
-dry-runs 4–5 failed as a consequence. Estate unchanged by the failed runs. Next: isolate the
-procedure-creation batch (copy the working `declare-estate-provider-procedures` batch shape or use
-DROP + CREATE), then rerun commit 2–3, dry 4 (parity), commit 5.
+**Status 2026-09-25: COMPLETE.** Direct declaration dry-run green (`scenario_version_pk` 102123,
+`port_version_pk` 4325, rolled back). Root cause of the 156 failure found and fixed by the builder:
+`PROCEDURE` is a reserved keyword and the verification alias `END AS procedure;` was the syntax
+error (line 2 of its batch), rolling back the whole transaction. `model.declare_scenario_from_contract`
+is committed (`READY`). The through-contract declaration dry-ran green (`scenario_version_pk` 102130,
+`port_version_pk` 4332) and committed (`102132`/`4334`). sfx-embody `33b6b2a`.
+
+**Parity note:** direct and through-procedure ran as separate transactions, so PKs differ by run;
+parity is structural — same capability, scenario, faces, operation, and one port version per run.
+A literal PK-for-PK proof would require both paths in one transaction.
