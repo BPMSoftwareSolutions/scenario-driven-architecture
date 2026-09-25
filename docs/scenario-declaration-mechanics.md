@@ -111,6 +111,16 @@ Optional: `name`, `inputId`, `inputContract`, `outcomeId`, `outcomeContract`, `t
 `variants`. `@operations[*].portId` must also appear in `@port_bindings[*].portId` or the call
 refuses. `@port_bindings` is stored verbatim as the PORT semantics.
 
+### Document-driven procedure normalization
+
+No template table is needed. A document contract is a `contract` + `contract_version` +
+`schema_object` (all already defined); the authoring example lives in the repo as the projected copy.
+A document-driven procedure takes `@documentContractId` and `@document`: it resolves the contract
+version to its schema, applies structural member checks (T-SQL cannot run JSON Schema; full schema
+validation stays with the kernel schema-admission provider), then normalizes the document into
+`declare_contract` (input and outcome) and `declare_scenario`. `contract_template` is deliberately
+not introduced.
+
 ---
 
 ## 4. Procedure catalog (core, verified signatures from `sys.parameters`)
