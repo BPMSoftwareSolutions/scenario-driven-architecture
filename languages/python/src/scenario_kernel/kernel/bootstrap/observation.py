@@ -16,6 +16,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import math
 from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from typing import Any
@@ -45,6 +46,14 @@ def _nested_scalar_member(value: object) -> bool:
 
 def _declared_int(value: object, default: int) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else default
+
+
+def _json_number(value: object) -> bool:
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True
+    return isinstance(value, float) and math.isfinite(value)
 
 
 def _pick_declared(value: object, fields: list[str]) -> dict[str, Any] | None:
@@ -143,7 +152,10 @@ def create_observation_filter(authority: object) -> Callable[[Mapping[str, Any]]
     replaced by its canonical digest and byte length. The declared value
     projections derive the declared ID members from the declared dictionaries
     after the scalar pick: an unknown, absent or non-string value emits no ID
-    and removes the declared ID member. The declared event and invocation
+    and removes the declared ID member. The declared signal projections derive
+    the declared signal ID members after the value projections: a present
+    JSON-number field emits the declared signal ID and owns the ID member, and
+    an absent or non-number field emits no ID. The declared event and invocation
     budgets drop shapes first, then provider evidence, and suppress shapes
     permanently once the invocation budget is crossed.
     """
@@ -185,6 +197,37 @@ def create_observation_filter(authority: object) -> Callable[[Mapping[str, Any]]
                 )
             dictionary = value_dictionaries[field]
             projections.append(
+                (field, id_field, dictionary if isinstance(dictionary, Mapping) else {})
+            )
+    signal_dictionaries_value = (
+        object_fields.get("signalDictionaries") if isinstance(object_fields, Mapping) else None
+    )
+    signal_dictionaries: Mapping[Any, Any] = (
+        signal_dictionaries_value if isinstance(signal_dictionaries_value, Mapping) else {}
+    )
+    signal_projections_value = (
+        object_fields.get("signalProjections") if isinstance(object_fields, Mapping) else None
+    )
+    signal_projections: list[tuple[str, str, Mapping[Any, Any]]] = []
+    if isinstance(signal_projections_value, list):
+        for projection in signal_projections_value:
+            if not isinstance(projection, Mapping):
+                continue
+            field = projection.get("field")
+            id_field = projection.get("idField")
+            signal = projection.get("signal")
+            if (
+                not isinstance(field, str)
+                or not isinstance(id_field, str)
+                or not isinstance(signal, str)
+            ):
+                continue
+            if signal not in signal_dictionaries:
+                raise RuntimeError(
+                    "OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED"
+                )
+            dictionary = signal_dictionaries[signal]
+            signal_projections.append(
                 (field, id_field, dictionary if isinstance(dictionary, Mapping) else {})
             )
     observation_names = [str(name) for name in observation_fields]
@@ -244,6 +287,12 @@ def create_observation_filter(authority: object) -> Callable[[Mapping[str, Any]]
                 and observation[field] in dictionary
             ):
                 safe[id_field] = dictionary[observation[field]]
+            else:
+                safe.pop(id_field, None)
+        for field, id_field, dictionary in signal_projections:
+            signal_id = dictionary.get("id")
+            if field in observation and _json_number(observation[field]) and signal_id is not None:
+                safe[id_field] = signal_id
             else:
                 safe.pop(id_field, None)
         display = observation.get("display")

@@ -1,0 +1,899 @@
+{
+  "conformanceType": "kernel-observation-signal-projection-conformance.v1",
+  "corpusId": "observation-signal-projection.v1",
+  "status": "REFERENCE - authored by the O4 vector author 2026-09-24; all three language filters and the bridge decode consumer satisfy it (verified 2026-09-24: C# 9/9 in 409/409, Node 9/9 in 78/78 + 450/450, Python 9/9 in 782, bridge 7/7 in 43/43; cross-language equality 9/9 with byte-identical canonical outputs). The estate installed `extend-observation-telemetry-signal-ids` (45 fields, latency-ms id 1 unit ms, durationMillisecondsId after durationMilliseconds) and the corpus fixtures mirror the live row. Divergences are now reference.",
+  "meaning": "The declared signal projection on the kernel observation filter seam (KernelObservation.CreateObservationFilter in C#, createObservationFilter in Node, create_observation_filter in Python). objectFields.signalDictionaries declares each signal's exact {id, unit} entry and objectFields.signalProjections lists the {signal, field, idField} triples the authority declares. The filter applies the signal projections after the U2 scalar pick and after the O3 value projections: a declared field that is present with a JSON-number value emits the declared signal ID under idField; an absent field and a non-number value (string, boolean, null, array, object) emit no ID and nothing is ever coerced or invented. A signal projection that references a missing signal dictionary is a declared inconsistency and fails authority resolution with OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED. Authorities without signal projections - the live U1 authority and the installed O3 authority - are unchanged. A projected member counts toward the event and invocation budgets. The consumer decodes {idField, field} back to {signal, id, unit, value} from the same declared map. The same authority fixture, inputs and expected outputs must hold in C#, Node and Python, and the bridge decode consumer reads the same declared map from the estate artifact to render payload.derived.overlays.",
+  "authority": [
+    "sfx-embody/sql/migrations/extend-observation-telemetry-allowlist-dedupe.sql (U1, live estate authority: the source of truth for every fixture member other than the O3 and O4 projection deltas; its declared statement value is mirrored verbatim in the u1Authority fixture)",
+    "sfx-embody/sql/migrations/extend-observation-telemetry-value-ids.sql (O3; installed 2026-09-24, port definition_digest e1c88b44...; disposition 1-6, valueProjections, dispositionId added after disposition) and declare-observation-telemetry-value-id-contracts.sql (contract declares valueDictionaries/valueProjections); the o3Authority fixture follows the installed row",
+    "sfx-embody/sql/migrations (O4; the estate lane installs the signal-dictionary delta in parallel on 2026-09-24: objectFields.signalDictionaries {\"latency-ms\":{\"id\":1,\"unit\":\"ms\"}}, objectFields.signalProjections [{\"signal\":\"latency-ms\",\"field\":\"durationMilliseconds\",\"idField\":\"durationMillisecondsId\"}] and durationMillisecondsId added to observationFields; the live row re-declared by read-observation-telemetry-authority is the source of truth and the o4Declared fixture follows it). At authoring time the O4 migration pair was not yet present in sfx-embody/sql/migrations; the latest installed pair is the O3 one.",
+    "docs/sidefx-protocol-layer-foundations-plan-2026-09-24.md section 13 (output-boundary slice ladder; O4 = overlays on addressed nodes) and section 12.1 (DC-a answered per slice; O3 authorized, F2/F3 horizontal gates retired)",
+    "docs/deterministic improvement that crosses the observability-telemetry boundary.md Slice 4 (overlay crosses the boundary: 18A74 01 0148 renders latency 328ms; the dictionary reads 01 = latency-ms) and the wire target [ADDRESS][SIGNAL][VALUE][DELTATIME]",
+    "conformance/corpus/kernel/observation-value-projection.v1.json and kernel/schemas/kernel-observation-value-projection-conformance.v1.schema.json (O3: the declared value projection this corpus extends; every unstated rule is O3's)",
+    "conformance/corpus/kernel/observation-filter.v1.json and kernel/schemas/kernel-observation-filter-conformance.v1.schema.json (U2: the scalar admission, shape, budget and refusal rules every unstated rule falls back to)",
+    "fractal-lab-providers/telemetry/protocol-value-ids.v1.json (the published estate artifact captured from the live read per R1; the O4 consumer decodes the signal member from the same declared map, whether the signal dictionaries are added to this artifact or a sibling artifact)",
+    "sfx-embody/sql/migrations/extend-observation-failure-testimony.sql:55-57 (the authority contract shape the O3 and O4 authority extends)"
+  ],
+  "rules": [
+    "Projection input is declared authority, never code: objectFields.signalDictionaries maps each declared signal name to its declared {id, unit} entry, and objectFields.signalProjections lists {signal, field, idField} triples in declared order. The kernel filter reads them; it never allocates, renumbers, repairs or infers an ID or a unit. The estate signal dictionary is the allocation authority (U4/D3).",
+    "Backwards compatibility: when signalProjections is absent or empty the filter behaves exactly as the O3 corpus specifies for the same authority; no signal idField is emitted and no refusal occurs. The live U1 authority and the installed O3 authority declare no signalProjections and are the pinned fixtures for this rule.",
+    "Authority resolution: a declared signal projection references a missing signal dictionary when signalDictionaries does not declare the projection's signal, including when signalDictionaries itself is absent, and including a signalDictionaries map that declares no signals at all. That is a declared inconsistency: filter construction fails with OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED, the same family and the same authority-resolution locus as OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED and OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED.",
+    "Application point: after the U2 scalar pick and after the O3 value projections, apply the declared signal projections in declared order. When observation[field] is present and its value is a JSON number, the filter emits safe[idField] = signalDictionaries[signal].id, the declared integer. The number is used exactly as parsed: integer and fractional values project identically, and no numeric string, boolean, null, array or object is ever a number. Member order in the output is not significant.",
+    "Absent field: when observation[field] is absent, no signal idField is emitted.",
+    "Non-number value: when observation[field] is present but its value is not a JSON number - a numeric-looking string such as \"41\", a boolean, null, an array or an object - the projection emits nothing: no idField is added, nothing is coerced, no signal ID is invented, and the value of the declared field itself follows the U2 scalar rules unchanged.",
+    "The projection owns idField: idField is the declared derived member, not observation testimony. A value an observation happens to carry under idField never influences the output. The projected signal ID overwrites it when the field carries a number; the projection removes it when the projection emits nothing (absent field or non-number value), so an unverified ID cannot ride the channel.",
+    "Ordering: the signal projections apply after the declared value projections and before any size is computed. The two derived families coexist: one safe event can carry both dispositionId (O3 value identity) and durationMillisecondsId (O4 signal identity), each owned by its own projection.",
+    "Circuit record bypass: an execution-graph-captured.v1 observation is still returned unchanged (deep copy); signal projections do not apply to it (U2 rule 3).",
+    "Budgets: an emitted signal idField is part of the assembled safe object and counts toward the U2 payload, event and invocation byte rules exactly as any picked scalar. Projections are applied before the event size is computed, the invocation running sum includes the projected member, and the U2 drop order (shapes first, then providerEvidence) is unchanged.",
+    "Determinism and purity: the filter treats the observation as read-only, reads only the declared maps, and emits the same value for the same input under the same authority. Conformance compares outputs by JSON value equality; object member order and whitespace are not significant.",
+    "Failure is a property of the declaration, not of any record: the missing-signal-dictionary refusal happens when the filter is constructed, before any observation is filtered. A per-event try/catch (as in the testimony sink) cannot turn a bad declaration into silence.",
+    "Consumer decode: the consumer inverts the same declared map. A record carrying {idField, field} decodes to {signal, id, unit, value}: id and unit from signalDictionaries[signal], value from the record's own numeric field named by the declared projection. The consumer never re-declares, renumbers or extends the map; an ID the map does not declare fails closed. Unlike O3's value identity (the ID enumerates the mapped value), the signal ID is signal identity: one constant integer and unit per declared signal, with the value carried by the field."
+  ],
+  "authorities": {
+    "o4Declared": {
+      "authorityType": "observation-telemetry-authority.v1",
+      "note": "The declared O4 authority fixture (U1 + O3 delta + O4 delta). Every member other than observationFields.durationMillisecondsId, observationFields.dispositionId, objectFields.valueDictionaries, objectFields.valueProjections, objectFields.signalDictionaries and objectFields.signalProjections is the live U1 authority value; durationMillisecondsId is added immediately after durationMilliseconds, following the O3 dispositionId adjacency. The live estate row re-declared from read-observation-telemetry-authority with the O3 and O4 deltas is the source of truth; the estate lane installs the O4 migration in parallel and this fixture is re-pinned to the installed row before verification.",
+      "observationFields": [
+        "observationType",
+        "testimonyType",
+        "phase",
+        "status",
+        "observedAt",
+        "executionId",
+        "cellExecutionId",
+        "rootExecutionId",
+        "parentCellExecutionId",
+        "sourceCellExecutionId",
+        "scenarioId",
+        "stepId",
+        "sequence",
+        "logicalOrder",
+        "cellId",
+        "cellAltitude",
+        "edgeId",
+        "durationMilliseconds",
+        "durationMillisecondsId",
+        "startedAt",
+        "completedAt",
+        "semanticRole",
+        "responsibilityId",
+        "responsibilityKind",
+        "responsibilityOrdinal",
+        "mechanicId",
+        "mechanicPath",
+        "childScenarioId",
+        "parentScenarioId",
+        "inputId",
+        "eventId",
+        "outcomeId",
+        "outcomeContractId",
+        "sourceCellId",
+        "destinationCellId",
+        "admissionDisposition",
+        "semanticAddress",
+        "outcomeClassification",
+        "disposition",
+        "dispositionId",
+        "outcomeVariant",
+        "iterationId",
+        "providerProfileId",
+        "failureCode",
+        "failureMessage"
+      ],
+      "entryFields": [
+        "status",
+        "text",
+        "note",
+        "admission",
+        "timing"
+      ],
+      "objectFields": {
+        "providerEvidence": [],
+        "display": [
+          "entry"
+        ],
+        "deniedMembers": [
+          "authorization",
+          "proxy-authorization",
+          "x-api-key",
+          "x-goog-api-key",
+          "api_key",
+          "apikey",
+          "password",
+          "passwd",
+          "secret",
+          "client_secret",
+          "token",
+          "access_token",
+          "refresh_token",
+          "credential",
+          "credentials",
+          "credentialReference",
+          "opaqueCredentialBinding",
+          "privateKey",
+          "vaultKeyHandle",
+          "environment"
+        ],
+        "signalDictionaries": {
+          "latency-ms": {
+            "id": 1,
+            "unit": "ms"
+          }
+        },
+        "signalProjections": [
+          {
+            "signal": "latency-ms",
+            "field": "durationMilliseconds",
+            "idField": "durationMillisecondsId"
+          }
+        ],
+        "valueDictionaries": {
+          "disposition": {
+            "completed": 1,
+            "rejected": 2,
+            "failed": 3,
+            "cancelled": 4,
+            "held": 5,
+            "skipped": 6
+          }
+        },
+        "valueProjections": [
+          {
+            "field": "disposition",
+            "idField": "dispositionId"
+          }
+        ],
+        "payloadByteBound": 4096,
+        "eventByteBudget": 65536,
+        "invocationByteBudget": 524288
+      }
+    },
+    "o3Authority": {
+      "authorityType": "observation-telemetry-authority.v1",
+      "note": "The installed O3 authority, the live estate row before the O4 delta: the U1 authority with exactly the O3 additions (dispositionId after disposition, valueDictionaries.disposition 1-6, valueProjections disposition -> dispositionId) and nothing else. It declares no signalDictionaries and no signalProjections, so the O4 rule leaves it exactly as the O3 corpus specifies: the value projection still applies and no signal ID is ever emitted.",
+      "observationFields": [
+        "observationType",
+        "testimonyType",
+        "phase",
+        "status",
+        "observedAt",
+        "executionId",
+        "cellExecutionId",
+        "rootExecutionId",
+        "parentCellExecutionId",
+        "sourceCellExecutionId",
+        "scenarioId",
+        "stepId",
+        "sequence",
+        "logicalOrder",
+        "cellId",
+        "cellAltitude",
+        "edgeId",
+        "durationMilliseconds",
+        "startedAt",
+        "completedAt",
+        "semanticRole",
+        "responsibilityId",
+        "responsibilityKind",
+        "responsibilityOrdinal",
+        "mechanicId",
+        "mechanicPath",
+        "childScenarioId",
+        "parentScenarioId",
+        "inputId",
+        "eventId",
+        "outcomeId",
+        "outcomeContractId",
+        "sourceCellId",
+        "destinationCellId",
+        "admissionDisposition",
+        "semanticAddress",
+        "outcomeClassification",
+        "disposition",
+        "dispositionId",
+        "outcomeVariant",
+        "iterationId",
+        "providerProfileId",
+        "failureCode",
+        "failureMessage"
+      ],
+      "entryFields": [
+        "status",
+        "text",
+        "note",
+        "admission",
+        "timing"
+      ],
+      "objectFields": {
+        "providerEvidence": [],
+        "display": [
+          "entry"
+        ],
+        "deniedMembers": [
+          "authorization",
+          "proxy-authorization",
+          "x-api-key",
+          "x-goog-api-key",
+          "api_key",
+          "apikey",
+          "password",
+          "passwd",
+          "secret",
+          "client_secret",
+          "token",
+          "access_token",
+          "refresh_token",
+          "credential",
+          "credentials",
+          "credentialReference",
+          "opaqueCredentialBinding",
+          "privateKey",
+          "vaultKeyHandle",
+          "environment"
+        ],
+        "valueDictionaries": {
+          "disposition": {
+            "completed": 1,
+            "rejected": 2,
+            "failed": 3,
+            "cancelled": 4,
+            "held": 5,
+            "skipped": 6
+          }
+        },
+        "valueProjections": [
+          {
+            "field": "disposition",
+            "idField": "dispositionId"
+          }
+        ],
+        "payloadByteBound": 4096,
+        "eventByteBudget": 65536,
+        "invocationByteBudget": 524288
+      }
+    },
+    "u1Authority": {
+      "authorityType": "observation-telemetry-authority.v1",
+      "note": "The live U1 authority, the source of truth: providerEvidence [], shapes removed, occurrenceId removed, every other member exactly as re-declared by sfx-embody/sql/migrations/extend-observation-telemetry-allowlist-dedupe.sql. It declares no valueDictionaries, no valueProjections, no signalDictionaries and no signalProjections, so it is the U1-compatibility fixture for this corpus.",
+      "observationFields": [
+        "observationType",
+        "testimonyType",
+        "phase",
+        "status",
+        "observedAt",
+        "executionId",
+        "cellExecutionId",
+        "rootExecutionId",
+        "parentCellExecutionId",
+        "sourceCellExecutionId",
+        "scenarioId",
+        "stepId",
+        "sequence",
+        "logicalOrder",
+        "cellId",
+        "cellAltitude",
+        "edgeId",
+        "durationMilliseconds",
+        "startedAt",
+        "completedAt",
+        "semanticRole",
+        "responsibilityId",
+        "responsibilityKind",
+        "responsibilityOrdinal",
+        "mechanicId",
+        "mechanicPath",
+        "childScenarioId",
+        "parentScenarioId",
+        "inputId",
+        "eventId",
+        "outcomeId",
+        "outcomeContractId",
+        "sourceCellId",
+        "destinationCellId",
+        "admissionDisposition",
+        "semanticAddress",
+        "outcomeClassification",
+        "disposition",
+        "outcomeVariant",
+        "iterationId",
+        "providerProfileId",
+        "failureCode",
+        "failureMessage"
+      ],
+      "entryFields": [
+        "status",
+        "text",
+        "note",
+        "admission",
+        "timing"
+      ],
+      "objectFields": {
+        "providerEvidence": [],
+        "display": [
+          "entry"
+        ],
+        "deniedMembers": [
+          "authorization",
+          "proxy-authorization",
+          "x-api-key",
+          "x-goog-api-key",
+          "api_key",
+          "apikey",
+          "password",
+          "passwd",
+          "secret",
+          "client_secret",
+          "token",
+          "access_token",
+          "refresh_token",
+          "credential",
+          "credentials",
+          "credentialReference",
+          "opaqueCredentialBinding",
+          "privateKey",
+          "vaultKeyHandle",
+          "environment"
+        ],
+        "payloadByteBound": 4096,
+        "eventByteBudget": 65536,
+        "invocationByteBudget": 524288
+      }
+    },
+    "danglingSignalProjection": {
+      "authorityType": "observation-telemetry-authority.v1",
+      "note": "Reduced probe fixture: signalProjections declares latency-ms -> durationMilliseconds -> durationMillisecondsId while signalDictionaries declares a different signal (tokens). The projection references a missing signal dictionary, so authority resolution must fail before any observation is filtered. Budgets are omitted and fall back to the U2 defaults.",
+      "observationFields": [
+        "observationType",
+        "cellId",
+        "durationMilliseconds",
+        "durationMillisecondsId"
+      ],
+      "entryFields": [
+        "status"
+      ],
+      "objectFields": {
+        "providerEvidence": [],
+        "display": [
+          "entry"
+        ],
+        "signalDictionaries": {
+          "tokens": {
+            "id": 2,
+            "unit": "tokens"
+          }
+        },
+        "signalProjections": [
+          {
+            "signal": "latency-ms",
+            "field": "durationMilliseconds",
+            "idField": "durationMillisecondsId"
+          }
+        ]
+      }
+    },
+    "signalBudgetProbe": {
+      "authorityType": "observation-telemetry-authority.v1",
+      "note": "Reduced probe fixture for the budget interaction: objectFields.eventByteBudget is exactly 132, the compact-JSON size of the shape-bearing event without the projected member, so the 53-byte projected member is the only reason the event with durationMilliseconds crosses the budget and drops its shape. Budgets other than eventByteBudget are omitted and fall back to the U2 defaults.",
+      "observationFields": [
+        "observationType",
+        "cellId",
+        "durationMilliseconds",
+        "durationMillisecondsId"
+      ],
+      "entryFields": [
+        "status"
+      ],
+      "objectFields": {
+        "providerEvidence": [],
+        "display": [
+          "entry"
+        ],
+        "signalDictionaries": {
+          "latency-ms": {
+            "id": 1,
+            "unit": "ms"
+          }
+        },
+        "signalProjections": [
+          {
+            "signal": "latency-ms",
+            "field": "durationMilliseconds",
+            "idField": "durationMillisecondsId"
+          }
+        ],
+        "shapes": {
+          "inputShape": [
+            "contractId",
+            "payload"
+          ]
+        },
+        "eventByteBudget": 132
+      }
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "latency-number-emits-declared-signal-id",
+      "authorityRef": "o4Declared",
+      "filterLifetime": "per-input",
+      "purpose": "A cell testimony whose declared durationMilliseconds carries a JSON number emits the declared latency-ms signal ID 1 under durationMillisecondsId, beside the number, which rides unchanged. Integer and fractional numbers project identically: the projection tests number, not integrality, and applies no range, sign or format coercion.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 328
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41.5
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41,
+          "durationMillisecondsId": 1
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 328,
+          "durationMillisecondsId": 1
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41.5,
+          "durationMillisecondsId": 1
+        }
+      ]
+    },
+    {
+      "vectorId": "absent-duration-emits-no-signal-id",
+      "authorityRef": "o4Declared",
+      "filterLifetime": "per-input",
+      "purpose": "When the observation does not carry the projected field, no durationMillisecondsId is emitted; the other declared members ride as usual.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "status": "observed"
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "status": "observed"
+        }
+      ]
+    },
+    {
+      "vectorId": "non-number-duration-emits-no-signal-id",
+      "authorityRef": "o4Declared",
+      "filterLifetime": "per-input",
+      "purpose": "A non-number projected value is never coerced: the numeric-looking string \"41\" must not be parsed into a number, so it rides as the admitted string and no ID is emitted; null rides as the admitted null and no ID is emitted (no zero default); the object and the boolean are rejected by the U2 top-level scalar rule and both the field and any derived member vanish. No signal ID is ever invented for a non-number.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": "41"
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": null
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": {
+            "value": 41
+          }
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": true
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": "41"
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": null
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root"
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root"
+        }
+      ]
+    },
+    {
+      "vectorId": "signal-projection-owns-id-field",
+      "authorityRef": "o4Declared",
+      "filterLifetime": "per-input",
+      "purpose": "The declared signal projection owns idField, exactly as the O3 projection owns dispositionId. A durationMillisecondsId carried by the observation is overwritten by the declared signal ID when the field carries a number (99 -> 1), and removed when the projection emits nothing (the non-number string), so an unverified producer-supplied ID never rides the channel.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41,
+          "durationMillisecondsId": 99
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": "unknown-value",
+          "durationMillisecondsId": 99
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41,
+          "durationMillisecondsId": 1
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": "unknown-value"
+        }
+      ]
+    },
+    {
+      "vectorId": "o3-authority-without-signal-projections-unchanged",
+      "authorityRef": "o3Authority",
+      "filterLifetime": "per-input",
+      "purpose": "The installed O3 authority declares value projections but no signal dictionaries or signal projections. Its output is exactly the O3 corpus's output: disposition completed -> dispositionId 1, durationMilliseconds rides untouched with no durationMillisecondsId, and a producer-supplied durationMillisecondsId does not travel because the O3 authority does not declare the field. No signal projection and no refusal.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "status": "observed",
+          "observedAt": "2026-09-24T20:00:00.000Z",
+          "durationMilliseconds": 41,
+          "disposition": "completed"
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41,
+          "disposition": "completed",
+          "durationMillisecondsId": 99
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "status": "observed",
+          "observedAt": "2026-09-24T20:00:00.000Z",
+          "durationMilliseconds": 41,
+          "disposition": "completed",
+          "dispositionId": 1
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41,
+          "disposition": "completed",
+          "dispositionId": 1
+        }
+      ]
+    },
+    {
+      "vectorId": "u1-authority-unchanged",
+      "authorityRef": "u1Authority",
+      "filterLifetime": "per-input",
+      "purpose": "The live U1 authority declares no value projections and no signal projections. The same record yields the U1 output: durationMilliseconds rides and no derived ID is added; a producer-supplied durationMillisecondsId is not a declared U1 field and does not travel either. No signal projection and no refusal.",
+      "note": "Backwards compatibility anchor: this fixture is the live U1 authority value re-declared by extend-observation-telemetry-allowlist-dedupe.sql.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41,
+          "durationMillisecondsId": 99,
+          "undeclaredMember": "never copied"
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41
+        }
+      ]
+    },
+    {
+      "vectorId": "missing-signal-dictionary-refuses-authority",
+      "authorityRef": "danglingSignalProjection",
+      "filterLifetime": "per-input",
+      "purpose": "A declared signal projection whose signal is not declared in signalDictionaries is a declared inconsistency. Filter construction fails with OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED, the same family and locus as OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED; no observation is filtered, so expected is empty.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 41
+        }
+      ],
+      "refusal": {
+        "locus": "authority-resolution",
+        "code": "OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED",
+        "detail": "signalProjections[0].signal is \"latency-ms\" and signalDictionaries declares only \"tokens\"; the projection names a signal dictionary that is not declared."
+      },
+      "expected": []
+    },
+    {
+      "vectorId": "budget-projected-member-counts",
+      "authorityRef": "signalBudgetProbe",
+      "filterLifetime": "per-input",
+      "purpose": "The projected member counts toward the U2 event budget exactly as a picked scalar. signalBudgetProbe eventByteBudget is 132, the size of the shape-bearing event without the projected member: the event carrying durationMilliseconds 41 assembles to 185 bytes, crosses the budget and drops its shape (leaving 115 bytes); the event without the field assembles to exactly 132 bytes and keeps its shape. The 53-byte projected member is the only difference between the two inputs.",
+      "note": "Sizes are compact-JSON UTF-8 bytes: 132 = {\"observationType\":\"cell-execution-testimony.v1\",\"cellId\":\"c\",\"inputShape\":{\"contractId\":\"request.v1\",\"payload\":\"0123456789abcdef\"}}; 185 = that object plus ,\"durationMilliseconds\":41,\"durationMillisecondsId\":1; after the shape drop 115.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "c",
+          "durationMilliseconds": 41,
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcdef"
+          }
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "c",
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcdef"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "c",
+          "durationMilliseconds": 41,
+          "durationMillisecondsId": 1
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "c",
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcdef"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "full-cell-testimony-signal-projection-shape",
+      "authorityRef": "o4Declared",
+      "filterLifetime": "per-input",
+      "purpose": "One complete cell testimony through the declared filter: every declared member the observation carries rides untouched, the O3 value projection and the O4 signal projection apply alongside each other (disposition completed -> dispositionId 1 and durationMilliseconds 41 -> durationMillisecondsId 1), the undeclared member never travels, and nothing else is added or removed. This is the O4 output-shape proof, the companion of the U2 and O3 full-shape vectors.",
+      "note": "dispositionId and durationMillisecondsId are intentionally absent from the input: their projections are the only producers here.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "testimonyType": "cell-execution-testimony.v1",
+          "phase": "completed",
+          "status": "observed",
+          "observedAt": "2026-09-24T20:00:00.000Z",
+          "executionId": "execution:resolve-equity-market-price-evidence",
+          "cellExecutionId": "cell-execution:resolve-equity-market-price-evidence:0",
+          "rootExecutionId": "execution:resolve-equity-market-price-evidence",
+          "parentCellExecutionId": null,
+          "sourceCellExecutionId": null,
+          "scenarioId": "scenario:resolve-equity-market-price-evidence",
+          "stepId": null,
+          "sequence": 0,
+          "logicalOrder": 0,
+          "cellId": "cell:scenario:root",
+          "cellAltitude": "scenario",
+          "edgeId": null,
+          "durationMilliseconds": 41,
+          "startedAt": null,
+          "completedAt": "2026-09-24T20:00:00.041Z",
+          "semanticRole": "scenario",
+          "responsibilityId": "responsibility:resolve-equity-market-price-evidence",
+          "responsibilityKind": "scenario",
+          "responsibilityOrdinal": 0,
+          "mechanicId": null,
+          "mechanicPath": null,
+          "childScenarioId": null,
+          "parentScenarioId": null,
+          "inputId": "input:equity-query",
+          "eventId": "event:scenario-root",
+          "outcomeId": "outcome:equity-price",
+          "outcomeContractId": "equity-price.v1",
+          "sourceCellId": null,
+          "destinationCellId": null,
+          "admissionDisposition": "admitted",
+          "semanticAddress": "scenario:resolve-equity-market-price-evidence",
+          "outcomeClassification": "resolved",
+          "disposition": "completed",
+          "outcomeVariant": "primary",
+          "iterationId": null,
+          "providerProfileId": null,
+          "failureCode": null,
+          "failureMessage": null,
+          "undeclaredMember": "never copied"
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "testimonyType": "cell-execution-testimony.v1",
+          "phase": "completed",
+          "status": "observed",
+          "observedAt": "2026-09-24T20:00:00.000Z",
+          "executionId": "execution:resolve-equity-market-price-evidence",
+          "cellExecutionId": "cell-execution:resolve-equity-market-price-evidence:0",
+          "rootExecutionId": "execution:resolve-equity-market-price-evidence",
+          "parentCellExecutionId": null,
+          "sourceCellExecutionId": null,
+          "scenarioId": "scenario:resolve-equity-market-price-evidence",
+          "stepId": null,
+          "sequence": 0,
+          "logicalOrder": 0,
+          "cellId": "cell:scenario:root",
+          "cellAltitude": "scenario",
+          "edgeId": null,
+          "durationMilliseconds": 41,
+          "durationMillisecondsId": 1,
+          "startedAt": null,
+          "completedAt": "2026-09-24T20:00:00.041Z",
+          "semanticRole": "scenario",
+          "responsibilityId": "responsibility:resolve-equity-market-price-evidence",
+          "responsibilityKind": "scenario",
+          "responsibilityOrdinal": 0,
+          "mechanicId": null,
+          "mechanicPath": null,
+          "childScenarioId": null,
+          "parentScenarioId": null,
+          "inputId": "input:equity-query",
+          "eventId": "event:scenario-root",
+          "outcomeId": "outcome:equity-price",
+          "outcomeContractId": "equity-price.v1",
+          "sourceCellId": null,
+          "destinationCellId": null,
+          "admissionDisposition": "admitted",
+          "semanticAddress": "scenario:resolve-equity-market-price-evidence",
+          "outcomeClassification": "resolved",
+          "disposition": "completed",
+          "dispositionId": 1,
+          "outcomeVariant": "primary",
+          "iterationId": null,
+          "providerProfileId": null,
+          "failureCode": null,
+          "failureMessage": null
+        }
+      ]
+    }
+  ],
+  "seam": {
+    "filters": [
+      {
+        "language": "csharp",
+        "file": "languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs",
+        "locus": "CreateObservationFilter :129-252 (construction guard :161-169, scalar pick :190-202, O3 value projections :210-222, Size :237)",
+        "detail": "Read objectFields.signalDictionaries and objectFields.signalProjections beside valueDictionaries/valueProjections; add the missing-signal-dictionary check to the existing construction guard beside the OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED branch; apply the signal projections after the valueProjections loop and before Size(safe) so the projected member counts toward the event budget."
+      },
+      {
+        "language": "typescript",
+        "file": "languages/typescript/src/kernel/bootstrap/command-carrier.mjs",
+        "locus": "createObservationFilter :307-398 (construction guard :312-313, O3 resolution :318-338, scalar pick :354-361, O3 application :369-373, compactByteLength :385)",
+        "detail": "Read objectFields.signalDictionaries and objectFields.signalProjections beside the declaredDictionaries/declaredProjections read; extend the resolution guard to refuse the missing signal dictionary; apply the signal projections after the valueProjections loop and before the event size computation."
+      },
+      {
+        "language": "python",
+        "file": "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py",
+        "locus": "create_observation_filter :136-276 (construction guard :156-163, O3 resolution :164-189, scalar pick :227-239, O3 application :240-248, _size :263)",
+        "detail": "Read object_fields signalDictionaries and signalProjections beside valueDictionaries/valueProjections; raise the refusal in the existing construction guard; apply the signal projections inside apply() after the projections loop and before _size(safe)."
+      }
+    ],
+    "bridgeDecodeConsumer": {
+      "file": "fractal-lab-providers/telemetry/bridge-sfx-observer.mjs",
+      "locus": "readProtocolValueIds :28-61, projectionFor :67-79, withDerived :125-145 (payload.derived.projection today; the O4 overlay will render payload.derived.overlays)",
+      "detail": "Implemented for O3 2026-09-24 (PROJECTION_ID_FIELD 'dispositionId' :26). The bridge reads the published artifact captured from the live read per R1 and decodes an idField back to its declared meaning; O4 will decode a signal member to {signal, id, unit, value} - id and unit from objectFields.signalDictionaries, value from the record's own projected field - and render it under payload.derived.overlays. It does not re-declare the map; the observer stays opaque (D6/R3). An ID the map does not declare fails closed as UNRESOLVED, and a missing or malformed artifact stays a visible projectionError."
+    }
+  },
+  "divergences": [
+    {
+      "language": "csharp",
+      "file": "languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs",
+      "lines": "161-181 resolution, 235-247 application",
+      "state": "reference",
+      "detail": "Reads signalDictionaries/signalProjections generically; numeric values emit the declared ID; absent/non-number omit; the projection owns idField; missing signal dictionary refuses OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED at construction. Verified 2026-09-24 (9/9 in 409/409)."
+    },
+    {
+      "language": "typescript",
+      "file": "languages/typescript/src/kernel/bootstrap/command-carrier.mjs",
+      "lines": "339-358 resolution, 394-403 application",
+      "state": "reference",
+      "detail": "Reads signalDictionaries/signalProjections generically; numeric values emit the declared ID; absent/non-number omit; the projection owns idField; missing signal dictionary refuses OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED at construction. Verified 2026-09-24 (9/9 in 78/78 + 450/450)."
+    },
+    {
+      "language": "python",
+      "file": "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py",
+      "lines": "202-232 resolution, 292-298 application",
+      "state": "reference",
+      "detail": "Reads signalDictionaries/signalProjections generically; numeric values emit the declared ID; absent/non-number omit; the projection owns idField; missing signal dictionary refuses OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED at construction. Verified 2026-09-24 (9/9 in 782)."
+    }
+  ],
+  "decisions": [
+    {
+      "question": "Is any JSON number projected, or only integers?",
+      "ruling": "Any JSON number. An integer or a fractional durationMilliseconds emits the same declared signal ID; the projection applies no range, sign, format or integrality test. A numeric-looking string, a boolean, null, an array or an object is not a number and never projects.",
+      "rationale": "The SPEC reads 'its value is a JSON number'. A latency in milliseconds is naturally fractional, and the ID is signal identity, not value identity, so no value mapping (and no integer key) is involved. The vector latency-number-emits-declared-signal-id pins 41, 328 and 41.5 at ID 1."
+    },
+    {
+      "question": "Does the signal projection read the raw observation or the filtered safe object?",
+      "ruling": "It reads the raw observation. The test is 'observation[field] is present and is a JSON number'; a value U2 would not admit at the top level (boolean, array, object) emits no ID, and the projection never resurrects a dropped member.",
+      "rationale": "Reading the safe object would make the projection depend on the U2 admission step and would let a value U2 rejects still produce a derived member. Both routes agree today for the number branch because a top-level JSON number is always admitted; the rule pins the reading so the two can never drift."
+    },
+    {
+      "question": "Which value wins when an observation carries its own idField?",
+      "ruling": "The declared signal projection owns idField, exactly as the O3 projection owns dispositionId. The projected signal ID overwrites a picked value when the field carries a number, and the projection removes it when the projection emits nothing. The vector signal-projection-owns-id-field pins both sides (99 -> 1, and 99 removed).",
+      "rationale": "A producer-supplied ID is unverified against the declared signal dictionary; trusting it would let a non-number field carry a signal ID through the channel, which violates 'no wire ID is ever invented for an undeclared value' (foundations plan section 1.3)."
+    },
+    {
+      "question": "Is a signalDictionaries map that declares no signals (including {}) a missing dictionary?",
+      "ruling": "Yes: the projection's signal is not declared, so construction refuses with OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED. O3's 'declared but empty is not missing' branch does not carry over.",
+      "rationale": "A value dictionary maps values and an empty map is a valid degenerate declaration; a signal dictionary entry is identity-bearing ({id, unit}) and has no valid empty form, so a projection over a map that declares no signals has nothing to resolve. The refusal is resolved by the declared signal key, not by map emptiness."
+    },
+    {
+      "question": "Where does the missing-signal-dictionary refusal happen - at filter construction or per observation?",
+      "ruling": "At authority resolution, before any observation is filtered. A fresh filter for the authority fails with OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED; no event is emitted for any input, so the refusal vector declares expected as empty.",
+      "rationale": "Same locus as the O3 and U2 resolution checks, and it keeps the refusal out of the per-event path where the testimony sink's try/catch would swallow it. A bad declaration is not record-dependent."
+    },
+    {
+      "question": "Do projected signal members count toward the budgets?",
+      "ruling": "Yes, both the event size and the invocation running sum include them: the projections are applied before the size is computed, and the U2 drop order (shapes first, then providerEvidence; declared scalars and projected members never dropped) is unchanged. The vector budget-projected-member-counts pins the event side at eventByteBudget 132.",
+      "rationale": "The projected member is emitted telemetry and must be budgeted like any other member, or the budget comparison would understate the event. The 53-byte member is the only difference between the two inputs and changes the drop outcome."
+    },
+    {
+      "question": "What is the decoded meaning of a signal ID, and how does the consumer obtain value and unit without a second wire member?",
+      "ruling": "The ID is signal identity (one constant integer and unit per declared signal dictionary entry), not value identity. The consumer reads the declared projection's field name and the record's own numeric field for value, and signalDictionaries[signal].unit for unit: {signal, id, unit, value}. It never re-declares or repairs the map; an undeclared ID fails closed.",
+      "rationale": "The wire target is [ADDRESS][SIGNAL][VALUE][DELTATIME]; the value rides the verbose field until the O6 compact frame, so the projection adds only signal identity. O3's ID would be meaningless as signal identity because it enumerates the mapped value (disposition 1-6); the O4 map is a different declared map with a different decode."
+    }
+  ],
+  "openQuestions": [
+    "Resolved 2026-09-24: the O4 migration pair (extend-observation-telemetry-signal-ids) was installed; the live row matches o4Declared exactly (signal latency-ms, id 1, unit ms, durationMillisecondsId immediately after durationMilliseconds; 45 observationFields). The corpus stands pinned to the live row.",
+    "Resolved 2026-09-24: the live O4 authority adds durationMillisecondsId to observationFields (index 18, after durationMilliseconds), so the overwrite branch of signal-projection-owns-id-field is live.",
+    "A malformed signal entry - signalDictionaries declares the projection's signal but its entry lacks an integer id or a unit - is not pinned. The refusal family names only the missing signal dictionary; if the estate wants a declaration-time shape check, that is a new refusal condition and a new vector.",
+    "Resolved 2026-09-24: the published consumer artifact protocol-value-ids.v1.json carries signalDictionaries/signalProjections (regenerated from the live read); the bridge renders payload.derived.overlays.",
+    "Consumer corner: a record carrying idField without the projected field (a non-conforming source) has no value to pair. Whether the bridge omits the overlay or fails closed is not pinned here.",
+    "Directive numbering: the output-boundary directive's prose list labels O4 'configurable resolution' while the adopted section 13 ladder labels O4 'overlays on addressed nodes'. This corpus follows the adopted ladder (foundations plan section 13, adopted 2026-09-24) and the directive's Slice 4; if the directive numbering is authoritative the corpus id and slice label need a rename.",
+    "O5 profile selection will decide which signals and overlays are projected per profile; this corpus pins the seam behaviour for a declared projection, not profile filtering or sampling.",
+    "Foundations plan line 200 records that dictionary lifetime (introduced_at/deprecated_at) must exist in U4 or U7. If signalDictionaries entries later carry lifetime members, the closed {id, unit} entry shape in this corpus's schema must be re-pinned.",
+    "Law-pack gate note: O4 is authorized per slice by the builder (2026-09-24, \"proceed\"); the estate installed the signal-IDs migration, all three filters and the bridge decode are implemented and verified, and only the kernel release remains for the live end-to-end proof. The section 13 laws hold: Observation-Projection, Output-Boundary Convergence (the slice terminates at payload.derived.overlays across the bridge boundary), Monotonic Output-Shape (the O4 delta is additive; O3 members and their decoded meaning are preserved) and Shared Slice Outcome. The directive-vs-ladder O4 numbering tension above is record-only."
+  ]
+}

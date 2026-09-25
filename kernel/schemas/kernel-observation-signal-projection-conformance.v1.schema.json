@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/kernel-observation-signal-projection-conformance.v1.schema.json",
+  "title": "Kernel observation signal projection conformance corpus v1",
+  "description": "The shared vector that specifies the declared signal projection on the kernel observation filter seam (KernelObservation.CreateObservationFilter in C#, createObservationFilter in Node, create_observation_filter in Python). objectFields.signalDictionaries declares each signal's exact {id, unit} entry and objectFields.signalProjections declares the {signal, field, idField} triples the authority applies after the U2 scalar pick and after the O3 value projections: a present JSON-number field emits the declared signal ID, and an absent or non-number field emits no ID and is never coerced. The vector settles the projected number, the absent and non-number cases (string, null, object, boolean), the projection's ownership of idField, the O3 value projection applied alongside, the compatibility of authorities without signal projections, the missing-signal-dictionary refusal at authority resolution and the budget interaction. The document is authored, non-executable data; it is not resolver authority and no runtime may derive behaviour from this schema file alone.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["conformanceType", "corpusId", "status", "meaning", "authority", "rules", "authorities", "vectors", "seam", "divergences", "decisions", "openQuestions"],
+  "properties": {
+    "conformanceType": { "const": "kernel-observation-signal-projection-conformance.v1" },
+    "corpusId": { "type": "string", "minLength": 1 },
+    "status": { "type": "string", "minLength": 1 },
+    "meaning": { "type": "string", "minLength": 1 },
+    "authority": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "The documents this vector is graded against, by path and locus, with the live estate authority named as the source of truth."
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "The canonical signal-projection rules in order. A vector exercises these; the rules and the vectors together are the specification."
+    },
+    "authorities": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/authority" },
+      "description": "Named declared-authority fixtures. Every vector references one by authorityRef; signal dictionaries and signal projections are read from the fixture, never from this corpus's prose."
+    },
+    "vectors": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/vector" }
+    },
+    "seam": { "$ref": "#/$defs/seam" },
+    "divergences": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/divergence" },
+      "description": "What each current implementation does against these rules, with file and line loci. All three are owed the same signal-projection behaviour."
+    },
+    "decisions": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/decision" }
+    },
+    "openQuestions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "$defs": {
+    "authority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["authorityType", "observationFields", "entryFields", "objectFields"],
+      "properties": {
+        "authorityType": { "const": "observation-telemetry-authority.v1" },
+        "note": { "type": "string", "minLength": 1 },
+        "observationFields": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "entryFields": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "objectFields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["providerEvidence", "display"],
+          "properties": {
+            "providerEvidence": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "display": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+            "deniedMembers": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "shapes": {
+              "type": "object",
+              "additionalProperties": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+            },
+            "valueDictionaries": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": { "type": "integer" }
+              },
+              "description": "O3 declared value dictionaries by field name: an exact, case-sensitive string value -> declared integer ID map. The estate dictionary is the allocation authority; the filter only reads it and never repairs or renumbers it."
+            },
+            "valueProjections": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/valueProjection" },
+              "description": "O3 declared {field, idField} pairs, applied in declared order after the U2 scalar pick and before the signal projections. Absent or empty means no value projection and no refusal."
+            },
+            "signalDictionaries": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "unit"],
+                "properties": {
+                  "id": { "type": "integer" },
+                  "unit": { "type": "string", "minLength": 1 }
+                }
+              },
+              "description": "Declared signal dictionaries by signal name: the signal's exact {id, unit} entry. The estate signal dictionary is the allocation authority; the filter only reads the declared id and never allocates, renumbers or infers it."
+            },
+            "signalProjections": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/signalProjection" },
+              "description": "Declared {signal, field, idField} triples, applied in declared order after the U2 scalar pick and after the O3 value projections. Absent or empty means no signal projection and no refusal (U1 and O3 compatibility)."
+            },
+            "payloadByteBound": { "type": "integer", "minimum": 0 },
+            "eventByteBudget": { "type": "integer", "minimum": 0 },
+            "invocationByteBudget": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "valueProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "idField"],
+      "properties": {
+        "field": { "type": "string", "minLength": 1 },
+        "idField": { "type": "string", "minLength": 1 }
+      }
+    },
+    "signalProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["signal", "field", "idField"],
+      "properties": {
+        "signal": { "type": "string", "minLength": 1 },
+        "field": { "type": "string", "minLength": 1 },
+        "idField": { "type": "string", "minLength": 1 }
+      }
+    },
+    "vector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vectorId", "authorityRef", "filterLifetime", "purpose", "inputs", "expected"],
+      "properties": {
+        "vectorId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "authorityRef": { "type": "string", "minLength": 1 },
+        "purpose": { "type": "string", "minLength": 1 },
+        "filterLifetime": {
+          "type": "string",
+          "enum": ["per-input", "per-invocation"],
+          "description": "per-input: a fresh filter per input, so state cannot leak. per-invocation: one filter instance for every input in order, which the invocationByteBudget requires."
+        },
+        "note": { "type": "string", "minLength": 1 },
+        "refusal": { "$ref": "#/$defs/refusal" },
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": true,
+          "description": "Input observations, in order; each is passed through the filter as one event. Every input is a JSON object."
+        },
+        "expected": {
+          "type": "array",
+          "items": true,
+          "description": "Expected safe observations, one per input, same order and same length as inputs. Compared by JSON value equality. Empty only when the vector declares a refusal at authority resolution, because then no observation is ever filtered."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["refusal"] },
+          "then": { "properties": { "expected": { "maxItems": 0 } } }
+        },
+        {
+          "if": { "not": { "required": ["refusal"] } },
+          "then": { "properties": { "expected": { "minItems": 1 } } }
+        }
+      ]
+    },
+    "refusal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["locus", "code"],
+      "properties": {
+        "locus": {
+          "const": "authority-resolution",
+          "description": "The refusal is a property of the declaration, not of any observation: it happens when the filter is constructed and no event is filtered."
+        },
+        "code": { "const": "OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED" },
+        "detail": { "type": "string", "minLength": 1 }
+      }
+    },
+    "seam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filters", "bridgeDecodeConsumer"],
+      "properties": {
+        "filters": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/filterSeam" },
+          "description": "The three implementation seams that must apply the declared signal projections identically."
+        },
+        "bridgeDecodeConsumer": { "$ref": "#/$defs/bridgeDecodeConsumer" }
+      }
+    },
+    "filterSeam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "file", "locus", "detail"],
+      "properties": {
+        "language": { "type": "string", "enum": ["csharp", "typescript", "python"] },
+        "file": { "type": "string", "minLength": 1 },
+        "locus": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string", "minLength": 1 }
+      }
+    },
+    "bridgeDecodeConsumer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "locus", "detail"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "locus": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string", "minLength": 1 }
+      }
+    },
+    "divergence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "file", "lines", "state", "detail"],
+      "properties": {
+        "language": { "type": "string", "enum": ["csharp", "typescript", "python"] },
+        "file": { "type": "string", "minLength": 1 },
+        "lines": { "type": "string", "minLength": 1 },
+        "state": { "type": "string", "enum": ["reference", "diverges"] },
+        "detail": { "type": "string", "minLength": 1 }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["question", "ruling", "rationale"],
+      "properties": {
+        "question": { "type": "string", "minLength": 1 },
+        "ruling": { "type": "string", "minLength": 1 },
+        "rationale": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

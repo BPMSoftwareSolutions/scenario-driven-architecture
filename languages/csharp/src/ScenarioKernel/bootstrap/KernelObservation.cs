@@ -158,6 +158,16 @@ public static class KernelObservation
             .Select(item => (Field: item.Field!, IdField: item.IdField!))
             .ToList()
             ?? new List<(string Field, string IdField)>();
+        var signalDictionaries = authority?["objectFields"]?["signalDictionaries"] as JsonObject;
+        var signalProjections = (authority?["objectFields"]?["signalProjections"] as JsonArray)?
+            .Select(item => (
+                Signal: item?["signal"]?.GetValue<string>(),
+                Field: item?["field"]?.GetValue<string>(),
+                IdField: item?["idField"]?.GetValue<string>()))
+            .Where(item => item.Signal is not null && item.Field is not null && item.IdField is not null)
+            .Select(item => (Signal: item.Signal!, Field: item.Field!, IdField: item.IdField!))
+            .ToList()
+            ?? new List<(string Signal, string Field, string IdField)>();
         if (observationFields is null || entryFields is null || displayMembers is null || displayMembers.Count == 0
             || providerFields is null)
             throw new InvalidOperationException("OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED");
@@ -167,6 +177,8 @@ public static class KernelObservation
         // declared but empty dictionary is not missing.
         if (valueProjections.Any(projection => valueDictionaries?[projection.Field] is not JsonObject))
             throw new InvalidOperationException("OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED");
+        if (signalProjections.Any(projection => signalDictionaries?[projection.Signal] is not JsonObject))
+            throw new InvalidOperationException("OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED");
         var deniedMembers = new HashSet<string>(
             (authority?["objectFields"]?["deniedMembers"] as JsonArray)?
                 .Select(item => item?.GetValue<string>()).Where(item => item is not null).Select(item => item!)
@@ -216,6 +228,19 @@ public static class KernelObservation
                     && valueDictionaries?[field] is JsonObject dictionary
                     && dictionary.TryGetPropertyValue(value, out declaredId)
                     && declaredId is not null)
+                    safe[idField] = declaredId.DeepClone();
+                else
+                    safe.Remove(idField);
+            }
+            foreach (var (signal, field, idField) in signalProjections)
+            {
+                JsonNode? declaredId = null;
+                if (observation.TryGetPropertyValue(field, out var member)
+                    && member is JsonValue numeric
+                    && numeric.GetValueKind() == JsonValueKind.Number
+                    && signalDictionaries?[signal] is JsonObject entry)
+                    declaredId = entry["id"];
+                if (declaredId is not null)
                     safe[idField] = declaredId.DeepClone();
                 else
                     safe.Remove(idField);

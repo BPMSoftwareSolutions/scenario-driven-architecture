@@ -336,6 +336,26 @@ export function createObservationFilter(authority) {
       throw new Error('OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED');
     return [field, idField, dictionary];
   });
+  // The declared signal projections: each {signal, field, idField} triple
+  // names the declared signal dictionary its field is read against and the
+  // derived member its declared signal ID occupies. A projection whose signal
+  // has no declared dictionary (including an absent signalDictionaries and a
+  // map that declares no signals at all) is a declared inconsistency and
+  // refuses at this authority-resolution locus. Absent or empty
+  // signalProjections declares no projection, so the O3 behavior is unchanged.
+  const declaredSignalDictionaries = object(authority?.objectFields?.signalDictionaries)
+    ? authority.objectFields.signalDictionaries : null;
+  const declaredSignalProjections = Array.isArray(authority?.objectFields?.signalProjections)
+    ? authority.objectFields.signalProjections : null;
+  const signalProjections = (declaredSignalProjections ?? []).map(projection => {
+    const signal = projection?.signal;
+    const field = projection?.field;
+    const idField = projection?.idField;
+    const dictionary = typeof signal === 'string' ? declaredSignalDictionaries?.[signal] : undefined;
+    if (typeof signal !== 'string' || typeof field !== 'string' || typeof idField !== 'string' || !object(dictionary))
+      throw new Error('OBSERVATION_TELEMETRY_SIGNAL_PROJECTION_DICTIONARY_NOT_RESOLVED');
+    return [field, idField, dictionary];
+  });
   const integerMember = (value, fallback) => Number.isInteger(value) ? value : fallback;
   const payloadByteBound = integerMember(authority?.objectFields?.payloadByteBound, 4096);
   const eventByteBudget = integerMember(authority?.objectFields?.eventByteBudget, 64 * 1024);
@@ -369,6 +389,17 @@ export function createObservationFilter(authority) {
     for (const [field, idField, dictionary] of valueProjections) {
       const value = Object.hasOwn(source, field) ? source[field] : undefined;
       if (typeof value === 'string' && Object.hasOwn(dictionary, value)) safe[idField] = dictionary[value];
+      else delete safe[idField];
+    }
+    // The declared signal projections apply after the value projections and
+    // before the event size is computed, in declared order: a present field
+    // whose value is a JSON number emits the exact declared signal ID, and
+    // every other case (absent field, non-number value) emits no ID and
+    // coerces nothing. The projection owns idField: when it emits nothing it
+    // removes the member, so a producer-supplied ID never rides unverified.
+    for (const [field, idField, dictionary] of signalProjections) {
+      const value = Object.hasOwn(source, field) ? source[field] : undefined;
+      if (typeof value === 'number' && Number.isFinite(value)) safe[idField] = dictionary.id;
       else delete safe[idField];
     }
     const entry = pickDeclared(source.display?.[displayMembers[0]], entryFields);
