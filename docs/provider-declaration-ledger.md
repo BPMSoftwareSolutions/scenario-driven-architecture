@@ -52,6 +52,31 @@ the provider is declared for the CLI's own use. The four columns track estate de
 
 ## 3. Reusable procedures
 
+### 3.1 Work item: `declare-estate-provider-procedures.sql`
+
+**State:** dry run FAILED — `Incorrect syntax near '@document'. number=102 line=32` in
+`model.declare_estate_provider` (the multi-line `EXEC model.bind_provider_port` parameter region).
+The file rolls back, so none of the four procedures exist. Downstream:
+`declare-argv-estate-provider.sql` fails with `Could not find stored procedure
+'model.declare_estate_provider'`.
+
+**Work needed before this file is clean and deterministically executable:**
+
+| # | Work | Exit criterion |
+| --- | --- | --- |
+| W1 | Fix the syntax in `model.declare_estate_provider` (line ~32 region: parameter list commas, `EXEC` boundaries) | file parses; `CREATE OR ALTER` for all four procedures succeeds in the dry run |
+| W2 | Dry-run each lane procedure alone with argv data in a rollback file | each returns its own result set; no missing-object errors |
+| W3 | Dry-run `declare_estate_provider` with the argv document | lane 4 → 1 → 2 → 3 result sets in order |
+| W4 | Prove idempotence: run the same dry run again against the committed argv state | no resets, no FK conflicts, identical results |
+| W5 | Commit twin and commit; record the exact output here | `MIGRATION COMMIT COMPLETE` plus lane outputs recorded |
+| W6 | Remove the `scaffold_capability` prerequisite from `declare-argv-mechanic.sql`/`.commit.sql`, then re-commit argv in order (provider → mechanic) | argv provider form confirmed present |
+| W7 | Verification read that survives defect D1 (`read-projected-bodies` or base-table read) | argv `Provider` cell moves from `C` to `V` |
+
+**Determinism requirements:** `CREATE OR ALTER` only; no `REPLACE` across lanes; fixed names across
+runs; procedures read base tables (verification selects may use views — decision pending); no
+date/random/time dependence; persistence is decided solely by the runner's `ROLLBACK`/`COMMIT`
+marker.
+
 | Procedure | Signature | Status |
 | --- | --- | --- |
 | `model.declare_provider_port` | `@namespace_id, @port_id, @platform_capability_id` | authored in `declare-estate-provider-procedures.sql`; dry run FAILED (syntax in orchestrator) |
@@ -109,8 +134,7 @@ verify:   read the declaration after commit (read path below)
   base-table read until fixed.
 - **D2 — REPLACE hazard:** a lane file carrying `scaffold_capability @on_exists='REPLACE'` can reset
   a capability another lane committed. Banned by rule 1.
-- **D3 — procedures syntax failure:** `declare-estate-provider-procedures.sql` fails with
-  `Incorrect syntax near '@document'` in `model.declare_estate_provider`; fix pending.
+- **D3 — procedures syntax failure:** see §3.1 (work items W1–W5).
 - **D4 — argv verification gap:** the argv declarations are committed, but the provider form after
   lane 2's `REPLACE` is unverified (blocked by D1).
 
@@ -119,3 +143,4 @@ verify:   read the declaration after commit (read path below)
 | Date | Change |
 | --- | --- |
 | 2026-09-25 | Four argv lane files dry-run green; committed port, provider, mechanic, binding; D1–D4 recorded; reusable procedures authored, not yet green |
+| 2026-09-25 | `declare-estate-provider-procedures.sql` added as work item §3.1 with W1–W7 exit criteria |
