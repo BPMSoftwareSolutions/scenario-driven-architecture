@@ -226,6 +226,53 @@ Format: scenario -> provider -> input shape -> output shape.
 - Both advertise exit 3 ("not offered by the estate") but neither returns it; carrier refusals surface as exit 4 in both homes (`entry.mjs:77`; `KernelEntry.cs:100-101`).
 - Node's `provider add` parses `--json` but always prints pretty JSON (`provider-add.mjs:72`, `:333`); C# prints its report the same way (`ProviderAddCommand.cs:80`).
 
+## 8. What this inventory reveals for fully declaring the CLI
+
+The goal: the CLI becomes a declared capability in the estate, projected to every conforming
+language without rewrite. The table is the starting gap map.
+
+1. **Scenario identity is half-declared.** 13 scenarios already exist as rows; 8 exist only as
+   entry branches. The gap is not "nothing is declared"; it is that the CLI's own scenario set is
+   split between one declared row store and code branches that are declared nowhere.
+2. **A declared row is not a declared behavior.** The row carries presence, identity, options,
+   delivery path (`execution`, `reader`/`readers`, `views`, `formats`, `stopWhen`, declared
+   request), and some input shaping (`readerInputProjection`, `viewInputProjection`). The behavior
+   is the selected capability's own declared scenarios and providers. Declaring the CLI therefore
+   means declaring the CLI's own interpretation steps as scenarios with provider bindings, not
+   adding more fields to the scenario row.
+3. **Every boundary is already provider-shaped.** argv/stdin, sql-data-access, filesystem,
+   vault/credential, process, stdout, stderr, clock. A declared CLI capability binds the same
+   providers; the bindings missing today are the CLI-level ones: argv to scenario input, scenario
+   row to capability run, result to stdout/stderr.
+4. **The 8 entry-branch scenarios are three different classes, each with a different move.**
+   - resolver bootstrap (`install`, `verify`, `switch`, `provision`, `accept`, `provider
+     add`/`update`): legitimately resolver(0); declare their input/output shapes as provider
+     bindings and keep the branch, or re-admit them as installed-kernel scenarios over the
+     filesystem, vault, and process providers where that is not circular.
+   - removed projector (`project`): retire it or re-declare a projection lifecycle; do not declare
+     the current refusal.
+   - entry surface (`help`): derive from declared rows; not an estate scenario.
+5. **Cross-language divergence is concealed by the Node/C# columns.** Node-only `project`,
+   C#-only `provider update`, different install process providers (`tsc` vs `dotnet publish`),
+   different isolation, different acceptance-suite resolution, and the dead exit 3. For projection
+   without rewrite these must be reduced to provider differences (process, vault, isolation) or
+   declared once as rows every language serves — not left as language branches.
+6. **Internal recursion is hidden.** `accept` spawns the entry with an envelope; `provider add`
+   spawns the lifecycle runner. Those are provider bindings from the CLI capability to itself;
+   declaring the CLI must declare that loop.
+7. **The shapes of the entry-branch scenarios are declared nowhere.** The `install`/`verify`/
+   `switch`/`provision`/`accept` outputs and the `provider add` stage report exist only in code.
+   Full declaration requires them as declared scenarios with input/output shapes.
+8. **Interpretation debt hides inside "handled by carrier".** Option admission, scenario
+   selection, input binding, reader dispatch, display, and testimony shaping are all code in the
+   carrier. That is the material to declare next; the CLI invocation document and the
+   command-pipeline/command-binding authorities are its first pieces.
+
+**Decisions this forces:** classify the 8 (bootstrap vs projector vs surface); declare the CLI
+interpretation scenarios and their provider bindings; unify the Node/C# scenario sets and move the
+remainder into provider bindings; declare the self-recursive provider bindings; and retire or
+re-declare `project` and `help` deliberately.
+
 
 
 
