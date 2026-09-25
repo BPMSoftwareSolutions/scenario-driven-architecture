@@ -167,6 +167,7 @@ verify:   read the declaration after commit (read path below)
 | 2026-09-25 | Focus locked to the `invoke` scenario; CLI capability document added as the inventory reference (§8) |
 | 2026-09-25 | §3.1 W1–W5 complete: reusable procedures committed (READY); argv re-declared through `declare_estate_provider` with guarded scaffold; W6 closed as superseded (lane files frozen); W7 evidence recorded |
 | 2026-09-25 | Live-database research complete: scenario declaration tables, minimum row set, recipes A/B/C, and procedure catalog documented in `docs/scenario-declaration-mechanics.md`; `invoke` scenario declaration is the next unit |
+| 2026-09-25 | §8.1: direct `invoke` dry-run green (scenario_version_pk 102123); procedure-creation file blocked on error 156; files pushed to sfx-embody `5a555dc`; estate unchanged |
 
 ## 8. Scenario coverage register
 
@@ -194,3 +195,11 @@ through the procedure as the parity proof.
 **Order and parity proof:** dry-run 1 (evidence), commit 2–3, dry-run 4 (parity), commit 5. Parity
 means identical values for capability, `scenario_version_pk`, all faces, operation, and
 `port_version_pk`, plus idempotent replay through the procedure.
+
+**Status 2026-09-25:** file 1 dry-run GREEN and rolled back (capability `sda-cli`, scenario `invoke`,
+`scenario_version_pk` 102123, faces input/event/outcome, operation `sda-cli-invoke.0`,
+`port_version_pk` 4325). Files 2–5 authored and pushed (sfx-embody `5a555dc`). File 2 blocks on
+`Incorrect syntax near the keyword 'procedure'` (156) at its `CREATE OR ALTER` batch; commit 2–3 and
+dry-runs 4–5 failed as a consequence. Estate unchanged by the failed runs. Next: isolate the
+procedure-creation batch (copy the working `declare-estate-provider-procedures` batch shape or use
+DROP + CREATE), then rerun commit 2–3, dry 4 (parity), commit 5.
