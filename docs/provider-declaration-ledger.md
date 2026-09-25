@@ -177,3 +177,20 @@ capability document (section 2); rows are added here as each scenario enters dec
 | --- | --- | --- | --- | --- |
 | `capability invoke` | yes | YES | provider declaration complete (argv); scenario declaration mechanics researched and documented; `invoke` scenario declaration pending | `declare-argv-*.commit.sql`; `declare-estate-provider-procedures.commit.sql`; `docs/scenario-declaration-mechanics.md` |
 | all others | see CLI doc | no | not started | — |
+
+### 8.1 Next unit: declare the `invoke` scenario
+
+Five files: direct path as the executable specification, then the procedure, then re-declaration
+through the procedure as the parity proof.
+
+| # | File | Role | Ends |
+| --- | --- | --- | --- |
+| 1 | `declare-cli-invoke-scenario.sql` | direct declaration: capability guard, contracts, one `declare_scenario` call; the executable specification and reference readback | ROLLBACK |
+| 2 | `declare-scenario-procedure.sql` | creates the document-driven scenario procedure (candidate `model.declare_scenario_document`, wrapping `declare_contract` + `declare_scenario`) | ROLLBACK |
+| 3 | `declare-scenario-procedure.commit.sql` | commit twin of 2 | COMMIT |
+| 4 | `declare-cli-invoke-scenario-through-procedure.sql` | re-declares `invoke` through the procedure; readback must match file 1 row-for-row | ROLLBACK |
+| 5 | `declare-cli-invoke-scenario-through-procedure.commit.sql` | commit twin of 4; the durable declaration | COMMIT |
+
+**Order and parity proof:** dry-run 1 (evidence), commit 2–3, dry-run 4 (parity), commit 5. Parity
+means identical values for capability, `scenario_version_pk`, all faces, operation, and
+`port_version_pk`, plus idempotent replay through the procedure.
