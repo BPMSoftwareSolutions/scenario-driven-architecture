@@ -29,6 +29,11 @@ and verify for `invoke` before any other scenario or provider is started. Covera
 | 3 Declared provider binding | `model.declare_scenario` with `operations` + `port_bindings` (`portId`, `platformCapabilityId`, `configuration.providerId`) | `declare-<p>-provider-binding.sql` | same |
 | 4 Declared provider | `model.scaffold_estate_provider_capability` (module, export, contracts, schemas) | `declare-<p>-provider.sql` | same |
 
+**Standard path (from argv on):** one provider document + `model.declare_estate_provider`. The four
+per-lane files above are the argv reference implementation and evidence; they are **frozen, not
+maintained, and not re-run** — the orchestrator owns declaration and re-declaration. Lane files are
+authored only to introduce a lane for the first specimen.
+
 **Rules learned the hard way:**
 1. **No `REPLACE` prerequisites in lane files.** A lane file may not reset a capability another lane
    owns. The orchestrator owns ordering.
@@ -67,8 +72,9 @@ the procedures are committed. The argv document dry-ran and committed through th
 (`declare_estate_provider` result: capability `argv-provider`, port `argv-reading-port`, mechanic
 `read-argv`, provider `argv-provider.provideArguments`; `MIGRATION COMMIT COMPLETE`). The
 orchestrator's scaffold is guarded with `IF NOT EXISTS` so re-declaration over committed state does
-not REPLACE referenced capabilities. W6 (remove the scaffold prerequisite from the argv mechanic
-lane files) pending. W7 recorded: the commit result sets are the declaration evidence; the
+not REPLACE referenced capabilities. **W6 closed as superseded:** the lane files are frozen evidence
+and are not re-run; the orchestrator owns re-declaration, so patching a lane file would maintain a
+path the flow no longer uses. W7 recorded: the commit result sets are the declaration evidence; the
 `read-projected-bodies` read returns zero bodies for this declaration-only provider, and `reveal`
 remains blocked (D1).
 
@@ -81,7 +87,7 @@ remains blocked (D1).
 | W3 | Dry-run `declare_estate_provider` with the argv document | lane 4 → 1 → 2 → 3 result sets in order |
 | W4 | Prove idempotence: run the same dry run again against the committed argv state | no resets, no FK conflicts, identical results |
 | W5 | Commit twin and commit; record the exact output here | `MIGRATION COMMIT COMPLETE` plus lane outputs recorded |
-| W6 | Remove the `scaffold_capability` prerequisite from `declare-argv-mechanic.sql`/`.commit.sql`, then re-commit argv in order (provider → mechanic) | argv provider form confirmed present |
+| W6 | ~~Remove the `scaffold_capability` prerequisite from `declare-argv-mechanic.sql`/`.commit.sql`, then re-commit argv in order~~ **CLOSED as superseded** — lane files are frozen evidence; the orchestrator owns re-declaration | n/a |
 | W7 | Verification read that survives defect D1 (`read-projected-bodies` or base-table read) | argv `Provider` cell moves from `C` to `V` |
 
 **Determinism requirements:** `CREATE OR ALTER` only; no `REPLACE` across lanes; fixed names across
@@ -157,7 +163,7 @@ verify:   read the declaration after commit (read path below)
 | 2026-09-25 | Four argv lane files dry-run green; committed port, provider, mechanic, binding; D1–D4 recorded; reusable procedures authored, not yet green |
 | 2026-09-25 | `declare-estate-provider-procedures.sql` added as work item §3.1 with W1–W7 exit criteria |
 | 2026-09-25 | Focus locked to the `invoke` scenario; CLI capability document added as the inventory reference (§8) |
-| 2026-09-25 | §3.1 W1–W5 complete: reusable procedures committed (READY); argv re-declared through `declare_estate_provider` with guarded scaffold; W6 pending; W7 evidence recorded |
+| 2026-09-25 | §3.1 W1–W5 complete: reusable procedures committed (READY); argv re-declared through `declare_estate_provider` with guarded scaffold; W6 closed as superseded (lane files frozen); W7 evidence recorded |
 
 ## 8. Scenario coverage register
 
