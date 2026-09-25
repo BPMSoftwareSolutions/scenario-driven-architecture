@@ -47,3 +47,8 @@ languages/typescript/runtimes/node/semantic-carrier-evaluator-provider.mjs text 
 kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json text eol=lf
 kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json text eol=lf
 kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json text eol=lf
+
+# The CLI invocation contract and its schemas bind the request vocabulary by
+# exact bytes; keep line endings stable across Windows and POSIX checkouts.
+kernel/contracts/cli/*.json text eol=lf
+kernel/schemas/cli-invocation-*.schema.json text eol=lf

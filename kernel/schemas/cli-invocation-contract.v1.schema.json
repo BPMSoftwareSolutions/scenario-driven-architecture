@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/cli-invocation-contract.v1.schema.json",
+  "title": "SDA CLI Invocation Contract v1",
+  "description": "Governs the admitted contract that declares the CLI invocation envelope, the request shape it admits, the declared operation vocabulary it binds to, and the vocabularies the entry path applies before a selected operation row is consulted. A vocabulary change is an edit to the admitted contract instance, not to language code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractType",
+    "contractId",
+    "deliveryType",
+    "deliveryMembers",
+    "requestSchemaRef",
+    "operationsAuthorityId",
+    "requestFields",
+    "inputTypes",
+    "observationAltitudes",
+    "defaultObservationAltitudes",
+    "traceObservationAltitudes",
+    "formatStyles",
+    "identityPatterns",
+    "defaultTimeoutMilliseconds",
+    "maximumTimeoutMilliseconds",
+    "maximumStandardInputBytes"
+  ],
+  "properties": {
+    "contractType": { "const": "cli-invocation-contract.v1" },
+    "contractId": { "type": "string", "minLength": 1 },
+    "deliveryType": { "const": "sfx-command-delivery.v1" },
+    "deliveryMembers": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "requestSchemaRef": { "type": "string", "minLength": 1 },
+    "operationsAuthorityId": { "const": "sda-kernel-command-operations.v1" },
+    "requestFields": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "inputTypes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "observationAltitudes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "defaultObservationAltitudes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "traceObservationAltitudes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "formatStyles": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "identityPatterns": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "defaultTimeoutMilliseconds": { "type": "integer", "minimum": 1 },
+    "maximumTimeoutMilliseconds": { "type": "integer", "minimum": 1 },
+    "maximumStandardInputBytes": { "type": "integer", "minimum": 1 }
+  }
+}

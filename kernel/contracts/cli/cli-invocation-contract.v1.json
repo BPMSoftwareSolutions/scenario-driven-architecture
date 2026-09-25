@@ -1,0 +1,35 @@
+{
+  "contractType": "cli-invocation-contract.v1",
+  "contractId": "sda-cli-invocation.v1",
+  "deliveryType": "sfx-command-delivery.v1",
+  "deliveryMembers": ["deliveryType", "operation", "request"],
+  "requestSchemaRef": "https://schemas.scenario-driven.dev/kernel/cli-invocation-request.v1.schema.json",
+  "operationsAuthorityId": "sda-kernel-command-operations.v1",
+  "requestFields": [
+    "object",
+    "verb",
+    "subject",
+    "namespace",
+    "input",
+    "inputType",
+    "query",
+    "as",
+    "scenario",
+    "format",
+    "display",
+    "observationAltitudes"
+  ],
+  "inputTypes": ["json", "text", "number", "boolean"],
+  "observationAltitudes": ["scenario", "mechanic", "provider", "physical"],
+  "defaultObservationAltitudes": ["scenario"],
+  "traceObservationAltitudes": ["scenario", "mechanic", "provider", "physical"],
+  "formatStyles": ["text", "markdown"],
+  "identityPatterns": {
+    "capability": "^[a-z][a-z0-9.-]*$",
+    "media": "^[a-f0-9]{64}$",
+    "provider": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"
+  },
+  "defaultTimeoutMilliseconds": 600000,
+  "maximumTimeoutMilliseconds": 2147483647,
+  "maximumStandardInputBytes": 8388608
+}
