@@ -759,15 +759,36 @@ successors).
 Landed on the Node lane (2026-09-25): the corpus and
 `languages/typescript/test/conformance/cli-invocation-contract.conformance.test.mjs` are wired into
 `npm test`; the full Node suite passes 450/450. C# and Python must consume the same corpus against
-the same contract document; that mirror is the next lane, ahead of the estate row install.
+the same contract document; that mirror follows the CLI-3/CLI-4 turns below.
 
 ### C5 — Ledger and next
 
 The new seam is recorded as primitive interpreter surface in the K032 ledger; the F1 reconciliation
-is still owed and no line-count reduction is claimed this turn. Retain the receipt and declare B2
-(invocation admission and envelope binding) as the next contract turn. The estate installs the
+is still owed and no line-count reduction is claimed this turn. Retain the receipt and declare CLI-3
+(command resolution) as the next contract turn, then CLI-4 (invocation binding); the Node chain
+reaches the graph before the C#/Python mirror. The estate installs the
 `sda-kernel-cli-invocation-contract.v1` row before the next kernel release; the Node kernel fails
 closed with `CLI_INVOCATION_CONTRACT_NOT_DECLARED` until then.
+
+### CLI boundaries before the graph (sequencing)
+
+The Node CLI chain reaches the execution graph before any language mirror. Four boundaries, each
+with an input contract and an output contract; every output contract is the next boundary's
+admitted input (the composition law, §6.1):
+
+| # | Boundary | Input contract | Output contract | Status |
+| --- | --- | --- | --- | --- |
+| CLI-1 | Physical invocation / request acquisition | argv, env, stdin + `cli-invocation-contract.v1` | `cli-invocation-request.v1` | Node landed |
+| CLI-2 | Invocation admission | `CliInvocationRequest` + `sfx-command-delivery.v1` + contract | `AdmittedInvocation` (admitted envelope and request) | Node landed |
+| CLI-3 | Command resolution | `AdmittedInvocation` + `sda-kernel-command-operations.v1` | `ResolvedCommand` (operation row, execution class, view/reader, format, input mode, stop) | owed; the operation authority has no schema |
+| CLI-4 | Invocation binding (graph gateway) | `ResolvedCommand` + interface authority (`readCliConfiguration`) + delivery authority (`readExecutionDelivery`) + input value | `ScenarioExecutionRequest` (`{capabilityId, namespaceId?, scenarioId?, target, input}` plus the assembled graph source) | owed; the request shape is implicit in `command-carrier.mjs:495-596` |
+| — | Execution graph admission | `ScenarioExecutionRequest` + graph authority | compile admission → `cell-execution-protocol.v1` (`admit-cell-input`) | declared |
+
+CLI-3's missing artifact is the schema for the operation authority document itself (its row fields
+are currently read observationally: `subject`, `query`, `views`, `formats`, `display`, `inputType`,
+`observationAltitudes`, `input`, `scenario`, `reader`, `readers`, `execution`, `stopWhen`,
+`subjectField`, `readerInputProjection`, `viewInputProjection`, `request`). CLI-4's missing artifact
+is the canonical execution-request contract the graph admits.
 
 ### Parallel hygiene (not on the critical path)
 
@@ -831,4 +852,7 @@ no classifier tooling; no new vocabulary invented in code; no behavior change.
   `kernel/schemas/cli-invocation-contract.v1.schema.json`, and
   `kernel/contracts/cli/cli-invocation-contract.v1.json` (authored and consumed on the Node lane;
   C#/Python mirror and estate row install owed).
+- CLI-3 contract: schema for the `sda-kernel-command-operations.v1` authority document plus the
+  resolved-command output shape.
+- CLI-4 contract: the canonical execution-request contract the graph admits.
 - Declared homes for the remaining CLI literals listed in F4.
