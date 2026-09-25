@@ -250,3 +250,39 @@ The horizontal F-waves put the observer last, so turns had no observer impact un
 | **S5** expand + consumers | More families, host/website decode, pin/offline bundle | Per-family run proofs | per-slice go | Not started |
 
 U4/U5 are pulled forward inside S3/S4 field-by-field and family-by-family; F2/F3 as horizontal gates are retired.
+
+---
+
+## 13. Output-boundary slice ladder (adopted 2026-09-24)
+
+Governing: `docs/deterministic improvement that crosses the observability-telemetry boundary.md` ("the output-boundary directive"). It supersedes the S1–S5 naming in §12.3; the observer-first principle stands, the ladder is now O0–O6.
+
+**Laws (added to the law pack):**
+
+- **Observation-Projection:** observation profile determines what testimony is projected, not what execution occurs.
+- **Output-Boundary Convergence:** every slice terminates in a deterministic change observable across the consumer boundary; internal artifacts (tables, encoders, resolvers, dictionaries, migrations) are supporting work and do not constitute slice completion.
+- **Monotonic Output-Shape:** each accepted slice preserves previously proven observation semantics while moving the emitted shape toward `[ADDRESS][SIGNAL][VALUE][ΔTIME]`; breaking changes require versioned authority.
+- **Shared Slice Outcome:** lanes may own bounded internal work, but all lanes converge on one output-boundary proof.
+
+**Target:** an Observation Profile (`profileId`, scope, resolution OA0–OA8, signals, overlays, predicates, sampling) selects the projection of the same testimony; Executive, Architect, Debugger, Security, SRE, FinOps and Model-Evaluator are declared profiles, not code paths.
+
+**Ledger:**
+
+| Step | Output-shape delta | Status |
+| --- | --- | --- |
+| O0 | verbose semantic strings + JSON (host `eventId`) | baseline |
+| O1 | + observation altitude class (OA5/OA6/OA7/OA8) surfaced per record | **in progress** |
+| O2 | + stable addressed node (numeric `cellRef`/`edgeRef`; content identity `canonicalDigest`) | **landed** (bridge `62497c2`) |
+| O3 | + numeric signal/value projection (dictionary IDs decode to node/signal/value) | not started |
+| O4 | + overlays on addressed nodes (latency, tokens, cost, health, …) | not started |
+| O5 | + configurable resolution (declared profiles/subscriptions) | not started |
+| O6 | + compact frame (`[ADDRESS][SIGNAL][VALUE][ΔTIME]`) | not started |
+
+Every slice pins four things before a lane starts: deterministic goal; starting output shape; required ending output shape with its decoded meaning; proof command (an actual invocation, not only tests).
+
+**Slice O1 pinned:**
+
+- **Goal:** every forwarded observer record surfaces its observation altitude class as `payload.derived.observationAltitude`, deterministically derived from declared testimony fields.
+- **Starting shape:** `derived = {symbolTableDigest?, cellRef?/edgeRef?, canonicalDigest, canonicalByteLength}`.
+- **Ending shape:** `derived` gains `observationAltitude` — cell testimony by `cellAltitude` (scenario→OA5, mechanic→OA7, provider→OA8, physical→OA8); edge testimony and run lifecycle/delivery/timing→OA6; captured graph→OA3; provider/model shapes→OA8. The exact table is pinned in the bridge and its test, cited to `sfx-platform/docs/observation-altitudes.md` §2 and the directive's Slice 1 examples.
+- **Proof:** one launcher run against the real observer with a scratch bridge; assert each record's class; `node --test` green.
