@@ -7,6 +7,14 @@ all agents working this transformation record here, not in chat history.
 estate migration path plus a dry-run or commit output. A cell is only `C` when the commit ran and
 its output is recorded here.
 
+**Focus scenario (scope lock):** `capability invoke` — one capability identity; input required;
+`inputType`; runs the selected capability through `execution-delivery`; output is the declared
+scenario output (`command-surface.test.mjs:263-269`). The four lanes and work item §3.1 must land
+and verify for `invoke` before any other scenario or provider is started. Coverage is tracked in §8.
+
+**References:** the scenario inventory, providers, and boundaries live in
+`docs/sda-cli-capability-node-and-csharp-2026-09-25.md`; this ledger tracks declaration state only.
+
 **Evidence symbols:** `—` not started · `K` declared in the kernel registry only (not estate) ·
 `D` dry-run green · `C` committed · `V` verified by a read after commit.
 
@@ -144,3 +152,14 @@ verify:   read the declaration after commit (read path below)
 | --- | --- |
 | 2026-09-25 | Four argv lane files dry-run green; committed port, provider, mechanic, binding; D1–D4 recorded; reusable procedures authored, not yet green |
 | 2026-09-25 | `declare-estate-provider-procedures.sql` added as work item §3.1 with W1–W7 exit criteria |
+| 2026-09-25 | Focus locked to the `invoke` scenario; CLI capability document added as the inventory reference (§8) |
+
+## 8. Scenario coverage register
+
+Declaration coverage is tracked per scenario. The full inventory of 21 scenarios is in the CLI
+capability document (section 2); rows are added here as each scenario enters declaration.
+
+| Scenario | Declared row | In scope | Declaration state | Evidence |
+| --- | --- | --- | --- | --- |
+| `capability invoke` | yes | YES | in progress — argv provider lanes committed; reusable procedures at §3.1 | `declare-argv-*.commit.sql`; `declare-estate-provider-procedures.sql` |
+| all others | see CLI doc | no | not started | — |
