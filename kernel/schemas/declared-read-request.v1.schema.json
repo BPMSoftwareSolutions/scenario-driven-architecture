@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/declared-read-request.v1.schema.json",
+  "title": "SDA Declared Read Request v1",
+  "description": "Provider contract: the request the declared-read provider admits. readId names a declared read of the boot data-access authority; authorityId optionally selects the authority row the read serves; input carries the read's own declared parameters; options bound the read without selecting its meaning.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["readId"],
+  "properties": {
+    "readId": { "type": "string", "minLength": 1 },
+    "authorityId": { "type": "string", "minLength": 1 },
+    "input": { "type": "object" },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rowLimit": { "type": "integer", "minimum": 1 },
+        "retainObjects": { "type": "boolean" },
+        "documents": { "type": "boolean" },
+        "resolution": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

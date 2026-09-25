@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/declared-read-result.v1.schema.json",
+  "title": "SDA Declared Read Result v1",
+  "description": "Provider contract: the result the declared-read provider returns. Recordsets carry the read's own declared result mapping; the identity fields pin the coherent snapshot every read in one session shares, so a consumer can refuse an incoherent bundle rather than assemble one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["recordsets", "snapshotId", "projectionDigest", "viewDefinitionDigest"],
+  "properties": {
+    "recordsets": {
+      "type": "array",
+      "items": { "type": "array", "items": { "type": "object" } }
+    },
+    "snapshotId": { "type": "string", "minLength": 1 },
+    "projectionDigest": { "type": "string", "minLength": 1 },
+    "viewDefinitionDigest": { "type": "string", "minLength": 1 },
+    "truncated": { "type": "boolean" }
+  }
+}

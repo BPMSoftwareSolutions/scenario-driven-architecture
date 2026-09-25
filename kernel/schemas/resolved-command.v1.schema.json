@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/resolved-command.v1.schema.json",
+  "title": "SDA Resolved Command v1",
+  "description": "CLI-3 output: the operation row the declared resolution selected for an admitted invocation, its execution class, the admitted options, and the resolved presentation and reader. The operation row itself is governed by the CLI invocation contract's operation schema; this document governs the resolved state handed to invocation binding.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commandType", "operationKey", "operation", "executionClass", "options"],
+  "properties": {
+    "commandType": { "const": "resolved-command.v1" },
+    "operationKey": { "type": "string", "minLength": 1 },
+    "operation": { "type": "object", "minProperties": 1 },
+    "declaredVerb": { "type": "string", "minLength": 1 },
+    "executionClass": { "enum": ["invocation", "declared-read"] },
+    "options": { "$ref": "#/$defs/options" },
+    "presentation": { "$ref": "#/$defs/presentation" },
+    "readerCapability": { "type": "string", "minLength": 1 }
+  },
+  "$defs": {
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subject": { "type": "string", "minLength": 1 },
+        "namespace": { "type": "string", "minLength": 1 },
+        "query": { "type": "string", "minLength": 1 },
+        "scenario": { "type": "string", "minLength": 1 },
+        "view": { "type": "string", "minLength": 1 },
+        "format": { "type": "string", "minLength": 1 },
+        "display": { "type": "boolean" },
+        "inputType": { "type": "string", "minLength": 1 },
+        "observationAltitudes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "presentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format"],
+      "properties": {
+        "format": { "type": "string", "minLength": 1 },
+        "namedPresentation": { "type": "string", "minLength": 1 },
+        "view": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

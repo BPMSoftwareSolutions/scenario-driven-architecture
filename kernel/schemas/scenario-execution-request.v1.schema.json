@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/scenario-execution-request.v1.schema.json",
+  "title": "SDA Scenario Execution Request v1",
+  "description": "CLI-4 output: the canonical execution request the execution graph admits after operation resolution, authority binding, and input binding. The graph source carries the declared topology; this document carries the admitted invocation facts. The bound input document is governed by the capability's own declared input contract and is admitted before this request is assembled.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["requestType", "capabilityId", "target"],
+  "properties": {
+    "requestType": { "const": "scenario-execution-request.v1" },
+    "capabilityId": { "type": "string", "minLength": 1 },
+    "namespaceId": { "type": "string", "minLength": 1 },
+    "scenarioId": { "type": "string", "minLength": 1 },
+    "target": { "type": "string", "minLength": 1 },
+    "inputContractId": { "type": "string", "minLength": 1 },
+    "input": {}
+  }
+}

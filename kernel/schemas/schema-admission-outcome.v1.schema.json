@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/schema-admission-outcome.v1.schema.json",
+  "title": "SDA Schema Admission Outcome v1",
+  "description": "Provider contract: the outcome of admitting a value against a declared JSON Schema. ADMITTED carries the admitted value; REJECTED carries neutral findings and no admitted value. A malformed schema is an engine error, not a disposition, and is not representable here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["disposition"],
+  "properties": {
+    "disposition": { "enum": ["ADMITTED", "REJECTED"] },
+    "value": {},
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string" },
+          "code": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

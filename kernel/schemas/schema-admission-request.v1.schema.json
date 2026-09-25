@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/schema-admission-request.v1.schema.json",
+  "title": "SDA Schema Admission Request v1",
+  "description": "Provider contract: the request the schema-admission provider admits. schema is an admitted JSON Schema document; value is the candidate value. An absent value is admitted only when the schema admits absence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema"],
+  "properties": {
+    "schema": { "type": "object", "minProperties": 1 },
+    "value": {}
+  }
+}
