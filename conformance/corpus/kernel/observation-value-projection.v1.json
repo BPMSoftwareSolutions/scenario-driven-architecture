@@ -1,11 +1,11 @@
 {
   "conformanceType": "kernel-observation-value-projection-conformance.v1",
   "corpusId": "observation-value-projection.v1",
-  "status": "TARGET - authored by the O3 vector author 2026-09-24. The vector is the specification; the three language implementations must satisfy it. Vector first: no language implements the projection yet (see divergences), so every entry there is an owed fix.",
+  "status": "REFERENCE - authored by the O3 vector author 2026-09-24; all three language implementations and the bridge decode consumer satisfy it (verified 2026-09-24: C# 400/400, Node 69/69 + 450/450, Python 768, bridge 42/42; cross-language equality 9/9). Divergences are now reference.",
   "meaning": "The declared numeric value projection on the kernel observation filter seam (KernelObservation.CreateObservationFilter in C#, createObservationFilter in Node, create_observation_filter in Python). objectFields.valueDictionaries declares an exact, case-sensitive string value -> integer ID map per field name, and objectFields.valueProjections lists the {field, idField} pairs the authority declares. The filter applies the declared projections after the U2 scalar pick: a string value present in its dictionary emits the declared integer ID as idField; an unknown value, an absent field, a non-string value, a declared-but-empty dictionary and an authority that declares no projections all emit no ID and no ID is ever invented. A projection that references a missing dictionary is a declared inconsistency and fails authority resolution. The same authority fixture, inputs and expected outputs must hold in C#, Node and Python, and the bridge decode consumer reads the same dictionary from the estate artifact to decode the ID back to its value.",
   "authority": [
     "sfx-embody/sql/migrations/extend-observation-telemetry-allowlist-dedupe.sql (U1, live estate authority: the source of truth for every fixture member other than the O3 projection delta; its declared statement value is mirrored verbatim in the u1Authority fixture)",
-    "sfx-embody/sql/migrations/ (the O3 migration re-declaring read-observation-telemetry-authority with objectFields.valueDictionaries.disposition, objectFields.valueProjections and observationFields.dispositionId is being installed in parallel by the estate lane; once installed, that live row is the source of truth and this corpus's o3Declared fixture follows it)",
+    "sfx-embody/sql/migrations/extend-observation-telemetry-value-ids.sql (O3; installed 2026-09-24, port definition_digest e1c88b44...; disposition 1-6, valueProjections, dispositionId at index 38) and declare-observation-telemetry-value-id-contracts.sql (contract declares valueDictionaries/valueProjections); the live row is the source of truth and the o3Declared fixture follows it",
     "docs/sidefx-protocol-layer-foundations-plan-2026-09-24.md section 13 (output-boundary slice ladder: O3 numeric signal/value projection) and section 12.3 (S3 first numeric value IDs)",
     "docs/deterministic improvement that crosses the observability-telemetry boundary.md Slice 3 (signal/value dictionary crosses the boundary; the output-boundary directive)",
     "conformance/corpus/kernel/observation-filter.v1.json and kernel/schemas/kernel-observation-filter-conformance.v1.schema.json (U2: the scalar admission, shape, budget and refusal rules this corpus extends; every unstated rule is U2's)",
@@ -666,31 +666,31 @@
     ],
     "bridgeDecodeConsumer": {
       "file": "fractal-lab-providers/telemetry/bridge-sfx-observer.mjs",
-      "locus": "withDerived :59-76 (payload.derived)",
-      "detail": "The bridge decode consumer will read the same declared dictionary from the estate artifact (the live read-observation-telemetry-authority value, or its digest-pinned published artifact per R1) and decode dispositionId back to the declared value into payload.derived. It must not re-declare, renumber or extend the map; the observer stays opaque and hand-authored (D6/R3) and the plan's consumer decode map keeps one decoder per language."
+      "locus": "withDerived/projectionFor (payload.derived.projection)",
+      "detail": "Implemented 2026-09-24. The bridge reads the published artifact (telemetry/protocol-value-ids.v1.json, captured from the live read per R1) and decodes idField back to the declared value into payload.derived.projection; an unknown ID renders UNRESOLVED and a missing/malformed artifact is a visible projectionError. It does not re-declare the map; the observer stays opaque (D6/R3)."
     }
   },
   "divergences": [
     {
       "language": "csharp",
       "file": "languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs",
-      "lines": "129-211 CreateObservationFilter, guard :146-148",
-      "state": "diverges",
-      "detail": "Reads observationFields, entryFields, display, providerEvidence, shapes and the budgets, but never reads objectFields.valueDictionaries or objectFields.valueProjections: a disposition projection emits no dispositionId and a dangling projection does not refuse. Implementation owed."
+      "lines": "146-169 resolution, 203-222 application",
+      "state": "reference",
+      "detail": "Reads valueDictionaries and valueProjections generically; exact IDs; unknown/absent/non-string omit idField; missing dictionary refuses OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED. Verified 2026-09-24 (9/9)."
     },
     {
       "language": "typescript",
       "file": "languages/typescript/src/kernel/bootstrap/command-carrier.mjs",
-      "lines": "307-365 createObservationFilter, guard :312-313",
-      "state": "diverges",
-      "detail": "Reads observationFields, entryFields, display, providerEvidence, shapes and the budgets, but never reads objectFields.valueDictionaries or objectFields.valueProjections: a disposition projection emits no dispositionId and a dangling projection does not refuse. Implementation owed."
+      "lines": "318-338 resolution, 362-373 application",
+      "state": "reference",
+      "detail": "Reads valueDictionaries and valueProjections generically; exact IDs; unknown/absent/non-string omit idField; missing dictionary refuses OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED. Verified 2026-09-24 (9/9)."
     },
     {
       "language": "python",
       "file": "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py",
-      "lines": "136-238 create_observation_filter, guard :153-160",
-      "state": "diverges",
-      "detail": "Reads observation_fields, entry_fields, display, providerEvidence, shapes and the budgets, but never reads valueDictionaries or valueProjections: a disposition projection emits no dispositionId and a dangling projection does not refuse. Implementation owed."
+      "lines": "164-189 resolution, 240-248 application",
+      "state": "reference",
+      "detail": "Reads valueDictionaries and valueProjections generically; exact IDs; unknown/absent/non-string omit idField; missing dictionary refuses OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED. Verified 2026-09-24 (9/9)."
     }
   ],
   "decisions": [

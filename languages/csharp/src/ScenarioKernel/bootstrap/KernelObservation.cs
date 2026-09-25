@@ -143,9 +143,30 @@ public static class KernelObservation
                     .Where(item => item is not null).Select(item => item!).ToList()
                     ?? (IReadOnlyList<string>)new List<string>()))
             .ToList();
+        // The declared numeric value projection: objectFields.valueDictionaries
+        // maps each declared dictionary name to an exact, case-sensitive string
+        // value -> declared integer ID map, and objectFields.valueProjections
+        // names the {field, idField} pairs the authority applies after the
+        // scalar pick. The kernel reads the declaration, never allocates or
+        // renumbers an ID, and no projection means no projection behaviour.
+        var valueDictionaries = authority?["objectFields"]?["valueDictionaries"] as JsonObject;
+        var valueProjections = (authority?["objectFields"]?["valueProjections"] as JsonArray)?
+            .Select(item => (
+                Field: item?["field"]?.GetValue<string>(),
+                IdField: item?["idField"]?.GetValue<string>()))
+            .Where(item => item.Field is not null && item.IdField is not null)
+            .Select(item => (Field: item.Field!, IdField: item.IdField!))
+            .ToList()
+            ?? new List<(string Field, string IdField)>();
         if (observationFields is null || entryFields is null || displayMembers is null || displayMembers.Count == 0
             || providerFields is null)
             throw new InvalidOperationException("OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED");
+        // A declared projection whose field has no declared dictionary (including
+        // a wholly absent valueDictionaries) is a declared inconsistency: it
+        // fails authority resolution before any observation is filtered. A
+        // declared but empty dictionary is not missing.
+        if (valueProjections.Any(projection => valueDictionaries?[projection.Field] is not JsonObject))
+            throw new InvalidOperationException("OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED");
         var deniedMembers = new HashSet<string>(
             (authority?["objectFields"]?["deniedMembers"] as JsonArray)?
                 .Select(item => item?.GetValue<string>()).Where(item => item is not null).Select(item => item!)
@@ -178,6 +199,26 @@ public static class KernelObservation
                     safe[key] = JsonValue.Create(ClipToByteBound(message, payloadByteBound));
                 else
                     safe[key] = member?.DeepClone();
+            }
+            // Apply the declared projections in declared order. The projection
+            // owns its idField: a declared field value the declared dictionary
+            // maps emits the declared numeric ID; an unknown, absent or
+            // non-string value emits nothing and clears any picked idField, so
+            // an unverified producer-supplied ID cannot ride the channel. The
+            // projected member is part of the assembled safe object before any
+            // size is computed.
+            foreach (var (field, idField) in valueProjections)
+            {
+                JsonNode? declaredId = null;
+                if (observation.TryGetPropertyValue(field, out var member)
+                    && member is JsonValue projectedValue
+                    && projectedValue.TryGetValue<string>(out var value)
+                    && valueDictionaries?[field] is JsonObject dictionary
+                    && dictionary.TryGetPropertyValue(value, out declaredId)
+                    && declaredId is not null)
+                    safe[idField] = declaredId.DeepClone();
+                else
+                    safe.Remove(idField);
             }
             var display = PickDeclared(observation["display"]?[displayName], entryFields);
             if (display is not null) safe["display"] = new JsonObject { [displayName] = display };

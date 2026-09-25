@@ -140,9 +140,12 @@ def create_observation_filter(authority: object) -> Callable[[Mapping[str, Any]]
     declared display entry members, the declared provider-evidence members and
     the declared shape members leave the channel. A shape is a closed object:
     denied members are stripped at any depth and an over-bound payload is
-    replaced by its canonical digest and byte length. The declared event and
-    invocation budgets drop shapes first, then provider evidence, and suppress
-    shapes permanently once the invocation budget is crossed.
+    replaced by its canonical digest and byte length. The declared value
+    projections derive the declared ID members from the declared dictionaries
+    after the scalar pick: an unknown, absent or non-string value emits no ID
+    and removes the declared ID member. The declared event and invocation
+    budgets drop shapes first, then provider evidence, and suppress shapes
+    permanently once the invocation budget is crossed.
     """
 
     observation_fields = authority.get("observationFields") if isinstance(authority, Mapping) else None
@@ -158,6 +161,32 @@ def create_observation_filter(authority: object) -> Callable[[Mapping[str, Any]]
         or not isinstance(provider_fields, list)
     ):
         raise RuntimeError("OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED")
+    value_dictionaries_value = (
+        object_fields.get("valueDictionaries") if isinstance(object_fields, Mapping) else None
+    )
+    value_dictionaries: Mapping[Any, Any] = (
+        value_dictionaries_value if isinstance(value_dictionaries_value, Mapping) else {}
+    )
+    value_projections_value = (
+        object_fields.get("valueProjections") if isinstance(object_fields, Mapping) else None
+    )
+    projections: list[tuple[str, str, Mapping[Any, Any]]] = []
+    if isinstance(value_projections_value, list):
+        for projection in value_projections_value:
+            if not isinstance(projection, Mapping):
+                continue
+            field = projection.get("field")
+            id_field = projection.get("idField")
+            if not isinstance(field, str) or not isinstance(id_field, str):
+                continue
+            if field not in value_dictionaries:
+                raise RuntimeError(
+                    "OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED"
+                )
+            dictionary = value_dictionaries[field]
+            projections.append(
+                (field, id_field, dictionary if isinstance(dictionary, Mapping) else {})
+            )
     observation_names = [str(name) for name in observation_fields]
     entry_names = [str(name) for name in entry_fields]
     display_name = str(display_members[0])
@@ -208,6 +237,15 @@ def create_observation_filter(authority: object) -> Callable[[Mapping[str, Any]]
                 safe[key] = _clip_to_byte_bound(member, payload_byte_bound)
             else:
                 safe[key] = member
+        for field, id_field, dictionary in projections:
+            if (
+                field in observation
+                and isinstance(observation[field], str)
+                and observation[field] in dictionary
+            ):
+                safe[id_field] = dictionary[observation[field]]
+            else:
+                safe.pop(id_field, None)
         display = observation.get("display")
         entry = _pick_declared(display.get(display_name) if isinstance(display, Mapping) else None, entry_names)
         if entry is not None:

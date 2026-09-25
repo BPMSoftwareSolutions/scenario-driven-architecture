@@ -315,6 +315,27 @@ export function createObservationFilter(authority) {
   const shapeFields = object(authority?.objectFields?.shapes)
     ? Object.entries(authority.objectFields.shapes).map(([name, members]) => [name, Array.isArray(members) ? members : []])
     : null;
+  // The declared value projections: each {field, idField} pair names the
+  // dictionary its field is read against and the derived member its declared
+  // ID occupies. The declaration is authority; the filter only reads it and
+  // never allocates, renumbers, repairs or infers an ID. A projection whose
+  // field has no declared dictionary (including an absent valueDictionaries)
+  // is a declared inconsistency and refuses at this authority-resolution
+  // locus; a declared but empty dictionary is not missing and projects
+  // nothing. Absent or empty valueProjections declares no projection, so the
+  // U2 behavior is unchanged.
+  const declaredDictionaries = object(authority?.objectFields?.valueDictionaries)
+    ? authority.objectFields.valueDictionaries : null;
+  const declaredProjections = Array.isArray(authority?.objectFields?.valueProjections)
+    ? authority.objectFields.valueProjections : null;
+  const valueProjections = (declaredProjections ?? []).map(projection => {
+    const field = projection?.field;
+    const idField = projection?.idField;
+    const dictionary = typeof field === 'string' ? declaredDictionaries?.[field] : undefined;
+    if (typeof field !== 'string' || typeof idField !== 'string' || !object(dictionary))
+      throw new Error('OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED');
+    return [field, idField, dictionary];
+  });
   const integerMember = (value, fallback) => Number.isInteger(value) ? value : fallback;
   const payloadByteBound = integerMember(authority?.objectFields?.payloadByteBound, 4096);
   const eventByteBudget = integerMember(authority?.objectFields?.eventByteBudget, 64 * 1024);
@@ -337,6 +358,18 @@ export function createObservationFilter(authority) {
       // cannot carry unbounded material.
       safe[key] = key === 'failureMessage' && typeof source[key] === 'string'
         ? clipToByteBound(source[key], payloadByteBound) : source[key];
+    }
+    // The declared projections apply after the scalar pick and before the
+    // event size is computed, in declared order: a present string value the
+    // dictionary declares emits its exact declared ID, and every other case
+    // (unknown value, absent field, non-string value, non-string dictionary
+    // key) emits no ID. The projection owns idField: when it emits nothing it
+    // removes the member, so a producer-supplied value under idField never
+    // rides the channel unverified.
+    for (const [field, idField, dictionary] of valueProjections) {
+      const value = Object.hasOwn(source, field) ? source[field] : undefined;
+      if (typeof value === 'string' && Object.hasOwn(dictionary, value)) safe[idField] = dictionary[value];
+      else delete safe[idField];
     }
     const entry = pickDeclared(source.display?.[displayMembers[0]], entryFields);
     if (entry) safe.display = { [displayMembers[0]]: entry };
