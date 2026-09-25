@@ -1,0 +1,121 @@
+# Provider declaration ledger (living)
+
+**Status:** Living ledger. Update every turn that touches a provider declaration. Version-controlled;
+all agents working this transformation record here, not in chat history.
+
+**Scope:** declaring the CLI providers in the `sfx-embody` estate through four lanes. Evidence is an
+estate migration path plus a dry-run or commit output. A cell is only `C` when the commit ran and
+its output is recorded here.
+
+**Evidence symbols:** `—` not started · `K` declared in the kernel registry only (not estate) ·
+`D` dry-run green · `C` committed · `V` verified by a read after commit.
+
+---
+
+## 1. The four lanes
+
+| Lane | Owner declaration | Lane file pattern | Evidence |
+| --- | --- | --- | --- |
+| 1 Declared port | `model.put_semantic_definition 'PORT'` with `{portId, platformCapabilityId}` | `declare-<p>-port.sql` | dry run + commit output |
+| 2 Declared mechanic | `put_semantic_definition 'MECHANIC'` + mechanic/mechanic_version inserts + `model.add_mechanic` | `declare-<p>-mechanic.sql` | same |
+| 3 Declared provider binding | `model.declare_scenario` with `operations` + `port_bindings` (`portId`, `platformCapabilityId`, `configuration.providerId`) | `declare-<p>-provider-binding.sql` | same |
+| 4 Declared provider | `model.scaffold_estate_provider_capability` (module, export, contracts, schemas) | `declare-<p>-provider.sql` | same |
+
+**Rules learned the hard way:**
+1. **No `REPLACE` prerequisites in lane files.** A lane file may not reset a capability another lane
+   owns. The orchestrator owns ordering.
+2. **Commit order:** provider (lane 4) → port (1) → mechanic (2) → binding (3), so later lanes never
+   reset earlier ones.
+3. **`install_provider_binding_change` is HTTP-only** (requires `endpoint.*`, `credential.*`,
+   `effectScope`). Host providers bind through `declare_scenario` port bindings.
+
+---
+
+## 2. Provider status
+
+| Provider | Port | Mechanic | Binding | Provider | Evidence / notes |
+| --- | --- | --- | --- | --- | --- |
+| argv | C | C | C | C | `declare-argv-*.commit.sql` ran; residual: lane 2's `scaffold_capability REPLACE` may have reset lane 4's provider form; `reveal` verification blocked (defect D1) |
+| stdin | — | — | — | — | |
+| stdout | — | — | — | — | |
+| stderr | — | — | — | — | |
+| sql-data-access | — | K | K | K | kernel registry (`semantic-execution-graph-declared-read-provider.mjs`); estate lanes not started |
+| filesystem | — | K | K | K | kernel registry (artifact store); estate lanes not started |
+| vault/credential | — | K | K | K | kernel registry (+ estate provider profiles); estate lanes not started |
+| process | — | K | K | K | kernel registry (`execute-bounded-process`); estate lanes not started |
+| clock | — | K | K | K | kernel registry (`read-clock`); estate lanes not started |
+
+`K` means the mechanic/binding/provider exists for the kernel's graph effects; it does **not** mean
+the provider is declared for the CLI's own use. The four columns track estate declaration.
+
+---
+
+## 3. Reusable procedures
+
+| Procedure | Signature | Status |
+| --- | --- | --- |
+| `model.declare_provider_port` | `@namespace_id, @port_id, @platform_capability_id` | authored in `declare-estate-provider-procedures.sql`; dry run FAILED (syntax in orchestrator) |
+| `model.declare_provider_mechanic` | `@capability_id, @mechanic_id, @meaning, @effect_classification, @source_profile, @native_floor, @input_contract, @outcome_contract, @output_field` | same |
+| `model.bind_provider_port` | `@capability_id, @port_id, @platform_capability_id, @provider_id, @scenario` | same |
+| `model.declare_estate_provider` | `@document nvarchar(max)` | same; calls the four lanes in order |
+| `model.scaffold_estate_provider_capability` | `@capability_id, @provider_module, @provider_export, @input_contract, @input_schema, @outcome_contract, @outcome_schema, @description, @on_exists` | exists in the estate |
+
+Also reverse-engineered (record in case of reuse): `put_semantic_definition @kind, @namespace, @id,
+@semantics` + outputs; `declare_contract @id, @schema`; `declare_scenario @capability_id, @scenario,
+@operations, @port_bindings`; `add_mechanic @capability_id, @mechanic_id, @mode, @arguments_json,
+@output_field, @position`; `configure_mechanic` is greeting-template only, not a mechanic declaration.
+
+---
+
+## 4. Provider declaration document
+
+`model.declare_estate_provider @document` takes one JSON document per provider:
+
+```json
+{
+  "capabilityId": "...",
+  "providerModule": "src/resolvers/<lang>/<name>.mjs",
+  "providerExport": "...",
+  "description": "...",
+  "input":   { "contract": "...", "schema": { } },
+  "outcome": { "contract": "...", "schema": { } },
+  "port":    { "portId": "...", "platformCapabilityId": "..." },
+  "mechanic": { "mechanicId": "...", "meaning": "...", "effectClassification": "...",
+                "sourceProfile": "...", "nativeFloor": true,
+                "inputContract": "...", "outcomeContract": "...", "outputField": "..." },
+  "binding": { "providerId": "..." },
+  "scenario": { "scenarioId": "...", "inputId": "...", "inputContract": "...", "outcomeId": "...",
+                "outcomeContract": "...", "eventId": "...", "eventAuthority": "...",
+                "terminal": true, "root": true, "given": "...", "when": "...", "then": "..." }
+}
+```
+
+---
+
+## 5. Runbook
+
+```text
+dry run:  node ../scenario-driven-architecture/languages/typescript/src/kernel/bootstrap/run-migration.mjs <lane>.sql
+commit:   copy the file and replace ROLLBACK TRANSACTION; with COMMIT TRANSACTION;, then run it
+order:    provider → port → mechanic → binding
+verify:   read the declaration after commit (read path below)
+```
+
+## 6. Known defects and risks
+
+- **D1 — `reveal` read defect:** `sfx capability reveal <id> --json` returns `OPERAND_NOT_MEASURABLE`
+  for `argv-provider` and the legacy CLI capabilities (`sda-json-query-cli.v1`,
+  `deliver-capability-change-cli`). Post-commit verification must use `read-projected-bodies` or a
+  base-table read until fixed.
+- **D2 — REPLACE hazard:** a lane file carrying `scaffold_capability @on_exists='REPLACE'` can reset
+  a capability another lane committed. Banned by rule 1.
+- **D3 — procedures syntax failure:** `declare-estate-provider-procedures.sql` fails with
+  `Incorrect syntax near '@document'` in `model.declare_estate_provider`; fix pending.
+- **D4 — argv verification gap:** the argv declarations are committed, but the provider form after
+  lane 2's `REPLACE` is unverified (blocked by D1).
+
+## 7. Change log
+
+| Date | Change |
+| --- | --- |
+| 2026-09-25 | Four argv lane files dry-run green; committed port, provider, mechanic, binding; D1–D4 recorded; reusable procedures authored, not yet green |
