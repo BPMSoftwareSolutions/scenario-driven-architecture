@@ -51,6 +51,21 @@ projections: "Generated C# consumers contain a mechanically sterile program seam
 orchestration, schema admission, transformation execution, telemetry, fixture proof, and CLI
 delivery remain admitted SDA platform mechanics."
 
+### Projection ownership (correction)
+
+An earlier framing in this work said the seam projector had to be re-admitted centrally because the
+legacy `tools/` tree was archived by ADR-0015. That was reading a legacy implementation as intent.
+ADR-0013 §4 fixes the ownership:
+
+> Every language resolves itself as a fractal: each language resolver projects its own full tooling
+> surface (projector, CLI, adapters, document generation, compatibility transforms) from semantic
+> data through the same generic projection protocol. No central hand-authored projector survives.
+
+The legacy central generator that emitted the exemplar is an example of the **seam shape** only; its
+ownership is not the design intent. Each language lane owns its seam projection, reading the binding
+(`language`, `platformEntry`, `seam.path`); the emitted text stays the pure generated seam. There is
+no central projector artifact to re-admit and none should be built.
+
 Everything an earlier draft put in the facade — option acquisition, admission, `resolve-*` calls,
 input binding, request assembly, refusal mapping — runs **inside the platform entry**, driven by the
 binding document and the declared pipeline authority. The facade does not call the JSON; the facade
@@ -98,6 +113,9 @@ central missing JSON the facade requires.
 | `build-testimony-request` | `contractId`, `subject`, `scenarioId`, `testimony`, `plan` | declared request payload (`object`/`map`) |
 | `assemble-execution-request` | `selection`, `target`, `input` | `ScenarioExecutionRequest` |
 | `cli-application-binding.v1` | — | the binding document the generated seam names (see §2) |
+
+The seam itself is not a JSON artifact: each language resolver projects it from the binding, per
+the fractal closure above.
 
 Each lands with vectors in `conformance/corpus/kernel/command-pipeline.v1.json`; the corpus is the
 specification the three language lanes consume.
