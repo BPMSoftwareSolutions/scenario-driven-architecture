@@ -790,6 +790,34 @@ are currently read observationally: `subject`, `query`, `views`, `formats`, `dis
 `subjectField`, `readerInputProjection`, `viewInputProjection`, `request`). CLI-4's missing artifact
 is the canonical execution-request contract the graph admits.
 
+### Observer ledger: CLI-1..CLI-4 line assessment (2026-09-25)
+
+Measured by function-span sums over the Node bootstrap at `cde689a` (tests, help text, the
+observation filter (B8), and the boot session excluded). The reduction has not started: this turn
+replaced literals with contracted references and added the contract seam, so the chain is larger,
+not smaller. Roughly half of it is the DTO stitching and orchestration the transformation targets.
+
+| Segment | Lines | Class | Destination |
+| --- | ---: | --- | --- |
+| `entry.mjs` CLI subset (options, `parseCarrier`, stdin/input, envelope, dispatch) | ~380 | argv/stdin floor + orchestration | floor stays; parse/dispatch retire into the declared command carrier graph |
+| `cli-invocation-contract.mjs` | 102 | declared-contract interpreter (schema engine, vocabularies) | stays (primitive surface) |
+| `command-carrier.mjs` CLI subset (loaders, helper block, admission, execution preamble) | ~465 | ~124 DTO stitching, ~66 admission, ~235 orchestration | helpers → SEJ ops; admission stays; preamble → declared binding + execution request |
+| `invocation-boot.mjs` input binding (`readCliConfiguration` .. `canonicalInputValue`) | ~130 | DTO stitching | one declared input-binding transformation |
+| `delivery-read.mjs` | 17 | declared-authority read | stays |
+| **CLI-1..CLI-4 total (Node)** | **~1,100** | ~550-620 reducible | ~250-300 native floor + declared documents |
+
+The declared mechanics needed to retire the reducible half already exist and are vector-proven
+across five targets (`conformance/execution-graph/mechanics`: `if`, `let`, `path`, `object`,
+`merge`, `map`, `filter`, `find`, `equals`, `format`, `join`, `array`, and more). Concretely:
+`declaredOperation` and `namedPresentationOperation` are `find`/`path`; `declaredReader` and
+`deriveReading` are `if` + `path`; `applyInputProjection`, `declaredReaderInput`,
+`executedTestimonyRequest`, `buildCanonicalInput`, `bindJsonInput`, and `setInputPath` are
+`object`/`merge`/`path`/`literal` compositions; option applicability is declared selection.
+`readCliConfiguration`, `deriveReading`, and `loadExpressionEvaluator` are already duplicated
+across `command-carrier.mjs` and `invocation-boot.mjs` (~60 lines): the duplication is the first
+deletion target. The C#/Python equivalents carry ~4,100 lines of the same shape (K032 entries) and
+inherit the same reduction when mirrored.
+
 ### Parallel hygiene (not on the critical path)
 
 Ledger reconciliation (F1), binding boundary declarations (F2), classifier disposition (F6), and
