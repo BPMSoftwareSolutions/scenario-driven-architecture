@@ -15,7 +15,8 @@ and verify for `invoke` before any other scenario or provider is started. Covera
 **References:** the scenario inventory, providers, and boundaries live in
 `docs/sda-cli-capability-node-and-csharp-2026-09-25.md`; the live scenario declaration mechanics
 (tables, minimum rows, verified recipes, procedures) live in
-`docs/scenario-declaration-mechanics.md`; this ledger tracks declaration state only.
+`docs/scenario-declaration-mechanics.md`; the live execution/provider binding mechanics live in
+`docs/execution-binding-mechanics.md`; this ledger tracks declaration state only.
 
 **Evidence symbols:** `—` not started · `K` declared in the kernel registry only (not estate) ·
 `D` dry-run green · `C` committed · `V` verified by a read after commit.
@@ -204,6 +205,25 @@ error (line 2 of its batch), rolling back the whole transaction. `model.declare_
 is committed (`READY`). The through-contract declaration dry-ran green (`scenario_version_pk` 102130,
 `port_version_pk` 4332) and committed (`102132`/`4334`). sfx-embody `33b6b2a`.
 
-**Parity note:** direct and through-procedure ran as separate transactions, so PKs differ by run;
-parity is structural — same capability, scenario, faces, operation, and one port version per run.
-A literal PK-for-PK proof would require both paths in one transaction.
+**Parity:** structural — same capability, scenario, faces, operation, and one port version per run.
+
+### 8.2 Next unit: invoke execution boundary
+
+`sda-cli-invoke-port` currently binds the placeholder `sda-cli-invoke-port.v1` / `sda-cli.invoke`.
+The declared execution boundaries are documented in `docs/execution-binding-mechanics.md`; the
+graph-execution boundary is `platformCapabilityId sda-semantic-execution-graph-execution-port.v1`
+with provider `sda-semantic-execution-graph-execution.executeSemanticExecutionGraph`.
+
+| # | File | Role | Ends |
+| --- | --- | --- | --- |
+| 1 | `bind-cli-invoke-execution.sql` | re-bind `sda-cli-invoke-port` to the execution boundary (recipe A `bind_provider`, or recipe C `replace_port_configuration` when only configuration changes), with base-table readback | ROLLBACK |
+| 2 | `bind-port-execution-procedure.sql` | reusable document-driven binding procedure (candidate `model.bind_port_from_contract @contract_id, @port_binding_authority`) | ROLLBACK |
+| 3 | `bind-port-execution-procedure.commit.sql` | twin of 2 | COMMIT |
+| 4 | `bind-cli-invoke-execution-through-procedure.sql` | re-bind through the procedure; readback matches file 1 structurally | ROLLBACK |
+| 5 | `bind-cli-invoke-execution-through-procedure.commit.sql` | twin of 4; the durable binding | COMMIT |
+
+Caveats from live research: `bind_provider` refuses `PLATFORM_CAPABILITY_NOT_FOUND` unless the
+platform capability resolves in `sidefx:platform-capabilities`, and the boundary platform capability
+has no `model.capability` row — so file 1 either declares the boundary first or binds using an
+explicit declared platform capability. `add_provider`/`configure_provider` are not idempotent
+(duplicate digest 2627); `replace_port_configuration` requires exactly one open transaction.
