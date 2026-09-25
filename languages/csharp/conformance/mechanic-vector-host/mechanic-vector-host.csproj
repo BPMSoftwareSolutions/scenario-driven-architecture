@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\ScenarioKernel.Adapters\Consumer\SemanticTransformationEngine.cs" />
+    <Compile Include="..\..\src\ScenarioKernel.Adapters\Consumer\SemanticTransformationProgram.cs" />
   </ItemGroup>
 
 </Project>

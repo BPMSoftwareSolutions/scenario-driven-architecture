@@ -67,8 +67,8 @@ A refusal
 surfaces as `{"refused": <code>}` from either host, and the runner treats any
 thrown error or returned code as that target's refusal surface.
 
-Four declared mechanics have no vectors here. `bind-path` has no observing
-embodiment, and `canonical-json-byte-validation`,
+Three declared mechanics have no vectors here. `canonical-json-byte-validation`,
 `retained-lineage-authorization` and `canonical-artifact-byte-planning` each
 declare in their own authoring note that no embodiment observes them; their
-declared form is the contract an embodiment would have to satisfy.
+declared form is the contract an embodiment would have to satisfy. `bind-path`
+now has vectors (`bind-path.v1`) and embodiments in Node, C# and Python.

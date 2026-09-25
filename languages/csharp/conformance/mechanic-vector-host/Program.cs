@@ -8,11 +8,13 @@ Console.InputEncoding = System.Text.Encoding.UTF8;
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var payload = JsonNode.Parse(Console.In.ReadToEnd()!)!;
 var expression = payload["expression"] as JsonObject ?? throw new InvalidOperationException("expression required");
-var scope = payload["scope"] as JsonObject ?? new JsonObject();
+var declaredScope = payload["scope"] as JsonObject ?? new JsonObject();
+var scope = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+foreach (var binding in declaredScope) scope[binding.Key] = binding.Value;
 
 try
 {
-    var value = new SemanticTransformationEngine().Transform(expression, scope["input"], scope["root"]);
+    var value = new SemanticTransformationEngine().TransformInScope(expression, scope);
     Console.WriteLine(JsonSerializer.Serialize(new { value }));
 }
 catch (SemanticTransformationRefusalException refusal)

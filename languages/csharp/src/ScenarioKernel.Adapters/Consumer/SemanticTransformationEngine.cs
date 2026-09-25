@@ -73,6 +73,7 @@ public sealed class SemanticTransformationEngine
             "refuse" => throw Refuse(authority["code"]!.GetValue<string>()),
             "type" => JsonValue.Create(Eval("value")?.GetValueKind().ToString().ToLowerInvariant() switch { "true" or "false" => "boolean", null => "null", var kind => kind }),
             "lookup" => Lookup(Eval("value"), Eval("path")),
+            "bind-path" => BindPath(authority, scope),
             "object-entries" => ObjectEntries(Eval("value")),
             "object-from-entries" => ObjectFromEntries(Eval("value")),
             "structural-equals" => JsonValue.Create(CanonicalJson(Eval("left")) == CanonicalJson(Eval("right"))),
@@ -143,6 +144,36 @@ public sealed class SemanticTransformationEngine
             if (value is not JsonObject obj || !obj.TryGetPropertyValue(part, out value)) return null;
         }
         return value?.DeepClone();
+    }
+
+    /// <summary>Bind a value at a dotted path within a clone of the named carrier.
+    /// Prototype-pollution segments, empty paths/segments, and non-object carriers
+    /// are refusals, not values. A non-object intermediate is replaced by a fresh
+    /// object so a declared mapping always materializes its shape, and the source
+    /// carrier is never mutated.</summary>
+    private JsonNode BindPath(JsonObject authority, Dictionary<string, JsonNode?> scope)
+    {
+        var carrier = scope.GetValueOrDefault(authority["from"]?.GetValue<string>() ?? "input");
+        if (carrier is not JsonObject carrierObject) throw Refuse("OPERAND_NOT_OBJECT");
+        if (authority["path"] is not JsonValue pathValue || !pathValue.TryGetValue<string>(out var path))
+            throw Refuse("OPERAND_NOT_TEXT");
+        var segments = path.Split('.');
+        if (path.Length == 0 || segments.Any(segment => segment.Length == 0)) throw Refuse("PATH_NOT_DECLARED");
+        if (segments.Any(segment => segment is "__proto__" or "prototype" or "constructor"))
+            throw Refuse("PROTOTYPE_SEGMENT_REJECTED");
+        var result = (JsonObject)carrierObject.DeepClone();
+        var current = result;
+        for (var index = 0; index < segments.Length - 1; index++)
+        {
+            if (current[segments[index]] is not JsonObject next)
+            {
+                next = new JsonObject();
+                current[segments[index]] = next;
+            }
+            current = next;
+        }
+        current[segments[^1]] = Evaluate(authority["value"], scope)?.DeepClone();
+        return result;
     }
 
     private static JsonArray ObjectEntries(JsonNode? value)

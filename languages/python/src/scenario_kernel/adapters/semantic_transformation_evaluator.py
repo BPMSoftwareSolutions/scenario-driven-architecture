@@ -116,6 +116,30 @@ def value_at(source: Any, dotted_path: str) -> Any:
     return current
 
 
+_PROTOTYPE_SEGMENTS = frozenset({"__proto__", "prototype", "constructor"})
+
+
+def bind_path(carrier: Any, path: Any, value: Any) -> dict[str, Any]:
+    """Clone the carrier and bind the value at a dotted path; the source is untouched."""
+    if not _is_object(carrier):
+        _refuse("OPERAND_NOT_OBJECT")
+    if not isinstance(path, str):
+        _refuse("OPERAND_NOT_TEXT")
+    segments = path.split(".")
+    if path == "" or any(segment == "" for segment in segments):
+        _refuse("PATH_NOT_DECLARED")
+    if any(segment in _PROTOTYPE_SEGMENTS for segment in segments):
+        _refuse("PROTOTYPE_SEGMENT_REJECTED")
+    result = copy.deepcopy(carrier)
+    current = result
+    for segment in segments[:-1]:
+        if not _is_object(current.get(segment)):
+            current[segment] = {}
+        current = current[segment]
+    current[segments[-1]] = copy.deepcopy(value)
+    return result
+
+
 def canonicalize(value: Any) -> Any:
     if isinstance(value, list):
         return [canonicalize(member) for member in value]
@@ -385,6 +409,8 @@ def _evaluate(expression: Any, scope: dict, execution) -> Any:
                     return None
                 value = value[part]
         return value
+    if op == "bind-path":
+        return bind_path(scope.get(expression.get("from", "input")), expression.get("path"), ev(expression["value"]))
     if op == "object-entries":
         value = ev(expression["value"])
         if not isinstance(value, dict):
