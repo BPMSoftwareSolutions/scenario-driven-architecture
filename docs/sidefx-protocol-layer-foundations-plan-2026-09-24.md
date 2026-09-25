@@ -236,3 +236,17 @@ The builder directed "spin some agents and get this done". The §8 recommendatio
 | F0 (P0) | `../sda-wt-f0` / `sfx-f0-symbol-table` | **Complete — SDA `1861547`** (merged to main and pushed). 16-vector corpus + schema, C#/Node/Python derivations in UTF-16 code-unit order under the pinned digest, refusal laws, zero recorded-digest drift. Fresh verification passed: C# 218/218 (16 new), Node 60/60 + `test:sej` 277/277 (18 new), Python 591 (16 new); sensitivity proven in all three languages (arrival order and locale substitutions fail the corpus); no emitter/host/estate change. |
 | F1 (P1) | `../sda-wt-f1` / `sfx-f1-canonical-encoding` | **Complete — SDA `2baecfd` (corpus) and `bf0c2e1` (implementation)** (merged to main and pushed). 172-vector corpus + schema (two independent scratch cross-checks, RFC 8785 Appendix B anchors) and JCS-conformant canonical record + CE1 codec in C#/Node/Python. Fresh verification passed: C# 391/391 (173 new), Node `test:sej` 450/450 (173 new) + main entry 60/60, Python 764 (173 new); 18/18 cross-language vectors byte-identical; three independent sensitivity breaks caught; DP1-e additive with zero recorded-digest drift. |
 | F2 (U4) | not started | Gated by **DC-a** (D5 reaffirm/waive); DC-b–e ruled when F2/F3 start. P0 and P1 landed with D5 intact. |
+
+### 12.3 Vertical re-cut (2026-09-24)
+
+The horizontal F-waves put the observer last, so turns had no observer impact until F4. The builder required end-to-end slices: **every slice ends at the 8787 observer with a visible feed delta and a one-run proof**, and the foundations are consumed inside slices rather than gating integration.
+
+| Slice | End-to-end content | Proof | Wire/D5 | Status |
+| --- | --- | --- | --- | --- |
+| **S1** symbol identity live | Bridge imports P0, derives the symbol table from the captured-graph payload, attaches `payload.derived` (`symbolTableDigest`, `cellRef`, `edgeRef`) to forwarded records; records preserved verbatim | Live launcher run → real observer feed + bridge record; digest equals an independent recompute; refs resolve | none (consumer-only) | **Done — fractal-lab-providers `62497c2`**, verified live: hello graph `68cc2252…`, `cellRef 6`, `edgeRef 5`, 21/21 records preserved; tests 2/2 + 38/38; sensitivity proven |
+| **S2** canonical event identity live | Bridge imports P1, attaches the JCS canonical `sha256` per record (content-addressed event identity); optional CE1 hex for one family | Live run → stable per-record canonical hash, identical bytes across the three encoders | none (consumer-only) | Ready |
+| **S3** first numeric value IDs | Dictionary rows for one family (`disposition`) + additive `dispositionId` on testimony in three languages; bridge decodes via the published dictionary | Live run shows ID ↔ string agreement; unknown/deprecated fixture | thin — per-slice go | Not started |
+| **S4** first frame family | Preamble + CE1 frame for `delivery-phase`, riding `payload.frame`; bridge decodes; observer opaque | Live run: frame bytes equal JSON semantics | thin — per-slice go | Not started |
+| **S5** expand + consumers | More families, host/website decode, pin/offline bundle | Per-family run proofs | per-slice go | Not started |
+
+U4/U5 are pulled forward inside S3/S4 field-by-field and family-by-family; F2/F3 as horizontal gates are retired.
