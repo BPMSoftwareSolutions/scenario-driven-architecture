@@ -187,7 +187,7 @@ through the procedure as the parity proof.
 | # | File | Role | Ends |
 | --- | --- | --- | --- |
 | 1 | `declare-cli-invoke-scenario.sql` | direct declaration: capability guard, contracts, one `declare_scenario` call; the executable specification and reference readback | ROLLBACK |
-| 2 | `declare-scenario-procedure.sql` | creates the document-driven scenario procedure (candidate `model.declare_scenario_document`, wrapping `declare_contract` + `declare_scenario`) | ROLLBACK |
+| 2 | `declare-scenario-procedure.sql` | creates `model.declare_scenario_from_contract` (`@contract_id`, `@scenario_authority`; wrapping `declare_contract` + `declare_scenario`) | ROLLBACK |
 | 3 | `declare-scenario-procedure.commit.sql` | commit twin of 2 | COMMIT |
 | 4 | `declare-cli-invoke-scenario-through-procedure.sql` | re-declares `invoke` through the procedure; readback must match file 1 row-for-row | ROLLBACK |
 | 5 | `declare-cli-invoke-scenario-through-procedure.commit.sql` | commit twin of 4; the durable declaration | COMMIT |
