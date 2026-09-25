@@ -271,12 +271,14 @@ Governing: `docs/deterministic improvement that crosses the observability-teleme
 | Step | Output-shape delta | Status |
 | --- | --- | --- |
 | O0 | verbose semantic strings + JSON (host `eventId`) | baseline |
-| O1 | + observation altitude class (OA5/OA6/OA7/OA8) surfaced per record | **in progress** |
-| O2 | + stable addressed node (numeric `cellRef`/`edgeRef`; content identity `canonicalDigest`) | **landed** (bridge `62497c2`) |
+| O1 | + observation altitude class (OA3 graph; OA5 scenario; OA6 execution/edge/lifecycle/timing; OA7 mechanic; OA8 provider/physical) as `payload.derived.observationAltitude` | **landed — fractal-lab-providers `a740d14`**; verified live 24/24 on a real hello run (graph OA3, edge OA6, cell(scenario) OA5); tests 3/3 + repo 39/39; mapping pinned to `observation-altitudes.md` §2; residual: no behavioral unknown-family relay test |
+| O2 | + stable addressed node (numeric `cellRef`/`edgeRef`) | **landed** (bridge `62497c2`); content-identity `canonicalDigest` from P1 is available but not on the bridge yet |
 | O3 | + numeric signal/value projection (dictionary IDs decode to node/signal/value) | not started |
 | O4 | + overlays on addressed nodes (latency, tokens, cost, health, …) | not started |
 | O5 | + configurable resolution (declared profiles/subscriptions) | not started |
 | O6 | + compact frame (`[ADDRESS][SIGNAL][VALUE][ΔTIME]`) | not started |
+
+**Boundary designation (open):** O1/O2 cross the **bridge → telemetry-consumer** boundary (`payload.derived`, visible in the Fractal Lab telemetry entry). The 8787 SSE and the demo page remain unchanged per D6/R3. If the directive expects the raw observer feed/page itself to show the classified shape (its Slice 1/2 wording says "the observer must actually emit"), that requires either a gated observer edit or a producer-side (wire) emission — a decision to take before O3.
 
 Every slice pins four things before a lane starts: deterministic goal; starting output shape; required ending output shape with its decoded meaning; proof command (an actual invocation, not only tests).
 
