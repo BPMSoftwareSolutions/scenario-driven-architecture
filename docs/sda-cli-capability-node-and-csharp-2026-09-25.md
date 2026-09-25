@@ -44,30 +44,30 @@ reachable (`entry.mjs:84-103`; `KernelEntry.cs:110-134`).
 
 ## 2. Scenario inventory
 
-| Scenario | Declared row | Handled by | Node | C# | Notes |
-| --- | --- | --- | --- | --- | --- |
-| `capability observe` | yes | carrier | yes | yes | row supplies identity, options, path selection; behavior is carrier code |
-| `capability invoke` | yes | carrier | yes | yes | same |
-| `capability reveal` | yes | carrier | yes | yes | same |
-| `capability list` | yes | carrier | yes | yes | same |
-| `capability catalogue` | yes | carrier | yes | yes | same as `list` |
-| `capability find` | yes | carrier | yes | yes | same |
-| `capability circuit` | yes | carrier | yes | yes | same |
-| `capability compile` | yes | carrier | yes | yes | row declares the stop member |
-| `media artifact` | yes | carrier | yes | yes | reader NOT DETERMINABLE HERE |
-| `provider list` | yes | carrier | yes | yes | reader NOT DETERMINABLE HERE |
-| `provider reveal` | yes | carrier | yes | yes | reader NOT DETERMINABLE HERE |
-| `provider set` | yes | carrier | yes | yes | used internally by `provider add` |
-| `kernel acceptance-suite` | yes | carrier | yes | yes | served to `accept` |
-| `capability project` | no | entry branch | yes | no | row intentionally absent; projector removed; refused |
-| `install` | no | entry branch | yes | yes | resolver bootstrap scenario |
-| `verify` | no | entry branch | yes | yes | resolver bootstrap scenario |
-| `switch` | no | entry branch | yes | yes | resolver bootstrap scenario |
-| `provision` | no | entry branch | yes | yes | resolver bootstrap scenario |
-| `accept` | no | entry branch | yes | yes | resolver bootstrap scenario |
-| `provider add` | no | entry branch | yes | yes | resolver bootstrap scenario |
-| `provider update` | no | entry branch | no | yes | resolver bootstrap scenario |
-| `help` / no arguments | no | entry branch | yes | yes | entry surface, not an estate scenario |
+| Scenario | Declared row | Behavior in code | Handled by | Node | C# | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `capability observe` | yes | yes | carrier | yes | yes | row supplies presence/options/path selection; selected capability behavior is declared |
+| `capability invoke` | yes | yes | carrier | yes | yes | — |
+| `capability reveal` | yes | yes | carrier | yes | yes | row declares views and readers |
+| `capability list` | yes | yes | carrier | yes | yes | reader `list-capabilities` |
+| `capability catalogue` | yes | yes | carrier | yes | yes | resolves to `list-capabilities` |
+| `capability find` | yes | yes | carrier | yes | yes | reader NOT DETERMINABLE HERE |
+| `capability circuit` | yes | yes | carrier | yes | yes | reader `read-capability-circuit` |
+| `capability compile` | yes | yes | carrier | yes | yes | row declares `stopWhen` member `canonicalGraph` |
+| `media artifact` | yes | yes | carrier | yes | yes | reader NOT DETERMINABLE HERE |
+| `provider list` | yes | yes | carrier | yes | yes | reader NOT DETERMINABLE HERE |
+| `provider reveal` | yes | yes | carrier | yes | yes | reader NOT DETERMINABLE HERE |
+| `provider set` | yes | yes | carrier | yes | yes | used internally by `provider add` |
+| `kernel acceptance-suite` | yes | yes | carrier | yes | yes | served to `accept` |
+| `capability project` | no | yes | entry branch | yes | no | removed projector; row intentionally absent; refused |
+| `install` | no | yes | entry branch | yes | yes | resolver bootstrap scenario |
+| `verify` | no | yes | entry branch | yes | yes | resolver bootstrap scenario |
+| `switch` | no | yes | entry branch | yes | yes | resolver bootstrap scenario |
+| `provision` | no | yes | entry branch | yes | yes | resolver bootstrap scenario |
+| `accept` | no | yes | entry branch | yes | yes | resolver bootstrap scenario |
+| `provider add` | no | yes | entry branch | yes | yes | resolver bootstrap scenario |
+| `provider update` | no | yes | entry branch | no | yes | resolver bootstrap scenario |
+| `help` / no arguments | no | yes | entry branch | yes | yes | entry surface, not an estate scenario |
 
 **Correction note.** An earlier revision had one column, "Resolved from vocabulary", with values
 "yes" and "direct". That conflated two questions and read as if a "yes" scenario's behavior were
@@ -75,7 +75,13 @@ declared. It is not: for every row above the behavior lives in carrier or entry 
 row only supplies presence, options, and path selection. The same column also softened the fact
 that "direct" scenarios have **no declared row at all** — some are admitted resolver bootstrap,
 one is the entry help surface, and `project` is a removed projector. The table now states
-declared-row and handled-by separately.
+declared-row, behavior-in-code, and handled-by separately.
+
+**The behavior-in-code column is uniformly yes.** No CLI scenario's behavior is declared today.
+A declared row selects among code paths; it does not declare behavior. The column exists so that
+fact is stated rather than buried in a note. The differences that matter for declaration are
+therefore: does the scenario have a row (13 of 21), and where does its behavior live (carrier or
+entry).
 
 `--stdin-envelope` is not a scenario; it is an invocation form that carries any declared scenario
 (see section 1). Entry-branch scenarios are handled by the entry before any declared row is
