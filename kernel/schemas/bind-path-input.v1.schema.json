@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/bind-path-input.v1.schema.json",
+  "title": "SDA Bind Path Input v1",
+  "description": "Provider contract: the input the bind-path mechanic admits. carrier is the object to clone and bind into; path is the dotted literal path; value is the semantic value to bind. The expression form may name a carrier binding with `from`, which the provider resolves before this input is supplied. A segment naming a prototype member is refused with PROTOTYPE_SEGMENT_REJECTED; an empty path or empty segment is refused with PATH_NOT_DECLARED; a non-object carrier is refused with OPERAND_NOT_OBJECT.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["carrier", "path", "value"],
+  "properties": {
+    "carrier": { "type": "object" },
+    "path": { "type": "string", "minLength": 1 },
+    "value": {}
+  }
+}

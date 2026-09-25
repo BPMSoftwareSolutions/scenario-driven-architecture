@@ -57,3 +57,5 @@ kernel/schemas/resolved-command.v1.schema.json text eol=lf
 kernel/schemas/scenario-execution-request.v1.schema.json text eol=lf
 kernel/schemas/declared-read-*.schema.json text eol=lf
 kernel/schemas/schema-admission-*.schema.json text eol=lf
+kernel/schemas/bind-path-*.schema.json text eol=lf
+kernel/schemas/capability-interface-authority.v1.schema.json text eol=lf

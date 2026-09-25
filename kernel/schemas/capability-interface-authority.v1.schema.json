@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/capability-interface-authority.v1.schema.json",
+  "title": "SDA Capability Interface Authority v1",
+  "description": "Provider contract: the interface authority the capability-authority read returns on the graph source, projected to the shape the CLI path consumes. interfaces[].kind names the surface; a cli entry declares the input mapping, the ordered readings with their altitude sets, and the display projection. The graph source may carry additional members; this contract governs the CLI-relevant projection so the kernel reads it instead of scanning records.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["interfaces"],
+  "properties": {
+    "interfaces": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/interface" }
+    },
+    "portBindings": {
+      "type": "array",
+      "items": { "type": "object" }
+    }
+  },
+  "$defs": {
+    "interface": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["kind"],
+      "properties": {
+        "interfaceId": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["semantic", "cli", "api", "sdk", "ui", "mcp", "agent", "message", "rpc", "other"] },
+        "configuration": { "$ref": "#/$defs/configuration" }
+      }
+    },
+    "configuration": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "input": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/inputMapping" }
+          ]
+        },
+        "readings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reading" }
+        },
+        "display": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/display" }
+          ]
+        }
+      }
+    },
+    "inputMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "path"],
+      "properties": {
+        "type": { "type": "string", "minLength": 1 },
+        "contract": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "fields": { "type": "object" }
+      }
+    },
+    "reading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reading", "altitudes"],
+      "properties": {
+        "reading": { "type": "string", "minLength": 1 },
+        "altitudes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transformationId"],
+      "properties": {
+        "transformationId": { "type": "string", "minLength": 1 },
+        "as": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/bind-path-outcome.v1.schema.json",
+  "title": "SDA Bind Path Outcome v1",
+  "description": "Provider contract: the outcome of binding a value at a dotted path. value is a clone of the carrier with the value bound; the source carrier is never mutated. A refusal is a neutral code surfaced as an error, not a value: PROTOTYPE_SEGMENT_REJECTED, PATH_NOT_DECLARED, or OPERAND_NOT_OBJECT.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["value"],
+  "properties": {
+    "value": { "type": "object" }
+  }
+}

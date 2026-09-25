@@ -1,0 +1,114 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/bind-path.v1",
+  "mechanicId": "bind-path",
+  "meaning": "Write a value at a dotted path within a cloned carrier, rejecting prototype-pollution segments.",
+  "authoringNote": "Returns a clone of the carrier with the value bound at the dotted path; the source carrier is never mutated. Derived from the admitted input \"carrier, dotted path, value\".",
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [
+    {
+      "question": "Which refused segments exist, and what are their neutral codes?",
+      "ruling": "A path segment equal to `__proto__`, `prototype`, or `constructor` is refused with PROTOTYPE_SEGMENT_REJECTED. An empty path or an empty segment is refused with PATH_NOT_DECLARED. A non-object carrier (including an absent carrier) is refused with OPERAND_NOT_OBJECT.",
+      "rationale": "The declared meaning names prototype-pollution rejection; the other two refusals settle what would otherwise be target-specific behavior for malformed paths and carriers.",
+      "evidence": "languages/typescript/src/kernel/bootstrap/invocation-boot.mjs setInputPath and declared README ruling 'Composite operands are refused where the declaration names a scalar'."
+    },
+    {
+      "question": "What happens when an intermediate path segment is not an object?",
+      "ruling": "The non-object intermediate is replaced by a fresh object and binding continues.",
+      "rationale": "This preserves the retained input-binding behavior exactly: a declared mapping path always materializes its nested shape, so a partial or wrongly typed carrier is shaped by the declaration rather than refused.",
+      "evidence": "languages/typescript/src/kernel/bootstrap/invocation-boot.mjs setInputPath creates `{}` for a non-object intermediate."
+    },
+    {
+      "question": "Is the source carrier mutated?",
+      "ruling": "No. The outcome is a clone; the source carrier remains byte-identical.",
+      "rationale": "The declared meaning says 'cloned carrier'; shared mutation would make two consumers of one scope disagree across targets.",
+      "evidence": "languages/typescript/src/kernel/bootstrap/invocation-boot.mjs operates on a freshly built canonical object, not the source value."
+    }
+  ],
+  "vectors": [
+    {
+      "label": "bind at top level",
+      "expression": { "op": "bind-path", "from": "input", "path": "name", "value": { "op": "literal", "value": "Sidney" } },
+      "scope": { "input": {} },
+      "outcome": { "value": { "name": "Sidney" } }
+    },
+    {
+      "label": "bind at nested path creates intermediates",
+      "expression": { "op": "bind-path", "from": "input", "path": "payload.name", "value": { "op": "literal", "value": "Sidney" } },
+      "scope": { "input": {} },
+      "outcome": { "value": { "payload": { "name": "Sidney" } } }
+    },
+    {
+      "label": "bind overwrites an existing leaf",
+      "expression": { "op": "bind-path", "from": "input", "path": "a.b", "value": { "op": "literal", "value": 2 } },
+      "scope": { "input": { "a": { "b": 1 } } },
+      "outcome": { "value": { "a": { "b": 2 } } }
+    },
+    {
+      "label": "bind preserves sibling members",
+      "expression": { "op": "bind-path", "from": "input", "path": "a.b", "value": { "op": "literal", "value": 9 } },
+      "scope": { "input": { "a": { "b": 1, "c": 2 } } },
+      "outcome": { "value": { "a": { "b": 9, "c": 2 } } }
+    },
+    {
+      "label": "non-object intermediate is replaced by an object",
+      "expression": { "op": "bind-path", "from": "input", "path": "a.b", "value": { "op": "literal", "value": 1 } },
+      "scope": { "input": { "a": 5 } },
+      "outcome": { "value": { "a": { "b": 1 } } }
+    },
+    {
+      "label": "bind a composite value",
+      "expression": { "op": "bind-path", "from": "input", "path": "a", "value": { "op": "object", "fields": { "b": { "op": "literal", "value": 1 } } } },
+      "scope": { "input": {} },
+      "outcome": { "value": { "a": { "b": 1 } } }
+    },
+    {
+      "label": "bind from a named carrier binding",
+      "expression": { "op": "bind-path", "from": "carrier", "path": "name", "value": { "op": "literal", "value": "v" } },
+      "scope": { "carrier": { "x": 1 }, "source": "v" },
+      "outcome": { "value": { "x": 1, "name": "v" } }
+    },
+    {
+      "label": "prototype segment refused at the head",
+      "expression": { "op": "bind-path", "from": "input", "path": "__proto__.x", "value": { "op": "literal", "value": 1 } },
+      "scope": { "input": {} },
+      "outcome": { "notAdmitted": "PROTOTYPE_SEGMENT_REJECTED" }
+    },
+    {
+      "label": "prototype segment refused in the middle",
+      "expression": { "op": "bind-path", "from": "input", "path": "a.prototype.b", "value": { "op": "literal", "value": 1 } },
+      "scope": { "input": { "a": {} } },
+      "outcome": { "notAdmitted": "PROTOTYPE_SEGMENT_REJECTED" }
+    },
+    {
+      "label": "constructor segment refused",
+      "expression": { "op": "bind-path", "from": "input", "path": "constructor", "value": { "op": "literal", "value": 1 } },
+      "scope": { "input": {} },
+      "outcome": { "notAdmitted": "PROTOTYPE_SEGMENT_REJECTED" }
+    },
+    {
+      "label": "empty path refused",
+      "expression": { "op": "bind-path", "from": "input", "path": "", "value": { "op": "literal", "value": 1 } },
+      "scope": { "input": {} },
+      "outcome": { "notAdmitted": "PATH_NOT_DECLARED" }
+    },
+    {
+      "label": "empty segment refused",
+      "expression": { "op": "bind-path", "from": "input", "path": "a..b", "value": { "op": "literal", "value": 1 } },
+      "scope": { "input": {} },
+      "outcome": { "notAdmitted": "PATH_NOT_DECLARED" }
+    },
+    {
+      "label": "non-object carrier refused",
+      "expression": { "op": "bind-path", "from": "input", "path": "a", "value": { "op": "literal", "value": 1 } },
+      "scope": { "input": 5 },
+      "outcome": { "notAdmitted": "OPERAND_NOT_OBJECT" }
+    },
+    {
+      "label": "absent carrier refused",
+      "expression": { "op": "bind-path", "from": "input", "path": "a", "value": { "op": "literal", "value": 1 } },
+      "scope": {},
+      "outcome": { "notAdmitted": "OPERAND_NOT_OBJECT" }
+    }
+  ]
+}
