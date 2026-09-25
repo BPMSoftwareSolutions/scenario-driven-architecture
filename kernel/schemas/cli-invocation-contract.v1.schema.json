@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/kernel/cli-invocation-contract.v1.schema.json",
   "title": "SDA CLI Invocation Contract v1",
-  "description": "Governs the admitted contract that declares the CLI invocation envelope, the request shape it admits, the declared operation vocabulary it binds to, and the vocabularies the entry path applies before a selected operation row is consulted. A vocabulary change is an edit to the admitted contract instance, not to language code.",
+  "description": "Governs the admitted contract that declares the CLI invocation envelope, the request shape it admits, the declared operation vocabulary it binds to, and the vocabularies the entry path applies before a selected operation row is consulted. The contract carries the request schema itself so one authority read resolves the whole invocation surface. A vocabulary or shape change is an edit to the admitted contract instance, not to language code.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,7 +10,8 @@
     "contractId",
     "deliveryType",
     "deliveryMembers",
-    "requestSchemaRef",
+    "requestSchemaId",
+    "requestSchema",
     "operationsAuthorityId",
     "requestFields",
     "inputTypes",
@@ -18,10 +19,7 @@
     "defaultObservationAltitudes",
     "traceObservationAltitudes",
     "formatStyles",
-    "identityPatterns",
-    "defaultTimeoutMilliseconds",
-    "maximumTimeoutMilliseconds",
-    "maximumStandardInputBytes"
+    "identityPatterns"
   ],
   "properties": {
     "contractType": { "const": "cli-invocation-contract.v1" },
@@ -33,7 +31,8 @@
       "uniqueItems": true,
       "items": { "type": "string", "minLength": 1 }
     },
-    "requestSchemaRef": { "type": "string", "minLength": 1 },
+    "requestSchemaId": { "type": "string", "minLength": 1 },
+    "requestSchema": { "type": "object", "minProperties": 1 },
     "operationsAuthorityId": { "const": "sda-kernel-command-operations.v1" },
     "requestFields": {
       "type": "array",
@@ -75,9 +74,6 @@
       "type": "object",
       "minProperties": 1,
       "additionalProperties": { "type": "string", "minLength": 1 }
-    },
-    "defaultTimeoutMilliseconds": { "type": "integer", "minimum": 1 },
-    "maximumTimeoutMilliseconds": { "type": "integer", "minimum": 1 },
-    "maximumStandardInputBytes": { "type": "integer", "minimum": 1 }
+    }
   }
 }

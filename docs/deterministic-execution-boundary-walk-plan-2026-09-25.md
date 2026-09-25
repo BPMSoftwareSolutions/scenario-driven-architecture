@@ -706,11 +706,13 @@ vocabulary change is one contract edit, not a schema or code edit.
 
 `kernel/schemas/cli-invocation-contract.v1.schema.json` governs the contract document;
 `kernel/contracts/cli/cli-invocation-contract.v1.json` is the admitted instance carrying:
-`deliveryType` and the closed delivery member set; `requestSchemaRef`; `operationsAuthorityId`
-(`sda-kernel-command-operations.v1`); `requestFields`; `inputTypes`; `observationAltitudes`,
-`defaultObservationAltitudes`, `traceObservationAltitudes`; `formatStyles`; `identityPatterns`
-(capability, media, provider); `defaultTimeoutMilliseconds`; `maximumTimeoutMilliseconds`; and
-`maximumStandardInputBytes`.
+`deliveryType` and the closed delivery member set; `requestSchemaId` and the request schema itself
+(the contract is self-contained: one authority read resolves the whole invocation surface);
+`operationsAuthorityId` (`sda-kernel-command-operations.v1`); `requestFields`; `inputTypes`;
+`observationAltitudes`, `defaultObservationAltitudes`, `traceObservationAltitudes`; `formatStyles`;
+and `identityPatterns` (capability, media, provider). The default delivery timeout and the
+standard-input byte bound stay boot constants because they must be known before any authority read
+(resolver floor, C3).
 
 The estate installs the same document as authority row `sda-kernel-cli-invocation-contract.v1`,
 served by the existing `provider-authority` read (`command-carrier.mjs:18-19,31-40`). Until the row
@@ -736,6 +738,13 @@ Node lane (`entry.mjs`, `command-carrier.mjs`):
 C# and Python mirror the same contract digest in the same turn (shared law change, R2):
 `KernelEntry.cs` / `CommandCarrier.cs`, `entry.py` / `command_carrier.py`.
 
+Landed on the Node lane (2026-09-25): the contract loader and schema seam is
+`languages/typescript/src/kernel/bootstrap/cli-invocation-contract.mjs`, recorded as primitive
+interpreter surface in K032; `entry.mjs` and `command-carrier.mjs` read the contract and the
+literal groups are deleted. The turn replaces literals with contracted references; it does not
+claim a Class C line reduction (the carriers' own composition retires later through their recorded
+successors).
+
 ### C4 — Prove parity
 
 - Author `conformance/corpus/kernel/cli-invocation-contract.v1.json`: accept and refuse vectors for
@@ -747,10 +756,18 @@ C# and Python mirror the same contract digest in the same turn (shared law chang
 - Retain the receipt: native decisions and lines removed, literals replaced by authority
   references, disposition `BEHAVIOR PRESERVED`.
 
+Landed on the Node lane (2026-09-25): the corpus and
+`languages/typescript/test/conformance/cli-invocation-contract.conformance.test.mjs` are wired into
+`npm test`; the full Node suite passes 450/450. C# and Python must consume the same corpus against
+the same contract document; that mirror is the next lane, ahead of the estate row install.
+
 ### C5 — Ledger and next
 
-Record the downward move in the K032 ledger, retain the receipt, and declare B2 (invocation
-admission and envelope binding) as the next contract turn.
+The new seam is recorded as primitive interpreter surface in the K032 ledger; the F1 reconciliation
+is still owed and no line-count reduction is claimed this turn. Retain the receipt and declare B2
+(invocation admission and envelope binding) as the next contract turn. The estate installs the
+`sda-kernel-cli-invocation-contract.v1` row before the next kernel release; the Node kernel fails
+closed with `CLI_INVOCATION_CONTRACT_NOT_DECLARED` until then.
 
 ### Parallel hygiene (not on the critical path)
 
@@ -812,5 +829,6 @@ no classifier tooling; no new vocabulary invented in code; no behavior change.
 - Boundary pattern cards and classification receipts under `governance/`.
 - CLI invocation contract: `kernel/schemas/cli-invocation-request.v1.schema.json`,
   `kernel/schemas/cli-invocation-contract.v1.schema.json`, and
-  `kernel/contracts/cli/cli-invocation-contract.v1.json` (authored; estate row install owed).
+  `kernel/contracts/cli/cli-invocation-contract.v1.json` (authored and consumed on the Node lane;
+  C#/Python mirror and estate row install owed).
 - Declared homes for the remaining CLI literals listed in F4.

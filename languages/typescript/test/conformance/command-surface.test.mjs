@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { executeDatabaseCommand, validateDatabaseCommand } from '../../src/kernel/bootstrap/command-carrier.mjs';
 import { DATA_ACCESS_AUTHORITY_GROUND_READ } from '../../src/kernel/bootstrap/data-access.mjs';
 import { evaluateExpression } from '../../runtimes/node/semantic-transformation-evaluator.mjs';
+
+// The CLI invocation contract is declared authority. The conformance host reads
+// the same admitted document the kernel resolves from its retained row.
+const CLI_INVOCATION_CONTRACT = JSON.parse(readFileSync(
+  new URL('../../../../kernel/contracts/cli/cli-invocation-contract.v1.json', import.meta.url), 'utf8'));
 
 // The declared command surface on the Node carrier. A declared command never
 // collapses to DATABASE_COMMAND_REJECTED because a carrier did not honor a
@@ -35,7 +41,7 @@ const operations = {
 const envelope = (operation, request) => ({ deliveryType: 'sfx-command-delivery.v1', operation, request });
 const refusal = (operation, request) => {
   try {
-    validateDatabaseCommand(envelope(operation, request), operations);
+    validateDatabaseCommand(envelope(operation, request), operations, CLI_INVOCATION_CONTRACT);
     return null;
   } catch (error) {
     return error.message;
@@ -46,7 +52,7 @@ test('declared boolean formats admits the named observation format', () => {
   const request = validateDatabaseCommand(envelope('observe', {
     object: 'capability', verb: 'observe', subject: 'say-hello-world',
     input: {}, format: 'circuit', observationAltitudes: ['scenario']
-  }), operations);
+  }), operations, CLI_INVOCATION_CONTRACT);
   assert.equal(request.format, 'circuit');
 });
 
@@ -58,7 +64,7 @@ test('an undeclared observation format is refused specifically', () => {
   const declaredStyle = validateDatabaseCommand(envelope('observe', {
     object: 'capability', verb: 'observe', subject: 'say-hello-world',
     input: {}, format: 'markdown', observationAltitudes: ['scenario']
-  }), operations);
+  }), operations, CLI_INVOCATION_CONTRACT);
   assert.equal(declaredStyle.format, 'markdown');
 });
 
@@ -154,7 +160,8 @@ async function runDeclaredCommand(operation, request, operations, graphSource = 
   const facts = declaredGraphFacts(graphSource);
   const result = await executeDatabaseCommand(
     { deliveryType: 'sfx-command-delivery.v1', operation, request },
-    { sdaRoot: process.cwd(), commandOperations: operations, readQuery: facts.readQuery,
+    { sdaRoot: process.cwd(), commandOperations: operations, cliInvocationContract: CLI_INVOCATION_CONTRACT,
+      readQuery: facts.readQuery,
       readAuthority: async () => structuredClone(facts.bundle), resolveMechanic: facts.resolveMechanic });
   return { ...facts, result };
 }
@@ -186,13 +193,13 @@ test('an operation without a declared stop executes fully', async () => {
 
 test('the stop is declared on the operation row, never carried by the request', () => {
   const admitted = validateDatabaseCommand(envelope('capability compile',
-    { object: 'capability', verb: 'compile', subject: 'say-hello-world' }), compileOperations);
+    { object: 'capability', verb: 'compile', subject: 'say-hello-world' }), compileOperations, CLI_INVOCATION_CONTRACT);
   assert.equal(admitted.verb, 'compile');
   assert.equal(Object.hasOwn(admitted, 'planOnly'), false);
   assert.equal(Object.hasOwn(admitted, 'stopWhen'), false);
   for (const member of [{ planOnly: true }, { stopWhen: 'canonicalGraph' }, { stop: true }]) {
     assert.throws(() => validateDatabaseCommand(envelope('capability compile',
-      { object: 'capability', verb: 'compile', subject: 'say-hello-world', ...member }), compileOperations),
+      { object: 'capability', verb: 'compile', subject: 'say-hello-world', ...member }), compileOperations, CLI_INVOCATION_CONTRACT),
     error => error.message === 'DATABASE_COMMAND_REJECTED', JSON.stringify(member));
   }
   assert.equal(compileOperations.operations.compile.stopWhen.stateMember, 'canonicalGraph');
@@ -292,7 +299,7 @@ async function runJsonInput({ declared, catalog, input, inputType = 'json' }) {
   const result = await executeDatabaseCommand(
     { deliveryType: 'sfx-command-delivery.v1', operation: 'invoke',
       request: { object: 'capability', verb: 'invoke', subject: 'hello-world-sql', input, inputType } },
-    { sdaRoot: process.cwd(), commandOperations: inputOperations, readQuery,
+    { sdaRoot: process.cwd(), commandOperations: inputOperations, cliInvocationContract: CLI_INVOCATION_CONTRACT, readQuery,
       readAuthority: async () => structuredClone(bundle),
       resolveMechanic: async () => (configuration, state) => {
         captured.push(structuredClone(state.input));

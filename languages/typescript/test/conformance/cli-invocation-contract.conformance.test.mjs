@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { validateDatabaseCommand } from '../../src/kernel/bootstrap/command-carrier.mjs';
+import { declaredIdentity, declaredInputTypeOffered, declaredObservationAltitudesOffered }
+  from '../../src/kernel/bootstrap/cli-invocation-contract.mjs';
+
+// The shared CLI invocation contract corpus. The contract document is read from
+// the repository (the retained authority row carries the same bytes); the
+// operation rows are the corpus fixture. Every target must satisfy these
+// vectors with the same admission results and refusal codes.
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url);
+const readJson = name => JSON.parse(readFileSync(new URL(name, REPOSITORY_ROOT), 'utf8'));
+
+const corpus = readJson('conformance/corpus/kernel/cli-invocation-contract.v1.json');
+const contract = readJson(corpus.authorities.contractRef);
+const operations = corpus.authorities.operations;
+
+const refusal = envelope => {
+  try { validateDatabaseCommand(envelope, operations, contract); return null; }
+  catch (error) { return error.message; }
+};
+
+test('CLI invocation contract: the corpus and the admitted contract agree', () => {
+  assert.equal(corpus.conformanceType, 'kernel-cli-invocation-contract-conformance.v1');
+  assert.equal(contract.contractType, 'cli-invocation-contract.v1');
+  assert.equal(contract.requestSchemaId, readJson('kernel/schemas/cli-invocation-request.v1.schema.json').$id);
+  assert.deepEqual(contract.requestFields, Object.keys(contract.requestSchema.properties));
+});
+
+test('CLI invocation contract: carrier admission vectors', () => {
+  for (const vector of corpus.vectors) {
+    const envelope = vector.envelope
+      ?? { deliveryType: contract.deliveryType, operation: vector.operation, request: vector.request };
+    if (vector.expect.admission === 'ADMITTED') {
+      const admitted = validateDatabaseCommand(envelope, operations, contract);
+      assert.equal(admitted.object, vector.request.object, vector.vectorId);
+      assert.equal(admitted.verb, vector.request.verb, vector.vectorId);
+    } else {
+      assert.equal(refusal(envelope), vector.expect.refusal, vector.vectorId);
+    }
+  }
+});
+
+test('CLI invocation contract: declared vocabulary vectors', () => {
+  for (const vector of corpus.vocabularyVectors) {
+    if (vector.inputType !== undefined) {
+      assert.equal(declaredInputTypeOffered(vector.inputType, contract), vector.expect === 'OFFERED', vector.vectorId);
+    }
+    if (vector.observationAltitudes !== undefined) {
+      assert.equal(declaredObservationAltitudesOffered(vector.observationAltitudes, contract), vector.expect === 'OFFERED', vector.vectorId);
+    }
+    if (vector.identity !== undefined) {
+      assert.equal(declaredIdentity(contract, vector.identity.object).test(vector.identity.value), vector.expect === 'ADMITTED', vector.vectorId);
+    }
+  }
+});

@@ -10,19 +10,19 @@ import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable }
 import { readAuthority } from './authority-read.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { executeDatabaseCommand, createObservationFilter, loadCommandOperations } from './command-carrier.mjs';
+import { declaredIdentity, declaredInputTypeOffered, declaredObservationAltitudesOffered, loadCliInvocationContract }
+  from './cli-invocation-contract.mjs';
 import { emitDisplay, observationLine, createStreamClock } from './display-output.mjs';
 import { runProject } from './project.mjs';
 
-export const OBSERVATION_ALTITUDES = Object.freeze(['scenario', 'mechanic', 'provider', 'physical']);
-const INPUT_TYPES = new Set(['json', 'text', 'number', 'boolean']);
-const CAPABILITY_IDENTITY = /^[a-z][a-z0-9.-]*$/;
-const MEDIA_IDENTITY = /^[a-f0-9]{64}$/;
-// A declared provider identity (for example rapidapi/yahoo-finance166): the
-// entity name is the provider's own declared id, never a carrier table.
-const PROVIDER_IDENTITY = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
-// The default delivery bound is the boot's request bound: the recorded
-// acceptance's agent-lane invocation is a live governed model exchange and must
-// not be bounded more tightly than the boot's own request timeout.
+// The CLI invocation vocabulary and identity expressions are declared authority
+// (cli-invocation-contract.v1); the entry holds none of them.
+//
+// The default delivery bound and the standard-input byte bound are
+// pre-authority boot bounds: they must be known before any authority read, so
+// they remain resolver-floor constants rather than declared vocabulary. The
+// recorded acceptance's agent-lane invocation is a live governed model exchange
+// and must not be bounded more tightly than the boot's own request timeout.
 const DEFAULT_TIMEOUT_MS = 600_000;
 const MAXIMUM_STANDARD_INPUT_BYTES = 8 * 1024 * 1024;
 
@@ -137,7 +137,7 @@ function parseCarrierOptions(argv) {
   return parsed;
 }
 
-async function parseCarrier(argv, resolveCommandOperations, parsed = parseCarrierOptions(argv)) {
+async function parseCarrier(argv, resolveCommandOperations, parsed = parseCarrierOptions(argv), cliInvocationContract) {
   const { values, positionals } = parsed;
   if (values.help) return { values, help: true };
   if (values['stdin-envelope'] === true) {
@@ -147,8 +147,9 @@ async function parseCarrier(argv, resolveCommandOperations, parsed = parseCarrie
   }
   if (positionals.length === 0) return { values, help: true };
   if (values.timeout !== undefined) validateTimeout(values.timeout);
-  if (values['input-type'] !== undefined && !INPUT_TYPES.has(values['input-type'])) {
-    throw new KernelCarrierError('USAGE_ERROR', '--input-type must be json, text, number or boolean.', 2);
+  if (values['input-type'] !== undefined && !declaredInputTypeOffered(values['input-type'], cliInvocationContract)) {
+    throw new KernelCarrierError('USAGE_ERROR',
+      `--input-type must be ${declaredAlternatives(cliInvocationContract.inputTypes)}.`, 2);
   }
   // The operation vocabulary is the database's declared authority; the grammar
   // is built from it, never from a table carried here.
@@ -170,7 +171,7 @@ async function parseCarrier(argv, resolveCommandOperations, parsed = parseCarrie
   }
   const request = { object, verb: spec.verb ?? operation };
   if (spec.subject) {
-    const identity = spec.object === 'provider' ? PROVIDER_IDENTITY : spec.object === 'media' ? MEDIA_IDENTITY : CAPABILITY_IDENTITY;
+    const identity = declaredIdentity(cliInvocationContract, spec.object);
     if (operands.length !== 1 || !identity.test(operands[0])) {
       throw new KernelCarrierError('USAGE_ERROR', `Supply one ${spec.object} identity for ${object} ${verb}.`, 2);
     }
@@ -205,13 +206,14 @@ async function parseCarrier(argv, resolveCommandOperations, parsed = parseCarrie
       '--observation-altitude applies only to observation operations.', 2);
   }
   if (values['observation-altitude'] !== undefined
-    && !values['observation-altitude'].every(altitude => OBSERVATION_ALTITUDES.includes(altitude))) {
+    && !declaredObservationAltitudesOffered(values['observation-altitude'], cliInvocationContract)) {
     throw new KernelCarrierError('OPTION_NOT_APPLICABLE',
-      '--observation-altitude names a semantic altitude: scenario, mechanic, provider, physical.', 2);
+      `--observation-altitude names a semantic altitude: ${cliInvocationContract.observationAltitudes.join(', ')}.`, 2);
   }
   if (isObservation) {
     request.observationAltitudes = values['observation-altitude'] === undefined
-      ? (values.trace === true ? [...OBSERVATION_ALTITUDES] : ['scenario'])
+      ? [...(values.trace === true
+        ? cliInvocationContract.traceObservationAltitudes : cliInvocationContract.defaultObservationAltitudes)]
       : values['observation-altitude'];
   }
   return { values, verb: operation, request, commandOperations };
@@ -222,6 +224,10 @@ function validateTimeout(value) {
     throw new KernelCarrierError('INVALID_TIMEOUT', '--timeout must be a positive integer below 2147483648.', 2);
   }
 }
+
+// The declared vocabulary rendered as a human option list: `a, b or c`.
+const declaredAlternatives = values => values.length === 1 ? values[0]
+  : `${values.slice(0, -1).join(', ')} or ${values.at(-1)}`;
 
 async function readStandardInput(stdin) {
   const chunks = [];
@@ -299,7 +305,7 @@ export function findProviderAdd(argv) {
 // reads and its declared-graph carrier. The observation channel is the
 // declared telemetry allowlist (read-observation-telemetry-authority); the
 // projection lifecycle command is routed here too. No meaning is selected.
-export async function executeKernelCommand(envelope, { bootConfiguration, onObservation, commandOperations, prepareEnvelope, outputContext }) {
+export async function executeKernelCommand(envelope, { bootConfiguration, onObservation, commandOperations, cliInvocationContract, prepareEnvelope, outputContext }) {
   if (envelope.operation === 'project') {
     return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
   }
@@ -311,13 +317,15 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
     connectionName: connectionCredentialReference, requestTimeoutMs });
   let processEvidence;
   let projectionRequest;
+  let cliContract = cliInvocationContract;
   const setupTime = performance.now() - started;
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
     async (readQuery, sessionEvidence) => {
       if (prepareEnvelope) {
         await timed('command-vocabulary', async () => {
           commandOperations = await loadCommandOperations({ readQuery });
-          envelope = await prepareEnvelope(commandOperations);
+          cliContract = await loadCliInvocationContract({ readQuery });
+          envelope = await prepareEnvelope(commandOperations, cliContract);
         });
         if (envelope.operation === 'project') {
           projectionRequest = envelope.request;
@@ -334,13 +342,13 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
         const telemetry = await executeDatabaseCommand({ deliveryType: 'sfx-command-delivery.v1', operation: 'invoke',
           request: { object: 'capability', verb: 'invoke', subject: 'read-observation-telemetry-authority',
             input: { contractId: 'observation-telemetry-request.v1' } } },
-        { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority, commandOperations });
+        { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority, commandOperations, cliInvocationContract: cliContract });
         const filter = createObservationFilter(telemetry?.outcome?.result?.outcome ?? telemetry?.outcome?.result);
         observationSink = observation => onObservation?.(filter(observation));
       }
       const commandResult = await executeDatabaseCommand(envelope,
         { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority, spawnDeclared: processEvidence.spawnDeclared,
-          onObservation: observationSink, commandOperations, outputContext });
+          onObservation: observationSink, commandOperations, cliInvocationContract: cliContract, outputContext });
       if (commandResult.outcome?.evidence) commandResult.outcome.evidence.readSession = sessionEvidence;
       return commandResult;
     });
@@ -422,8 +430,8 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
       }
     }
     const timeoutMs = values.timeout === undefined ? DEFAULT_TIMEOUT_MS : Number(values.timeout);
-    const prepareEnvelope = async operations => {
-      parsed = await parseCarrier(argv, async () => operations, options);
+    const prepareEnvelope = async (operations, cliInvocationContract) => {
+      parsed = await parseCarrier(argv, async () => operations, options, cliInvocationContract);
       const request = { ...parsed.request };
       if (parsed.verb !== 'project') {
         const declaredSpec = parsed.commandOperations?.operations?.[parsed.verb];

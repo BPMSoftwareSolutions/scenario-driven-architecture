@@ -25,6 +25,9 @@ import { compileSemanticExecutionGraph } from "./semantic-execution-graph-compil
 const TARGET = "node";
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const readText = name => fs.readFileSync(path.join(REPOSITORY_ROOT, name), "utf8");
+// The CLI invocation contract is declared authority; this conformance host reads
+// the same admitted document the kernel resolves from its retained row.
+const CLI_INVOCATION_CONTRACT = JSON.parse(readText("kernel/contracts/cli/cli-invocation-contract.v1.json"));
 const readJson = name => JSON.parse(readText(name));
 const vector = readJson("conformance/execution-graph/graph-symbol-table.v1.json");
 const hostInvariance = readJson(vector.fixtureRefs.hostInvariance);
@@ -148,6 +151,7 @@ function compileViaCommandCarrier(fixture, host, input) {
     sdaRoot: REPOSITORY_ROOT,
     credentialVault: credentialVaultOf(host),
     commandOperations: COMMAND_OPERATIONS,
+    cliInvocationContract: CLI_INVOCATION_CONTRACT,
     readQuery: readQueryFor(fixture),
     readAuthority: async selection => structuredClone(selection.capabilityId === RUN_DECLARED_GRAPH_ID
       ? compileBundle(fixture.sources.rootScenarioId) : fixtureBundle(fixture.sources)),

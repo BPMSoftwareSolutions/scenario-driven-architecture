@@ -8,6 +8,7 @@ import { readExecutionDelivery } from './delivery-read.mjs';
 import { contentBytes, createDataAccess } from './data-access.mjs';
 import { EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE, executionGraphCapturedRecord }
   from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
+import { admitCliInvocationRequest, loadCliInvocationContract } from './cli-invocation-contract.mjs';
 
 // The kernel carrier's declared operation vocabulary. The verbs, the entity each
 // addresses, the input contract, the reader capability and the presentation
@@ -62,12 +63,7 @@ const object = value => value !== null && typeof value === 'object' && !Array.is
 // the kernel, never a capability input to bind through its CLI mapping.
 const suppliedGraphInput = value => object(value) && typeof value.capabilityId === 'string'
   && Array.isArray(value.scenarios) && Array.isArray(value.executionAuthorities);
-const requestFields = ['object', 'verb', 'subject', 'namespace', 'input', 'inputType', 'query', 'as', 'scenario', 'format', 'display', 'observationAltitudes'];
 
-// The declared display document's rendering styles. A named format outside this
-// set is a declared presentation the operation vocabulary must offer: an
-// operation that declares a reader of its own (the observation's circuit view).
-export const DECLARED_FORMAT_STYLES = Object.freeze(['text', 'markdown']);
 export function namedPresentationOperation(commandOperations, name) {
   const spec = commandOperations?.operations?.[name];
   return object(spec) && typeof spec.reader === 'string' && spec.reader.length > 0 ? name : undefined;
@@ -186,18 +182,21 @@ async function loadExpressionEvaluator(sdaRoot) {
   return expressionEvaluators.get(url.href);
 }
 
-export function validateDatabaseCommand(envelope, commandOperations) {
+export function validateDatabaseCommand(envelope, commandOperations, cliInvocationContract) {
   if (!object(commandOperations) || !object(commandOperations.operations)) throw new Error('COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED');
+  if (!object(cliInvocationContract)) throw new Error('CLI_INVOCATION_CONTRACT_NOT_DECLARED');
   const operations = commandOperations.operations;
-  if (!object(envelope) || envelope.deliveryType !== 'sfx-command-delivery.v1'
-    || !Object.keys(envelope).every(key => ['deliveryType', 'operation', 'request'].includes(key))) throw new Error('DELIVERY_PROTOCOL_REJECTED');
+  if (!object(envelope) || envelope.deliveryType !== cliInvocationContract.deliveryType
+    || !Object.keys(envelope).every(key => cliInvocationContract.deliveryMembers.includes(key))) throw new Error('DELIVERY_PROTOCOL_REJECTED');
   const request = envelope.request;
   const spec = declaredOperation(commandOperations, request) ?? (Object.hasOwn(operations, envelope.operation) ? operations[envelope.operation] : undefined);
   const declaredVerb = spec?.verb ?? envelope.operation;
   if (!spec || !object(request) || request.object !== spec.object || request.verb !== declaredVerb) throw new Error('DATABASE_OPERATION_NOT_OFFERED');
   const present = value => typeof value === 'string' && value.length > 0;
-  if (!Object.keys(request).every(key => requestFields.includes(key))
-    || (spec.subject ? !present(request.subject) : request.subject !== undefined)
+  // The request shape is the contract's own admitted schema; the declared
+  // member set, types and closed-object rule are data, never a carrier table.
+  admitCliInvocationRequest(request, cliInvocationContract);
+  if ((spec.subject ? !present(request.subject) : request.subject !== undefined)
     || (spec.query ? !present(request.query) : request.query !== undefined)) throw new Error('DATABASE_COMMAND_REJECTED');
   // An option the declared operation does not offer is not applicable; only a
   // malformed value for an offered option is an envelope rejection. A declared
@@ -232,7 +231,7 @@ export function validateDatabaseCommand(envelope, commandOperations) {
   // document.
   if (Array.isArray(spec.formats) && request.format !== undefined && !spec.formats.includes(request.format)) throw new Error('CAPABILITY_FORMAT_NOT_OFFERED');
   if (spec.formats === true && request.format !== undefined
-    && !DECLARED_FORMAT_STYLES.includes(request.format) && namedPresentationOperation(commandOperations, request.format) === undefined)
+    && !cliInvocationContract.formatStyles.includes(request.format) && namedPresentationOperation(commandOperations, request.format) === undefined)
     throw new Error('CAPABILITY_FORMAT_NOT_OFFERED');
   // Only the narrated view is formatted. A retained circuit is delivered as the
   // publication retains it, so a format there is refused rather than ignored.
@@ -434,7 +433,8 @@ export function createObservationFilter(authority) {
 // never opens a connection, names a repository or selects meaning.
 export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVault, onObservation, spawnDeclared, outputContext,
   readAuthority: suppliedAuthorityReader, readQuery, rootExecutionId, signal, collectProviderExecution, effectContextOverrides,
-  evaluateExpression: suppliedEvaluateExpression, resolveMechanic, dataAccess: suppliedDataAccess, commandOperations: suppliedCommandOperations }) {
+  evaluateExpression: suppliedEvaluateExpression, resolveMechanic, dataAccess: suppliedDataAccess, commandOperations: suppliedCommandOperations,
+  cliInvocationContract: suppliedCliInvocationContract }) {
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
   const observe = value => { observations.push(value); try { onObservation?.(value); } catch { /* Observation is not execution authority. */ } };
@@ -475,7 +475,9 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // retained row through the declared authority read -- never a shipped table.
   const commandOperations = suppliedCommandOperations
     ?? await measure('readCommandOperations', () => loadCommandOperations({ readQuery, dataAccess: suppliedDataAccess }));
-  const request = structuredClone(validateDatabaseCommand(envelope, commandOperations));
+  const cliInvocationContract = suppliedCliInvocationContract
+    ?? await measure('readCliInvocationContract', () => loadCliInvocationContract({ readQuery, dataAccess: suppliedDataAccess }));
+  const request = structuredClone(validateDatabaseCommand(envelope, commandOperations, cliInvocationContract));
   const requestSpec = declaredOperation(commandOperations, request);
   if (requestSpec === undefined) throw new Error('DATABASE_OPERATION_NOT_OFFERED');
   // The operation's declared execution class selects the carrier mechanism: an

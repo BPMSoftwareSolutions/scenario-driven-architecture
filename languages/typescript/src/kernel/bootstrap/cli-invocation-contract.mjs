@@ -1,0 +1,102 @@
+import Ajv2020 from 'ajv/dist/2020.js';
+import { contentBytes, createDataAccess } from './data-access.mjs';
+
+// The CLI invocation contract is declared authority, resolved from its retained
+// row through the same declared `provider-authority` read the operation
+// vocabulary uses. The contract carries the request shape as an admitted JSON
+// Schema and the vocabularies the entry path applies before a selected
+// operation row is consulted; this module holds no vocabulary of its own. A
+// new vocabulary value or shape is a contract edit, never a language change.
+export const CLI_INVOCATION_CONTRACT_AUTHORITY_ID = 'sda-kernel-cli-invocation-contract.v1';
+export const CLI_INVOCATION_CONTRACT_READ_ID = 'provider-authority';
+
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const requiredMembers = ['deliveryType', 'deliveryMembers', 'requestSchemaId', 'requestSchema',
+  'operationsAuthorityId', 'requestFields', 'inputTypes', 'observationAltitudes',
+  'defaultObservationAltitudes', 'traceObservationAltitudes', 'formatStyles', 'identityPatterns'];
+const requiredArrays = ['deliveryMembers', 'requestFields', 'inputTypes', 'observationAltitudes',
+  'defaultObservationAltitudes', 'traceObservationAltitudes', 'formatStyles'];
+
+function contractDocument(authority) {
+  if (!object(authority)) throw new Error('CLI_INVOCATION_CONTRACT_NOT_DECLARED:' + CLI_INVOCATION_CONTRACT_AUTHORITY_ID);
+  for (const member of requiredMembers) {
+    if (authority[member] === undefined || authority[member] === null)
+      throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:' + member);
+  }
+  for (const member of requiredArrays) {
+    if (!Array.isArray(authority[member]) || authority[member].length === 0)
+      throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:' + member);
+  }
+  if (!object(authority.requestSchema) || Object.keys(authority.requestSchema).length === 0)
+    throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:requestSchema');
+  if (!object(authority.identityPatterns) || Object.keys(authority.identityPatterns).length === 0)
+    throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:identityPatterns');
+  return Object.freeze({ ...authority });
+}
+
+const contractReads = new WeakMap();
+
+async function readCliInvocationContract(dataAccess) {
+  const result = await dataAccess.read(CLI_INVOCATION_CONTRACT_READ_ID,
+    { authorityId: CLI_INVOCATION_CONTRACT_AUTHORITY_ID }, { retainObjects: false, rowLimit: 10 });
+  const record = result?.recordsets?.[0]?.[0];
+  if (record === undefined) throw new Error('CLI_INVOCATION_CONTRACT_NOT_DECLARED:' + CLI_INVOCATION_CONTRACT_AUTHORITY_ID);
+  let document;
+  try { document = JSON.parse(contentBytes(record.content_bytes).toString('utf8')); }
+  catch { throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:' + CLI_INVOCATION_CONTRACT_AUTHORITY_ID); }
+  return contractDocument(document);
+}
+
+// Resolve the declared CLI invocation contract. A caller that owns the pinned
+// read session supplies `readQuery` (or an already created `dataAccess`
+// surface); the preflight and conformance hosts may supply
+// `cliInvocationContract` directly. The result is shared by every command in
+// that session.
+export async function loadCliInvocationContract(context = {}) {
+  if (context.cliInvocationContract !== undefined) return contractDocument(context.cliInvocationContract);
+  if (context.dataAccess && typeof context.dataAccess.read === 'function') return readCliInvocationContract(context.dataAccess);
+  if (typeof context.readQuery === 'function') {
+    let pending = contractReads.get(context.readQuery);
+    if (pending === undefined) {
+      pending = createDataAccess({ query: context.readQuery }).then(readCliInvocationContract);
+      contractReads.set(context.readQuery, pending);
+    }
+    return pending;
+  }
+  throw new Error('CLI_INVOCATION_CONTRACT_NOT_DECLARED:' + CLI_INVOCATION_CONTRACT_AUTHORITY_ID);
+}
+
+// The request shape is the contract's own admitted JSON Schema: the schema
+// engine is the native mechanic, the shape is declared data. A request outside
+// the admitted shape carries the carrier's existing refusal code so every
+// target keeps the same delivered disposition.
+const requestValidators = new WeakMap();
+function requestValidator(cliInvocationContract) {
+  let validator = requestValidators.get(cliInvocationContract);
+  if (validator === undefined) {
+    validator = new Ajv2020({ strict: false, allErrors: false }).compile(cliInvocationContract.requestSchema);
+    requestValidators.set(cliInvocationContract, validator);
+  }
+  return validator;
+}
+
+export function admitCliInvocationRequest(request, cliInvocationContract) {
+  if (!requestValidator(cliInvocationContract)(request)) throw new Error('DATABASE_COMMAND_REJECTED');
+  return request;
+}
+
+// The declared vocabularies the entry applies. Values are compared against the
+// contract's own members; this module never restates them.
+export const declaredInputTypeOffered = (value, cliInvocationContract) =>
+  cliInvocationContract.inputTypes.includes(value);
+
+export const declaredObservationAltitudesOffered = (altitudes, cliInvocationContract) =>
+  Array.isArray(altitudes) && altitudes.every(altitude => cliInvocationContract.observationAltitudes.includes(altitude));
+
+// The declared identity expression for an addressed object. An object the
+// contract does not name is admitted by the declared capability expression.
+export function declaredIdentity(cliInvocationContract, objectName) {
+  const declared = cliInvocationContract.identityPatterns[objectName] ?? cliInvocationContract.identityPatterns.capability;
+  return declared instanceof RegExp ? declared : new RegExp(declared);
+}
