@@ -43,7 +43,7 @@ and verify for `invoke` before any other scenario or provider is started. Covera
 
 | Provider | Port | Mechanic | Binding | Provider | Evidence / notes |
 | --- | --- | --- | --- | --- | --- |
-| argv | C | C | C | C | `declare-argv-*.commit.sql` ran; residual: lane 2's `scaffold_capability REPLACE` may have reset lane 4's provider form; `reveal` verification blocked (defect D1) |
+| argv | C | C | C | C | lane files committed; re-declared through `declare_estate_provider` (guarded scaffold, no REPLACE); commit result sets recorded; `reveal` blocked (D1); `read-projected-bodies` zero bodies (declaration-only) |
 | stdin | — | — | — | — | |
 | stdout | — | — | — | — | |
 | stderr | — | — | — | — | |
@@ -62,11 +62,15 @@ the provider is declared for the CLI's own use. The four columns track estate de
 
 ### 3.1 Work item: `declare-estate-provider-procedures.sql`
 
-**State:** dry run FAILED — `Incorrect syntax near '@document'. number=102 line=32` in
-`model.declare_estate_provider` (the multi-line `EXEC model.bind_provider_port` parameter region).
-The file rolls back, so none of the four procedures exist. Downstream:
-`declare-argv-estate-provider.sql` fails with `Could not find stored procedure
-'model.declare_estate_provider'`.
+**State:** W1–W5 COMPLETE. `declare_estate_provider_procedures.commit.sql` ran (`procedures: READY`) and
+the procedures are committed. The argv document dry-ran and committed through the orchestrator
+(`declare_estate_provider` result: capability `argv-provider`, port `argv-reading-port`, mechanic
+`read-argv`, provider `argv-provider.provideArguments`; `MIGRATION COMMIT COMPLETE`). The
+orchestrator's scaffold is guarded with `IF NOT EXISTS` so re-declaration over committed state does
+not REPLACE referenced capabilities. W6 (remove the scaffold prerequisite from the argv mechanic
+lane files) pending. W7 recorded: the commit result sets are the declaration evidence; the
+`read-projected-bodies` read returns zero bodies for this declaration-only provider, and `reveal`
+remains blocked (D1).
 
 **Work needed before this file is clean and deterministically executable:**
 
@@ -153,6 +157,7 @@ verify:   read the declaration after commit (read path below)
 | 2026-09-25 | Four argv lane files dry-run green; committed port, provider, mechanic, binding; D1–D4 recorded; reusable procedures authored, not yet green |
 | 2026-09-25 | `declare-estate-provider-procedures.sql` added as work item §3.1 with W1–W7 exit criteria |
 | 2026-09-25 | Focus locked to the `invoke` scenario; CLI capability document added as the inventory reference (§8) |
+| 2026-09-25 | §3.1 W1–W5 complete: reusable procedures committed (READY); argv re-declared through `declare_estate_provider` with guarded scaffold; W6 pending; W7 evidence recorded |
 
 ## 8. Scenario coverage register
 
