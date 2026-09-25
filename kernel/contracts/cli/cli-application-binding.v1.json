@@ -1,0 +1,30 @@
+{
+  "bindingType": "cli-application-binding.v1",
+  "bindingId": "sda-cli-application.node.v1",
+  "language": "node",
+  "platformEntry": {
+    "module": "languages/typescript/runtimes/node/admitted-kernel-platform.mjs",
+    "export": "entry"
+  },
+  "seam": {
+    "path": "languages/typescript/src/kernel/bootstrap/entry.generated.mjs",
+    "bindingRef": "./cli-application-binding.v1.json"
+  },
+  "cliInvocationContract": {
+    "ref": "kernel/contracts/cli/cli-invocation-contract.v1.json",
+    "digest": "sha256:bd6d20fe667c67d66d49600b27fd80afc68ce6d64513783a2500bd6addca5f51"
+  },
+  "commandOperationsAuthorityId": "sda-kernel-command-operations.v1",
+  "commandPipelineAuthority": {
+    "ref": "kernel/semantic-authority/consumer/command-pipeline.sej.v1.json",
+    "digest": "sha256:c4818f6f510f8821785484b06d6b469631da74acbdf3944c519c1322b55343c4"
+  },
+  "providers": [
+    { "role": "schema-admission", "mechanicId": "evaluate-bounded-schema" },
+    { "role": "operations-authority-read", "readId": "provider-authority" },
+    { "role": "cli-contract-read", "readId": "provider-authority" },
+    { "role": "execution-delivery-read", "readId": "execution-delivery" },
+    { "role": "graph-execution", "capabilityId": "run-declared-graph" }
+  ],
+  "outputContract": "scenario-execution-request.v1"
+}
