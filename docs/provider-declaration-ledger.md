@@ -207,23 +207,23 @@ is committed (`READY`). The through-contract declaration dry-ran green (`scenari
 
 **Parity:** structural — same capability, scenario, faces, operation, and one port version per run.
 
-### 8.2 Next unit: invoke execution boundary
+### 8.2 Complete: invoke execution boundary
 
-`sda-cli-invoke-port` currently binds the placeholder `sda-cli-invoke-port.v1` / `sda-cli.invoke`.
-The declared execution boundaries are documented in `docs/execution-binding-mechanics.md`; the
-graph-execution boundary is `platformCapabilityId sda-semantic-execution-graph-execution-port.v1`
-with provider `sda-semantic-execution-graph-execution.executeSemanticExecutionGraph`.
+Activated 2026-09-25 through the five files, all verified against live rows:
 
-| # | File | Role | Ends |
-| --- | --- | --- | --- |
-| 1 | `bind-cli-invoke-execution.sql` | re-bind `sda-cli-invoke-port` to the execution boundary (recipe A `bind_provider`, or recipe C `replace_port_configuration` when only configuration changes), with base-table readback | ROLLBACK |
-| 2 | `bind-port-execution-procedure.sql` | reusable document-driven binding procedure (candidate `model.bind_port_from_contract @contract_id, @port_binding_authority`) | ROLLBACK |
-| 3 | `bind-port-execution-procedure.commit.sql` | twin of 2 | COMMIT |
-| 4 | `bind-cli-invoke-execution-through-procedure.sql` | re-bind through the procedure; readback matches file 1 structurally | ROLLBACK |
-| 5 | `bind-cli-invoke-execution-through-procedure.commit.sql` | twin of 4; the durable binding | COMMIT |
+| # | File | Result |
+| --- | --- | --- |
+| 1 | `bind-cli-invoke-execution.sql` | dry run minted port_version 4339 and re-pointed the invocation (ROLLBACK) |
+| 2 | `bind-port-execution-procedure.sql` | `model.bind_port_from_contract` preflight READY (ROLLBACK) |
+| 3 | `bind-port-execution-procedure.commit.sql` | procedure committed READY |
+| 4 | `bind-cli-invoke-execution-through-procedure.sql` | dry run minted port_version 4340 (ROLLBACK) |
+| 5 | `bind-cli-invoke-execution-through-procedure.commit.sql` | committed port_version 4341; durable binding |
 
-Caveats from live research: `bind_provider` refuses `PLATFORM_CAPABILITY_NOT_FOUND` unless the
-platform capability resolves in `sidefx:platform-capabilities`, and the boundary platform capability
-has no `model.capability` row — so file 1 either declares the boundary first or binds using an
-explicit declared platform capability. `add_provider`/`configure_provider` are not idempotent
-(duplicate digest 2627); `replace_port_configuration` requires exactly one open transaction.
+The binding authority conforms to contract `sda-cli-port-binding.v1`; the procedure is
+`model.bind_port_from_contract @contract_id, @port_binding_authority`. The bound boundary is
+`platformCapabilityId sda-projected-capability-invocation-port.v2` with provider
+`ScenarioKernel.NodePlatform.Execution.ProjectedCapabilityInvocationAndBinding` (the admitted
+invocation boundary). The graph-execution provider refused `PROVIDER_NOT_FOUND` — it is not a
+registered `model.provider`; discovery and correction are recorded in
+`docs/execution-binding-mechanics.md` §2. `sda-cli-invoke-port` placeholder `sda-cli-invoke-port.v1`
+/ `sda-cli.invoke` remains in history (port_version 4334) and is superseded by the selected version.

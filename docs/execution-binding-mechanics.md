@@ -70,6 +70,18 @@ configuration         authoritySource DATABASE; inputAdmission requires plan/sce
 Caveat: neither boundary `platformCapabilityId` has a `model.capability` row and neither boundary
 `providerId` has a `model.provider` row; they exist as PORT semantics plus PROVIDER semantic objects.
 
+**Verified binding correction (2026-09-25):** `model.bind_provider` with
+`sda-semantic-execution-graph-execution.executeSemanticExecutionGraph` refuses
+`PROVIDER_NOT_FOUND` — the graph provider is a `sidefx:providers` semantic object only, not a
+registered `model.provider`. The admitted execution boundary for capability invocation is
+`ScenarioKernel.NodePlatform.Execution.ProjectedCapabilityInvocationAndBinding` (registered,
+`provider_pk` 41, profile `sda-platform-capability-catalog.v1`, mechanics `event-port-invocation`,
+`projected-capability-invocation`, `parent-carrier-preservation`, `nested-execution-lineage`,
+`pinned-capability-binding`; implementationRef `languages/typescript/runtimes/node/admitted-consumer-platform.mjs`)
+with `platformCapabilityId sda-projected-capability-invocation-port.v2`. Its v1 sibling
+(`ScenarioKernel.NodePlatform.Execution.ProjectedCapabilityInvocation`, `sda-projected-capability-invocation-port.v1`)
+lacks the binding/lineage mechanics.
+
 ---
 
 ## 3. Procedures that change a port/provider binding
