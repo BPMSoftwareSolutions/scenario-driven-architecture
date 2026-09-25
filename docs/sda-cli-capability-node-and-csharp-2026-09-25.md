@@ -165,17 +165,28 @@ vault/credential (connect), clock.
 
 ## 5. Providers
 
-| Provider | Node binding | C# binding | Scenarios that bind it |
-| --- | --- | --- | --- |
-| argv | `parseArgs` (`entry.mjs:120-138`) | `KernelEntry` parser (`KernelEntry.cs:228-273`) | every argv invocation |
-| stdin | envelope, `--input -`, provision (`entry.mjs:230-241`, `:243-247`; `kernel-install.mjs:691-699`) | `KernelEntry.cs:401-458`; `KernelProvision.cs:23-33` | envelope, input, provision, `provider add -` |
-| stdout | declared display or result (`entry.mjs:461-470`; `display-output.mjs:50-91`) | declared display or result (`KernelEntry.cs:706-733`; `DisplayOutput.cs:331-353`) | every delivered scenario |
-| stderr | observation/timing/diagnostics (`entry.mjs:410-428`, `:484-485`; `command-timeline.mjs:60`) | observation/timing/diagnostics (`KernelEntry.cs:638-646`, `:744-760`; `CommandTimeline.cs:85`) | every scenario |
-| sql-data-access | read session (`data-access.mjs:94-122`; `database-read-session.mjs:51-144`) | read session (`DataAccess.cs:87-114`; `DatabaseReadSession.cs:51,209-301`) | every declared scenario; `provider add`; `project` |
-| filesystem | config, `@file`, registry, pinned bundles, installer files (`runtime-configuration.mjs:58-73`; `mechanic-registry.mjs:11-15`; `kernel-install.mjs:72-107`) | config, `@file`, registry, installer files (`RuntimeConfiguration.cs:58-90`; `MechanicRegistry.cs:17-31`; `KernelInstaller.cs:61-107`) | declared scenarios (`--config`), input files, install/verify/switch/provision/accept, provider add |
-| vault/credential | connect, graph credential ports, provision store (`boot-credential.mjs:57-77`; `credential-realization.mjs:75-98`; `kernel-install.mjs:770-783`) | connect, graph credential ports, provision store (`BootCredential.cs:24-75`; `CredentialStore.cs:140-206`) | every DB-bound scenario; provision; accept; provider add |
-| process | install build/check, acceptance child, graph bounded process (`kernel-install.mjs:449-465`; `kernel-acceptance.mjs:82-96`; `process-restriction.mjs:58-63`) | install publish, acceptance child, lifecycle runner, isolation re-exec (`KernelInstaller.cs:314-343`, `:492-510`; `KernelAcceptance.cs:251-284`; `ProviderAddCommand.cs:246-252`; `KernelEntry.cs:188-199`) | install, accept, provider add/update, graph effects, C# isolation |
-| clock | timeline, stream gaps, graph clock (`entry.mjs:394-402`, `:420-428`; `platform-effect-mechanics.authority.v1.json:246-262`) | timeline, observations, read-session evidence, graph clock (`KernelEntry.cs:493`, `:572`; `CommandTimeline.cs:22`; `KernelObservation.cs:29-30`) | every scenario that records timing or time |
+Four indicators per provider: **Declared port**, **Declared mechanic**, **Declared provider
+binding**, **Declared provider** (yes/no). A declared port today appears only as the
+`platformCapabilityId` inside a per-language mechanic registry entry
+(`kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json`); there is no
+standalone port document, so the Port column records a standalone declared port.
+
+| Provider | Port | Mechanic | Binding | Provider | Where declared | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| argv | no | no | no | no | — | entry physical boundary; every argv invocation (`entry.mjs:120-138`; `KernelEntry.cs:228-273`) |
+| stdin | no | no | no | no | — | envelope, `--input -`, provision (`entry.mjs:230-241`, `:243-247`; `KernelEntry.cs:401-458`; `KernelProvision.cs:23-33`) |
+| stdout | no | no | no | no | — | every delivered scenario; the declared display document is content, not a provider (`display-output.mjs:50-91`; `DisplayOutput.cs:331-353`) |
+| stderr | no | no | no | no | — | observation, timing, diagnostics; the telemetry allowlist is data, not a provider (`entry.mjs:410-428`; `KernelEntry.cs:638-646`) |
+| sql-data-access | no | yes | yes | yes | kernel registry + boot read rows | CLI boot reads run on the native read session; the declared provider serves capability reads (`data-access.mjs:94-122`; `DataAccess.cs:87-114`; `semantic-execution-graph-declared-read-provider.mjs:6-22`) |
+| filesystem | no | yes | yes | yes | kernel registry | graph effects use the declared artifact store; install/switch/provision use entry code (`mechanic-registry.mjs:11-15`; `MechanicRegistry.cs:17-31`; `kernel-install.mjs:72-107`) |
+| vault/credential | no | yes | yes | yes | kernel registry + estate profiles | connect and provision use the boot credential path; graph effects use the declared provider (`boot-credential.mjs:57-77`; `CredentialStore.cs:140-206`) |
+| process | no | yes | yes | yes | kernel registry | graph effects use the declared bounded process; install/accept/provider add use entry code (`process-restriction.mjs:58-63`; `KernelInstaller.cs:314-343`) |
+| clock | no | yes | yes | yes | kernel registry | graph effects use the declared `read-clock`; entry timing uses `CommandTimeline` (`platform-effect-mechanics.authority.v1.json:246-262`; `CommandTimeline.cs:22`) |
+
+Reading the table: five providers already have declared mechanics, bindings, and providers, but
+**none has a standalone declared port**, and the four CLI physical providers (`argv`, `stdin`,
+`stdout`, `stderr`) have none of the four. Every "yes" above is a declaration in the kernel
+registry, not an estate row.
 
 ## 6. Boundaries (provider bindings)
 
@@ -232,7 +243,66 @@ Format: scenario -> provider -> input shape -> output shape.
 - Both advertise exit 3 ("not offered by the estate") but neither returns it; carrier refusals surface as exit 4 in both homes (`entry.mjs:77`; `KernelEntry.cs:100-101`).
 - Node's `provider add` parses `--json` but always prints pretty JSON (`provider-add.mjs:72`, `:333`); C# prints its report the same way (`ProviderAddCommand.cs:80`).
 
-## 8. What this inventory reveals for fully declaring the CLI
+---
+
+## 8. Provider migration tracking and the argv pilot
+Strategy: every provider moves through four lanes, in dependency order. One provider completes all
+four lanes first; the pattern is recorded and reused, then becomes a declared capability of its own.
+
+```text
+lane 1 declared port → lane 2 declared mechanic → lane 3 declared provider binding → lane 4 declared provider
+```
+
+### 8.1 argv provider card
+
+**Current state:** port no, mechanic no, binding no, provider no. argv is the entry's physical
+boundary (`entry.mjs:120-138`, `:491-502`; `KernelEntry.cs:161`, `:228-273`).
+
+**Input and output shapes to declare**
+
+- input shape: `{}` (physical invocation; the read takes no declared input).
+- output shape: `{arguments: [string]}` — the command arguments after the program name, exactly as
+  each entry slices them today (`process.argv.slice(2)` Node; `args` C#).
+
+**Lane 1 — declared port**
+
+- Declare `sda-argv-reading-port.v1` with the contract pair `mechanic:read-argv:input.v1` /
+  `mechanic:read-argv:outcome.v1`.
+- Where: the per-language mechanic registry entries (`platformCapabilityId`), since no standalone
+  port document convention exists today.
+- Exit: node and csharp registries reference the port; the loader admits it.
+
+**Lane 2 — declared mechanic**
+
+- Declare `read-argv` in `kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json`:
+  meaning, input/output contract ids, `determinism: deterministic`, effect classification (host
+  observation), `nativeFloor: true`, source profiles.
+- Conformance nuance: a physical read cannot have fixed value vectors (the host's arguments vary).
+  Its proof is the declared shape pair plus a live invocation, not an outcome vector. The skill must
+  say this once for every physical provider.
+- Exit: the authority admits the entry; dependent registry digests are re-pinned in the same commit.
+
+**Lane 3 — declared provider binding**
+
+- Bind the port to each language's provider profile/registration in the per-language registry.
+- Exit: both registries resolve the same port to their provider binding; a language that cannot load
+  its provider refuses rather than reimplementing.
+
+**Lane 4 — declared provider**
+
+- The provider body is the native call only: Node `process.argv.slice(2)`; C# the entry `args`.
+  No scenario-specific parsing beyond this boundary.
+- Exit: an argv invocation in both homes produces the same declared output shape; the transfer to
+  scenario selection is identical; live invocation proof retained.
+
+**Reuse test:** the second pilot (`clock` or `execute-bounded-process`) must complete with **zero
+changes to lanes 1–2** and only lane 3/4 deltas. That is the evidence the pattern reuses, not just
+that one provider moved.
+
+**What argv is not:** `--stdin-envelope` and `--input -` are the stdin provider and are not covered
+by this card.
+
+## 9. What this inventory reveals for fully declaring the CLI
 
 The goal: the CLI becomes a declared capability in the estate, projected to every conforming
 language without rewrite. The table is the starting gap map.
