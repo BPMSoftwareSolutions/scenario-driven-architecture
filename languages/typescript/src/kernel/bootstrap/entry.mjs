@@ -9,7 +9,7 @@ import { createDatabaseConnectBoundary, connectionString, sql } from './database
 import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
 import { readAuthority } from './authority-read.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
-import { executeDatabaseCommand, createObservationFilter, loadCommandOperations } from './command-carrier.mjs';
+import { executeDatabaseCommand, createObservationFilter, declaredOperation, loadCommandOperations } from './command-carrier.mjs';
 import { declaredIdentity, declaredInputTypeOffered, declaredObservationAltitudesOffered, loadCliInvocationContract }
   from './cli-invocation-contract.mjs';
 import { emitDisplay, observationLine, createStreamClock } from './display-output.mjs';
@@ -154,18 +154,16 @@ async function parseCarrier(argv, resolveCommandOperations, parsed = parseCarrie
   // The operation vocabulary is the database's declared authority; the grammar
   // is built from it, never from a table carried here.
   const commandOperations = await resolveCommandOperations(values.config);
-  const operations = commandOperations.operations;
   const [object, verb, ...operands] = positionals;
   if (verb === undefined) throw new KernelCarrierError('COMMAND_REJECTED', 'A command operand is required. Run --help.', 2);
-  // The entity and operation are resolved against the declared vocabulary: an
-  // operation row names its object and its verb (the key when no verb member is
-  // declared), so a new entity is a row, not a grammar branch. The projection
-  // lifecycle is served by the delivery and is not a declared carrier row.
+  // The entity and operation are resolved by the contract's declared selection
+  // over the operation vocabulary: a new entity is a row, not a grammar branch.
+  // The projection lifecycle is served by the delivery and is not a declared
+  // carrier row.
   const declared = verb === 'project' ? undefined
-    : Object.keys(operations).find(key => operations[key]?.object === object
-      && (operations[key]?.verb ?? key) === verb);
-  const operation = verb === 'project' ? 'project' : declared;
-  const spec = verb === 'project' ? { object: 'capability', subject: true } : operations[declared];
+    : declaredOperation(commandOperations, { object, verb }, cliInvocationContract);
+  const operation = verb === 'project' ? 'project' : declared?.key;
+  const spec = verb === 'project' ? { object: 'capability', subject: true } : declared?.value;
   if (spec === undefined) {
     throw new KernelCarrierError('COMMAND_REJECTED', `Unknown operation ${object} ${verb}. Run --help.`, 2);
   }

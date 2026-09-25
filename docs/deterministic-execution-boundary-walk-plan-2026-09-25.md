@@ -818,6 +818,19 @@ across `command-carrier.mjs` and `invocation-boot.mjs` (~60 lines): the duplicat
 deletion target. The C#/Python equivalents carry ~4,100 lines of the same shape (K032 entries) and
 inherit the same reduction when mirrored.
 
+**CLI-3 first turn (2026-09-25):** the operation authority document is now admitted against its own
+declared schema (`sda-kernel-command-operations.v1.schema.json`, embedded in the contract), and
+`(object, verb)` resolution is the contract's declared transformation
+(`resolution.resolveOperation`, executed by the shared transformation engine) in both `entry.mjs`
+and `command-carrier.mjs`. The duplicated helper trio was removed. Node native lines:
+`command-carrier.mjs` 808 → 757, `entry.mjs` 504 → 502, `cli-invocation-contract.mjs` 102 → 135
+(the admission/resolution seam); net native −20, with the contract now carrying declared shapes
+(350 lines of data, not code). Node suite 531/531 green. Remaining reducible: option-applicability
+adjudication, presentation/reader/reading selection, and the input-binding DTO builders. The generic
+input binding is blocked on `bind-path`: it has a declared contract and a conformance reference
+(`conformance/execution-graph/mechanics/bind-path.v1`) with no vectors and no embodiment, so that
+move needs the mechanic or compiler-emitted static expressions.
+
 ### Parallel hygiene (not on the critical path)
 
 Ledger reconciliation (F1), binding boundary declarations (F2), classifier disposition (F6), and

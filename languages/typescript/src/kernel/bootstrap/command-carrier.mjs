@@ -1,14 +1,14 @@
 import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
 import { resolveOutput } from './command-output.mjs';
 import { createHash } from 'node:crypto';
-import { pathToFileURL } from 'node:url';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
-import { canonicalInputValue } from './invocation-boot.mjs';
+import { canonicalInputValue, deriveReading, loadExpressionEvaluator, readCliConfiguration } from './invocation-boot.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { contentBytes, createDataAccess } from './data-access.mjs';
 import { EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE, executionGraphCapturedRecord }
   from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
-import { admitCliInvocationRequest, loadCliInvocationContract } from './cli-invocation-contract.mjs';
+import { admitCliInvocationRequest, admitCommandOperations, loadCliInvocationContract, resolveDeclaredOperation }
+  from './cli-invocation-contract.mjs';
 
 // The kernel carrier's declared operation vocabulary. The verbs, the entity each
 // addresses, the input contract, the reader capability and the presentation
@@ -69,17 +69,11 @@ export function namedPresentationOperation(commandOperations, name) {
   return object(spec) && typeof spec.reader === 'string' && spec.reader.length > 0 ? name : undefined;
 }
 
-// The declared spec for a request, resolved by the pair (object, verb): a row
-// may be keyed object-qualified while carrying the entity verb the request uses.
-export function declaredOperation(commandOperations, request) {
-  const operations = commandOperations?.operations ?? {};
-  for (const [key, spec] of Object.entries(operations)) {
-    if (!object(spec)) continue;
-    if (spec.object !== request?.object) continue;
-    if ((spec.verb ?? key) !== request?.verb) continue;
-    return spec;
-  }
-  return undefined;
+// The declared operation resolution: the contract's expression selects the row
+// for the requested (object, verb) from the declared vocabulary, and the entry
+// key and row are returned. No carrier scan and no carrier branch.
+export function declaredOperation(commandOperations, request, cliInvocationContract) {
+  return resolveDeclaredOperation(commandOperations, request, cliInvocationContract);
 }
 
 // The declared reader for the selected view. A view entry may name its reader
@@ -135,61 +129,16 @@ function executedTestimonyRequest(contractId, subject, scenarioId, testimony, pl
     plannedCells } };
 }
 
-// The capability's CLI interface configuration (input mapping, display projection),
-// read from its own interface declaration. A capability that declares none keeps the
-// canonical input and returns the full outcome unchanged.
-function readRecords(bundle) {
-  return [...(bundle?.authority?.recordsets?.[1] ?? []), ...(bundle?.authority?.recordsets?.[2] ?? [])];
-}
-function readCliConfiguration(bundle) {
-  const declared = bundle.graphSource?.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli');
-  if (declared?.configuration) return declared.configuration;
-  for (const record of readRecords(bundle)) {
-    if (typeof record.source_path !== 'string' || !record.source_path.endsWith('interfaces.authority.json')) continue;
-    try {
-      const document = JSON.parse(Buffer.from(record.content_bytes.base64, 'base64').toString('utf8'));
-      const cli = Array.isArray(document.interfaces) ? document.interfaces.find(entry => entry.kind === 'cli') : null;
-      if (cli?.configuration) return cli.configuration;
-    } catch { /* A malformed interface document is not CLI authority. */ }
-  }
-  return {};
-}
-
-// The declared reading selection. The capability's CLI configuration declares
-// each reading's altitude set in order; the first reading whose declared
-// altitudes admit every requested altitude is the reading the display
-// transformation consumes. A capability that declares no readings reads the
-// default. The boot selects; it does not carry the altitude vocabulary.
-function deriveReading(readings, observationAltitudes) {
-  const selected = Array.isArray(observationAltitudes) ? observationAltitudes : [];
-  for (const entry of Array.isArray(readings) ? readings : []) {
-    if (typeof entry?.reading !== 'string' || !Array.isArray(entry.altitudes)) continue;
-    if (selected.every(altitude => entry.altitudes.includes(altitude))) return entry.reading;
-  }
-  return 'default';
-}
-
-// The kernel's declared-expression evaluator: the one mechanism that evaluates a
-// declared expression on this target. The declared display projection goes
-// through it; the boot never interprets an expression itself.
-const expressionEvaluators = new Map();
-async function loadExpressionEvaluator(sdaRoot) {
-  const url = new URL('languages/typescript/runtimes/node/semantic-transformation-evaluator.mjs',
-    pathToFileURL(String(sdaRoot).replace(/\\/g, '/').replace(/\/?$/, '/')));
-  if (!expressionEvaluators.has(url.href)) {
-    expressionEvaluators.set(url.href, import(url.href).then(module => module.evaluateExpression));
-  }
-  return expressionEvaluators.get(url.href);
-}
-
 export function validateDatabaseCommand(envelope, commandOperations, cliInvocationContract) {
   if (!object(commandOperations) || !object(commandOperations.operations)) throw new Error('COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED');
   if (!object(cliInvocationContract)) throw new Error('CLI_INVOCATION_CONTRACT_NOT_DECLARED');
+  admitCommandOperations(commandOperations, cliInvocationContract);
   const operations = commandOperations.operations;
   if (!object(envelope) || envelope.deliveryType !== cliInvocationContract.deliveryType
     || !Object.keys(envelope).every(key => cliInvocationContract.deliveryMembers.includes(key))) throw new Error('DELIVERY_PROTOCOL_REJECTED');
   const request = envelope.request;
-  const spec = declaredOperation(commandOperations, request) ?? (Object.hasOwn(operations, envelope.operation) ? operations[envelope.operation] : undefined);
+  const resolved = declaredOperation(commandOperations, request, cliInvocationContract);
+  const spec = resolved?.value ?? (Object.hasOwn(operations, envelope.operation) ? operations[envelope.operation] : undefined);
   const declaredVerb = spec?.verb ?? envelope.operation;
   if (!spec || !object(request) || request.object !== spec.object || request.verb !== declaredVerb) throw new Error('DATABASE_OPERATION_NOT_OFFERED');
   const present = value => typeof value === 'string' && value.length > 0;
@@ -478,7 +427,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   const cliInvocationContract = suppliedCliInvocationContract
     ?? await measure('readCliInvocationContract', () => loadCliInvocationContract({ readQuery, dataAccess: suppliedDataAccess }));
   const request = structuredClone(validateDatabaseCommand(envelope, commandOperations, cliInvocationContract));
-  const requestSpec = declaredOperation(commandOperations, request);
+  const requestSpec = declaredOperation(commandOperations, request, cliInvocationContract)?.value;
   if (requestSpec === undefined) throw new Error('DATABASE_OPERATION_NOT_OFFERED');
   // The operation's declared execution class selects the carrier mechanism: an
   // invocation executes the selected capability, a declared read serves the

@@ -15,7 +15,7 @@ const object = value => value !== null && typeof value === 'object' && !Array.is
 // The capability's CLI interface configuration (input mapping, display projection),
 // read from its own interface declaration. A capability that declares none keeps the
 // canonical input and returns the full outcome unchanged.
-function readCliConfiguration(bundle) {
+export function readCliConfiguration(bundle) {
   const declared = bundle.graphSource?.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli');
   if (declared?.configuration) return declared.configuration;
   const records = [...(bundle?.authority?.recordsets?.[1] ?? []), ...(bundle?.authority?.recordsets?.[2] ?? [])];
@@ -30,7 +30,7 @@ function readCliConfiguration(bundle) {
   return {};
 }
 
-function deriveReading(readings, observationAltitudes) {
+export function deriveReading(readings, observationAltitudes) {
   const selected = Array.isArray(observationAltitudes) ? observationAltitudes : [];
   for (const entry of Array.isArray(readings) ? readings : []) {
     if (typeof entry?.reading !== 'string' || !Array.isArray(entry.altitudes)) continue;
@@ -40,7 +40,7 @@ function deriveReading(readings, observationAltitudes) {
 }
 
 const expressionEvaluators = new Map();
-async function loadExpressionEvaluator(sdaRoot) {
+export async function loadExpressionEvaluator(sdaRoot) {
   const url = new URL('languages/typescript/runtimes/node/semantic-transformation-evaluator.mjs',
     pathToFileURL(String(sdaRoot).replace(/\\/g, '/').replace(/\/?$/, '/')));
   if (!expressionEvaluators.has(url.href)) {

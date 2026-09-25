@@ -1,5 +1,6 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 import { contentBytes, createDataAccess } from './data-access.mjs';
+import { evaluateExpression } from '../../../runtimes/node/semantic-transformation-evaluator.mjs';
 
 // The CLI invocation contract is declared authority, resolved from its retained
 // row through the same declared `provider-authority` read the operation
@@ -13,6 +14,7 @@ export const CLI_INVOCATION_CONTRACT_READ_ID = 'provider-authority';
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const requiredMembers = ['deliveryType', 'deliveryMembers', 'requestSchemaId', 'requestSchema',
+  'operationSchemaId', 'operationSchema', 'resolution',
   'operationsAuthorityId', 'requestFields', 'inputTypes', 'observationAltitudes',
   'defaultObservationAltitudes', 'traceObservationAltitudes', 'formatStyles', 'identityPatterns'];
 const requiredArrays = ['deliveryMembers', 'requestFields', 'inputTypes', 'observationAltitudes',
@@ -30,6 +32,10 @@ function contractDocument(authority) {
   }
   if (!object(authority.requestSchema) || Object.keys(authority.requestSchema).length === 0)
     throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:requestSchema');
+  if (!object(authority.operationSchema) || Object.keys(authority.operationSchema).length === 0)
+    throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:operationSchema');
+  if (!object(authority.resolution?.resolveOperation))
+    throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:resolution');
   if (!object(authority.identityPatterns) || Object.keys(authority.identityPatterns).length === 0)
     throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:identityPatterns');
   return Object.freeze({ ...authority });
@@ -84,6 +90,33 @@ function requestValidator(cliInvocationContract) {
 export function admitCliInvocationRequest(request, cliInvocationContract) {
   if (!requestValidator(cliInvocationContract)(request)) throw new Error('DATABASE_COMMAND_REJECTED');
   return request;
+}
+
+// The operation authority document is admitted against the contract's own
+// operation schema: the declared row vocabulary is shape-checked before any row
+// is consulted, so a malformed vocabulary fails closed as authority, not as an
+// incidental command rejection.
+const operationValidators = new WeakMap();
+export function admitCommandOperations(commandOperations, cliInvocationContract) {
+  let validator = operationValidators.get(cliInvocationContract);
+  if (validator === undefined) {
+    validator = new Ajv2020({ strict: false, allErrors: false }).compile(cliInvocationContract.operationSchema);
+    operationValidators.set(cliInvocationContract, validator);
+  }
+  if (!validator(commandOperations)) throw new Error('COMMAND_OPERATIONS_AUTHORITY_MALFORMED');
+  return commandOperations;
+}
+
+// The declared operation resolution: the contract's expression selects the
+// operation entry for the requested (object, verb) from the declared vocabulary.
+// The selection is data; the shared transformation engine is the only
+// interpreter. The entry's key and row are returned; no caller scans or branches.
+export function resolveDeclaredOperation(commandOperations, request, cliInvocationContract) {
+  if (!object(cliInvocationContract?.resolution?.resolveOperation))
+    throw new Error('CLI_INVOCATION_CONTRACT_NOT_DECLARED:resolution');
+  const found = evaluateExpression(cliInvocationContract.resolution.resolveOperation,
+    { operations: commandOperations?.operations ?? {}, request: object(request) ? request : null });
+  return object(found) ? found : undefined;
 }
 
 // The declared vocabularies the entry applies. Values are compared against the

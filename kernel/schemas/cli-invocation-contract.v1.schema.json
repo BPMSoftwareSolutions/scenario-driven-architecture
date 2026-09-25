@@ -12,6 +12,9 @@
     "deliveryMembers",
     "requestSchemaId",
     "requestSchema",
+    "operationSchemaId",
+    "operationSchema",
+    "resolution",
     "operationsAuthorityId",
     "requestFields",
     "inputTypes",
@@ -33,6 +36,16 @@
     },
     "requestSchemaId": { "type": "string", "minLength": 1 },
     "requestSchema": { "type": "object", "minProperties": 1 },
+    "operationSchemaId": { "type": "string", "minLength": 1 },
+    "operationSchema": { "type": "object", "minProperties": 1 },
+    "resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resolveOperation"],
+      "properties": {
+        "resolveOperation": { "type": "object", "minProperties": 1 }
+      }
+    },
     "operationsAuthorityId": { "const": "sda-kernel-command-operations.v1" },
     "requestFields": {
       "type": "array",

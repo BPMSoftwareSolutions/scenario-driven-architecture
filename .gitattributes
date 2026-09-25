@@ -52,3 +52,4 @@ kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json text
 # exact bytes; keep line endings stable across Windows and POSIX checkouts.
 kernel/contracts/cli/*.json text eol=lf
 kernel/schemas/cli-invocation-*.schema.json text eol=lf
+kernel/schemas/sda-kernel-command-operations.v1.schema.json text eol=lf
