@@ -345,9 +345,22 @@ Proof (exit 0):
   `say-hello-world` and `argv-provider` nested regressions green; self-invocation still refused
   (`ESTATE_COMPOSITION_CYCLE:sda-cli-invoke`).
 
+### 8.11 Scenario face integrity: evidence and deterministic change spec
+
+Full DB-anchored evidence and spec: `docs/scenario-face-integrity-evidence-2026-09-26.md`. Key rows:
+installed `model.declare_scenario` body `9D0C1E4A…` (17,319 chars; byte-matches the latest migration,
+schema file disagrees); the outcome face is written unconditionally, proven by the sv 91540 incident
+(replay moved outcome `112277 → 111680`); refusals inventoried, proposed
+`SCENARIO_OUTCOME_CONTRACT_DIVERGENCE` has no collision. Working-set terminal `invoke-scenario`
+invocations: **70 consistent / 9 divergent / 0 missing**; one hand-patched authority (eav 111992)
+and two procedure-minted unprovenanced pairs. Deterministic unit plan: integrity migration pair,
+nine corrected declarations, schema refresh, then delete the restore pair. Formal acceptance tests
+and the nine-row correction table are in the evidence doc. UNPROVEN: a face-resolution row proving
+the equality law (0 rows), non-terminal divergences, superseded invocation rows.
+
 ### Current state
 
-The original lane's end state is achieved and exercised against a real effect capability: the CLI is
-a declared capability, its `invoke` scenario executes any resolvable target named in the request
-with declared input threading, and the runtime contains no capability-specific code. What remains
-is projection work outside this lane, not blockers.
+The CLI invoke lane's earlier fork was withdrawn; the declaration-only surface now stands at the
+scenario-face integrity unit, fully specified from live rows with no code or doc dependence. The
+database is the arbiter; every step above is a declaration change verified by row deltas and command
+outputs.
