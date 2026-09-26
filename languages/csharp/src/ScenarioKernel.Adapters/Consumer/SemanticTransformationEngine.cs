@@ -39,6 +39,19 @@ public sealed class SemanticTransformationEngine
         });
 
     /// <summary>
+    /// The carrier-callable body for the declared authority-transformation
+    /// mechanic. The carrier resolves a declared transformation reference into
+    /// the configuration's expression member before the mechanic runs, so this
+    /// body is a generic expression evaluator: no capability, scenario,
+    /// contract or target is named, and the invocation state threads through
+    /// exactly as the declared operation orders it.
+    /// </summary>
+    public static JsonNode? EvaluateDeclaredExpression(JsonObject configuration, JsonNode? input, JsonObject? context) =>
+        configuration["expression"] is JsonObject expression
+            ? new SemanticTransformationEngine().Transform(expression, input)
+            : throw new InvalidOperationException("AUTHORITY_TRANSFORMATION_EXPRESSION_NOT_RESOLVED");
+
+    /// <summary>
     /// Evaluate against a declared scope, so the carrier can offer the display
     /// transformation its declared bindings (selection, authority, plan,
     /// execution, reading) exactly as the other targets do.

@@ -84,6 +84,34 @@
       "providerModule": "Consumer/ProjectedCapabilityInvocationProvider.cs",
       "providerExport": "CreateProjectedCapabilityInvocationProvider",
       "factory": true
+    },
+    {
+      "providerProfileId": "node:provider:sda-node-consumer-runtime.v1",
+      "effectClassification": "effect",
+      "providerModule": "bootstrap/RequestNamedCapabilityInvocationProvider.cs",
+      "providerExport": "CreateRequestNamedCapabilityInvocationProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "csharp:provider:sda-node-consumer-runtime.v1",
+      "effectClassification": "effect",
+      "providerModule": "bootstrap/RequestNamedCapabilityInvocationProvider.cs",
+      "providerExport": "CreateRequestNamedCapabilityInvocationProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "node:provider:sda-argv-reading-port.v1",
+      "effectClassification": "effect",
+      "providerModule": "Consumer/ProcessArgumentsProvider.cs",
+      "providerExport": "CreateProcessArgumentsProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "csharp:provider:sda-argv-reading-port.v1",
+      "effectClassification": "effect",
+      "providerModule": "Consumer/ProcessArgumentsProvider.cs",
+      "providerExport": "CreateProcessArgumentsProvider",
+      "factory": true
     }
   ],
   "executionPatterns": [
@@ -195,6 +223,27 @@
       "providerModule": "Consumer/ProjectedCapabilityInvocationProvider.cs",
       "providerExport": "CreateProjectedCapabilityInvocationProvider",
       "factory": true,
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-authority-transformation-port.v1",
+      "kind": "direct",
+      "providerModule": "Consumer/SemanticTransformationEngine.cs",
+      "providerExport": "EvaluateDeclaredExpression",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-node-consumer-runtime.v1",
+      "kind": "direct",
+      "providerModule": "bootstrap/RequestNamedCapabilityInvocationProvider.cs",
+      "providerExport": "InvokeRequestNamedCapability",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-argv-reading-port.v1",
+      "kind": "direct",
+      "providerModule": "Consumer/ProcessArgumentsProvider.cs",
+      "providerExport": "ReadProcessArguments",
       "invocation": "configuration"
     },
     {
