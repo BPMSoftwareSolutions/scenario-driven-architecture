@@ -302,13 +302,33 @@ codes (`CURRENT_MODEL_NOT_FOUND`, `DEFAULTS_JSON_INVALID`, `CLI_JSON_INVALID`,
 `admit-capability-authority`: scenario links 3→3, root unchanged, replay `already_installed`;
 `declare_capability_document`'s path verified compatible. The silent multi-scenario collapse is gone.
 
-### Current state and remaining work
+### 8.9 Request-named invocation achieved (sfx-embody `77aed54`, SDA `445e393`)
 
-Everything declaration-side is done for the CLI invocation lane. Nested invocation executes with a
-pinned application; argv's graph now compiles to its port boundary. The residue is install-side
-only, and each item is independently testable:
+The declared CLI now invokes the target named in the request, through generic mechanics in the
+installed runtime. New providers with no capability/scenario/contract names anywhere:
+`RequestNamedCapabilityInvocationProvider` (`InvokeRequestNamedCapability`, reads the declared
+carrier paths, resolves the named capability's authority, executes its graph) and
+`ProcessArgumentsProvider` (`ReadProcessArguments`) for `sda-argv-reading-port.v1`; registry
+`schedulerProviders` + direct `eventPorts` entries added; kernel artifact `sha256:8e0b7189…`
+installed and verified; both `sfx.config.json` deliveries switched; C# conformance **425/425**.
+Evidence: `activate-sda-cli-invoke-request-named` de-selects the pinned application (retained as
+history, not deleted) and `declare-argv-reading-provider-overlay` adds argv's provider rule.
 
-| Unit | Scope | Where |
-| --- | --- | --- |
-| B | Request-named variant: scheduler provider factory for `node:provider:sda-node-consumer-runtime.v1` in the install-dir C# registry + kernel reinstall (pinned v2 already works) | Install/code |
-| D | argv runtime: register `sda-argv-reading-port.v1` platform capability + provider in the installed registries and supply the provider body (currently clears `SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING`) | Install/code |
+Proofs (exit 0):
+- `invoke sda-cli-invoke --input '{"capabilityId":"say-hello-world"}' --json` → that capability's
+  result (name honored; changing the name changes the output).
+- `invoke sda-cli-invoke --input '{"capabilityId":"argv-provider"}' --json` → argv arguments.
+- `invoke argv-provider --json` direct → arguments; cycle guard
+  `ESTATE_COMPOSITION_CYCLE:sda-cli-invoke` verified.
+- Request threading: `{"capabilityId":"sda-cli","input":{"payload":{"name":"World"}}}` → `Hello World!`
+
+Residual notes: the greeting renders `Hello null!` for a bare target because the live
+`sda-cli-transform.v1` reads only `payload.name` (the pinned history had a private fallback); the
+managed-language-module path is Node-only and was not used — argv's provider was implemented
+natively in the runtime. Nothing remained blocked; the pinned path is retained data.
+
+### Current state
+
+The original lane's end state is achieved end to end: the CLI is a declared capability, its
+`invoke` scenario executes any resolvable target named in the request, and the runtime contains no
+capability-specific code. What remains is projection work outside this lane, not blockers.
