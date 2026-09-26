@@ -327,8 +327,27 @@ Residual notes: the greeting renders `Hello null!` for a bare target because the
 managed-language-module path is Node-only and was not used — argv's provider was implemented
 natively in the runtime. Nothing remained blocked; the pinned path is retained data.
 
+### 8.10 Nested resolution parity (SDA `a0ce7ac`, sfx-embody `cc7361b`)
+
+First nested test against a real effect capability failed with
+`PLATFORM_MECHANIC_NOT_DECLARED:resolve-equity-market-price-evidence:bind-equity-price-provider-credential`,
+while the direct invocation succeeded. Root cause: the request-named provider executed the target's
+operations itself, bypassing invocation-effect mechanics (`ResolvePlatformMechanic` default
+configuration skips `invocation:"effects"`). Fix: the nested provider reuses the direct path's
+`InvocationBoot.InvokeDeclaredCapabilityInSessionAsync`, with the pinned read session, evidence and
+credential realization carried on `CarrierContext`. Kernel `sha256:1c6e7b3f…` installed and both
+deliveries switched; conformance 425/425; no capability/scenario/contract/port names in code.
+
+Proof (exit 0):
+- `invoke sda-cli-invoke --input '{"capabilityId":"resolve-equity-market-price-evidence","inputType":"text","input":"AVGO"}' --json`
+  → `equity-market-price-evidence.v1`, `observedPrice 352.81`, `Nasdaq Real Time Price`.
+- Direct `invoke resolve-equity-market-price-evidence --display --input 'AVGO'` unchanged;
+  `say-hello-world` and `argv-provider` nested regressions green; self-invocation still refused
+  (`ESTATE_COMPOSITION_CYCLE:sda-cli-invoke`).
+
 ### Current state
 
-The original lane's end state is achieved end to end: the CLI is a declared capability, its
-`invoke` scenario executes any resolvable target named in the request, and the runtime contains no
-capability-specific code. What remains is projection work outside this lane, not blockers.
+The original lane's end state is achieved and exercised against a real effect capability: the CLI is
+a declared capability, its `invoke` scenario executes any resolvable target named in the request
+with declared input threading, and the runtime contains no capability-specific code. What remains
+is projection work outside this lane, not blockers.
