@@ -34,9 +34,10 @@ marked **UNPROVEN**.
 - Replaying the stored declaration document (same digest) changed outcome `112277 → 111680`
   (`agent-admitted-evidence.v1`) and event `111617 → 112545`; input unchanged. The unconditional
   write site caused it; the extension's osi rows were identical on replay.
-- `estate_scenario_face_resolution` has **0 rows** for 91540. Therefore a formal "must equal invoked
-  exit" rule is **UNPROVEN**; the linkage between the terminal operation and the target exit is
-  proven by rows.
+- In plain terms: when a scenario ends by invoking another capability's scenario, the result is the
+  outer scenario's outcome, so the two outcome contracts must be the same contract. Nothing in the
+  database states this today; the requirement is known from the 70 working cases, the 9 divergences,
+  and this incident. After the nine corrections all 79 match and re-declaration cannot break them.
 
 ## 4. Refusal inventory and the proposed code
 
