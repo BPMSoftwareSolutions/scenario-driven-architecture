@@ -279,13 +279,36 @@ Nested projected invocation executes today. The pinned application ignores the r
 `capabilityId` (passing `argv-provider` returns the same pinned sda-cli result), so **only the
 request-named variant** is install-side. Corrects the §8.5 framing: invocation was never blocked.
 
-### Current state and batched next units
+### 8.8 Units A and C complete (sfx-embody `c5294ad`)
 
-DB-side repeatability is established and nested invocation is proven with a pinned application.
-The registered v2 path executes; only request-named targeting needs the install-side factory.
+**A — argv-provider interface.** Root cause of `GRAPH_COMPILER_INVALID_INTERFACE_AUTHORITY`: argv's
+`estate_capability` pointer (210681) was stale against the selected definition (210698), so the
+capability document read empty; its selected request contract also admitted no canonical carrier.
+Declared `argv-provider-request.v1` (contract version 112670, sod 211173), re-pointed
+`scenario_input.input_contract_version_pk` 112594→112670, and declared the interface through
+`model.declare_capability_interface` (capability_version 1161259, definition 211170, digest
+`564aa937…`; estate pointer 210681→211170). `capability_graph_source('argv-provider')` now resolves
+`interfaceAuthority` with two portBindings. CLI advances to
+`SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING: 'sda-argv-reading-port.v1'` — the next and only
+remaining argv gap is install-side: `sda-argv-reading-port.v1` is absent from
+`sda-platform-capabilities.semantic-authority.json`, both mechanic registries, `model.provider`,
+overlay rules, and `src/resolvers/node/argv-provider.mjs` has no body. Idempotent; no application
+pinned (nothing honest to pin to).
+
+**C — `configure_interface` retired.** Reimplemented with the same 8-parameter signature and throw
+codes (`CURRENT_MODEL_NOT_FOUND`, `DEFAULTS_JSON_INVALID`, `CLI_JSON_INVALID`,
+`CAPABILITY_NOT_FOUND`), composing `$.semantics.cli` then delegating to
+`model.declare_capability_interface` (requires open transaction). Rollback-proven on
+`admit-capability-authority`: scenario links 3→3, root unchanged, replay `already_installed`;
+`declare_capability_document`'s path verified compatible. The silent multi-scenario collapse is gone.
+
+### Current state and remaining work
+
+Everything declaration-side is done for the CLI invocation lane. Nested invocation executes with a
+pinned application; argv's graph now compiles to its port boundary. The residue is install-side
+only, and each item is independently testable:
 
 | Unit | Scope | Where |
 | --- | --- | --- |
-| A | Make `argv-provider` a valid nested target: interface via `declare_capability_interface`, port capability/provider rows, `read-argv` authority/provider body | DB |
-| B | Request-named variant only: scheduler provider factory for `node:provider:sda-node-consumer-runtime.v1` in the install-dir C# registry + kernel reinstall (pinned v2 already works) | Install/code |
-| C | Retire `configure_interface` onto the envelope/interface procedures (and guard `declare_capability_document`'s inherited path) | DB |
+| B | Request-named variant: scheduler provider factory for `node:provider:sda-node-consumer-runtime.v1` in the install-dir C# registry + kernel reinstall (pinned v2 already works) | Install/code |
+| D | argv runtime: register `sda-argv-reading-port.v1` platform capability + provider in the installed registries and supply the provider body (currently clears `SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING`) | Install/code |
