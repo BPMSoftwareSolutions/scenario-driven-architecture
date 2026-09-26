@@ -227,3 +227,49 @@ invocation boundary). The graph-execution provider refused `PROVIDER_NOT_FOUND` 
 registered `model.provider`; discovery and correction are recorded in
 `docs/execution-binding-mechanics.md` §2. `sda-cli-invoke-port` placeholder `sda-cli-invoke-port.v1`
 / `sda-cli.invoke` remains in history (port_version 4334) and is superseded by the selected version.
+
+### 8.3 Command-surface scenario selection (sfx-embody `af5984e`)
+
+`sda-kernel-command-operations.v1` re-declared with `$.operations.invoke.scenario = true` (body
+`sha256:e6db96c1…`, wrapper `sha256:eca9524c…`; definitions 211026 dry / 211027 commit; `circuit`
+and `reveal` already declared true; all 13 operations preserved). The CLI now admits `--scenario`.
+Runtime selection still followed the root: the installed C# kernel ignores `request.scenario`
+(install-side).
+
+### 8.4 `sda-cli-invoke` root capability (sfx-embody `19512dc`)
+
+Capability pk 100909 / version 1161235 / definition 211112; root scenario `invoke` 102140;
+pass-through CLI mapping (no contract/path); contracts `sda-cli-invoke-request.v1` /
+`sda-cli-invoke-result.v1` (cv 112666/112667); idempotent replay. The CLI now resolves and executes
+the invoke graph; execution refused at the boundary with `PROJECTED_CAPABILITY_BINDING_REFERENCE_MISSING`
+(the v2 provider requires a pinned `declaredApplication`/`bindingRef`).
+
+### 8.5 Request-driven rebind (sfx-embody `10d04f4`)
+
+`sda-cli-invoke-port` rebound to `sda-node-consumer-runtime.v1` / `ScenarioKernel.NodePlatform`
+(carrier paths `capabilityIdPath`/`requestPath`/`namespacePath`/`scenarioPath`/`resultPath`,
+`authoritySource: DATABASE`, input admission); overlay rule `sda-node-consumer-runtime.v1` added to
+`run-declared-graph-execute` (overlay port_version 4354); port versions 4356 dry / 4357 commit.
+Execution reaches the scheduler and refuses `PROVIDER_BINDING_DIVERGENCE` — the scheduler registry
+is the install-dir `csharp-mechanic-registry.authority.v1.json`, and no database procedure can
+register a scheduler provider; it needs a compiled C# factory plus a kernel reinstall.
+
+### 8.6 Standardized capability authoring procedures (sfx-embody `bde1d72`)
+
+`model.declare_capability_envelope` (atomic envelope + `capability_version` + scenario/root copy +
+`estate_capability` repoint; digest-idempotent; `ENVELOPE_TRANSACTION_REQUIRED` /
+`ENVELOPE_SEMANTICS_INVALID` / `ENVELOPE_SELECTION_MISMATCH`), `model.declare_capability_interface`
+(composes `$.semantics.cli`, preserves every scenario link — proved 3→3 on `admit-capability-authority`,
+and closes `argv-provider`'s `interfaceAuthority`), and `model.declare_port_overlay_rule` (merges one
+`overlayBindings` rule through `replace_port_configuration`; `already_installed`; `OVERLAY_RULE_PROFILE_CONFLICT`).
+Rollback-proven; live state byte-identical; `configure_interface` remains to be retired onto the delegate.
+
+### Current state and batched next units
+
+DB-side repeatability is established. One install-side seam blocks end-to-end CLI invocation.
+
+| Unit | Scope | Where |
+| --- | --- | --- |
+| A | Make `argv-provider` a valid nested target: interface via `declare_capability_interface`, port capability/provider rows, `read-argv` authority/provider body | DB |
+| B | Request-driven scheduler provider factory in the install-dir C# registry + kernel reinstall | Install/code |
+| C | Retire `configure_interface` onto the envelope/interface procedures (and guard `declare_capability_document`'s inherited path) | DB |
