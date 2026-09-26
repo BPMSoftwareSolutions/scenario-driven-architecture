@@ -3,6 +3,10 @@ node_modules/
 examples/.generic-capability-test-*/
 tmp/
 .vscode/
+.codex-build/
+.codex-finalizer/
+.presentation-build/
+.presentation-finalizer/
 # Microsoft Office temporary owner/lock files
 ~$*.docx
 
