@@ -31,8 +31,7 @@ public static class InvocationBoot
         Action<JsonObject>? onPlan = null,
         string? stopWhenStateMember = null,
         JsonObject? outputContext = null,
-        Action<JsonObject>? onPresentation = null,
-        IReadOnlyList<string>? invocationChain = null)
+        Action<JsonObject>? onPresentation = null)
     {
         void Observe(JsonObject value)
         {
@@ -245,15 +244,6 @@ public static class InvocationBoot
             OnState = Capture,
             Host = hostBindings,
             Mechanics = bundle.Mechanics,
-            ReadQuery = readQuery,
-            SessionEvidence = sessionEvidence,
-            CredentialStoreRealizationId = credentialStoreRealizationId,
-            // The invocation's own capability heads the request-named chain, so a
-            // direct self-invocation is refused as the composition cycle it is
-            // even before its request is read. A nested request-named invocation
-            // extends the chain its caller handed in.
-            InvocationChain = invocationChain
-                ?? [request["subject"]?.GetValue<string>() ?? string.Empty],
             StopWhen = stopWhenStateMember is null
                 ? null
                 : state => state is JsonObject stopState && stopState[stopWhenStateMember] is JsonObject
