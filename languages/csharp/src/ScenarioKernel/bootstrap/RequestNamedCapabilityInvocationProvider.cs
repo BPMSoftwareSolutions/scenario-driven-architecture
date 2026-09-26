@@ -6,12 +6,15 @@ namespace ScenarioKernel.Bootstrap;
 /// <summary>
 /// The native C# body for the request-named capability invocation mechanic. The
 /// target is named by the carrier at the declared <c>capabilityIdPath</c>; the
-/// target's declared authority is resolved through the pinned read session and
-/// its declared operations execute through the existing carrier and scheduler
-/// seams. The returned value is the declared invocation envelope: the named
-/// identity at the declared path, the canonical kernel disposition, and the
-/// nested outcome at the declared <c>resultPath</c>. No capability, scenario,
-/// contract or target is named here; every choice is declared configuration.
+/// target's request at the declared <c>requestPath</c> executes through the same
+/// entry path a direct invocation uses: its declared input mapping, its
+/// authority read, its compiled graph and its scheduled cells, under the
+/// caller's pinned read session and governed effect seams. A carrier that owns
+/// no such session keeps the declared-operations route. The returned value is
+/// the declared invocation envelope: the named identity at the declared path,
+/// the canonical kernel disposition, and the nested outcome at the declared
+/// <c>resultPath</c>. No capability, scenario, contract or target is named
+/// here; every choice is declared configuration.
 /// </summary>
 public static class RequestNamedCapabilityInvocationProvider
 {
@@ -54,12 +57,17 @@ public static class RequestNamedCapabilityInvocationProvider
             throw new InvalidOperationException("REQUEST_NAMED_INVOCATION_CAPABILITY_ID_MISSING:" + capabilityIdPath);
         if (carrier.InvocationChain.Contains(capabilityId, StringComparer.Ordinal))
             throw new InvalidOperationException("ESTATE_COMPOSITION_CYCLE:" + capabilityId);
-        // The declared request is the value at requestPath; a carrier that
-        // declares none passes itself, so a caller that supplies only the named
-        // identity still threads one admitted carrier into the target.
-        var request = ValueAt(input, requestPath) ?? input;
         var namespaceId = ValueAt(input, OptionalPath(configuration, "namespacePath"))?.GetValue<string>();
         var scenarioId = ValueAt(input, OptionalPath(configuration, "scenarioPath"))?.GetValue<string>();
+        // The declared request is the target's own CLI input: the direct entry
+        // path binds it through the target's declared input mapping and reads,
+        // compiles and executes the target's graph, so every mechanic resolves
+        // exactly as a direct invocation resolves it -- effect ports included.
+        // The nested request adopts the same pinned read session, governed
+        // effect seams and credential-store realization the carrier declares. A
+        // carrier that declares no pinned session (a reader or fixture carrier)
+        // keeps the declared-operations route.
+        var suppliedRequest = ValueAt(input, requestPath);
         var nested = new CarrierContext
         {
             SdaRoot = carrier.SdaRoot,
@@ -69,9 +77,37 @@ public static class RequestNamedCapabilityInvocationProvider
             Mechanics = carrier.Mechanics,
             InvocationChain = [.. carrier.InvocationChain, capabilityId]
         };
-        var outcome = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
-            capabilityId, request?.DeepClone(), nested,
-            namespaceId: namespaceId, scenarioId: scenarioId, cancellationToken: cancellationToken).ConfigureAwait(false);
+        JsonNode? outcome;
+        if (carrier.ReadQuery is not null && carrier.SessionEvidence is not null)
+        {
+            var request = new JsonObject { ["subject"] = capabilityId };
+            if (suppliedRequest is not null) request["input"] = suppliedRequest.DeepClone();
+            if (input is JsonObject carrierObject && carrierObject["inputType"] is JsonNode inputType)
+                request["inputType"] = inputType.DeepClone();
+            if (namespaceId is not null) request["namespace"] = namespaceId;
+            if (scenarioId is not null) request["scenario"] = scenarioId;
+            var delivery = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
+                request,
+                carrier.ReadQuery,
+                carrier.SessionEvidence,
+                carrier.DataAccess,
+                carrier.SdaRoot,
+                new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() },
+                cancellationToken: cancellationToken,
+                credentialStoreRealizationId: carrier.CredentialStoreRealizationId,
+                outputContext: new JsonObject { ["json"] = true },
+                invocationChain: [.. carrier.InvocationChain, capabilityId]).ConfigureAwait(false);
+            outcome = delivery["outcome"] is JsonObject nestedOutcome
+                ? KernelEntry.ScenarioOutput(nestedOutcome)
+                : null;
+        }
+        else
+        {
+            var request = suppliedRequest ?? input;
+            outcome = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
+                capabilityId, request?.DeepClone(), nested,
+                namespaceId: namespaceId, scenarioId: scenarioId, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
         var envelope = new JsonObject();
         BindValueAt(envelope, capabilityIdPath, JsonValue.Create(capabilityId));
         envelope[DispositionMember] = TerminatedDisposition;

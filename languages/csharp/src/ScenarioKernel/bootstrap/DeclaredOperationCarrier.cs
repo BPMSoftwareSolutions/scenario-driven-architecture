@@ -21,6 +21,18 @@ public sealed class CarrierContext
     /// </summary>
     public IReadOnlyList<string> InvocationChain { get; init; } = [];
     /// <summary>
+    /// The invocation's pinned read session, its evidence counters and the
+    /// boot's declared credential-store realization. A request-named nested
+    /// invocation reuses these seams so it resolves and executes its target
+    /// through the same entry path a direct invocation uses: one pinned read
+    /// session, one governed effect context, one realized credential store. A
+    /// carrier that declares none (a reader or a fixture carrier) keeps the
+    /// declared-operations route.
+    /// </summary>
+    public ReadQuerySession? ReadQuery { get; set; }
+    public ReadSessionEvidence? SessionEvidence { get; set; }
+    public string? CredentialStoreRealizationId { get; set; }
+    /// <summary>
     /// A stopping point: after a declared operation whose resulting state satisfies it, the
     /// carrier returns that state and runs no later operation. The stop is declared by the
     /// operation row (`stopWhen.stateMember`, sda-kernel-command-operations.v1); the compile-only
