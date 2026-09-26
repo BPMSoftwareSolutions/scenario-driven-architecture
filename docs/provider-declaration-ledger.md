@@ -264,12 +264,28 @@ and closes `argv-provider`'s `interfaceAuthority`), and `model.declare_port_over
 `overlayBindings` rule through `replace_port_configuration`; `already_installed`; `OVERLAY_RULE_PROFILE_CONFLICT`).
 Rollback-proven; live state byte-identical; `configure_interface` remains to be retired onto the delegate.
 
+### 8.7 Pinned application grounding (sfx-embody `88bd2a7`)
+
+`sda-cli-invoke-port` rebound to the **registered** `sda-projected-capability-invocation-port.v2` /
+`ScenarioKernel.NodePlatform.Execution.ProjectedCapabilityInvocationAndBinding` with an inline pinned
+application (binding/plan/fixtures/sterility documents; `bindingDigest sha256:f245797c…`,
+`executionPlanDigest sha256:e4624091…`, `capabilityAuthorityDigest sha256:02cbf834…`; exactly one
+digest recomputation checked against a live precedent and equal). Definitions 211163 dry / 211164
+commit; port_versions 4375/4376; replay idempotent.
+
+**Grounding result:** `sfx capability invoke sda-cli-invoke --input '{"capabilityId":"sda-cli"}' --json`
+→ `{"capabilityId":"sda-cli","disposition":"terminated","result":{"contractId":"sda-cli-greeting.v1","payload":{"message":"Hello sda-cli!"}}}`.
+Nested projected invocation executes today. The pinned application ignores the request-named
+`capabilityId` (passing `argv-provider` returns the same pinned sda-cli result), so **only the
+request-named variant** is install-side. Corrects the §8.5 framing: invocation was never blocked.
+
 ### Current state and batched next units
 
-DB-side repeatability is established. One install-side seam blocks end-to-end CLI invocation.
+DB-side repeatability is established and nested invocation is proven with a pinned application.
+The registered v2 path executes; only request-named targeting needs the install-side factory.
 
 | Unit | Scope | Where |
 | --- | --- | --- |
 | A | Make `argv-provider` a valid nested target: interface via `declare_capability_interface`, port capability/provider rows, `read-argv` authority/provider body | DB |
-| B | Request-driven scheduler provider factory in the install-dir C# registry + kernel reinstall | Install/code |
+| B | Request-named variant only: scheduler provider factory for `node:provider:sda-node-consumer-runtime.v1` in the install-dir C# registry + kernel reinstall (pinned v2 already works) | Install/code |
 | C | Retire `configure_interface` onto the envelope/interface procedures (and guard `declare_capability_document`'s inherited path) | DB |
