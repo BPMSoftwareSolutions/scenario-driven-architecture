@@ -1,0 +1,99 @@
+# AGENTS.md
+
+This repository is the Scenario Kernel: language-neutral authority in `kernel/`,
+conforming implementations in `languages/`, shared conformance in `conformance/`,
+and canonical interface authority in `interfaces/`. The north star for how this
+repository and the estate around it grow is
+[docs/sidefx-equals-rsi.md](docs/sidefx-equals-rsi.md): **Governed Recursive
+Capability Improvement** - the system uses evidence from its own execution to
+propose, prove and admit improvements, while independent authority still decides
+what becomes durable.
+
+## The loop
+
+Every contribution is one turn of the same loop:
+
+1. **Execute a capability** against the live estate.
+2. **Observe evidence** - blueprint deck findings from `sfx-providers` or
+   inspect results from `sfx-embody`.
+3. **Reason from evidence**, not from assumed intent.
+4. **Propose a declared change** - a request document in `docs/`.
+5. **Conform** - refusals, digests, reference checks, per-language tests.
+6. **Admit** - the change becomes part of the kernel or the estate.
+7. **Regenerate and verify** - the deck closes its findings.
+
+Each cycle must leave the machinery more capable than it found it: reusable
+mechanics, fewer rediscoveries, more deterministic coverage.
+
+## Evidence law
+
+The live database is the source of truth. Code and markdown are hypotheses to be
+tested with rows; a claim that is not visible in the estate's rows is not
+evidence. Read base tables and the `sys.*` catalog; decode retained text with
+the UTF-8 cast idiom; always pair lists with counts; the runner does not print
+empty result sets, so an absent result set is not proof of absence.
+
+Database truth lanes live in `sfx-embody/sql/inspect/<topic>/` (numbered,
+read-only, header states what each set proves) and are cited by the request
+documents here. Do not re-derive estate facts from memory.
+
+## Ask first: why isn't this data?
+
+Before adding executable behavior, ask whether the concern can be **declared**
+as language-neutral authority interpreted by an existing primitive. If it
+genuinely requires executable behavior, it is a **cross-language request**, not
+a local edit:
+
+- Follow the request document format in
+  [docs/request-sda-embodiment-plan-port-registration.md](docs/request-sda-embodiment-plan-port-registration.md):
+  evidence first, declared identity, per-language implementation, registry
+  entries, conformance evidence, exit criteria.
+- The three-language obligation (csharp, node, python) applies; parity is
+  measured per mechanic, and csharp is the live kernel that unblocks acceptance.
+- Carry conformance evidence: tests, refusals, digests, reference checks and
+  end-to-end acceptance.
+- Never a local hack, and never a specific capability, scenario, contract or
+  provider identity named in runtime code.
+
+## Repair discipline
+
+- Inspect sets live in `sfx-embody/sql/inspect/<topic>/`: numbered (`00-...`),
+  read-only, each header states what the set proves.
+- Every database change is a migration pair: a preflight ending in `ROLLBACK`
+  and a commit twin ending in `COMMIT`, idempotent, keys discovered from rows,
+  with verification inside the transaction.
+- Deck regeneration from `sfx-providers` is the acceptance test; every finding
+  maps to a declared repair.
+- If a repair cannot be declared, the missing writer or procedure is the next
+  unit of work - record it; never hand-edit rows silently.
+- Retire false narratives with rows, not prose.
+
+## Installed writers to prefer (one line each)
+
+- `model.declare_scenario` - declares a capability scenario with operations and ports.
+- `model.remove_scenario_operations` - removes operations and their circuit residue.
+- `model.remove_capability_scenario` - unlinks a scenario from a capability.
+- `model.repoint_capability_feature` - binds a capability to a feature version.
+- `model.reconcile_scenario_variants` - reconciles declared outcome variants.
+- `model.remove_scenario_circuit_residue` - removes remaining circuit residue.
+- `model.declare_capability_envelope` - declares the capability envelope.
+- `model.declare_capability_interface` - declares the CLI/interface projection.
+- `model.declare_port_overlay_rule` - declares a port overlay rule.
+- `model.bind_provider` - binds a provider to a port or platform capability.
+- `model.replace_port_configuration` - replaces a port configuration.
+- `model.declare_provider_port` - declares a provider platform port.
+- `model.declare_provider_mechanic` - declares a provider mechanic.
+- `model.declare_contract` - declares a contract schema.
+- `model.put_semantic_definition` - writes the semantic definition primitive.
+
+These are installed in the live database and are authoritative for their
+concerns. Do not replace one with hand-written INSERT/UPDATE/DELETE unless
+inspect evidence shows the procedure cannot express the change.
+
+## Non-negotiables
+
+- Kernel changes are cross-language requests; no single-language shortcut for a
+  mechanic exists.
+- No capability, scenario, contract, provider or port identity in runtime code.
+- Database repairs are authored as migrations in `sfx-embody`, not here.
+- A missing result set is not an empty list.
