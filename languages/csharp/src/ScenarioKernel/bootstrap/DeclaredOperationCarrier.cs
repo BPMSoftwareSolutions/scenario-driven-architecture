@@ -14,6 +14,25 @@ public sealed class CarrierContext
     public JsonObject? Mechanics { get; set; }
     public Dictionary<string, AuthorityBundle> Declarations { get; } = new(StringComparer.Ordinal);
     /// <summary>
+    /// The capabilities already being invoked through the declared
+    /// request-named seam in this invocation's ancestry. A target that names a
+    /// capability already on the chain is a composition cycle and is refused,
+    /// exactly as the composed-scenario ancestry refuses one.
+    /// </summary>
+    public IReadOnlyList<string> InvocationChain { get; init; } = [];
+    /// <summary>
+    /// The invocation's pinned read session, its evidence counters and the
+    /// boot's declared credential-store realization. A request-named nested
+    /// invocation reuses these seams so it resolves and executes its target
+    /// through the same entry path a direct invocation uses: one pinned read
+    /// session, one governed effect context, one realized credential store. A
+    /// carrier that declares none (a reader or a fixture carrier) keeps the
+    /// declared-operations route.
+    /// </summary>
+    public ReadQuerySession? ReadQuery { get; set; }
+    public ReadSessionEvidence? SessionEvidence { get; set; }
+    public string? CredentialStoreRealizationId { get; set; }
+    /// <summary>
     /// A stopping point: after a declared operation whose resulting state satisfies it, the
     /// carrier returns that state and runs no later operation. The stop is declared by the
     /// operation row (`stopWhen.stateMember`, sda-kernel-command-operations.v1); the compile-only
@@ -78,7 +97,7 @@ public static class DeclaredOperationCarrier
         var selected = (bundle.Authority["recordsets"] as JsonArray)?[0]?[0]?["scenario_id"]?.GetValue<string>();
         var authority = ReadRootAuthority(bundle, selected ?? string.Empty)
             ?? throw new InvalidOperationException("ESTATE_AUTHORITY_NOT_RESOLVED:" + capabilityId);
-        context.Providers ??= MechanicRegistry.ResolveSchedulerProviders(context.SdaRoot, context.Host);
+        context.Providers ??= MechanicRegistry.ResolveSchedulerProviders(context.SdaRoot, context.Host, context);
         var providers = context.Providers;
         var current = state;
         foreach (var operation in (authority["operations"] as JsonArray)?.OfType<JsonObject>() ?? [])
@@ -96,14 +115,19 @@ public static class DeclaredOperationCarrier
                     throw new InvalidOperationException(
                         "ESTATE_PROVIDER_NOT_PERMITTED:" + capabilityId + ":" + operation["portId"]?.GetValue<string>());
                 // Declared vault locators resolve here, once, before any provider
-                // sees the configuration; mirrors the Node carrier seam.
+                // sees the configuration; mirrors the Node carrier seam. A
+                // declared transformation reference resolves the same way: the
+                // expression lives in the capability's own graph source, and a
+                // provider that consumes expressions never reads a repository
+                // path.
                 var resolvedConfiguration = CredentialRealization.ResolveCredentialVaultLocators(configuration);
+                resolvedConfiguration = ResolveDeclaredTransformation(resolvedConfiguration, bundle);
                 var resolvedBinding = ReferenceEquals(resolvedConfiguration, configuration)
                     ? binding
                     : (JsonObject)binding.DeepClone();
                 if (!ReferenceEquals(resolvedConfiguration, configuration))
                     resolvedBinding["configuration"] = resolvedConfiguration;
-                var mechanic = MechanicRegistry.ResolvePlatformMechanic(resolvedBinding, context.SdaRoot, providers, context.Host)
+                var mechanic = MechanicRegistry.ResolvePlatformMechanic(resolvedBinding, context.SdaRoot, providers, context.Host, carrier: context)
                     ?? throw new InvalidOperationException(
                         "PLATFORM_MECHANIC_NOT_DECLARED:" + capabilityId + ":" + operation["portId"]?.GetValue<string>());
                 var portContext = new JsonObject { ["sdaRoot"] = context.SdaRoot };
@@ -131,5 +155,27 @@ public static class DeclaredOperationCarrier
             }
         }
         return current;
+    }
+
+    /// <summary>
+    /// A declared Port configuration that names a transformation by reference
+    /// carries no expression of its own; the expression is declared in the
+    /// capability's graph source under the same id. The carrier resolves the
+    /// reference before any provider sees the configuration, so a provider for
+    /// the authority-transformation mechanic stays a generic expression
+    /// evaluator and never reads a repository path.
+    /// </summary>
+    private static JsonObject ResolveDeclaredTransformation(JsonObject configuration, AuthorityBundle bundle)
+    {
+        if (configuration["expression"] is not null) return configuration;
+        var transformationId = configuration["transformationId"]?.GetValue<string>();
+        if (string.IsNullOrEmpty(transformationId)) return configuration;
+        var transformation = (bundle.GraphSource["semanticTransformations"] as JsonArray)?
+            .OfType<JsonObject>()
+            .FirstOrDefault(item => item["id"]?.GetValue<string>() == transformationId);
+        if (transformation?["expression"] is not JsonObject expression) return configuration;
+        var resolved = (JsonObject)configuration.DeepClone();
+        resolved["expression"] = expression.DeepClone();
+        return resolved;
     }
 }
