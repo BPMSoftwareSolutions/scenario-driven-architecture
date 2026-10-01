@@ -468,7 +468,8 @@ public static class CommandCarrier
         var hostBindings = new KernelHostBindings
         {
             Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
-            ReadQuery = InvocationBoot.CreateReadQueryBinding(readQuery, sessionEvidence, cancellationToken)
+            ReadQuery = InvocationBoot.CreateReadQueryBinding(readQuery, sessionEvidence, cancellationToken),
+            ResolveDeclaredApplication = InvocationBoot.CreateDeclaredApplicationResolver(dataAccess)
         };
         var context = new CarrierContext
         {

@@ -10,6 +10,7 @@ chain that revisits a digest all fail closed.
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -407,6 +408,27 @@ def test_shared_projected_application_reference_corpus(vector: dict[str, object]
         awaitable = create_projected_capability_invocation_provider({})(dict(request), _context(configuration))
     with pytest.raises(RuntimeError, match=code):
         asyncio.run(awaitable)
+
+
+def test_boot_resolver_reads_the_declared_application_document() -> None:
+    from scenario_kernel.kernel.bootstrap.invocation_boot import (
+        PROJECTED_APPLICATION_DOCUMENT_READ_ID,
+        create_declared_application_resolver,
+    )
+
+    child = _declared_application(_echo_plan("child"))
+    payload = json.dumps(child, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+    class _FakeDataAccess:
+        authority: dict[str, object] = {}
+
+        def read(self, read_id: str, input_value: object = None, options: object = None) -> object:
+            assert read_id == PROJECTED_APPLICATION_DOCUMENT_READ_ID
+            assert input_value == {"ref": "fixture:child", "digest": canonical_digest(child)}
+            return {"recordsets": [[{"content_bytes": {"base64": base64.b64encode(payload).decode("ascii")}}]]}
+
+    resolver = create_declared_application_resolver(_FakeDataAccess())  # type: ignore[arg-type]
+    assert resolver("fixture:child", canonical_digest(child)) == child
 
 
 def test_registry_declares_the_projected_capability_invocation_port() -> None:

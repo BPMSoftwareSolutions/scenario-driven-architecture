@@ -75,7 +75,8 @@ public static class MechanicRegistry
         || parameterType == typeof(Action<JsonObject>)
         || parameterType == typeof(Func<string, JsonNode?, DeclaredReadResult>)
         || parameterType == typeof(Func<string, JsonObject, JsonNode?, JsonObject?, JsonNode?>)
-        || parameterType == typeof(Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>);
+        || parameterType == typeof(Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>)
+        || parameterType == typeof(Func<string, string, CancellationToken, ValueTask<JsonObject?>>);
 
     private static int FactoryBindingRank(MethodInfo candidate)
     {
@@ -229,6 +230,8 @@ public static class MechanicRegistry
                                 .GetAwaiter().GetResult());
             else if (parameterType == typeof(Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>))
                 arguments[index] = bindings?.InvokePlatformEffect;
+            else if (parameterType == typeof(Func<string, string, CancellationToken, ValueTask<JsonObject?>>))
+                arguments[index] = bindings?.ResolveDeclaredApplication;
             else if (parameterType == typeof(string) && name.Contains("rootExecutionId", StringComparison.Ordinal))
                 arguments[index] = host?["rootExecutionId"]?.GetValue<string>()
                     ?? configuration?["rootExecutionId"]?.GetValue<string>();

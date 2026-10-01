@@ -27,7 +27,7 @@ from .mechanic_registry import resolve_effect_ports
 
 from .authority_read import AuthorityBundle, read_authority
 from .credential_realization import create_platform_credential_store_realization
-from .data_access import DataAccess, create_data_access
+from .data_access import DataAccess, content_bytes, create_data_access
 from .database_connect_boundary import connection_string, create_database_connect_boundary
 from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
 from .declared_operation_carrier import CarrierContext, execute_declared_capability
@@ -36,6 +36,36 @@ from .observation import create_testimony_sink, observation_timestamp
 from .runtime_configuration import KernelBootConfiguration
 
 _INPUT_TYPES = ("json", "text", "number", "boolean")
+
+# The declared read that resolves a projected application reference
+# (`{ref, digest}`) to the selected AUTHORITY's document bytes. The ref stays
+# opaque; the boot names the declared read seam, never an estate namespace.
+PROJECTED_APPLICATION_DOCUMENT_READ_ID = "projected-application-document"
+
+
+def create_declared_application_resolver(
+    data_access: DataAccess,
+) -> Callable[[str, str], dict[str, object] | None]:
+    """The host seam the projected capability invocation port resolves through."""
+
+    def resolve(reference: str, digest: str) -> dict[str, object] | None:
+        result = data_access.read(
+            PROJECTED_APPLICATION_DOCUMENT_READ_ID,
+            {"ref": reference, "digest": digest},
+            {"rowLimit": 1},
+        )
+        recordsets = result.get("recordsets") if isinstance(result, Mapping) else None
+        if not isinstance(recordsets, list) or not recordsets:
+            return None
+        first = recordsets[0]
+        if not isinstance(first, list) or not first or not isinstance(first[0], Mapping):
+            return None
+        document = json.loads(content_bytes(first[0].get("content_bytes")).decode("utf-8"))
+        if not isinstance(document, dict):
+            raise RuntimeError("PROJECTED_APPLICATION_DOCUMENT_NOT_OBJECT")
+        return {str(key): value for key, value in document.items()}
+
+    return resolve
 
 
 class CapabilityInputError(RuntimeError):
@@ -389,7 +419,12 @@ def invoke_declared_capability_in_session(
     # context, state, results or evidence.
     effect_context = create_governed_effect_context()
     effect_context.credential_store_realization = create_platform_credential_store_realization()
-    host = {"readQuery": read_query, "effects": resolve_effect_ports(sda_root), "effectContext": effect_context}
+    host = {
+        "readQuery": read_query,
+        "effects": resolve_effect_ports(sda_root),
+        "effectContext": effect_context,
+        "resolveDeclaredApplication": create_declared_application_resolver(data_access),
+    }
     testimony_sink = on_testimony
     if observing and selected_altitudes is not None:
         testimony_sink = create_testimony_sink(
@@ -474,7 +509,11 @@ def invoke_declared_capability_in_session(
             projection_context = CarrierContext(
                 sda_root=sda_root,
                 data_access=data_access,
-                host={"readQuery": read_query, "effects": resolve_effect_ports(sda_root)},
+                host={
+                "readQuery": read_query,
+                "effects": resolve_effect_ports(sda_root),
+                "resolveDeclaredApplication": create_declared_application_resolver(data_access),
+            },
                 mechanics=projection_bundle.mechanics,
             )
             projection = execute_declared_capability("run-declared-graph", projection_source, projection_context)

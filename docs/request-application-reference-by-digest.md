@@ -183,16 +183,28 @@ per fixture, with csharp gating live acceptance.
 - [x] `applicationRef` in the consumer authority schemas
       (`kernel/schemas/consumer-interface-authority.schema.json`, `$defs`
       `applicationReference`/`declaredApplication`); the four refusal codes are
-      emitted by csharp, node and python. The csharp source is landed; the
-      estate reinstalls the kernel.
+      emitted by csharp, node and python.
+- [x] the estate declares the resolution seam: read
+      `projected-application-document` in the selected
+      `sda-kernel-boot-data-access.v1` authority (sfx-embody migration
+      `declare-projected-application-document-read{,.commit}.sql`) resolves
+      `{ref, digest}` to the selected AUTHORITY's application document bytes;
+      the csharp host binds it as `KernelHostBindings.ResolveDeclaredApplication`
+      in `InvocationBoot` and `CommandCarrier`. Python forwards the boot
+      resolver through its carrier; node's consumer host takes it as a host
+      option.
 - [x] node/python/csharp vectors pass: shared-once, mismatch, unresolved,
       cycle, inline parity, reference-equivalence
       (`conformance/corpus/projected-capability-invocation/application-reference.v1.json`).
-- [ ] live estate: the 20 over-cap PORT definitions carry `applicationRef`;
-      `analysis.fv_over_cap_definition_bodies` shows no PORT over the scan cap
-      (or the residual named); `model.assert_capability_topology_conformance`
-      for `request-capability-from-objective-v3` returns `CONFORMANT`.
-- [ ] `sfx capability invoke request-capability-from-objective-v3` returns the
+- [ ] step 2: publish and select the rebuilt kernel so the installed
+      `KernelEntry.exe` carries the host binding.
+- [ ] step 3 (the live estate work): the 20 over-cap PORT definitions carry
+      `applicationRef`; the application documents are declared as AUTHORITY rows
+      in a declared namespace; `analysis.fv_over_cap_definition_bodies` shows no
+      PORT over the scan cap (or the residual named);
+      `model.assert_capability_topology_conformance` for
+      `request-capability-from-objective-v3` returns `CONFORMANT`;
+      `sfx capability invoke request-capability-from-objective-v3` returns the
       same disposition, outcome and testimony as today; deck regeneration shows
       the same topology with a bounded body size.
 
@@ -216,3 +228,14 @@ per fixture, with csharp gating live acceptance.
   (16 passed).
 - shared: `conformance/corpus/projected-capability-invocation/application-reference.v1.json`
   is consumed by all three language suites.
+- host binding: `KernelHostBindings.ResolveDeclaredApplication` is bound by
+  `MechanicRegistry` into the `CreateProjectedCapabilityInvocationProvider`
+  factory; `InvocationBoot.CreateDeclaredApplicationResolver` executes the
+  boot-declared read `projected-application-document` (constant
+  `InvocationBoot.ProjectedApplicationDocumentReadId`) and returns the parsed
+  document. `CommandCarrier` binds the same resolver for reader graphs. Python
+  binds `create_declared_application_resolver(data_access)` into the boot host
+  and forwards it through `declared_operation_carrier` port contexts.
+- estate read: installed in the live estate (commit twin applied; uncommitted
+  preflight invocation of `say-hello-world` returned the recorded
+  `observedPathDigest`; the read is idempotent on replay).

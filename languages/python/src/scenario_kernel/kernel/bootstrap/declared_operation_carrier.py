@@ -136,6 +136,12 @@ def execute_declared_capability(
             port_context: PortContext = {"sdaRoot": str(context.sda_root), "providers": scheduler_providers}
             if context.on_testimony is not None:
                 port_context["on_testimony"] = context.on_testimony
+            # The boot's declared-application resolver travels to the mechanic
+            # generically; a port that declares a reference form consumes it,
+            # others ignore it. The carrier names no read and no port identity.
+            resolver = context.host.get("resolveDeclaredApplication") if isinstance(context.host, Mapping) else None
+            if resolver is not None:
+                port_context["resolveDeclaredApplication"] = resolver
             current = mechanic(configuration, current, port_context)
             if context.on_state is not None:
                 try:

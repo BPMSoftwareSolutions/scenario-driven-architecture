@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.Consumer;
@@ -229,7 +230,8 @@ public static class InvocationBoot
             Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
             ReadQuery = CreateReadQueryBinding(readQuery, sessionEvidence, cancellationToken),
             InvokePlatformEffect = MechanicRegistry.CreateEffectDispatcher(sdaRoot, effectContext),
-            ObservationSink = observationSink
+            ObservationSink = observationSink,
+            ResolveDeclaredApplication = CreateDeclaredApplicationResolver(dataAccess)
         };
         // The declared stop (`stopWhen.stateMember` on the operation row): the
         // carrier returns the running state once it carries the declared member,
@@ -479,6 +481,30 @@ public static class InvocationBoot
         }
         return result;
     }
+
+    /// <summary>
+    /// The declared application reference seam: the projected capability
+    /// invocation port's `configuration.applicationRef` resolves through the
+    /// boot's declared read (`projected-application-document`) to the selected
+    /// AUTHORITY's application document bytes. The ref stays opaque; no
+    /// namespace, table or SQL is named here.
+    /// </summary>
+    public const string ProjectedApplicationDocumentReadId = "projected-application-document";
+
+    public static Func<string, string, CancellationToken, ValueTask<JsonObject?>> CreateDeclaredApplicationResolver(DataAccess dataAccess) =>
+        async (reference, digest, cancellationToken) =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = await dataAccess.ReadAsync(
+                ProjectedApplicationDocumentReadId,
+                new JsonObject { ["ref"] = reference, ["digest"] = digest },
+                new JsonObject { ["rowLimit"] = 1 }).ConfigureAwait(false);
+            var record = (result["recordsets"] as JsonArray)?[0]?[0] as JsonObject;
+            if (record is null) return null;
+            var bytes = DataAccessAuthority.ContentBytes(record["content_bytes"]);
+            return JsonNode.Parse(Encoding.UTF8.GetString(bytes)) as JsonObject
+                ?? throw new InvalidOperationException("PROJECTED_APPLICATION_DOCUMENT_NOT_OBJECT");
+        };
 
     /// <summary>
     /// The declared read runner every path adopts: the pinned read session's

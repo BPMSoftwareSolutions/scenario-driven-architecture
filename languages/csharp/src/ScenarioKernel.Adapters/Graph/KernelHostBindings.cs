@@ -18,5 +18,13 @@ public sealed class KernelHostBindings
 
     public Action<JsonObject>? ObservationSink { get; init; }
 
+    /// <summary>
+    /// The declared-application reference seam: resolve a projected
+    /// application's `{ ref, digest }` to the declared application document
+    /// through the boot's declared read. The port configuration's `ref` stays
+    /// opaque to the providers; only the host knows the estate.
+    /// </summary>
+    public Func<string, string, CancellationToken, ValueTask<JsonObject?>>? ResolveDeclaredApplication { get; init; }
+
     public static KernelHostBindings Empty { get; } = new();
 }

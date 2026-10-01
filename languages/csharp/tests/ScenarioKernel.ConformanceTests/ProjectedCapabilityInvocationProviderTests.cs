@@ -4,6 +4,8 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.Consumer;
+using ScenarioKernel.Adapters.Graph;
+using ScenarioKernel.Bootstrap;
 
 namespace ScenarioKernel.ConformanceTests;
 
@@ -473,6 +475,38 @@ public sealed class ProjectedCapabilityInvocationProviderTests
                     break;
             }
         }
+    }
+
+    [Fact]
+    public async Task The_scheduler_provider_factory_receives_the_host_declared_application_resolver()
+    {
+        var child = DeclaredApplication(EchoPlan("child"));
+        var resolved = new List<(string Ref, string Digest)>();
+        var host = new KernelHostBindings
+        {
+            ResolveDeclaredApplication = (refValue, digest, _) =>
+            {
+                resolved.Add((refValue, digest));
+                return ValueTask.FromResult<JsonObject?>(child);
+            }
+        };
+        var providers = MechanicRegistry.ResolveSchedulerProviders(RepositoryPaths.RepositoryRoot, host);
+        var provider = providers["csharp:provider:sda-projected-capability-invocation-port.v2"];
+        var configuration = new JsonObject
+        {
+            ["applicationRef"] = Reference("fixture:child", child),
+            ["bindingDigest"] = BindingDigest(child),
+            ["capabilityAuthorityDigest"] = AuthorityDigest,
+            ["requestPath"] = "request",
+            ["resultPath"] = "result",
+            ["lineageMode"] = "retain-nested-execution"
+        };
+        var context = new GraphExecutionContext(
+            "graph:test", "cell:test", "cell:test:1", "execution:test", null, configuration, null, null);
+        var outcome = await provider(
+            new JsonObject { ["request"] = new JsonObject { ["value"] = 5 } }, context, CancellationToken.None);
+        Assert.Equal(5, outcome.OutcomeValue!["result"]!["value"]!.GetValue<int>());
+        Assert.Equal("fixture:child", resolved.Single().Ref);
     }
 
     [Fact]
