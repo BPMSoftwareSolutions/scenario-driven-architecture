@@ -96,7 +96,9 @@ public static class KernelInstallContract
             foreach (var entry in Directory.EnumerateFileSystemEntries(directory)
                          .OrderBy(item => item, StringComparer.Ordinal))
             {
-                if (Directory.Exists(entry)) Visit(entry);
+                if ((File.GetAttributes(entry) & FileAttributes.ReparsePoint) != 0)
+                    found.Add(Path.GetRelativePath(root, entry).Replace('\\', '/'));
+                else if (Directory.Exists(entry)) Visit(entry);
                 else if (File.Exists(entry))
                     found.Add(Path.GetRelativePath(root, entry).Replace('\\', '/'));
             }
@@ -113,9 +115,39 @@ public static class KernelInstallContract
         foreach (var relative in ListFiles(root))
         {
             if (excludedFiles.Contains(relative)) continue;
-            lines.Add($"{relative}\t{Sha256Hex(File.ReadAllBytes(Path.Combine(root, relative)))}");
+            var file = Path.Combine(root, relative);
+            var bytes = (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0
+                ? Encoding.UTF8.GetBytes("symlink\0" + ContainedLinkTarget(root, file))
+                : File.ReadAllBytes(file);
+            lines.Add($"{relative}\t{Sha256Hex(bytes)}");
         }
         return $"sha256:{Sha256Hex(Encoding.UTF8.GetBytes(string.Join("\n", lines) + "\n"))}";
+    }
+
+    private static bool Inside(string root, string target)
+    {
+        var relative = Path.GetRelativePath(Path.GetFullPath(root), Path.GetFullPath(target));
+        return relative != "." && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            && !Path.IsPathRooted(relative);
+    }
+
+    private static string ContainedLinkTarget(string root, string file)
+    {
+        try
+        {
+            FileSystemInfo info = Directory.Exists(file) ? new DirectoryInfo(file) : new FileInfo(file);
+            var target = info.LinkTarget ?? throw new IOException();
+            var lexical = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, target));
+            var resolved = info.ResolveLinkTarget(true) ?? throw new IOException();
+            if (Path.IsPathRooted(target) || !Inside(root, lexical) || !resolved.Exists || !Inside(root, resolved.FullName)
+                || (resolved is DirectoryInfo && (lexical == Path.GetDirectoryName(file) || Inside(lexical, Path.GetDirectoryName(file)!))))
+                throw new IOException();
+            return Path.GetRelativePath(Path.GetDirectoryName(file)!, lexical).Replace('\\', '/');
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            throw new KernelInstallException("KERNEL_INSTALL_LINK_REJECTED", $"Installed link {Path.GetRelativePath(root, file)} must resolve inside the installation without a cycle.");
+        }
     }
 
     public static string? OptionalText(JsonObject value, string key) =>

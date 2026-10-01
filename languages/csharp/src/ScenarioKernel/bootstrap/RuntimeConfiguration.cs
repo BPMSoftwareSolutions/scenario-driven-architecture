@@ -6,7 +6,8 @@ namespace ScenarioKernel.Bootstrap;
 public sealed record CredentialVaultConfiguration(
     string StoreLocator,
     int MaximumSecretBytes,
-    string RealizationId);
+    string RealizationId,
+    IReadOnlyDictionary<string, string>? LocatorBindings = null);
 
 /// <summary>
 /// Kernel boot configuration: the delivery's own database ground. This is
@@ -84,7 +85,8 @@ public static class RuntimeConfiguration
             new CredentialVaultConfiguration(
                 declared["credentialVaultStoreLocator"]?.GetValue<string>() ?? config.CredentialVault.StoreLocator,
                 declared["credentialVaultMaximumSecretBytes"]?.GetValue<int>() ?? config.CredentialVault.MaximumSecretBytes,
-                realizationId),
+                realizationId,
+                declared["credentialVaultLocatorBindings"]?.Deserialize<Dictionary<string, string>>() ?? config.CredentialVault.LocatorBindings),
             declared["queryRowLimit"]?.GetValue<int>() ?? config.QueryRowLimit,
             declared["requestTimeoutMs"]?.GetValue<int>() ?? config.RequestTimeoutMs);
     }

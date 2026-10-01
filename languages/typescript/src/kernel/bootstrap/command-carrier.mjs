@@ -5,6 +5,7 @@ import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { canonicalInputValue, deriveReading, loadExpressionEvaluator, readCliConfiguration } from './invocation-boot.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { contentBytes, createDataAccess } from './data-access.mjs';
+import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE, executionGraphCapturedRecord }
   from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
 import { admitCliInvocationRequest, admitCommandOperations, loadCliInvocationContract, resolveDeclaredOperation }
@@ -452,6 +453,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // realization, so the canonical graph carries declared configuration exactly
   // as declared and the carrier never rewrites it before compile.
   const config = { sdaRoot, credentialVault, spawnDeclared, onObservation: observe, readAuthority: readSelectedAuthority, readQuery,
+    resolveDeclaredApplication: createDeclaredApplicationResolver({ dataAccess: suppliedDataAccess, readQuery }),
     rootExecutionId, signal, collectProviderExecution,
     effectContextOverrides: {
       ...(credentialVault?.locatorBindings === undefined ? {} : { vaultLocatorBindings: credentialVault.locatorBindings }),

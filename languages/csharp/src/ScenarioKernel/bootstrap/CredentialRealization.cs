@@ -140,14 +140,17 @@ public static class CredentialRealization
     /// unknown reference is left verbatim and the provider then fails closed on
     /// the unresolvable locator.
     /// </summary>
-    public static JsonObject ResolveCredentialVaultLocators(JsonObject configuration)
+    public static JsonObject ResolveCredentialVaultLocators(JsonObject configuration,
+        IReadOnlyDictionary<string, string>? locatorBindings = null)
     {
+        string Resolve(string value) => CredentialStore.ExpandEnvironmentReferences(
+            locatorBindings is not null && locatorBindings.TryGetValue(value, out var mapped) ? mapped : value);
         var resolved = configuration;
         var locator = StringMember(configuration, "storeLocator");
-        if (locator is not null && locator.Contains('%'))
+        if (locator is not null)
         {
             resolved = (JsonObject)configuration.DeepClone();
-            resolved["storeLocator"] = CredentialStore.ExpandEnvironmentReferences(locator);
+            resolved["storeLocator"] = Resolve(locator);
         }
         if (configuration["credentialAuthorities"] is JsonArray authorities)
         {
@@ -156,10 +159,10 @@ public static class CredentialRealization
             foreach (var node in authorities)
             {
                 var authorityLocator = node is JsonObject authority ? StringMember(authority, "storeLocator") : null;
-                if (node is JsonObject authorityObject && authorityLocator is not null && authorityLocator.Contains('%'))
+                if (node is JsonObject authorityObject && authorityLocator is not null)
                 {
                     var clone = (JsonObject)authorityObject.DeepClone();
-                    clone["storeLocator"] = CredentialStore.ExpandEnvironmentReferences(authorityLocator);
+                    clone["storeLocator"] = Resolve(authorityLocator);
                     expanded.Add(clone);
                     changed = true;
                 }

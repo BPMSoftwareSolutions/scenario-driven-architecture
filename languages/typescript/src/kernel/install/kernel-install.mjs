@@ -270,7 +270,8 @@ export function listFiles(root) {
   const visit = directory => {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true }).sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0)) {
       const absolute = path.join(directory, entry.name);
-      if (entry.isDirectory()) visit(absolute);
+      if (entry.isSymbolicLink()) found.push(path.relative(root, absolute).split(path.sep).join('/'));
+      else if (entry.isDirectory()) visit(absolute);
       else if (entry.isFile()) found.push(path.relative(root, absolute).split(path.sep).join('/'));
     }
   };
@@ -282,9 +283,52 @@ export function artifactDigestOf(root, excluded = METADATA_FILES) {
   const lines = [];
   for (const relative of listFiles(root)) {
     if (excluded.has(relative)) continue;
-    lines.push(`${relative}\t${sha256Hex(fs.readFileSync(path.join(root, relative)))}`);
+    const file = path.join(root, relative);
+    const bytes = fs.lstatSync(file).isSymbolicLink()
+      ? Buffer.from(`symlink\0${containedLinkTarget(root, file)}`, 'utf8')
+      : fs.readFileSync(file);
+    lines.push(`${relative}\t${sha256Hex(bytes)}`);
   }
   return `sha256:${sha256Hex(Buffer.from(`${lines.join('\n')}\n`, 'utf8'))}`;
+}
+
+function inside(root, target) {
+  const relative = path.relative(path.resolve(root), path.resolve(target));
+  return relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+function containedLinkTarget(root, file) {
+  const target = fs.readlinkSync(file);
+  const resolved = path.resolve(path.dirname(file), target);
+  try {
+    if (path.isAbsolute(target) || !inside(root, resolved) || !inside(fs.realpathSync(root), fs.realpathSync(file))) throw new Error();
+    // A link to its own containing directory would introduce a directory cycle.
+    if (fs.statSync(file).isDirectory() && (resolved === path.dirname(file) || inside(resolved, path.dirname(file)))) throw new Error();
+  } catch {
+    throw new KernelInstallError('KERNEL_INSTALL_LINK_REJECTED', `Installed link ${path.relative(root, file)} must resolve inside the installation without a cycle.`, 4);
+  }
+  return path.relative(path.dirname(file), resolved).split(path.sep).join('/');
+}
+
+export function stageLocalDependencies(sourceRoot, staging) {
+  const home = path.join(staging, NODE_DEPENDENCY_ROOT);
+  const declared = readJson(path.join(sourceRoot, NODE_DEPENDENCY_ROOT, 'package.json'));
+  for (const section of RUNTIME_DEPENDENCY_SECTIONS) {
+    for (const [name, specifier] of Object.entries(declared[section] ?? {})) {
+      if (typeof specifier !== 'string' || !specifier.startsWith('file:')) continue;
+      const target = path.resolve(home, specifier.slice(5));
+      const installed = path.resolve(home, 'node_modules', name);
+      if (!inside(staging, target) || !inside(path.join(home, 'node_modules'), installed) || !fs.existsSync(path.join(target, 'package.json'))) {
+        throw new KernelInstallError('KERNEL_RUNTIME_DEPENDENCY_MISSING', `Local dependency ${name} has no contained installed target.`, 4);
+      }
+      // npm file dependencies execute from their real runtime location. Flattening
+      // them changes relative imports and authority URLs even when every file exists.
+      fs.rmSync(installed, { recursive: true, force: true });
+      fs.mkdirSync(path.dirname(installed), { recursive: true });
+      fs.symlinkSync(path.relative(path.dirname(installed), target), installed, 'dir');
+      containedLinkTarget(staging, installed);
+    }
+  }
 }
 
 function git(sourceRoot, args) {
@@ -410,7 +454,8 @@ export function nodeEntryArgs(installRoot, hostOs) {
   // from the install root under Node's permission model. The Windows host
   // realizes its DPAPI vault through the vault files and keeps their write
   // grants; the non-Windows hosts release Keychain/Secret Service keys and
-  // declare read grants only, so no filesystem write is allowed.
+  // use the host key service. Linux credential-store invocations can update only
+  // the vault ciphertext; provisioning owns creation of its separate key record.
   const sfxRoot = hostOs === 'macos'
     ? path.join(os.homedir(), 'Library', 'Application Support', 'sfx')
     : hostOs === 'linux'
@@ -435,6 +480,7 @@ export function nodeEntryArgs(installRoot, hostOs) {
       `--allow-fs-write=${path.join(sfxRoot, 'credential-vault-keys')}`
     );
   }
+  if (hostOs === 'linux') args.push(`--allow-fs-write=${path.join(sfxRoot, 'vault')}`);
   args.push(
     `${INSTALL_ROOT_TOKEN}/${NODE_KERNEL_ENTRY}`,
     '--stdin-envelope', '--config', BOOT_CONFIGURATION_NAME
@@ -482,6 +528,7 @@ function publishNode(sourceRoot, staging, hostOs) {
     if (!fs.existsSync(source)) throw new KernelInstallError('KERNEL_SOURCE_ASSET_MISSING', `Missing ${from} under the source root.`, 4);
     fs.cpSync(source, path.join(staging, to), { recursive: true, dereference: true, force: true });
   }
+  stageLocalDependencies(sourceRoot, staging);
   assertStagedDependencies(staging, stagedDependencies);
   // The installer is resolver tooling, not kernel boot code: it is not part of
   // the admitted artifact and is ignored by the source-state check.

@@ -254,7 +254,7 @@ public static class KernelInstaller
         try
         {
             var publish = Publish(sourceRoot, rid, staging, artifactsDir, profile.EntryPoint);
-            Assemble(sourceRoot, staging);
+            Assemble(sourceRoot, staging, profile.HostOs);
             var stagedDependencies = InspectStagedDependencies(staging, rid, profile.EntryPoint);
             var artifactDigest = ArtifactDigestOf(staging);
             var digestHex = artifactDigest["sha256:".Length..];
@@ -416,7 +416,7 @@ public static class KernelInstaller
         }
     }
 
-    private static void Assemble(string sourceRoot, string staging)
+    private static void Assemble(string sourceRoot, string staging, string hostOs)
     {
         var authoritySource = Path.Combine(sourceRoot, MechanicAuthorityRoot.Replace('/', Path.DirectorySeparatorChar));
         if (!Directory.Exists(authoritySource))
@@ -427,7 +427,16 @@ public static class KernelInstaller
         File.WriteAllText(Path.Combine(staging, BootConfigurationName), new JsonObject
         {
             ["configurationType"] = "sfx-database-memory-runtime.v1",
-            ["sdaRoot"] = "."
+            ["sdaRoot"] = ".",
+            ["credentialVaultStoreLocator"] = VaultRealizations[hostOs]["storeLocator"]!.DeepClone(),
+            ["credentialVaultLocatorBindings"] = new JsonObject
+            {
+                [VaultRealizations["windows"]["storeLocator"]!.GetValue<string>()] = VaultRealizations[hostOs]["storeLocator"]!.DeepClone()
+            },
+            ["credentialStoreRealization"] = new JsonObject
+            {
+                ["providerProfileId"] = VaultRealizations[hostOs]["providerProfileId"]!.DeepClone()
+            }
         }.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + "\n");
     }
 

@@ -246,7 +246,7 @@ def list_files(root: Path) -> list[str]:
     return sorted(
         path.relative_to(root).as_posix()
         for path in root.rglob("*")
-        if path.is_file()
+        if path.is_symlink() or path.is_file()
     )
 
 
@@ -256,7 +256,23 @@ def artifact_digest_of(root: Path, excluded: set[str] | None = None) -> str:
     for relative in list_files(root):
         if relative in excluded_files:
             continue
-        lines.append(f"{relative}\t{sha256_hex((root / relative).read_bytes())}")
+        file = root / relative
+        if file.is_symlink():
+            target = os.readlink(file)
+            lexical = Path(os.path.abspath(file.parent / target))
+            try:
+                resolved = file.resolve(strict=True)
+                if (os.path.isabs(target) or not lexical.is_relative_to(root.absolute())
+                        or lexical == root.absolute() or not resolved.is_relative_to(root.resolve())
+                        or resolved == root.resolve()
+                        or (resolved.is_dir() and file.parent.absolute().is_relative_to(lexical))):
+                    raise ValueError("uncontained link")
+            except (OSError, RuntimeError, ValueError) as error:
+                raise KernelInstallError("KERNEL_INSTALL_LINK_REJECTED", f"Installed link {relative} must resolve inside the installation without a cycle.") from error
+            content = ("symlink\0" + Path(os.path.relpath(lexical, file.parent)).as_posix()).encode("utf-8")
+        else:
+            content = file.read_bytes()
+        lines.append(f"{relative}\t{sha256_hex(content)}")
     return "sha256:" + sha256_hex(("\n".join(lines) + "\n").encode("utf-8"))
 
 

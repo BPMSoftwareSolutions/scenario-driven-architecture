@@ -32,6 +32,7 @@ public sealed class CarrierContext
     public ReadQuerySession? ReadQuery { get; set; }
     public ReadSessionEvidence? SessionEvidence { get; set; }
     public string? CredentialStoreRealizationId { get; set; }
+    public IReadOnlyDictionary<string, string>? VaultLocatorBindings { get; set; }
     /// <summary>
     /// A stopping point: after a declared operation whose resulting state satisfies it, the
     /// carrier returns that state and runs no later operation. The stop is declared by the
@@ -120,7 +121,7 @@ public static class DeclaredOperationCarrier
                 // expression lives in the capability's own graph source, and a
                 // provider that consumes expressions never reads a repository
                 // path.
-                var resolvedConfiguration = CredentialRealization.ResolveCredentialVaultLocators(configuration);
+                var resolvedConfiguration = CredentialRealization.ResolveCredentialVaultLocators(configuration, context.VaultLocatorBindings);
                 resolvedConfiguration = ResolveDeclaredTransformation(resolvedConfiguration, bundle);
                 var resolvedBinding = ReferenceEquals(resolvedConfiguration, configuration)
                     ? binding

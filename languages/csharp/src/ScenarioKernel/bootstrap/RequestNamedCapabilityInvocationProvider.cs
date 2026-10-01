@@ -96,7 +96,8 @@ public static class RequestNamedCapabilityInvocationProvider
                 cancellationToken: cancellationToken,
                 credentialStoreRealizationId: carrier.CredentialStoreRealizationId,
                 outputContext: new JsonObject { ["json"] = true },
-                invocationChain: [.. carrier.InvocationChain, capabilityId]).ConfigureAwait(false);
+                invocationChain: [.. carrier.InvocationChain, capabilityId],
+                vaultLocatorBindings: carrier.VaultLocatorBindings).ConfigureAwait(false);
             outcome = delivery["outcome"] is JsonObject nestedOutcome
                 ? KernelEntry.ScenarioOutput(nestedOutcome)
                 : null;

@@ -33,7 +33,8 @@ public static class InvocationBoot
         string? stopWhenStateMember = null,
         JsonObject? outputContext = null,
         Action<JsonObject>? onPresentation = null,
-        IReadOnlyList<string>? invocationChain = null)
+        IReadOnlyList<string>? invocationChain = null,
+        IReadOnlyDictionary<string, string>? vaultLocatorBindings = null)
     {
         void Observe(JsonObject value)
         {
@@ -215,7 +216,8 @@ public static class InvocationBoot
         effectContext.ApplyVaultCredential = (vaultConfiguration, vaultInput) =>
         {
             EnsureCredentialRealization();
-            return CredentialStore.InvokeSecretVault(vaultConfiguration, vaultInput, effectContext);
+            return CredentialStore.InvokeSecretVault(
+                CredentialRealization.ResolveCredentialVaultLocators(vaultConfiguration, vaultLocatorBindings), vaultInput, effectContext);
         };
         EnsureCredentialRealization();
         // The governed exchange shape events travel the observation channel
@@ -250,6 +252,7 @@ public static class InvocationBoot
             ReadQuery = readQuery,
             SessionEvidence = sessionEvidence,
             CredentialStoreRealizationId = credentialStoreRealizationId,
+            VaultLocatorBindings = vaultLocatorBindings,
             // The invocation's own capability heads the request-named chain, so a
             // direct self-invocation is refused as the composition cycle it is
             // even before its request is read. A nested request-named invocation
@@ -476,7 +479,8 @@ public static class InvocationBoot
                     session.Authority);
                 return await InvokeDeclaredCapabilityInSessionAsync(
                     request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken,
-                    bootConfiguration.CredentialVault.RealizationId, onPresentation: onPresentation);
+                    bootConfiguration.CredentialVault.RealizationId, onPresentation: onPresentation,
+                    vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings);
             },
             cancellationToken);
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)

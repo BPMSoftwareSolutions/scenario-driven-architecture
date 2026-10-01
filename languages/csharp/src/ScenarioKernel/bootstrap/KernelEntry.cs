@@ -546,7 +546,8 @@ public static class KernelEntry
                         },
                         bootConfiguration.SdaRoot, dataAccess, evidence, session, commandOperations,
                         cancellationToken: cancellationToken,
-                        credentialStoreRealizationId: bootConfiguration.CredentialVault.RealizationId);
+                        credentialStoreRealizationId: bootConfiguration.CredentialVault.RealizationId,
+                        vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings);
                     var telemetryDocument = telemetry["outcome"]?["result"]?["outcome"] ?? telemetry["outcome"]?["result"];
                     var filterObservation = KernelObservation.CreateObservationFilter(telemetryDocument);
                     observationSink = value => onObservation?.Invoke(filterObservation(value));
@@ -556,7 +557,7 @@ public static class KernelEntry
                     envelope, bootConfiguration.SdaRoot, dataAccess, evidence, session,
                     commandOperations, observationSink, cancellationToken,
                     bootConfiguration.CredentialVault.RealizationId, outputContext,
-                    onPresentation: onPresentation);
+                    onPresentation: onPresentation, vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings);
             },
             cancellationToken,
             onObservation: value => (resolvedObservation ?? onObservation)?.Invoke(value));

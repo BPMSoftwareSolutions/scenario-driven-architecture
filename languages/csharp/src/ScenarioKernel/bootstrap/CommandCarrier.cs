@@ -254,7 +254,8 @@ public static class CommandCarrier
         CancellationToken cancellationToken = default,
         string? credentialStoreRealizationId = null,
         JsonObject? outputContext = null,
-        Action<JsonObject>? onPresentation = null)
+        Action<JsonObject>? onPresentation = null,
+        IReadOnlyDictionary<string, string>? vaultLocatorBindings = null)
     {
         var authority = commandOperations ?? await ReadOperationsAsync(dataAccess, cancellationToken);
         var request = Validate(envelope, authority);
@@ -286,15 +287,16 @@ public static class CommandCarrier
                 onPlan: capturesPlan ? graph => observedPlan ??= (JsonObject)graph.DeepClone() : null,
                 stopWhenStateMember: stopWhenStateMember,
                 outputContext: outputContext,
-                onPresentation: onPresentation);
+                onPresentation: onPresentation, vaultLocatorBindings: vaultLocatorBindings);
             if (capturesPlan && request["format"] is not null)
                 return await ApplyObservationPresentationAsync(
                     request, authority, result, observedPlan, sdaRoot, dataAccess, sessionEvidence, readQuery,
-                    cancellationToken, credentialStoreRealizationId);
+                    cancellationToken, credentialStoreRealizationId, vaultLocatorBindings);
             return result;
         }
         return await ServeReaderOperationAsync(request, authority, sdaRoot, dataAccess, sessionEvidence, readQuery,
-            cancellationToken, credentialStoreRealizationId, circuitTestimony: null, circuitPlan: null);
+            cancellationToken, credentialStoreRealizationId, circuitTestimony: null, circuitPlan: null,
+            vaultLocatorBindings: vaultLocatorBindings);
     }
 
     /// <summary>
@@ -317,7 +319,8 @@ public static class CommandCarrier
         ReadSessionEvidence sessionEvidence,
         ReadQuerySession readQuery,
         CancellationToken cancellationToken,
-        string? credentialStoreRealizationId)
+        string? credentialStoreRealizationId,
+        IReadOnlyDictionary<string, string>? vaultLocatorBindings)
     {
         var named = request["format"]!.GetValue<string>();
         if (ResolveNamedPresentationOperation(authority, named) is null)
@@ -338,7 +341,7 @@ public static class CommandCarrier
             presentationRequest["namespace"] = request["namespace"]!.DeepClone();
         var served = await ServeReaderOperationAsync(presentationRequest, authority, sdaRoot, dataAccess,
             sessionEvidence, readQuery, cancellationToken, credentialStoreRealizationId,
-            circuitTestimony: observationResult, circuitPlan: observedPlan);
+            circuitTestimony: observationResult, circuitPlan: observedPlan, vaultLocatorBindings: vaultLocatorBindings);
         if (served["outcome"] is not JsonObject servedOutcome)
             throw new InvalidOperationException("DECLARED_PRESENTATION_NOT_SERVED:" + named);
         if (servedOutcome["display"] is not null)
@@ -368,7 +371,8 @@ public static class CommandCarrier
         CancellationToken cancellationToken,
         string? credentialStoreRealizationId = null,
         JsonObject? circuitTestimony = null,
-        JsonObject? circuitPlan = null)
+        JsonObject? circuitPlan = null,
+        IReadOnlyDictionary<string, string>? vaultLocatorBindings = null)
     {
         var verb = request["verb"]!.GetValue<string>();
         var spec = DeclaredOperation(authority, request)
@@ -422,7 +426,8 @@ public static class CommandCarrier
                 var subjectResult = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
                     subjectRequest, readQuery, sessionEvidence, dataAccess, sdaRoot, subjectTimings,
                     onPlan: graph => subjectPlan = (JsonObject)graph.DeepClone(),
-                    cancellationToken: cancellationToken, credentialStoreRealizationId: credentialStoreRealizationId);
+                    cancellationToken: cancellationToken, credentialStoreRealizationId: credentialStoreRealizationId,
+                    vaultLocatorBindings: vaultLocatorBindings);
                 subjectOutcome = subjectResult["outcome"]?["result"] as JsonObject;
             }
             readerRequest = BuildExecutedTestimonyRequest(
@@ -476,7 +481,8 @@ public static class CommandCarrier
             SdaRoot = sdaRoot,
             DataAccess = dataAccess,
             Host = hostBindings,
-            Mechanics = bundle.Mechanics
+            Mechanics = bundle.Mechanics,
+            VaultLocatorBindings = vaultLocatorBindings
         };
         var outcome = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
             "run-declared-graph", graphSource, context, cancellationToken: cancellationToken);

@@ -21,6 +21,18 @@ export function isVaultKeychainCommand(file, args, credentialVault) {
       && typeof args[7] === 'string' && /^[A-Za-z0-9+/]{43}=$/u.test(args[7]));
 }
 
+export function isVaultSecretServiceCommand(file, args, credentialVault) {
+  if (file !== 'secret-tool' || !Array.isArray(args)
+    || credentialVault?.realization?.providerProfileId !== 'linux-secret-service-credential-store-provider'
+    || typeof credentialVault.storeLocator !== 'string') return false;
+  const reference = createHash('sha256').update(path.resolve(
+    expandEnvironmentReferences(credentialVault.storeLocator)).toLowerCase()).digest('hex').slice(0, 32);
+  // Boot provisioning creates the key. Executions may only retrieve the selected
+  // vault's key; arbitrary Secret Service reads and writes remain unbound.
+  return args.length === 5 && args[0] === 'lookup' && args[1] === 'service'
+    && args[2] === 'sfx-credential-vault' && args[3] === 'key' && args[4] === reference;
+}
+
 // Storage proof controls for this candidate provider, not a hostile-code sandbox.
 // After database boot, the host vault's bounded Keychain operations, planner's
 // read-only revision read and checked consumer providers may leave the process.
@@ -38,7 +50,7 @@ export function restrictMemoryProcess({ sdaRoot, credentialVault }) {
     ['rev-parse', 'HEAD']
   ];
   childProcess.execFileSync = (file, args, options) => {
-    if (isVaultKeychainCommand(file, args, credentialVault) && options?.shell !== true) {
+    if ((isVaultKeychainCommand(file, args, credentialVault) || isVaultSecretServiceCommand(file, args, credentialVault)) && options?.shell !== true) {
       childCalls.push({ executable: file, operation: args[0], service: 'sfx-credential-vault' });
       return execFileSync(file, args, { ...options, shell: false });
     }

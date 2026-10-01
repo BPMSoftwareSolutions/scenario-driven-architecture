@@ -72,8 +72,9 @@ test('a non-Windows manifest resolves the Node entry command under the permissio
       `--allow-fs-read=${path.join(sfxRoot, 'vault')}`,
       `--allow-fs-read=${path.join(sfxRoot, 'credential-vault-keys')}`
     ], `${rid} grants the install root, authority and vault reads`);
-    assert.deepEqual(args.filter(arg => arg.startsWith('--allow-fs-write=')), [],
-      `${rid} grants no filesystem write`);
+    assert.deepEqual(args.filter(arg => arg.startsWith('--allow-fs-write=')),
+      hostOs === 'linux' ? [`--allow-fs-write=${path.join(sfxRoot, 'vault')}`] : [],
+      `${rid} grants only its admitted ciphertext write root`);
     const manifest = buildManifest({
       rid, language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
       publishCommand: 'publish', artifactDigest: `sha256:${'b'.repeat(64)}`,

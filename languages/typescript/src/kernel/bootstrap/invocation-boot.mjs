@@ -5,6 +5,7 @@ import { createDatabaseConnectBoundary, connectionString, sql } from './database
 import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
 import { readAuthority } from './authority-read.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
+import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { executionGraphCapturedRecord } from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
@@ -209,6 +210,7 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
     catch (error) { capturedRecordFailure = error; }
   };
   const executionContext = { sdaRoot, credentialVault, deliveryTarget: delivery.defaultTarget,
+    resolveDeclaredApplication: createDeclaredApplicationResolver({ readQuery }),
     spawnDeclared: processEvidence?.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
     onState: capturePlan,
     // The host's vault locator bindings ride the effect context to the

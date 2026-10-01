@@ -34,6 +34,10 @@ public static class CredentialStore
             var resolved = Environment.GetEnvironmentVariable(match.Groups[1].Value);
             return string.IsNullOrEmpty(resolved) ? match.Value : resolved;
         });
+        expanded = System.Text.RegularExpressions.Regex.Replace(expanded,
+            @"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}", match =>
+            Environment.GetEnvironmentVariable(match.Groups[1].Value) is { Length: > 0 } root
+                ? root : match.Groups[2].Success ? match.Groups[2].Value : match.Value);
         // The vault contract's macOS locator is declared relative to the user
         // profile (`~/Library/Application Support/sfx/vault`). Home expansion is
         // host reference resolution, not an environment fallback.

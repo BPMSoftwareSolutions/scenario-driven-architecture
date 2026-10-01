@@ -71,6 +71,26 @@ def test_artifact_digest_is_path_and_content_bound(tmp_path: Path) -> None:
     assert contract.artifact_digest_of(tree) == baseline
 
 
+def test_installed_links_have_shared_digest_and_refuse_uncontained_targets(tmp_path: Path) -> None:
+    import hashlib
+    tree = tmp_path / "links"
+    (tree / "data").mkdir(parents=True)
+    (tree / "packages").mkdir()
+    (tree / "data/value.txt").write_bytes(b"value")
+    link = tree / "packages/value"
+    link.symlink_to(Path("../data"), target_is_directory=True)
+    h = lambda data: hashlib.sha256(data).hexdigest()
+    lines = f"data/value.txt\t{h(b'value')}\npackages/value\t{h(b'symlink' + bytes([0]) + b'../data')}\n"
+    assert contract.artifact_digest_of(tree) == "sha256:" + h(lines.encode())
+    link.unlink()
+    for target in ["../missing", "../../", "..", "value", str(tree / "data")]:
+        link.symlink_to(Path(target), target_is_directory=True)
+        with pytest.raises(contract.KernelInstallError) as refusal:
+            contract.artifact_digest_of(tree)
+        assert refusal.value.code == "KERNEL_INSTALL_LINK_REJECTED"
+        link.unlink()
+
+
 def test_install_verify_switch_and_fail_closed(tmp_path: Path) -> None:
     import tempfile
 
