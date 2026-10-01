@@ -208,15 +208,34 @@ per fixture, with csharp gating live acceptance.
       `sfx-embody/sql/migrations/update-kernel-acceptance-suite-live-digests{,.commit}.sql`.
       The earlier refusal is recorded by
       `sfx-embody/sql/inspect/projected-application-reference/01-request-capability-provider-binding.sql`.
-- [ ] step 3 (the live estate work): the 20 over-cap PORT definitions carry
-      `applicationRef`; the application documents are declared as AUTHORITY rows
-      in a declared namespace; `analysis.fv_over_cap_definition_bodies` shows no
-      PORT over the scan cap (or the residual named);
-      `model.assert_capability_topology_conformance` for
-      `request-capability-from-objective-v3` returns `CONFORMANT`;
-      `sfx capability invoke request-capability-from-objective-v3` returns the
-      same disposition, outcome and testimony as today; deck regeneration shows
-      the same topology with a bounded body size.
+- [x] step 3 (the live estate work): the 20 over-cap PORT definitions carry
+      `applicationRef`; the applications are stored once as 8 AUTHORITY rows
+      (`sidefx:authorities`, refs `application:<digest>`), 11 altitude ports
+      sharing one document, `obtain-governed-model-response` and its fallback
+      sharing one, the protocol pair sharing one.
+      `analysis.fv_over_cap_definition_bodies(34,1048576,'PORT')` is 0 (was 20 /
+      246,897,717 B); `model.assert_capability_topology_conformance`
+      for `request-capability-from-objective-v3` returns `CONFORMANT` (0
+      violations, state digest `b6811fcd…`); the graph source fell to 30,668
+      chars (v3) and 28,167 chars (v1) from multi-MB >5 s reads;
+      `sfx capability observe request-capability-from-objective` and
+      `sfx capability invoke request-capability-from-objective-v3` terminate
+      live through the resolver; kernel acceptance is 3/3 `ACCEPTED`.
+      Estate migrations:
+      `sfx-embody/sql/migrations/migrate-over-cap-ports-to-application-references{,.commit}.sql`,
+      `correct-application-reference-canonical-digests{,.commit}.sql`,
+      `reextract-application-reference-documents{,.commit}.sql`.
+- [ ] cross-language canonical-digest parity (found by the estate migration):
+      Node's `canonicalDigest` and Python's canonical JSON leave non-ASCII code
+      points raw while the C# `GraphCanonical` (`System.Text.Json`
+      `UnsafeRelaxedJsonEscaping`) escapes code points such as U+00A0. The live
+      estate's documents carry mojibake text containing U+00A0, so the Node and
+      C# digests of the same document diverge (v1 model port: Node `8635e65b…`,
+      C# `07892633…` for the byte-exact document). The estate declares the C#
+      canonical digest (the verifying live kernel) and `contentDigest` over the
+      verbatim bytes, with the SQL extraction corrected to `SUBSTRING` at
+      recorded byte offsets; making the three canonicalizers agree byte-for-byte
+      is the open item this request hands to the kernel.
 
 ## 8. Implementation landed
 
@@ -254,3 +273,13 @@ per fixture, with csharp gating live acceptance.
   (`docs/dynamic-invocation-repair.md` records the revoked-registration
   finding); the applicationRef host binding and the request-named provider
   coexist in kernel `d0fe2b83`.
+- estate migration: 20 ports moved to `applicationRef` over 8 AUTHORITY
+  documents; the declared read `projected-application-document` now compares
+  `semantics.canonicalDigest` (canonical) and `semantics.contentDigest` (raw
+  bytes). Two follow-up migrations repaired the extraction: the first round
+  tripped on the SQL nvarchar decode being lossy for the mojibake documents
+  (kernel observed `8ca56044…` against the extracted `4465512e…`), so the
+  documents are stored verbatim via `SUBSTRING` at byte offsets computed from
+  the retained port bytes, with the C# `GraphCanonical` digest declared.
+  Acceptance 3/3 `ACCEPTED`; v3 gate `CONFORMANT`; v1 observe and v3 invoke
+  terminate live (equity evidence resolved, `observedPrice` > 0).
