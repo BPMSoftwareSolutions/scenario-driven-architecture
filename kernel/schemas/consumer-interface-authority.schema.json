@@ -105,13 +105,49 @@
     }
   },
   "$defs": {
+    "applicationReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "digest"],
+      "properties": {
+        "ref": { "type": "string", "minLength": 1 },
+        "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+      }
+    },
+    "declaredApplication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bindingDocument", "executionPlanDocument", "fixturesDocument", "mechanicalSterilityDocument"],
+      "properties": {
+        "bindingDocument": { "type": "string", "minLength": 1 },
+        "executionPlanDocument": { "type": "string", "minLength": 1 },
+        "fixturesDocument": { "type": "string", "minLength": 1 },
+        "mechanicalSterilityDocument": { "type": "string", "minLength": 1 },
+        "nestedApplications": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              { "$ref": "#/$defs/declaredApplication" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["applicationRef"],
+                "properties": { "applicationRef": { "$ref": "#/$defs/applicationReference" } }
+              }
+            ]
+          }
+        }
+      }
+    },
     "projectedCapabilityInvocationV2": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["bindingRef", "bindingDigest", "capabilityAuthorityDigest", "requestPath", "lineageMode"],
+      "required": ["bindingDigest", "capabilityAuthorityDigest", "requestPath", "lineageMode"],
       "properties": {
         "bindingRef": { "type": "string", "minLength": 1 },
         "bindingBase": { "type": "string", "minLength": 1 },
+        "declaredApplication": { "$ref": "#/$defs/declaredApplication" },
+        "applicationRef": { "$ref": "#/$defs/applicationReference" },
         "bindingDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
         "capabilityAuthorityDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
         "requestPath": { "type": "string", "minLength": 1 },
@@ -129,6 +165,26 @@
         },
         "lineageMode": { "const": "retain-nested-execution" }
       },
+      "allOf": [
+        {
+          "anyOf": [
+            { "required": ["bindingRef"] },
+            { "required": ["declaredApplication"] },
+            { "required": ["applicationRef"] }
+          ]
+        },
+        {
+          "if": { "required": ["applicationRef"] },
+          "then": {
+            "not": {
+              "anyOf": [
+                { "required": ["bindingRef"] },
+                { "required": ["declaredApplication"] }
+              ]
+            }
+          }
+        }
+      ],
       "oneOf": [
         {
           "required": ["resultPath"],

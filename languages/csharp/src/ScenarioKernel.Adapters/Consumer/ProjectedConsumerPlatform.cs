@@ -17,7 +17,29 @@ public sealed record ProjectedApplication(
     JsonObject Plan,
     JsonObject Fixtures,
     JsonObject MechanicalSterility,
-    IReadOnlyDictionary<string, JsonObject>? NestedApplications);
+    IReadOnlyDictionary<string, JsonObject>? NestedApplications)
+{
+    /// <summary>Nested declarations resolved through the reference seam, keyed
+    /// by the exact nested <c>bindingRef</c> string the plan names.</summary>
+    public IReadOnlyDictionary<string, ProjectedApplication>? ReferencedApplications { get; init; }
+
+    /// <summary>The digest-keyed composition session this application was
+    /// composed within, so lazily composed nested declarations share the memo
+    /// and the cycle chain of the invocation.</summary>
+    public DeclaredApplicationSession? Session { get; init; }
+}
+
+/// <summary>
+/// One invocation's declared-application resolution session: the host resolver
+/// seam, the digest-keyed composition memo (a chain referenced many times is
+/// composed once) and the digest chain that detects reference cycles.
+/// </summary>
+public sealed class DeclaredApplicationSession
+{
+    public Func<string, string, CancellationToken, ValueTask<JsonObject?>>? ResolveDeclaredApplication { get; init; }
+    public Dictionary<string, Task<ProjectedApplication>> Composed { get; init; } = new(StringComparer.Ordinal);
+    public IReadOnlyList<string> Stack { get; init; } = Array.Empty<string>();
+}
 
 public sealed record ProjectedPlatformResult(
     string Disposition,
@@ -48,11 +70,16 @@ public sealed class ProjectedConsumerPlatform
 
     private readonly PlatformEffectDispatcher? dispatcher;
     private readonly Action<JsonObject>? observationSink;
+    private readonly Func<string, string, CancellationToken, ValueTask<JsonObject?>>? resolveDeclaredApplication;
 
-    public ProjectedConsumerPlatform(PlatformEffectDispatcher? dispatcher = null, Action<JsonObject>? observationSink = null)
+    public ProjectedConsumerPlatform(
+        PlatformEffectDispatcher? dispatcher = null,
+        Action<JsonObject>? observationSink = null,
+        Func<string, string, CancellationToken, ValueTask<JsonObject?>>? resolveDeclaredApplication = null)
     {
         this.dispatcher = dispatcher;
         this.observationSink = observationSink;
+        this.resolveDeclaredApplication = resolveDeclaredApplication;
     }
 
     public GraphProvider GraphProvider => async (input, context, cancellationToken) =>
@@ -71,10 +98,18 @@ public sealed class ProjectedConsumerPlatform
         var declared = rawConfiguration["binding"]?["configuration"] as JsonObject ?? rawConfiguration;
         if (declared["declaredApplication"] is { } declaredApplicationValue && declaredApplicationValue is not JsonObject)
             throw new InvalidOperationException("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
-        var declaredApplication = declared["declaredApplication"];
-        var application = declaredApplication is JsonObject declaredObject
-            ? ComposeApplication(declaredObject)
-            : LoadApplication(declared);
+        var declaredApplication = declared["declaredApplication"] as JsonObject;
+        var reference = declared["applicationRef"];
+        if (reference is not null
+            && (declaredApplication is not null || StringValue(declared, "bindingRef") is { Length: > 0 }))
+            throw new InvalidOperationException("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
+        ProjectedApplication application;
+        if (reference is not null)
+            application = await ResolveReferencedApplicationAsync(reference, NewSession(), cancellationToken).ConfigureAwait(false);
+        else if (declaredApplication is not null)
+            application = await ComposeApplicationAsync(declaredApplication, NewSession(), cancellationToken).ConfigureAwait(false);
+        else
+            application = LoadApplication(declared);
         return await InvokeBindingV2WithApplicationAsync(declared, application, input, rootExecutionId, cancellationToken)
             .ConfigureAwait(false);
     }
@@ -94,12 +129,25 @@ public sealed class ProjectedConsumerPlatform
         var declared = rawConfiguration["binding"]?["configuration"] as JsonObject ?? rawConfiguration;
         if (declared["declaredApplication"] is { } declaredApplicationValue && declaredApplicationValue is not JsonObject)
             throw new InvalidOperationException("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
-        var application = declared["declaredApplication"] is JsonObject declaredObject
-            ? ComposeApplication(declaredObject)
-            : declared["bindingRef"]?.GetValue<string>() is { Length: > 0 } bindingRef
-                && parent.NestedApplications?.GetValueOrDefault(bindingRef) is JsonObject nestedApplication
-                ? ComposeApplication(nestedApplication)
-                : LoadApplication(declared);
+        var declaredApplication = declared["declaredApplication"] as JsonObject;
+        var reference = declared["applicationRef"];
+        var bindingRef = StringValue(declared, "bindingRef");
+        if (reference is not null && (declaredApplication is not null || bindingRef is { Length: > 0 }))
+            throw new InvalidOperationException("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
+        var session = parent.Session ?? NewSession();
+        ProjectedApplication application;
+        if (reference is not null)
+            application = await ResolveReferencedApplicationAsync(reference, session, cancellationToken).ConfigureAwait(false);
+        else if (declaredApplication is not null)
+            application = await ComposeApplicationAsync(declaredApplication, session, cancellationToken).ConfigureAwait(false);
+        else if (bindingRef is { Length: > 0 } declaredReference
+            && parent.ReferencedApplications?.GetValueOrDefault(declaredReference) is { } referencedApplication)
+            application = referencedApplication;
+        else if (bindingRef is { Length: > 0 } nestedReference
+            && parent.NestedApplications?.GetValueOrDefault(nestedReference) is JsonObject nestedApplication)
+            application = await ComposeApplicationAsync(nestedApplication, session, cancellationToken).ConfigureAwait(false);
+        else
+            application = LoadApplication(declared);
         return await InvokeBindingV2WithApplicationAsync(declared, application, input, rootExecutionId, cancellationToken)
             .ConfigureAwait(false);
     }
@@ -113,7 +161,9 @@ public sealed class ProjectedConsumerPlatform
     {
         var required = new List<string> { "bindingDigest", "capabilityAuthorityDigest", "requestPath", "lineageMode" };
         if (StringValue(declared, "resultMode") != "replace-carrier") required.Add("resultPath");
-        if (declared["declaredApplication"] is null && StringValue(declared, "bindingRef") is not { Length: > 0 }) required.Add("bindingRef");
+        if (declared["declaredApplication"] is null && declared["applicationRef"] is null
+            && StringValue(declared, "bindingRef") is not { Length: > 0 })
+            required.Add("bindingRef");
         var missing = required.Where(property => StringValue(declared, property) is not { Length: > 0 }).ToList();
         if (missing.Count > 0)
             throw new InvalidOperationException($"PROJECTED_CAPABILITY_V2_CONFIGURATION_MISSING: '{string.Join(",", missing)}'");
@@ -172,6 +222,81 @@ public sealed class ProjectedConsumerPlatform
         var sterility = ParseDocument(DeclaredDocument(declaredApplication, "mechanicalSterilityDocument"), "CONSUMER_APPLICATION_STERILITY");
         return new ProjectedApplication("declared-application:composition", binding, plan, fixtures, sterility,
             DeclaredNestedApplications(declaredApplication));
+    }
+
+    /// <summary>
+    /// Compose a declared application whose nested declarations may themselves
+    /// be references. Inline nested declarations keep the existing lazy
+    /// composition path; reference entries are resolved and composed once per
+    /// digest through the session memo and carried for the plan's ports.
+    /// </summary>
+    private static async ValueTask<ProjectedApplication> ComposeApplicationAsync(
+        JsonObject declaredApplication, DeclaredApplicationSession session, CancellationToken cancellationToken)
+    {
+        var application = ComposeApplication(declaredApplication);
+        if (declaredApplication["nestedApplications"] is not JsonObject nested) return application with { Session = session };
+        var referenced = new Dictionary<string, ProjectedApplication>(StringComparer.Ordinal);
+        foreach (var entry in nested)
+        {
+            if (entry.Value is JsonObject entryObject && entryObject["applicationRef"] is { } reference)
+                referenced[entry.Key] = await ResolveReferencedApplicationAsync(reference, session, cancellationToken)
+                    .ConfigureAwait(false);
+        }
+        return referenced.Count == 0
+            ? application with { Session = session }
+            : application with { ReferencedApplications = referenced, Session = session };
+    }
+
+    private DeclaredApplicationSession NewSession() =>
+        new() { ResolveDeclaredApplication = resolveDeclaredApplication };
+
+    private static async ValueTask<ProjectedApplication> ResolveReferencedApplicationAsync(
+        JsonNode referenceValue, DeclaredApplicationSession session, CancellationToken cancellationToken)
+    {
+        if (referenceValue is not JsonObject reference
+            || StringValue(reference, "ref") is not { Length: > 0 } refValue
+            || StringValue(reference, "digest") is not { Length: > 0 } digest
+            || !IsDigest(digest))
+            throw new InvalidOperationException("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
+        if (session.Stack.Contains(digest, StringComparer.Ordinal))
+            throw new InvalidOperationException($"PROJECTED_CAPABILITY_APPLICATION_CYCLE: '{digest}'");
+        if (session.Composed.TryGetValue(digest, out var memoized)) return await memoized.ConfigureAwait(false);
+        if (session.ResolveDeclaredApplication is null)
+            throw new InvalidOperationException($"PROJECTED_CAPABILITY_APPLICATION_REFERENCE_MISSING: '{refValue}'");
+        var pending = ResolveReferencedApplicationCoreAsync(refValue, digest, session, cancellationToken);
+        session.Composed[digest] = pending;
+        return await pending.ConfigureAwait(false);
+    }
+
+    private static async Task<ProjectedApplication> ResolveReferencedApplicationCoreAsync(
+        string refValue, string digest, DeclaredApplicationSession session, CancellationToken cancellationToken)
+    {
+        var resolved = await session.ResolveDeclaredApplication!(refValue, digest, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"PROJECTED_CAPABILITY_APPLICATION_UNRESOLVED: '{refValue}'");
+        var observedDigest = GraphCanonical.Sha256(resolved);
+        if (session.Stack.Contains(observedDigest, StringComparer.Ordinal))
+            throw new InvalidOperationException($"PROJECTED_CAPABILITY_APPLICATION_CYCLE: '{observedDigest}'");
+        if (observedDigest != digest)
+            throw new InvalidOperationException(
+                $"PROJECTED_CAPABILITY_APPLICATION_DIGEST_MISMATCH: expected '{digest}' observed '{observedDigest}'");
+        var next = new DeclaredApplicationSession
+        {
+            ResolveDeclaredApplication = session.ResolveDeclaredApplication,
+            Composed = session.Composed,
+            Stack = [.. session.Stack, observedDigest]
+        };
+        return await ComposeApplicationAsync(resolved, next, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool IsDigest(string value)
+    {
+        if (value.Length != 71 || !value.StartsWith("sha256:", StringComparison.Ordinal)) return false;
+        for (var index = 7; index < value.Length; index++)
+        {
+            var character = value[index];
+            if (character is not ((>= '0' and <= '9') or (>= 'a' and <= 'f'))) return false;
+        }
+        return true;
     }
 
     public static ProjectedApplication LoadApplication(JsonObject declared)

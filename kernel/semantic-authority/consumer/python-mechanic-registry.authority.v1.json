@@ -176,6 +176,13 @@
       "invocation": "configuration"
     },
     {
+      "platformCapabilityId": "sda-projected-capability-invocation-port.v2",
+      "kind": "direct",
+      "providerModule": "platform/projected_capability_invocation_provider.py",
+      "providerExport": "invoke_projected_capability",
+      "invocation": "configuration"
+    },
+    {
       "platformCapabilityId": "sda-filesystem-artifact-store.v1",
       "kind": "direct",
       "providerModule": "adapters/filesystem_artifact_store_provider.py",

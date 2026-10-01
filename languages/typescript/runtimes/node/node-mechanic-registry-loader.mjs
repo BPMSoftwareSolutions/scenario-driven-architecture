@@ -165,7 +165,10 @@ for (const [key, promise] of directProviderPromises) directProviders.set(key, aw
 const resolvedEvidenceEvaluators = new Map();
 for (const [key, promise] of evidenceEvaluatorPromises) resolvedEvidenceEvaluators.set(key, await promise);
 
-export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericModelConnector, testArtifactContext, nativeEffectContext }) {
+export function createNodeMechanicRegistry({
+  bindingUrl, invokeBinding, genericModelConnector, testArtifactContext, nativeEffectContext,
+  referencedApplicationInvocation
+}) {
   const effectContext = nativeEffectContext ?? createGovernedEffectContext();
   const contractAdmissions = new Map();
   for (const entry of authority.contractAdmissions) {
@@ -315,12 +318,19 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
       if (entry.composition === "invoke-binding-v2") {
         eventPorts.set(id, async (binding, carrier, context) => {
           const configuration = binding.configuration;
-          const required = ["bindingRef", "bindingDigest", "capabilityAuthorityDigest", "requestPath", "lineageMode"];
+          const reference = configuration.applicationRef;
+          const required = ["bindingDigest", "capabilityAuthorityDigest", "requestPath", "lineageMode"];
           if (configuration.resultMode !== "replace-carrier") required.push("resultPath");
+          if (reference === undefined) required.push("bindingRef");
           const missing = required.filter((property) => typeof configuration[property] !== "string" || configuration[property].length === 0);
           if (missing.length > 0) throw new Error(`PROJECTED_CAPABILITY_V2_CONFIGURATION_MISSING: '${missing.join(",")}'`);
           if (configuration.lineageMode !== "retain-nested-execution") {
             throw new Error(`PROJECTED_CAPABILITY_LINEAGE_MODE_UNSUPPORTED: '${configuration.lineageMode}'`);
+          }
+          if (reference !== undefined
+            && (configuration.declaredApplication !== undefined
+              || (typeof configuration.bindingRef === "string" && configuration.bindingRef.length > 0))) {
+            throw new Error("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
           }
           if (carrier === null || typeof carrier !== "object" || Array.isArray(carrier)) throw new Error("PROJECTED_CAPABILITY_PARENT_CARRIER_REQUIRED");
           if (configuration.invocationCondition !== undefined) {
@@ -334,12 +344,13 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
           }
           const request = valueAt(carrier, configuration.requestPath);
           if (request === undefined) throw new Error(`PROJECTED_CAPABILITY_REQUEST_PATH_MISSING: '${configuration.requestPath}'`);
-          const invocation = await invokeBinding(
-            configuration.bindingRef,
-            request,
-            { rootExecutionId: `${context.rootExecutionId}.${binding.bindingId}` },
-            true
-          );
+          const rootExecutionId = `${context.rootExecutionId}.${binding.bindingId}`;
+          if (reference !== undefined && typeof referencedApplicationInvocation !== "function") {
+            throw new Error(`PROJECTED_CAPABILITY_APPLICATION_REFERENCE_MISSING: '${reference?.ref ?? ""}'`);
+          }
+          const invocation = reference !== undefined
+            ? await referencedApplicationInvocation(configuration, request, rootExecutionId)
+            : await invokeBinding(configuration.bindingRef, request, { rootExecutionId }, true);
           const observedBindingDigest = canonicalDigest(invocation.application.binding);
           if (observedBindingDigest !== configuration.bindingDigest) {
             throw new Error(`PROJECTED_CAPABILITY_BINDING_DIGEST_MISMATCH: expected '${configuration.bindingDigest}' observed '${observedBindingDigest}'`);

@@ -19,6 +19,7 @@ import {
 } from "./node-mechanic-registry-loader.mjs";
 import { GraphTokenScheduler, verifyObservedTopology } from "./admitted-graph-platform.mjs";
 import { invokePlatformEffectMechanic } from "./platform-effect-provider.mjs";
+import { canonicalDigest } from "./native-mechanic-primitives.mjs";
 
 function readDocument(url) {
   return JSON.parse(fs.readFileSync(url, "utf8"));
@@ -95,14 +96,129 @@ export function composePlanApplication(declaredApplication) {
   });
 }
 
+// The declared reference form: `{ ref, digest }`. `ref` is opaque to the
+// kernel; the host resolves it. The digest pins the canonical bytes of the
+// resolved declared application document.
+const APPLICATION_REFERENCE_PATTERN = /^sha256:[a-f0-9]{64}$/;
+const RESOLVED_APPLICATION = Symbol("resolvedApplication");
+
+export function admitApplicationReference(reference) {
+  if (reference === null || typeof reference !== "object" || Array.isArray(reference)) {
+    throw new Error("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
+  }
+  const { ref, digest } = reference;
+  if (typeof ref !== "string" || ref.length === 0
+    || typeof digest !== "string" || !APPLICATION_REFERENCE_PATTERN.test(digest)) {
+    throw new Error("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
+  }
+  return { ref, digest };
+}
+
+function isApplicationReferenceEntry(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    && value.applicationRef !== undefined;
+}
+
+// The resolver seam host: the invocation context carries
+// `resolveDeclaredApplication(ref, digest)` and a digest-keyed composition memo.
+export function createDeclaredApplicationSession(host = {}) {
+  return {
+    resolveDeclaredApplication: typeof host?.resolveDeclaredApplication === "function"
+      ? host.resolveDeclaredApplication
+      : undefined,
+    composed: new Map()
+  };
+}
+
+async function resolveReferencedApplication(reference, session = {}) {
+  const { ref, digest } = admitApplicationReference(reference);
+  const stack = session.stack ?? [];
+  const composed = session.composed instanceof Map ? session.composed : new Map();
+  if (stack.includes(digest)) {
+    throw new Error(`PROJECTED_CAPABILITY_APPLICATION_CYCLE: '${digest}'`);
+  }
+  if (composed.has(digest)) return composed.get(digest);
+  const resolveDeclaredApplication = session.resolveDeclaredApplication;
+  if (typeof resolveDeclaredApplication !== "function") {
+    throw new Error(`PROJECTED_CAPABILITY_APPLICATION_REFERENCE_MISSING: '${ref}'`);
+  }
+  const pending = (async () => {
+    const resolved = await resolveDeclaredApplication(ref, digest);
+    if (resolved === undefined || resolved === null) {
+      throw new Error(`PROJECTED_CAPABILITY_APPLICATION_UNRESOLVED: '${ref}'`);
+    }
+    const observedDigest = canonicalDigest(resolved);
+    if (stack.includes(observedDigest)) {
+      throw new Error(`PROJECTED_CAPABILITY_APPLICATION_CYCLE: '${observedDigest}'`);
+    }
+    if (observedDigest !== digest) {
+      throw new Error(
+        `PROJECTED_CAPABILITY_APPLICATION_DIGEST_MISMATCH: expected '${digest}' observed '${observedDigest}'`);
+    }
+    return composeApplicationWithReferences(resolved, { ...session, stack: [...stack, observedDigest] });
+  })();
+  composed.set(digest, pending);
+  return pending;
+}
+
+// Compose a declared application whose nested declarations may themselves be
+// references. Inline nested declarations keep the existing lazy composition
+// path; reference entries are resolved and composed once per digest through the
+// session memo and carried on the composed application for the plan's ports.
+export async function composeApplicationWithReferences(declaredApplication, session = {}) {
+  const application = composePlanApplication(declaredApplication);
+  const declaredNested = declaredApplication.nestedApplications;
+  if (declaredNested === undefined || declaredNested === null) {
+    return Object.freeze({ ...application, applicationSession: session });
+  }
+  const entries = await Promise.all(Object.entries(declaredNested).map(async ([bindingRef, entry]) => [
+    bindingRef,
+    isApplicationReferenceEntry(entry)
+      ? Object.freeze({ [RESOLVED_APPLICATION]: await resolveReferencedApplication(entry.applicationRef, session) })
+      : entry
+  ]));
+  return Object.freeze({
+    ...application,
+    nestedApplications: Object.freeze(Object.fromEntries(entries)),
+    applicationSession: session
+  });
+}
+
+// The port configuration's declared application form: exactly one of the
+// inline `declaredApplication` or a digest-pinned `applicationRef`. The legacy
+// file `bindingRef` remains the fallback when neither is present.
+export async function composeConfiguredApplication(declared, session = {}) {
+  const declaredApplication = declared?.declaredApplication;
+  const reference = declared?.applicationRef;
+  if (reference !== undefined
+    && (declaredApplication !== undefined || (typeof declared?.bindingRef === "string" && declared.bindingRef.length > 0))) {
+    throw new Error("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
+  }
+  if (reference !== undefined) return resolveReferencedApplication(reference, session);
+  if (declaredApplication === undefined) return undefined;
+  if (declaredApplication === null || typeof declaredApplication !== "object" || Array.isArray(declaredApplication)) {
+    throw new Error("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
+  }
+  return composeApplicationWithReferences(declaredApplication, session);
+}
+
+// The composed application a nested reference entry resolved to, if any. A raw
+// inline entry returns undefined and stays on the lazy composition path.
+export function resolvedNestedApplication(application, bindingRef) {
+  return application.nestedApplications?.[bindingRef]?.[RESOLVED_APPLICATION];
+}
+
 // A plan's nested binding resolves from the declaring application's nested
 // declarations when the application was composed; a file-backed application
-// keeps the existing path resolution unchanged.
-function nestedPlanApplication(application, bindingRef) {
+// keeps the existing path resolution unchanged. A nested reference entry
+// composes through the declaring application's session (digest memo and cycle
+// chain) so a shared reference is composed once per invocation.
+async function nestedPlanApplication(application, bindingRef) {
   const declared = application.nestedApplications?.[bindingRef];
-  return declared === undefined
-    ? loadPlanApplication(application.bindingUrl, bindingRef)
-    : composePlanApplication(declared);
+  if (declared === undefined) return loadPlanApplication(application.bindingUrl, bindingRef);
+  const resolved = declared[RESOLVED_APPLICATION];
+  if (resolved !== undefined) return resolved;
+  return composeApplicationWithReferences(declared, application.applicationSession ?? {});
 }
 
 export function loadPlanApplication(baseUrl, bindingRef) {
@@ -158,7 +274,7 @@ async function executeLinearPlan(application, input, options = {}) {
   const plan = application.plan;
   const bindings = new Map(plan.mechanicBindings.map((binding) => [binding.bindingId, binding]));
   const invokeBinding = async (bindingRef, nestedInput, nestedOptions = {}, deferred = false) => {
-    const nestedApplication = nestedPlanApplication(application, bindingRef);
+    const nestedApplication = await nestedPlanApplication(application, bindingRef);
     const invoke = () => executePlan(nestedApplication, nestedInput, {
       ...nestedOptions,
       signal: nestedOptions.signal ?? options.signal,
@@ -177,6 +293,17 @@ async function executeLinearPlan(application, input, options = {}) {
     bindingUrl: application.bindingUrl,
     invokeBinding,
     nativeEffectContext,
+    referencedApplicationInvocation: async (configuration, request, rootExecutionId) => {
+      const referencedApplication = await composeConfiguredApplication(configuration, application.applicationSession ?? {});
+      return {
+        application: referencedApplication,
+        execute: () => executePlan(referencedApplication, request, {
+          signal: options.signal,
+          nativeEffectContext,
+          rootExecutionId
+        })
+      };
+    },
     testArtifactContext: options.testExecution === true ? {
       testExecution: true,
       testArtifactRoot: options.testArtifactRoot,
@@ -406,7 +533,7 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
   const nestedExecutions = [];
   const nativeEffectContext = options.nativeEffectContext ?? createGovernedEffectContext();
   const invokeBinding = async (bindingRef, nestedInput, nestedOptions = {}, deferred = false) => {
-    const nestedApplication = nestedPlanApplication(application, bindingRef);
+    const nestedApplication = await nestedPlanApplication(application, bindingRef);
     const invoke = () => executePlan(nestedApplication, nestedInput, {
       ...nestedOptions,
       signal: nestedOptions.signal ?? options.signal,
@@ -420,6 +547,17 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
     bindingUrl: application.bindingUrl,
     invokeBinding,
     nativeEffectContext,
+    referencedApplicationInvocation: async (configuration, request, rootExecutionId) => {
+      const referencedApplication = await composeConfiguredApplication(configuration, application.applicationSession ?? {});
+      return {
+        application: referencedApplication,
+        execute: () => executePlan(referencedApplication, request, {
+          signal: options.signal,
+          nativeEffectContext,
+          rootExecutionId
+        })
+      };
+    },
     testArtifactContext: options.testExecution === true ? {
       testExecution: true,
       testArtifactRoot: options.testArtifactRoot,

@@ -12,15 +12,19 @@ import { bindValueAt, canonicalDigest, createGovernedEffectContext, valueAt } fr
 // An invocation whose declared configuration carries `declaredApplication`
 // composes the child from those declared documents (binding, execution plan,
 // fixtures, mechanical sterility/conformance): the row is the authority and no
-// repository path is read. Otherwise the invoked application is the separately
-// projected binding named by `configuration.bindingRef`, resolved against
-// `configuration.bindingBase` / `context.bindingBase` (estate-root relative) or
-// `context.estateRoot`; those are estate-local projections outside the SDA
-// capability tree. The binding and plan authority digests are verified before
-// the child executes. The child shares the invocation's effect context, so a
-// one-use credential binding it places there is visible to the sibling exchange
-// operation in the same invocation. Nested testimony is retained inside the
-// child platform and is not re-emitted by this provider.
+// repository path is read. A configuration carrying `applicationRef`
+// (`{ ref, digest }`) resolves the declared application through the host's
+// `resolveDeclaredApplication(ref, digest)` seam, verifies the digest and
+// composes it with the same semantics; resolution and composition are memoized
+// by digest for the invocation. Otherwise the invoked application is the
+// separately projected binding named by `configuration.bindingRef`, resolved
+// against `configuration.bindingBase` / `context.bindingBase` (estate-root
+// relative) or `context.estateRoot`; those are estate-local projections outside
+// the SDA capability tree. The binding and plan authority digests are verified
+// before the child executes. The child shares the invocation's effect context,
+// so a one-use credential binding it places there is visible to the sibling
+// exchange operation in the same invocation. Nested testimony is retained
+// inside the child platform and is not re-emitted by this provider.
 
 let consumerPlatformPromise = null;
 async function consumerPlatform() {
@@ -54,12 +58,17 @@ export function createProjectedCapabilityInvocationProvider(host = {}) {
   return async function invokeProjectedCapability(input, context) {
     const declared = context?.configuration?.binding?.configuration ?? context?.configuration ?? {};
     const declaredApplication = declared.declaredApplication;
+    const applicationReference = declared.applicationRef;
     const required = ["bindingDigest", "capabilityAuthorityDigest", "requestPath", "lineageMode"];
     if (declared.resultMode !== "replace-carrier") required.push("resultPath");
-    if (declaredApplication === undefined) required.push("bindingRef");
+    if (declaredApplication === undefined && applicationReference === undefined) required.push("bindingRef");
     const missing = required.filter((property) => typeof declared[property] !== "string" || declared[property].length === 0);
     if (missing.length > 0) throw new Error(`PROJECTED_CAPABILITY_V2_CONFIGURATION_MISSING: '${missing.join(",")}'`);
     if (declaredApplication !== undefined && (declaredApplication === null || typeof declaredApplication !== "object" || Array.isArray(declaredApplication))) {
+      throw new Error("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
+    }
+    if (applicationReference !== undefined
+      && (declaredApplication !== undefined || (typeof declared.bindingRef === "string" && declared.bindingRef.length > 0))) {
       throw new Error("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
     }
     if (declared.lineageMode !== "retain-nested-execution") {
@@ -80,10 +89,16 @@ export function createProjectedCapabilityInvocationProvider(host = {}) {
     const request = valueAt(input, declared.requestPath);
     if (request === undefined) throw new Error(`PROJECTED_CAPABILITY_REQUEST_PATH_MISSING: '${declared.requestPath}'`);
 
-    const { composePlanApplication, loadPlanApplication, platformMechanics } = await consumerPlatform();
-    const application = declaredApplication === undefined
-      ? loadPlanApplication(bindingBaseUrl(declared, context, host), declared.bindingRef)
-      : composePlanApplication(declaredApplication);
+    const {
+      composeConfiguredApplication, createDeclaredApplicationSession, loadPlanApplication, platformMechanics
+    } = await consumerPlatform();
+    const session = createDeclaredApplicationSession({
+      resolveDeclaredApplication: context?.resolveDeclaredApplication ?? host.resolveDeclaredApplication
+    });
+    const composed = declaredApplication === undefined && applicationReference === undefined
+      ? undefined
+      : await composeConfiguredApplication(declared, session);
+    const application = composed ?? loadPlanApplication(bindingBaseUrl(declared, context, host), declared.bindingRef);
     const observedBindingDigest = canonicalDigest(application.binding);
     if (observedBindingDigest !== declared.bindingDigest) {
       throw new Error(`PROJECTED_CAPABILITY_BINDING_DIGEST_MISMATCH: expected '${declared.bindingDigest}' observed '${observedBindingDigest}'`);

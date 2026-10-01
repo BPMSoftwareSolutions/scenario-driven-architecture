@@ -17,7 +17,8 @@ public static class ProjectedCapabilityInvocationProvider
 {
     public static GraphProvider CreateProjectedCapabilityInvocationProvider(
         Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>? invokePlatformEffect = null,
-        Action<JsonObject>? observationSink = null)
+        Action<JsonObject>? observationSink = null,
+        Func<string, string, CancellationToken, ValueTask<JsonObject?>>? resolveDeclaredApplication = null)
     {
         var platform = new ProjectedConsumerPlatform(invokePlatformEffect is null
             ? null
@@ -36,7 +37,7 @@ public static class ProjectedCapabilityInvocationProvider
                         null,
                         null),
                     null,
-                    token), observationSink);
+                    token), observationSink, resolveDeclaredApplication);
         return platform.GraphProvider;
     }
 }

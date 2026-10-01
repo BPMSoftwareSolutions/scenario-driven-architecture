@@ -1,0 +1,44 @@
+{
+  "corpusType": "projected-application-reference-vectors.v1",
+  "description": "Shared vectors for the projected capability invocation port's digest-pinned application reference form (configuration.applicationRef). Each language implementation resolves the reference through the host seam, verifies the digest before composition, memoizes composition by digest for the invocation and fails closed with the same refusal codes. The inline form remains the behavioral baseline.",
+  "request": { "value": 5 },
+  "inlineOutcome": { "request": { "value": 5 }, "result": { "value": 5 } },
+  "vectors": [
+    {
+      "vectorId": "shared-reference-composed-once",
+      "assertion": "resolved-once",
+      "resolvedRefs": ["fixture:child", "fixture:grandchild"],
+      "description": "A grandchild application referenced from both the parent and the child level resolves twice (once per distinct digest) and composes once; a second declaration of either digest never re-resolves."
+    },
+    {
+      "vectorId": "reference-backed-invocation-equivalence",
+      "assertion": "reference-equivalence",
+      "description": "A reference-backed invocation produces the same disposition and outcome carrier as the equivalent inline declaration."
+    },
+    {
+      "vectorId": "inline-parity",
+      "assertion": "inline-outcome",
+      "description": "The inline declared application remains byte-for-byte behaviorally unchanged."
+    },
+    {
+      "vectorId": "digest-mismatch",
+      "assertion": "refusal",
+      "refusalCode": "PROJECTED_CAPABILITY_APPLICATION_DIGEST_MISMATCH"
+    },
+    {
+      "vectorId": "unresolved",
+      "assertion": "refusal",
+      "refusalCode": "PROJECTED_CAPABILITY_APPLICATION_UNRESOLVED"
+    },
+    {
+      "vectorId": "reference-cycle",
+      "assertion": "refusal",
+      "refusalCode": "PROJECTED_CAPABILITY_APPLICATION_CYCLE"
+    },
+    {
+      "vectorId": "reference-missing",
+      "assertion": "refusal",
+      "refusalCode": "PROJECTED_CAPABILITY_APPLICATION_REFERENCE_MISSING"
+    }
+  ]
+}
