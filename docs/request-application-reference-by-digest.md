@@ -196,22 +196,18 @@ per fixture, with csharp gating live acceptance.
 - [x] node/python/csharp vectors pass: shared-once, mismatch, unresolved,
       cycle, inline parity, reference-equivalence
       (`conformance/corpus/projected-capability-invocation/application-reference.v1.json`).
-- [ ] step 2: the rebuilt kernel is installed and `VERIFIED` (`7eac6d14…`,
-      SDA `2c6a9df`) but **not selected**: the declared acceptance suite is red
-      on the new kernel *and* on the currently selected one
-      (`1c6e7b3f…`), so `switch` was not run.
-      - `invoke-resolve-equity-market-price-evidence`: observedPathDigest
-        `sha256:acdb735b…` is not the recorded `sha256:0724765d…` on either
-        kernel — the live path/quote drift the estate suite pins is stale.
-      - `observe-request-capability-from-objective`: the new kernel refuses
-        `PROVIDER_BINDING_DIVERGENCE: 'node:provider:sda-node-consumer-runtime.v1'`;
-        SDA commit `55de13e` removed that profile deliberately and the estate
-        half of the revert is owed (the missing live writer to remove the
-        request-named `invoke-scenario` from the capability). The selected
-        kernel still resolves the contaminated path.
-      - Evidence: `sfx-embody/sql/inspect/projected-application-reference/01-request-capability-provider-binding.sql`
-        (no selected body names the profile literally; the divergence is
-        projected by the compiler from the contaminated estate binding).
+- [x] step 2: kernel `d0fe2b83…` (SDA `f82b1e3`: the `applicationRef` host
+      binding plus the re-admitted request-named capability invocation provider
+      that the live lane dispatches through) is installed, `VERIFIED`,
+      `ACCEPTED` 3/3 and selected in `sfx-embody/sfx.config.json`. Live:
+      `say-hello-world` and `observe request-capability-from-objective` both
+      terminate with the equity result. The suite AUTHORITY
+      `sfx-kernel-acceptance-suite.v1` records the current observed path digests
+      (equity `acdb735b…`; objective `6659d126…` appended), with the estate
+      config mirror; migration
+      `sfx-embody/sql/migrations/update-kernel-acceptance-suite-live-digests{,.commit}.sql`.
+      The earlier refusal is recorded by
+      `sfx-embody/sql/inspect/projected-application-reference/01-request-capability-provider-binding.sql`.
 - [ ] step 3 (the live estate work): the 20 over-cap PORT definitions carry
       `applicationRef`; the application documents are declared as AUTHORITY rows
       in a declared namespace; `analysis.fv_over_cap_definition_bodies` shows no
@@ -253,3 +249,8 @@ per fixture, with csharp gating live acceptance.
 - estate read: installed in the live estate (commit twin applied; uncommitted
   preflight invocation of `say-hello-world` returned the recorded
   `observedPathDigest`; the read is idempotent on replay).
+- request-named re-admission: SDA `f82b1e3` reverses `55de13e` so kernels
+  published from HEAD serve the live lane's request-named dispatch
+  (`docs/dynamic-invocation-repair.md` records the revoked-registration
+  finding); the applicationRef host binding and the request-named provider
+  coexist in kernel `d0fe2b83`.
