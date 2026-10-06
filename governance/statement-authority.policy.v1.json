@@ -5,9 +5,9 @@
   "disposition": "UNENUMERATED_RESOLVER_STATEMENT",
   "description": "The enumerated ground for K031. Every database statement that may be executed by a resolver or boot body is either listed below with its site, its purpose and a written justification for why no declaration could replace it, or it is resolved from declared authority at runtime (see declaredStatementSources). Statement text may never be constructed by interpolation, concatenation or formatting of a runtime value; values reach a statement only as driver-bound parameters. Identifiers that T-SQL cannot bind as parameters reach the two enumerated guard toggles only as quoted identities resolved from the declared guard set. The repository-wide statement scan extracts statement-shaped literals from every resolver body and requires each to match an enumerated ground entry at its own site; any other occurrence yields UNENUMERATED_RESOLVER_STATEMENT. The ground count is a shrink-only baseline.",
   "baseline": {
-    "groundStatements": 18,
-    "recordedAt": "2026-09-19",
-    "revision": "d0977f6a9c2a5afc5ded39aa567b138668d99b7f",
+    "groundStatements": 21,
+    "recordedAt": "2026-10-06",
+    "revision": "64d49b5",
     "disposition": "SHRINK_ONLY"
   },
   "declaredStatementSources": [
@@ -192,6 +192,30 @@
       "realization": "literal",
       "match": ["SET ARITHABORT ON;"],
       "justification": "The Node driver's session sets ARITHABORT ON at login; the ADO.NET driver leaves it OFF. The declared authority read is plan-sensitive to the flag, so the read session states it explicitly before the pin: same session options, same plan, same read latency as the Node kernel. Session options belong to the physical driver floor and cannot be declared."
+    },
+    {
+      "statementId": "node-resident-session-revert-impersonation",
+      "site": "languages/typescript/src/kernel/bootstrap/resident-read-session.mjs",
+      "purpose": "return the reused resident connection to the boot login after one envelope's declared reader impersonation",
+      "realization": "literal",
+      "match": ["REVERT WITH COOKIE = @cookie"],
+      "justification": "Reverting a reused connection to the boot login is physical session state on the driver floor, the symmetric half of the declared impersonation statement: the identity is declared (sessionPolicy.impersonation) and the cookie value arrives only as a driver-bound parameter. The statement cannot itself be declared because the cookie is the runtime handle the database returned from the declared statement; the same reason the transaction boundary is a literal on the Python floor."
+    },
+    {
+      "statementId": "csharp-resident-session-revert-impersonation",
+      "site": "languages/csharp/src/ScenarioKernel/bootstrap/SqlResidentSessionGround.cs",
+      "purpose": "return the reused resident connection to the boot login after one envelope's declared reader impersonation",
+      "realization": "literal",
+      "match": ["REVERT WITH COOKIE = @cookie;"],
+      "justification": "The C# mirror of the resident revert: declared identity, fixed statement, cookie bound as a driver parameter. Reverting the physical session state cannot be declared; it is the driver-floor counterpart of the declared impersonation."
+    },
+    {
+      "statementId": "python-resident-session-revert-impersonation",
+      "site": "languages/python/src/scenario_kernel/kernel/bootstrap/database_read_session.py",
+      "purpose": "return the reused resident connection to the boot login after one envelope's declared reader impersonation",
+      "realization": "literal",
+      "match": ["DECLARE @cookie varbinary(8000); SET @cookie=?; REVERT WITH COOKIE=@cookie;"],
+      "justification": "pyodbc exposes no cookie-typed statement handle, so the Python floor declares the local before the fixed revert; the cookie value arrives only as the positional bound parameter. The declared impersonation names the identity; this literal returns the physical session to the boot login."
     }
   ]
 }

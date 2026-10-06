@@ -248,7 +248,14 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
     if (namespace !== undefined && !CAPABILITY_IDENTITY.test(namespace)) {
       throw new HttpError(400, 'INVALID_REQUEST', 'namespace must be a declared capability namespace identity.');
     }
-    const read = await readCapabilityGraph(config.cli, capabilityId, namespace, config.runTimeoutMs, config.capabilityGraphByteCap);
+    const read = await readCapabilityGraph(
+      config.cli,
+      capabilityId,
+      namespace,
+      config.runTimeoutMs,
+      config.capabilityGraphByteCap,
+      supervisor.residentDelivery
+    );
     if (!read.ok) throw new HttpError(read.status, read.code, read.message, read.details);
     const text = JSON.stringify(read.graph);
     res.writeHead(200, {

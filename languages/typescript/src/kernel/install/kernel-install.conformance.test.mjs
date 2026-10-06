@@ -187,6 +187,28 @@ test('verify fails closed on a digest mismatch and switch points the estate at t
     // admits it directly instead of searching for a child manifest.
     const switchedDirect = switchEstate({ estate, installRoot: installDir });
     assert.equal(switchedDirect.installRoot, installDir);
+    assert.equal(switchedDirect.deliveryType, 'process');
+
+    // The resident delivery form translates the closed-envelope argument; the
+    // admitted manifest and its acceptance process-form are untouched.
+    const switchedResident = switchEstate({ estate, installRoot: installDir, deliveryType: 'resident' });
+    assert.equal(switchedResident.deliveryType, 'resident');
+    const residentConfig = JSON.parse(fs.readFileSync(path.join(estate, 'sfx.config.json'), 'utf8'));
+    assert.deepEqual(residentConfig.deliveries['database-memory'], {
+      type: 'resident', command: process.execPath, cwd: installDir,
+      args: [`${installDir}/KernelEntry.mjs`, '--resident-envelopes']
+    });
+    assert.equal(JSON.parse(fs.readFileSync(path.join(installDir, 'kernel-install-manifest.json'), 'utf8'))
+      .entryArgs.includes('--stdin-envelope'), true);
+    assert.equal(deliveryCommand(JSON.parse(fs.readFileSync(path.join(installDir, 'kernel-install-manifest.json'), 'utf8')),
+      installDir).args.includes('--stdin-envelope'), true);
+
+    assert.throws(() => switchEstate({ estate, installRoot: installDir, deliveryType: 'stream' }),
+      error => error instanceof KernelInstallError && error.code === 'USAGE_ERROR');
+    const switchedProcess = switchEstate({ estate, installRoot: installDir, deliveryType: 'process' });
+    assert.equal(switchedProcess.deliveryType, 'process');
+    const processConfig = JSON.parse(fs.readFileSync(path.join(estate, 'sfx.config.json'), 'utf8'));
+    assert.deepEqual(processConfig.deliveries['database-memory'].args, [`${installDir}/KernelEntry.mjs`, '--stdin-envelope']);
 
     fs.writeFileSync(path.join(installDir, 'tampered.txt'), 'tampered');
     assert.throws(() => verifyInstall({ installRoot: installDir }),

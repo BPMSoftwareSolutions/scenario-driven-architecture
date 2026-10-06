@@ -12,7 +12,7 @@
 // and languages/csharp/src/ScenarioKernel/Install):
 //   install   --rid <rid> [--output-dir <dir>] [--source-root <dir>] [--allow-dirty]
 //   verify    --install-root <dir>
-//   switch    --estate <dir> (--manifest <file> | --install-root <dir>) [--deliveries a,b]
+//   switch    --estate <dir> (--manifest <file> | --install-root <dir>) [--deliveries a,b] [--delivery-type process|resident]
 //   provision [--install-root <dir>] [--reference-name NAME] [--replace]
 //             [--store-locator LOCATOR] [--maximum-secret-bytes N]
 //             (the secret is read from stdin; never from the environment)
@@ -135,7 +135,7 @@ deliveries against it.
 
   kernel-install.mjs install [--rid <rid>] [--estate <dir>] [--output-dir <dir>] [options]
   kernel-install.mjs verify  --install-root <dir>
-  kernel-install.mjs switch  --estate <dir> (--manifest FILE | --install-root DIR) [--deliveries a,b]
+  kernel-install.mjs switch  --estate <dir> (--manifest FILE | --install-root DIR) [--deliveries a,b] [--delivery-type process|resident]
   kernel-install.mjs provision [--install-root DIR] [--estate DIR] [options]   (secret on stdin)
   kernel-install.mjs accept  [--install-root DIR] [--manifest FILE] [--timeout MS]
 
@@ -146,6 +146,7 @@ Options:
   --source-root DIR       SDA checkout (default: this repository)
   --kernel-language NAME  node (default: node)
   --allow-dirty           admit a working tree; the source state is recorded
+  --delivery-type TYPE    switch: delivery form: process (default) or resident
   --reference-name NAME   provision: credential reference (default: the estate's declared boot credential reference)
   --replace               provision: explicitly overwrite an existing vault entry
   --store-locator LOC     provision: declared vault locator (default: the host profile location)
@@ -228,6 +229,7 @@ export function parseArguments(argv, mode = null) {
       case '--install-root': values.installRoot = value; break;
       case '--estate': values.estate = value; break;
       case '--deliveries': values.deliveries = value.split(',').map(item => item.trim()).filter(item => item.length > 0); break;
+      case '--delivery-type': values.deliveryType = value; break;
       case '--kernel-language': values.kernelLanguage = value; break;
       case '--reference-name': values.referenceName = value; break;
       case '--store-locator': values.storeLocator = value; break;
@@ -697,18 +699,30 @@ export function switchEstate(options = {}) {
   if (deliveries.length === 0) throw new KernelInstallError('ESTATE_DELIVERIES_NOT_FOUND', 'The estate declares no deliveries.', 4);
   const entry = path.join(installRoot, manifest.entryPoint);
   if (!fs.existsSync(entry)) throw new KernelInstallError('KERNEL_ENTRY_NOT_FOUND', `No ${entry}.`, 4);
+  const deliveryType = options.deliveryType ?? 'process';
+  if (!['process', 'resident'].includes(deliveryType)) {
+    throw new KernelInstallError('USAGE_ERROR', '--delivery-type must be process or resident.', 2);
+  }
+  // The admitted manifest records the process delivery; a resident switch
+  // translates the entry arguments to the resident delivery's flag without
+  // changing the manifest the acceptance suite runs.
   const args = (manifest.entryArgs ?? []).map(value => String(value).replaceAll(INSTALL_ROOT_TOKEN, installRoot));
+  const deliveryArgs = deliveryType === 'resident'
+    ? args.map(value => value === '--stdin-envelope' ? '--resident-envelopes' : value)
+    : args;
   const command = manifest.entryInterpreter && manifest.entryInterpreter.length > 0 ? manifest.entryInterpreter : entry;
   for (const id of deliveries) {
     if (!Object.hasOwn(config.deliveries ?? {}, id)) throw new KernelInstallError('ESTATE_DELIVERY_NOT_FOUND', `The estate declares no delivery ${id}.`, 4);
-    config.deliveries[id] = { type: 'process', command, cwd: installRoot, args };
+    config.deliveries[id] = deliveryType === 'resident'
+      ? { type: 'resident', command, cwd: installRoot, args: deliveryArgs }
+      : { type: 'process', command, cwd: installRoot, args };
   }
   fs.writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
   return {
     estate, config: configPath, installRoot, manifest: manifestPath,
-    kernelLanguage: manifest.kernelLanguage, rid: manifest.rid,
+    kernelLanguage: manifest.kernelLanguage, rid: manifest.rid, deliveryType,
     manifestDigest: manifest.manifestDigest, artifactDigest: manifest.artifactDigest,
-    deliveries, command, args
+    deliveries, command, args: deliveryArgs
   };
 }
 

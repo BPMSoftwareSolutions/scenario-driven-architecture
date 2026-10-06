@@ -14,6 +14,8 @@ import { declaredIdentity, declaredInputTypeOffered, declaredObservationAltitude
   from './cli-invocation-contract.mjs';
 import { emitDisplay, observationLine, createStreamClock } from './display-output.mjs';
 import { runProject } from './project.mjs';
+import { createResidentReadSession } from './resident-read-session.mjs';
+import { runResidentDelivery } from './resident-delivery.mjs';
 
 // The CLI invocation vocabulary and identity expressions are declared authority
 // (cli-invocation-contract.v1); the entry holds none of them.
@@ -52,6 +54,7 @@ declared graph.
 const helpOptions = `Options:
   --config FILE      Kernel boot configuration file (default: the kernel's own boot config)
   --stdin-envelope   Read the closed sfx-command-delivery.v1 envelope from standard input
+  --resident-envelopes  Serve closed sfx-command-delivery.v1 envelopes from standard input, one per line
   --input VALUE      Canonical JSON, @file.json, or - for standard input
   --input-type NAME  Type of a raw input scalar: json (default), text, number, boolean
   --display          Apply the capability's declared display projection
@@ -98,6 +101,7 @@ export function renderHelp(commandOperations) {
     lines.push('  (the declared operation vocabulary is not reachable; options below)');
   }
   lines.push('  <entry> --stdin-envelope [--config FILE] [--timeout MS]');
+  lines.push('  <entry> --resident-envelopes [--config FILE] [--timeout MS]');
   lines.push('');
   return lines.join('\n') + helpOptions;
 }
@@ -121,7 +125,7 @@ function parseCarrierOptions(argv) {
   let parsed;
   try {
     parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: {
-      config: { type: 'string' }, 'stdin-envelope': { type: 'boolean' },
+      config: { type: 'string' }, 'stdin-envelope': { type: 'boolean' }, 'resident-envelopes': { type: 'boolean' },
       input: { type: 'string' }, 'input-type': { type: 'string' },
       display: { type: 'boolean' }, namespace: { type: 'string' },
       as: { type: 'string' }, format: { type: 'string' }, query: { type: 'string' }, scenario: { type: 'string' },
@@ -140,6 +144,14 @@ function parseCarrierOptions(argv) {
 async function parseCarrier(argv, resolveCommandOperations, parsed = parseCarrierOptions(argv), cliInvocationContract) {
   const { values, positionals } = parsed;
   if (values.help) return { values, help: true };
+  if (values['stdin-envelope'] === true && values['resident-envelopes'] === true) {
+    throw new KernelCarrierError('USAGE_ERROR', '--stdin-envelope and --resident-envelopes are mutually exclusive.', 2);
+  }
+  if (values['resident-envelopes'] === true) {
+    if (positionals.length > 0) throw new KernelCarrierError('USAGE_ERROR', '--resident-envelopes carries the envelopes; no positional operands are accepted.', 2);
+    if (values.timeout !== undefined) validateTimeout(values.timeout);
+    return { values, resident: true };
+  }
   if (values['stdin-envelope'] === true) {
     if (positionals.length > 0) throw new KernelCarrierError('USAGE_ERROR', '--stdin-envelope carries the command; no positional operands are accepted.', 2);
     if (values.timeout !== undefined) validateTimeout(values.timeout);
@@ -370,6 +382,63 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
   return result;
 }
 
+// One closed envelope on the resident session's per-envelope transaction and
+// declared reader identity. The carrier body is the same one the one-shot path
+// runs; the session owns the connection, applock, pin, impersonation cookie and
+// rollback.
+export async function executeResidentEnvelope(envelope, { session, bootConfiguration, onObservation, processEvidence, setupTime, outputContext }) {
+  if (envelope.operation === 'project') {
+    return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
+  }
+  const config = bootConfiguration ?? readKernelBootConfiguration();
+  const { sdaRoot, credentialVault } = config;
+  const started = performance.now();
+  const result = await session.run(async (readQuery, sessionEvidence) => {
+    const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
+    let observationSink = onObservation;
+    if (process.env.SIDEFX_OBSERVE === '1') {
+      const telemetry = await executeDatabaseCommand({ deliveryType: 'sfx-command-delivery.v1', operation: 'invoke',
+        request: { object: 'capability', verb: 'invoke', subject: 'read-observation-telemetry-authority',
+          input: { contractId: 'observation-telemetry-request.v1' } } },
+      { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority });
+      const filter = createObservationFilter(telemetry?.outcome?.result?.outcome ?? telemetry?.outcome?.result);
+      observationSink = observation => onObservation?.(filter(observation));
+    }
+    const commandResult = await executeDatabaseCommand(envelope,
+      { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority,
+        spawnDeclared: processEvidence.spawnDeclared, onObservation: observationSink, outputContext });
+    if (commandResult.outcome?.evidence) commandResult.outcome.evidence.readSession = sessionEvidence;
+    return commandResult;
+  });
+  if (result.outcome?.evidence) {
+    const evidence = result.outcome.evidence;
+    if (evidence.timings === null || typeof evidence.timings !== 'object' || Array.isArray(evidence.timings))
+      evidence.timings = { unit: 'milliseconds', queries: {} };
+    evidence.timings.processSetup = setupTime;
+    evidence.timings.processTotal = performance.now() - started;
+    evidence.process = processEvidence;
+  }
+  return result;
+}
+
+async function runResidentEntry({ values, bootConfiguration, observe, timeoutMs, stdin, stdout }) {
+  const config = bootConfiguration ?? readKernelBootConfiguration();
+  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot, credentialVault } = config;
+  const connect = createDatabaseConnectBoundary({ sql,
+    connectionString: await connectionString(config),
+    connectionName: connectionCredentialReference, requestTimeoutMs });
+  const session = createResidentReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit });
+  const restrictionStarted = performance.now();
+  const processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
+  const setupTime = performance.now() - restrictionStarted;
+  const outputContext = { json: values.json === true, envelope: true, trace: values.trace === true,
+    profile: process.env.SFX_OUTPUT_PROFILE ?? null, setting: process.env.SFX_TIMING ?? null,
+    environment: process.env.SIDEFX_OBSERVE === '1' };
+  const executeEnvelope = envelope => executeResidentEnvelope(envelope,
+    { session, bootConfiguration, onObservation: observe, processEvidence, setupTime, outputContext });
+  return await runResidentDelivery({ stdin, stdout, timeoutMs, executeEnvelope, teardown: () => session.close() });
+}
+
 export async function runKernelEntry(argv, { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin } = {}) {
   const json = argv.includes('--json');
   let timeline, commandSpan;
@@ -392,7 +461,8 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     }
     const options = parseCarrierOptions(argv);
     if (timingEnabled(options.positionals, options.values.trace === true,
-      process.env.SIDEFX_OBSERVE === '1', options.values.help === true || options.positionals.length === 0 && !options.values['stdin-envelope'])) {
+      process.env.SIDEFX_OBSERVE === '1', options.values.help === true
+        || options.positionals.length === 0 && !options.values['stdin-envelope'] && !options.values['resident-envelopes'])) {
       timeline = new CommandTimeline(stderr, json, performance.now(), undefined, {
         trace: options.values.trace === true, environment: process.env.SIDEFX_OBSERVE === '1',
         setting: process.env.SFX_TIMING ?? null, capture: process.env.SFX_TIMING_CAPTURE === '1'
@@ -400,7 +470,8 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
       commandSpan = timeline.open('kernel-command', true);
       timeline.recordStartup();
     }
-    const help = options.values.help || options.positionals.length === 0 && !options.values['stdin-envelope'];
+    const help = options.values.help || options.positionals.length === 0
+      && !options.values['stdin-envelope'] && !options.values['resident-envelopes'];
     let parsed;
     if (help) {
       let helpOperations;
@@ -428,6 +499,10 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
       }
     }
     const timeoutMs = values.timeout === undefined ? DEFAULT_TIMEOUT_MS : Number(values.timeout);
+    if (values['resident-envelopes'] === true) {
+      await parseCarrier(argv, loadCommandOperationsForEntry, options);
+      return await runResidentEntry({ values, bootConfiguration, observe, timeoutMs, stdin, stdout });
+    }
     const prepareEnvelope = async (operations, cliInvocationContract) => {
       parsed = await parseCarrier(argv, async () => operations, options, cliInvocationContract);
       const request = { ...parsed.request };
@@ -478,7 +553,7 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     // The closed envelope is the CLI wire protocol: its failure is a closed
     // result envelope on standard output, exactly as its success is. A direct
     // argv invocation reads diagnostics on standard error instead.
-    if (argv.includes('--stdin-envelope')) {
+    if (argv.includes('--stdin-envelope') || argv.includes('--resident-envelopes')) {
       stdout.write(`${JSON.stringify({ disposition: 'failed', errorCode, error: errorRecord })}\n`);
     } else {
       stderr.write(json ? `${JSON.stringify({ error: errorRecord })}\n`

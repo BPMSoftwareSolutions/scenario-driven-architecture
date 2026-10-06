@@ -1,9 +1,15 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { RunBuffer } from './buffer.js';
-import { buildObservationArgv, type EstateCli } from './estate.js';
+import { buildObservationArgv, buildObservationEnvelope, declaredTraceObservationAltitudes, type EstateCli } from './estate.js';
 import { GRAPH_CAPTURED_MARKER_KIND, GRAPH_CAPTURE_RECORD_KIND, parseGraphProjection } from './graph.js';
 import { LineSplitter, parseCliErrorRecord, parseObservationLine, TIMING_PREFIX } from './observation.js';
+import {
+  failureOfResult,
+  ResidentDeliveryClient,
+  scenarioOutputOfResult,
+  type ResidentDelivery
+} from './resident-delivery.js';
 import type { RunGraphProjection, RunOutputView, RunRequest, RunState } from './types.js';
 
 export interface SupervisorOptions {
@@ -15,6 +21,7 @@ export interface SupervisorOptions {
   runTimeoutMs: number;
   runRetention: number;
   env?: NodeJS.ProcessEnv;
+  residentDelivery?: ResidentDelivery;
 }
 
 export interface RunRecord {
@@ -44,9 +51,26 @@ export class RunSupervisor {
   private readonly runs = new Map<string, RunRecord>();
   private readonly idempotency = new Map<string, string>();
   private readonly options: SupervisorOptions;
+  private readonly resident?: ResidentDelivery;
+  private readonly observationAltitudes?: readonly string[];
 
   constructor(options: SupervisorOptions) {
     this.options = options;
+    if (options.cli.deliveryType === 'resident') {
+      this.observationAltitudes = declaredTraceObservationAltitudes();
+      this.resident =
+        options.residentDelivery ??
+        new ResidentDeliveryClient({
+          command: options.cli.command,
+          args: options.cli.deliveryArgs ?? options.cli.baseArgs,
+          cwd: options.cli.cwd,
+          env: { ...(options.env ?? process.env), SIDEFX_OBSERVE: '1' }
+        });
+    }
+  }
+
+  get residentDelivery(): ResidentDelivery | undefined {
+    return this.resident;
   }
 
   admit(request: RunRequest, idempotencyKey?: string): AdmitResult {
@@ -113,9 +137,14 @@ export class RunSupervisor {
         }
       }
     }
+    this.resident?.close();
   }
 
   private spawn(record: RunRecord): void {
+    if (this.options.cli.deliveryType === 'resident') {
+      this.spawnResident(record);
+      return;
+    }
     const { cli, runTimeoutMs, env } = this.options;
     const args = buildObservationArgv(cli, record.request);
     let child: ChildProcess;
@@ -158,6 +187,61 @@ export class RunSupervisor {
       }
       setTimeout(() => this.finish(record, null), 2000).unref();
     }, runTimeoutMs);
+  }
+
+  private spawnResident(record: RunRecord): void {
+    const resident = this.resident;
+    const observationAltitudes = this.observationAltitudes;
+    if (!resident || !observationAltitudes) {
+      this.finish(record, null, 'The resident kernel delivery is not configured.');
+      return;
+    }
+    let pending: Promise<unknown>;
+    try {
+      pending = resident.send(buildObservationEnvelope(record.request, observationAltitudes), {
+        timeoutMs: this.options.runTimeoutMs,
+        onStderrLine: (line) => this.consumeStderrLine(record, line)
+      });
+    } catch (error) {
+      this.finish(record, null, (error as Error).message);
+      return;
+    }
+    record.state = 'executing';
+    record.startedAt = new Date().toISOString();
+    record.pid = resident.pid;
+    record.buffer.append('run.started', { pid: resident.pid ?? null });
+    pending.then(
+      (result) => this.finishResidentResult(record, result),
+      (error: Error) => this.finishResidentFailure(record, error)
+    );
+  }
+
+  private finishResidentResult(record: RunRecord, result: unknown): void {
+    if (record.endedAt) return;
+    const failure = failureOfResult(result);
+    if (failure) {
+      record.failure = failure;
+      this.finish(record, null);
+      return;
+    }
+    const output = scenarioOutputOfResult(result);
+    this.consumeStdout(record, Buffer.from(`${output === undefined ? 'null' : JSON.stringify(output)}\n`, 'utf8'));
+    this.finish(record, 0);
+  }
+
+  private finishResidentFailure(record: RunRecord, error: Error): void {
+    if (record.endedAt) return;
+    const code = (error as { code?: unknown }).code;
+    if (code === 'RUN_TIMEOUT') {
+      record.timedOut = true;
+      record.failure = { code: 'RUN_TIMEOUT', message: error.message };
+    } else {
+      record.failure = {
+        code: typeof code === 'string' && code.length > 0 ? code : 'RUN_FAILED',
+        message: error.message
+      };
+    }
+    this.finish(record, null);
   }
 
   private consumeStdout(record: RunRecord, chunk: Buffer): void {

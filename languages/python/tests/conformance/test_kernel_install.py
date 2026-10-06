@@ -383,7 +383,12 @@ def _declared_suite(hello_digest: str) -> dict:
     }
 
 
-def _fake_install(tmp_path: Path, hello_observed_digest: str, response_hello_digest: str | None = None) -> tuple[Path, dict]:
+def _fake_install(
+    tmp_path: Path,
+    hello_observed_digest: str,
+    response_hello_digest: str | None = None,
+    entry_args: list[str] | None = None,
+) -> tuple[Path, dict]:
     response_digest = response_hello_digest or hello_observed_digest
     staging = tmp_path / "staging"
     staging.mkdir()
@@ -420,10 +425,51 @@ def _fake_install(tmp_path: Path, hello_observed_digest: str, response_hello_dig
     staging.rename(install_dir)
     manifest = contract.build_manifest(
         "win-x64", "a" * 40, "clean", "publish", artifact_digest,
-        "fake_entry.py", sys.executable, ["{installRoot}/fake_entry.py"],
+        "fake_entry.py", sys.executable,
+        entry_args if entry_args is not None else ["{installRoot}/fake_entry.py"],
         DECLARED_CREDENTIAL_REFERENCES, DECLARED_BOOT_REFERENCE)
     (install_dir / "kernel-install-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     return install_dir, manifest
+
+
+def test_switch_selects_process_or_resident_delivery_type(tmp_path: Path) -> None:
+    install_dir, _ = _fake_install(
+        tmp_path, HELLO_OBSERVED,
+        entry_args=["{installRoot}/fake_entry.py", "--stdin-envelope", "--config", "kernel-host.json"])
+    estate = tmp_path / "switch-estate"
+    estate.mkdir()
+    config_path = estate / "sfx.config.json"
+    config_path.write_text(json.dumps({
+        "configurationType": "sfx-project.v1",
+        "deliveries": {"database-memory": {"type": "process", "command": "old", "cwd": ".", "args": []}},
+    }), encoding="utf-8")
+    manifest_path = str(install_dir / "kernel-install-manifest.json")
+
+    switched = contract.switch_estate({"estate": str(estate), "manifest": manifest_path})
+    assert switched["deliveryType"] == "process"
+    delivery = json.loads(config_path.read_text(encoding="utf-8"))["deliveries"]["database-memory"]
+    assert delivery["type"] == "process"
+    assert delivery["args"][1:] == ["--stdin-envelope", "--config", "kernel-host.json"]
+
+    resident = contract.switch_estate(
+        {"estate": str(estate), "manifest": manifest_path, "deliveryType": "resident"})
+    assert resident["deliveryType"] == "resident"
+    delivery = json.loads(config_path.read_text(encoding="utf-8"))["deliveries"]["database-memory"]
+    assert delivery["type"] == "resident"
+    assert "--resident-envelopes" in delivery["args"]
+    assert "--stdin-envelope" not in delivery["args"]
+
+    with pytest.raises(contract.KernelInstallError) as refusal:
+        contract.switch_estate(
+            {"estate": str(estate), "manifest": manifest_path, "deliveryType": "loopback"})
+    assert refusal.value.code == "ESTATE_DELIVERY_TYPE_UNSUPPORTED"
+    assert refusal.value.exit_code == 2
+
+    parsed = contract.build_parser().parse_args(["switch", "--estate", str(estate)])
+    assert parsed.deliveryType == "process"
+    parsed = contract.build_parser().parse_args(
+        ["switch", "--estate", str(estate), "--delivery-type", "resident"])
+    assert parsed.deliveryType == "resident"
 
 
 def test_accept_runs_the_installed_entry_and_writes_a_manifest_stamped_receipt(

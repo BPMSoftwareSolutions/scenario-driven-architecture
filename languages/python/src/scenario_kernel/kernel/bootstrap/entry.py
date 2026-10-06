@@ -25,11 +25,12 @@ from typing import Any, TextIO
 from .command_carrier import execute_database_command, read_command_operations
 from .data_access import create_data_access
 from .database_connect_boundary import connection_string, create_database_connect_boundary
-from .database_read_session import with_database_read_session
+from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
 from .display_output import StreamClock, emit_display, observation_line
 from .invocation_boot import counting_query
 from .observation import create_observation_filter
 from .process_isolation import restrict_memory_process
+from .resident_session import ResidentReadSession, ResidentSessionFatal
 from .runtime_configuration import (
     SDA_KERNEL_ROOT,
     KernelBootConfiguration,
@@ -64,6 +65,7 @@ declared graph.
 _HELP_OPTIONS = """Options:
   --config FILE      Kernel boot configuration file (default: the kernel's own boot config)
   --stdin-envelope   Read the closed sfx-command-delivery.v1 envelope from standard input
+  --resident-envelopes  Serve many envelopes, one per line, on one long-lived process
   --input VALUE      Canonical JSON, @file.json, or - for standard input
   --input-type NAME  Type of a raw input scalar: json (default), text, number, boolean
   --display          Apply the capability's declared display projection
@@ -108,6 +110,7 @@ def render_help(command_operations: Mapping[str, Any] | None) -> str:
     else:
         lines.append("  (the declared operation vocabulary is not reachable; options below)")
     lines.append("  <entry> --stdin-envelope [--config FILE] [--timeout MS]")
+    lines.append("  <entry> --resident-envelopes [--config FILE] [--timeout MS]")
     lines.append("")
     return "\n".join(lines) + _HELP_OPTIONS
 
@@ -125,6 +128,7 @@ class ParsedCarrier:
     values: dict[str, Any] = field(default_factory=dict)
     help: bool = False
     envelope: bool = False
+    resident: bool = False
     verb: str | None = None
     request: dict[str, Any] | None = None
     positionals: list[str] = field(default_factory=list)
@@ -148,6 +152,7 @@ _VALUE_OPTIONS = {
 _REPEATABLE = ("--codegen-pattern", "--observation-altitude")
 _FLAG_OPTIONS = {
     "--stdin-envelope": "stdin-envelope",
+    "--resident-envelopes": "resident-envelopes",
     "--display": "display",
     "--full-mechanics": "full-mechanics",
     "--trace": "trace",
@@ -206,12 +211,20 @@ def preflight_carrier(argv: Sequence[str]) -> ParsedCarrier:
     positionals = parsed["positionals"]
     if values.get("help") is True:
         return ParsedCarrier(values=values, help=True)
+    if values.get("stdin-envelope") is True and values.get("resident-envelopes") is True:
+        raise KernelCarrierError("USAGE_ERROR", "--stdin-envelope and --resident-envelopes are mutually exclusive.", 2)
     if values.get("stdin-envelope") is True:
         if positionals:
             raise KernelCarrierError("USAGE_ERROR", "--stdin-envelope carries the command; no positional operands are accepted.", 2)
         if values.get("timeout") is not None:
             _validate_timeout(str(values["timeout"]))
         return ParsedCarrier(values=values, envelope=True)
+    if values.get("resident-envelopes") is True:
+        if positionals:
+            raise KernelCarrierError("USAGE_ERROR", "--resident-envelopes carries the commands; no positional operands are accepted.", 2)
+        if values.get("timeout") is not None:
+            _validate_timeout(str(values["timeout"]))
+        return ParsedCarrier(values=values, resident=True)
     if not positionals:
         return ParsedCarrier(values=values, help=True)
     return ParsedCarrier(values=values, positionals=positionals)
@@ -225,12 +238,20 @@ def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any]) ->
     positionals = parsed["positionals"]
     if values.get("help") is True:
         return ParsedCarrier(values=values, help=True)
+    if values.get("stdin-envelope") is True and values.get("resident-envelopes") is True:
+        raise KernelCarrierError("USAGE_ERROR", "--stdin-envelope and --resident-envelopes are mutually exclusive.", 2)
     if values.get("stdin-envelope") is True:
         if positionals:
             raise KernelCarrierError("USAGE_ERROR", "--stdin-envelope carries the command; no positional operands are accepted.", 2)
         if values.get("timeout") is not None:
             _validate_timeout(str(values["timeout"]))
         return ParsedCarrier(values=values, envelope=True)
+    if values.get("resident-envelopes") is True:
+        if positionals:
+            raise KernelCarrierError("USAGE_ERROR", "--resident-envelopes carries the commands; no positional operands are accepted.", 2)
+        if values.get("timeout") is not None:
+            _validate_timeout(str(values["timeout"]))
+        return ParsedCarrier(values=values, resident=True)
     if not positionals:
         return ParsedCarrier(values=values, help=True)
     if values.get("timeout") is not None:
@@ -427,6 +448,92 @@ def load_command_operations_for_entry(boot_configuration: KernelBootConfiguratio
         return read_command_operations(data_access)
 
 
+def _execute_kernel_command_in_session(
+    envelope: Mapping[str, Any],
+    *,
+    boot_configuration: KernelBootConfiguration,
+    session: ReadQuerySession,
+    session_evidence: ReadSessionEvidence,
+    command_operations: Mapping[str, Any] | None = None,
+    on_observation: Callable[[Mapping[str, Any]], None] | None = None,
+    prepare_envelope: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None,
+    output_context: Mapping[str, Any] | None = None,
+    setup_time: float = 0.0,
+    started: float | None = None,
+) -> dict[str, Any]:
+    """One command envelope on an already-pinned read session.
+
+    The one-shot carrier and the resident carrier both drive this exact path;
+    only who owns the session differs.
+    """
+
+    read_query = counting_query(session, session_evidence)
+    data_access = create_data_access(query=read_query, authority=session.authority)
+    if prepare_envelope is not None:
+        # Resolve grammar and delivery under this same authority/model pin.
+        with span("command-vocabulary"):
+            command_operations = read_command_operations(data_access)
+            envelope = prepare_envelope(command_operations)
+    observation_sink = on_observation
+    if os.environ.get("SIDEFX_OBSERVE") == "1":
+        # Only declared telemetry leaves the observation channel. The
+        # allowlist is declared authority (read-observation-telemetry-authority),
+        # read once through the same declared-invocation path; the seam
+        # applies it.
+        telemetry = execute_database_command(
+            {
+                "deliveryType": "sfx-command-delivery.v1",
+                "operation": "invoke",
+                "request": {
+                    "object": "capability",
+                    "verb": "invoke",
+                    "subject": "read-observation-telemetry-authority",
+                    "input": {"contractId": "observation-telemetry-request.v1"},
+                },
+            },
+            sda_root=boot_configuration.sda_root,
+            data_access=data_access,
+            session_evidence=session_evidence,
+            read_query=read_query,
+            command_operations=command_operations,
+        )
+        telemetry_result = (telemetry.get("outcome") or {}).get("result")
+        authority_document = (
+            telemetry_result.get("outcome")
+            if isinstance(telemetry_result, Mapping) and telemetry_result.get("outcome") is not None
+            else telemetry_result
+        )
+        filter_observation = create_observation_filter(authority_document)
+        observation_sink = lambda value: (
+            on_observation(filter_observation(value)) if on_observation is not None else None
+        )
+    result = execute_database_command(
+        envelope,
+        sda_root=boot_configuration.sda_root,
+        data_access=data_access,
+        session_evidence=session_evidence,
+        read_query=read_query,
+        command_operations=command_operations,
+        on_observation=observation_sink,
+        output_context=output_context,
+    )
+    outcome = result.get("outcome")
+    if isinstance(outcome, dict):
+        evidence = outcome.get("evidence")
+        if isinstance(evidence, dict):
+            evidence["readSession"] = session_evidence.as_dict()
+            timings = evidence.get("timings")
+            if not isinstance(timings, dict):
+                timings = {"unit": "milliseconds", "queries": {}}
+                evidence["timings"] = timings
+            timings["processSetup"] = setup_time
+            timings["processTotal"] = (
+                (time.perf_counter() - (started if started is not None else time.perf_counter())) * 1000.0
+            )
+            evidence["process"] = dict(_PROCESS_EVIDENCE) if _PROCESS_EVIDENCE is not None else {"childCalls": []}
+    return result
+
+
 @timed("command-delivery")
 def execute_kernel_command(
     envelope: Mapping[str, Any],
@@ -447,69 +554,18 @@ def execute_kernel_command(
         query_row_limit=boot_configuration.query_row_limit,
         request_timeout_ms=boot_configuration.request_timeout_ms,
     ) as (session, session_evidence):
-        read_query = counting_query(session, session_evidence)
-        data_access = create_data_access(query=read_query, authority=session.authority)
-        if prepare_envelope is not None:
-            # Resolve grammar and delivery under this same authority/model pin.
-            with span("command-vocabulary"):
-                command_operations = read_command_operations(data_access)
-                envelope = prepare_envelope(command_operations)
-        observation_sink = on_observation
-        if os.environ.get("SIDEFX_OBSERVE") == "1":
-            # Only declared telemetry leaves the observation channel. The
-            # allowlist is declared authority (read-observation-telemetry-authority),
-            # read once through the same declared-invocation path; the seam
-            # applies it.
-            telemetry = execute_database_command(
-                {
-                    "deliveryType": "sfx-command-delivery.v1",
-                    "operation": "invoke",
-                    "request": {
-                        "object": "capability",
-                        "verb": "invoke",
-                        "subject": "read-observation-telemetry-authority",
-                        "input": {"contractId": "observation-telemetry-request.v1"},
-                    },
-                },
-                sda_root=boot_configuration.sda_root,
-                data_access=data_access,
-                session_evidence=session_evidence,
-                read_query=read_query,
-                command_operations=command_operations,
-            )
-            telemetry_result = (telemetry.get("outcome") or {}).get("result")
-            authority_document = (
-                telemetry_result.get("outcome")
-                if isinstance(telemetry_result, Mapping) and telemetry_result.get("outcome") is not None
-                else telemetry_result
-            )
-            filter_observation = create_observation_filter(authority_document)
-            observation_sink = lambda value: (
-                on_observation(filter_observation(value)) if on_observation is not None else None
-            )
-        result = execute_database_command(
+        return _execute_kernel_command_in_session(
             envelope,
-            sda_root=boot_configuration.sda_root,
-            data_access=data_access,
+            boot_configuration=boot_configuration,
+            session=session,
             session_evidence=session_evidence,
-            read_query=read_query,
             command_operations=command_operations,
-            on_observation=observation_sink,
+            on_observation=on_observation,
+            prepare_envelope=prepare_envelope,
             output_context=output_context,
+            setup_time=setup_time,
+            started=started,
         )
-    outcome = result.get("outcome")
-    if isinstance(outcome, dict):
-        evidence = outcome.get("evidence")
-        if isinstance(evidence, dict):
-            evidence["readSession"] = session_evidence.as_dict()
-            timings = evidence.get("timings")
-            if not isinstance(timings, dict):
-                timings = {"unit": "milliseconds", "queries": {}}
-                evidence["timings"] = timings
-            timings["processSetup"] = setup_time
-            timings["processTotal"] = (time.perf_counter() - started) * 1000.0
-            evidence["process"] = dict(_PROCESS_EVIDENCE) if _PROCESS_EVIDENCE is not None else {"childCalls": []}
-    return result
 
 
 # The positionals `provider add` after any delivery options. Options that take
@@ -552,6 +608,149 @@ def _error_record(error: BaseException) -> dict[str, Any]:
     if details is not None:
         record["details"] = details
     return record
+
+
+def _write_delivery_failure(stream: TextIO, error: BaseException) -> None:
+    """The envelope delivery's one failure line, reused per resident envelope."""
+
+    record = {
+        "disposition": "failed",
+        "errorCode": _error_code(error),
+        "error": _error_record(error),
+    }
+    stream.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+    stream.flush()
+
+
+class _ResidentLineReader:
+    """One bounded UTF-8 envelope line at a time.
+
+    A line over the bound is refused with ``INPUT_TOO_LARGE`` before the JSON is
+    touched; blank and whitespace-only lines are skipped; the first line's BOM
+    is stripped; a trailing carriage return is stripped.
+    """
+
+    def __init__(self, stream: TextIO, maximum_bytes: int) -> None:
+        self._stream = stream
+        self._maximum = maximum_bytes
+        self._first = True
+
+    def __iter__(self) -> "_ResidentLineReader":
+        return self
+
+    def __next__(self) -> str:
+        while True:
+            line = self._stream.readline(self._maximum + 1)
+            if line == "":
+                raise StopIteration
+            if self._first:
+                self._first = False
+                if line.startswith("\ufeff"):
+                    line = line[1:]
+            size = len(line.encode("utf-8"))
+            while size <= self._maximum and not line.endswith(("\n", "\r")):
+                more = self._stream.readline(self._maximum + 1)
+                if more == "":
+                    break
+                line += more
+                size = len(line.encode("utf-8"))
+            if size > self._maximum:
+                raise KernelCarrierError("INPUT_TOO_LARGE", "Envelope line exceeds 8 MiB.", 2)
+            stripped = line.rstrip("\r\n")
+            if stripped.strip():
+                return stripped
+
+
+def _resident_envelope(line: str) -> dict[str, Any]:
+    try:
+        envelope = json.loads(line)
+    except ValueError as error:
+        raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", f"Envelope must be valid JSON: {error}", 2) from error
+    if not isinstance(envelope, dict) or envelope.get("deliveryType") != "sfx-command-delivery.v1":
+        raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", "Expected a closed sfx-command-delivery.v1 envelope.", 2)
+    return envelope
+
+
+def _resident_session(*, boot_configuration: KernelBootConfiguration) -> ResidentReadSession:
+    return ResidentReadSession(
+        connect=_connect_boundary(boot_configuration),
+        query_row_limit=boot_configuration.query_row_limit,
+        request_timeout_ms=boot_configuration.request_timeout_ms,
+    )
+
+
+def run_resident_envelopes(
+    *,
+    boot_configuration: KernelBootConfiguration,
+    timeout_ms: int,
+    stdin: TextIO,
+    stdout: TextIO,
+    on_observation: Callable[[Mapping[str, Any]], None] | None = None,
+    output_context: Mapping[str, Any] | None = None,
+    session: ResidentReadSession | None = None,
+) -> int:
+    """Serve envelopes from one long-lived process, one line in and out.
+
+    The process connects once and owns one private connection. EOF exits 0; a
+    protocol rejection or an oversized line writes the failure line and exits
+    2; a per-envelope timeout writes the failure line, abandons the
+    still-working connection and exits 4. An envelope whose execution fails
+    writes the one-shot failure line and the resident process keeps serving the
+    stream; a session condition that cannot be reverted is fatal.
+    """
+
+    active_session = session if session is not None else _resident_session(boot_configuration=boot_configuration)
+    abandoned = False
+    try:
+        for line in _ResidentLineReader(stdin, _MAXIMUM_STANDARD_INPUT_BYTES):
+            try:
+                envelope = _resident_envelope(line)
+            except KernelCarrierError as error:
+                _write_delivery_failure(stdout, error)
+                return error.exit_code
+            envelope_started = time.perf_counter()
+
+            def deliver(
+                session_state: ReadQuerySession,
+                session_evidence: ReadSessionEvidence,
+                envelope: Mapping[str, Any] = envelope,
+                envelope_started: float = envelope_started,
+            ) -> dict[str, Any]:
+                return _execute_kernel_command_in_session(
+                    envelope,
+                    boot_configuration=boot_configuration,
+                    session=session_state,
+                    session_evidence=session_evidence,
+                    on_observation=on_observation,
+                    output_context=output_context,
+                    setup_time=session_evidence.setup_ms,
+                    started=envelope_started,
+                )
+
+            try:
+                result = _with_timeout(
+                    timeout_ms,
+                    lambda: active_session.run_envelope(envelope, execute=deliver),
+                )
+            except KernelCarrierError as error:
+                _write_delivery_failure(stdout, error)
+                if error.code == "DELIVERY_TIMEOUT":
+                    # The worker thread still owns the connection; only process
+                    # exit can tear it down, so it is not closed here.
+                    abandoned = True
+                return error.exit_code
+            except ResidentSessionFatal as error:
+                _write_delivery_failure(stdout, error)
+                return error.exit_code
+            except BaseException as error:  # noqa: BLE001 - the envelope's own failure is one line
+                _write_delivery_failure(stdout, error)
+                continue
+            stdout.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")
+            stdout.flush()
+        return 0
+    finally:
+        if not abandoned:
+            active_session.close()
 
 
 def run_kernel_entry(
@@ -628,6 +827,22 @@ def run_kernel_entry(
 
                 observe = observe_human
         timeout_ms = _DEFAULT_TIMEOUT_MS if values.get("timeout") is None else int(values["timeout"])
+        if preflight.resident:
+            return run_resident_envelopes(
+                boot_configuration=boot_configuration,
+                timeout_ms=timeout_ms,
+                stdin=source,
+                stdout=out,
+                on_observation=observe,
+                output_context={
+                    "json": json_output,
+                    "envelope": True,
+                    "trace": values.get("trace") is True,
+                    "profile": os.environ.get("SFX_OUTPUT_PROFILE"),
+                    "setting": os.environ.get("SFX_TIMING"),
+                    "environment": os.environ.get("SIDEFX_OBSERVE") == "1",
+                },
+            )
         parsed = preflight
 
         def prepare_envelope(operations):
@@ -704,7 +919,7 @@ def run_kernel_entry(
             return 4
         error_code = _error_code(error)
         error_record = _error_record(error)
-        if "--stdin-envelope" in argv:
+        if "--stdin-envelope" in argv or "--resident-envelopes" in argv:
             out.write(json.dumps({"disposition": "failed", "errorCode": error_code, "error": error_record},
                                  ensure_ascii=False, separators=(",", ":")) + "\n")
         elif json_output:
@@ -723,13 +938,18 @@ def run_kernel_entry(
 
 def main(argv: Sequence[str] | None = None) -> int:
     global _PROCESS_EVIDENCE
+    arguments = list(sys.argv[1:] if argv is None else argv)
     # Command delivery is UTF-8 even when Windows redirects stdout to a pipe
-    # whose default code page cannot represent declared display text.
-    for stream in (sys.stdout, sys.stderr):
+    # whose default code page cannot represent declared display text. The
+    # resident envelope stream is UTF-8 by contract, so its stdin is too.
+    streams = [sys.stdout, sys.stderr]
+    if "--resident-envelopes" in arguments:
+        streams.append(sys.stdin)
+    for stream in streams:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     _PROCESS_EVIDENCE = restrict_memory_process(SDA_KERNEL_ROOT)
-    return run_kernel_entry(list(sys.argv[1:] if argv is None else argv))
+    return run_kernel_entry(arguments)
 
 
 if __name__ == "__main__":

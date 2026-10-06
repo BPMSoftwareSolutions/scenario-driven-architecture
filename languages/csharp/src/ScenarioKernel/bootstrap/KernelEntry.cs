@@ -54,6 +54,7 @@ public static class KernelEntry
     private static readonly Dictionary<string, string> FlagOptions = new(StringComparer.Ordinal)
     {
         ["--stdin-envelope"] = "stdin-envelope",
+        ["--resident-envelopes"] = "resident-envelopes",
         ["--display"] = "display",
         ["--full-mechanics"] = "full-mechanics",
         ["--trace"] = "trace",
@@ -76,6 +77,7 @@ public static class KernelEntry
         Options:
           --config FILE      Kernel boot configuration file (default: the kernel's own boot config)
           --stdin-envelope   Read the closed sfx-command-delivery.v1 envelope from standard input
+          --resident-envelopes  Serve one sfx-command-delivery.v1 envelope per line from standard input
           --input VALUE      Canonical JSON, @file.json, or - for standard input
           --input-type NAME  Type of a raw input scalar: json (default), text, number, boolean
           --display          Apply the capability's declared display projection
@@ -221,6 +223,7 @@ public static class KernelEntry
         public List<string> Positionals { get; } = [];
         public bool HelpRequested { get; set; }
         public bool Envelope { get; set; }
+        public bool Resident { get; set; }
         public string? Verb { get; set; }
         public JsonObject? Request { get; set; }
     }
@@ -280,7 +283,24 @@ public static class KernelEntry
             parsed.HelpRequested = true;
             return parsed;
         }
-        if (parsed.Values.TryGetValue("stdin-envelope", out var envelope) && envelope?.GetValue<bool>() == true)
+        var stdinEnvelope = parsed.Values.TryGetValue("stdin-envelope", out var envelope)
+            && envelope?.GetValue<bool>() == true;
+        var resident = parsed.Values.TryGetValue("resident-envelopes", out var residentFlag)
+            && residentFlag?.GetValue<bool>() == true;
+        if (stdinEnvelope && resident)
+            throw new CarrierError("USAGE_ERROR",
+                "--stdin-envelope and --resident-envelopes are mutually exclusive.", 2);
+        if (resident)
+        {
+            if (parsed.Positionals.Count > 0)
+                throw new CarrierError("USAGE_ERROR",
+                    "--resident-envelopes carries the commands; no positional operands are accepted.", 2);
+            if (parsed.Values.TryGetValue("timeout", out var residentTimeout))
+                ValidateTimeout(residentTimeout!.GetValue<string>());
+            parsed.Resident = true;
+            return parsed;
+        }
+        if (stdinEnvelope)
         {
             if (parsed.Positionals.Count > 0)
                 throw new CarrierError("USAGE_ERROR",
@@ -441,9 +461,14 @@ public static class KernelEntry
         return JsonValue.Create(text);
     }
 
-    private static JsonObject ReadEnvelope(TextReader stdin)
+    private static JsonObject ReadEnvelope(TextReader stdin) => ParseEnvelope(ReadStandardInput(stdin));
+
+    /// <summary>
+    /// The closed sfx-command-delivery.v1 envelope, parsed identically by the
+    /// one-shot and resident deliveries.
+    /// </summary>
+    internal static JsonObject ParseEnvelope(string text)
     {
-        var text = ReadStandardInput(stdin);
         JsonNode? envelope;
         try { envelope = JsonNode.Parse(text.TrimStart('\uFEFF')); }
         catch (JsonException error)
@@ -455,6 +480,17 @@ public static class KernelEntry
             throw new CarrierError("DELIVERY_PROTOCOL_REJECTED",
                 "Expected a closed sfx-command-delivery.v1 envelope.", 2);
         return closed;
+    }
+
+    public sealed record Failure(string Code, JsonObject Record, int ExitCode);
+
+    /// <summary>The one-shot failure shape, shared by the resident failure line.</summary>
+    internal static Failure FailureOf(Exception error)
+    {
+        var code = ErrorCode(error);
+        var record = new JsonObject { ["code"] = code, ["message"] = error.Message };
+        if (error is CarrierError { Details: not null } carrier) record["details"] = carrier.Details.DeepClone();
+        return new Failure(code, record, error is CarrierError carrierError ? carrierError.ExitCode : 4);
     }
 
     public static async Task<JsonObject> LoadCommandOperationsForEntryAsync(
@@ -516,51 +552,94 @@ public static class KernelEntry
                 var dataAccess = await DataAccess.CreateAsync(
                     (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken),
                     session.Authority);
-                if (prepareEnvelope is not null)
-                {
-                    // Grammar and execution share this connection, transaction,
-                    // model pin, reader identity, and admitted data-access authority.
-                    using var vocabularyTiming = CommandTimeline.Begin("command-vocabulary");
-                    commandOperations = await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken);
-                    envelope = prepareEnvelope(commandOperations);
-                }
-                Action<JsonObject>? observationSink = onObservation;
-                if (Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1")
-                {
-                    // Only declared telemetry leaves the observation channel. The
-                    // allowlist is declared authority
-                    // (read-observation-telemetry-authority), read once through the
-                    // same declared-invocation path; the seam applies it.
-                    var telemetry = await CommandCarrier.ExecuteDatabaseCommandAsync(
-                        new JsonObject
-                        {
-                            ["deliveryType"] = "sfx-command-delivery.v1",
-                            ["operation"] = "invoke",
-                            ["request"] = new JsonObject
-                            {
-                                ["object"] = "capability",
-                                ["verb"] = "invoke",
-                                ["subject"] = "read-observation-telemetry-authority",
-                                ["input"] = new JsonObject { ["contractId"] = "observation-telemetry-request.v1" }
-                            }
-                        },
-                        bootConfiguration.SdaRoot, dataAccess, evidence, session, commandOperations,
-                        cancellationToken: cancellationToken,
-                        credentialStoreRealizationId: bootConfiguration.CredentialVault.RealizationId,
-                        vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings);
-                    var telemetryDocument = telemetry["outcome"]?["result"]?["outcome"] ?? telemetry["outcome"]?["result"];
-                    var filterObservation = KernelObservation.CreateObservationFilter(telemetryDocument);
-                    observationSink = value => onObservation?.Invoke(filterObservation(value));
-                }
-                resolvedObservation = observationSink;
-                return await CommandCarrier.ExecuteDatabaseCommandAsync(
-                    envelope, bootConfiguration.SdaRoot, dataAccess, evidence, session,
-                    commandOperations, observationSink, cancellationToken,
-                    bootConfiguration.CredentialVault.RealizationId, outputContext,
-                    onPresentation: onPresentation, vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings);
+                var executed = await ExecuteKernelCommandInSessionAsync(
+                    envelope, bootConfiguration, session, dataAccess, evidence, commandOperations,
+                    onObservation, cancellationToken, prepareEnvelope, outputContext, onPresentation);
+                resolvedObservation = executed.ResolvedObservation;
+                return executed.Result;
             },
             cancellationToken,
             onObservation: value => (resolvedObservation ?? onObservation)?.Invoke(value));
+        ApplyProcessEvidence(result, captured, setupTime, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        return result;
+    }
+
+    internal sealed record SessionCommandExecution(JsonObject Result, Action<JsonObject>? ResolvedObservation);
+
+    /// <summary>
+    /// One envelope through the command carrier on an already resolved session.
+    /// The one-shot runner and the resident lease both call this body, so the
+    /// reads, authority, mechanics and identity of an envelope are the same on
+    /// either delivery.
+    /// </summary>
+    internal static async Task<SessionCommandExecution> ExecuteKernelCommandInSessionAsync(
+        JsonObject envelope,
+        KernelBootConfiguration bootConfiguration,
+        ReadQuerySession session,
+        DataAccess dataAccess,
+        ReadSessionEvidence evidence,
+        JsonObject? commandOperations,
+        Action<JsonObject>? onObservation,
+        CancellationToken cancellationToken,
+        Func<JsonObject, JsonObject>? prepareEnvelope,
+        JsonObject? outputContext,
+        Action<JsonObject>? onPresentation)
+    {
+        if (prepareEnvelope is not null)
+        {
+            // Grammar and execution share this connection, transaction,
+            // model pin, reader identity, and admitted data-access authority.
+            using var vocabularyTiming = CommandTimeline.Begin("command-vocabulary");
+            commandOperations = await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken);
+            envelope = prepareEnvelope(commandOperations);
+        }
+        Action<JsonObject>? observationSink = onObservation;
+        if (Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1")
+        {
+            // Only declared telemetry leaves the observation channel. The
+            // allowlist is declared authority
+            // (read-observation-telemetry-authority), read once through the
+            // same declared-invocation path; the seam applies it.
+            var telemetry = await CommandCarrier.ExecuteDatabaseCommandAsync(
+                new JsonObject
+                {
+                    ["deliveryType"] = "sfx-command-delivery.v1",
+                    ["operation"] = "invoke",
+                    ["request"] = new JsonObject
+                    {
+                        ["object"] = "capability",
+                        ["verb"] = "invoke",
+                        ["subject"] = "read-observation-telemetry-authority",
+                        ["input"] = new JsonObject { ["contractId"] = "observation-telemetry-request.v1" }
+                    }
+                },
+                bootConfiguration.SdaRoot, dataAccess, evidence, session, commandOperations,
+                cancellationToken: cancellationToken,
+                credentialStoreRealizationId: bootConfiguration.CredentialVault.RealizationId,
+                vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings);
+            var telemetryDocument = telemetry["outcome"]?["result"]?["outcome"] ?? telemetry["outcome"]?["result"];
+            var filterObservation = KernelObservation.CreateObservationFilter(telemetryDocument);
+            observationSink = value => onObservation?.Invoke(filterObservation(value));
+        }
+        var result = await CommandCarrier.ExecuteDatabaseCommandAsync(
+            envelope, bootConfiguration.SdaRoot, dataAccess, evidence, session,
+            commandOperations, observationSink, cancellationToken,
+            bootConfiguration.CredentialVault.RealizationId, outputContext,
+            onPresentation: onPresentation, vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings);
+        return new SessionCommandExecution(result, observationSink);
+    }
+
+    /// <summary>
+    /// The one-shot process evidence (readSession, process timings and process
+    /// isolation). The resident delivery applies the same record per envelope
+    /// from its lease; the evidence values differ by design, the shape does not.
+    /// </summary>
+    internal static void ApplyProcessEvidence(
+        JsonObject result,
+        ReadSessionEvidence? captured,
+        double setupMilliseconds,
+        double totalMilliseconds)
+    {
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)
         {
             if (captured is not null) outcomeEvidence["readSession"] = captured.ToJson();
@@ -569,11 +648,10 @@ public static class KernelEntry
                 timings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
                 outcomeEvidence["timings"] = timings;
             }
-            timings["processSetup"] = setupTime;
-            timings["processTotal"] = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            timings["processSetup"] = setupMilliseconds;
+            timings["processTotal"] = totalMilliseconds;
             outcomeEvidence["process"] = ProcessIsolation.Evidence();
         }
-        return result;
     }
 
     private static async Task<JsonNode?> CountedQueryAsync(
@@ -656,6 +734,34 @@ public static class KernelEntry
             var compactOutput = DeveloperOutput.CompactOutput(
                 Environment.GetEnvironmentVariable(DeveloperOutput.CompactVariable));
             var displayExplicit = preflight.Values.ContainsKey("display");
+            if (preflight.Resident)
+            {
+                // One long-lived process, one private connection: each envelope
+                // runs through the same carrier path the one-shot delivery uses,
+                // under one fresh transaction, applock, pin and impersonation.
+                var residentExit = await ResidentDelivery.RunAsync(new ResidentDeliveryRequest
+                {
+                    BootConfiguration = bootConfiguration,
+                    Input = inputReader,
+                    Output = outWriter,
+                    Error = errorWriter,
+                    TimeoutMs = timeoutMs,
+                    OnObservation = observe,
+                    OutputContext = new JsonObject
+                    {
+                        ["json"] = jsonOutput, ["envelope"] = true,
+                        ["trace"] = preflight.Values.ContainsKey("trace"),
+                        ["profile"] = Environment.GetEnvironmentVariable("SFX_OUTPUT_PROFILE"),
+                        ["setting"] = Environment.GetEnvironmentVariable("SFX_TIMING"),
+                        ["environment"] = Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1",
+                        ["developerEvidence"] = true,
+                        ["displayExplicit"] = false,
+                        ["compactOutput"] = compactOutput
+                    }
+                });
+                if (commandSpan is not null) commandSpan.Status = residentExit == 0 ? "completed" : "failed";
+                return residentExit;
+            }
             var parsed = preflight;
             JsonObject PrepareEnvelope(JsonObject operations)
             {
@@ -742,7 +848,7 @@ public static class KernelEntry
             var code = ErrorCode(error);
             var record = new JsonObject { ["code"] = code, ["message"] = error.Message };
             if (error is CarrierError { Details: not null } carrier) record["details"] = carrier.Details.DeepClone();
-            if (argv.Contains("--stdin-envelope"))
+            if (argv.Contains("--stdin-envelope") || argv.Contains("--resident-envelopes"))
                 outWriter.Write(new JsonObject
                 {
                     ["disposition"] = "failed",

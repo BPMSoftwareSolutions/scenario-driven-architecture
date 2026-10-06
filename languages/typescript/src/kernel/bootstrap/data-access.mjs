@@ -77,6 +77,16 @@ async function readGroundAuthority(query) {
   return authority;
 }
 
+// A resident session resolved the authority once and reuses it across
+// envelopes; priming binds that authority to the delivery's query identity so
+// every consumer that asks for the ground authority on this runner receives
+// the resolved declaration instead of re-reading it.
+export function primeDataAccessAuthority(query, authority) {
+  if (typeof query !== 'function') throw new Error('DATA_ACCESS_GROUND_READ_REQUIRED');
+  groundReads.set(query, Promise.resolve(authority));
+  return authority;
+}
+
 // The ground read resolves the boot's read declaration once per session query
 // runner and is shared by every consumer on that session. A caller may supply
 // an already resolved authority (the preflight and conformance hosts do).

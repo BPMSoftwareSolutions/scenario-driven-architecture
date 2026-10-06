@@ -2,8 +2,15 @@
 
 The session's identity and result primitives live in the kernel ground with the
 driver: model pin, normalization, and the stable/digest functions that identity
-every read result. One invocation owns one pinned connection; it is never
-reused across invocations and is always closed.
+every read result. The one-shot path owns one pinned connection and always
+closes it; the resident path owns one pinned connection for the process
+lifetime and returns it to the boot login after every envelope.
+
+The declared impersonation statement may be revertible (``WITH COOKIE``): it
+returns the impersonation cookie as a ``cookie`` column, and the caller issues
+``REVERT WITH COOKIE`` before rollback. A declaration without a cookie is not
+required to revert on the one-shot path (the dedicated connection is closed
+immediately); the resident path fails closed when no cookie is returned.
 """
 
 from __future__ import annotations
@@ -130,6 +137,49 @@ def _session_policy_statement(policy: Mapping[str, object], member: str) -> str:
     return statement
 
 
+# The revert pairs with the declared revertible impersonation statement: the
+# captured cookie is bound into a local and returned to the boot login. The
+# statement is resolver mechanics, not declared meaning; the declared statement
+# is executed as-is and is never parsed or rewritten.
+REVERT_IMPERSONATION_STATEMENT = "DECLARE @cookie varbinary(8000); SET @cookie=?; REVERT WITH COOKIE=@cookie;"
+
+
+def execute_session_impersonation(cursor: pyodbc.Cursor, statement: str) -> object | None:
+    """Execute the declared impersonation statement and capture its cookie.
+
+    The statement is data and is executed as-is. A revertible declaration
+    returns the impersonation cookie as a ``cookie`` column; a declaration
+    without one yields ``None`` and the caller decides (the one-shot path
+    closes its dedicated connection; the resident path fails closed).
+    """
+
+    cursor.execute(statement)
+    cookie: object | None = None
+    while True:
+        columns = [column[0] for column in cursor.description] if cursor.description else []
+        if "cookie" in columns:
+            index = columns.index("cookie")
+            while True:
+                row = cursor.fetchone()
+                if row is None:
+                    break
+                value = row[index]
+                if value is not None and cookie is None:
+                    cookie = value
+        if not cursor.nextset():
+            break
+    return cookie
+
+
+def revert_session_impersonation(cursor: pyodbc.Cursor, cookie: object) -> None:
+    """Return the session to the boot login with the captured cookie."""
+
+    value = bytes(cookie) if isinstance(cookie, (bytearray, memoryview)) else cookie
+    cursor.execute(REVERT_IMPERSONATION_STATEMENT, value)
+    while cursor.nextset():
+        pass
+
+
 @dataclass
 class ReadSessionEvidence:
     connections: int = 0
@@ -236,8 +286,11 @@ def with_database_read_session(
 ) -> Iterator[tuple[ReadQuerySession, ReadSessionEvidence]]:
     """One invocation owns one pinned, impersonated connection.
 
-    The reader is switched with ``EXECUTE AS`` and never reverted: NO REVERT
-    survives rollback, so the dedicated connection is always closed.
+    The reader is switched with the declared ``EXECUTE AS`` statement. A
+    revertible declaration returns a cookie which this scope reverts before
+    rollback; a ``NO REVERT`` declaration leaves rollback as the only boundary
+    and the dedicated connection is always closed. The resident path keeps its
+    own session instead of this scope.
     """
 
     with span("database-session"):
@@ -246,6 +299,8 @@ def with_database_read_session(
         with span("database-connect"):
             connection = connect()
         evidence.connections = 1
+        cursor: pyodbc.Cursor | None = None
+        cookie: object | None = None
         try:
             with span("session-setup-pin-and-reader"):
                 connection.timeout = max(1, request_timeout_ms // 1000)
@@ -269,13 +324,24 @@ def with_database_read_session(
                     raise RuntimeError("DATA_ACCESS_SESSION_POLICY_NOT_DECLARED")
                 definitions = model_definitions(cursor, _session_policy_statement(policy, "modelDefinitions"))
                 pinned["view_definition_digest"] = digest_bytes(stable(definitions).encode("utf-8"))
-                cursor.execute(_session_policy_statement(policy, "impersonation"))
+                # The declared impersonation statement is executed as-is. A
+                # revertible declaration returns a cookie; the one-shot path
+                # reverts it when present (harmless, the connection closes
+                # immediately) and never requires one.
+                cookie = execute_session_impersonation(
+                    cursor, _session_policy_statement(policy, "impersonation")
+                )
                 evidence.reader_switches = 1
                 evidence.setup_ms = (time.perf_counter() - started) * 1000.0
                 session.authority = authority
             yield session, evidence
         finally:
             with span("session-rollback-and-close"):
+                if cookie is not None and cursor is not None:
+                    try:
+                        revert_session_impersonation(cursor, cookie)
+                    except Exception:  # noqa: BLE001 - the dedicated connection closes next; identity cannot survive it
+                        pass
                 try:
                     connection.rollback()
                 finally:

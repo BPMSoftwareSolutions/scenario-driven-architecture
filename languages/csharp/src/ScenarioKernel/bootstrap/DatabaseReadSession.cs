@@ -159,6 +159,72 @@ public static class DatabaseReadSession
     // the floor when the configuration declares none.
     public static int CommandTimeoutSeconds(int requestTimeoutMs) =>
         Math.Max(1, (int)Math.Ceiling(Math.Max(1, requestTimeoutMs) / 1000.0));
+
+    /// <summary>
+    /// The pinned session's raw read: the same pinned parameters the reader
+    /// query carries, usable before the model-definition digest is resolved (the
+    /// digest parameter is then absent). The resident session resolves its
+    /// declared session-policy reads through this seam; every carrier read goes
+    /// through <see cref="ReadQuerySession.QueryAsync"/>, where the digest is
+    /// pinned.
+    /// </summary>
+    public static async Task<JsonNode?> QueryPinnedAsync(
+        SqlConnection connection,
+        SqlTransaction transaction,
+        JsonObject pinned,
+        string statement,
+        JsonNode? input,
+        JsonObject? options,
+        int requestTimeoutMs,
+        CancellationToken cancellationToken)
+    {
+        var inputText = input?.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+        await using var command = new SqlCommand(statement, connection, transaction)
+        {
+            CommandTimeout = CommandTimeoutSeconds(requestTimeoutMs)
+        };
+        command.Parameters.Add(new SqlParameter("@input", SqlDbType.NVarChar, -1)
+        {
+            Value = (object?)inputText ?? DBNull.Value
+        });
+        command.Parameters.Add(new SqlParameter("@estate_model_pk", SqlDbType.BigInt)
+        {
+            Value = pinned["estate_model_pk"]!.GetValue<long>()
+        });
+        command.Parameters.Add(new SqlParameter("@snapshot_id", SqlDbType.VarChar, 71)
+        {
+            Value = pinned["snapshot_id"]!.GetValue<string>()
+        });
+        command.Parameters.Add(new SqlParameter("@projection_id", SqlDbType.VarChar, 71)
+        {
+            Value = pinned["projection_id"]!.GetValue<string>()
+        });
+        command.Parameters.Add(new SqlParameter("@view_definition_digest", SqlDbType.VarChar, 71)
+        {
+            Value = pinned["view_definition_digest"] is JsonValue digest ? digest.GetValue<string>() : DBNull.Value
+        });
+        var recordsets = new List<JsonArray>();
+        await using (var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken))
+        {
+            do
+            {
+                var rows = new JsonArray();
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    var row = new JsonObject();
+                    for (var index = 0; index < reader.FieldCount; index++)
+                        row[reader.GetName(index)] = NormalizeSql(reader.GetValue(index));
+                    rows.Add(row);
+                }
+                recordsets.Add(rows);
+            }
+            while (await reader.NextResultAsync(cancellationToken));
+        }
+        return new JsonObject
+        {
+            ["recordsets"] = new JsonArray(recordsets.Select(rows => (JsonNode?)rows).ToArray())
+        };
+    }
 }
 
 public sealed class ReadSessionEvidence
@@ -170,15 +236,27 @@ public sealed class ReadSessionEvidence
     public double SetupMs { get; set; }
     public double TotalMs { get; set; }
 
-    public JsonObject ToJson() => new()
+    /// <summary>
+    /// The resident delivery's reused-versus-reloaded indication: true when the
+    /// envelope reused the cached ground authority and model-definition digest.
+    /// Absent on the one-shot path, whose evidence shape is unchanged.
+    /// </summary>
+    public bool? Reused { get; set; }
+
+    public JsonObject ToJson()
     {
-        ["connections"] = Connections,
-        ["pins"] = Pins,
-        ["readerSwitches"] = ReaderSwitches,
-        ["queries"] = Queries,
-        ["setupMs"] = SetupMs,
-        ["totalMs"] = TotalMs
-    };
+        var record = new JsonObject
+        {
+            ["connections"] = Connections,
+            ["pins"] = Pins,
+            ["readerSwitches"] = ReaderSwitches,
+            ["queries"] = Queries,
+            ["setupMs"] = SetupMs,
+            ["totalMs"] = TotalMs
+        };
+        if (Reused is not null) record["reused"] = Reused.Value;
+        return record;
+    }
 }
 
 public sealed class ReadQuerySession
@@ -412,51 +490,7 @@ public static class DatabaseReadSessionRunner
         CancellationToken cancellationToken)
     {
         evidence.Queries++;
-        var inputText = input?.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
-        await using var command = new SqlCommand(statement, connection, transaction)
-        {
-            CommandTimeout = DatabaseReadSession.CommandTimeoutSeconds(requestTimeoutMs)
-        };
-        command.Parameters.Add(new SqlParameter("@input", SqlDbType.NVarChar, -1)
-        {
-            Value = (object?)inputText ?? DBNull.Value
-        });
-        command.Parameters.Add(new SqlParameter("@estate_model_pk", SqlDbType.BigInt)
-        {
-            Value = pinned["estate_model_pk"]!.GetValue<long>()
-        });
-        command.Parameters.Add(new SqlParameter("@snapshot_id", SqlDbType.VarChar, 71)
-        {
-            Value = pinned["snapshot_id"]!.GetValue<string>()
-        });
-        command.Parameters.Add(new SqlParameter("@projection_id", SqlDbType.VarChar, 71)
-        {
-            Value = pinned["projection_id"]!.GetValue<string>()
-        });
-        command.Parameters.Add(new SqlParameter("@view_definition_digest", SqlDbType.VarChar, 71)
-        {
-            Value = pinned["view_definition_digest"] is JsonValue digest ? digest.GetValue<string>() : DBNull.Value
-        });
-        var recordsets = new List<JsonArray>();
-        await using (var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken))
-        {
-            do
-            {
-                var rows = new JsonArray();
-                while (await reader.ReadAsync(cancellationToken))
-                {
-                    var row = new JsonObject();
-                    for (var index = 0; index < reader.FieldCount; index++)
-                        row[reader.GetName(index)] = DatabaseReadSession.NormalizeSql(reader.GetValue(index));
-                    rows.Add(row);
-                }
-                recordsets.Add(rows);
-            }
-            while (await reader.NextResultAsync(cancellationToken));
-        }
-        return new JsonObject
-        {
-            ["recordsets"] = new JsonArray(recordsets.Select(rows => (JsonNode?)rows).ToArray())
-        };
+        return await DatabaseReadSession.QueryPinnedAsync(
+            connection, transaction, pinned, statement, input, options, requestTimeoutMs, cancellationToken);
     }
 }

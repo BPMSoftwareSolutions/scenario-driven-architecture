@@ -18,11 +18,12 @@ import pyodbc
 
 from .boot_credential import release_boot_credential
 
-# One invocation owns one pinned connection, never reused. ODBC driver pooling
-# would hand an impersonated session (EXECUTE AS ... WITH NO REVERT) back out
-# to the next connect, where the reader identity is neither expected nor able
-# to reset the session; the boundary therefore disables pooling so close()
-# really closes.
+# The boundary owns connections, never a pool. The one-shot path closes its
+# pinned impersonated connection immediately; the resident path owns one
+# private connection and returns it to the boot login with REVERT WITH COOKIE
+# after every envelope. Driver pooling would hand a session with a reader
+# identity (or a grown transaction) back out to the next connect, so pooling
+# stays disabled and close() really closes.
 pyodbc.pooling = False
 
 if TYPE_CHECKING:

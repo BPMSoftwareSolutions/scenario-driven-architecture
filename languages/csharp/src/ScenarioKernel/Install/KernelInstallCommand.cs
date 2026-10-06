@@ -23,7 +23,7 @@ public static class KernelInstallCommand
 
           ScenarioKernel.exe install [--rid <rid>] [--estate <dir>] [--output-dir <dir>] [options]
           ScenarioKernel.exe verify  --install-root <dir>
-          ScenarioKernel.exe switch  --estate <dir> (--manifest FILE | --install-root DIR) [--deliveries a,b]
+          ScenarioKernel.exe switch  --estate <dir> (--manifest FILE | --install-root DIR) [--deliveries a,b] [--delivery-type process|resident]
           ScenarioKernel.exe provision [--install-root DIR] [--estate DIR] [options]   (secret on stdin)
           ScenarioKernel.exe accept  [--install-root DIR] [--manifest FILE] [--timeout MS]
           ScenarioKernel.exe provider add|update --input <spec.json> [--sda-root DIR] [--dry-run]
@@ -199,6 +199,11 @@ public static class KernelInstallCommand
                 case "--deliveries":
                     values["deliveries"] = new JsonArray(value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                         .Select(item => (JsonNode?)item).ToArray());
+                    break;
+                case "--delivery-type":
+                    if (value is not ("process" or "resident"))
+                        throw new KernelInstallException("USAGE_ERROR", "--delivery-type must be process or resident.", 2);
+                    values["deliveryType"] = value;
                     break;
                 case "--allow-dirty": values["allowDirty"] = true; break;
                 case "--replace": values["replace"] = true; break;

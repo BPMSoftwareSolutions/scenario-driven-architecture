@@ -39,7 +39,7 @@ export async function pinModel(tx, { lockMode = 'Shared' } = {}) {
   return { ...pinned };
 }
 
-function sessionPolicyStatement(policy, member) {
+export function sessionPolicyStatement(policy, member) {
   const statement = policy?.[member]?.statement;
   if (typeof statement !== 'string' || !statement.trim())
     throw new Error('DATA_ACCESS_SESSION_POLICY_STATEMENT_NOT_DECLARED:' + member);

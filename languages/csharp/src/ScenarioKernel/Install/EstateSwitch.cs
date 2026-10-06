@@ -46,6 +46,15 @@ public static class EstateSwitch
         var rawArgs = (manifest["entryArgs"] as JsonArray)?.Select(item => item!.GetValue<string>()).ToList() ?? [];
         var args = rawArgs.Select(value => value.Replace(InstallRootToken, installRoot)).ToArray();
         var command = string.IsNullOrEmpty(interpreter) ? entry : interpreter;
+        // The manifest stays the process acceptance form; the resident delivery
+        // is the same declared args with the envelope flag translated, and the
+        // config record carries the delivery type the host selects on.
+        var deliveryType = OptionalText(options, "deliveryType") ?? "process";
+        if (deliveryType is not ("process" or "resident"))
+            throw new KernelInstallException("ESTATE_DELIVERY_TYPE_UNSUPPORTED",
+                $"Unsupported delivery type {deliveryType}; expected process or resident.", 2);
+        if (deliveryType == "resident")
+            args = args.Select(value => value == "--stdin-envelope" ? "--resident-envelopes" : value).ToArray();
         if (config["deliveries"] is not JsonObject available)
             throw new KernelInstallException("ESTATE_DELIVERIES_NOT_FOUND", "The estate declares no deliveries.");
         foreach (var id in deliveries)
@@ -54,7 +63,7 @@ public static class EstateSwitch
                 throw new KernelInstallException("ESTATE_DELIVERY_NOT_FOUND", $"The estate declares no delivery {id}.");
             available[id] = new JsonObject
             {
-                ["type"] = "process",
+                ["type"] = deliveryType,
                 ["command"] = command,
                 ["cwd"] = installRoot,
                 ["args"] = new JsonArray(args.Select(item => (JsonNode?)item).ToArray())
@@ -72,6 +81,7 @@ public static class EstateSwitch
             ["manifestDigest"] = verified.ManifestDigest,
             ["artifactDigest"] = verified.ArtifactDigest,
             ["deliveries"] = new JsonArray(deliveries.Select(item => (JsonNode?)item).ToArray()),
+            ["deliveryType"] = deliveryType,
             ["command"] = command,
             ["args"] = new JsonArray(args.Select(item => (JsonNode?)item).ToArray())
         };

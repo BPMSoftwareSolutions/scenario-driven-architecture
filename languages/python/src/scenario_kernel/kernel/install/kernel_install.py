@@ -12,7 +12,7 @@ languages/csharp/src/ScenarioKernel/Install):
 
     kernel_install.py install   [--rid <rid>] [--estate <dir>] [--output-dir <dir>] [--allow-dirty]
     kernel_install.py verify    --install-root <dir>
-    kernel_install.py switch    --estate <dir> (--manifest FILE | --install-root DIR)
+    kernel_install.py switch    --estate <dir> (--manifest FILE | --install-root DIR) [--delivery-type process|resident]
     kernel_install.py provision [--install-root DIR] [--estate DIR] [--reference-name NAME] [--replace]
                                 [--store-locator LOCATOR] [--maximum-secret-bytes N]
                                 (the secret is read from stdin; never from the environment)
@@ -138,7 +138,7 @@ process deliveries against it.
 
   kernel_install.py install [--rid <rid>] [--estate <dir>] [--output-dir <dir>] [--allow-dirty]
   kernel_install.py verify  --install-root <dir>
-  kernel_install.py switch  --estate <dir> (--manifest FILE | --install-root DIR)
+  kernel_install.py switch  --estate <dir> (--manifest FILE | --install-root DIR) [--delivery-type process|resident]
   kernel_install.py provision [--install-root DIR] [--estate DIR] [options]   (secret on stdin)
   kernel_install.py accept  [--install-root DIR] [--manifest FILE] [--timeout MS]
 
@@ -670,6 +670,11 @@ def switch_estate(options: dict[str, Any]) -> dict[str, Any]:
     config = json.loads(config_path.read_text(encoding="utf-8-sig"))
     if config.get("configurationType") != "sfx-project.v1":
         raise KernelInstallError("ESTATE_CONFIGURATION_REJECTED", "Expected sfx-project.v1.")
+    delivery_type = options.get("deliveryType") or "process"
+    if delivery_type not in ("process", "resident"):
+        raise KernelInstallError(
+            "ESTATE_DELIVERY_TYPE_UNSUPPORTED", "--delivery-type must be process or resident.", 2,
+            {"deliveryType": delivery_type})
     manifest_file = options.get("manifest")
     if manifest_file:
         manifest_path = Path(manifest_file).resolve()
@@ -687,13 +692,17 @@ def switch_estate(options: dict[str, Any]) -> dict[str, Any]:
     if not entry.exists():
         raise KernelInstallError("KERNEL_ENTRY_NOT_FOUND", f"No {entry}.")
     args = [str(value).replace(INSTALL_ROOT_TOKEN, str(install_root)) for value in manifest.get("entryArgs", [])]
+    if delivery_type == "resident":
+        # The delivery type selects the entry flag; the manifest keeps the
+        # process form so acceptance still runs the one-shot form.
+        args = ["--resident-envelopes" if value == "--stdin-envelope" else value for value in args]
     interpreter = manifest.get("entryInterpreter") or ""
     command = interpreter if interpreter else str(entry)
     for delivery in deliveries:
         if delivery not in (config.get("deliveries") or {}):
             raise KernelInstallError("ESTATE_DELIVERY_NOT_FOUND", f"The estate declares no delivery {delivery}.")
         config["deliveries"][delivery] = {
-            "type": "process",
+            "type": delivery_type,
             "command": command,
             "cwd": str(install_root),
             "args": args,
@@ -709,6 +718,7 @@ def switch_estate(options: dict[str, Any]) -> dict[str, Any]:
         "manifestDigest": verified["manifestDigest"],
         "artifactDigest": verified["artifactDigest"],
         "deliveries": deliveries,
+        "deliveryType": delivery_type,
         "command": command,
         "args": args,
     }
@@ -893,6 +903,7 @@ def build_parser() -> argparse.ArgumentParser:
     switch.add_argument("--manifest")
     switch.add_argument("--install-root", dest="installRoot")
     switch.add_argument("--deliveries")
+    switch.add_argument("--delivery-type", dest="deliveryType", choices=("process", "resident"), default="process")
     provision = subparsers.add_parser("provision", add_help=False)
     provision.add_argument("--install-root", dest="installRoot")
     provision.add_argument("--estate")

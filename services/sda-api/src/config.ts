@@ -37,6 +37,10 @@ function readInt(env: NodeJS.ProcessEnv, name: string, fallback: number, minimum
   return value;
 }
 
+// The declared delivery the host invokes is selected by SDA_DELIVERY_ID from
+// sfx.config.json deliveries; it defaults to database-memory. The delivery's
+// declared `type` (process or resident) selects the invocation protocol, read
+// by resolveEstateCli.
 export function resolveHostConfig(env: NodeJS.ProcessEnv = process.env): HostConfig {
   return {
     host: env.SDA_API_HOST?.trim() || '127.0.0.1',

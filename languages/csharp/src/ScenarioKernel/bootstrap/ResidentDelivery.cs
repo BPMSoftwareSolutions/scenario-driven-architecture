@@ -1,0 +1,233 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace ScenarioKernel.Bootstrap;
+
+/// <summary>Runs one envelope through the carrier path against an open lease.</summary>
+public delegate Task<JsonObject> ResidentEnvelopeExecutor(
+    JsonObject envelope,
+    ResidentEnvelopeLease lease,
+    CancellationToken cancellationToken);
+
+/// <summary>
+/// The resident delivery's boot wiring. The loop owns transport framing only;
+/// the envelope runs through the same command carrier path the one-shot
+/// delivery uses, and every declared read keeps executing as the declared
+/// reader (resolver 0 realizes declared authority).
+/// </summary>
+public sealed class ResidentDeliveryRequest
+{
+    public required KernelBootConfiguration BootConfiguration { get; init; }
+    public required TextReader Input { get; init; }
+    public required TextWriter Output { get; init; }
+    public required TextWriter Error { get; init; }
+    public required int TimeoutMs { get; init; }
+    public IResidentSession? Session { get; init; }
+    public ResidentEnvelopeExecutor? Executor { get; init; }
+    public JsonObject? CommandOperations { get; init; }
+    public Action<JsonObject>? OnObservation { get; init; }
+    public Action<JsonObject>? OnPresentation { get; init; }
+    public JsonObject? OutputContext { get; init; }
+}
+
+public static class ResidentDelivery
+{
+    public const int MaximumEnvelopeLineBytes = 8 * 1024 * 1024;
+
+    private static readonly JsonSerializerOptions CompactOptions = new() { WriteIndented = false };
+
+    public static async Task<int> RunAsync(
+        ResidentDeliveryRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await using var session = request.Session ?? DatabaseResidentSession.Create(request.BootConfiguration);
+        var input = new EnvelopeLineReader(request.Input);
+        while (true)
+        {
+            string? line;
+            try { line = input.ReadLine(MaximumEnvelopeLineBytes); }
+            catch (KernelEntry.CarrierError error)
+            {
+                WriteFailure(request.Output, error);
+                return error.ExitCode;
+            }
+            if (line is null) return 0;
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            JsonObject envelope;
+            try { envelope = KernelEntry.ParseEnvelope(line); }
+            catch (KernelEntry.CarrierError error)
+            {
+                WriteFailure(request.Output, error);
+                return 2;
+            }
+            var exit = await ProcessAsync(request, session, envelope, cancellationToken);
+            if (exit is not null) return exit.Value;
+        }
+    }
+
+    private static async Task<int?> ProcessAsync(
+        ResidentDeliveryRequest request,
+        IResidentSession session,
+        JsonObject envelope,
+        CancellationToken cancellationToken)
+    {
+        ResidentEnvelopeLease lease;
+        try { lease = await session.BeginEnvelopeAsync(cancellationToken); }
+        catch (Exception error)
+        {
+            var failure = KernelEntry.FailureOf(error);
+            WriteFailure(request.Output, failure.Code, failure.Record);
+            return failure.ExitCode;
+        }
+        var executor = request.Executor ?? DefaultExecutor(request);
+        using var envelopeCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var work = ProcessEnvelopeAsync(executor, lease, envelope, envelopeCancellation.Token);
+        if (await Task.WhenAny(work, Task.Delay(request.TimeoutMs)) != work)
+        {
+            envelopeCancellation.Cancel();
+            await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(5)));
+            await session.DisposeAsync();
+            WriteFailure(request.Output, "DELIVERY_TIMEOUT",
+                $"Delivery exceeded {request.TimeoutMs}ms; external effects may be incomplete.");
+            return 4;
+        }
+        JsonObject result;
+        try { result = await work; }
+        catch (KernelEntry.CarrierError error) when (error.Code == "DELIVERY_PROTOCOL_REJECTED")
+        {
+            WriteFailure(request.Output, error);
+            await session.DisposeAsync();
+            return 2;
+        }
+        catch (Exception error)
+        {
+            var failure = KernelEntry.FailureOf(error);
+            WriteFailure(request.Output, failure.Code, failure.Record);
+            return null;
+        }
+        request.Output.Write(result.ToJsonString(CompactOptions) + "\n");
+        request.Output.Flush();
+        return null;
+    }
+
+    private static async Task<JsonObject> ProcessEnvelopeAsync(
+        ResidentEnvelopeExecutor executor,
+        ResidentEnvelopeLease lease,
+        JsonObject envelope,
+        CancellationToken cancellationToken)
+    {
+        var started = Stopwatch.GetTimestamp();
+        JsonObject result;
+        try { result = await executor(envelope, lease, cancellationToken); }
+        finally
+        {
+            // finally reverts the cookie (when captured) and rolls the envelope
+            // back, so no transaction, lock or identity survives the envelope.
+            try { await lease.CompleteAsync(CancellationToken.None); }
+            catch { /* a teardown failure must not replace the delivery cause */ }
+        }
+        KernelEntry.ApplyProcessEvidence(
+            result, lease.Evidence, lease.SetupMs,
+            (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency);
+        return result;
+    }
+
+    private static ResidentEnvelopeExecutor DefaultExecutor(ResidentDeliveryRequest request) =>
+        async (envelope, lease, cancellationToken) =>
+        {
+            var executed = await KernelEntry.ExecuteKernelCommandInSessionAsync(
+                envelope, request.BootConfiguration, lease.Query, lease.DataAccess, lease.Evidence,
+                request.CommandOperations, request.OnObservation, cancellationToken,
+                prepareEnvelope: null, outputContext: request.OutputContext,
+                onPresentation: request.OnPresentation);
+            return executed.Result;
+        };
+
+    public static void WriteFailure(TextWriter output, KernelEntry.CarrierError error) =>
+        WriteFailure(output, error.Code, error.Message, error.Details);
+
+    public static void WriteFailure(TextWriter output, string code, string message, JsonNode? details = null)
+    {
+        var record = new JsonObject { ["code"] = code, ["message"] = message };
+        if (details is not null) record["details"] = details.DeepClone();
+        WriteFailure(output, code, record);
+    }
+
+    public static void WriteFailure(TextWriter output, string code, JsonObject record)
+    {
+        output.Write(new JsonObject
+        {
+            ["disposition"] = "failed",
+            ["errorCode"] = code,
+            ["error"] = record
+        }.ToJsonString(CompactOptions) + "\n");
+        output.Flush();
+    }
+}
+
+/// <summary>
+/// One bounded UTF-8 line reader for the resident transport. Reads at most
+/// <see cref="ResidentDelivery.MaximumEnvelopeLineBytes"/> bytes per line,
+/// strips a trailing carriage return, and drops a leading BOM on the first
+/// line; block buffering keeps characters after a newline for the next line.
+/// </summary>
+internal sealed class EnvelopeLineReader
+{
+    private readonly TextReader reader;
+    private readonly char[] buffer = new char[65536];
+    private int start;
+    private int count;
+    private bool firstLine = true;
+
+    public EnvelopeLineReader(TextReader reader) => this.reader = reader;
+
+    public string? ReadLine(int maximumBytes)
+    {
+        var builder = new StringBuilder();
+        var bytes = 0;
+        while (true)
+        {
+            if (start >= count)
+            {
+                count = reader.Read(buffer, 0, buffer.Length);
+                start = 0;
+                if (count <= 0)
+                    return builder.Length == 0 ? null : Finish(builder);
+            }
+            while (start < count)
+            {
+                var character = buffer[start++];
+                if (character == '\n') return Finish(builder);
+                builder.Append(character);
+                bytes += Utf8Bytes(character);
+                if (bytes > maximumBytes)
+                    throw new KernelEntry.CarrierError("INPUT_TOO_LARGE",
+                        "Envelope line exceeds 8 MiB.", 2);
+            }
+        }
+    }
+
+    private string Finish(StringBuilder builder)
+    {
+        if (builder.Length > 0 && builder[^1] == '\r') builder.Length--;
+        var line = builder.ToString();
+        if (firstLine)
+        {
+            firstLine = false;
+            if (line.StartsWith('\uFEFF')) line = line[1..];
+        }
+        return line;
+    }
+
+    // UTF-8 byte lengths of one UTF-16 code unit. A surrogate pair counts its
+    // four bytes on the high surrogate; a lone surrogate over-counts, which is
+    // safe for a bound.
+    private static int Utf8Bytes(char character) =>
+        character < 0x80 ? 1
+        : character < 0x800 ? 2
+        : character is >= '\uD800' and <= '\uDBFF' ? 4
+        : character is >= '\uDC00' and <= '\uDFFF' ? 0
+        : 3;
+}

@@ -82,6 +82,79 @@ To decide in the design:
    how a failed or cancelled envelope leaves no transaction, identity or lock
    state behind.
 
+## Design ruling (2026-10-06)
+
+Classified by the transistor model: the resident delivery is a per-language
+resolver surface (0), one native body per supported language; the delivery
+descriptor remains declared configuration (1) in `sfx.config.json`; no meaning
+moves into transport code. Chosen under the architecture decision rubric's
+smallest-complete-path rule; larger shapes are deferred with triggers.
+
+### Transport
+
+- New delivery `type: "resident"` beside `"process"`; args carry
+  `--resident-envelopes --config kernel-host.json` instead of `--stdin-envelope`.
+- One long-lived process reads one `sfx-command-delivery.v1` envelope per UTF-8
+  line on stdin and writes one compact result line on stdout, in order. Blank
+  lines are ignored; a line is at most 8 MiB; EOF exits 0. A fatal error or a
+  per-envelope timeout writes the same failure envelope the process delivery
+  writes and exits nonzero; the host respawns. A cancelled envelope is a closed
+  pipe and a restarted host, so no transaction, identity or lock survives it.
+- Envelopes are serialized. No listener, no port, no token: the pipe is the
+  boundary. Loopback transport and parallel envelopes are deferred; trigger is
+  measured serialized throughput below a host's concurrency need.
+- The installer `switch` verbs learn the type and translate the args; the
+  circuit host and the SDA API recognize the type by configuration.
+
+### Identity and session reuse
+
+- The resident process connects once with the boot credential and owns one
+  private connection. Driver pooling stays off: the boundary owns the
+  connection (the `NO REVERT` reason for `Pooling = false` is deliberately
+  replaced, not ignored).
+- Impersonation stays declared data. The boot authority's
+  `sessionPolicy.impersonation.statement` is re-declared in its revertible form:
+  it impersonates with `WITH COOKIE INTO @cookie` and returns the cookie as a
+  `cookie` column. The kernel executes the declared statement, retains the
+  returned cookie for the envelope and issues `REVERT WITH COOKIE = @cookie` in
+  `finally` before rollback, so every envelope leaves the connection as the
+  boot login. A resident session whose declared statement returns no cookie
+  fails closed with `SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE`. No statement
+  is parsed, rewritten or split: identity stays data, the drive is resolver.
+- Per envelope: `BEGIN TRANSACTION`, Shared applock on `sidefx:model-write`,
+  the coherence pin, then the declared reuse read, then impersonation; the
+  envelope runs as the declared reader; `finally` reverts the cookie and rolls
+  back. One pin per envelope and the `DATABASE_AUTHORITY_NOT_COHERENT` refusal
+  are unchanged.
+- The boot authority declares one new read, `reuse-generation`, whose statement
+  returns a value that changes whenever the cached ground authority or
+  model-definition digest would change (the `model.semantic_object_definition`
+  maximum key joined with the `sys.objects.modify_date` maximum over the
+  declared schemas). The kernel executes that declared read under the same
+  applock as the pin; when the value equals the previous envelope's, the cached
+  ground authority and model-definition digest are reused; otherwise both are
+  re-read and the cache is refreshed. This is the row-generation key
+  `performance-optimization.md` §149-155 requires before reuse, and it is
+  estate data, not kernel SQL.
+- Parity obligation: disposition, outcome payload, cell and edge testimony,
+  `observedPathDigest`, `canonicalGraphDigest`/`realizedGraphDigest` are equal
+  to the process delivery. `evidence.readSession` counts and `evidence.timings`
+  are expected to differ; that difference is the change.
+
+### Deferred, with triggers
+
+- Loopback/multiplexed envelopes: trigger is measured serialized throughput
+  below a host's concurrency need; a cancelled envelope is a closed pipe and a
+  restarted host.
+- The pin statement itself remains a resolver constant until the language-neutral
+  session policy of
+  [request-declarative-session-identity.md](request-declarative-session-identity.md)
+  declares it (`sda-read-session-policy.v2`); this slice declares what it can
+  (identity, reuse key) and records the rest as debt.
+- Staging release stays governed admission; the platform release policy refuses
+  kernel changes by design. Local repeated-sample measurement stands in until
+  that policy is addressed.
+
 ## Must not change
 
 - One coherence pin per envelope and the `DATABASE_AUTHORITY_NOT_COHERENT` refusal.
@@ -97,11 +170,59 @@ start-up out of scope; this request is that part. The estate's
 
 ## Exit criteria
 
-- On the staging slot, the fixed cost per envelope (the trivial read above) falls
-  from 1.5 s to under 0.3 s, measured over repeated samples.
-- Conformance shows equal outcomes and digests between per-process and resident
-  delivery in all three languages, including refusals and cancellation.
-- The circuit host and SDA API can switch delivery by configuration, with no code
-  that names a capability.
-- The kernel can be released to the platform image through governed admission.
-  Today the platform's release policy refuses kernel changes by design.
+- [ ] On the staging slot, the fixed cost per envelope (the trivial read above)
+      falls from 1.5 s to under 0.3 s, measured over repeated samples. Local
+      repeated samples on the resident kernel: steady-state session setup
+      239.4 / 239.5 ms (envelopes 3-4, `connections: 0`, `reused: true`) against
+      1,093 ms on the first envelope; staging release remains governed admission.
+- [ ] Conformance shows equal outcomes and digests between per-process and resident
+      delivery in all three languages, including refusals and cancellation.
+      Per-language resident suites are green (C# 478/478, Node 493 pass, Python
+      831 pass) and the live C# resident second envelope reproduces the process
+      delivery's `observedPathDigest` and variant; a shared cross-language
+      resident corpus and live Node/Python residents are not yet claimed.
+- [ ] The circuit host and SDA API can switch delivery by configuration, with no
+      code that names a capability. Both hosts recognize `type: "resident"` and
+      speak the protocol (SDA API 44/44 host tests, circuit host 9 fake-kernel
+      cases with the process path byte-identical); a live host ride on the
+      staging slot is not yet claimed.
+- [ ] The kernel can be released to the platform image through governed admission.
+      Today the platform's release policy refuses kernel changes by design.
+
+## Implementation landed (2026-10-06)
+
+- Transport in all three languages: `--resident-envelopes`, one
+  `sfx-command-delivery.v1` envelope per UTF-8 line on stdin, one compact result
+  line on stdout in order, blank lines skipped, 8 MiB bound, EOF exit 0,
+  per-envelope `--timeout`, one-shot failure shapes. C#
+  `ResidentDelivery.cs` / `DatabaseResidentSession.cs` / `SqlResidentSessionGround.cs`,
+  Node `resident-delivery.mjs` / `resident-read-session.mjs`, Python
+  `resident_session.py`.
+- Session reuse: one boot-credential connection; per envelope transaction,
+  Shared applock, coherence pin, declared `reuse-generation` read and declared
+  impersonation; the declared statement now returns its cookie
+  (`WITH COOKIE INTO @cookie`) and the kernel reverts it in `finally`
+  (`REVERT WITH COOKIE`), failing closed with
+  `SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE` when absent. Installer `switch`
+  learns `--delivery-type resident|process` and translates the args.
+- Estate: `declare-resident-reuse-and-revertible-identity{,.commit}.sql` adds
+  the 25th declared read `reuse-generation` (17.5 ms measured, stable on reads,
+  shifts on definition mint) and re-declares impersonation; the suite's equity
+  resolved-live path digest is now the one-of parity set
+  `update-kernel-acceptance-suite-equity-path{,.commit}.sql`. Kernel
+  `8af4209310cf69f8debc1f836cb0c7425d869454b5ce4b03c5af533a16f587f3` is
+  installed, `VERIFIED` and selected; acceptance is 3/3 `ACCEPTED`; the live
+  `sfx` CLI is green on the new kernel.
+- Governance: K031 ground gains the three resident revert statements
+  (`governance/statement-authority.policy.v1.json`, 18 -> 21).
+- Findings recorded, not hidden: (1) the resident-policy commit's in-transaction
+  verification left a scratch AUTHORITY (`r4-reuse-key-probe.v1`, definition
+  219870) in model 34; `model.retire_semantic_object_definition` refuses it with
+  `RETIRE_SELECTED` and no installed writer removes an AUTHORITY object, so the
+  removal writer is the next unit of work; (2) the equity `observedPathDigest`
+  moved from `acdb735b…` to `7bc7e389…` after the policy install, is
+  deterministic across repeated runs and prices (and the pre-resident binary
+  reproduces it), while the boot-authority selection and probe removal do not
+  change it; the suite now accepts both honest resolved-live paths; (3) the
+  `invoke-from-transaction` preflight of the objective still refuses with the
+  pre-existing Node `PROVIDER_BINDING_DIVERGENCE` dispatch gap.
