@@ -185,7 +185,7 @@ public sealed class ProjectedConsumerPlatform
         var request = ValueAt(input, requestPath);
         if (request is null)
             throw new InvalidOperationException($"PROJECTED_CAPABILITY_REQUEST_PATH_MISSING: '{requestPath}'");
-        var observedBindingDigest = GraphCanonical.Sha256(application.Binding);
+        var observedBindingDigest = CanonicalDocumentDigest.Sha256(application.Binding);
         var declaredBindingDigest = StringValue(declared, "bindingDigest");
         if (observedBindingDigest != declaredBindingDigest)
             throw new InvalidOperationException(
@@ -273,7 +273,7 @@ public sealed class ProjectedConsumerPlatform
     {
         var resolved = await session.ResolveDeclaredApplication!(refValue, digest, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"PROJECTED_CAPABILITY_APPLICATION_UNRESOLVED: '{refValue}'");
-        var observedDigest = GraphCanonical.Sha256(resolved);
+        var observedDigest = CanonicalDocumentDigest.Sha256(resolved);
         if (session.Stack.Contains(observedDigest, StringComparer.Ordinal))
             throw new InvalidOperationException($"PROJECTED_CAPABILITY_APPLICATION_CYCLE: '{observedDigest}'");
         if (observedDigest != digest)

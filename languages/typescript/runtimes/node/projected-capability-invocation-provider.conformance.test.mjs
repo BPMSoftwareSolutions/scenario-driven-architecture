@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { canonicalDigest } from "./native-mechanic-primitives.mjs";
+import { canonicalApplicationDigest } from "./canonical-application-digest.mjs";
 import {
   composeApplicationWithReferences, composePlanApplication, createDeclaredApplicationSession,
   platformMechanics, resolvedNestedApplication
@@ -96,7 +96,7 @@ function writeChildApplication(directory, options = {}) {
 function portConfiguration(child, overrides = {}) {
   return {
     bindingRef: "child-binding.json",
-    bindingDigest: canonicalDigest(child.binding),
+    bindingDigest: canonicalApplicationDigest(child.binding),
     capabilityAuthorityDigest: child.capabilityAuthorityDigest,
     requestPath: "childRequest",
     resultMode: "bind-outcome",
@@ -271,7 +271,7 @@ function writeParentApplication(directory, child, configuration) {
       implementationRef: "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
       configuration: configuration ?? {
         bindingRef: "child-binding.json",
-        bindingDigest: canonicalDigest(child.binding),
+        bindingDigest: canonicalApplicationDigest(child.binding),
         capabilityAuthorityDigest: child.capabilityAuthorityDigest,
         requestPath: "childRequest",
         resultPath: "childResult",
@@ -332,13 +332,13 @@ test("a declared application resolves its plan's nested bindingRef from nestedAp
 });
 
 function applicationReference(ref, declared) {
-  return { ref, digest: canonicalDigest(declared) };
+  return { ref, digest: canonicalApplicationDigest(declared) };
 }
 
 function declaredPortConfiguration(child, applicationRef, overrides = {}) {
   return {
     applicationRef,
-    bindingDigest: canonicalDigest(child.binding),
+    bindingDigest: canonicalApplicationDigest(child.binding),
     capabilityAuthorityDigest: child.capabilityAuthorityDigest,
     requestPath: "childRequest",
     resultMode: "bind-outcome",
@@ -468,7 +468,7 @@ test("a declared plan resolves a nested reference entry and a port configuration
   const childReference = applicationReference("fixture:plan-child", childDeclared);
   const nested = writeParentApplication(directory, child, {
     bindingRef: "child-binding.json",
-    bindingDigest: canonicalDigest(child.binding),
+    bindingDigest: canonicalApplicationDigest(child.binding),
     capabilityAuthorityDigest: child.capabilityAuthorityDigest,
     requestPath: "childRequest",
     resultPath: "childResult",
@@ -495,7 +495,7 @@ test("a declared plan resolves a nested reference entry and a port configuration
   const referenceDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-application-reference-port-"));
   const referenced = writeParentApplication(referenceDirectory, child, {
     applicationRef: childReference,
-    bindingDigest: canonicalDigest(child.binding),
+    bindingDigest: canonicalApplicationDigest(child.binding),
     capabilityAuthorityDigest: child.capabilityAuthorityDigest,
     requestPath: "childRequest",
     resultPath: "childResult",
@@ -524,7 +524,7 @@ const sharedReferenceCorpus = JSON.parse(fs.readFileSync(
 
 function sharedPortConfiguration(child, overrides = {}) {
   return {
-    bindingDigest: canonicalDigest(child.binding),
+    bindingDigest: canonicalApplicationDigest(child.binding),
     capabilityAuthorityDigest: child.capabilityAuthorityDigest,
     requestPath: "request",
     resultMode: "bind-outcome",
@@ -543,6 +543,10 @@ async function refuseWith(provider, configuration, refusalCode) {
 test("shared projected-application-reference corpus vectors", async (t) => {
   for (const vector of sharedReferenceCorpus.vectors) {
     await t.test(vector.vectorId, async () => {
+      if (vector.assertion === "canonical-digest") {
+        assert.equal(canonicalApplicationDigest(vector.document), vector.digest);
+        return;
+      }
       const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-shared-reference-"));
       try {
         const child = writeChildApplication(directory);

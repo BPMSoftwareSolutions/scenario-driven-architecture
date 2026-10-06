@@ -23,8 +23,8 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, cast
 
 from ..adapters import SemanticTransformationEngine
+from ..adapters.canonical_record import normalize
 from ..adapters.core import _matches_schema
-from ..adapters.semantic_execution_graph_compiler import sha256 as canonical_digest
 
 _REFERENCE_PATTERN = re.compile(r"^sha256:[a-f0-9]{64}$")
 
@@ -37,6 +37,11 @@ _UNRESOLVED = "PROJECTED_CAPABILITY_APPLICATION_UNRESOLVED"
 _DIGEST_MISMATCH = "PROJECTED_CAPABILITY_APPLICATION_DIGEST_MISMATCH"
 _APPLICATION_CYCLE = "PROJECTED_CAPABILITY_APPLICATION_CYCLE"
 _DECLARED_INVALID = "PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID"
+
+
+def canonical_application_digest(value: object) -> str:
+    """The declared canonical encoding digest (RFC 8785/JCS) of one document."""
+    return "sha256:" + hashlib.sha256(normalize(json.dumps(value))).hexdigest()
 
 
 def _parse_document(text: str, label: str) -> dict[str, object]:
@@ -155,7 +160,7 @@ async def _resolve_referenced_application_core(
         raise RuntimeError(f"{_UNRESOLVED}: '{ref_value}'")
     if not isinstance(resolved, Mapping):
         raise RuntimeError(f"{_UNRESOLVED}: '{ref_value}'")
-    observed_digest = canonical_digest(dict(resolved))
+    observed_digest = canonical_application_digest(dict(resolved))
     stack: tuple[str, ...] = session.get("stack") or ()
     if observed_digest in stack:
         raise RuntimeError(f"{_APPLICATION_CYCLE}: '{observed_digest}'")
@@ -295,7 +300,7 @@ async def _invoke_binding_v2_with_application(
     request = _at_path(input_value, str(declared["requestPath"]))
     if request is None:
         raise RuntimeError(f"PROJECTED_CAPABILITY_REQUEST_PATH_MISSING: '{declared['requestPath']}'")
-    observed_binding_digest = canonical_digest(application["binding"])
+    observed_binding_digest = canonical_application_digest(application["binding"])
     if observed_binding_digest != declared.get("bindingDigest"):
         raise RuntimeError(
             f"PROJECTED_CAPABILITY_BINDING_DIGEST_MISMATCH: expected '{declared.get('bindingDigest')}' observed '{observed_binding_digest}'"

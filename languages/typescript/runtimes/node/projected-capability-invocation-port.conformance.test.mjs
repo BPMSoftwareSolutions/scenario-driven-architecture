@@ -6,9 +6,10 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import bind, { platformMechanics } from "./admitted-consumer-platform.mjs";
+import { canonicalApplicationDigest } from "./canonical-application-digest.mjs";
 
 function digest(value) {
-  return `sha256:${crypto.createHash("sha256").update(platformMechanics.canonicalize(value)).digest("hex")}`;
+  return canonicalApplicationDigest(value);
 }
 
 function encodedDigest(value) {

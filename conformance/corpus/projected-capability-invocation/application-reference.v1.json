@@ -1,6 +1,6 @@
 {
   "corpusType": "projected-application-reference-vectors.v1",
-  "description": "Shared vectors for the projected capability invocation port's digest-pinned application reference form (configuration.applicationRef). Each language implementation resolves the reference through the host seam, verifies the digest before composition, memoizes composition by digest for the invocation and fails closed with the same refusal codes. The inline form remains the behavioral baseline.",
+  "description": "Shared vectors for the projected capability invocation port's digest-pinned application reference form (configuration.applicationRef). Each language implementation resolves the reference through the host seam, verifies the digest before composition, memoizes composition by digest for the invocation and fails closed with the same refusal codes. The inline form remains the behavioral baseline. A reference digest and the binding digest checked on the same path are the SHA-256 of the declared canonical encoding (conformance/corpus/kernel/canonical-encoding.v1.json, RFC 8785/JCS) of the document, so one document has one digest on every host.",
   "request": { "value": 5 },
   "inlineOutcome": { "request": { "value": 5 }, "result": { "value": 5 } },
   "vectors": [
@@ -39,6 +39,17 @@
       "vectorId": "reference-missing",
       "assertion": "refusal",
       "refusalCode": "PROJECTED_CAPABILITY_APPLICATION_REFERENCE_MISSING"
+    },
+    {
+      "vectorId": "canonical-encoding-digest-parity",
+      "assertion": "canonical-digest",
+      "document": {
+        "applicationBinding": "projected-application.v1",
+        "label": "non\u00a0breaking\u0085 c1\u009f \u2028ls\u2029ps \ud83d\ude00 astral \ue000 pua \u007f del",
+        "nested": { "z": [1, 2.5, -0, true, null, "\u0001"], "a": { "empty": "", "esc": "quote\" backslash\\ tab\t" } }
+      },
+      "digest": "sha256:c578fd094d53ad8ab9abe9e6440aeb0e521a04278aa3833169595030ca397bba",
+      "description": "The declared canonical encoding digest of the vector document. The document carries U+00A0, C1 controls, U+2028/U+2029, an astral code point, a private-use code point, U+007F, a C0 control and a negative zero; .NET's UnsafeRelaxedJsonEscaping escapes U+00A0/U+0085/U+2028 while the declared JCS writer leaves them raw, so an implementation that verifies a reference with this digest only passes when it uses the declared canonical encoding."
     }
   ]
 }

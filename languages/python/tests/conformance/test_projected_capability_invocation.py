@@ -17,9 +17,9 @@ from pathlib import Path
 
 import pytest
 
-from scenario_kernel.adapters.semantic_execution_graph_compiler import sha256 as canonical_digest
 from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_platform_mechanic
 from scenario_kernel.platform.projected_capability_invocation_provider import (
+    canonical_application_digest,
     compose_application_with_references,
     compose_declared_application,
     create_declared_application_session,
@@ -119,11 +119,11 @@ def _declared_application(plan: dict[str, object], nested: dict[str, object] | N
 
 
 def _reference(fixture_ref: str, declared: dict[str, object]) -> dict[str, object]:
-    return {"ref": fixture_ref, "digest": canonical_digest(declared)}
+    return {"ref": fixture_ref, "digest": canonical_application_digest(declared)}
 
 
 def _binding_digest(declared: dict[str, object]) -> str:
-    return canonical_digest(json.loads(str(declared["bindingDocument"])))
+    return canonical_application_digest(json.loads(str(declared["bindingDocument"])))
 
 
 def _configuration(application_ref: dict[str, object]) -> dict[str, object]:
@@ -155,7 +155,7 @@ def test_declared_application_composes_and_executes_its_declared_plan() -> None:
     child = _declared_application(_echo_plan("child"))
     application = compose_declared_application(child)
     provider = create_projected_capability_invocation_provider({})
-    configuration = _configuration({"ref": "fixture:child", "digest": canonical_digest(child)})
+    configuration = _configuration({"ref": "fixture:child", "digest": canonical_application_digest(child)})
     configuration["applicationRef"] = None
     configuration["declaredApplication"] = child
     configuration["bindingDigest"] = _binding_digest(child)
@@ -343,6 +343,9 @@ def test_shared_projected_application_reference_corpus(vector: dict[str, object]
             request, _context(_inline_configuration(child))))
         assert result["outcomeValue"] == _SHARED_CORPUS["inlineOutcome"]
         return
+    if assertion == "canonical-digest":
+        assert canonical_application_digest(vector["document"]) == vector["digest"]
+        return
     reference = _reference("fixture:child", child)
     configuration = _configuration(reference)
     configuration["bindingDigest"] = _binding_digest(child)
@@ -424,11 +427,11 @@ def test_boot_resolver_reads_the_declared_application_document() -> None:
 
         def read(self, read_id: str, input_value: object = None, options: object = None) -> object:
             assert read_id == PROJECTED_APPLICATION_DOCUMENT_READ_ID
-            assert input_value == {"ref": "fixture:child", "digest": canonical_digest(child)}
+            assert input_value == {"ref": "fixture:child", "digest": canonical_application_digest(child)}
             return {"recordsets": [[{"content_bytes": {"base64": base64.b64encode(payload).decode("ascii")}}]]}
 
     resolver = create_declared_application_resolver(_FakeDataAccess())  # type: ignore[arg-type]
-    assert resolver("fixture:child", canonical_digest(child)) == child
+    assert resolver("fixture:child", canonical_application_digest(child)) == child
 
 
 def test_registry_declares_the_projected_capability_invocation_port() -> None:

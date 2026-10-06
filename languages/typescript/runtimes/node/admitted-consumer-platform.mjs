@@ -19,7 +19,7 @@ import {
 } from "./node-mechanic-registry-loader.mjs";
 import { GraphTokenScheduler, verifyObservedTopology } from "./admitted-graph-platform.mjs";
 import { invokePlatformEffectMechanic } from "./platform-effect-provider.mjs";
-import { canonicalDigest } from "./native-mechanic-primitives.mjs";
+import { canonicalApplicationDigest } from "./canonical-application-digest.mjs";
 
 function readDocument(url) {
   return JSON.parse(fs.readFileSync(url, "utf8"));
@@ -147,7 +147,7 @@ async function resolveReferencedApplication(reference, session = {}) {
     if (resolved === undefined || resolved === null) {
       throw new Error(`PROJECTED_CAPABILITY_APPLICATION_UNRESOLVED: '${ref}'`);
     }
-    const observedDigest = canonicalDigest(resolved);
+    const observedDigest = canonicalApplicationDigest(resolved);
     if (stack.includes(observedDigest)) {
       throw new Error(`PROJECTED_CAPABILITY_APPLICATION_CYCLE: '${observedDigest}'`);
     }

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { bindValueAt, canonicalDigest, createGovernedEffectContext, valueAt } from "./native-mechanic-primitives.mjs";
+import { bindValueAt, createGovernedEffectContext, valueAt } from "./native-mechanic-primitives.mjs";
+import { canonicalApplicationDigest } from "./canonical-application-digest.mjs";
 
 // Graph-scheduler provider for the composed `invoke-binding-v2` port
 // (`sda-projected-capability-invocation-port.v2`). The projected consumer
@@ -99,7 +100,7 @@ export function createProjectedCapabilityInvocationProvider(host = {}) {
       ? undefined
       : await composeConfiguredApplication(declared, session);
     const application = composed ?? loadPlanApplication(bindingBaseUrl(declared, context, host), declared.bindingRef);
-    const observedBindingDigest = canonicalDigest(application.binding);
+    const observedBindingDigest = canonicalApplicationDigest(application.binding);
     if (observedBindingDigest !== declared.bindingDigest) {
       throw new Error(`PROJECTED_CAPABILITY_BINDING_DIGEST_MISMATCH: expected '${declared.bindingDigest}' observed '${observedBindingDigest}'`);
     }

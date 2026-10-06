@@ -3,6 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { bindValueAt, canonicalDigest, canonicalizeValue, createGovernedEffectContext, valueAt } from "./native-mechanic-primitives.mjs";
+import { canonicalApplicationDigest } from "./canonical-application-digest.mjs";
 import { evaluateExpression } from "./semantic-transformation-evaluator.mjs";
 import { createSchemaAdmission, createSynchronousSchemaAdmission, matchesSchema } from "./schema-contract-admission-provider.mjs";
 import { observeExternalRepresentation } from "./external-observation-provider.mjs";
@@ -351,7 +352,7 @@ export function createNodeMechanicRegistry({
           const invocation = reference !== undefined
             ? await referencedApplicationInvocation(configuration, request, rootExecutionId)
             : await invokeBinding(configuration.bindingRef, request, { rootExecutionId }, true);
-          const observedBindingDigest = canonicalDigest(invocation.application.binding);
+          const observedBindingDigest = canonicalApplicationDigest(invocation.application.binding);
           if (observedBindingDigest !== configuration.bindingDigest) {
             throw new Error(`PROJECTED_CAPABILITY_BINDING_DIGEST_MISMATCH: expected '${configuration.bindingDigest}' observed '${observedBindingDigest}'`);
           }

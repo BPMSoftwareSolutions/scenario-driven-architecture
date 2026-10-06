@@ -3,8 +3,9 @@
 Cross-language request for the projected-capability port configuration, so
 projected application chains are **stored once and referenced**, in rows and in
 the runtime, instead of being re-embedded at every level and every port.
-Date: 2026-10-01. Status: implemented in SDA (csharp, node, python and shared
-vectors landed); the estate half (§5) remains outstanding.
+Date: 2026-10-01. Status: implemented in SDA and the estate (csharp, node,
+python and shared vectors landed; the estate application references carry the
+declared canonical encoding digest as of 2026-10-06).
 Owners: SDA language maintainers (csharp is the live kernel and unblocks
 acceptance; node completes parity with its existing implementation; python
 implements the port path as part of this request).
@@ -89,7 +90,9 @@ Port configuration member, mutually exclusive with `declaredApplication` and
   binds it to a declared application authority, conformance binds it to a
   fixture map. No estate namespace may be named in kernel code.
 - `digest` is SHA-256 over the referenced application document's canonical
-  bytes. The kernel verifies it **before** composition.
+  bytes, where canonical bytes are the declared canonical encoding
+  (`conformance/corpus/kernel/canonical-encoding.v1.json`, RFC 8785/JCS). The
+  kernel verifies it **before** composition.
 - Nested references: a `nestedApplications` entry may be either the existing
   inline declared object or `{ "applicationRef": { ... } }`; the composition
   resolves reference entries through the same seam, keyed by the same exact
@@ -225,17 +228,30 @@ per fixture, with csharp gating live acceptance.
       `sfx-embody/sql/migrations/migrate-over-cap-ports-to-application-references{,.commit}.sql`,
       `correct-application-reference-canonical-digests{,.commit}.sql`,
       `reextract-application-reference-documents{,.commit}.sql`.
-- [ ] cross-language canonical-digest parity (found by the estate migration):
-      Node's `canonicalDigest` and Python's canonical JSON leave non-ASCII code
-      points raw while the C# `GraphCanonical` (`System.Text.Json`
-      `UnsafeRelaxedJsonEscaping`) escapes code points such as U+00A0. The live
-      estate's documents carry mojibake text containing U+00A0, so the Node and
-      C# digests of the same document diverge (v1 model port: Node `8635e65b…`,
-      C# `07892633…` for the byte-exact document). The estate declares the C#
-      canonical digest (the verifying live kernel) and `contentDigest` over the
-      verbatim bytes, with the SQL extraction corrected to `SUBSTRING` at
-      recorded byte offsets; making the three canonicalizers agree byte-for-byte
-      is the open item this request hands to the kernel.
+- [x] cross-language canonical-digest parity (resolved 2026-10-06). The kernel
+      ruling: the reference digest and the binding digest checked on the same
+      invocation path are the SHA-256 of the declared canonical encoding
+      (`conformance/corpus/kernel/canonical-encoding.v1.json`, RFC 8785/JCS) of
+      the document, not the .NET `UnsafeRelaxedJsonEscaping` artifact. Each
+      language computes it with its admitted canonical-record writer:
+      `CanonicalDocumentDigest.Sha256` in C#,
+      `runtimes/node/canonical-application-digest.mjs` in Node,
+      `canonical_application_digest` in Python. The shared vector
+      `canonical-encoding-digest-parity` (digest
+      `sha256:c578fd094d53ad8ab9abe9e6440aeb0e521a04278aa3833169595030ca397bba`,
+      carrying U+00A0, C1 controls, U+2028/U+2029, astral, private-use, U+007F
+      and `-0`) is asserted by all three suites: C# 463/463, Node 29/29
+      projected (456/456 `test:sej`), Python 816/816 conformance. The estate
+      migration `redeclare-application-references-canonical-encoding{,.commit}.sql`
+      re-declared 4 of 8 application AUTHORITY digests and 6 of 22 port
+      `applicationRef` digests (0 binding digests changed; U+00A0 is exactly the
+      changed locus), census in
+      `sfx-embody/sql/inspect/projected-application-reference/02-application-reference-canonical-encoding-census.sql`.
+      Kernel `7da5be061f747d48d45fc485d78fc929e4e33a91839d9fcc9916a5e51653a1f0`
+      (working tree from SDA `7075bb6`) is installed, `VERIFIED` and selected;
+      acceptance is 3/3 `ACCEPTED` with the recorded path digests unchanged; live
+      `invoke request-capability-from-objective-v3` returns `ADMITTED` with real
+      AVGO provider evidence.
 
 ## 8. Implementation landed
 
@@ -283,3 +299,18 @@ per fixture, with csharp gating live acceptance.
   the retained port bytes, with the C# `GraphCanonical` digest declared.
   Acceptance 3/3 `ACCEPTED`; v3 gate `CONFORMANT`; v1 observe and v3 invoke
   terminate live (equity evidence resolved, `observedPrice` > 0).
+- canonical encoding (2026-10-06): the reference/binding digest rule is the
+  declared canonical encoding. C#
+  `ScenarioKernel.Adapters.Consumer.CanonicalDocumentDigest` (used at
+  `ProjectedConsumerPlatform.cs:188,276`), Node
+  `runtimes/node/canonical-application-digest.mjs` (used at
+  `admitted-consumer-platform.mjs:150`,
+  `projected-capability-invocation-provider.mjs:102`,
+  `node-mechanic-registry-loader.mjs:355`, `invoke-binding-v2` branch only),
+  Python `canonical_application_digest`
+  (`projected_capability_invocation_provider.py:42,163,303`). No graph
+  canonicalizer changed, so `canonicalGraphDigest` pins do not drift. The
+  `invoke-from-transaction` preflight of the estate objective remains refused by
+  the pre-existing Node `PROVIDER_BINDING_DIVERGENCE` dispatch gap (reproduced
+  with the Node runtime at HEAD before the change), so the real-surface
+  acceptance is the installed C# kernel, as recorded for this capability.

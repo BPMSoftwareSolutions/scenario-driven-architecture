@@ -1,7 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.Consumer;
 using ScenarioKernel.Adapters.Graph;
@@ -125,20 +123,7 @@ public sealed class ProjectedCapabilityInvocationProviderTests
         return declared;
     }
 
-    private static string CanonicalDigest(JsonNode value)
-    {
-        var canonical = Canonical(value).ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-        return "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
-    }
-
-    private static JsonNode Canonical(JsonNode? value)
-    {
-        if (value is JsonArray array) return new JsonArray(array.Select(item => item is null ? null : Canonical(item)).ToArray());
-        if (value is not JsonObject source) return value?.DeepClone() ?? JsonValue.Create((string?)null)!;
-        var result = new JsonObject();
-        foreach (var item in source.OrderBy(item => item.Key, StringComparer.Ordinal)) result[item.Key] = item.Value is null ? null : Canonical(item.Value);
-        return result;
-    }
+    private static string CanonicalDigest(JsonNode value) => CanonicalDocumentDigest.Sha256(value);
 
     private const string AuthorityDigest = "sha256:" + "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -468,6 +453,12 @@ public sealed class ProjectedCapabilityInvocationProviderTests
                         }
                     });
                     Assert.Contains(code, failure.Message, StringComparison.Ordinal);
+                    break;
+                }
+                case "canonical-digest":
+                {
+                    var observed = CanonicalDocumentDigest.Sha256(vector["document"]!);
+                    Assert.Equal(vector["digest"]!.GetValue<string>(), observed);
                     break;
                 }
                 default:
