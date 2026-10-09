@@ -1,0 +1,137 @@
+{
+  "recordedAt": "2026-10-09T02:19:16.29Z",
+  "installedLauncher": "C:\\Users\\Sidney Jones\\AppData\\Local\\sfx\\api-client\\local-060ee907ecddac2b4bcf38ef82a790a5525b54af40edc0ce2e1e855981207812.ps1",
+  "results": [
+    {
+      "mode": "healthy",
+      "exitCode": 0,
+      "wallMs": 3395.1571,
+      "firstOutputMs": 3298.546,
+      "responsesAtOutput": 222,
+      "requests": 229,
+      "responses": 229,
+      "catalogCount": 4,
+      "stdoutSha256": "cfc9de4c32a4b02cba9beac5f3138ce54259162fcf43177fb6a388a0b37baa17",
+      "kernelMs": 2398.558,
+      "transport": {
+        "observationType": "observation-transport.v1",
+        "clockDomain": "launcher-observation",
+        "delivered": 239,
+        "failed": 0,
+        "dropped": 0,
+        "queueDelayMs": 66.721,
+        "deliveryMs": 116.13,
+        "drainMs": 2.346,
+        "drainTimedOut": false,
+        "lastError": null
+      },
+      "traceFile": "C:\\lab\\repos\\sfx-platform\\artifacts\\async-launcher\\acceptance-1791512338232\\healthy\\trace\\command-3e9e6712f9744ba0a3ce489fb07d2a0c.ndjson",
+      "traceSha256": "3d11638652fa46911805d552905b3b3bd700a7f20e1d94c0f5e11723e9238f25",
+      "observability": {
+        "enabled": true,
+        "url": "http://127.0.0.1:57460/events",
+        "batchSize": 10,
+        "requestTimeoutMs": 30000,
+        "drainDeadlineMs": 1000,
+        "queueEvents": 4096,
+        "queueBytes": 8388608
+      }
+    },
+    {
+      "mode": "stalled",
+      "exitCode": 0,
+      "wallMs": 14634.663100000002,
+      "firstOutputMs": 3068.5784,
+      "responsesAtOutput": 0,
+      "requests": 17,
+      "responses": 0,
+      "catalogCount": 4,
+      "stdoutSha256": "cfc9de4c32a4b02cba9beac5f3138ce54259162fcf43177fb6a388a0b37baa17",
+      "kernelMs": 2349.844,
+      "transport": {
+        "observationType": "observation-transport.v1",
+        "clockDomain": "launcher-observation",
+        "delivered": 0,
+        "failed": 153,
+        "dropped": 0,
+        "queueDelayMs": 317212.337,
+        "deliveryMs": 0,
+        "drainMs": 1515.503,
+        "drainTimedOut": true,
+        "lastError": "shutdown drain deadline"
+      },
+      "traceFile": "C:\\lab\\repos\\sfx-platform\\artifacts\\async-launcher\\acceptance-1791512338232\\stalled\\trace\\command-1bbaaa338d1d453da5a353270b7b672c.ndjson",
+      "traceSha256": "8ebf670e714c5e4489962fe89a9ed2be6586ede5376d5a656a458b5197a69590",
+      "observability": {
+        "enabled": true,
+        "url": "http://127.0.0.1:57463/events",
+        "batchSize": 10,
+        "requestTimeoutMs": 10000,
+        "drainDeadlineMs": 1000,
+        "queueEvents": 4096,
+        "queueBytes": 8388608
+      }
+    }
+  ],
+  "geminiCalls": 0,
+  "status": "FAILED_SHUTDOWN_BOUND",
+  "installation": {
+    "recordedAt": "2026-10-09T02:15:34.997Z",
+    "source": "C:/lab/repos/scenario-driven-architecture/languages/csharp/src/ScenarioKernel/Install/WindowsLauncher/sfx.ps1",
+    "sourceRawSha256": "060ee907ecddac2b4bcf38ef82a790a5525b54af40edc0ce2e1e855981207812",
+    "sourceLfSha256": "228cf963cbfcab759e523b324d5aa0a45496894298c8d045dd59cedab40dca28",
+    "previousLauncher": "C:\\Users\\Sidney Jones\\AppData\\Local\\sfx\\api-client\\local-2c29d2fb321c2b0ecb9990a3d181f126a8f83040b0396cfd4ae48301b2d16706.ps1",
+    "previousLauncherSha256": "2c29d2fb321c2b0ecb9990a3d181f126a8f83040b0396cfd4ae48301b2d16706",
+    "installedLauncher": "C:\\Users\\Sidney Jones\\AppData\\Local\\sfx\\api-client\\local-060ee907ecddac2b4bcf38ef82a790a5525b54af40edc0ce2e1e855981207812.ps1",
+    "installedLauncherSha256": "060ee907ecddac2b4bcf38ef82a790a5525b54af40edc0ce2e1e855981207812",
+    "dispatchWrapper": "C:\\nvm4w\\nodejs\\sfx.ps1",
+    "authClientVersionUnchanged": "528fdbe6e01c165951384a0e871b7cae1794e720792fd7ef320389359ae7d24f",
+    "endpoint": "https://sidefx-staging-fyfhb9gubneqbpaz.eastus2-01.azurewebsites.net",
+    "oldLauncherPreserved": true
+  },
+  "identicalOutput": true,
+  "userReportedSuccessfulLocalRun": "989366d4-a172-4dfd-a8c1-b9cbb44af477",
+  "selectedLauncherRetained": true,
+  "objectiveRunTimingsIndependentlyVerified": true,
+  "objectiveRunReceipt": {
+    "runId": "989366d4-a172-4dfd-a8c1-b9cbb44af477",
+    "source": "Signed-in local Explorer DOM; displayed invocation timing and operation data-step-from/data-step-to attributes",
+    "url": "http://localhost:8788/circuit/explorer?capability=request-capability-from-objective-v3&view=linear&namespace=sidefx%3Acapabilities&run=989366d4-a172-4dfd-a8c1-b9cbb44af477",
+    "state": "completed",
+    "exitCode": 0,
+    "disposition": "RETURNED",
+    "objectiveFulfillment": "NOT_ESTABLISHED",
+    "childCapability": "resolve-equity-market-price-evidence",
+    "childDisposition": "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED",
+    "symbol": "MU",
+    "region": "US",
+    "summaryStatus": "AVAILABLE",
+    "endedAt": "2026-10-09T02:18:29.835Z",
+    "wholeInvocationSecondsDisplayed": 20.9,
+    "modelOperationMilliseconds": [
+      5242.264404296875,
+      5240.20654296875,
+      5911.23779296875
+    ],
+    "capabilityInvocationMilliseconds": 1225.6796875,
+    "executeDeclaredGraphSecondsDisplayed": 18.36,
+    "readExecutionDeliveryMilliseconds": 55,
+    "readAuthorityMilliseconds": 323,
+    "deliveryFinalizationMilliseconds": 9,
+    "sessionTeardownMilliseconds": 53,
+    "untimedGapMillisecondsDisplayed": [
+      2030,
+      2,
+      3,
+      1,
+      74
+    ],
+    "limitations": [
+      "Input not retained",
+      "Provider exchange timings not captured",
+      "Evidence persistence not configured",
+      "Trust not evaluated",
+      "API-hosted local run does not by itself establish Windows launcher transport timing"
+    ]
+  }
+}

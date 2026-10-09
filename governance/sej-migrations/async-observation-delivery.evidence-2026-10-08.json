@@ -1,0 +1,92 @@
+{
+  "evidenceType": "async-observation-delivery.evidence.v1",
+  "obligation": "LAUNCHER_OBSERVATION_DELIVERY_BLOCKS_PIPE_DRAIN: the Windows launcher delivered observation batches with synchronous HTTP on the pipe-consumption thread.",
+  "request": "docs/request-asynchronous-launcher-observation-delivery.md",
+  "recordedDate": "2026-10-08",
+  "sourceState": "working-tree",
+  "digestConvention": "Artifact SHA-256 normalizes CRLF to LF; raw file digests are recorded separately where they differ.",
+  "artifacts": [
+    {
+      "path": "languages/csharp/src/ScenarioKernel/Install/WindowsLauncher/sfx.ps1",
+      "digest": "sha256:228cf963cbfcab759e523b324d5aa0a45496894298c8d045dd59cedab40dca28",
+      "rawDigest": "sha256:060ee907ecddac2b4bcf38ef82a790a5525b54af40edc0ce2e1e855981207812",
+      "role": "Canonical launcher: bounded observation queue, independent sender runspace, drain deadline with in-flight abort, incomplete-delivery receipt, transport trace phases"
+    },
+    {
+      "path": "languages/csharp/tests/ScenarioKernel.ConformanceTests/WindowsLauncherObservationTransportTests.cs",
+      "digest": "sha256:e0b6b0f4690253c481882e609d907ec270092506fbf7bf86f414c464b5341d77",
+      "role": "Transport conformance: healthy/delayed/refused/never-responds collectors, pipe-capacity child, saturation, bounded shutdown, trace phase separation, disabled-sink non-contact"
+    },
+    {
+      "path": "languages/python/tests/conformance/test_windows_launcher.py",
+      "digest": "sha256:c7f16dc7cc6c541c9210b85f788d7d19451f04c9bea126afbb448085fd99f6c5",
+      "role": "Python-run stalled-collector receipt over the same Windows carrier plus the existing operator-surface suite"
+    },
+    {
+      "path": "services/sda-api/src/server.ts",
+      "digest": "sha256:c0450d097d918ff32e1e4008f560600a3b61985882ac67903dbc6852ef3df8e4",
+      "role": "Node parity: event-stream delivery pauses on socket backpressure and resumes on drain; collection path unchanged"
+    },
+    {
+      "path": "services/sda-api/test/observation-transport.test.ts",
+      "digest": "sha256:36ffb0417a9bb729ec1a0f421bd53cd65f850d21bac193f154f7fa9eba510118",
+      "role": "Node transport disposition: stalled subscriber cannot stall execution; retention bounded; gap reported"
+    }
+  ],
+  "hostConfiguration": {
+    "authority": "sfx.config.json observability (existing host configuration)",
+    "defaults": {
+      "batchSize": 10,
+      "requestTimeoutMs": 800,
+      "drainDeadlineMs": 2000,
+      "queueEvents": 512,
+      "queueBytes": 1048576
+    },
+    "validation": "SFX_OBSERVABILITY_CONFIGURATION_INVALID on a non-integer or out-of-range declaration"
+  },
+  "receipt": {
+    "diagnostic": "SFX_OBSERVATION_DELIVERY_INCOMPLETE: {delivered, failed, dropped, queueDelayMs, deliveryMs, drainMs, drainTimedOut, lastError}",
+    "traceRecord": "observation-transport.v1 with clockDomain launcher-observation (opt-in trace file only)",
+    "channel": "independent bounded stderr diagnostic and trace file; never sent through the failing sink"
+  },
+  "verification": [
+    {
+      "target": "csharp",
+      "status": "PASSED",
+      "tests": 504,
+      "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release",
+      "scope": "504/504; 8 new WindowsLauncherObservationTransportTests plus the 6 existing WindowsLauncherDeveloperTests"
+    },
+    {
+      "target": "python",
+      "status": "PASSED",
+      "tests": 21,
+      "command": "languages/python/.venv/Scripts/python.exe -m pytest languages/python/tests/conformance/test_windows_launcher.py -q",
+      "scope": "21/21 including the new stalled-collector receipt over the real cmd/PowerShell carrier"
+    },
+    {
+      "target": "node",
+      "status": "PASSED",
+      "tests": 45,
+      "command": "node --test dist/test/buffer.test.js dist/test/observation.test.js dist/test/graph.test.js dist/test/capability-graph.test.js dist/test/resident-delivery.test.js dist/test/observation-transport.test.js (services/sda-api)",
+      "scope": "45/45 including the stalled event-stream subscriber test"
+    }
+  ],
+  "parityDispositions": {
+    "node": "sda-api consumes stdout/stderr data events only to classify and append to the bounded RunBuffer (supervisor.ts:247-279); no network I/O or capacity wait is on the collection path. Delivery is the SSE poll/keepalive in server.ts, which now pauses on res.write backpressure and resumes on drain. Bounds and retention gaps are reported through partial/evictedCount/gap.",
+    "python": "The Python binding ships no host launcher/observation transport; the shared Windows carrier is exercised by languages/python/tests/conformance/test_windows_launcher.py, which now includes the stalled-collector receipt.",
+    "staging": "Not established. The request's defect is local to the Windows launcher; the staging host's actual launch/observation path was not traced and this repair must not be attributed to staging latency."
+  },
+  "installation": {
+    "canonicalSourceDigest": "sha256:228cf963cbfcab759e523b324d5aa0a45496894298c8d045dd59cedab40dca28",
+    "installedLauncher": "C:/Users/Sidney Jones/AppData/Local/sfx/api-client/local-2c29d2fb321c2b0ecb9990a3d181f126a8f83040b0396cfd4ae48301b2d16706.ps1",
+    "installedDigest": "sha256:2c29d2fb321c2b0ecb9990a3d181f126a8f83040b0396cfd4ae48301b2d16706",
+    "disposition": "The digest-addressed local launcher is placed by the staging `sfx login` install (login-install.json); SDA has no local installer for it and the installed copy was not hand-patched. Supported installation must repackage the corrected canonical source through that governed path; installed-path acceptance is therefore not claimed in this record.",
+    "dispatchWrapper": "C:/nvm4w/nodejs/sfx.ps1 delegates non-login verbs to the digest-addressed local copy; the wrapper itself was not changed."
+  },
+  "limitsOfEvidence": [
+    "Staging applicability is explicitly unproven; the repair is established for the local Windows launcher only.",
+    "No isolated before/after performance benchmark is claimed: the code path proves the blocking removal, and the conformance tests prove child execution and pipe draining complete while a collector is stalled.",
+    "The installed launcher remains the older digest until the staging install releases the corrected source."
+  ]
+}
