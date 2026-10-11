@@ -451,6 +451,14 @@ export function buildCompatibilityManifest({ rid, revision, artifactDigest, mani
   return manifest;
 }
 
+// Node renamed --experimental-permission to --permission in v23.5.0 and Node 24
+// rejects the experimental spelling, so the delivered entry must carry the
+// flag the interpreter recorded in the manifest actually accepts.
+export function nodePermissionFlag(version = process.versions.node) {
+  const [major, minor] = version.split('.').map(part => Number(part));
+  return major > 23 || (major === 23 && minor >= 5) ? '--permission' : '--experimental-permission';
+}
+
 export function nodeEntryArgs(installRoot, hostOs) {
   // The delivered command is the Node interpreter running the admitted entry
   // from the install root under Node's permission model. The Windows host
@@ -467,7 +475,7 @@ export function nodeEntryArgs(installRoot, hostOs) {
   // directory: the install root lives under it, and granting the parent would
   // also grant the forbidden `embodiments` path under the install root.
   const args = [
-    '--experimental-permission', '--allow-addons', '--allow-child-process',
+    nodePermissionFlag(), '--allow-addons', '--allow-child-process',
     `--allow-fs-read=${INSTALL_ROOT_TOKEN}/languages`,
     `--allow-fs-read=${INSTALL_ROOT_TOKEN}/node_modules`,
     `--allow-fs-read=${INSTALL_ROOT_TOKEN}/kernel`,

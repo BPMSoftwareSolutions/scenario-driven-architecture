@@ -13,6 +13,7 @@ import {
   KernelInstallError, RIDS, acceptKernel,
   acceptanceEnvironment, artifactDigestOf, buildManifest, collectStagedDependencies, defaultInstallRoot,
   deliveryCommand, hostRid, installKernel, manifestDigestOf, nodeBootConfiguration, nodeEntryArgs,
+  nodePermissionFlag,
   provisionKernel, readDeclaredVaultReferences, resolveInstallRoot, stableJson,
   switchEstate, verifyInstall
 } from './kernel-install.mjs';
@@ -59,7 +60,7 @@ test('a non-Windows manifest resolves the Node entry command under the permissio
     const hostOs = RIDS[rid].hostOs;
     const args = nodeEntryArgs(installRoot, hostOs);
     assert.ok(Array.isArray(args) && args.length > 0, `${rid} records entry args`);
-    assert.ok(args.includes('--experimental-permission'), `${rid} carries the Node permission model`);
+    assert.ok(args.includes(nodePermissionFlag()), `${rid} carries the Node permission model`);
     const sfxRoot = hostOs === 'macos'
       ? path.join(os.homedir(), 'Library', 'Application Support', 'sfx')
       : path.join(process.env.XDG_DATA_HOME ?? path.join(os.homedir(), '.local', 'share'), 'sfx');
@@ -100,7 +101,7 @@ test('macOS installs declare one host vault and grant only its read roots', () =
   assert.equal(boot.credentialVaultStoreLocator, '~/Library/Application Support/sfx/vault');
   assert.equal(boot.credentialVaultLocatorBindings['%LOCALAPPDATA%\\sfx\\vault'], boot.credentialVaultStoreLocator);
   const args = nodeEntryArgs('/installed', 'macos');
-  assert.ok(args.includes('--experimental-permission'));
+  assert.ok(args.includes(nodePermissionFlag()));
   assert.deepEqual(args.filter(arg => arg.startsWith('--allow-fs-write=')), []);
   assert.ok(args.includes(
     `--allow-fs-read=${path.join(os.homedir(), 'Library', 'Application Support', 'sfx', 'vault')}`));
