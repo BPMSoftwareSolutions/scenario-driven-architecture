@@ -4,6 +4,16 @@ using ScenarioKernel.Install;
 
 public sealed class KernelInstallLinkTests
 {
+    // A dangling or self-referential directory symlink is unlinked, not
+    // followed: on Unix File.Delete is unlink(2); on Windows a directory
+    // symlink still needs Directory.Delete. Directory.Delete on a dangling
+    // symlink throws DirectoryNotFoundException on this Linux runtime.
+    private static void DeleteLink(string path)
+    {
+        if (OperatingSystem.IsWindows()) Directory.Delete(path);
+        else File.Delete(path);
+    }
+
     [Fact]
     public void LinksHaveSharedDigestAndUncontainedTargetsRefuse()
     {
@@ -18,12 +28,12 @@ public sealed class KernelInstallLinkTests
             Directory.CreateSymbolicLink(link, "../data");
             var expected = "sha256:" + Hash($"data/value.txt\t{Hash("value")}\npackages/value\t{Hash("symlink\0../data")}\n");
             Assert.Equal(expected, KernelInstallContract.ArtifactDigestOf(root));
-            Directory.Delete(link);
+            DeleteLink(link);
             foreach (var target in new[] { "../missing", "../../", "..", "value", Path.Combine(root, "data") })
             {
                 Directory.CreateSymbolicLink(link, target);
                 Assert.Throws<KernelInstallException>(() => KernelInstallContract.ArtifactDigestOf(root));
-                Directory.Delete(link);
+                DeleteLink(link);
             }
         }
         finally { Directory.Delete(root, true); }

@@ -311,9 +311,14 @@ public sealed class SemanticExecutionGraphSchedulerTests
             "cross-target-selection.plan.v3.json");
         var fixture = JsonNode.Parse(await File.ReadAllTextAsync(fixturePath))!.AsObject();
         var observed = new List<JsonObject>();
+        // The scheduler converts monotonic ticks with the host's
+        // Stopwatch.Frequency, so the injected queue must advance in the same
+        // units: one 10 ms step is Frequency / 100 ticks on every platform
+        // (100,000 on Windows, 10,000,000 on Linux).
+        var tenMilliseconds = System.Diagnostics.Stopwatch.Frequency / 100;
         var wall = new Queue<DateTimeOffset>(Enumerable.Range(0, 6).Select(index =>
             new DateTimeOffset(2026, 9, 14, 12, 0, 0, TimeSpan.Zero).AddMilliseconds(index * 100)));
-        var monotonic = new Queue<long>(Enumerable.Range(0, 6).Select(index => 1_000_000L + index * 100_000L));
+        var monotonic = new Queue<long>(Enumerable.Range(0, 6).Select(index => 1_000_000L + index * tenMilliseconds));
         var scheduler = new SemanticExecutionGraphScheduler(
             fixture["plan"]!.AsObject(),
             new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
