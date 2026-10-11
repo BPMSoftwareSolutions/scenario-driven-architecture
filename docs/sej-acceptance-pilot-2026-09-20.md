@@ -132,7 +132,10 @@ existing full-value `parse-delivery` helper remains bounded for suite retrieval.
 
 The successful C# live run took **98 seconds** and retained a receipt with
 **3/3 invocations matched**; delivery durations rounded to 2,049, 5,589, and
-76,454 ms. A separate post-fix attempt timed out during installation at a
+76,454 ms. (Kernel-scoped result for the kernel selected at this date; the
+current installed kernel's live acceptance state is in
+[request-declared-change-execution-class.md](request-declared-change-execution-class.md)
+§4b.) A separate post-fix attempt timed out during installation at a
 90-second inactivity bound. The successful run disabled MSBuild server reuse
 and used a 180-second test inactivity bound. These observations do not change
 the diagnosis of the original value-budget refusal.

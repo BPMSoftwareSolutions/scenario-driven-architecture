@@ -147,7 +147,11 @@ were not retained. No estate SQL authority was changed in this turn.
   retains the greeting observed-path digest; refusal executes no graph.
 - All ten live equity samples returned a positive SPY price and the same
   observed-path digest. The human display check preserved the actual data.
-- Installed C# acceptance: **ACCEPTED, 3/3 matched**.
+- Installed C# acceptance: **ACCEPTED, 3/3 matched**, for the kernel selected
+  at this date. The current installed kernel's live acceptance state (2/3,
+  equity one-of drift recorded) is in
+  [request-declared-change-execution-class.md](request-declared-change-execution-class.md)
+  §4b.
 
 Run Node's live regression route with `SFX_CLI_SQL_TESTS=1` and
 `npm --prefix languages/typescript run test:cli-sql`. It is deliberately skipped

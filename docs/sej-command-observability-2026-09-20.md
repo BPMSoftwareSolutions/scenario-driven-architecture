@@ -180,7 +180,10 @@ The published Windows C# artifact is
 Estate selection is committed as `f6df7a6`. Its manifest digest is
 `sha256:4e9c911b445e21dfc1ac707f26d4b07c69201b4c017bd36596255348d58987c4`.
 Live acceptance is **ACCEPTED, 3/3 matched**, including the agent-observation
-invocation (68.46 seconds). A separate full C# run excluding that live test passed
+invocation (68.46 seconds). (Kernel-scoped result for the kernel selected at
+this date; the current installed kernel's live acceptance state is in
+[request-declared-change-execution-class.md](request-declared-change-execution-class.md)
+§4b.) A separate full C# run excluding that live test passed
 292 tests; the final timing/scheduler/SEJ subset passed 17.
 
 Python full conformance passed 397 tests, then all three Windows launcher tests

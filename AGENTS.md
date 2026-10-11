@@ -68,6 +68,20 @@ a local edit:
   unit of work - record it; never hand-edit rows silently.
 - Retire false narratives with rows, not prose.
 
+## CI scope and recorded limits
+
+The `SDA native conformance` workflow (`.github/workflows/conformance.yml`: C#,
+Python, Node, Go and Java suites) is the conformance bar. A green run means
+conformance; there is no second conformance gate to chase, and no suite is
+edited to chase an item below. Two limits are recorded outside CI:
+
+- installed launcher shutdown under a stalled collector
+  (`LAUNCHER_OBSERVATION_SHUTDOWN_EXCEEDS_DRAIN_DEADLINE`; see
+  `docs/evidence-asynchronous-launcher-installed-acceptance.md`);
+- the current installed kernel's live acceptance-suite equity digest drift
+  (see `docs/request-declared-change-execution-class.md` §4b), which is an
+  estate-authority turn, not a suite repair.
+
 ## Installed writers to prefer (one line each)
 
 - `model.declare_scenario` - declares a capability scenario with operations and ports.

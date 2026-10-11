@@ -87,6 +87,7 @@
   "limitsOfEvidence": [
     "Staging applicability is explicitly unproven; the repair is established for the local Windows launcher only.",
     "No isolated before/after performance benchmark is claimed: the code path proves the blocking removal, and the conformance tests prove child execution and pipe draining complete while a collector is stalled.",
-    "The installed launcher remains the older digest until the staging install releases the corrected source."
+    "Installation status is superseded by docs/evidence-asynchronous-launcher-installed-acceptance.md: the supported installer selected local-060ee907ecddac2b4bcf38ef82a790a5525b54af40edc0ce2e1e855981207812.ps1, whose healthy installed execution passes.",
+    "Shutdown bound is not met on the installed path: with a stalled collector the launcher process closed about 11.6 seconds after stdout against a 1-second drain deadline (LAUNCHER_OBSERVATION_SHUTDOWN_EXCEEDS_DRAIN_DEADLINE). The source-suite PASSED statuses above hold only for their scope; the installed follow-up supersedes any shutdown-bound conclusion and records status FAILED_SHUTDOWN_BOUND. This item is outside the repository's native conformance suites and is not a conformance repair."
   ]
 }

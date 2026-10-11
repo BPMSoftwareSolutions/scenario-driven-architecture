@@ -3,6 +3,10 @@
 Recorded 2026-10-08 America/New_York / 2026-10-09 UTC. Healthy installed
 execution passes; stalled-collector process shutdown fails the declared bound.
 This supplements the source-suite evidence without replacing its receipts.
+This is an installed-path fault-path measurement outside the repository's
+native conformance suites, which remain green; its open status is recorded as
+`LAUNCHER_OBSERVATION_SHUTDOWN_EXCEEDS_DRAIN_DEADLINE` and is not a conformance
+failure.
 
 ## Installation provenance
 

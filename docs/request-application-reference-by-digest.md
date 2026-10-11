@@ -183,6 +183,12 @@ per fixture, with csharp gating live acceptance.
 
 ## 7. Exit criteria
 
+> Kernel-scoped: each acceptance claim in this document records the kernel
+> selected at that step's date. The current installed kernel's live acceptance
+> state (2/3, equity one-of drift recorded) is in
+> [request-declared-change-execution-class.md](request-declared-change-execution-class.md)
+> §4b.
+
 - [x] `applicationRef` in the consumer authority schemas
       (`kernel/schemas/consumer-interface-authority.schema.json`, `$defs`
       `applicationReference`/`declaredApplication`); the four refusal codes are

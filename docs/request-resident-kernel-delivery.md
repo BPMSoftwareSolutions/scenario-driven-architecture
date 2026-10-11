@@ -212,7 +212,10 @@ start-up out of scope; this request is that part. The estate's
   `update-kernel-acceptance-suite-equity-path{,.commit}.sql`. Kernel
   `8af4209310cf69f8debc1f836cb0c7425d869454b5ce4b03c5af533a16f587f3` is
   installed, `VERIFIED` and selected; acceptance is 3/3 `ACCEPTED`; the live
-  `sfx` CLI is green on the new kernel.
+  `sfx` CLI is green on the new kernel. (Kernel `8af42093`-scoped result; the
+  current installed kernel's live acceptance state is in
+  [request-declared-change-execution-class.md](request-declared-change-execution-class.md)
+  §4b.)
 - Governance: K031 ground gains the three resident revert statements
   (`governance/statement-authority.policy.v1.json`, 18 -> 21).
 - Findings recorded, not hidden: (1) the resident-policy commit's in-transaction

@@ -123,10 +123,11 @@ caller. The lifecycle runner keeps Exclusive.
 - Kernel acceptance after install: two recorded invocations pass; the equity
   resolved-live `observedPathDigest` (`sha256:3ad66e25…`) is not in the suite's
   declared one-of set. The equity graph binds none of the declared-change
-  profiles; this is live-estate drift already tracked by
-  `update-kernel-acceptance-suite-equity-path`, recorded rather than hidden
-  (`06-kernel-acceptance.receipt.json`). Re-declaring the one-of value is the
-  estate turn.
+  profiles; this is live-estate drift recorded rather than hidden
+  (`06-kernel-acceptance.receipt.json`). The installed `accept` verb and the
+  live acceptance suite are outside the repository's native conformance suites
+  (CI is green on those); this is neither a conformance failure nor a suite
+  edit. Re-declaring the one-of value is the estate-authority turn in §5.
 
 ## 5. Estate work remaining
 
@@ -138,7 +139,7 @@ caller. The lifecycle runner keeps Exclusive.
 - Admit more writer classes as change kinds as coverage requires; the platform
   invents no writer.
 - Refresh the acceptance suite's equity one-of digest through the estate
-  lifecycle.
+  lifecycle (estate-authority turn; not a conformance-suite repair).
 
 ## 6. Exit criteria
 

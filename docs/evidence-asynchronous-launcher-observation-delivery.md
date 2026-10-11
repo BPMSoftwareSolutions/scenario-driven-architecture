@@ -133,6 +133,11 @@ path was not traced, and this repair must not be attributed to staging latency.
 
 ## 6. Not yet claimed
 
+Neither item below is a native conformance-suite failure: the repository's
+designated suites (C#, Python, Node, Go, Java) are green, and CI does not cover
+the installed-path/fault-path measurements here. They are recorded limits, not
+conformance repairs.
+
 - Full installed-path acceptance (request exit criterion 5): installation and
   healthy delivery now pass; actual process shutdown with a stalled collector
   still exceeds the configured drain deadline.
