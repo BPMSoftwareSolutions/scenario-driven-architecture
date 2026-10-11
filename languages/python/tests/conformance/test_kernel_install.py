@@ -9,6 +9,7 @@ digest.
 from __future__ import annotations
 
 import json
+import platform
 import sys
 from pathlib import Path
 
@@ -277,7 +278,8 @@ def test_provision_against_an_install_root_reads_the_manifest_not_the_injected_r
     install_root = tmp_path / artifact_digest.split(":", 1)[1]
     staging.rename(install_root)
     manifest = contract.build_manifest(
-        "win-x64", "a" * 40, "clean", "publish", artifact_digest,
+        contract.host_rid(platform.system(), platform.machine()),
+        "a" * 40, "clean", "publish", artifact_digest,
         "KernelEntry.py", "python", ["{installRoot}/KernelEntry.py"],
         DECLARED_CREDENTIAL_REFERENCES, DECLARED_BOOT_REFERENCE,
         [{"name": "pyodbc", "version": "0.0.0", "kind": "python-distribution"}])
