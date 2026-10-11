@@ -3,8 +3,12 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
+import socketserver
 import subprocess
 import sys
+import threading
+import time
 
 import pytest
 
@@ -239,3 +243,68 @@ def test_missing_configuration_has_a_failed_total(tmp_path):
     assert "SFX_CONFIG_NOT_FOUND" in result.stderr
     assert records(tmp_path)[-1]["phase"] == "launcher-command"
     assert records(tmp_path)[-1]["status"] == "failed"
+
+
+class _HoldingHandler(socketserver.BaseRequestHandler):
+    """Read the POST and never respond: the accepts-but-never-responds collector."""
+
+    def handle(self):
+        self.request.settimeout(0.5)
+        while not self.server.stopping:
+            try:
+                if not self.request.recv(65536):
+                    return
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+
+
+class _HoldingCollector(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), _HoldingHandler)
+        self.stopping = False
+
+    @property
+    def url(self):
+        return f"http://127.0.0.1:{self.server_address[1]}/events"
+
+
+def test_stalled_collector_does_not_block_the_native_child(launcher, tmp_path):
+    """The launcher drains both pipes while the collector never responds; the
+    child finishes, the result is preserved, and the sender is terminated at the
+    declared drain deadline instead of one request timeout per batch."""
+    (tmp_path / "child.py").write_text('''import json, os, sys
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
+here = os.path.dirname(os.path.abspath(__file__))
+for index in range(1, 201):
+    print("SFX_OBSERVATION " + json.dumps({"testimonyType":"cell-execution-testimony.v1","transportSeq":index}),
+          file=sys.stderr, flush=True)
+with open(os.path.join(here, "child-done.txt"), "w", encoding="utf-8") as handle:
+    handle.write("done")
+print(json.dumps({"contractId":"transport-fixture-result.v1","payload":{"observations":200}}), flush=True)
+sys.exit(0)
+''', encoding="utf-8")
+    collector = _HoldingCollector()
+    thread = threading.Thread(target=collector.serve_forever, daemon=True)
+    thread.start()
+    started = time.monotonic()
+    try:
+        result = launcher(["--capability", "observe", "example", "--json"],
+                          observability={"enabled": True, "url": collector.url,
+                                         "requestTimeoutMs": 10000, "drainDeadlineMs": 1000})
+    finally:
+        collector.stopping = True
+        collector.shutdown()
+        collector.server_close()
+    elapsed_ms = (time.monotonic() - started) * 1000
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "child-done.txt").exists(), "pipe backpressure must not stall the child"
+    assert json.loads(result.stdout) == {"contractId": "transport-fixture-result.v1", "payload": {"observations": 200}}
+    assert "SFX_OBSERVATION_DELIVERY_INCOMPLETE" in result.stderr
+    assert "\"drainTimedOut\":true" in result.stderr
+    assert elapsed_ms < 15000, f"stalled collector held the launcher for {elapsed_ms:.0f}ms"

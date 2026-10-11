@@ -224,5 +224,8 @@ start-up out of scope; this request is that part. The estate's
   deterministic across repeated runs and prices (and the pre-resident binary
   reproduces it), while the boot-authority selection and probe removal do not
   change it; the suite now accepts both honest resolved-live paths; (3) the
-  `invoke-from-transaction` preflight of the objective still refuses with the
-  pre-existing Node `PROVIDER_BINDING_DIVERGENCE` dispatch gap.
+  `invoke-from-transaction` preflight's Node `PROVIDER_BINDING_DIVERGENCE`
+  dispatch gap is closed in the working tree by
+  [evidence-sda-cli-dispatch-preflight-parity.md](evidence-sda-cli-dispatch-preflight-parity.md)
+  (request-named invocation registered and implemented for Node and Python;
+  live uncommitted-state preflight receipts recorded).

@@ -10,6 +10,8 @@ admission and guard restoration.
 
 from __future__ import annotations
 
+import copy
+from dataclasses import replace
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -45,7 +47,7 @@ def admit_change(plan: PreparedChange, read: Callable[..., Mapping[str, Any]]) -
     ):
         reason = recordsets[0][0].get("reason") if isinstance(recordsets, list) and recordsets and recordsets[0] else "ADMITTED_RESULT_REQUIRED"
         raise DeclaredChangeError("DECLARED_CHANGE_ADMISSION_HELD", f"{plan.kind.get('changeKind')}:{reason}")
-    return plan
+    return replace(plan, admission_result=copy.deepcopy(recordsets[0][0]))
 
 
 def resolve_change_in_transaction(

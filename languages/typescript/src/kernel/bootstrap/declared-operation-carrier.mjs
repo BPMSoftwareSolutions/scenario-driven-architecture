@@ -1,6 +1,6 @@
 import { resolveCredentialStoreRealization, resolveCredentialVaultLocators } from './credential-realization.mjs';
 import { declaredAuthorityPortContext } from '../../../runtimes/node/declared-authority-reader.mjs';
-import { resolvePlatformMechanic } from './mechanic-registry.mjs';
+import { resolvePlatformMechanic, resolveSchedulerProviders } from './mechanic-registry.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -62,6 +62,19 @@ export async function executeDeclaredCapability({ capabilityId, scenarioId, name
   const selected = bundle.authority.recordsets[0][0].scenario_id;
   const authority = readRootAuthority(bundle, selected);
   if (!authority) throw new Error('ESTATE_AUTHORITY_NOT_RESOLVED:' + capabilityId);
+  // The carrier resolves the registry's scheduler provider profiles once per
+  // invocation, exactly as the C# carrier does: a graph overlay binding to a
+  // profile (a consumer-runtime request-named invocation, a projected
+  // application, argv reading) resolves its language-native implementation from
+  // declared authority, not from repository code. A fixture carrier that
+  // declares no repository root keeps its injected mechanic resolver.
+  if (context.providers === undefined) {
+    try {
+      context.providers = await resolveSchedulerProviders(context.sdaRoot, context);
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error;
+    }
+  }
   let current = state;
   for (const operation of authority.operations ?? []) {
     if (operation.kind === 'invoke-port') {

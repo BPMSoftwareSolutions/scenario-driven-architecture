@@ -73,10 +73,31 @@
       "factory": true
     },
     {
+      "providerProfileId": "sda-declared-change-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "adapters/semantic_execution_graph_declared_change_provider.py",
+      "providerExport": "create_declared_change_provider",
+      "factory": true
+    },
+    {
       "providerProfileId": "sda-platform-effect-graph-provider.v1",
       "effectClassification": "effect",
       "providerModule": "adapters/semantic_execution_graph_effect_provider.py",
       "providerExport": "create_platform_effect_provider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "node:provider:sda-node-consumer-runtime.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/request_named_capability_invocation_provider.py",
+      "providerExport": "create_request_named_capability_invocation_provider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "csharp:provider:sda-node-consumer-runtime.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/request_named_capability_invocation_provider.py",
+      "providerExport": "create_request_named_capability_invocation_provider",
       "factory": true
     }
   ],
@@ -180,6 +201,13 @@
       "kind": "direct",
       "providerModule": "platform/projected_capability_invocation_provider.py",
       "providerExport": "invoke_projected_capability",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-node-consumer-runtime.v1",
+      "kind": "direct",
+      "providerModule": "platform/request_named_capability_invocation_provider.py",
+      "providerExport": "invoke_request_named_capability",
       "invocation": "configuration"
     },
     {

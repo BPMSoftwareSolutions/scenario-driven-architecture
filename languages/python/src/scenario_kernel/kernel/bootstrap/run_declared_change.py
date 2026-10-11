@@ -44,16 +44,25 @@ _MODES = ("prepare", "dry-run", "preflight", "install", "verify")
 
 # The change scope pins the model exclusively: a write is being prepared on the
 # same transaction, so a concurrent model swap must wait rather than interleave.
+# A writer riding the circuit shares the pin its caller's read session already
+# holds; requesting Exclusive there would deadlock against the caller.
 _PIN_CHANGE_APPLOCK = (
     "DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='sidefx:model-write',"
     "@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=30000; "
     "IF @r<0 THROW 51000,'Cannot pin inspection model',1;"
 )
+_PIN_CHANGE_APPLOCK_SHARED = (
+    "DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='sidefx:model-write',"
+    "@LockMode='Shared',@LockOwner='Transaction',@LockTimeout=30000; "
+    "IF @r<0 THROW 51000,'Cannot pin inspection model',1;"
+)
 
 
-def _open_change_session(cursor: Any, query_row_limit: int) -> tuple[ReadQuerySession, Mapping[str, Any], ReadSessionEvidence]:
+def _open_change_session(cursor: Any, query_row_limit: int, lock_mode: str = "Exclusive") -> tuple[ReadQuerySession, Mapping[str, Any], ReadSessionEvidence]:
     evidence = ReadSessionEvidence(connections=1)
-    cursor.execute(_PIN_CHANGE_APPLOCK)
+    if lock_mode not in ("Exclusive", "Shared"):
+        raise RuntimeError("MODEL_PIN_LOCK_MODE_INVALID")
+    cursor.execute(_PIN_CHANGE_APPLOCK if lock_mode == "Exclusive" else _PIN_CHANGE_APPLOCK_SHARED)
     while cursor.nextset():
         pass
     cursor.execute(PIN_MODEL_STATEMENT)

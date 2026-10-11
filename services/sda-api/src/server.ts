@@ -211,13 +211,24 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
 
     let streamCursor = cursor;
     let closed = false;
+    // Stream delivery never blocks the run: a subscriber that stops reading
+    // pauses this stream at the socket's write bound and resumes on drain. The
+    // paused stream holds at most the last page plus the socket buffer, never an
+    // unbounded delivery queue, and retention stays the buffer's event bound.
+    let paused = false;
     const tick = (): void => {
-      if (closed || res.writableEnded) return;
+      if (closed || res.writableEnded || paused) return;
       const page = record.buffer.after(streamCursor, { limit: PAGE_LIMIT_MAX });
-      if (page.gap) res.write(`event: gap\ndata: ${JSON.stringify(page.gap)}\n\n`);
+      if (page.gap && !res.write(`event: gap\ndata: ${JSON.stringify(page.gap)}\n\n`)) {
+        paused = true;
+        return;
+      }
       for (const event of page.events) {
         streamCursor = event.cursor;
-        res.write(`id: ${event.cursor}\nevent: ${event.kind}\ndata: ${JSON.stringify(event)}\n\n`);
+        if (!res.write(`id: ${event.cursor}\nevent: ${event.kind}\ndata: ${JSON.stringify(event)}\n\n`)) {
+          paused = true;
+          return;
+        }
       }
       if (isTerminal(record) && streamCursor >= record.buffer.latestCursor) {
         res.write(
@@ -234,8 +245,13 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
     };
     const poll = setInterval(tick, STREAM_POLL_MS);
     const keepalive = setInterval(() => {
-      if (!closed && !res.writableEnded) res.write(': keepalive\n\n');
+      if (!closed && !paused && !res.writableEnded) res.write(': keepalive\n\n');
     }, STREAM_KEEPALIVE_MS);
+    res.on('drain', () => {
+      if (!paused || closed || res.writableEnded) return;
+      paused = false;
+      tick();
+    });
     req.on('close', stop);
     tick();
   }

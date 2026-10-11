@@ -255,7 +255,8 @@ public static class CommandCarrier
         string? credentialStoreRealizationId = null,
         JsonObject? outputContext = null,
         Action<JsonObject>? onPresentation = null,
-        IReadOnlyDictionary<string, string>? vaultLocatorBindings = null)
+        IReadOnlyDictionary<string, string>? vaultLocatorBindings = null,
+        DeclaredChangeExecution? executeDeclaredChange = null)
     {
         var authority = commandOperations ?? await ReadOperationsAsync(dataAccess, cancellationToken);
         var request = Validate(envelope, authority);
@@ -287,16 +288,17 @@ public static class CommandCarrier
                 onPlan: capturesPlan ? graph => observedPlan ??= (JsonObject)graph.DeepClone() : null,
                 stopWhenStateMember: stopWhenStateMember,
                 outputContext: outputContext,
-                onPresentation: onPresentation, vaultLocatorBindings: vaultLocatorBindings);
+                onPresentation: onPresentation, vaultLocatorBindings: vaultLocatorBindings,
+                executeDeclaredChange: executeDeclaredChange);
             if (capturesPlan && request["format"] is not null)
                 return await ApplyObservationPresentationAsync(
                     request, authority, result, observedPlan, sdaRoot, dataAccess, sessionEvidence, readQuery,
-                    cancellationToken, credentialStoreRealizationId, vaultLocatorBindings);
+                    cancellationToken, credentialStoreRealizationId, vaultLocatorBindings, executeDeclaredChange);
             return result;
         }
         return await ServeReaderOperationAsync(request, authority, sdaRoot, dataAccess, sessionEvidence, readQuery,
             cancellationToken, credentialStoreRealizationId, circuitTestimony: null, circuitPlan: null,
-            vaultLocatorBindings: vaultLocatorBindings);
+            vaultLocatorBindings: vaultLocatorBindings, executeDeclaredChange: executeDeclaredChange);
     }
 
     /// <summary>
@@ -320,7 +322,8 @@ public static class CommandCarrier
         ReadQuerySession readQuery,
         CancellationToken cancellationToken,
         string? credentialStoreRealizationId,
-        IReadOnlyDictionary<string, string>? vaultLocatorBindings)
+        IReadOnlyDictionary<string, string>? vaultLocatorBindings,
+        DeclaredChangeExecution? executeDeclaredChange)
     {
         var named = request["format"]!.GetValue<string>();
         if (ResolveNamedPresentationOperation(authority, named) is null)
@@ -341,7 +344,8 @@ public static class CommandCarrier
             presentationRequest["namespace"] = request["namespace"]!.DeepClone();
         var served = await ServeReaderOperationAsync(presentationRequest, authority, sdaRoot, dataAccess,
             sessionEvidence, readQuery, cancellationToken, credentialStoreRealizationId,
-            circuitTestimony: observationResult, circuitPlan: observedPlan, vaultLocatorBindings: vaultLocatorBindings);
+            circuitTestimony: observationResult, circuitPlan: observedPlan, vaultLocatorBindings: vaultLocatorBindings,
+            executeDeclaredChange: executeDeclaredChange);
         if (served["outcome"] is not JsonObject servedOutcome)
             throw new InvalidOperationException("DECLARED_PRESENTATION_NOT_SERVED:" + named);
         if (servedOutcome["display"] is not null)
@@ -372,7 +376,8 @@ public static class CommandCarrier
         string? credentialStoreRealizationId = null,
         JsonObject? circuitTestimony = null,
         JsonObject? circuitPlan = null,
-        IReadOnlyDictionary<string, string>? vaultLocatorBindings = null)
+        IReadOnlyDictionary<string, string>? vaultLocatorBindings = null,
+        DeclaredChangeExecution? executeDeclaredChange = null)
     {
         var verb = request["verb"]!.GetValue<string>();
         var spec = DeclaredOperation(authority, request)
@@ -474,7 +479,8 @@ public static class CommandCarrier
         {
             Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
             ReadQuery = InvocationBoot.CreateReadQueryBinding(readQuery, sessionEvidence, cancellationToken),
-            ResolveDeclaredApplication = InvocationBoot.CreateDeclaredApplicationResolver(dataAccess)
+            ResolveDeclaredApplication = InvocationBoot.CreateDeclaredApplicationResolver(dataAccess),
+            ExecuteDeclaredChange = executeDeclaredChange
         };
         var context = new CarrierContext
         {

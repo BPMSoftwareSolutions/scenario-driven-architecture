@@ -358,6 +358,48 @@ nine corrected declarations, schema refresh, then delete the restore pair. Forma
 and the nine-row correction table are in the evidence doc. UNPROVEN: a face-resolution row proving
 the equality law (0 rows), non-terminal divergences, superseded invocation rows.
 
+### 8.12 Request-named invocation Node/Python parity (SDA working tree, 2026-10-08)
+
+The C# request-named provider's profiles are now declared and implemented for
+Node and Python: `node:provider:sda-node-consumer-runtime.v1` and
+`csharp:provider:sda-node-consumer-runtime.v1` in both registries, plus the
+direct `sda-node-consumer-runtime.v1` event port. Node/Python carriers resolve
+registry scheduler providers onto the invocation context (Node previously used
+only the estate port's `configuration.providers`), and nested reads reuse the
+caller's pinned session, evidence and invocation chain. Shared corpus
+`conformance/corpus/request-named-capability-invocation/request-named-invocation.v1.json`
+runs in all three languages. Live uncommitted-state preflight receipts (C#-
+equivalent nested result; an in-transaction child change observed; deterministic
+refusals) are in `docs/evidence-sda-cli-dispatch-preflight-parity.md`; the
+estate commit twin and deck regeneration remain.
+
+### 8.13 Governed write execution classes (SDA working tree, 2026-10-11)
+
+Owner ruling: the former "invocation path is read-only by law" sentence is
+retired; writers are legitimate execution effects under the Governed Read/Write
+Execution Law. Two Node profiles are declared, with Python/C# parity pending:
+
+- `sda-declared-write-graph-provider.v1` (statement-level write through the
+  pinned write-receipt seam) — `semantic-execution-graph-declared-write-provider.mjs`;
+- `sda-declared-change-graph-provider.v1` (the estate's existing writers) —
+  `semantic-execution-graph-declared-change-provider.mjs` (node),
+  `Adapters/Graph/SemanticExecutionGraphDeclaredChangeProvider.cs` (csharp),
+  `adapters/semantic_execution_graph_declared_change_provider.py` (python) +
+  the governed host runners `declared-change-runner.mjs` /
+  `DeclaredChange.cs`+`DeclaredChangeRunner.cs` / `declared_change_runner.py`
+  (boot configuration `declaredChangeMode`, default `preflight`; `install`
+  opt-in; the circuit seat pins the model Shared).
+
+Live receipts 2026-10-11 (model 34): estate capability `apply-declared-change`
+installed by migration pair `declare-declared-change-writer-capability`;
+Node preflight `ROLLED_BACK` with admitted before-state; Node install
+`COMMITTED` (`declared-change-writer-proof`); installed C# kernel `cf98db9d…`
+with `declaredChangeMode: install` committed a **first-install mutation**
+(`declared-change-writer-csharp`), verified by invoking the registered scenario.
+Evidence: `SDA:docs/request-declared-change-execution-class.md`,
+`sfx-embody/evidence/declared-change-execution/`. Kernel acceptance: equity
+one-of digest drift recorded, not hidden.
+
 ### Current state
 
 The CLI invoke lane's earlier fork was withdrawn; the declaration-only surface now stands at the

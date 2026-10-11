@@ -9,7 +9,7 @@
     "build": "node ../../languages/typescript/node_modules/typescript/bin/tsc -p tsconfig.json",
     "typecheck": "node ../../languages/typescript/node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
     "start": "node dist/src/main.js",
-    "test": "npm run build && node --test dist/test/buffer.test.js dist/test/observation.test.js dist/test/graph.test.js dist/test/capability-graph.test.js dist/test/resident-delivery.test.js",
+    "test": "npm run build && node --test dist/test/buffer.test.js dist/test/observation.test.js dist/test/graph.test.js dist/test/capability-graph.test.js dist/test/resident-delivery.test.js dist/test/observation-transport.test.js",
     "test:live": "npm run build && node --test dist/test/live-smoke.test.js"
   },
   "engines": {

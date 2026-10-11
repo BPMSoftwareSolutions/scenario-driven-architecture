@@ -35,3 +35,33 @@ export async function resolvePlatformMechanic(binding, context) {
   const providerModule = await import(new URL(moduleRoot + '/' + entry.providerModule, sdaBaseUrl(context.sdaRoot)).href);
   return typeof providerModule[entry.providerExport] === 'function' ? providerModule[entry.providerExport] : null;
 }
+
+// The target's admitted scheduler provider profiles: every profile the graph
+// overlay may bind resolves from the registry, exactly as the C# kernel's
+// MechanicRegistry resolves its scheduler providers. A factory export builds
+// one provider per carrier context, so occurrence and effect state stay
+// invocation-owned. The registry is declared authority; no profile identity
+// lives in code.
+export async function resolveSchedulerProviders(sdaRoot, host = {}) {
+  const registry = await readNodeMechanicRegistry(sdaRoot);
+  const providers = {};
+  for (const entry of registry.schedulerProviders ?? []) {
+    if (entry === null || typeof entry !== 'object') continue;
+    const { providerProfileId, providerModule, providerExport, factory } = entry;
+    if (typeof providerProfileId !== 'string' || typeof providerModule !== 'string' || typeof providerExport !== 'string') {
+      throw new Error('SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID');
+    }
+    const moduleRoot = typeof registry.providerModuleRoot === 'string' ? registry.providerModuleRoot : '';
+    const loaded = await import(new URL(moduleRoot + '/' + providerModule, sdaBaseUrl(sdaRoot)).href);
+    const exported = loaded[providerExport];
+    if (typeof exported !== 'function') {
+      throw new Error(`SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING: '${providerExport}'`);
+    }
+    const provider = factory === true ? exported(host) : exported;
+    if (typeof provider !== 'function') {
+      throw new Error('SEMANTIC_EXECUTION_GRAPH_PROVIDER_FACTORY_INVALID:' + providerProfileId);
+    }
+    providers[providerProfileId] = provider;
+  }
+  return providers;
+}

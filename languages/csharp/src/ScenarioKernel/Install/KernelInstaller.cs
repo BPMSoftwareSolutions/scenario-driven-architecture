@@ -235,11 +235,14 @@ public static class KernelInstaller
             ?? FindSourceRoot());
         if (!File.Exists(Path.Combine(sourceRoot, KernelProject.Replace('/', Path.DirectorySeparatorChar))))
             throw new KernelInstallException("KERNEL_SOURCE_NOT_FOUND", $"No {KernelProject} under {sourceRoot}.");
-        var dirtyScope = new[] { "languages/csharp", MechanicAuthorityRoot };
-        var dirty = Git(sourceRoot, ["status", "--porcelain", "--", ":(exclude)languages/csharp/src/ScenarioKernel/Install", .. dirtyScope]);
+        var dirtyScope = new[] { "languages/csharp", MechanicAuthorityRoot };        var dirty = Git(sourceRoot, ["status", "--porcelain", "--", ":(exclude)languages/csharp/src/ScenarioKernel/Install", .. dirtyScope]);
         if (dirty is null)
             throw new KernelInstallException("KERNEL_SOURCE_NOT_A_REPOSITORY", $"{sourceRoot} is not a git checkout.");
         var allowDirty = options["allowDirty"]?.GetValue<bool>() == true;
+        var declaredChangeMode = OptionalText(options, "declaredChangeMode") ?? "preflight";
+        if (declaredChangeMode is not ("preflight" or "install"))
+            throw new KernelInstallException("DECLARED_CHANGE_RUNNER_MODE_INVALID",
+                "--declared-change-mode must be preflight or install.", 2);
         if (dirty.Length > 0 && !allowDirty)
             throw new KernelInstallException("KERNEL_SOURCE_DIRTY", $"The published inputs are dirty:\n{dirty}", 4,
                 new JsonObject { ["dirtyScope"] = new JsonArray(dirtyScope.Select(item => (JsonNode?)item).ToArray()) });
@@ -254,7 +257,7 @@ public static class KernelInstaller
         try
         {
             var publish = Publish(sourceRoot, rid, staging, artifactsDir, profile.EntryPoint);
-            Assemble(sourceRoot, staging, profile.HostOs);
+            Assemble(sourceRoot, staging, profile.HostOs, declaredChangeMode);
             var stagedDependencies = InspectStagedDependencies(staging, rid, profile.EntryPoint);
             var artifactDigest = ArtifactDigestOf(staging);
             var digestHex = artifactDigest["sha256:".Length..];
@@ -416,7 +419,7 @@ public static class KernelInstaller
         }
     }
 
-    private static void Assemble(string sourceRoot, string staging, string hostOs)
+    private static void Assemble(string sourceRoot, string staging, string hostOs, string declaredChangeMode)
     {
         var authoritySource = Path.Combine(sourceRoot, MechanicAuthorityRoot.Replace('/', Path.DirectorySeparatorChar));
         if (!Directory.Exists(authoritySource))
@@ -428,6 +431,7 @@ public static class KernelInstaller
         {
             ["configurationType"] = "sfx-database-memory-runtime.v1",
             ["sdaRoot"] = ".",
+            ["declaredChangeMode"] = declaredChangeMode,
             ["credentialVaultStoreLocator"] = VaultRealizations[hostOs]["storeLocator"]!.DeepClone(),
             ["credentialVaultLocatorBindings"] = new JsonObject
             {

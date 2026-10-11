@@ -34,7 +34,8 @@ public static class InvocationBoot
         JsonObject? outputContext = null,
         Action<JsonObject>? onPresentation = null,
         IReadOnlyList<string>? invocationChain = null,
-        IReadOnlyDictionary<string, string>? vaultLocatorBindings = null)
+        IReadOnlyDictionary<string, string>? vaultLocatorBindings = null,
+        DeclaredChangeExecution? executeDeclaredChange = null)
     {
         void Observe(JsonObject value)
         {
@@ -234,7 +235,8 @@ public static class InvocationBoot
             ReadQuery = CreateReadQueryBinding(readQuery, sessionEvidence, cancellationToken),
             InvokePlatformEffect = MechanicRegistry.CreateEffectDispatcher(sdaRoot, effectContext),
             ObservationSink = observationSink,
-            ResolveDeclaredApplication = CreateDeclaredApplicationResolver(dataAccess)
+            ResolveDeclaredApplication = CreateDeclaredApplicationResolver(dataAccess),
+            ExecuteDeclaredChange = executeDeclaredChange
         };
         // The declared stop (`stopWhen.stateMember` on the operation row): the
         // carrier returns the running state once it carries the declared member,
@@ -480,7 +482,8 @@ public static class InvocationBoot
                 return await InvokeDeclaredCapabilityInSessionAsync(
                     request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken,
                     bootConfiguration.CredentialVault.RealizationId, onPresentation: onPresentation,
-                    vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings);
+                    vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings,
+                    executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration));
             },
             cancellationToken);
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)

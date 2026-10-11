@@ -4,12 +4,15 @@ import { executePreparedChange } from './declared-change.mjs';
 
 // Authority is read on the same model pin and connection as the write. Preparing
 // retains its digest and model identity so dry-run/preflight/install cannot
-// silently resolve different declarations or a different selected estate.
-export async function resolveChangeInTransaction({ transaction, sql, request, pin = pinModel, prepare = false }) {
+// silently resolve different declarations or a different selected estate. The
+// lifecycle path pins Exclusive; a writer riding the circuit shares the pin its
+// caller's read session already holds (the outer session owns the coherence
+// window, so the writer cannot take Exclusive without deadlocking the caller).
+export async function resolveChangeInTransaction({ transaction, sql, request, pin = pinModel, prepare = false, lockMode = 'Exclusive' }) {
   if (request?.requestType !== 'declared-change-request.v2'
     || Object.keys(request).some(key => !['requestType', 'change', 'authorityDigest', 'parametersDigest', 'modelId'].includes(key)))
     throw new Error('DECLARED_CHANGE_REQUEST_INVALID');
-  const pinned = await pin(transaction, { lockMode: 'Exclusive' });
+  const pinned = await pin(transaction, { lockMode });
   const access = await createDataAccess({ sql, transaction,
     query: (statement, { input } = {}) => new sql.Request(transaction)
       .input('estate_model_pk', sql.BigInt, pinned.estate_model_pk)

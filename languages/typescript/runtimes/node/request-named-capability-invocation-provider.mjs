@@ -1,0 +1,168 @@
+import { bindValueAt, valueAt } from "./native-mechanic-primitives.mjs";
+import { invokeDeclaredCapabilityInSession } from "../../src/kernel/bootstrap/invocation-boot.mjs";
+import { executeDeclaredCapability } from "../../src/kernel/bootstrap/declared-operation-carrier.mjs";
+
+// The Node body for the request-named capability invocation mechanic. The
+// target is named by the carrier at the declared `capabilityIdPath`; the
+// target's request at the declared `requestPath` executes through the same
+// entry path a direct invocation uses: its declared input mapping, its
+// authority read, its compiled graph and its scheduled cells, under the
+// caller's pinned read session and governed effect seams. A carrier that owns
+// no such session keeps the declared-operations route. The returned value is
+// the declared invocation envelope: the named identity at the declared path,
+// the canonical kernel disposition, and the nested outcome at the declared
+// `resultPath`. No capability, scenario, contract or target is named here;
+// every choice is declared configuration.
+const DATABASE_AUTHORITY_SOURCE = "DATABASE";
+const RETAIN_NESTED_EXECUTION = "retain-nested-execution";
+const TERMINATED_DISPOSITION = "terminated";
+
+const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
+
+function declaredConfiguration(configuration) {
+  return configuration?.binding?.configuration ?? configuration ?? {};
+}
+
+function declaredPath(configuration, member) {
+  const path = configuration[member];
+  if (typeof path !== "string" || path.length === 0) {
+    throw new Error("REQUEST_NAMED_INVOCATION_PATH_NOT_DECLARED:" + member);
+  }
+  return path;
+}
+
+function optionalPath(configuration, member) {
+  const path = configuration[member];
+  return typeof path === "string" && path.length > 0 ? path : null;
+}
+
+function declaredString(source, dottedPath) {
+  if (typeof dottedPath !== "string") return null;
+  const value = valueAt(source, dottedPath);
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+// The C# `KernelEntry.ScenarioOutput` law: the delivery envelope carries the
+// declared scenario output as `outcome.result`; when that result is the graph
+// scheduler's record, the declared output is its terminal `outcome` member,
+// and otherwise the carrier result itself is the declared output.
+export function scenarioOutput(outcome) {
+  if (!object(outcome)) return outcome ?? null;
+  const result = outcome.result;
+  if (result === null || result === undefined || typeof result !== "object" || Array.isArray(result)) return result ?? null;
+  return result.cellTestimony !== undefined || result.edgeTestimony !== undefined
+    ? result.outcome ?? null
+    : result;
+}
+
+function bindDeclaredValue(envelope, dottedPath, value) {
+  try {
+    return bindValueAt(envelope, dottedPath, value);
+  } catch (error) {
+    throw new Error("REQUEST_NAMED_INVOCATION_RESULT_PATH_INVALID:" + dottedPath);
+  }
+}
+
+async function invokeAsync(configuration, input, host) {
+  const capabilityIdPath = declaredPath(configuration, "capabilityIdPath");
+  const requestPath = declaredPath(configuration, "requestPath");
+  const resultPath = declaredPath(configuration, "resultPath");
+  const authoritySource = configuration.authoritySource;
+  if (typeof authoritySource !== "string") {
+    throw new Error("REQUEST_NAMED_INVOCATION_AUTHORITY_SOURCE_NOT_DECLARED");
+  }
+  if (authoritySource !== DATABASE_AUTHORITY_SOURCE) {
+    throw new Error("REQUEST_NAMED_INVOCATION_AUTHORITY_SOURCE_NOT_SUPPORTED:" + authoritySource);
+  }
+  const lineageMode = configuration.lineageMode;
+  if (typeof lineageMode !== "string") {
+    throw new Error("REQUEST_NAMED_INVOCATION_LINEAGE_MODE_NOT_DECLARED");
+  }
+  if (lineageMode !== RETAIN_NESTED_EXECUTION) {
+    throw new Error("REQUEST_NAMED_INVOCATION_LINEAGE_MODE_UNSUPPORTED:" + lineageMode);
+  }
+  const capabilityId = declaredString(input, capabilityIdPath);
+  if (capabilityId === null) {
+    throw new Error("REQUEST_NAMED_INVOCATION_CAPABILITY_ID_MISSING:" + capabilityIdPath);
+  }
+  const invocationChain = Array.isArray(host.invocationChain) ? host.invocationChain : [];
+  if (invocationChain.includes(capabilityId)) {
+    throw new Error("ESTATE_COMPOSITION_CYCLE:" + capabilityId);
+  }
+  const namespaceId = declaredString(input, optionalPath(configuration, "namespacePath"));
+  const scenarioId = declaredString(input, optionalPath(configuration, "scenarioPath"));
+  // The declared request is the target's own CLI input: the direct entry path
+  // binds it through the target's declared input mapping and reads, compiles
+  // and executes the target's graph, so every mechanic resolves exactly as a
+  // direct invocation resolves it -- effect ports included. The nested request
+  // adopts the same pinned read session, governed effect seams and
+  // credential-store realization the carrier declares. A carrier that declares
+  // no pinned session (a reader or fixture carrier) keeps the
+  // declared-operations route.
+  const suppliedRequest = valueAt(input, requestPath);
+  const nestedChain = [...invocationChain, capabilityId];
+  let outcome;
+  if (typeof host.readQuery === "function") {
+    const request = { subject: capabilityId };
+    if (suppliedRequest !== undefined && suppliedRequest !== null) request.input = structuredClone(suppliedRequest);
+    if (object(input) && input.inputType !== undefined && input.inputType !== null) {
+      request.inputType = structuredClone(input.inputType);
+    }
+    if (namespaceId !== null) request.namespace = namespaceId;
+    if (scenarioId !== null) request.scenario = scenarioId;
+    const delivery = await invokeDeclaredCapabilityInSession({
+      request,
+      sdaRoot: host.sdaRoot,
+      credentialVault: host.credentialVault,
+      readQuery: host.readQuery,
+      sessionEvidence: host.sessionEvidence,
+      effectContextOverrides: host.effectContextOverrides,
+      invocationChain: nestedChain,
+      ...(typeof host.executeDeclaredChange === "function" ? { declaredChangeRunner: host.executeDeclaredChange } : {})
+    });
+    outcome = scenarioOutput(delivery?.outcome);
+  } else {
+    // The declared-operations route: a carrier that owns no pinned read session
+    // (a reader or fixture carrier) re-enters the declared-operations carrier
+    // with the extended chain, exactly as the direct entry path would. The
+    // pinned-session, provider and credential seams are not carried: that
+    // carrier resolves its own.
+    const request = suppliedRequest ?? input;
+    const nested = {
+      sdaRoot: host.sdaRoot,
+      invocationChain: nestedChain,
+      ...(host.readAuthority === undefined ? {} : { readAuthority: host.readAuthority }),
+      ...(host.resolveMechanic === undefined ? {} : { resolveMechanic: host.resolveMechanic }),
+      ...(host.deliveryTarget === undefined ? {} : { deliveryTarget: host.deliveryTarget }),
+      ...(host.effectContextOverrides === undefined ? {} : { effectContextOverrides: host.effectContextOverrides }),
+      ...(host.credentialVault === undefined ? {} : { credentialVault: host.credentialVault })
+    };
+    outcome = await executeDeclaredCapability(
+      { capabilityId, scenarioId, namespaceId },
+      request === undefined || request === null ? request : structuredClone(request),
+      nested);
+  }
+  let envelope = {};
+  envelope = bindDeclaredValue(envelope, capabilityIdPath, capabilityId);
+  envelope.disposition = TERMINATED_DISPOSITION;
+  return bindDeclaredValue(envelope, resultPath, outcome);
+}
+
+// The scheduler-shaped factory: the graph overlay binds the request-named
+// mechanic's profile, and this provider executes the named target under the
+// invocation context the host carries (pinned read session, governed effects,
+// invocation chain).
+export function createRequestNamedCapabilityInvocationProvider(host = {}) {
+  return async function invokeRequestNamedCapability(input, context) {
+    const value = await invokeAsync(declaredConfiguration(context?.configuration), input, host);
+    return { outcomeValue: value };
+  };
+}
+
+// The direct event-port entry: a declared `invoke-port` operation resolves the
+// platform capability to this function and threads the running carrier as the
+// input. The invocation context is the carrier context the port invocation
+// received.
+export async function invokeRequestNamedCapability(configuration, input, context) {
+  return invokeAsync(declaredConfiguration(configuration), input, context ?? {});
+}

@@ -81,7 +81,7 @@ export async function invokeFromTransaction({ experimentFile, declaredChangeFile
       async (readQuery, sessionEvidence) => {
         if (changePlan) {
           outcome.verification = await verifyDeclaredChange(changePlan, request =>
-            invokeDeclaredCapabilityInSession({ request, sdaRoot, credentialVault, readQuery, sessionEvidence, effectContextOverrides }));
+            invokeDeclaredCapabilityInSession({ request, sdaRoot, credentialVault, readQuery, sessionEvidence, effectContextOverrides, bootConfiguration: config }));
           outcome.result = outcome.verification[0].result;
           return;
         }
@@ -98,7 +98,7 @@ export async function invokeFromTransaction({ experimentFile, declaredChangeFile
           authorityRows: bundle.authority.rowCounts, closureRows: bundle.closure.rowCounts, mechanicRows: bundle.mechanics.rowCounts };
 
         const execution = await invokeDeclaredCapabilityInSession({ request: { subject: capabilityId, input },
-          sdaRoot, credentialVault, readQuery, sessionEvidence, effectContextOverrides });
+          sdaRoot, credentialVault, readQuery, sessionEvidence, effectContextOverrides, bootConfiguration: config });
         const result = execution.outcome.result;
         outcome.evidence = execution.outcome.evidence;
         outcome.evidence.readSession = sessionEvidence;
@@ -114,7 +114,7 @@ export async function invokeFromTransaction({ experimentFile, declaredChangeFile
             }
             const caseExecution = test.executeSubject === false ? null
               : await invokeDeclaredCapabilityInSession({ request: { subject: test.capabilityId, input: test.input },
-                sdaRoot, credentialVault, readQuery, sessionEvidence, effectContextOverrides });
+                sdaRoot, credentialVault, readQuery, sessionEvidence, effectContextOverrides, bootConfiguration: config });
             const caseResult = caseExecution?.outcome?.result ?? null;
             outcome.currentCase = { name: test.name, result: caseResult };
             for (const [field, expected] of Object.entries(test.expected ?? {})) {

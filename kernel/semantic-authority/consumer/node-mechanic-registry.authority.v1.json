@@ -95,10 +95,38 @@
       "factory": true
     },
     {
+      "providerProfileId": "sda-declared-write-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "semantic-execution-graph-declared-write-provider.mjs",
+      "providerExport": "createDeclaredWriteProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-declared-change-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "semantic-execution-graph-declared-change-provider.mjs",
+      "providerExport": "createDeclaredChangeProvider",
+      "factory": true
+    },
+    {
       "providerProfileId": "sda-platform-effect-graph-provider.v1",
       "effectClassification": "effect",
       "providerModule": "semantic-execution-graph-effect-provider.mjs",
       "providerExport": "createPlatformEffectProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "node:provider:sda-node-consumer-runtime.v1",
+      "effectClassification": "effect",
+      "providerModule": "request-named-capability-invocation-provider.mjs",
+      "providerExport": "createRequestNamedCapabilityInvocationProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "csharp:provider:sda-node-consumer-runtime.v1",
+      "effectClassification": "effect",
+      "providerModule": "request-named-capability-invocation-provider.mjs",
+      "providerExport": "createRequestNamedCapabilityInvocationProvider",
       "factory": true
     }
   ],
@@ -247,6 +275,13 @@
       "providerModule": "semantic-transformation-evaluator.mjs",
       "providerExport": "evaluateExpression",
       "invocation": "transformation"
+    },
+    {
+      "platformCapabilityId": "sda-node-consumer-runtime.v1",
+      "kind": "direct",
+      "providerModule": "request-named-capability-invocation-provider.mjs",
+      "providerExport": "invokeRequestNamedCapability",
+      "invocation": "configuration"
     },
     {
       "platformCapabilityId": "sda-filesystem-artifact-store.v1",

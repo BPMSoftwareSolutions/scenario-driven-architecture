@@ -47,7 +47,12 @@ export function readKernelBootConfiguration() {
   return { sdaRoot: SDA_KERNEL_ROOT,
     connectionCredentialReference: DEFAULT_CONNECTION_CREDENTIAL_REFERENCE,
     credentialVault: credentialVaultConfiguration(),
-    queryRowLimit: DEFAULT_QUERY_ROW_LIMIT, requestTimeoutMs: DEFAULT_REQUEST_TIMEOUT_MS };
+    queryRowLimit: DEFAULT_QUERY_ROW_LIMIT, requestTimeoutMs: DEFAULT_REQUEST_TIMEOUT_MS,
+    // The governed declared-change execution class defaults to the proof mode:
+    // the change is fully executed and rolled back. An operator opts a host
+    // into durable installs with `declaredChangeMode: "install"`; the change
+    // admission still authorizes the writer either way.
+    declaredChangeMode: 'preflight' };
 }
 
 // A lifecycle caller may still supply a boot file; only the keys above are boot
@@ -69,6 +74,10 @@ export async function readRuntimeConfiguration(configurationFile) {
   config.credentialVault = credentialVaultConfiguration(declared);
   for (const key of ['queryRowLimit', 'requestTimeoutMs']) {
     if (declared[key] !== undefined) config[key] = declared[key];
+  }
+  if (declared.declaredChangeMode !== undefined) {
+    if (!['preflight', 'install'].includes(declared.declaredChangeMode)) throw new Error('DECLARED_CHANGE_RUNNER_MODE_INVALID');
+    config.declaredChangeMode = declared.declaredChangeMode;
   }
   return config;
 }

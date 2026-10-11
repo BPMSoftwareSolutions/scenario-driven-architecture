@@ -7,6 +7,7 @@ import { readAuthority } from './authority-read.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
+import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { executionGraphCapturedRecord } from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
 import { createSynchronousSchemaAdmission } from '../../../runtimes/node/schema-contract-admission-provider.mjs';
@@ -160,7 +161,7 @@ export function canonicalInputValue(graphSource, declared, inputType, raw, { bin
 // owns the connection, so a lifecycle preflight can run the same production
 // reads against an uncommitted transaction. The declared meaning lives in rows;
 // this function chooses none of it.
-export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, effectContextOverrides }) {
+export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, effectContextOverrides, invocationChain, declaredChangeRunner, bootConfiguration }) {
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
   const observe = value => { observations.push(value); try { onObservation?.(value); } catch { /* Observation is not execution authority. */ } };
@@ -193,8 +194,9 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   };
   const delivery = await measure('readExecutionDelivery', () => readExecutionDelivery({ readQuery }));
   authorityIdentity = delivery;
+  const requestScenarioId = request.scenarioId ?? request.scenario;
   const selection = { capabilityId: request.subject,
-    ...(request.scenarioId === undefined ? {} : { scenarioId: request.scenarioId }),
+    ...(requestScenarioId === undefined ? {} : { scenarioId: requestScenarioId }),
     ...(request.namespace === undefined ? {} : { namespaceId: request.namespace }), target: delivery.defaultTarget };
   let plan = null;
   let capturedRecordFailure = null;
@@ -212,7 +214,16 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   const executionContext = { sdaRoot, credentialVault, deliveryTarget: delivery.defaultTarget,
     resolveDeclaredApplication: createDeclaredApplicationResolver({ readQuery }),
     spawnDeclared: processEvidence?.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
-    onState: capturePlan,
+    onState: capturePlan, sessionEvidence,
+    // The governed write execution class: a declared change resolves, admits
+    // and executes through the host runner (its own writer-identity
+    // transaction); the circuit observes the receipt, not a promise.
+    executeDeclaredChange: declaredChangeRunner ?? createDeclaredChangeRunner({ bootConfiguration }),
+    // The invocation's own capability heads the request-named chain, so a
+    // direct self-invocation is refused as the composition cycle it is even
+    // before its request is read. A nested request-named invocation extends the
+    // chain its caller handed in.
+    invocationChain: invocationChain ?? [request.subject],
     // The host's vault locator bindings ride the effect context to the
     // realization, so the boot compiles the declared graph exactly as declared.
     effectContextOverrides: {
@@ -265,7 +276,7 @@ export async function invokeDeclaredCapability({ request, onObservation, bootCon
   const processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
   const setupTime = performance.now();
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    (readQuery, sessionEvidence) => invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence }));
+    (readQuery, sessionEvidence) => invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, bootConfiguration: config }));
   if (result.outcome?.evidence) {
     result.outcome.evidence.timings.processSetup = setupTime;
     result.outcome.evidence.timings.processTotal = performance.now();

@@ -36,6 +36,11 @@ class CarrierContext:
     providers: dict[str, Callable[..., object]] = field(default_factory=dict)
     mechanics: Mapping[str, Any] | None = None
     declarations: dict[str, AuthorityBundle] = field(default_factory=dict)
+    # The capabilities already being invoked through the declared request-named
+    # seam in this invocation's ancestry. A target that names a capability
+    # already on the chain is a composition cycle and is refused, exactly as the
+    # composed-scenario ancestry refuses one.
+    invocation_chain: tuple[str, ...] = ()
     # A stopping point: after a declared operation whose resulting state
     # satisfies it, the carrier returns that state and runs no later operation.
     # The stop is declared by the operation row (`stopWhen.stateMember`,
@@ -110,7 +115,14 @@ def execute_declared_capability(
     if authority is None:
         raise RuntimeError("ESTATE_AUTHORITY_NOT_RESOLVED:" + capability_id)
     scheduler_providers = context.providers or resolve_scheduler_providers(
-        context.sda_root, {"sdaRoot": str(context.sda_root), **context.host}
+        context.sda_root,
+        {
+            "sdaRoot": str(context.sda_root),
+            **context.host,
+            "invocationChain": context.invocation_chain,
+            "sessionEvidence": context.host.get("sessionEvidence"),
+            "dataAccess": context.data_access,
+        },
     )
     context.providers = scheduler_providers
     current = state
@@ -133,7 +145,15 @@ def execute_declared_capability(
                 raise RuntimeError(
                     "PLATFORM_MECHANIC_NOT_DECLARED:" + capability_id + ":" + str(operation.get("portId"))
                 )
-            port_context: PortContext = {"sdaRoot": str(context.sda_root), "providers": scheduler_providers}
+            port_context: PortContext = {
+                "sdaRoot": str(context.sda_root),
+                "providers": scheduler_providers,
+                "invocationChain": context.invocation_chain,
+                "sessionEvidence": context.host.get("sessionEvidence"),
+                "dataAccess": context.data_access,
+                "readQuery": context.host.get("readQuery"),
+                "effectContext": context.host.get("effectContext"),
+            }
             if context.on_testimony is not None:
                 port_context["on_testimony"] = context.on_testimony
             # The boot's declared-application resolver travels to the mechanic

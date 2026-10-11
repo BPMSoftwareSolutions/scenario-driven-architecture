@@ -2,6 +2,7 @@ import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-time
 import { resolveOutput } from './command-output.mjs';
 import { createHash } from 'node:crypto';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
+import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
 import { canonicalInputValue, deriveReading, loadExpressionEvaluator, readCliConfiguration } from './invocation-boot.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { contentBytes, createDataAccess } from './data-access.mjs';
@@ -382,9 +383,9 @@ export function createObservationFilter(authority) {
 // that owns the pinned session (`readQuery`, `readAuthority`); this function
 // never opens a connection, names a repository or selects meaning.
 export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVault, onObservation, spawnDeclared, outputContext,
-  readAuthority: suppliedAuthorityReader, readQuery, rootExecutionId, signal, collectProviderExecution, effectContextOverrides,
+  readAuthority: suppliedAuthorityReader, readQuery, sessionEvidence, rootExecutionId, signal, collectProviderExecution, effectContextOverrides,
   evaluateExpression: suppliedEvaluateExpression, resolveMechanic, dataAccess: suppliedDataAccess, commandOperations: suppliedCommandOperations,
-  cliInvocationContract: suppliedCliInvocationContract }) {
+  cliInvocationContract: suppliedCliInvocationContract, declaredChangeRunner }) {
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
   const observe = value => { observations.push(value); try { onObservation?.(value); } catch { /* Observation is not execution authority. */ } };
@@ -454,7 +455,14 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // as declared and the carrier never rewrites it before compile.
   const config = { sdaRoot, credentialVault, spawnDeclared, onObservation: observe, readAuthority: readSelectedAuthority, readQuery,
     resolveDeclaredApplication: createDeclaredApplicationResolver({ dataAccess: suppliedDataAccess, readQuery }),
-    rootExecutionId, signal, collectProviderExecution,
+    rootExecutionId, signal, collectProviderExecution, sessionEvidence,
+    // The governed write execution class travels every invocation context; a
+    // graph cell bound to the declared-change provider consumes it.
+    executeDeclaredChange: declaredChangeRunner ?? createDeclaredChangeRunner(),
+    // The invoked capability heads the request-named chain; a nested
+    // request-named invocation extends it so direct and indirect composition
+    // cycles refuse deterministically.
+    invocationChain: [selection.capabilityId],
     effectContextOverrides: {
       ...(credentialVault?.locatorBindings === undefined ? {} : { vaultLocatorBindings: credentialVault.locatorBindings }),
       ...(object(effectContextOverrides) ? effectContextOverrides : {}) },

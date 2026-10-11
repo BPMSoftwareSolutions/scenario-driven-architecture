@@ -21,6 +21,11 @@ public static class DatabaseReadSession
         "@LockMode='Shared',@LockOwner='Transaction',@LockTimeout=30000; " +
         "IF @r<0 THROW 51000,'Cannot pin inspection model',1;";
 
+    public const string PinModelExclusiveApplock =
+        "DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='sidefx:model-write'," +
+        "@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=30000; " +
+        "IF @r<0 THROW 51000,'Cannot pin inspection model',1;";
+
     public const string PinModelStatement =
         "SELECT m.estate_model_pk," +
         "'sha256:'+LOWER(CONVERT(varchar(64),s.snapshot_digest,2)) snapshot_id," +
@@ -93,10 +98,12 @@ public static class DatabaseReadSession
         };
     }
 
-    public static async Task<JsonObject> PinModelAsync(SqlConnection connection, SqlTransaction transaction, CancellationToken cancellationToken, int requestTimeoutMs = RuntimeConfiguration.DefaultRequestTimeoutMs)
+    public static async Task<JsonObject> PinModelAsync(SqlConnection connection, SqlTransaction transaction, CancellationToken cancellationToken, int requestTimeoutMs = RuntimeConfiguration.DefaultRequestTimeoutMs, string lockMode = "Shared")
     {
+        if (lockMode is not ("Shared" or "Exclusive")) throw new InvalidOperationException("MODEL_PIN_LOCK_MODE_INVALID");
         var commandTimeoutSeconds = CommandTimeoutSeconds(requestTimeoutMs);
-        await using (var applock = new SqlCommand(PinModelApplock, connection, transaction))
+        await using (var applock = new SqlCommand(
+            lockMode == "Exclusive" ? PinModelExclusiveApplock : PinModelApplock, connection, transaction))
         {
             applock.CommandTimeout = commandTimeoutSeconds;
             await applock.ExecuteNonQueryAsync(cancellationToken);

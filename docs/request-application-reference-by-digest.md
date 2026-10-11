@@ -310,7 +310,9 @@ per fixture, with csharp gating live acceptance.
   Python `canonical_application_digest`
   (`projected_capability_invocation_provider.py:42,163,303`). No graph
   canonicalizer changed, so `canonicalGraphDigest` pins do not drift. The
-  `invoke-from-transaction` preflight of the estate objective remains refused by
-  the pre-existing Node `PROVIDER_BINDING_DIVERGENCE` dispatch gap (reproduced
-  with the Node runtime at HEAD before the change), so the real-surface
-  acceptance is the installed C# kernel, as recorded for this capability.
+      `invoke-from-transaction` preflight of the estate objective was refused by
+      the then-pre-existing Node `PROVIDER_BINDING_DIVERGENCE` dispatch gap
+      (reproduced with the Node runtime at HEAD before the change), so the
+      real-surface acceptance is the installed C# kernel, as recorded for this
+      capability. That dispatch gap is closed in the working tree by
+      [evidence-sda-cli-dispatch-preflight-parity.md](evidence-sda-cli-dispatch-preflight-parity.md).

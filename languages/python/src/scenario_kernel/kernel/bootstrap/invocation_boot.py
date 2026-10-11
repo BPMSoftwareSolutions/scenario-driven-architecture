@@ -277,6 +277,8 @@ def invoke_declared_capability_in_session(
     on_plan: Callable[[Mapping[str, Any]], None] | None = None,
     stop_when_state_member: str | None = None,
     output_context: Mapping[str, Any] | None = None,
+    invocation_chain: tuple[str, ...] | None = None,
+    execute_declared_change: Callable[..., Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """One invocation after the ground has opened its pinned read session."""
 
@@ -307,6 +309,9 @@ def invoke_declared_capability_in_session(
 
     delivery = measure("readExecutionDelivery", lambda: read_execution_delivery(data_access))
     selection: dict[str, Any] = {"capabilityId": request.get("subject"), "target": delivery["defaultTarget"]}
+    request_scenario_id = request.get("scenarioId") or request.get("scenario")
+    if request_scenario_id is not None:
+        selection["scenarioId"] = request_scenario_id
     if request.get("namespace") is not None:
         selection["namespaceId"] = request["namespace"]
     bundle = measure(
@@ -419,11 +424,18 @@ def invoke_declared_capability_in_session(
     # context, state, results or evidence.
     effect_context = create_governed_effect_context()
     effect_context.credential_store_realization = create_platform_credential_store_realization()
+    if execute_declared_change is None:
+        from .declared_change_runner import create_declared_change_runner
+
+        execute_declared_change = create_declared_change_runner()
     host = {
         "readQuery": read_query,
         "effects": resolve_effect_ports(sda_root),
         "effectContext": effect_context,
         "resolveDeclaredApplication": create_declared_application_resolver(data_access),
+        "sessionEvidence": session_evidence,
+        "dataAccess": data_access,
+        "executeDeclaredChange": execute_declared_change,
     }
     testimony_sink = on_testimony
     if observing and selected_altitudes is not None:
@@ -448,6 +460,7 @@ def invoke_declared_capability_in_session(
         host=host,
         mechanics=bundle.mechanics,
         stop_when=stop_when,
+        invocation_chain=invocation_chain or (str(request.get("subject")),),
     )
     outcome = measure(
         "executeDeclaredGraph",
@@ -655,12 +668,15 @@ def invoke_declared_capability(
     ) as (session, session_evidence):
         read_query = counting_query(session, session_evidence)
         data_access = create_data_access(query=read_query, authority=session.authority)
+        from .declared_change_runner import create_declared_change_runner
+
         result = invoke_declared_capability_in_session(
             request=request,
             read_query=read_query,
             data_access=data_access,
             sda_root=boot_configuration.sda_root,
             session_evidence=session_evidence,
+            execute_declared_change=create_declared_change_runner(boot_configuration=boot_configuration),
         )
     outcome = result.get("outcome")
     if isinstance(outcome, dict):

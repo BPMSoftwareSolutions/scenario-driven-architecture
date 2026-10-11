@@ -40,6 +40,9 @@ class KernelBootConfiguration:
     credential_vault: CredentialVaultConfiguration
     query_row_limit: int
     request_timeout_ms: int
+    # The governed declared-change execution class defaults to the proof mode
+    # (execute and roll back); an operator opts a host into durable installs.
+    declared_change_mode: str = "preflight"
 
 
 def _credential_vault(declared: dict[str, object]) -> CredentialVaultConfiguration:
@@ -98,10 +101,14 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
         raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
     if not isinstance(request_timeout_ms, int) or isinstance(request_timeout_ms, bool):
         raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
+    declared_change_mode = declared.get("declaredChangeMode", config.declared_change_mode)
+    if declared_change_mode not in ("preflight", "install"):
+        raise ValueError("DECLARED_CHANGE_RUNNER_MODE_INVALID")
     return KernelBootConfiguration(
         sda_root=config.sda_root,
         connection_credential_reference=reference,
         credential_vault=_credential_vault(declared),
         query_row_limit=query_row_limit,
         request_timeout_ms=request_timeout_ms,
+        declared_change_mode=declared_change_mode,
     )

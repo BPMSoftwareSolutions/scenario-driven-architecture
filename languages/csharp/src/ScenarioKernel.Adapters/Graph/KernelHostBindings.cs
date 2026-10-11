@@ -3,6 +3,13 @@ using System.Text.Json.Nodes;
 namespace ScenarioKernel.Adapters.Graph;
 
 /// <summary>
+/// The governed write execution class: a declared change envelope resolves,
+/// admits and executes through the host's writer-identity transaction and
+/// returns the mutation receipt (admitted before-state, post-write recordsets).
+/// </summary>
+public delegate ValueTask<JsonObject?> DeclaredChangeExecution(JsonObject change, CancellationToken cancellationToken);
+
+/// <summary>
 /// The typed host bindings the kernel bootstrap hands to provider factories
 /// and port mechanics. The declared authority is JSON data; the host's own
 /// delegates (the pinned read runner, the governed effect dispatcher and the
@@ -13,6 +20,8 @@ public sealed class KernelHostBindings
     public JsonObject? Metadata { get; init; }
 
     public Func<string, JsonNode?, DeclaredReadResult>? ReadQuery { get; init; }
+
+    public DeclaredChangeExecution? ExecuteDeclaredChange { get; init; }
 
     public Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>? InvokePlatformEffect { get; init; }
 

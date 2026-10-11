@@ -10,6 +10,7 @@ import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable }
 import { readAuthority } from './authority-read.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { executeDatabaseCommand, createObservationFilter, declaredOperation, loadCommandOperations } from './command-carrier.mjs';
+import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
 import { declaredIdentity, declaredInputTypeOffered, declaredObservationAltitudesOffered, loadCliInvocationContract }
   from './cli-invocation-contract.mjs';
 import { emitDisplay, observationLine, createStreamClock } from './display-output.mjs';
@@ -358,7 +359,8 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
       }
       const commandResult = await executeDatabaseCommand(envelope,
         { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority, spawnDeclared: processEvidence.spawnDeclared,
-          onObservation: observationSink, commandOperations, cliInvocationContract: cliContract, outputContext });
+          onObservation: observationSink, commandOperations, cliInvocationContract: cliContract, outputContext, sessionEvidence,
+          declaredChangeRunner: createDeclaredChangeRunner({ bootConfiguration: config }) });
       if (commandResult.outcome?.evidence) commandResult.outcome.evidence.readSession = sessionEvidence;
       return commandResult;
     });
@@ -406,7 +408,8 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
     }
     const commandResult = await executeDatabaseCommand(envelope,
       { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority,
-        spawnDeclared: processEvidence.spawnDeclared, onObservation: observationSink, outputContext });
+        spawnDeclared: processEvidence.spawnDeclared, onObservation: observationSink, outputContext, sessionEvidence,
+        declaredChangeRunner: createDeclaredChangeRunner({ bootConfiguration: config }) });
     if (commandResult.outcome?.evidence) commandResult.outcome.evidence.readSession = sessionEvidence;
     return commandResult;
   });

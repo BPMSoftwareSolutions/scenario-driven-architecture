@@ -1,0 +1,189 @@
+{
+  "corpusType": "request-named-capability-invocation-vectors.v1",
+  "description": "Shared vectors for the request-named capability invocation mechanic. A carrier declares the target identity path, the request path, the optional namespace/scenario paths, the result path, the database authority source and the retained nested-execution lineage mode; the provider reads the named target from the carrier and returns the declared envelope (named identity, canonical terminated disposition, nested outcome at the declared result path). Refusal vectors assert the exact declared code before any authority read; scenario-output vectors assert the declared output law that unwraps a graph scheduler record to its terminal outcome and otherwise returns the carrier result.",
+  "configuration": {
+    "capabilityIdPath": "capabilityId",
+    "requestPath": "input",
+    "namespacePath": "namespace",
+    "scenarioPath": "scenario",
+    "resultPath": "result",
+    "authoritySource": "DATABASE",
+    "lineageMode": "retain-nested-execution"
+  },
+  "vectors": [
+    {
+      "vectorId": "refuse-capability-id-path-not-declared",
+      "family": "refuse",
+      "configuration": {
+        "requestPath": "input",
+        "resultPath": "result",
+        "authoritySource": "DATABASE",
+        "lineageMode": "retain-nested-execution"
+      },
+      "input": {},
+      "expectedCode": "REQUEST_NAMED_INVOCATION_PATH_NOT_DECLARED:capabilityIdPath"
+    },
+    {
+      "vectorId": "refuse-request-path-not-declared",
+      "family": "refuse",
+      "configuration": {
+        "capabilityIdPath": "capabilityId",
+        "resultPath": "result",
+        "authoritySource": "DATABASE",
+        "lineageMode": "retain-nested-execution"
+      },
+      "input": {},
+      "expectedCode": "REQUEST_NAMED_INVOCATION_PATH_NOT_DECLARED:requestPath"
+    },
+    {
+      "vectorId": "refuse-result-path-not-declared",
+      "family": "refuse",
+      "configuration": {
+        "capabilityIdPath": "capabilityId",
+        "requestPath": "input",
+        "authoritySource": "DATABASE",
+        "lineageMode": "retain-nested-execution"
+      },
+      "input": {},
+      "expectedCode": "REQUEST_NAMED_INVOCATION_PATH_NOT_DECLARED:resultPath"
+    },
+    {
+      "vectorId": "refuse-authority-source-not-declared",
+      "family": "refuse",
+      "configuration": {
+        "capabilityIdPath": "capabilityId",
+        "requestPath": "input",
+        "resultPath": "result",
+        "lineageMode": "retain-nested-execution"
+      },
+      "input": {},
+      "expectedCode": "REQUEST_NAMED_INVOCATION_AUTHORITY_SOURCE_NOT_DECLARED"
+    },
+    {
+      "vectorId": "refuse-authority-source-not-database",
+      "family": "refuse",
+      "configuration": {
+        "capabilityIdPath": "capabilityId",
+        "requestPath": "input",
+        "resultPath": "result",
+        "authoritySource": "FILE",
+        "lineageMode": "retain-nested-execution"
+      },
+      "input": {},
+      "expectedCode": "REQUEST_NAMED_INVOCATION_AUTHORITY_SOURCE_NOT_SUPPORTED:FILE"
+    },
+    {
+      "vectorId": "refuse-lineage-mode-not-declared",
+      "family": "refuse",
+      "configuration": {
+        "capabilityIdPath": "capabilityId",
+        "requestPath": "input",
+        "resultPath": "result",
+        "authoritySource": "DATABASE"
+      },
+      "input": {},
+      "expectedCode": "REQUEST_NAMED_INVOCATION_LINEAGE_MODE_NOT_DECLARED"
+    },
+    {
+      "vectorId": "refuse-lineage-mode-unsupported",
+      "family": "refuse",
+      "configuration": {
+        "capabilityIdPath": "capabilityId",
+        "requestPath": "input",
+        "resultPath": "result",
+        "authoritySource": "DATABASE",
+        "lineageMode": "discard-nested-execution"
+      },
+      "input": {},
+      "expectedCode": "REQUEST_NAMED_INVOCATION_LINEAGE_MODE_UNSUPPORTED:discard-nested-execution"
+    },
+    {
+      "vectorId": "refuse-capability-id-missing",
+      "family": "refuse",
+      "configuration": {
+        "capabilityIdPath": "capabilityId",
+        "requestPath": "input",
+        "resultPath": "result",
+        "authoritySource": "DATABASE",
+        "lineageMode": "retain-nested-execution"
+      },
+      "input": { "input": { "greeting": "hello" } },
+      "expectedCode": "REQUEST_NAMED_INVOCATION_CAPABILITY_ID_MISSING:capabilityId"
+    },
+    {
+      "vectorId": "refuse-direct-composition-cycle",
+      "family": "refuse",
+      "configuration": {
+        "capabilityIdPath": "capabilityId",
+        "requestPath": "input",
+        "resultPath": "result",
+        "authoritySource": "DATABASE",
+        "lineageMode": "retain-nested-execution"
+      },
+      "input": { "capabilityId": "child", "input": {} },
+      "invocationChain": ["child"],
+      "expectedCode": "ESTATE_COMPOSITION_CYCLE:child"
+    },
+    {
+      "vectorId": "refuse-indirect-composition-cycle",
+      "family": "refuse",
+      "configuration": {
+        "capabilityIdPath": "capabilityId",
+        "requestPath": "input",
+        "resultPath": "result",
+        "authoritySource": "DATABASE",
+        "lineageMode": "retain-nested-execution"
+      },
+      "input": { "capabilityId": "grandchild", "input": {} },
+      "invocationChain": ["root", "child", "grandchild"],
+      "expectedCode": "ESTATE_COMPOSITION_CYCLE:grandchild"
+    },
+    {
+      "vectorId": "output-scalar-result",
+      "family": "scenario-output",
+      "outcome": { "result": 7 },
+      "expectedOutput": 7
+    },
+    {
+      "vectorId": "output-null-result",
+      "family": "scenario-output",
+      "outcome": { "result": null },
+      "expectedOutput": null
+    },
+    {
+      "vectorId": "output-object-result-is-declared-output",
+      "family": "scenario-output",
+      "outcome": { "result": { "payload": { "message": "hello" } } },
+      "expectedOutput": { "payload": { "message": "hello" } }
+    },
+    {
+      "vectorId": "output-graph-record-unwraps-cell-testimony",
+      "family": "scenario-output",
+      "outcome": { "result": { "cellTestimony": [{ "cellId": "cell:scenario:child" }], "outcome": { "payload": { "message": "hello" } } } },
+      "expectedOutput": { "payload": { "message": "hello" } }
+    },
+    {
+      "vectorId": "output-graph-record-unwraps-edge-testimony",
+      "family": "scenario-output",
+      "outcome": { "result": { "edgeTestimony": [], "outcome": "terminal" } },
+      "expectedOutput": "terminal"
+    },
+    {
+      "vectorId": "output-graph-record-unwraps-structured-terminal",
+      "family": "scenario-output",
+      "outcome": { "result": { "cellTestimony": [], "edgeTestimony": [], "outcome": [1, 2, 3] } },
+      "expectedOutput": [1, 2, 3]
+    },
+    {
+      "vectorId": "output-graph-record-without-terminal-outcome",
+      "family": "scenario-output",
+      "outcome": { "result": { "cellTestimony": [{ "cellId": "cell:scenario:child" }] } },
+      "expectedOutput": null
+    }
+  ],
+  "counts": {
+    "total": 17,
+    "refuse": 10,
+    "scenario-output": 7
+  }
+}

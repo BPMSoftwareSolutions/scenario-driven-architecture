@@ -24,7 +24,8 @@ public sealed record KernelBootConfiguration(
     string ConnectionCredentialReference,
     CredentialVaultConfiguration CredentialVault,
     int QueryRowLimit,
-    int RequestTimeoutMs);
+    int RequestTimeoutMs,
+    string DeclaredChangeMode = "preflight");
 
 public static class RuntimeConfiguration
 {
@@ -88,7 +89,14 @@ public static class RuntimeConfiguration
                 realizationId,
                 declared["credentialVaultLocatorBindings"]?.Deserialize<Dictionary<string, string>>() ?? config.CredentialVault.LocatorBindings),
             declared["queryRowLimit"]?.GetValue<int>() ?? config.QueryRowLimit,
-            declared["requestTimeoutMs"]?.GetValue<int>() ?? config.RequestTimeoutMs);
+            declared["requestTimeoutMs"]?.GetValue<int>() ?? config.RequestTimeoutMs,
+            DeclaredChangeMode: declared["declaredChangeMode"]?.GetValue<string>() switch
+            {
+                null => config.DeclaredChangeMode,
+                "preflight" => "preflight",
+                "install" => "install",
+                _ => throw new InvalidOperationException("DECLARED_CHANGE_RUNNER_MODE_INVALID")
+            });
     }
 
     public static string FindRepositoryRoot(string start)

@@ -125,6 +125,9 @@ export async function createDataAccess(context = {}) {
       || admission.recordsets[0][0]?.disposition !== 'ADMITTED' || !plan.validateAdmission(admission.recordsets))
       throw new Error('DECLARED_CHANGE_ADMISSION_HELD:' + plan.kind.changeKind + ':'
         + (admission?.recordsets?.[0]?.[0]?.reason ?? 'ADMITTED_RESULT_REQUIRED'));
+    // The admitted row is the change's authorization and before-state evidence;
+    // the executor receipt carries it verbatim.
+    plan.admissionResult = structuredClone(admission.recordsets[0][0]);
     return plan;
   };
   const executeChange = async change => executePreparedChange(await admitChange(change), context);

@@ -119,6 +119,9 @@ class PreparedChange:
     validate_admission: Callable[[object], bool]
     authority_digest: str
     parameters_digest: str
+    # The admitted row is the change's authorization and before-state evidence;
+    # the governed runner carries it into the mutation receipt.
+    admission_result: Mapping[str, Any] | None = None
 
 
 def prepare_declared_change(authority: Mapping[str, Any], change: object) -> PreparedChange:

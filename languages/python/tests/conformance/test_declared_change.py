@@ -261,7 +261,9 @@ def test_admission_read_must_return_one_admitted_record() -> None:
     def read(recordsets: Any, *, truncated: bool = False) -> Any:
         return lambda _read_id, _input, _options: {"truncated": truncated, "recordsets": recordsets}
 
-    assert admit_change(plan, read([[{"disposition": "ADMITTED"}]])) is plan
+    admitted = admit_change(plan, read([[{"disposition": "ADMITTED"}]]))
+    assert admitted.admission_result == {"disposition": "ADMITTED"}
+    assert admitted.entry == plan.entry and admitted.kind == plan.kind and admitted.guards == plan.guards
     refusal("DECLARED_CHANGE_ADMISSION_HELD", lambda: admit_change(plan, read([[{"disposition": "HELD", "reason": "fixture"}]])))
     refusal("DECLARED_CHANGE_ADMISSION_HELD", lambda: admit_change(plan, read([], truncated=True)))
     refusal("DECLARED_CHANGE_ADMISSION_HELD", lambda: admit_change(plan, read([[{"disposition": "ADMITTED"}], []])))
