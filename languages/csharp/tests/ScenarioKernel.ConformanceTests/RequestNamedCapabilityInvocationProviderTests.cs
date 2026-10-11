@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Graph;
 using ScenarioKernel.Bootstrap;
 using Xunit;
 
@@ -29,6 +30,41 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
     private static JsonObject Vector(string vectorId) =>
         Vectors.First(item => item!["vectorId"]!.GetValue<string>() == vectorId)!.AsObject();
 
+    [Fact]
+    public async Task The_nested_session_invocation_forwards_the_declared_change_host_binding()
+    {
+        DeclaredChangeExecution executor = (_, _) => ValueTask.FromResult<JsonObject?>(
+            new JsonObject { ["disposition"] = "COMMITTED" });
+        DeclaredChangeExecution? forwarded = null;
+        IReadOnlyList<string>? forwardedChain = null;
+        var carrier = Carrier(["caller"], new KernelHostBindings { ExecuteDeclaredChange = executor }, withSession: true);
+        var envelope = await RequestNamedCapabilityInvocationProvider.InvokeRequestNamedCapability(
+            Corpus.Value["configuration"]!.AsObject(),
+            new JsonObject { ["capabilityId"] = "child", ["input"] = new JsonObject { ["greeting"] = "hello" } },
+            null,
+            carrier,
+            CancellationToken.None,
+            (request, passedCarrier, invocationChain, executeDeclaredChange, _) =>
+            {
+                Assert.Equal("child", request["subject"]!.GetValue<string>());
+                Assert.Same(carrier, passedCarrier);
+                forwarded = executeDeclaredChange;
+                forwardedChain = invocationChain;
+                return Task.FromResult(new JsonObject
+                {
+                    ["outcome"] = new JsonObject { ["result"] = new JsonObject { ["greeting"] = "hello" } }
+                });
+            });
+        Assert.Same(executor, forwarded);
+        Assert.Equal(new[] { "caller", "child" }, forwardedChain!);
+        Assert.True(JsonNode.DeepEquals(envelope, new JsonObject
+        {
+            ["capabilityId"] = "child",
+            ["disposition"] = "terminated",
+            ["result"] = new JsonObject { ["greeting"] = "hello" }
+        }));
+    }
+
     public static TheoryData<string> RefusalVectorIds()
     {
         var ids = new TheoryData<string>();
@@ -47,17 +83,27 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
         return ids;
     }
 
-    private static CarrierContext Carrier(IEnumerable<string>? invocationChain = null)
+    private static CarrierContext Carrier(
+        IEnumerable<string>? invocationChain = null,
+        KernelHostBindings? host = null,
+        bool withSession = false)
     {
         var dataAccess = DataAccess.CreateAsync(
             (statement, input, options) => Task.FromResult<JsonNode?>(new JsonObject { ["recordsets"] = new JsonArray() }),
             new JsonObject { ["reads"] = new JsonArray() }).GetAwaiter().GetResult();
-        return new CarrierContext
+        var carrier = new CarrierContext
         {
             SdaRoot = RepositoryPaths.RepositoryRoot,
             DataAccess = dataAccess,
-            InvocationChain = invocationChain is null ? [] : [.. invocationChain]
+            InvocationChain = invocationChain is null ? [] : [.. invocationChain],
+            Host = host ?? KernelHostBindings.Empty
         };
+        if (withSession)
+        {
+            carrier.ReadQuery = new ReadQuerySession(null!, null!, new JsonObject(), queryRowLimit: 1000);
+            carrier.SessionEvidence = new ReadSessionEvidence();
+        }
+        return carrier;
     }
 
     [Fact]

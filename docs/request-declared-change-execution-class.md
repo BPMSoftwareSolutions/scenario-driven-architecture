@@ -140,6 +140,10 @@ caller. The lifecycle runner keeps Exclusive.
   invents no writer.
 - Refresh the acceptance suite's equity one-of digest through the estate
   lifecycle (estate-authority turn; not a conformance-suite repair).
+- Kernel database-contract friction (the read binding, `DataAccess`, the
+  migration runner and the declared-change transaction executor) is recorded
+  as a deferred friction item, not estate work, in
+  [deferred-friction-kernel-database-contracts.md](deferred-friction-kernel-database-contracts.md).
 
 ## 6. Exit criteria
 

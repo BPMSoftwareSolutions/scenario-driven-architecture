@@ -35,11 +35,50 @@ public static class RequestNamedCapabilityInvocationProvider
         JsonObject configuration, JsonNode? input, JsonObject? context, CarrierContext carrier, CancellationToken cancellationToken) =>
         InvokeAsync(configuration, input, carrier, cancellationToken);
 
+    /// <summary>
+    /// The nested session invocation seam: the live branch runs the named
+    /// target through the same entry path a direct invocation uses. Tests bind
+    /// this delegate to observe the host binding the nested call receives
+    /// without a database session.
+    /// </summary>
+    internal delegate Task<JsonObject> SessionInvocation(
+        JsonObject request,
+        CarrierContext carrier,
+        IReadOnlyList<string> invocationChain,
+        DeclaredChangeExecution? executeDeclaredChange,
+        CancellationToken cancellationToken);
+
+    internal static ValueTask<JsonNode?> InvokeRequestNamedCapability(
+        JsonObject configuration, JsonNode? input, JsonObject? context, CarrierContext carrier,
+        CancellationToken cancellationToken, SessionInvocation sessionInvocation) =>
+        InvokeAsync(configuration, input, carrier, cancellationToken, sessionInvocation);
+
+    private static Task<JsonObject> InvokeSessionAsync(
+        JsonObject request,
+        CarrierContext carrier,
+        IReadOnlyList<string> invocationChain,
+        DeclaredChangeExecution? executeDeclaredChange,
+        CancellationToken cancellationToken) =>
+        InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
+            request,
+            carrier.ReadQuery!,
+            carrier.SessionEvidence!,
+            carrier.DataAccess,
+            carrier.SdaRoot,
+            new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() },
+            cancellationToken: cancellationToken,
+            credentialStoreRealizationId: carrier.CredentialStoreRealizationId,
+            outputContext: new JsonObject { ["json"] = true },
+            invocationChain: invocationChain,
+            vaultLocatorBindings: carrier.VaultLocatorBindings,
+            executeDeclaredChange: executeDeclaredChange);
+
     private static JsonObject DeclaredConfiguration(JsonObject? configuration) =>
         configuration?["binding"]?["configuration"] as JsonObject ?? configuration ?? new JsonObject();
 
     private static async ValueTask<JsonNode?> InvokeAsync(
-        JsonObject configuration, JsonNode? input, CarrierContext carrier, CancellationToken cancellationToken)
+        JsonObject configuration, JsonNode? input, CarrierContext carrier, CancellationToken cancellationToken,
+        SessionInvocation? sessionInvocation = null)
     {
         var capabilityIdPath = DeclaredPath(configuration, "capabilityIdPath");
         var requestPath = DeclaredPath(configuration, "requestPath");
@@ -86,18 +125,12 @@ public static class RequestNamedCapabilityInvocationProvider
                 request["inputType"] = inputType.DeepClone();
             if (namespaceId is not null) request["namespace"] = namespaceId;
             if (scenarioId is not null) request["scenario"] = scenarioId;
-            var delivery = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
+            var delivery = await (sessionInvocation ?? InvokeSessionAsync)(
                 request,
-                carrier.ReadQuery,
-                carrier.SessionEvidence,
-                carrier.DataAccess,
-                carrier.SdaRoot,
-                new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() },
-                cancellationToken: cancellationToken,
-                credentialStoreRealizationId: carrier.CredentialStoreRealizationId,
-                outputContext: new JsonObject { ["json"] = true },
-                invocationChain: [.. carrier.InvocationChain, capabilityId],
-                vaultLocatorBindings: carrier.VaultLocatorBindings).ConfigureAwait(false);
+                carrier,
+                [.. carrier.InvocationChain, capabilityId],
+                carrier.Host.ExecuteDeclaredChange,
+                cancellationToken).ConfigureAwait(false);
             outcome = delivery["outcome"] is JsonObject nestedOutcome
                 ? KernelEntry.ScenarioOutput(nestedOutcome)
                 : null;
