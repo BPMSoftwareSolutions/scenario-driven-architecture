@@ -62,7 +62,7 @@
     "Evidence never rides the lane (laneEvidenceSeparation): declared evidence members and evidence record kinds become evidence references at any payload size.",
     "Event payloads are bounded by eventPayloadByteBound; an oversized payload is decomposed, not nulled: the fields in eventKeyPreservation stay inline and the remaining members are replaced by an evidence reference {ref, digest, mediaType, size, producer} plus truncated/byteLength markers.",
     "Budget reconciliation: eventPayloadByteBound (4096) is the host lane bound and governs what rides the lane. The kernel's per-event emission budget has one home, the estate's read-observation-telemetry-authority (objectFields.eventByteBudget), and is not restated here. Key preservation holds regardless of either bound.",
-    "The run execution-graph projection is held per run outside RunBuffer and served whole at GET /v1/runs/{runId}/graph; it is never bounded by eventPayloadByteBound and never rides the lane, which carries only the graph.captured marker {graphId, canonicalGraphDigest}.",
+    "The run execution-graph projections are held per root execution outside RunBuffer and served whole at GET /v1/runs/{runId}/graph (optionally selected by rootExecutionId): the run's parent graph and each request-named nested child graph are retained side by side, immutable once captured per root; the lane carries only the graph.captured marker {graphId, canonicalGraphDigest, rootExecutionId?}.",
     "Every heavy datum has exactly one home: the evidence storage provider, addressed by reference. V1 emits references only.",
     "The host holds no database handle, no vault, and no invocation pins; the CLI child owns session, credential and pin discipline.",
     "No endpoint in this interface serves evidence content."
@@ -106,7 +106,7 @@
       "environment": { "SIDEFX_OBSERVE": "1" },
       "streams": {
         "stdout": "the scenario output document only",
-        "stderr": "each `SFX_OBSERVATION <json>` line is one run event, except `execution-graph-captured.v1`: the host ingests that public projection outside RunBuffer and appends only the `graph.captured` marker {graphId, canonicalGraphDigest} to the lane; `SFX_TIMING` lines and native diagnostics are not events; the CLI's declared `--json` error record `{\"error\":{\"code\",\"message\"}}` is not an event either: it becomes the run's failure, carried by run state and run.exited"
+        "stderr": "each `SFX_OBSERVATION <json>` line is one run event, except `execution-graph-captured.v1`: the host ingests that public projection outside RunBuffer and appends only the `graph.captured` marker {graphId, canonicalGraphDigest, rootExecutionId?} to the lane; `SFX_TIMING` lines and native diagnostics are not events; the CLI's declared `--json` error record `{\"error\":{\"code\",\"message\"}}` is not an event either: it becomes the run's failure, carried by run state and run.exited"
       },
       "note": "Spawned directly rather than through the operator-surface launcher because the launcher forwards observation lines to a configured sink and never prints them; direct argv is the same installed entry the estate delivery declares."
     },
@@ -143,6 +143,7 @@
         "evictedCount": "INTEGER (run events evicted by the retention bound)",
         "partial": "BOOLEAN (true when evictedCount > 0: the retained lane is not the whole execution)",
         "output": "{available, bytes, byteCap, overflow}",
+        "graphs": "{rootExecutionId, graphId, canonicalGraphDigest}[]? (present when at least one graph is captured; the parent root and every nested child root retained in capture order)",
         "replayed": "BOOLEAN?"
       }
     },
@@ -180,10 +181,11 @@
         "observationType": "STRING (const execution-graph-captured.v1)",
         "graphId": "STRING (semanticId)",
         "canonicalGraphDigest": "STRING (sha256:<hex>; digest-addresses the projection and is its immutable identity)",
+        "rootExecutionId": "STRING? (the root execution identity the projection belongs to: the run's default execution:<graphId> or a request-named nested child identity nested:<invokingCellExecutionId>; absent on legacy captures)",
         "cells": "OBJECT[]: {cellId, altitude (scenario|mechanic|provider|physical), kind, authorityId (STRING; the cell's declared execution authority identity, verbatim), parentCellId (STRING|null), semanticAddress, ports:{input:{portId, contractId}, outcome:{portId, contractId, variants? (STRING[]; the compiled outcome port's declared variants, verbatim and in order), variantClassifications? ({variant: classification}; only where the compiled outcome port declares it)}}}",
         "edges": "OBJECT[]: {edgeId, kind, from:{cellId, portId}, to:{cellId, portId}, selectsVariant?, groupId?}"
       },
-      "doctrine": "A declared public projection of the composed execution graph — never the raw captured plan. No configuration, no sourcePointers, no overlay/provider bindings, no credential locators and no invocation input. One graph per run, immutable once captured."
+      "doctrine": "A declared public projection of the composed execution graph — never the raw captured plan. No configuration, no sourcePointers, no overlay/provider bindings, no credential locators and no invocation input. One graph per root execution, immutable once captured: the run's parent graph and each request-named nested child graph are retained side by side and joined to the parent cell by rootExecutionId."
     },
     "capabilityGraphProjection": {
       "contract": "kernel/schemas/execution-graph-captured.v1.schema.json",
@@ -191,6 +193,7 @@
         "observationType": "STRING (const execution-graph-captured.v1)",
         "graphId": "STRING (semanticId)",
         "canonicalGraphDigest": "STRING (sha256:<hex>; digest-addresses the projection and is its immutable identity)",
+        "rootExecutionId": "STRING? (absent for compile-only projections; the compile-only read admits no run and no nested invocation)",
         "cells": "OBJECT[]: {cellId, altitude (scenario|mechanic|provider|physical), kind, authorityId (STRING; the cell's declared execution authority identity, verbatim), parentCellId (STRING|null), semanticAddress, ports:{input:{portId, contractId}, outcome:{portId, contractId, variants? (STRING[]; the compiled outcome port's declared variants, verbatim and in order), variantClassifications? ({variant: classification}; only where the compiled outcome port declares it)}}}",
         "edges": "OBJECT[]: {edgeId, kind, from:{cellId, portId}, to:{cellId, portId}, selectsVariant?, groupId?}"
       },
@@ -298,19 +301,20 @@
     },
     {
       "operationId": "read-run-graph",
-      "summary": "Read the run's public execution-graph projection: digest-addressed by canonicalGraphDigest and immutable once captured",
+      "summary": "Read the run's public execution-graph projection: digest-addressed by canonicalGraphDigest and immutable once captured per root execution; without a selector the run's parent graph is served",
       "method": "GET",
       "path": "/v1/runs/{runId}/graph",
       "interaction": "SYNCHRONOUS",
       "parameters": [
-        { "parameterId": "run-id", "wireName": "runId", "location": "PATH", "required": true, "valueType": "STRING" }
+        { "parameterId": "run-id", "wireName": "runId", "location": "PATH", "required": true, "valueType": "STRING" },
+        { "parameterId": "root-execution-id", "wireName": "rootExecutionId", "location": "QUERY", "required": false, "valueType": "STRING", "description": "Select the graph of one root execution: the run's default root or a request-named nested child identity from the nested-capability-invocation.v1 admission event." }
       ],
       "responses": [
         { "statusCode": 200, "disposition": "SUCCESS", "shape": "runGraphProjection" },
         { "statusCode": 401, "disposition": "REJECTION", "shape": "errorShape" },
         { "statusCode": 403, "disposition": "POLICY_DENIAL", "shape": "errorShape" },
         { "statusCode": 404, "disposition": "NOT_FOUND", "shape": "errorShape" },
-        { "statusCode": 409, "disposition": "CONFLICT", "shape": "errorShape (GRAPH_UNAVAILABLE until the projection is captured)" }
+        { "statusCode": 409, "disposition": "CONFLICT", "shape": "errorShape (GRAPH_UNAVAILABLE until the projection is captured; for a selected root, until that root's projection is captured)" }
       ],
       "requiredScopes": ["sda.runs.graph.read"],
       "idempotency": "NOT_APPLICABLE"
@@ -395,6 +399,6 @@
       "idempotency": "NOT_APPLICABLE"
     }
   ],
-  "authorityDigest": "sha256:3baa0f9860b7b730bb5735ee03e7a8cbea88d968dca9bd3d941b5651ef353b7c",
+  "authorityDigest": "sha256:0362dec701658977c0aea10b7af0ae274d7f982bfee8f1d52ac9af3a6196cbd6",
   "authorityDigestMethod": "sha256 over this document's UTF-8 bytes with the authorityDigest value replaced by \"\""
 }

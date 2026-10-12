@@ -400,7 +400,12 @@ def invoke_declared_capability_in_session(
             # the invocation once the carrier returns (the carrier's state seam
             # does not propagate), so it is never dropped silently.
             try:
-                record = execution_graph_captured_record(state["canonicalGraph"], state.get("canonicalGraphDigest"))
+                state_graph = state["canonicalGraph"]
+                record = execution_graph_captured_record(
+                    state_graph,
+                    state.get("canonicalGraphDigest"),
+                    root_execution_id or f"execution:{state_graph.get('graphId')}",
+                )
             except Exception as error:  # noqa: BLE001 - kept and raised after the carrier returns
                 record_failure["error"] = error
             else:

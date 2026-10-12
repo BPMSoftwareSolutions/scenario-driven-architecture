@@ -173,7 +173,7 @@ public static class InvocationBoot
             if (!captured.ContainsKey("plan") && state is JsonObject stateObject && stateObject["canonicalGraph"] is JsonObject)
             {
                 captured["plan"] = stateObject.DeepClone();
-                try { TryEmitExecutionGraphCaptured(stateObject, Observe); }
+                try { TryEmitExecutionGraphCaptured(stateObject, Observe, rootExecutionId); }
                 catch { /* Plan observation is not execution authority. */ }
                 if (onPlan is not null && stateObject["canonicalGraph"] is JsonObject canonicalGraph)
                 {
@@ -641,11 +641,19 @@ public static class InvocationBoot
     /// provider bindings, credential locators and invocation input stay out of
     /// the record; only the closed projection travels the observation channel.
     /// </summary>
-    public static bool TryEmitExecutionGraphCaptured(JsonObject planState, Action<JsonObject> observe)
+    public static bool TryEmitExecutionGraphCaptured(JsonObject planState, Action<JsonObject> observe, string? rootExecutionId = null)
     {
         if (planState["canonicalGraph"] is not JsonObject canonicalGraph) return false;
         if (planState["canonicalGraphDigest"]?.GetValue<string>() is not { Length: > 0 } canonicalGraphDigest) return false;
-        observe(SemanticExecutionGraphScheduler.PublicProjection(canonicalGraph, canonicalGraphDigest));
+        var record = SemanticExecutionGraphScheduler.PublicProjection(canonicalGraph, canonicalGraphDigest);
+        // The root the graph executes under: the run's default or the nested
+        // child invocation identity the caller minted. The ownership member
+        // lets the host retain one graph per root and join child testimony
+        // back to its invoking parent cell.
+        record["rootExecutionId"] = string.IsNullOrEmpty(rootExecutionId)
+            ? "execution:" + canonicalGraph["graphId"]?.GetValue<string>()
+            : rootExecutionId;
+        observe(record);
         return true;
     }
 

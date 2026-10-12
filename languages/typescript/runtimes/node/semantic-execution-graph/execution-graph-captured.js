@@ -111,7 +111,7 @@ function edgeRecord(edge, index) {
         record.groupId = edge.groupId;
     return record;
 }
-export function executionGraphCapturedRecord(canonicalGraph, canonicalGraphDigest) {
+export function executionGraphCapturedRecord(canonicalGraph, canonicalGraphDigest, rootExecutionId) {
     const graph = requiredObject("graph", "canonicalGraph", canonicalGraph);
     if (typeof canonicalGraphDigest !== "string" || canonicalGraphDigest.length === 0)
         throw missing("graph", "canonicalGraphDigest");
@@ -123,6 +123,11 @@ export function executionGraphCapturedRecord(canonicalGraph, canonicalGraphDiges
         observationType: EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE,
         graphId: required("graph", "graphId", graph.graphId),
         canonicalGraphDigest,
+        // The root the graph executes under: the run's default or the nested
+        // child invocation identity the caller minted. The ownership member
+        // lets the host retain one graph per root and join child testimony
+        // back to its invoking parent cell.
+        ...(typeof rootExecutionId === "string" && rootExecutionId.length > 0 ? { rootExecutionId } : {}),
         cells: graph.cells.map(cellRecord),
         edges: graph.edges.map(edgeRecord)
     };

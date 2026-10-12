@@ -36,6 +36,7 @@ export interface RunRecord {
   failure?: { code: string; message: string };
   output: { chunks: Buffer[]; bytes: number; overflow: boolean; byteCap: number };
   graph?: RunGraphProjection;
+  graphs: Map<string, RunGraphProjection>;
   buffer: RunBuffer;
   child?: ChildProcess;
   timeout?: NodeJS.Timeout;
@@ -86,6 +87,7 @@ export class RunSupervisor {
       request,
       createdAt: new Date().toISOString(),
       output: { chunks: [], bytes: 0, overflow: false, byteCap: this.options.outputByteCap },
+      graphs: new Map<string, RunGraphProjection>(),
       buffer: new RunBuffer({
         runId,
         maxEvents: this.options.maxEvents,
@@ -286,12 +288,32 @@ export class RunSupervisor {
       return;
     }
     const projection = parsed.projection;
-    if (record.graph) return;
-    record.graph = projection;
+    // One graph per root execution, immutable once captured: the run's parent
+    // graph and each request-named nested child graph are retained side by
+    // side, keyed by the declared rootExecutionId the kernel stamped. A
+    // capture the record does not stamp (legacy) keys by graphId.
+    const rootExecutionId = typeof projection.rootExecutionId === 'string' && projection.rootExecutionId.length > 0
+      ? projection.rootExecutionId
+      : projection.graphId;
+    if (record.graphs.has(rootExecutionId)) return;
+    record.graphs.set(rootExecutionId, projection);
+    record.graph ??= projection;
     record.buffer.append(GRAPH_CAPTURED_MARKER_KIND, {
       graphId: projection.graphId,
-      canonicalGraphDigest: projection.canonicalGraphDigest
+      canonicalGraphDigest: projection.canonicalGraphDigest,
+      ...(typeof projection.rootExecutionId === 'string' && projection.rootExecutionId.length > 0
+        ? { rootExecutionId: projection.rootExecutionId }
+        : {})
     });
+  }
+
+  graphFor(record: RunRecord, rootExecutionId?: string): RunGraphProjection | undefined {
+    if (rootExecutionId === undefined) return record.graph;
+    const byRoot = record.graphs.get(rootExecutionId);
+    if (byRoot) return byRoot;
+    return record.graph && (record.graph.rootExecutionId === rootExecutionId || record.graph.graphId === rootExecutionId)
+      ? record.graph
+      : undefined;
   }
 
   private finish(record: RunRecord, exitCode: number | null, spawnError?: string, signal?: string): void {

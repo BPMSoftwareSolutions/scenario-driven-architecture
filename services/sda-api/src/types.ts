@@ -22,6 +22,7 @@ export interface RunEvent {
 export interface RunGraphProjection {
   graphId: string;
   canonicalGraphDigest: string;
+  rootExecutionId?: string;
   [member: string]: unknown;
 }
 

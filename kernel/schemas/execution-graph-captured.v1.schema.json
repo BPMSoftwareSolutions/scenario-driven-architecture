@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/kernel/execution-graph-captured.v1.schema.json",
   "title": "SDA execution graph captured v1",
-  "description": "The declared public record of the composed execution graph, emitted once at plan capture (after compile, before execution). It carries identity scalars, cells (id, altitude, kind, authorityId, parent, address, ports) and edges (id, kind, endpoints, declared selection) only. Two declared identities ride each cell beside its structure: the cell's execution authorityId, copied verbatim from the canonical cell's execution.authorityId, and the outcome port's declared variants and variantClassifications, copied verbatim from the compiled outcome port. No execution configuration, no provider bindings, no provider slots, no source pointers, no source authority digests, no credential locators and no invocation input. Cell, port, edge and group identities are graph-minted projection identities (projectionId), named by the compiler from semantic-transformation field paths and copied verbatim; contractId and graphId remain canonical estate semantic ids (semanticId).",
+  "description": "The declared public record of the composed execution graph, emitted once at plan capture (after compile, before execution). It carries identity scalars, cells (id, altitude, kind, authorityId, parent, address, ports) and edges (id, kind, endpoints, declared selection) only. Two declared identities ride each cell beside its structure: the cell's execution authorityId, copied verbatim from the canonical cell's execution.authorityId, and the outcome port's declared variants and variantClassifications, copied verbatim from the compiled outcome port. No execution configuration, no provider bindings, no provider slots, no source pointers, no source authority digests, no credential locators and no invocation input. Cell, port, edge and group identities are graph-minted projection identities (projectionId), named by the compiler from semantic-transformation field paths and copied verbatim; contractId and graphId remain canonical estate semantic ids (semanticId). The optional rootExecutionId is the root execution identity the graph executes under: the run's default execution:<graphId> or the nested child invocation identity (nested:<invokingCellExecutionId>) when this graph is a request-named nested child; the host retains one graph per root and joins child testimony back to the invoking parent cell through it.",
   "type": "object",
   "additionalProperties": false,
   "required": ["observationType", "graphId", "canonicalGraphDigest", "cells", "edges"],
@@ -10,6 +10,7 @@
     "observationType": { "const": "execution-graph-captured.v1" },
     "graphId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
     "canonicalGraphDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" },
+    "rootExecutionId": { "type": "string", "minLength": 1 },
     "cells": {
       "type": "array",
       "items": {

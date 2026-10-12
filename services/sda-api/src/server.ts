@@ -83,7 +83,7 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
       method: 'GET',
       pattern: /^\/v1\/runs\/([^/]+)\/graph$/,
       scopes: ['sda.runs.graph.read'],
-      handler: (req, res, _url, params) => readGraph(res, params[0]!)
+      handler: (req, res, url, params) => readGraph(res, params[0]!, url)
     },
     {
       method: 'GET',
@@ -286,11 +286,18 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
     res.end(text);
   }
 
-  function readGraph(res: ServerResponse, runId: string): void {
+  function readGraph(res: ServerResponse, runId: string, url: URL): void {
     const record = requireRun(runId);
-    const projection = record.graph;
+    const rootExecutionId = url.searchParams.get('rootExecutionId') ?? undefined;
+    const projection = supervisor.graphFor(record, rootExecutionId);
     if (!projection) {
-      throw new HttpError(409, 'GRAPH_UNAVAILABLE', 'The run has not captured an execution-graph projection.');
+      throw new HttpError(
+        409,
+        'GRAPH_UNAVAILABLE',
+        rootExecutionId === undefined
+          ? 'The run has not captured an execution-graph projection.'
+          : `The run has captured no execution-graph projection for root execution '${rootExecutionId}'.`
+      );
     }
     const text = JSON.stringify(projection);
     res.writeHead(200, {
@@ -300,7 +307,8 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
       'etag': `"${projection.canonicalGraphDigest}"`,
       'x-sda-run-id': record.runId,
       'x-sda-graph-id': projection.graphId,
-      'x-sda-graph-digest': projection.canonicalGraphDigest
+      'x-sda-graph-digest': projection.canonicalGraphDigest,
+      ...(typeof projection.rootExecutionId === 'string' ? { 'x-sda-root-execution-id': projection.rootExecutionId } : {})
     });
     res.end(text);
   }
@@ -432,6 +440,15 @@ function runResource(record: RunRecord, output: RunOutputView, replayed = false)
     evictedCount: record.buffer.evictedCount,
     partial: record.buffer.partial,
     output,
+    ...(record.graphs.size === 0
+      ? {}
+      : {
+          graphs: [...record.graphs.entries()].map(([rootExecutionId, projection]) => ({
+            rootExecutionId,
+            graphId: projection.graphId,
+            canonicalGraphDigest: projection.canonicalGraphDigest
+          }))
+        }),
     ...(replayed ? { replayed: true } : {})
   };
 }

@@ -40,6 +40,17 @@ const observationsChildScript = [
   "console.log(JSON.stringify({ contractId: 'test-output.v1', payload: { ok: true } }));"
 ].join('\n');
 
+const nestedGraphChildScript = [
+  "const ports = (id) => ({ input: { portId: id + ':input', contractId: 'test.v1' }, outcome: { portId: id + ':outcome', contractId: 'test.v1' } });",
+  "const cell = (id, altitude) => ({ cellId: id, altitude, kind: altitude, authorityId: altitude + ':test-port.v1', parentCellId: null, semanticAddress: 'test-capability/' + id, ports: ports(id) });",
+  `const parentGraph = { graphId: 'graph:test-capability', canonicalGraphDigest: '${DIGEST}', rootExecutionId: 'execution:graph:test-capability', cells: [cell('cell:test:root', 'scenario')], edges: [] };`,
+  "console.error('SFX_OBSERVATION ' + JSON.stringify({ observationType: 'execution-graph-captured.v1', ...parentGraph }));",
+  `const childGraph = { graphId: 'graph:child-capability', canonicalGraphDigest: 'sha256:${'b'.repeat(64)}', rootExecutionId: 'nested:execution:graph:test-capability:cell:test:root:1', cells: [cell('cell:child:root', 'scenario')], edges: [] };`,
+  "console.error('SFX_OBSERVATION ' + JSON.stringify({ observationType: 'execution-graph-captured.v1', ...childGraph }));",
+  "console.error('SFX_OBSERVATION ' + JSON.stringify({ observationType: 'nested-capability-invocation.v1', capabilityId: 'child-capability', rootExecutionId: childGraph.rootExecutionId, parentRootExecutionId: 'execution:graph:test-capability', invokingCellId: 'cell:test:root', invokingCellExecutionId: 'execution:graph:test-capability:cell:test:root:1' }));",
+  "console.log(JSON.stringify({ contractId: 'test-output.v1', payload: { ok: true } }));"
+].join('\n');
+
 interface LaneEvent {
   cursor: number;
   kind: string;
@@ -250,6 +261,60 @@ test('graph endpoint reports GRAPH_UNAVAILABLE for a run that captured no graph'
       headers: { authorization: `Bearer ${token}` }
     })).json()) as EventPage;
     assert.equal(events.events.some((event) => event.kind === 'graph.captured'), false);
+  } finally {
+    supervisor.close();
+    host.server.closeAllConnections?.();
+    await new Promise<void>((resolve) => host.server.close(() => resolve()));
+  }
+});
+
+test('one graph per root execution: the parent and its nested child graph are retained side by side', async () => {
+  const token = 'nested-graph-token';
+  const { host, supervisor } = buildHost(nestedGraphChildScript, token, [...DECLARED_SCOPES]);
+  await new Promise<void>((resolve) => host.server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(host.server.address() as AddressInfo).port}`;
+  const auth = { authorization: `Bearer ${token}` };
+
+  try {
+    const { record } = supervisor.admit({ object: 'capability', operation: 'observe', subject: 'test-capability', input: {} });
+    await waitForTerminal(record);
+    assert.equal(record.state, 'completed', JSON.stringify(record.failure));
+
+    const parent = (await (await fetch(`${base}/v1/runs/${record.runId}/graph`, { headers: auth })).json()) as Record<string, unknown>;
+    assert.equal(parent.graphId, 'graph:test-capability');
+    assert.equal(parent.rootExecutionId, 'execution:graph:test-capability');
+
+    const childRoot = 'nested:execution:graph:test-capability:cell:test:root:1';
+    const childResponse = await fetch(
+      `${base}/v1/runs/${record.runId}/graph?rootExecutionId=${encodeURIComponent(childRoot)}`, { headers: auth });
+    assert.equal(childResponse.status, 200);
+    const child = (await childResponse.json()) as Record<string, unknown>;
+    assert.equal(child.graphId, 'graph:child-capability');
+    assert.equal(child.rootExecutionId, childRoot);
+
+    const missing = await fetch(`${base}/v1/runs/${record.runId}/graph?rootExecutionId=nested:absent`, { headers: auth });
+    assert.equal(missing.status, 409);
+    assert.equal(((await missing.json()) as { error: { code: string } }).error.code, 'GRAPH_UNAVAILABLE');
+
+    const run = (await (await fetch(`${base}/v1/runs/${record.runId}`, { headers: auth })).json()) as {
+      graphs: Array<Record<string, unknown>>;
+    };
+    assert.deepEqual(
+      run.graphs.map((graph) => graph.rootExecutionId).sort(),
+      [childRoot, 'execution:graph:test-capability'].sort()
+    );
+
+    const page = (await (await fetch(`${base}/v1/runs/${record.runId}/events?limit=500`, { headers: auth })).json()) as EventPage;
+    const markers = page.events
+      .filter((event) => event.kind === 'graph.captured')
+      .map((event) => event.payload as Record<string, unknown>);
+    assert.equal(markers.length, 2);
+    assert.equal(markers[0]!.rootExecutionId, 'execution:graph:test-capability');
+    assert.equal(markers[1]!.rootExecutionId, childRoot);
+    assert.ok(
+      page.events.some((event) => event.kind === 'nested-capability-invocation.v1'),
+      'the nested admission event rides the lane'
+    );
   } finally {
     supervisor.close();
     host.server.closeAllConnections?.();

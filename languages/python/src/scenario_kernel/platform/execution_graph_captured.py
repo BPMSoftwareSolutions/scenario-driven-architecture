@@ -141,7 +141,11 @@ def _edge_record(edge: object, index: int) -> dict[str, Any]:
     return record
 
 
-def execution_graph_captured_record(canonical_graph: object, canonical_graph_digest: object) -> dict[str, Any]:
+def execution_graph_captured_record(
+    canonical_graph: object,
+    canonical_graph_digest: object,
+    root_execution_id: str | None = None,
+) -> dict[str, Any]:
     """The public circuit record of one compiled canonical graph."""
 
     graph = _required_mapping("graph", "canonicalGraph", canonical_graph)
@@ -153,10 +157,17 @@ def execution_graph_captured_record(canonical_graph: object, canonical_graph_dig
     edges = graph.get("edges")
     if not isinstance(edges, list):
         raise _missing("graph", "edges")
-    return {
+    record: dict[str, Any] = {
         "observationType": EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE,
         "graphId": _required("graph", "graphId", graph.get("graphId")),
         "canonicalGraphDigest": canonical_graph_digest,
-        "cells": [_cell_record(cell, index) for index, cell in enumerate(cells)],
-        "edges": [_edge_record(edge, index) for index, edge in enumerate(edges)],
     }
+    # The root the graph executes under: the run's default or the nested child
+    # invocation identity the caller minted. The ownership member lets the
+    # host retain one graph per root and join child testimony back to its
+    # invoking parent cell.
+    if isinstance(root_execution_id, str) and root_execution_id:
+        record["rootExecutionId"] = root_execution_id
+    record["cells"] = [_cell_record(cell, index) for index, cell in enumerate(cells)]
+    record["edges"] = [_edge_record(edge, index) for index, edge in enumerate(edges)]
+    return record

@@ -208,7 +208,8 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   const capturePlan = value => {
     if (plan !== null || !object(value) || !object(value.canonicalGraph)) return;
     plan = value;
-    try { observe(executionGraphCapturedRecord(value.canonicalGraph, value.canonicalGraphDigest)); }
+    try { observe(executionGraphCapturedRecord(value.canonicalGraph, value.canonicalGraphDigest,
+      rootExecutionId ?? ('execution:' + value.canonicalGraph.graphId))); }
     catch (error) { capturedRecordFailure = error; }
   };
   const executionContext = { sdaRoot, credentialVault, deliveryTarget: delivery.defaultTarget,

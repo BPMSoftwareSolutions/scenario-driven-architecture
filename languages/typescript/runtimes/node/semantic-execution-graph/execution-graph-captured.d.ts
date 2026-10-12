@@ -38,7 +38,8 @@ export interface ExecutionGraphCapturedRecord {
     readonly observationType: typeof EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE;
     readonly graphId: string;
     readonly canonicalGraphDigest: string;
+    readonly rootExecutionId?: string;
     readonly cells: readonly ExecutionGraphCapturedCell[];
     readonly edges: readonly ExecutionGraphCapturedEdge[];
 }
-export declare function executionGraphCapturedRecord(canonicalGraph: SemanticExecutionGraph, canonicalGraphDigest: string): ExecutionGraphCapturedRecord;
+export declare function executionGraphCapturedRecord(canonicalGraph: SemanticExecutionGraph, canonicalGraphDigest: string, rootExecutionId?: string): ExecutionGraphCapturedRecord;
