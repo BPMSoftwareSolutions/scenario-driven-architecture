@@ -161,7 +161,7 @@ export function canonicalInputValue(graphSource, declared, inputType, raw, { bin
 // owns the connection, so a lifecycle preflight can run the same production
 // reads against an uncommitted transaction. The declared meaning lives in rows;
 // this function chooses none of it.
-export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, effectContextOverrides, invocationChain, declaredChangeRunner, bootConfiguration }) {
+export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, effectContextOverrides, invocationChain, declaredChangeRunner, bootConfiguration, rootExecutionId }) {
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
   const observe = value => { observations.push(value); try { onObservation?.(value); } catch { /* Observation is not execution authority. */ } };
@@ -224,6 +224,10 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
     // before its request is read. A nested request-named invocation extends the
     // chain its caller handed in.
     invocationChain: invocationChain ?? [request.subject],
+    // A nested request-named admission mints its child invocation identity and
+    // hands it in; the graph execution under this root carries it on every
+    // testimony record, so the child joins back to the invoking parent cell.
+    ...(rootExecutionId === undefined ? {} : { rootExecutionId }),
     // The host's vault locator bindings ride the effect context to the
     // realization, so the boot compiles the declared graph exactly as declared.
     effectContextOverrides: {

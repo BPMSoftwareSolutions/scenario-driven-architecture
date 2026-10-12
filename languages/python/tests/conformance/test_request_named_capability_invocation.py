@@ -26,6 +26,10 @@ CORPUS = json.loads(
     (REPOSITORY_ROOT / "conformance/corpus/request-named-capability-invocation/request-named-invocation.v1.json")
     .read_text(encoding="utf-8")
 )
+OBSERVATION_CORPUS = json.loads(
+    (REPOSITORY_ROOT / "conformance/corpus/nested-capability-observation/nested-invocation.v1.json")
+    .read_text(encoding="utf-8")
+)
 REFUSAL_VECTORS = [vector for vector in CORPUS["vectors"] if vector["family"] == "refuse"]
 OUTPUT_VECTORS = [vector for vector in CORPUS["vectors"] if vector["family"] == "scenario-output"]
 
@@ -122,6 +126,59 @@ def test_scheduler_factory_returns_the_outcome_value_shape() -> None:
         }
     }
     assert carrier == {"capabilityId": "child", "input": {"greeting": "hello"}}
+
+
+def _assert_observed_admission(observed: list[dict[str, Any]], vector: dict[str, Any]) -> None:
+    assert len(observed) == 1
+    admission = observed[0]
+    for member in OBSERVATION_CORPUS["requiredAdmissionEventFields"]:
+        assert member in admission, member
+    for member in ("observationType", "capabilityId", "namespaceId", "scenarioId",
+                   "rootExecutionId", "parentRootExecutionId", "invokingCellId", "invokingCellExecutionId"):
+        assert admission[member] == vector["expected"][member], member
+    assert isinstance(admission["observedAt"], str) and admission["observedAt"]
+
+
+def test_nested_admission_publishes_the_declared_child_identity_and_mints_its_root() -> None:
+    vector = next(item for item in OBSERVATION_CORPUS["vectors"]
+                  if item["vectorId"] == "admission-carries-child-identity-and-parent-cell-linkage")
+    observed: list[dict[str, Any]] = []
+    selections: list[dict[str, Any]] = []
+    host = {"sdaRoot": REPOSITORY_ROOT, "dataAccess": _fake_data_access(selections),
+            "invocationChain": (), "onObservation": observed.append}
+    provider = create_request_named_capability_invocation_provider(host)
+    provider(
+        {"capabilityId": vector["nested"]["capabilityId"], "namespace": vector["nested"]["namespaceId"],
+         "scenario": vector["nested"]["scenarioId"], "input": {"greeting": "hello"}},
+        {"configuration": {"binding": {"configuration": CORPUS["configuration"]}},
+         "graphId": "graph:parent-capability",
+         "cellId": vector["invoking"]["cellId"],
+         "cellExecutionId": vector["invoking"]["cellExecutionId"],
+         "rootExecutionId": vector["invoking"]["rootExecutionId"]},
+    )
+    _assert_observed_admission(observed, vector)
+
+
+def test_repeated_invocations_of_one_graph_mint_distinct_child_roots() -> None:
+    vector = next(item for item in OBSERVATION_CORPUS["vectors"]
+                  if item["vectorId"] == "repeated-invocations-mint-distinct-child-roots")
+    roots = []
+    for invoking in vector["invoking"]:
+        observed: list[dict[str, Any]] = []
+        selections: list[dict[str, Any]] = []
+        host = {"sdaRoot": REPOSITORY_ROOT, "dataAccess": _fake_data_access(selections),
+                "invocationChain": (), "onObservation": observed.append}
+        provider = create_request_named_capability_invocation_provider(host)
+        provider(
+            {"capabilityId": vector["nested"]["capabilityId"], "input": {}},
+            {"configuration": {"binding": {"configuration": CORPUS["configuration"]}},
+             "graphId": "graph:parent-capability",
+             "cellId": invoking["cellId"],
+             "cellExecutionId": invoking["cellExecutionId"],
+             "rootExecutionId": invoking["rootExecutionId"]},
+        )
+        roots.append(observed[0]["rootExecutionId"])
+    assert roots == vector["expectedRoots"]
 
 
 def test_inventory_registry_declares_the_request_named_profiles_and_direct_event_port() -> None:

@@ -32,6 +32,15 @@ class CarrierContext:
     delivery_target: str | None = None
     on_state: Callable[[State, Mapping[str, Any], Mapping[str, Any] | None], None] | None = None
     on_testimony: Callable[[Mapping[str, Any]], None] | None = None
+    # The parent invocation's raw observation callback. A request-named nested
+    # invocation publishes its admitted child identity through it and forwards
+    # it into the child boot, so the child's graph, testimony and provider
+    # shapes ride the same run. A carrier that declares none publishes nothing.
+    on_observation: Callable[[Mapping[str, Any]], None] | None = None
+    # The invocation identity this carrier's graph execution uses instead of
+    # the scheduler default execution:<graphId>. A nested admission mints it as
+    # nested:<invokingCellExecutionId>; a direct invocation leaves it None.
+    root_execution_id: str | None = None
     host: dict[str, Any] = field(default_factory=dict)
     providers: dict[str, Callable[..., object]] = field(default_factory=dict)
     mechanics: Mapping[str, Any] | None = None
@@ -122,6 +131,8 @@ def execute_declared_capability(
             "invocationChain": context.invocation_chain,
             "sessionEvidence": context.host.get("sessionEvidence"),
             "dataAccess": context.data_access,
+            **({"onObservation": context.on_observation} if context.on_observation is not None else {}),
+            **({"onTestimony": context.on_testimony} if context.on_testimony is not None else {}),
         },
     )
     context.providers = scheduler_providers
@@ -154,6 +165,8 @@ def execute_declared_capability(
                 "readQuery": context.host.get("readQuery"),
                 "effectContext": context.host.get("effectContext"),
             }
+            if context.root_execution_id is not None:
+                port_context["rootExecutionId"] = context.root_execution_id
             if context.on_testimony is not None:
                 port_context["on_testimony"] = context.on_testimony
             # The boot's declared-application resolver travels to the mechanic

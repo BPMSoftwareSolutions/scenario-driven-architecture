@@ -34,6 +34,27 @@ public sealed class CarrierContext
     public string? CredentialStoreRealizationId { get; set; }
     public IReadOnlyDictionary<string, string>? VaultLocatorBindings { get; set; }
     /// <summary>
+    /// The parent invocation's raw observation callback. A request-named
+    /// nested invocation publishes its admitted child identity through it and
+    /// forwards it into the child boot, so the child's graph, testimony and
+    /// provider shapes ride the same run. A carrier that declares none (a
+    /// reader or a fixture carrier) publishes nothing.
+    /// </summary>
+    public Action<JsonObject>? OnObservation { get; init; }
+    /// <summary>
+    /// The parent invocation's admitted testimony sink. A nested invocation
+    /// forwards it so the child's cell and edge testimony are filtered and
+    /// emitted exactly as the parent's are.
+    /// </summary>
+    public Action<JsonObject>? OnTestimony { get; init; }
+    /// <summary>
+    /// The invocation identity this carrier's graph execution uses instead of
+    /// the scheduler's <c>execution:&lt;graphId&gt;</c> default. A nested
+    /// admission mints it as <c>nested:&lt;invokingCellExecutionId&gt;</c>; a
+    /// direct invocation leaves it unset.
+    /// </summary>
+    public string? RootExecutionId { get; init; }
+    /// <summary>
     /// A stopping point: after a declared operation whose resulting state satisfies it, the
     /// carrier returns that state and runs no later operation. The stop is declared by the
     /// operation row (`stopWhen.stateMember`, sda-kernel-command-operations.v1); the compile-only
@@ -132,6 +153,7 @@ public static class DeclaredOperationCarrier
                     ?? throw new InvalidOperationException(
                         "PLATFORM_MECHANIC_NOT_DECLARED:" + capabilityId + ":" + operation["portId"]?.GetValue<string>());
                 var portContext = new JsonObject { ["sdaRoot"] = context.SdaRoot };
+                if (context.RootExecutionId is not null) portContext["rootExecutionId"] = context.RootExecutionId;
                 current = await mechanic(resolvedConfiguration, current, portContext);
                 try { context.OnState?.Invoke(current, operation, binding); } catch { /* observation is not execution authority */ }
                 if (context.StopWhen?.Invoke(current) == true) return current;

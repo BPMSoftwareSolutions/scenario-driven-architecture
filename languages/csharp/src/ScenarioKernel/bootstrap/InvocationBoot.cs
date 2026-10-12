@@ -35,7 +35,9 @@ public static class InvocationBoot
         Action<JsonObject>? onPresentation = null,
         IReadOnlyList<string>? invocationChain = null,
         IReadOnlyDictionary<string, string>? vaultLocatorBindings = null,
-        DeclaredChangeExecution? executeDeclaredChange = null)
+        DeclaredChangeExecution? executeDeclaredChange = null,
+        Action<JsonObject>? onTestimony = null,
+        string? rootExecutionId = null)
     {
         void Observe(JsonObject value)
         {
@@ -225,10 +227,11 @@ public static class InvocationBoot
         // directly (bounded and redacted at the port); the admitted evidence
         // contract is not extended.
         effectContext.ObservationSink = Observe;
-        var observationSink = observing && selectedAltitudes is not null
-            ? KernelObservation.CreateTestimonySink(
-                selectedAltitudes, planAltitudeByCellId, () => coversAllAltitudes, Observe)
-            : null;
+        var observationSink = onTestimony
+            ?? (observing && selectedAltitudes is not null
+                ? KernelObservation.CreateTestimonySink(
+                    selectedAltitudes, planAltitudeByCellId, () => coversAllAltitudes, Observe)
+                : null);
         var hostBindings = new KernelHostBindings
         {
             Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
@@ -255,6 +258,9 @@ public static class InvocationBoot
             SessionEvidence = sessionEvidence,
             CredentialStoreRealizationId = credentialStoreRealizationId,
             VaultLocatorBindings = vaultLocatorBindings,
+            OnObservation = onObservation is null ? null : Observe,
+            OnTestimony = observationSink,
+            RootExecutionId = rootExecutionId,
             // The invocation's own capability heads the request-named chain, so a
             // direct self-invocation is refused as the composition cycle it is
             // even before its request is read. A nested request-named invocation

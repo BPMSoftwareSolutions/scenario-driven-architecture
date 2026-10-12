@@ -19,6 +19,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from scenario_kernel.adapters.semantic_transformation_evaluator import value_at
+from scenario_kernel.kernel.bootstrap.observation import observation_timestamp
 
 _DATABASE_AUTHORITY_SOURCE = "DATABASE"
 _RETAIN_NESTED_EXECUTION = "retain-nested-execution"
@@ -90,7 +91,12 @@ def _bind_envelope(envelope: dict[str, Any], dotted_path: str, value: object) ->
     return envelope
 
 
-def _invoke(configuration: Mapping[str, Any], input_value: object, host: Mapping[str, Any]) -> object:
+def _invoke(
+    configuration: Mapping[str, Any],
+    input_value: object,
+    host: Mapping[str, Any],
+    invoking_cell: Mapping[str, Any] | None = None,
+) -> object:
     capability_id_path = _declared_path(configuration, "capabilityIdPath")
     request_path = _declared_path(configuration, "requestPath")
     result_path = _declared_path(configuration, "resultPath")
@@ -113,6 +119,34 @@ def _invoke(configuration: Mapping[str, Any], input_value: object, host: Mapping
         raise RuntimeError("ESTATE_COMPOSITION_CYCLE:" + capability_id)
     namespace_id = _declared_string(input_value, _optional_path(configuration, "namespacePath"))
     scenario_id = _declared_string(input_value, _optional_path(configuration, "scenarioPath"))
+    # The admission observation: the child invocation identity is minted from
+    # the invoking parent cell execution identity, and the parent linkage rides
+    # the same event. The child boot then executes under this root, so the child
+    # graph, its testimony and its provider shapes join back to the parent cell
+    # on the same lane.
+    nested_root_execution_id: str | None = None
+    if invoking_cell is not None:
+        cell_execution_id = invoking_cell.get("cellExecutionId")
+        nested_root_execution_id = "nested:" + str(cell_execution_id)
+        admission: dict[str, Any] = {
+            "observationType": "nested-capability-invocation.v1",
+            "capabilityId": capability_id,
+            "rootExecutionId": nested_root_execution_id,
+            "parentRootExecutionId": invoking_cell.get("rootExecutionId"),
+            "invokingCellId": invoking_cell.get("cellId"),
+            "invokingCellExecutionId": cell_execution_id,
+            "observedAt": observation_timestamp(),
+        }
+        if namespace_id is not None:
+            admission["namespaceId"] = namespace_id
+        if scenario_id is not None:
+            admission["scenarioId"] = scenario_id
+        observer = host.get("onObservation")
+        if callable(observer):
+            try:
+                observer(admission)
+            except Exception:  # noqa: BLE001 - observation is not execution authority
+                pass
     supplied_request = value_at(input_value, request_path)
     nested_chain = (*invocation_chain, capability_id)
     read_query = host.get("readQuery")
@@ -143,6 +177,9 @@ def _invoke(configuration: Mapping[str, Any], input_value: object, host: Mapping
             session_evidence=session_evidence,
             invocation_chain=nested_chain,
             output_context={"json": True},
+            on_observation=host.get("onObservation") if callable(host.get("onObservation")) else None,
+            on_testimony=host.get("onTestimony") if callable(host.get("onTestimony")) else None,
+            root_execution_id=nested_root_execution_id,
         )
         outcome = scenario_output(delivery.get("outcome") if isinstance(delivery, Mapping) else None)
     else:
@@ -163,6 +200,9 @@ def _invoke(configuration: Mapping[str, Any], input_value: object, host: Mapping
             delivery_target=host.get("deliveryTarget"),
             host=nested_host,
             invocation_chain=nested_chain,
+            on_observation=host.get("onObservation") if callable(host.get("onObservation")) else None,
+            on_testimony=host.get("onTestimony") if callable(host.get("onTestimony")) else None,
+            root_execution_id=nested_root_execution_id,
         )
         outcome = execute_declared_capability(
             capability_id,
@@ -176,12 +216,35 @@ def _invoke(configuration: Mapping[str, Any], input_value: object, host: Mapping
     return _bind_envelope(envelope, result_path, outcome)
 
 
+def _invoking_cell(context: object) -> Mapping[str, Any] | None:
+    """The invoking graph cell identity, from either the carrier mapping or the
+    scheduler's execution-context record. A caller with no graph cell (the
+    direct event-port entry) admits no child invocation identity."""
+
+    def member(camel: str, snake: str) -> object:
+        if isinstance(context, Mapping):
+            if context.get(camel) is not None:
+                return context.get(camel)
+            return context.get(snake)
+        return getattr(context, snake, None)
+
+    cell_execution_id = member("cellExecutionId", "cell_execution_id")
+    if not isinstance(cell_execution_id, str) or not cell_execution_id:
+        return None
+    return {
+        "cellId": member("cellId", "cell_id"),
+        "cellExecutionId": cell_execution_id,
+        "rootExecutionId": member("rootExecutionId", "root_execution_id"),
+    }
+
+
 def create_request_named_capability_invocation_provider(host: Mapping[str, Any]) -> Callable[..., object]:
     """The scheduler-shaped factory: the graph overlay binds this profile."""
 
     def invoke(input_value: object, context: Mapping[str, Any]) -> dict[str, object]:
-        configuration = _declared_configuration(context.get("configuration") if isinstance(context, Mapping) else None)
-        return {"outcomeValue": _invoke(configuration, input_value, host)}
+        configuration_source = context.get("configuration") if isinstance(context, Mapping) else getattr(context, "configuration", None)
+        configuration = _declared_configuration(configuration_source)
+        return {"outcomeValue": _invoke(configuration, input_value, host, _invoking_cell(context))}
 
     return invoke
 

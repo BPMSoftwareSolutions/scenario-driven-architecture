@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/nested-capability-invocation.schema.json",
+  "title": "SDA nested capability invocation v1",
+  "description": "The declared admission observation of a request-named nested capability invocation admitted inside an owning run under lineageMode retain-nested-execution. Emitted by the requesting language's request-named provider before the child graph executes. rootExecutionId is the distinct child invocation identity (declared convention: nested:<invokingCellExecutionId>); invokingCellId, invokingCellExecutionId and parentRootExecutionId link the child to the parent graph cell that invoked it. The child's cell/edge testimony and its provider shapes then carry the same rootExecutionId through the same run, so repeated invocations of one graph remain distinguishable; the child graph capture is retained per root by the host run retention. The event names no parent capability identity beyond the invocation identity members.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "observationType",
+    "capabilityId",
+    "rootExecutionId",
+    "parentRootExecutionId",
+    "invokingCellId",
+    "invokingCellExecutionId",
+    "observedAt"
+  ],
+  "properties": {
+    "observationType": { "const": "nested-capability-invocation.v1" },
+    "capabilityId": { "type": "string", "minLength": 1 },
+    "namespaceId": { "type": "string", "minLength": 1 },
+    "scenarioId": { "type": "string", "minLength": 1 },
+    "rootExecutionId": { "type": "string", "minLength": 1 },
+    "parentRootExecutionId": { "type": "string", "minLength": 1 },
+    "invokingCellId": { "type": "string", "minLength": 1 },
+    "invokingCellExecutionId": { "type": "string", "minLength": 1 },
+    "observedAt": { "type": "string", "minLength": 1 }
+  }
+}

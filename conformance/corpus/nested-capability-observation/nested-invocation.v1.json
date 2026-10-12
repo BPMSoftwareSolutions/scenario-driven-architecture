@@ -1,0 +1,69 @@
+{
+  "corpusType": "nested-capability-observation-vectors.v1",
+  "description": "Shared vectors for the declared nested-capability-invocation.v1 admission observation. The request-named provider of every language emits the admission event on the parent observation lane before the nested child graph executes, carries the declared child identity and parent cell linkage, and passes the declared child root execution id into the nested boot so the child testimony and provider shapes join back to it. All fields are language-neutral; each binding drives its own provider with these invoking/declared members and asserts the expected event.",
+  "childRootExecutionIdConvention": "nested:<invokingCellExecutionId>",
+  "admissionEventType": "nested-capability-invocation.v1",
+  "requiredAdmissionEventFields": [
+    "observationType",
+    "capabilityId",
+    "rootExecutionId",
+    "parentRootExecutionId",
+    "invokingCellId",
+    "invokingCellExecutionId",
+    "observedAt"
+  ],
+  "optionalAdmissionEventFields": [
+    "namespaceId",
+    "scenarioId"
+  ],
+  "vectors": [
+    {
+      "vectorId": "admission-carries-child-identity-and-parent-cell-linkage",
+      "invoking": {
+        "cellId": "cell:scenario:parent-capability:invoke-child",
+        "cellExecutionId": "execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+        "rootExecutionId": "execution:graph:parent-capability"
+      },
+      "nested": {
+        "capabilityId": "child-capability",
+        "namespaceId": "sidefx:conformance",
+        "scenarioId": "child-scenario"
+      },
+      "expected": {
+        "observationType": "nested-capability-invocation.v1",
+        "capabilityId": "child-capability",
+        "namespaceId": "sidefx:conformance",
+        "scenarioId": "child-scenario",
+        "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+        "parentRootExecutionId": "execution:graph:parent-capability",
+        "invokingCellId": "cell:scenario:parent-capability:invoke-child",
+        "invokingCellExecutionId": "execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1"
+      }
+    },
+    {
+      "vectorId": "repeated-invocations-mint-distinct-child-roots",
+      "invoking": [
+        {
+          "cellId": "cell:scenario:parent-capability:invoke-child",
+          "cellExecutionId": "execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+          "rootExecutionId": "execution:graph:parent-capability"
+        },
+        {
+          "cellId": "cell:scenario:parent-capability:invoke-child",
+          "cellExecutionId": "execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:2",
+          "rootExecutionId": "execution:graph:parent-capability"
+        }
+      ],
+      "nested": {
+        "capabilityId": "child-capability"
+      },
+      "expectedRoots": [
+        "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+        "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:2"
+      ]
+    }
+  ],
+  "counts": {
+    "total": 2
+  }
+}

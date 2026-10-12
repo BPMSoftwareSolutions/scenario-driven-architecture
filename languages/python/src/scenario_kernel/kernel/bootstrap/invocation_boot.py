@@ -279,6 +279,7 @@ def invoke_declared_capability_in_session(
     output_context: Mapping[str, Any] | None = None,
     invocation_chain: tuple[str, ...] | None = None,
     execute_declared_change: Callable[..., Mapping[str, Any]] | None = None,
+    root_execution_id: str | None = None,
 ) -> dict[str, Any]:
     """One invocation after the ground has opened its pinned read session."""
 
@@ -457,6 +458,8 @@ def invoke_declared_capability_in_session(
         delivery_target=delivery["defaultTarget"],
         on_state=capture,
         on_testimony=testimony_sink,
+        on_observation=on_observation,
+        root_execution_id=root_execution_id,
         host=host,
         mechanics=bundle.mechanics,
         stop_when=stop_when,

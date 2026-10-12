@@ -73,7 +73,12 @@
         "occurrenceId",
         "providerProfileId",
         "failureCode",
-        "failureMessage"
+        "failureMessage",
+        "capabilityId",
+        "namespaceId",
+        "parentRootExecutionId",
+        "invokingCellId",
+        "invokingCellExecutionId"
       ],
       "entryFields": [
         "status",

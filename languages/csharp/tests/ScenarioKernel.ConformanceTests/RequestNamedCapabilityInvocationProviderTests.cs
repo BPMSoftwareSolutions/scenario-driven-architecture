@@ -25,6 +25,13 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
         return JsonNode.Parse(File.ReadAllText(path))!.AsObject();
     });
 
+    private static readonly Lazy<JsonObject> ObservationCorpus = new(() =>
+    {
+        var path = Path.Combine(RepositoryPaths.RepositoryRoot,
+            "conformance", "corpus", "nested-capability-observation", "nested-invocation.v1.json");
+        return JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+    });
+
     private static JsonArray Vectors => Corpus.Value["vectors"]!.AsArray();
 
     private static JsonObject Vector(string vectorId) =>
@@ -44,10 +51,11 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
             null,
             carrier,
             CancellationToken.None,
-            (request, passedCarrier, invocationChain, executeDeclaredChange, _) =>
+            (request, passedCarrier, invocationChain, executeDeclaredChange, rootExecutionId, _) =>
             {
                 Assert.Equal("child", request["subject"]!.GetValue<string>());
                 Assert.Same(carrier, passedCarrier);
+                Assert.Null(rootExecutionId);
                 forwarded = executeDeclaredChange;
                 forwardedChain = invocationChain;
                 return Task.FromResult(new JsonObject
@@ -63,6 +71,92 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
             ["disposition"] = "terminated",
             ["result"] = new JsonObject { ["greeting"] = "hello" }
         }));
+    }
+
+    [Fact]
+    public async Task The_nested_invocation_publishes_the_admitted_child_identity_and_mints_its_root()
+    {
+        var vector = ObservationCorpus.Value["vectors"]!.AsArray()
+            .First(item => item!["vectorId"]!.GetValue<string>() == "admission-carries-child-identity-and-parent-cell-linkage")!
+            .AsObject();
+        var expected = vector["expected"]!.AsObject();
+        var observed = new List<JsonObject>();
+        string? receivedRoot = null;
+        var envelope = await RunObservedNestedInvocationAsync(vector, observed, root => receivedRoot = root);
+        var admission = Assert.Single(observed);
+        foreach (var member in ObservationCorpus.Value["requiredAdmissionEventFields"]!.AsArray()
+                     .Select(item => item!.GetValue<string>()))
+            Assert.True(admission.ContainsKey(member), member);
+        foreach (var member in new[]
+                 {
+                     "observationType", "capabilityId", "namespaceId", "scenarioId",
+                     "rootExecutionId", "parentRootExecutionId", "invokingCellId", "invokingCellExecutionId"
+                 })
+            Assert.Equal(expected[member]!.GetValue<string>(), admission[member]!.GetValue<string>());
+        Assert.False(string.IsNullOrEmpty(admission["observedAt"]!.GetValue<string>()));
+        Assert.Equal(expected["rootExecutionId"]!.GetValue<string>(), receivedRoot);
+        Assert.Equal("child-capability", envelope!["capabilityId"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Repeated_invocations_of_one_graph_mint_distinct_child_roots()
+    {
+        var vector = ObservationCorpus.Value["vectors"]!.AsArray()
+            .First(item => item!["vectorId"]!.GetValue<string>() == "repeated-invocations-mint-distinct-child-roots")!
+            .AsObject();
+        var roots = new List<string?>();
+        foreach (var invoking in vector["invoking"]!.AsArray())
+        {
+            var single = new JsonObject
+            {
+                ["vectorId"] = vector["vectorId"]!.DeepClone(),
+                ["invoking"] = invoking!.DeepClone(),
+                ["nested"] = vector["nested"]!.DeepClone()
+            };
+            await RunObservedNestedInvocationAsync(single, [], root => roots.Add(root));
+        }
+        Assert.Equal(
+            vector["expectedRoots"]!.AsArray().Select(item => item!.GetValue<string>()).ToArray(),
+            roots.ToArray());
+    }
+
+    private static async Task<JsonNode?> RunObservedNestedInvocationAsync(
+        JsonObject vector, List<JsonObject> observed, Action<string?> captureRoot)
+    {
+        var invoking = vector["invoking"]!.AsObject();
+        var nested = vector["nested"]!.AsObject();
+        var carrier = Carrier(withSession: true);
+        var observedCarrier = new CarrierContext
+        {
+            SdaRoot = carrier.SdaRoot,
+            DataAccess = carrier.DataAccess,
+            Host = carrier.Host,
+            InvocationChain = carrier.InvocationChain,
+            OnObservation = observed.Add
+        };
+        observedCarrier.ReadQuery = carrier.ReadQuery;
+        observedCarrier.SessionEvidence = carrier.SessionEvidence;
+        var input = new JsonObject { ["capabilityId"] = nested["capabilityId"]!.GetValue<string>() };
+        if (nested["namespaceId"] is JsonNode namespaceId) input["namespace"] = namespaceId.GetValue<string>();
+        if (nested["scenarioId"] is JsonNode scenarioId) input["scenario"] = scenarioId.GetValue<string>();
+        input["input"] = new JsonObject();
+        return await RequestNamedCapabilityInvocationProvider.InvokeRequestNamedCapability(
+            Corpus.Value["configuration"]!.AsObject(),
+            input,
+            null,
+            observedCarrier,
+            CancellationToken.None,
+            (request, _, _, _, rootExecutionId, _) =>
+            {
+                captureRoot(rootExecutionId);
+                return Task.FromResult(new JsonObject { ["outcome"] = new JsonObject { ["result"] = 7 } });
+            },
+            new GraphExecutionContext(
+                "graph:parent-capability",
+                invoking["cellId"]!.GetValue<string>(),
+                invoking["cellExecutionId"]!.GetValue<string>(),
+                invoking["rootExecutionId"]!.GetValue<string>(),
+                null, null, null, null));
     }
 
     public static TheoryData<string> RefusalVectorIds()

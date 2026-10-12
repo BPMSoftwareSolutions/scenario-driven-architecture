@@ -26,7 +26,8 @@ public static class RequestNamedCapabilityInvocationProvider
     public static GraphProvider CreateRequestNamedCapabilityInvocationProvider(CarrierContext carrier) =>
         async (input, context, cancellationToken) =>
         {
-            var value = await InvokeAsync(DeclaredConfiguration(context.Configuration), input, carrier, cancellationToken)
+            var value = await InvokeAsync(
+                DeclaredConfiguration(context.Configuration), input, carrier, cancellationToken, invokingCell: context)
                 .ConfigureAwait(false);
             return new GraphProviderOutcome(value);
         };
@@ -38,26 +39,29 @@ public static class RequestNamedCapabilityInvocationProvider
     /// <summary>
     /// The nested session invocation seam: the live branch runs the named
     /// target through the same entry path a direct invocation uses. Tests bind
-    /// this delegate to observe the host binding the nested call receives
-    /// without a database session.
+    /// this delegate to observe the host binding and child identity the nested
+    /// call receives without a database session.
     /// </summary>
     internal delegate Task<JsonObject> SessionInvocation(
         JsonObject request,
         CarrierContext carrier,
         IReadOnlyList<string> invocationChain,
         DeclaredChangeExecution? executeDeclaredChange,
+        string? rootExecutionId,
         CancellationToken cancellationToken);
 
     internal static ValueTask<JsonNode?> InvokeRequestNamedCapability(
         JsonObject configuration, JsonNode? input, JsonObject? context, CarrierContext carrier,
-        CancellationToken cancellationToken, SessionInvocation sessionInvocation) =>
-        InvokeAsync(configuration, input, carrier, cancellationToken, sessionInvocation);
+        CancellationToken cancellationToken, SessionInvocation sessionInvocation,
+        GraphExecutionContext? invokingCell = null) =>
+        InvokeAsync(configuration, input, carrier, cancellationToken, sessionInvocation, invokingCell);
 
     private static Task<JsonObject> InvokeSessionAsync(
         JsonObject request,
         CarrierContext carrier,
         IReadOnlyList<string> invocationChain,
         DeclaredChangeExecution? executeDeclaredChange,
+        string? rootExecutionId,
         CancellationToken cancellationToken) =>
         InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
             request,
@@ -71,14 +75,17 @@ public static class RequestNamedCapabilityInvocationProvider
             outputContext: new JsonObject { ["json"] = true },
             invocationChain: invocationChain,
             vaultLocatorBindings: carrier.VaultLocatorBindings,
-            executeDeclaredChange: executeDeclaredChange);
+            executeDeclaredChange: executeDeclaredChange,
+            onObservation: carrier.OnObservation,
+            onTestimony: carrier.OnTestimony,
+            rootExecutionId: rootExecutionId);
 
     private static JsonObject DeclaredConfiguration(JsonObject? configuration) =>
         configuration?["binding"]?["configuration"] as JsonObject ?? configuration ?? new JsonObject();
 
     private static async ValueTask<JsonNode?> InvokeAsync(
         JsonObject configuration, JsonNode? input, CarrierContext carrier, CancellationToken cancellationToken,
-        SessionInvocation? sessionInvocation = null)
+        SessionInvocation? sessionInvocation = null, GraphExecutionContext? invokingCell = null)
     {
         var capabilityIdPath = DeclaredPath(configuration, "capabilityIdPath");
         var requestPath = DeclaredPath(configuration, "requestPath");
@@ -98,6 +105,29 @@ public static class RequestNamedCapabilityInvocationProvider
             throw new InvalidOperationException("ESTATE_COMPOSITION_CYCLE:" + capabilityId);
         var namespaceId = ValueAt(input, OptionalPath(configuration, "namespacePath"))?.GetValue<string>();
         var scenarioId = ValueAt(input, OptionalPath(configuration, "scenarioPath"))?.GetValue<string>();
+        // The admission observation: the child invocation identity is minted
+        // from the invoking parent cell execution identity, and the parent
+        // linkage rides the same event. The child boot then executes under this
+        // root, so the child graph, its testimony and its provider shapes join
+        // back to the parent cell on the same lane.
+        string? nestedRootExecutionId = null;
+        if (invokingCell is not null)
+        {
+            nestedRootExecutionId = "nested:" + invokingCell.CellExecutionId;
+            var admission = new JsonObject
+            {
+                ["observationType"] = "nested-capability-invocation.v1",
+                ["capabilityId"] = capabilityId,
+                ["rootExecutionId"] = nestedRootExecutionId,
+                ["parentRootExecutionId"] = invokingCell.RootExecutionId,
+                ["invokingCellId"] = invokingCell.CellId,
+                ["invokingCellExecutionId"] = invokingCell.CellExecutionId,
+                ["observedAt"] = KernelObservation.Timestamp()
+            };
+            if (namespaceId is not null) admission["namespaceId"] = namespaceId;
+            if (scenarioId is not null) admission["scenarioId"] = scenarioId;
+            carrier.OnObservation?.Invoke(admission);
+        }
         // The declared request is the target's own CLI input: the direct entry
         // path binds it through the target's declared input mapping and reads,
         // compiles and executes the target's graph, so every mechanic resolves
@@ -114,7 +144,10 @@ public static class RequestNamedCapabilityInvocationProvider
             DeliveryTarget = carrier.DeliveryTarget,
             Host = carrier.Host,
             Mechanics = carrier.Mechanics,
-            InvocationChain = [.. carrier.InvocationChain, capabilityId]
+            InvocationChain = [.. carrier.InvocationChain, capabilityId],
+            OnObservation = carrier.OnObservation,
+            OnTestimony = carrier.OnTestimony,
+            RootExecutionId = nestedRootExecutionId
         };
         JsonNode? outcome;
         if (carrier.ReadQuery is not null && carrier.SessionEvidence is not null)
@@ -130,6 +163,7 @@ public static class RequestNamedCapabilityInvocationProvider
                 carrier,
                 [.. carrier.InvocationChain, capabilityId],
                 carrier.Host.ExecuteDeclaredChange,
+                nestedRootExecutionId,
                 cancellationToken).ConfigureAwait(false);
             outcome = delivery["outcome"] is JsonObject nestedOutcome
                 ? KernelEntry.ScenarioOutput(nestedOutcome)

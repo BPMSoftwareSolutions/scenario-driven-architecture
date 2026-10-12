@@ -63,7 +63,7 @@ function bindDeclaredValue(envelope, dottedPath, value) {
   }
 }
 
-async function invokeAsync(configuration, input, host) {
+async function invokeAsync(configuration, input, host, invokingCell = null) {
   const capabilityIdPath = declaredPath(configuration, "capabilityIdPath");
   const requestPath = declaredPath(configuration, "requestPath");
   const resultPath = declaredPath(configuration, "resultPath");
@@ -91,6 +91,29 @@ async function invokeAsync(configuration, input, host) {
   }
   const namespaceId = declaredString(input, optionalPath(configuration, "namespacePath"));
   const scenarioId = declaredString(input, optionalPath(configuration, "scenarioPath"));
+  // The admission observation: the child invocation identity is minted from
+  // the invoking parent cell execution identity, and the parent linkage rides
+  // the same event. The child boot then executes under this root, so the child
+  // graph, its testimony and its provider shapes join back to the parent cell
+  // on the same lane.
+  let nestedRootExecutionId = null;
+  if (invokingCell !== null && invokingCell !== undefined) {
+    nestedRootExecutionId = "nested:" + invokingCell.cellExecutionId;
+    const admission = {
+      observationType: "nested-capability-invocation.v1",
+      capabilityId,
+      rootExecutionId: nestedRootExecutionId,
+      parentRootExecutionId: invokingCell.rootExecutionId,
+      invokingCellId: invokingCell.cellId,
+      invokingCellExecutionId: invokingCell.cellExecutionId,
+      observedAt: new Date().toISOString()
+    };
+    if (namespaceId !== null) admission.namespaceId = namespaceId;
+    if (scenarioId !== null) admission.scenarioId = scenarioId;
+    if (typeof host.onObservation === "function") {
+      try { host.onObservation(admission); } catch { /* Observation is not execution authority. */ }
+    }
+  }
   // The declared request is the target's own CLI input: the direct entry path
   // binds it through the target's declared input mapping and reads, compiles
   // and executes the target's graph, so every mechanic resolves exactly as a
@@ -118,6 +141,9 @@ async function invokeAsync(configuration, input, host) {
       sessionEvidence: host.sessionEvidence,
       effectContextOverrides: host.effectContextOverrides,
       invocationChain: nestedChain,
+      ...(nestedRootExecutionId !== null ? { rootExecutionId: nestedRootExecutionId } : {}),
+      ...(typeof host.onObservation === "function" ? { onObservation: host.onObservation } : {}),
+      ...(typeof host.onTestimony === "function" ? { onTestimony: host.onTestimony } : {}),
       ...(typeof host.executeDeclaredChange === "function" ? { declaredChangeRunner: host.executeDeclaredChange } : {})
     });
     outcome = scenarioOutput(delivery?.outcome);
@@ -131,6 +157,9 @@ async function invokeAsync(configuration, input, host) {
     const nested = {
       sdaRoot: host.sdaRoot,
       invocationChain: nestedChain,
+      ...(nestedRootExecutionId !== null ? { rootExecutionId: nestedRootExecutionId } : {}),
+      ...(typeof host.onObservation === "function" ? { onObservation: host.onObservation } : {}),
+      ...(typeof host.onTestimony === "function" ? { onTestimony: host.onTestimony } : {}),
       ...(host.readAuthority === undefined ? {} : { readAuthority: host.readAuthority }),
       ...(host.resolveMechanic === undefined ? {} : { resolveMechanic: host.resolveMechanic }),
       ...(host.deliveryTarget === undefined ? {} : { deliveryTarget: host.deliveryTarget }),
@@ -154,7 +183,7 @@ async function invokeAsync(configuration, input, host) {
 // invocation chain).
 export function createRequestNamedCapabilityInvocationProvider(host = {}) {
   return async function invokeRequestNamedCapability(input, context) {
-    const value = await invokeAsync(declaredConfiguration(context?.configuration), input, host);
+    const value = await invokeAsync(declaredConfiguration(context?.configuration), input, host, context ?? null);
     return { outcomeValue: value };
   };
 }
@@ -164,5 +193,5 @@ export function createRequestNamedCapabilityInvocationProvider(host = {}) {
 // input. The invocation context is the carrier context the port invocation
 // received.
 export async function invokeRequestNamedCapability(configuration, input, context) {
-  return invokeAsync(declaredConfiguration(configuration), input, context ?? {});
+  return invokeAsync(declaredConfiguration(configuration), input, context ?? {}, null);
 }
