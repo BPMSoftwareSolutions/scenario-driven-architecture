@@ -271,6 +271,60 @@ def _canonical_input(
     return _build_canonical_input(declared_input, input_type, raw)
 
 
+_PROCESS_INGRESS_SURFACE = "cli:process-delivery"
+_PROCESS_INGRESS_CLASSIFICATION_BASIS = (
+    "direct process delivery: no authenticated client and no caller-supplied label "
+    "are captured at this surface"
+)
+
+
+def execution_ingress_capture_record(root_execution_id: str) -> dict[str, Any]:
+    """The direct process-delivery ingress capture (R3).
+
+    The admitting host captures the API surface at its authorized ingress; this
+    is the process surface's own capture, emitted as a flat admission fact for
+    root invocations at plan capture. No client is authenticated at this
+    surface and no caller-supplied label travels with a direct process
+    delivery, so the honest classification is ``UNKNOWN`` with its basis.
+    Every ``execution-ingress.v1`` member is present, nulls explicitly.
+    """
+
+    return {
+        "observationType": "execution-ingress-capture.v1",
+        "rootExecutionId": root_execution_id,
+        "surface": _PROCESS_INGRESS_SURFACE,
+        "receiptRef": None,
+        "authenticatedClientRef": None,
+        "classification": "UNKNOWN",
+        "classificationBasis": _PROCESS_INGRESS_CLASSIFICATION_BASIS,
+        "callerSuppliedLabel": None,
+    }
+
+
+def execution_correlation_capture_record(
+    root_execution_id: str, trusted_decision: Mapping[str, Any] | None
+) -> dict[str, Any] | None:
+    """The carried session's correlation capture (R4).
+
+    An invocation that verified a trusted context holds the bounded allow
+    decision and the session it validated; the session reference is captured
+    as a first-class fact with the invocation's own root identity. Grouping
+    only, never a causal edge. An invocation without a verified context, or a
+    decision without a validated session, emits nothing.
+    """
+
+    if not isinstance(trusted_decision, Mapping):
+        return None
+    session = trusted_decision.get("session")
+    if not isinstance(session, str) or not session:
+        return None
+    return {
+        "observationType": "execution-correlation-capture.v1",
+        "rootExecutionId": root_execution_id,
+        "correlationRef": session,
+    }
+
+
 def invoke_declared_capability_in_session(
     *,
     request: Mapping[str, Any],
@@ -443,6 +497,18 @@ def invoke_declared_capability_in_session(
             except Exception as error:  # noqa: BLE001 - kept and raised after the carrier returns
                 record_failure["error"] = error
             else:
+                # The root's own admission evidence rides the observation channel
+                # immediately before the graph-capture observation: the process
+                # ingress capture, and the carried session's correlation capture
+                # when this invocation verified a trusted context. A nested
+                # child's admission is its own nested-capability-invocation fact
+                # at the provider seam, so it emits neither here.
+                if root_execution_id is None:
+                    root_identity = f"execution:{state_graph.get('graphId')}"
+                    observe(stamp_execution_fact(execution_ingress_capture_record(root_identity)))
+                    correlation = execution_correlation_capture_record(root_identity, trusted_decision)
+                    if correlation is not None:
+                        observe(stamp_execution_fact(correlation))
                 observe(stamp_execution_fact(record))
             try:
                 capture_altitudes(state)

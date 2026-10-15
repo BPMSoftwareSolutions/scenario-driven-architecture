@@ -144,9 +144,11 @@ unpinned areas:
   `admissionRef` form (lane eventId vs a separate receipt identity);
   `admissionReceipt`; authority revisions; graph digests; read/command
   spellings. Symbolic in the vectors; assert presence, identity and stability.
-- **Mapping gaps**: no evidence-backed record types for `return`,
-  `correlation`, `interaction`, `gap`; no declared interaction evidence shape.
-  These are the next mapping/design units, not guesswork targets.
+- **Mapping gaps**: `return`, `interaction` and `gap` still have no
+  evidence-backed record types; `correlation` now maps
+  `execution-correlation-capture.v1` and the process-ingress admission maps
+  `execution-ingress-capture.v1`. No declared interaction evidence shape.
+  The remaining gaps are the next mapping/design units, not guesswork targets.
 - **Member placement**: the host-lane placement is landed and pinned - the six
   `execution-ingress.v1` members ride flat as top-level scalars on the
   `run.admitted` admission payload (no nested `capture`; `services/sda-api/src/supervisor.ts`,

@@ -496,3 +496,167 @@ test('a context-bearing reader request without channel material is refused befor
   });
   assert.equal(readLog.includes(RUN_DECLARED_GRAPH), false, 'the subject never executed');
 });
+
+// ---- the direct invocation command: the gate and the root capture ----
+// The CLI command path executes an invocation-class operation's declared graph
+// directly (command-carrier.mjs) instead of the boot, so the verify-before-
+// execute law is proven there too: a forged, unverifiable or out-of-scope
+// context refuses with the declared code before any operation runs, a
+// context-free request is unchanged, and a verified context rides the carrier
+// so the root admission captures its grouping-only correlation. The fixture
+// drives the real carrier over an injected authority and a compile mechanic,
+// so no estate is touched and nothing beyond the compile runs.
+const DIRECT_CAPABILITY = 'trusted-direct-capability';
+const DIRECT_SCENARIO = 'trusted-direct-scenario';
+const DIRECT_GRAPH_ID = 'graph:trusted-direct-capability';
+const DIRECT_GRAPH = Object.freeze({ graphId: DIRECT_GRAPH_ID, cells: [], edges: [] });
+const DIRECT_GRAPH_DIGEST = `sha256:${'a'.repeat(64)}`;
+const DIRECT_SNAPSHOT_ID = 'snapshot:trusted-direct-invocation';
+const DIRECT_PROJECTION_DIGEST = `sha256:${'2'.repeat(64)}`;
+const DIRECT_VIEW_DIGEST = `sha256:${'3'.repeat(64)}`;
+const DIRECT_TARGET = 'trusted-direct-target';
+const DIRECT_GROUND_BYTES = Buffer.from(JSON.stringify(WIRING_GROUND), 'utf8');
+
+const DIRECT_OPERATIONS = {
+  operations: { invoke: { object: 'capability', verb: 'invoke', subject: true, subjectField: 'capabilityId',
+    input: 'required', inputType: true, execution: 'invocation' } },
+  defaultView: 'meaning', defaultFormat: 'text'
+};
+
+const DIRECT_GRAPH_SOURCE = Object.freeze({
+  executionAuthorities: [{ owningScenarioId: DIRECT_SCENARIO,
+    operations: [{ kind: 'invoke-port', portId: 'compile' }] }],
+  interfaceAuthority: { portBindings: [{ portId: 'compile',
+    configuration: { platformCapabilityId: 'trusted-direct-compile' } }] }
+});
+
+function directCommandReadQuery() {
+  return async statement => {
+    if (statement === DATA_ACCESS_AUTHORITY_GROUND_READ)
+      return { recordsets: [[{ content_bytes: { base64: DIRECT_GROUND_BYTES.toString('base64') } }]] };
+    return { recordsets: [
+      [{ configuration: JSON.stringify({ capabilityId: RUN_DECLARED_GRAPH, requestExpression: 'request',
+        resultExpression: 'result' }), provider_id: 'trusted-direct-host' }],
+      [{ default_target: DIRECT_TARGET }]
+    ], snapshotId: DIRECT_SNAPSHOT_ID, projectionDigest: DIRECT_PROJECTION_DIGEST, viewDefinitionDigest: DIRECT_VIEW_DIGEST };
+  };
+}
+
+function directCommandBundle() {
+  return {
+    authority: { recordsets: [[{ scenario_id: DIRECT_SCENARIO }]],
+      snapshotId: DIRECT_SNAPSHOT_ID, projectionDigest: DIRECT_PROJECTION_DIGEST, viewDefinitionDigest: DIRECT_VIEW_DIGEST },
+    closure: { recordsets: [[]] }, mechanics: {}, graphSource: DIRECT_GRAPH_SOURCE
+  };
+}
+
+function directInvocationRequest(trustedContext) {
+  return { object: 'capability', verb: 'invoke', subject: DIRECT_CAPABILITY, input: { view: 'active' },
+    ...(trustedContext === undefined ? {} : { trustedContext }) };
+}
+
+function directClaim(overrides = {}) {
+  return {
+    contextRef: 'context:trusted-direct:1',
+    version: 'sda-trusted-invocation-authority.v1',
+    subject: 'subject:trusted-direct',
+    session: 'session:trusted-direct:1',
+    issuer: 'https://identity.example.test',
+    audience: 'sda-public-api',
+    issuedAt: '2026-10-14T00:00:00.000Z',
+    expiresAt: '2099-01-01T00:00:00.000Z',
+    scope: { namespace: null, capabilityId: DIRECT_CAPABILITY, scenarioId: DIRECT_SCENARIO, operation: 'invoke' },
+    authority: { generation: DIRECT_SNAPSHOT_ID, requestDigest: trustedInvocationRequestDigest(directInvocationRequest()) },
+    budgets: { effects: 2, steps: 10, timeMs: 60000 },
+    policy: { policyId: 'policy:trusted-direct', revision: '1' },
+    delegation: null,
+    ...overrides
+  };
+}
+
+function directCommand(request, { onObservation, onExecution } = {}) {
+  const bundle = directCommandBundle();
+  return executeDatabaseCommand(
+    { deliveryType: 'sfx-command-delivery.v1', operation: 'capability invoke', request },
+    { sdaRoot: repositoryRoot, credentialVault: { locatorBindings: {} },
+      commandOperations: DIRECT_OPERATIONS, cliInvocationContract: CLI_INVOCATION_CONTRACT,
+      readQuery: directCommandReadQuery(), readAuthority: async () => structuredClone(bundle),
+      resolveMechanic: async () => (configuration, state) => {
+        onExecution?.();
+        return { ...state, canonicalGraph: structuredClone(DIRECT_GRAPH), canonicalGraphDigest: DIRECT_GRAPH_DIGEST };
+      },
+      ...(onObservation === undefined ? {} : { onObservation }) });
+}
+
+test('a direct invocation command without a trusted context is unchanged and captures no correlation', async () => {
+  const observed = [];
+  const result = await directCommand(directInvocationRequest(), { onObservation: value => observed.push(value) });
+  assert.equal(result.disposition, 'terminated');
+  assert.equal(result.outcome.result.canonicalGraph.graphId, DIRECT_GRAPH_ID);
+  assert.equal(observed.filter(value => value.observationType === 'execution-ingress-capture.v1').length, 1,
+    'the root admission captures the process ingress');
+  assert.equal(observed.filter(value => value.observationType === 'execution-correlation-capture.v1').length, 0,
+    'no correlation is captured where no trusted context verified');
+});
+
+test('a forged or unverifiable direct-invocation context is refused before any operation runs', async () => {
+  const forged = sealTrustedInvocationContext(directClaim(), 'a-forged-direct-channel-key', { keyId: KEY_ID });
+  let forgedExecuted = false;
+  await withChannelEnvironment({ channelKey: CHANNEL_KEY, keyId: KEY_ID }, async () => {
+    await assert.rejects(
+      () => directCommand(directInvocationRequest(forged), { onExecution: () => { forgedExecuted = true; } }),
+      error => error.message === 'TRUSTED_CONTEXT_INVALID'
+        && error.details?.decision?.reason === 'TRUSTED_CONTEXT_INVALID');
+  });
+  assert.equal(forgedExecuted, false, 'the forged context never reached execution');
+
+  const sealedContext = sealTrustedInvocationContext(directClaim(), CHANNEL_KEY, { keyId: KEY_ID });
+  let unconfiguredExecuted = false;
+  await withChannelEnvironment(null, async () => {
+    await assert.rejects(
+      () => directCommand(directInvocationRequest(sealedContext), { onExecution: () => { unconfiguredExecuted = true; } }),
+      error => error.message === 'TRUSTED_CONTEXT_INVALID');
+  });
+  assert.equal(unconfiguredExecuted, false, 'no channel material fails closed before execution');
+
+  const elsewhere = sealTrustedInvocationContext(
+    directClaim({ scope: { namespace: null, capabilityId: 'somewhere-else', scenarioId: DIRECT_SCENARIO, operation: 'invoke' } }),
+    CHANNEL_KEY, { keyId: KEY_ID });
+  let scopedExecuted = false;
+  await withChannelEnvironment({ channelKey: CHANNEL_KEY, keyId: KEY_ID }, async () => {
+    await assert.rejects(
+      () => directCommand(directInvocationRequest(elsewhere), { onExecution: () => { scopedExecuted = true; } }),
+      error => error.message === 'TRUSTED_CONTEXT_SCOPE_MISMATCH'
+        && TRUSTED_INVOCATION_REFUSALS.includes(error.message));
+  });
+  assert.equal(scopedExecuted, false, 'a context outside the framed scope never reaches execution');
+});
+
+test('a verified context admits the direct invocation and captures the grouping-only correlation', async () => {
+  const sealedContext = sealTrustedInvocationContext(directClaim(), CHANNEL_KEY, { keyId: KEY_ID });
+  const observed = [];
+  const result = await withChannelEnvironment({ channelKey: CHANNEL_KEY, keyId: KEY_ID },
+    () => directCommand({ ...directInvocationRequest(), trustedContext: sealedContext },
+      { onObservation: value => observed.push(value) }));
+  assert.equal(result.disposition, 'terminated');
+  assert.equal(result.outcome.result.canonicalGraph.graphId, DIRECT_GRAPH_ID);
+  const ingressFacts = observed.filter(value => value.observationType === 'execution-ingress-capture.v1');
+  assert.equal(ingressFacts.length, 1);
+  const correlations = observed.filter(value => value.observationType === 'execution-correlation-capture.v1');
+  assert.equal(correlations.length, 1);
+  const correlation = correlations[0];
+  assert.equal(correlation.kind, 'correlation');
+  assert.match(correlation.occurredAt, RFC3339_UTC);
+  assert.equal(correlation.rootExecutionId, 'execution:' + DIRECT_GRAPH_ID);
+  assert.equal(correlation.correlationRef, 'session:trusted-direct:1');
+  assert.deepEqual(Object.keys(correlation).sort(),
+    ['correlationRef', 'kind', 'observationType', 'occurredAt', 'rootExecutionId'].sort(),
+    'grouping only: no causal or host member rides the correlation capture');
+  const captures = observed.filter(value => value.observationType === 'execution-graph-captured.v1');
+  assert.equal(captures.length, 1);
+  assert.ok(observed.indexOf(ingressFacts[0]) < observed.indexOf(correlation)
+    && observed.indexOf(correlation) < observed.indexOf(captures[0]),
+    'the admission capture rides immediately before the graph-capture observation');
+  assert.equal(JSON.stringify(result).includes('trustedContext'), false);
+  assert.equal(JSON.stringify(result).includes('delegationType'), false);
+});

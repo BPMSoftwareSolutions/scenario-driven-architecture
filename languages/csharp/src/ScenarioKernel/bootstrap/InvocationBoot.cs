@@ -202,6 +202,8 @@ public static class InvocationBoot
             if (!captured.ContainsKey("plan") && state is JsonObject stateObject && stateObject["canonicalGraph"] is JsonObject)
             {
                 captured["plan"] = stateObject.DeepClone();
+                try { TryEmitRootAdmissionFacts(stateObject, Observe, rootExecutionId, trustedDecision); }
+                catch { /* Admission observation is not execution authority. */ }
                 try { TryEmitExecutionGraphCaptured(stateObject, Observe, rootExecutionId); }
                 catch { /* Plan observation is not execution authority. */ }
                 if (onPlan is not null && stateObject["canonicalGraph"] is JsonObject canonicalGraph)
@@ -664,6 +666,55 @@ public static class InvocationBoot
             }
         }
         return "default";
+    }
+
+    /// <summary>
+    /// The root invocation's admission capture, emitted once at plan capture
+    /// just before the graph-capture observation. The execution-ingress.v1
+    /// members are captured at the runtime's own authorized ingress (the
+    /// direct process-delivery surface): that surface holds no authenticated
+    /// client and no caller-supplied label, so the classification is authored
+    /// UNKNOWN with its basis and never inferred from the endpoint or upgraded
+    /// from a caller's claim. Where the invocation verified a trusted context,
+    /// the decision's validated session is captured beside it as a correlation
+    /// fact - grouping only, no causal edge. Root invocations only: a nested
+    /// child's admission is nested-capability-invocation.v1 and the child seam
+    /// holds no process-ingress evidence.
+    /// </summary>
+    public static bool TryEmitRootAdmissionFacts(
+        JsonObject planState, Action<JsonObject> observe, string? rootExecutionId = null,
+        JsonObject? trustedDecision = null)
+    {
+        if (planState["canonicalGraph"] is not JsonObject canonicalGraph) return false;
+        if (!string.IsNullOrEmpty(rootExecutionId)) return false;
+        var rootExecution = "execution:" + canonicalGraph["graphId"]?.GetValue<string>();
+        var ingress = new JsonObject
+        {
+            ["observationType"] = "execution-ingress-capture.v1",
+            ["rootExecutionId"] = rootExecution,
+            ["surface"] = "cli:process-delivery",
+            ["receiptRef"] = null,
+            ["authenticatedClientRef"] = null,
+            ["classification"] = "UNKNOWN",
+            ["classificationBasis"] =
+                "direct process delivery: no authenticated client and no caller-supplied label are captured at this surface",
+            ["callerSuppliedLabel"] = null
+        };
+        ExecutionFactEnvelope.Stamp(ingress);
+        observe(ingress);
+        if (trustedDecision?["session"] is JsonValue sessionValue
+            && sessionValue.TryGetValue<string>(out var session) && session.Length > 0)
+        {
+            var correlation = new JsonObject
+            {
+                ["observationType"] = "execution-correlation-capture.v1",
+                ["rootExecutionId"] = rootExecution,
+                ["correlationRef"] = session
+            };
+            ExecutionFactEnvelope.Stamp(correlation);
+            observe(correlation);
+        }
+        return true;
     }
 
     /// <summary>

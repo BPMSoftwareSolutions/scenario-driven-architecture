@@ -24,10 +24,12 @@ public static class ExecutionFactEnvelope
     private static readonly Dictionary<string, string> KindByRecordType = new(StringComparer.Ordinal)
     {
         ["nested-capability-invocation.v1"] = "admission",
+        ["execution-ingress-capture.v1"] = "admission",
         ["execution-graph-captured.v1"] = "activity",
         ["cell-execution-testimony.v1"] = "testimony",
         ["edge-execution-testimony.v1"] = "testimony",
-        ["execution-failure-testimony.v1"] = "failure"
+        ["execution-failure-testimony.v1"] = "failure",
+        ["execution-correlation-capture.v1"] = "correlation"
     };
 
     /// <summary>The shared mapping's kind for one declared record type, or null

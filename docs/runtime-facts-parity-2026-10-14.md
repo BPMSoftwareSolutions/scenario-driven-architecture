@@ -41,7 +41,7 @@ plus the trusted-invocation verifier row.
 
 | Language | Status | Evidence |
 | --- | --- | --- |
-| csharp / node / python | UNREGISTERED | The producers emit the envelope members they hold, not the `execution-ingress.v1` capture members. |
+| csharp / node / python | ADMITTED | Root invocations emit the flat process-surface capture (`execution-ingress-capture.v1`, kind=admission) before the graph capture: `surface=cli:process-delivery`, null `receiptRef`/`authenticatedClientRef`, classification `UNKNOWN` with the declared basis, null `callerSuppliedLabel`; nested children excluded (their admission is `nested-capability-invocation.v1`). C# `InvocationBoot.TryEmitRootAdmissionFacts`; Node `rootAdmissionFacts` (boot + direct invocation path); Python `execution_ingress_capture_record`. Suites: C# `ExecutionFactEnvelopeConformanceTests` (within 542); Node `execution-fact-envelope.conformance.test.mjs` + direct-path gate cases (within 111+499); Python `test_execution_fact_envelope.py` (within 892). |
 | go / java / cpp | UNREGISTERED | No producer. |
 | host (sda-api) | ADMITTED | `services/sda-api/src/ingress.ts` / `authorIngressCapture`; seam `src/supervisor.ts` (members emitted flat on the `run.admitted` admission payload, lines 184-198). `test/runtime-facts.test.ts` - 5 passed, including "admit-run authors the execution-ingress.v1 capture and emits its members flat on the admission payload" and "classification is authored from the capture: caller-supplied and uncaptured calls are never upgraded". |
 
@@ -49,7 +49,8 @@ plus the trusted-invocation verifier row.
 
 | Language | Status | Evidence |
 | --- | --- | --- |
-| all | UNREGISTERED | No correlation capture seam in any producer or the host; the shared mapping has no evidence-backed `correlation` carrier (corpus README mapping gap). No suite reads `same-session-independent-roots.v1.json`. |
+| csharp / node / python | ADMITTED | `execution-correlation-capture.v1` (kind=correlation) emitted at root admission when the verified trusted context carries a validated session; `correlationRef` = that session; grouping only; no context, no fact; nested excluded. The three suites cover emitted-only-with-verified-context; Python additionally proved it live through the installed filter with a locally provisioned channel key (ingress -> correlation -> graph capture, 2026-10-14). Live grouping still awaits real channel provisioning (identity boundary). |
+| host (sda-api) | not applicable | The host carries no session; the runtimes emit the correlation capture from the verified trusted context. |
 
 ### R5 - request-key admission retention
 
@@ -109,7 +110,7 @@ such).
 | `concurrency.v1.json` | - | none driven against the vector (the host admits distinct runs per request; no suite reads the file) |
 | `nested-call.v1.json` | csharp `RequestNamedCapabilityInvocationProviderTests.cs` (5 facts); node `execution-fact-envelope.conformance.test.mjs` (9) | python drives nested admission from `nested-capability-observation/nested-invocation.v1.json`, not from this vector |
 | `two-ingress-surfaces.v1.json` | - | `services/sda-api/test/runtime-facts.test.ts` (5): flat capture members and capture-authored classification |
-| `same-session-independent-roots.v1.json` | - | none; no `correlation` carrier exists anywhere (R4 UNREGISTERED) |
+| `same-session-independent-roots.v1.json` | - | behavioral: the trusted-invocation suites in all three languages drive the correlation emission with sealed contexts (grouping only; no causal edge); no suite reads the file |
 | `duplicate-and-reordered-facts.v1.json` | - | `test/buffer.test.ts` (12) covers cursor identity, not dedup/conflict/availability (estate-side laws) |
 | `late-return.v1.json` | - | `test/buffer.test.ts` (12) covers retention partiality; `asOf` is not a host-declared read |
 | `missing-return.v1.json` | - | `test/runtime-facts.test.ts` (5): `run.exited` classifies as activity/failure only from declared evidence |
@@ -143,47 +144,34 @@ such).
    `3c3ea0168539d4592d61d275af4eb687a2745cfe8b0ca0c244b02b8756511c9a`, selected pointer
    `bb0ac37d973be7e91d0282a68d6b6f82c5908288a343ca9ab8b1dbcd5b633a66`. The read-back is the retained estate evidence; the migration pair is untracked in the sfx-embody working tree until its owner commits it.
 2. **Installed-kernel live acceptance executed.** The working tree was built and installed through the documented flow (install digest `f06243a5...b9b50`, `sfx-kernel-install-receipt.v1` INSTALLED, revision `e2910eb`), the staging delivery was switched through the documented `switch` verb (two-line estate config diff, rollback recorded), and the live acceptance ran: envelope members (`kind`, `occurredAt`, `rootExecutionId`) on live facts, six flat ingress members on the API surface admission with no nested `capture`, concurrent instances distinct and counted once, a forged `trustedContext` refused `TRUSTED_CONTEXT_INVALID` before any effect, the 58-field allowlist read-back, and a nested child admission with its own root and retained graph. Evidence: `docs/runtime-facts-installed-acceptance-2026-10-14.md`. Residuals from that run: the direct CLI surface authors no `execution-ingress.v1` block (R3 producer-side remains UNREGISTERED, item 1 above), and the recorded acceptance-suite equity digest drift remains an estate-authority turn, not a suite repair (`docs/request-declared-change-execution-class.md` section 4b).
-3. **Node direct-invocation gate divergence (T2b lane).** Confirmed in the
-   working tree: the boot gate is in
-   `languages/typescript/src/kernel/bootstrap/invocation-boot.mjs` (verifier
-   call lines 260-271), while the CLI command path executes every envelope
-   through `command-carrier.mjs#executeDatabaseCommand`. For an
-   invocation-class operation that carrier executes the declared graph directly
-   (`executeDeclaredCapability`, line 667) with a config that carries no
-   verified trusted context; the carrier forwards a `trustedContext` into the
-   gated boot only on the declared-reader subject path (lines 524-542). The CLI
-   invocation request schema admits `trustedContext` as a declared request
-   member (`kernel/schemas/cli-invocation-request.v1.schema.json`), so a direct
-   invocation command carrying a `trustedContext` executes without the verifier
-   ever running on that path. The declared-reader path is covered by the Node
-   suite (`wiringCircuitCommand`); the direct-invocation path is not. Recorded
-   as registry finding `node.direct-invocation-command-without-boot-gate`; no
-   runtime code was edited in this lane.
+3. **Node direct-invocation gate - resolved (capture-side lane).** The direct
+   invocation command path now verifies a carried `trustedContext` before any
+   operation (declared-code refusal; fail-closed without channel material) and
+   rides the verified context/decision to declared providers; the path also
+   emits the root admission capture. Proven by the Node suite (111 + 499
+   passed, exit 0). Registry finding updated to resolved.
 4. **Trusted-channel separation unproven end-to-end.** No vector in the shared
    CLI invocation contract corpus carries `trustedContext`; the channel
    separation is proven only at the verifier and carrier suites.
-5. **R4 correlation and the `return`/`gap`/`interaction` kinds** still have no
-   evidence-backed record-type carrier in the shared mapping; the vectors carry
-   suite-bound carrier symbols (corpus README mapping gap).
-6. **Producer-side ingress capture mechanics** (R3 per-language assurance
-   content) remain unregistered in all three producers and are named as
-   registry/parity content, not pinned by the corpus.
+5. **Mapping gaps remaining:** `return`, `interaction` and `gap` still have no
+   evidence-backed record-type carriers; `correlation` now maps
+   `execution-correlation-capture.v1`.
+6. **Live correlation channel provisioning** (identity boundary): the capture
+   mechanism is implemented, suite-proven in all three languages, and
+   live-proven in Python with a locally provisioned channel key; the real
+   verified channel remains outside SDA.
 
 ## 5. Suite ground truth (re-run in this lane)
 
 | Command (repo root unless noted) | Result | Exit |
 | --- | --- | --- |
-| `dotnet test languages\csharp\tests\ScenarioKernel.ConformanceTests\ScenarioKernel.ConformanceTests.csproj -c Release` | Passed 536, Failed 0, Total 536 | 0 |
+| `dotnet test languages\csharp\tests\ScenarioKernel.ConformanceTests\ScenarioKernel.ConformanceTests.csproj -c Release` | Passed 542, Failed 0, Total 542 | 0 |
 | `dotnet test ... --filter "FullyQualifiedName~TrustedInvocation"` | Passed 15, Failed 0 | 0 |
-| `dotnet test ... --filter "FullyQualifiedName~ExecutionFactEnvelope"` | Passed 8, Failed 0 | 0 |
-| `& "C:\Program Files\nodejs\npm.cmd" --prefix languages/typescript test` | batch 1: 107 pass / 0 fail; batch 2 (`test:sej`): 497 pass / 0 fail | 0 |
-| `node --test test/conformance/trusted-invocation-authority.conformance.test.mjs` (languages/typescript) | 17 pass / 0 fail | 0 |
-| `node --test test/conformance/execution-fact-envelope.conformance.test.mjs` | 9 pass / 0 fail | 0 |
-| `node --test runtimes/node/request-named-capability-invocation-provider.conformance.test.mjs` | 27 pass / 0 fail | 0 |
-| `languages\python\.venv\Scripts\python -m pytest languages/python/tests/conformance -q` | 887 passed | 0 |
-| `... -m pytest languages/python/tests/conformance/test_trusted_invocation_authority.py -q` | 18 passed | 0 |
-| `... -m pytest languages/python/tests/conformance/test_execution_fact_envelope.py -q` | 8 passed | 0 |
-| `... -m pytest languages/python/tests/conformance/test_request_named_capability_invocation.py -q` | 24 passed | 0 |
+| `dotnet test ... --filter "FullyQualifiedName~ExecutionFactEnvelope"` | Passed 14, Failed 0 | 0 |
+| `& "C:\Program Files\nodejs\npm.cmd" --prefix languages/typescript test` | batch 1: 111 pass / 0 fail; batch 2 (`test:sej`): 499 pass / 0 fail | 0 |
+| `node --test` the three trusted-invocation, envelope and request-named provider suites (languages/typescript) | 59 pass / 0 fail combined | 0 |
+| `languages\python\.venv\Scripts\python -m pytest languages/python/tests/conformance -q` | 892 passed | 0 |
+| `... -m pytest .../test_trusted_invocation_authority.py .../test_execution_fact_envelope.py .../test_request_named_capability_invocation.py -q` | 55 passed (18 / 13 / 24) | 0 |
 | `& "C:\Program Files\nodejs\npm.cmd" test` (workdir `services\sda-api`) | 52 pass / 0 fail (includes `runtime-facts` 5, `buffer` 12, `graph` 5, `inspection-probe` 1) | 0 |
 
 Observed environment notes: the services/sda-api `npm test` run emits a stray
@@ -209,3 +197,19 @@ Node batch counts reported are the two `node --test` batches of the
   the "Member placement" open point reconciled to the landed flat placement.
 
 No language tree, service, interface or estate file was edited.
+
+## Capture-side update (same day, after the K7 report)
+
+R3 and R4 are closed for the three producers: the process-surface ingress
+capture and the correlation capture are implemented per language with suite
+coverage (C# `TryEmitRootAdmissionFacts`; Node `rootAdmissionFacts` plus the
+direct-invocation gate fix; Python `execution_ingress_capture_record` /
+`execution_correlation_capture_record`), the shared mapping gained
+`execution-ingress-capture.v1 -> admission` and
+`execution-correlation-capture.v1 -> correlation`, and the installed estate
+allowlist already admits every member they emit. Live proof in Python (locally
+provisioned channel key): ingress -> correlation -> graph capture through the
+installed filter. Suite totals after this update: C# 542, Node 111 + 499,
+Python 892, host 52; the registry findings above carry the same state. What
+still waits: real channel provisioning for live correlation grouping (identity
+boundary) and the `return`/`gap`/`interaction` carriers.

@@ -185,6 +185,52 @@ test('a nested child capture keeps its distinct root identity', async () => {
   assert.equal(capture.kind, 'activity');
   assert.equal(capture.rootExecutionId, nestedRoot);
   assert.notEqual(capture.rootExecutionId, 'execution:graph:say-hello-world');
+  // The process-ingress admission belongs to the root that owns the surface;
+  // a nested child's admission is nested-capability-invocation.v1, so the
+  // child seam holds no ingress and no correlation capture.
+  assert.equal(observed.filter(value => value.observationType === 'execution-ingress-capture.v1').length, 0);
+  assert.equal(observed.filter(value => value.observationType === 'execution-correlation-capture.v1').length, 0);
+});
+
+// The root invocation's admission capture (R3): the execution-ingress.v1
+// members emitted as a flat admission fact at the runtime's own entry, at the
+// root admission seam just before the graph-capture observation. The process
+// surface holds no authenticated client and captures no caller-supplied label,
+// so the classification is authored UNKNOWN with its basis - never inferred
+// from the endpoint or upgraded from a caller's claim. No correlation fact is
+// emitted where no trusted context verified.
+const INGRESS_MEMBERS = ['observationType', 'rootExecutionId', 'surface', 'receiptRef',
+  'authenticatedClientRef', 'classification', 'classificationBasis', 'callerSuppliedLabel',
+  'kind', 'occurredAt'];
+
+test('a root invocation emits the process-ingress admission with its exact declared members', async () => {
+  const observed = [];
+  await runCompile({ onObservation: value => observed.push(value) });
+  const ingressFacts = observed.filter(value => value.observationType === 'execution-ingress-capture.v1');
+  assert.equal(ingressFacts.length, 1);
+  const ingress = ingressFacts[0];
+  assert.equal(ingress.kind, kindFor('execution-ingress-capture.v1'));
+  assert.equal(ingress.kind, 'admission');
+  assert.match(ingress.occurredAt, RFC3339_UTC);
+  assert.equal(ingress.rootExecutionId, 'execution:graph:say-hello-world');
+  assert.equal(ingress.surface, 'cli:process-delivery');
+  assert.ok(Object.hasOwn(ingress, 'receiptRef'), 'receiptRef is emitted explicitly');
+  assert.equal(ingress.receiptRef, null);
+  assert.ok(Object.hasOwn(ingress, 'authenticatedClientRef'), 'authenticatedClientRef is emitted explicitly');
+  assert.equal(ingress.authenticatedClientRef, null);
+  assert.equal(ingress.classification, 'UNKNOWN');
+  assert.equal(ingress.classificationBasis,
+    'direct process delivery: no authenticated client and no caller-supplied label are captured at this surface');
+  assert.ok(Object.hasOwn(ingress, 'callerSuppliedLabel'), 'callerSuppliedLabel is emitted explicitly');
+  assert.equal(ingress.callerSuppliedLabel, null);
+  assert.deepEqual(Object.keys(ingress).sort(), [...INGRESS_MEMBERS].sort(),
+    'the admission fact carries exactly the declared members and no host stamp');
+  const captures = observed.filter(value => value.observationType === 'execution-graph-captured.v1');
+  assert.equal(captures.length, 1);
+  assert.ok(observed.indexOf(ingress) < observed.indexOf(captures[0]),
+    'the admission rides immediately before the graph-capture observation');
+  assert.equal(observed.filter(value => value.observationType === 'execution-correlation-capture.v1').length, 0,
+    'no correlation is captured where no trusted context verified');
 });
 
 // The SIDEFX_OBSERVE emission path: the entry applies the declared telemetry
@@ -194,7 +240,8 @@ test('a nested child capture keeps its distinct root identity', async () => {
 // travel); the host's own stamps are never on a producer-stamped fact.
 const TELEMETRY_AUTHORITY = {
   observationFields: ['observationType', 'testimonyType', 'kind', 'observedAt', 'occurredAt',
-    'rootExecutionId', 'phase', 'status'],
+    'rootExecutionId', 'phase', 'status',
+    'surface', 'receiptRef', 'authenticatedClientRef', 'classification', 'classificationBasis', 'callerSuppliedLabel'],
   entryFields: ['status', 'text'],
   objectFields: { display: ['entry'], providerEvidence: ['reachedStage'] }
 };
@@ -210,6 +257,15 @@ test('the envelope members appear in the emitted JSON under the observe path', a
   assert.match(text, /"rootExecutionId":"execution:graph:say-hello-world"/);
   for (const member of [...HOST_STAMPED, ...NEVER_SYNTHESIZED])
     assert.doesNotMatch(text, new RegExp(`"${member}"`), member);
+  // The process-ingress admission travels the declared telemetry allowlist as
+  // flat scalars: the surface, the authored UNKNOWN classification with its
+  // basis and the explicitly null capture members ride beside its kind.
+  assert.match(text, /"kind":"admission"/);
+  assert.match(text, /"surface":"cli:process-delivery"/);
+  assert.match(text, /"classification":"UNKNOWN"/);
+  assert.match(text, /"classificationBasis":"direct process delivery: no authenticated client and no caller-supplied label are captured at this surface"/);
+  assert.match(text, /"callerSuppliedLabel":null/);
+  assert.doesNotMatch(text, /"capture":/);
 });
 
 test('a stamped nested admission keeps the envelope members through the allowlist', () => {

@@ -157,13 +157,49 @@ export function canonicalInputValue(graphSource, declared, inputType, raw, { bin
   return buildCanonicalInput(declared, resolved, raw);
 }
 
+// The root invocation's admission capture, emitted once at plan capture just
+// before the graph-capture observation - the same seam and record shape the C#
+// boot emits at. The process surface holds no authenticated client and
+// captures no caller-supplied label, so the execution-ingress.v1 block is
+// authored UNKNOWN with its basis and is never inferred from the endpoint or
+// upgraded from a caller's claim. Where the invocation verified a trusted
+// context, the decision's validated session is captured beside the ingress as
+// a grouping-only correlation fact - no causal edge. Root invocations only: a
+// nested child carries its own rootExecutionId (or marks itself as a nested
+// invocation), and its admission is the nested-capability-invocation.v1
+// record, never the process ingress.
+export function rootAdmissionFacts(canonicalGraph, { rootExecutionId, trustedDecision } = {}) {
+  if (rootExecutionId !== undefined && rootExecutionId !== null) return [];
+  const graphId = canonicalGraph?.graphId;
+  if (typeof graphId !== 'string' || graphId.length === 0) return [];
+  const rootExecution = 'execution:' + graphId;
+  const facts = [{
+    observationType: 'execution-ingress-capture.v1',
+    rootExecutionId: rootExecution,
+    surface: 'cli:process-delivery',
+    receiptRef: null,
+    authenticatedClientRef: null,
+    classification: 'UNKNOWN',
+    classificationBasis: 'direct process delivery: no authenticated client and no caller-supplied label are captured at this surface',
+    callerSuppliedLabel: null
+  }];
+  const session = trustedDecision?.session;
+  if (typeof session === 'string' && session.length > 0) {
+    facts.push({ observationType: 'execution-correlation-capture.v1',
+      rootExecutionId: rootExecution, correlationRef: session });
+  }
+  return facts;
+}
+
 // One invocation after the ground has opened its pinned read session: the
 // declared authority reads, the declared graph execution and the declared
 // display projection. The session's read query is injected by the caller that
 // owns the connection, so a lifecycle preflight can run the same production
 // reads against an uncommitted transaction. The declared meaning lives in rows;
-// this function chooses none of it.
-export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, effectContextOverrides, invocationChain, declaredChangeRunner, bootConfiguration, rootExecutionId }) {
+// this function chooses none of it. A caller that runs an inner invocation -
+// never a process root - marks itself with `nestedInvocation`, so the process
+// admission capture stays with the root that owns the surface.
+export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, effectContextOverrides, invocationChain, declaredChangeRunner, bootConfiguration, rootExecutionId, nestedInvocation }) {
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
   // Every fact this invocation emits rides the observation channel with the
@@ -219,6 +255,16 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   const capturePlan = value => {
     if (plan !== null || !object(value) || !object(value.canonicalGraph)) return;
     plan = value;
+    // The root invocation's admission capture rides immediately before the
+    // graph-capture observation: the process-ingress admission and, only
+    // where a trusted context verified, the grouping-only correlation
+    // capture. A nested child's boot holds no process-ingress evidence.
+    if (nestedInvocation !== true) {
+      try {
+        for (const fact of rootAdmissionFacts(value.canonicalGraph,
+          { rootExecutionId, trustedDecision: executionContext.trustedDecision })) observe(fact);
+      } catch { /* Admission observation is not execution authority. */ }
+    }
     try { observe(executionGraphCapturedRecord(value.canonicalGraph, value.canonicalGraphDigest,
       rootExecutionId ?? ('execution:' + value.canonicalGraph.graphId))); }
     catch (error) { capturedRecordFailure = error; }

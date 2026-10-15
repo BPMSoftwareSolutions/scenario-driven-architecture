@@ -30,10 +30,12 @@
   ],
   "recordTypes": [
     { "recordType": "nested-capability-invocation.v1", "kind": "admission" },
+    { "recordType": "execution-ingress-capture.v1", "kind": "admission", "grounds": "the direct process-delivery ingress capture: the execution-ingress.v1 members emitted as an admission fact at the runtime's own entry (sfx-embody docs/request-sda-estate-observability-runtime-facts.md R3). The host captures the API surface; this captures the process surface. Flat scalar members only - surface, receiptRef, authenticatedClientRef, classification, classificationBasis, callerSuppliedLabel - all admitted by the installed estate allowlist. Root invocations only; a nested child's admission is nested-capability-invocation.v1." },
     { "recordType": "execution-graph-captured.v1", "kind": "activity" },
     { "recordType": "cell-execution-testimony.v1", "kind": "testimony" },
     { "recordType": "edge-execution-testimony.v1", "kind": "testimony", "grounds": "kernel/schemas/edge-execution-testimony.schema.json (testimonyType const); emitted by the graph scheduler on the observation channel beside cell testimony" },
-    { "recordType": "execution-failure-testimony.v1", "kind": "failure", "grounds": "the kernel's declared failure testimony observation (languages/csharp/src/ScenarioKernel.Adapters/Graph/GraphObservationFailures.cs: observationType const, disposition failed, failureCode/failureMessage); admitted at every altitude so a lane-only consumer can explain a failure" }
+    { "recordType": "execution-failure-testimony.v1", "kind": "failure", "grounds": "the kernel's declared failure testimony observation (languages/csharp/src/ScenarioKernel.Adapters/Graph/GraphObservationFailures.cs: observationType const, disposition failed, failureCode/failureMessage); admitted at every altitude so a lane-only consumer can explain a failure" },
+    { "recordType": "execution-correlation-capture.v1", "kind": "correlation", "grounds": "the carried session/correlation capture (request R4): emitted at admission when a verified trusted context carries a session reference; flat members correlationRef (the validated session reference) and the authorized root identity; grouping only, never a causal edge" }
   ],
   "rules": [
     "return: only where the invocation's declared result was captured; process exit, idle time and disconnection are never a return and never close an outcome.",

@@ -367,3 +367,82 @@ test("a child outside the parent's delegated scope is refused before any child r
       && error.details?.decision?.reason === "TRUSTED_CONTEXT_SCOPE_MISMATCH");
   assert.equal(readLog.length, 0, "no child authority read happened");
 });
+
+// ---- the nested child's boot holds no process-ingress admission ----
+// The provider executes its target through the boot; the process ingress
+// admission belongs to the root that admitted the process, and the child's own
+// admission is the nested-capability-invocation.v1 record. The fixture
+// compiles the declared canonical-graph vector through the registered
+// compilation port, so the child's plan capture - the seam an ingress fact
+// would ride - actually happens and its absence is proven, not assumed.
+const canonicalGraphVector = JSON.parse(fs.readFileSync(path.join(repositoryRoot,
+  "conformance/execution-graph/canonical-graph-host-invariance.v1.json"), "utf8"));
+const nestedCompileFixture = JSON.parse(fs.readFileSync(path.join(repositoryRoot,
+  canonicalGraphVector.fixtureRefs.hostLocator), "utf8"));
+const NESTED_COMPILE_CAPABILITY = nestedCompileFixture.sources.capabilityId;
+const NESTED_COMPILE_SCENARIO = nestedCompileFixture.sources.rootScenarioId;
+const COMPILATION_PORT_ID = "sda-semantic-execution-graph-compilation-port.v1";
+
+function nestedCompileReadQuery() {
+  return async (statement, options = {}) => {
+    if (statement === DATA_ACCESS_AUTHORITY_GROUND_READ)
+      return { recordsets: [[{ content_bytes: { base64: TRUSTED_GROUND_BYTES.toString("base64") } }]] };
+    if (statement === "SELECT execution-delivery") return trustedDeliveryResult();
+    if (statement === "SELECT capability-authority") {
+      if (options.input?.capabilityId === NESTED_COMPILE_CAPABILITY) {
+        return trustedAuthority([[{ scenario_id: NESTED_COMPILE_SCENARIO,
+          graph_source: JSON.stringify(nestedCompileFixture.sources) }]]);
+      }
+      if (options.input?.capabilityId === TRUSTED_RUN_GRAPH) {
+        return trustedAuthority([[{ scenario_id: NESTED_COMPILE_SCENARIO,
+          graph_source: JSON.stringify({ rootScenarioId: NESTED_COMPILE_SCENARIO,
+            executionAuthorities: [{ owningScenarioId: NESTED_COMPILE_SCENARIO,
+              operations: [{ kind: "invoke-port", portId: "compile-port" }] }],
+            interfaceAuthority: { portBindings: [{ portId: "compile-port",
+              platformCapabilityId: COMPILATION_PORT_ID, configuration: {} }] } }) }]]);
+      }
+      throw new Error("DATA_ACCESS_READ_NOT_DECLARED:" + statement);
+    }
+    if (statement === "SELECT capability-closure" || statement === "SELECT mechanic-definitions")
+      return trustedAuthority([[]]);
+    throw new Error("DATA_ACCESS_READ_NOT_DECLARED:" + statement);
+  };
+}
+
+function nestedCompileHost(observed) {
+  return { sdaRoot: repositoryRoot, credentialVault: { locatorBindings: {} },
+    readQuery: nestedCompileReadQuery(), sessionEvidence: { sessionId: "nested-ingress-exclusion" },
+    onObservation: event => observed.push(event) };
+}
+
+test("a nested child boot captures its plan but no process-ingress admission", async () => {
+  const observed = [];
+  const provider = createRequestNamedCapabilityInvocationProvider(nestedCompileHost(observed));
+  const envelope = await provider({ capabilityId: NESTED_COMPILE_CAPABILITY, input: {} }, {
+    configuration: { binding: { configuration: corpus.configuration } },
+    graphId: "graph:nested-ingress-parent",
+    cellId: "cell:nested-ingress",
+    cellExecutionId: "execution:cell:nested-ingress",
+    rootExecutionId: "execution:root:nested-ingress"
+  });
+  assert.equal(envelope.outcomeValue.disposition, "terminated");
+  assert.ok(observed.some(event => event.observationType === "nested-capability-invocation.v1"),
+    "the nested admission rides the channel");
+  assert.ok(observed.some(event => event.observationType === "execution-graph-captured.v1"),
+    "the child's plan capture happened");
+  assert.equal(observed.filter(event => event.observationType === "execution-ingress-capture.v1").length, 0,
+    "a nested child never carries the process-ingress admission");
+  assert.equal(observed.filter(event => event.observationType === "execution-correlation-capture.v1").length, 0);
+});
+
+test("the direct event port runs the child boot marked nested, with no process-ingress admission", async () => {
+  const observed = [];
+  const envelope = await invokeRequestNamedCapability(corpus.configuration,
+    { capabilityId: NESTED_COMPILE_CAPABILITY, input: {} }, nestedCompileHost(observed));
+  assert.equal(envelope.disposition, "terminated");
+  assert.ok(observed.some(event => event.observationType === "execution-graph-captured.v1"),
+    "the child's plan capture happened even without an invoking cell identity");
+  assert.equal(observed.filter(event => event.observationType === "execution-ingress-capture.v1").length, 0,
+    "the no-cell child boot is still a nested invocation");
+  assert.equal(observed.filter(event => event.observationType === "execution-correlation-capture.v1").length, 0);
+});

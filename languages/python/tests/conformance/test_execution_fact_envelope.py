@@ -24,12 +24,21 @@ import pytest
 from scenario_kernel.kernel.bootstrap import declared_operation_carrier
 from scenario_kernel.kernel.bootstrap.data_access import DataAccess
 from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
-from scenario_kernel.kernel.bootstrap.invocation_boot import invoke_declared_capability_in_session
+from scenario_kernel.kernel.bootstrap.invocation_boot import (
+    execution_correlation_capture_record,
+    execution_ingress_capture_record,
+    invoke_declared_capability_in_session,
+)
 from scenario_kernel.kernel.bootstrap.observation import (
     create_observation_filter,
     create_testimony_sink,
     execution_fact_kind,
     stamp_execution_fact,
+)
+from scenario_kernel.kernel.bootstrap.trusted_invocation_authority import (
+    TRUSTED_INVOCATION_CONTEXT_VERSION,
+    seal_trusted_invocation_context,
+    trusted_invocation_request_digest,
 )
 from scenario_kernel.platform.request_named_capability_invocation_provider import (
     create_request_named_capability_invocation_provider,
@@ -301,8 +310,10 @@ def _graph_data_access() -> DataAccess:
     return DataAccess(authority={}, read=read)
 
 
-def _observed_graph_facts(
-    monkeypatch: pytest.MonkeyPatch, root_execution_id: str | None = None
+def _observed_boot_facts(
+    monkeypatch: pytest.MonkeyPatch,
+    root_execution_id: str | None = None,
+    request: Mapping[str, Any] | None = None,
 ) -> list[Mapping[str, Any]]:
     observed: list[Mapping[str, Any]] = []
 
@@ -326,7 +337,9 @@ def _observed_graph_facts(
         declared_operation_carrier, "resolve_scheduler_providers", scheduler_providers
     )
     invoke_declared_capability_in_session(
-        request={"object": "capability", "verb": "invoke", "subject": "say-hello-world"},
+        request=request
+        if request is not None
+        else {"object": "capability", "verb": "invoke", "subject": "say-hello-world"},
         read_query=lambda statement, options=None: {},
         data_access=_graph_data_access(),
         sda_root=REPOSITORY_ROOT,
@@ -336,8 +349,16 @@ def _observed_graph_facts(
         root_execution_id=root_execution_id,
         output_context={"json": True},
     )
+    return observed
+
+
+def _observed_graph_facts(
+    monkeypatch: pytest.MonkeyPatch, root_execution_id: str | None = None
+) -> list[Mapping[str, Any]]:
     return [
-        value for value in observed if value.get("observationType") == "execution-graph-captured.v1"
+        value
+        for value in _observed_boot_facts(monkeypatch, root_execution_id)
+        if value.get("observationType") == "execution-graph-captured.v1"
     ]
 
 
@@ -368,3 +389,178 @@ def test_nested_captured_graph_keeps_its_distinct_root_identity(
     assert record["kind"] == _declared_kind("execution-graph-captured.v1")
     assert record["rootExecutionId"] == nested_root
     assert record["rootExecutionId"] != "execution:graph:say-hello-world"
+
+
+# R3/R4: the process surface's own admission evidence. A root invocation emits
+# its ingress capture (and, under a verified trusted context, its session
+# correlation capture) flat, immediately before the graph-capture observation;
+# a nested child emits neither - its admission is the provider-seam
+# nested-capability-invocation fact.
+
+_INGRESS_MEMBERS = (
+    "surface",
+    "receiptRef",
+    "authenticatedClientRef",
+    "classification",
+    "classificationBasis",
+    "callerSuppliedLabel",
+)
+_PROCESS_SURFACE = "cli:process-delivery"
+_PROCESS_CLASSIFICATION_BASIS = (
+    "direct process delivery: no authenticated client and no caller-supplied label "
+    "are captured at this surface"
+)
+_TRUSTED_CHANNEL_KEY = "conformance-runtime-facts-channel-0001"
+_TRUSTED_KEY_ID = "conformance-runtime-facts"
+_TRUSTED_SESSION = "session:runtime-facts:alpha"
+
+
+def _sealed_graph_request() -> dict[str, Any]:
+    request: dict[str, Any] = {
+        "object": "capability",
+        "verb": "invoke",
+        "subject": "say-hello-world",
+    }
+    claim: dict[str, Any] = {
+        "contextRef": "context:runtime-facts:alpha",
+        "version": TRUSTED_INVOCATION_CONTEXT_VERSION,
+        "subject": "subject:alpha",
+        "session": _TRUSTED_SESSION,
+        "issuer": "https://identity.example.test",
+        "audience": "sda-kernel-conformance",
+        "issuedAt": "2026-10-14T00:00:00.000Z",
+        "expiresAt": "2099-01-01T00:00:00.000Z",
+        "scope": {
+            "namespace": None,
+            "capabilityId": "say-hello-world",
+            "scenarioId": "say-hello-world",
+            "operation": "invoke",
+        },
+        "authority": {
+            "generation": _SESSION_IDENTITY["snapshotId"],
+            "requestDigest": trusted_invocation_request_digest(request),
+        },
+        "budgets": {"effects": 1, "steps": 10, "timeMs": 60000},
+        "policy": {"policyId": "policy:conformance", "revision": "1"},
+        "delegation": None,
+    }
+    request["trustedContext"] = seal_trusted_invocation_context(
+        claim, _TRUSTED_CHANNEL_KEY, key_id=_TRUSTED_KEY_ID
+    )
+    return request
+
+
+def test_root_ingress_admission_precedes_the_graph_capture_with_the_declared_members_and_kind(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    observed = _observed_boot_facts(monkeypatch)
+    types = [value.get("observationType") for value in observed]
+    assert types.count("execution-ingress-capture.v1") == 1
+    assert types.count("execution-graph-captured.v1") == 1
+    assert types.count("execution-correlation-capture.v1") == 0
+    assert types.index("execution-ingress-capture.v1") + 1 == types.index(
+        "execution-graph-captured.v1"
+    )
+    admission = observed[types.index("execution-ingress-capture.v1")]
+    assert set(admission) == {
+        "observationType",
+        "rootExecutionId",
+        *_INGRESS_MEMBERS,
+        "kind",
+        "occurredAt",
+    }
+    assert admission["kind"] == _declared_kind("execution-ingress-capture.v1") == "admission"
+    assert admission["rootExecutionId"] == "execution:graph:say-hello-world"
+    assert admission["surface"] == _PROCESS_SURFACE
+    assert admission["receiptRef"] is None
+    assert admission["authenticatedClientRef"] is None
+    assert admission["classification"] == "UNKNOWN"
+    assert admission["classificationBasis"] == _PROCESS_CLASSIFICATION_BASIS
+    assert admission["callerSuppliedLabel"] is None
+    assert _RFC3339_UTC.match(admission["occurredAt"])
+    for member in (*_HOST_STAMPED, *_NEVER_SYNTHESIZED):
+        assert member not in admission, member
+
+
+def test_nested_children_emit_no_process_ingress_or_correlation_capture(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    nested_root = (
+        "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1"
+    )
+    observed = _observed_boot_facts(monkeypatch, root_execution_id=nested_root)
+    types = [value.get("observationType") for value in observed]
+    assert "execution-ingress-capture.v1" not in types
+    assert "execution-correlation-capture.v1" not in types
+    assert types.count("execution-graph-captured.v1") == 1
+
+
+def test_a_verified_trusted_context_emits_the_session_correlation_capture(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SDA_TRUSTED_INVOCATION_CHANNEL_KEY", _TRUSTED_CHANNEL_KEY)
+    monkeypatch.setenv("SDA_TRUSTED_INVOCATION_KEY_ID", _TRUSTED_KEY_ID)
+    observed = _observed_boot_facts(monkeypatch, request=_sealed_graph_request())
+    types = [value.get("observationType") for value in observed]
+    assert types.count("execution-ingress-capture.v1") == 1
+    assert types.count("execution-correlation-capture.v1") == 1
+    assert types.index("execution-ingress-capture.v1") + 1 == types.index(
+        "execution-correlation-capture.v1"
+    )
+    assert types.index("execution-correlation-capture.v1") + 1 == types.index(
+        "execution-graph-captured.v1"
+    )
+    correlation = observed[types.index("execution-correlation-capture.v1")]
+    assert set(correlation) == {
+        "observationType",
+        "rootExecutionId",
+        "correlationRef",
+        "kind",
+        "occurredAt",
+    }
+    assert correlation["kind"] == _declared_kind("execution-correlation-capture.v1") == "correlation"
+    assert correlation["rootExecutionId"] == "execution:graph:say-hello-world"
+    assert correlation["correlationRef"] == _TRUSTED_SESSION
+    assert _RFC3339_UTC.match(correlation["occurredAt"])
+    for member in (*_HOST_STAMPED, *_NEVER_SYNTHESIZED):
+        assert member not in correlation, member
+
+
+def test_a_nested_child_holding_a_verified_context_emits_no_correlation_capture(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SDA_TRUSTED_INVOCATION_CHANNEL_KEY", _TRUSTED_CHANNEL_KEY)
+    monkeypatch.setenv("SDA_TRUSTED_INVOCATION_KEY_ID", _TRUSTED_KEY_ID)
+    nested_root = (
+        "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1"
+    )
+    observed = _observed_boot_facts(
+        monkeypatch, root_execution_id=nested_root, request=_sealed_graph_request()
+    )
+    types = [value.get("observationType") for value in observed]
+    assert "execution-ingress-capture.v1" not in types
+    assert "execution-correlation-capture.v1" not in types
+
+
+def test_the_ingress_and_correlation_capture_members_survive_the_declared_allowlist() -> None:
+    authority = {
+        "observationFields": [
+            "observationType",
+            "kind",
+            "occurredAt",
+            "rootExecutionId",
+            *_INGRESS_MEMBERS,
+            "correlationRef",
+        ],
+        "entryFields": ["status"],
+        "objectFields": {"display": ["entry"], "providerEvidence": []},
+    }
+    apply_filter = create_observation_filter(authority)
+    ingress = stamp_execution_fact(execution_ingress_capture_record("execution:graph:say-hello-world"))
+    assert apply_filter(ingress) == ingress
+    correlation = execution_correlation_capture_record(
+        "execution:graph:say-hello-world", {"disposition": "allow", "session": _TRUSTED_SESSION}
+    )
+    assert correlation is not None
+    correlation_fact = stamp_execution_fact(correlation)
+    assert apply_filter(correlation_fact) == correlation_fact

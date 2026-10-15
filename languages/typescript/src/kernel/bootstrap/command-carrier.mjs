@@ -4,8 +4,8 @@ import { stampExecutionFact } from './execution-fact-envelope.mjs';
 import { createHash } from 'node:crypto';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
-import { canonicalInputValue, deriveReading, invokeDeclaredCapabilityInSession, loadExpressionEvaluator, readCliConfiguration } from './invocation-boot.mjs';
-import { trustedInvocationRefusal } from './trusted-invocation-authority.mjs';
+import { canonicalInputValue, deriveReading, invokeDeclaredCapabilityInSession, loadExpressionEvaluator, readCliConfiguration, rootAdmissionFacts } from './invocation-boot.mjs';
+import { trustedInvocationRefusal, trustedInvocationRequestDigest, verificationFromEnvironment, verifyTrustedInvocation } from './trusted-invocation-authority.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { contentBytes, createDataAccess } from './data-access.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
@@ -493,11 +493,37 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   const view = request.as ?? commandOperations.defaultView;
   const readerCapability = declaredReader(requestSpec, view);
   const declaredCapabilityId = readerCapability ?? selection.capabilityId;
+  // The direct invocation execution: the requested capability's own declared
+  // graph executes under this command. A reader operation executes its
+  // declared reader instead (its subject, where it executes one, goes through
+  // the gated boot), so the direct-entry gate and the process admission
+  // capture apply exactly here.
+  const directInvocation = execution === 'invocation' && readerCapability === undefined;
   const bundle = await measure('readAuthority', () => readSelectedAuthority(
     readerCapability === undefined ? selection : { capabilityId: readerCapability },
     { retainObjects: false, documents: false, timings: timings.queries }));
   const cli = readCliConfiguration(bundle);
   const selected = bundle.authority.recordsets[0][0];
+  // The invocation's trusted context, when the direct invocation command
+  // carries one, is verified against the resolved framing before any
+  // operation runs - the same gate the boot applies on its own entry path. A
+  // deny is a non-execution outcome refused with the declared reason, and no
+  // channel material configured fails closed. The verified context and its
+  // decision ride the carrier config the declared providers receive, so a
+  // request-named nested invocation inherits a narrowed reference; a command
+  // that carries none is unchanged.
+  if (directInvocation && request.trustedContext !== undefined && request.trustedContext !== null) {
+    const decision = verifyTrustedInvocation({
+      trustedContext: request.trustedContext,
+      framing: { namespace: selected.namespace_id, capabilityId: request.subject,
+        scenarioId: selected.scenario_id, operation: request.verb },
+      authority: { generation: authorityIdentity.snapshotId, requestDigest: trustedInvocationRequestDigest(request) },
+      verification: verificationFromEnvironment()
+    });
+    if (decision.disposition !== 'allow') throw trustedInvocationRefusal(decision);
+    config.trustedContext = request.trustedContext;
+    config.trustedDecision = decision;
+  }
   // The declared request contract: a reader operation whose row declares a
   // request materializes that contract from its subject's execution (the
   // captured plan and testimony). An observation already executed its subject,
@@ -618,6 +644,20 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
     if (plan !== null || !object(value) || !object(value.canonicalGraph)) return;
     plan = value;
     planAltitudeByCellId = new Map((value.canonicalGraph.cells ?? []).map(cell => [cell.cellId, cell.altitude]));
+    // The direct invocation's admission capture rides immediately before the
+    // graph-capture observation - the same seam and record shape the boot
+    // emits at. The process surface holds no authenticated client and no
+    // caller-supplied label, so the ingress classification is authored
+    // UNKNOWN with its basis; where this command verified a trusted context,
+    // the decision's validated session rides beside it as a grouping-only
+    // correlation fact. A nested child (a carrier call that declares a child
+    // root) holds no process-ingress evidence.
+    if (directInvocation) {
+      try {
+        for (const fact of rootAdmissionFacts(value.canonicalGraph,
+          { rootExecutionId, trustedDecision: config.trustedDecision })) observe(fact);
+      } catch { /* Admission observation is not execution authority. */ }
+    }
     // The declared public circuit record travels the observation channel once,
     // at plan capture: after compile and before execution. An invocation emits
     // it for the capability it executes; a declared read serves its reader and

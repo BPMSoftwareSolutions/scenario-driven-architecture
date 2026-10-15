@@ -158,6 +158,12 @@ async function invokeAsync(configuration, input, host, invokingCell = null) {
       sessionEvidence: host.sessionEvidence,
       effectContextOverrides: host.effectContextOverrides,
       invocationChain: nestedChain,
+      // This invocation is a nested child, never a process root: the process
+      // ingress admission belongs to the root that admitted the process, and
+      // the child's own admission is the nested-capability-invocation.v1
+      // record. The marker holds even where no invoking cell identity exists
+      // to mint a child root from (the direct event-port entry).
+      nestedInvocation: true,
       ...(nestedRootExecutionId !== null ? { rootExecutionId: nestedRootExecutionId } : {}),
       ...(typeof host.onObservation === "function" ? { onObservation: host.onObservation } : {}),
       ...(typeof host.onTestimony === "function" ? { onTestimony: host.onTestimony } : {}),

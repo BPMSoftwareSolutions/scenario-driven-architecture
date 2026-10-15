@@ -65,13 +65,27 @@
         },
         {
           "mechanicId": "ingress-capture-hook",
-          "status": "UNREGISTERED",
-          "note": "The C# producer emits the envelope members it holds, not the execution-ingress.v1 capture block."
+          "status": "ADMITTED",
+          "providerModule": "bootstrap/InvocationBoot.cs",
+          "providerExport": "TryEmitRootAdmissionFacts (execution-ingress-capture.v1)",
+          "note": "Root invocations emit the flat process-surface capture (surface, receiptRef, authenticatedClientRef, classification UNKNOWN with the declared basis, callerSuppliedLabel null) as an admission fact before the graph capture; nested children are excluded.",
+          "evidence": {
+            "suites": [
+              "languages/csharp/tests/ScenarioKernel.ConformanceTests/ExecutionFactEnvelopeConformanceTests.cs (exact-member ingress admission; nested exclusion; one ingress admission before graph capture, within the 542)"
+            ]
+          }
         },
         {
           "mechanicId": "correlation-capture-hook",
-          "status": "UNREGISTERED",
-          "note": "No correlation capture seam in this language; the mapping has no evidence-backed correlation carrier."
+          "status": "ADMITTED",
+          "providerModule": "bootstrap/InvocationBoot.cs",
+          "providerExport": "TryEmitRootAdmissionFacts (execution-correlation-capture.v1)",
+          "note": "Emitted at root admission when the verified trusted context carries a validated session; no context, no fact; grouping only. Live channel provisioning remains the identity boundary's dependency.",
+          "evidence": {
+            "suites": [
+              "languages/csharp/tests/ScenarioKernel.ConformanceTests/ExecutionFactEnvelopeConformanceTests.cs (correlation beside the admission from a sealed verified context; none for absent or denied, within the 542)"
+            ]
+          }
         },
         {
           "mechanicId": "request-key-admission-retention",
@@ -122,13 +136,28 @@
         },
         {
           "mechanicId": "ingress-capture-hook",
-          "status": "UNREGISTERED",
-          "note": "The Node producer emits the envelope members it holds, not the execution-ingress.v1 capture block."
+          "status": "ADMITTED",
+          "providerModule": "languages/typescript/src/kernel/bootstrap/invocation-boot.mjs",
+          "providerExport": "rootAdmissionFacts (execution-ingress-capture.v1); the direct invocation path in command-carrier.mjs emits the same root admission capture",
+          "note": "Root invocations emit the flat process-surface capture as an admission fact before the graph capture; the nestedInvocation marker suppresses it for children.",
+          "evidence": {
+            "suites": [
+              "languages/typescript/test/conformance/execution-fact-envelope.conformance.test.mjs (root ingress admission; nested exclusion; within 111 + 499 passed)",
+              "languages/typescript/test/conformance/trusted-invocation-authority.conformance.test.mjs (direct invocation command path gate cases)"
+            ]
+          }
         },
         {
           "mechanicId": "correlation-capture-hook",
-          "status": "UNREGISTERED",
-          "note": "No correlation capture seam in this language; the mapping has no evidence-backed correlation carrier."
+          "status": "ADMITTED",
+          "providerModule": "languages/typescript/src/kernel/bootstrap/invocation-boot.mjs",
+          "providerExport": "rootAdmissionFacts (execution-correlation-capture.v1)",
+          "note": "Emitted at root admission when the verified trusted context carries a validated session; grouping only; live channel provisioning remains the identity boundary's dependency.",
+          "evidence": {
+            "suites": [
+              "languages/typescript/test/conformance/trusted-invocation-authority.conformance.test.mjs (one correlation capture for a verified context, none otherwise, within 111 + 499 passed)"
+            ]
+          }
         },
         {
           "mechanicId": "request-key-admission-retention",
@@ -179,13 +208,27 @@
         },
         {
           "mechanicId": "ingress-capture-hook",
-          "status": "UNREGISTERED",
-          "note": "The Python producer emits the envelope members it holds, not the execution-ingress.v1 capture block."
+          "status": "ADMITTED",
+          "providerModule": "src/scenario_kernel/kernel/bootstrap/invocation_boot.py",
+          "providerExport": "execution_ingress_capture_record (execution-ingress-capture.v1)",
+          "note": "Root invocations emit the flat process-surface capture as an admission fact before the graph capture; nested children are excluded.",
+          "evidence": {
+            "suites": [
+              "languages/python/tests/conformance/test_execution_fact_envelope.py (exact-member ingress admission; nested exclusion, within 892 passed)"
+            ]
+          }
         },
         {
           "mechanicId": "correlation-capture-hook",
-          "status": "UNREGISTERED",
-          "note": "No correlation capture seam in this language; the mapping has no evidence-backed correlation carrier."
+          "status": "ADMITTED",
+          "providerModule": "src/scenario_kernel/kernel/bootstrap/invocation_boot.py",
+          "providerExport": "execution_correlation_capture_record (execution-correlation-capture.v1)",
+          "note": "Emitted at root admission when the verified trusted context carries a validated session; grouping only. Proved live through the installed filter with a locally provisioned channel key (ingress -> correlation -> graph capture); the real verified channel remains the identity boundary's dependency.",
+          "evidence": {
+            "suites": [
+              "languages/python/tests/conformance/test_execution_fact_envelope.py (correlation only with a sealed verified context; nested exclusion, within 892 passed)"
+            ]
+          }
         },
         {
           "mechanicId": "request-key-admission-retention",
@@ -314,7 +357,7 @@
       "mechanicId": "correlation-capture-hook",
       "status": "UNREGISTERED",
       "language": "host",
-      "note": "No correlation capture seam in the host lane either; the mapping has no evidence-backed correlation carrier (corpus README mapping gap)."
+      "note": "The correlation capture is emitted by the runtime lanes from the verified trusted context (see the per-language rows); the host carries no session and emits none."
     }
   ],
   "trustedInvocationVerifierBindings": {
@@ -336,7 +379,7 @@
             "languages/csharp/tests/ScenarioKernel.ConformanceTests/TrustedInvocationAuthorityTests.cs (10 passed, 0 failed)",
             "languages/csharp/tests/ScenarioKernel.ConformanceTests/TrustedInvocationCarrierTests.cs (5 passed, 0 failed)"
           ],
-          "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --filter \"FullyQualifiedName~TrustedInvocation\" (15 passed, 0 failed, K7 lane re-run; the full C# suite is 536 passed)"
+          "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --filter \"FullyQualifiedName~TrustedInvocation\" (15 passed, 0 failed, K7 lane re-run; the full C# suite is 542 passed after the capture-side lane)"
         }
       },
       {
@@ -354,7 +397,7 @@
             "languages/typescript/test/conformance/trusted-invocation-authority.conformance.test.mjs (17 passed, 0 failed, exit 0; includes the boot-gate and reader-carrier wiring tests)",
             "languages/typescript/runtimes/node/request-named-capability-invocation-provider.conformance.test.mjs (27 passed, 0 failed; includes the narrowed trusted-context assertions)"
           ],
-          "command": "node --test test/conformance/trusted-invocation-authority.conformance.test.mjs (17 passed, exit 0; inside & \"C:\\Program Files\\nodejs\\npm.cmd\" --prefix languages/typescript test: 107 + 497 passed, exit 0, K7 lane re-run)"
+          "command": "node --test test/conformance/trusted-invocation-authority.conformance.test.mjs (17 passed, exit 0, K7 lane; inside & \"C:\\Program Files\\nodejs\\npm.cmd\" --prefix languages/typescript test: 111 + 499 passed, exit 0, after the capture-side lane)"
         }
       },
       {
@@ -370,7 +413,7 @@
           "suites": [
             "languages/python/tests/conformance/test_trusted_invocation_authority.py (18 passed, 0 failed)"
           ],
-          "command": "languages/python/.venv/Scripts/python -m pytest languages/python/tests/conformance/test_trusted_invocation_authority.py -q (18 passed, K7 lane re-run; the full python conformance suite is 887 passed)"
+          "command": "languages/python/.venv/Scripts/python -m pytest languages/python/tests/conformance/test_trusted_invocation_authority.py -q (18 passed, K7 lane re-run; the full python conformance suite is 892 passed after the capture-side lane)"
         }
       }
     ],
@@ -379,7 +422,7 @@
   "findings": [
     {
       "findingId": "runtime-facts.producer-mechanics-open",
-      "statement": "Of the seven producing mechanics, only the execution-fact emitter has per-language producers with green suites (csharp, node, python). The other six have no per-language producer seam or suite; the ingress, request-key, cursor/retention, read-path and outcome-gate mechanics are currently implemented and proven in the admitting host lane (services/sda-api), and correlation capture has no evidence-backed carrier anywhere (corpus README mapping gap). Registering those six as per-language ADMITTED would overclaim and is not done here."
+      "statement": "Updated by the capture-side lanes: the ingress-capture hook (execution-ingress-capture.v1, process surface) and the correlation-capture hook (execution-correlation-capture.v1, from the verified trusted context) are now ADMITTED per language with green suites, and the Node direct-invocation gate parity is fixed. What remains open: the request-key, cursor/retention, read-path and outcome-gate mechanics are implemented and proven in the admitting host lane by design (not per-language producer obligations in this tree); `return`, `gap` and `interaction` still have no evidence-backed record-type carriers; and live correlation grouping awaits the trusted channel being provisioned (the identity boundary's dependency)."
     },
     {
       "findingId": "runtime-facts.non-participating-languages",
@@ -395,7 +438,7 @@
     },
     {
       "findingId": "node.direct-invocation-command-without-boot-gate",
-      "statement": "The T2b lane's Node divergence is confirmed in the working tree: the declared authority's verification gate lives in languages/typescript/src/kernel/bootstrap/invocation-boot.mjs (verifyTrustedInvocation on the carried-context path, lines 260-271), while the CLI command path executes every envelope through command-carrier.mjs#executeDatabaseCommand. For an invocation-class operation that carrier executes the declared graph directly (executeDeclaredCapability, line 667) with a config that carries no verified trustedContext/trustedDecision; it forwards a trustedContext into the gated boot only on the declared-reader subject path (lines 524-542). The CLI invocation request schema admits trustedContext as a declared request member (kernel/schemas/cli-invocation-request.v1.schema.json), so a direct invocation command carrying a trustedContext executes with the verifier never running on that path. The declared-reader path is covered by the Node suite (wiringCircuitCommand tests); the direct-invocation command path is not. No runtime code was edited in this lane."
+      "statement": "Resolved by the capture-side lane: the direct invocation command path in command-carrier.mjs now verifies a carried trustedContext against the resolved framing, generation and request digest before any operation (declared-code refusal; fail-closed without channel material) and rides the verified context/decision to declared providers; the path also emits the root admission capture. Proven by the Node suite: unchanged without a context; forged, unconfigured and scope-mismatched contexts refuse before execution (a probe proves the mechanic never ran); a verified context emits exactly one correlation capture. Suite: 111 + 499 passed, exit 0."
     }
   ]
 }
