@@ -1,0 +1,131 @@
+{
+  "conformanceType": "kernel-execution-runtime-facts-conformance.v1",
+  "corpusId": "runtime-facts.same-session-independent-roots.v1",
+  "status": "TARGET - authored 2026-10-14 for the runtime-facts request (sfx-embody docs/request-sda-estate-observability-runtime-facts.md, R4). The vector is the specification; each language producer and the admitting host must satisfy it. TARGET marks behaviour pinned by the cited authorities; anything not pinned by evidence is named in `open`.",
+  "vectorId": "same-session-independent-roots",
+  "requirementRef": "R4",
+  "purpose": "Prove correlation capture and grouping-only law (R4, gap G3): two independent roots carrying the same session/correlation reference are captured as correlation facts with their authorized root identities, grouped by the reference and never linked by a derived causal edge; interaction facts are emitted only when an interaction was actually captured, and a local action emits nothing.",
+  "authority": [
+    "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json (member correlationRef; rule execution-fact.correlation-grouping-only)",
+    "estate-activity-request.v1 (sfx-embody/sql/migrations/declare-estate-activity-contracts.commit.sql): correlationRef is a request member (grouping read)",
+    "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json (run.admitted -> admission; correlation and interaction rules; grouping only, no causal edge)",
+    "sfx-embody docs/request-sda-estate-observability-runtime-facts.md section 3 R4 and section 8 criterion 3 (a real nested call plus independent same-session roots)"
+  ],
+  "inputs": {
+    "correlationRef": "session:conformance-same-session",
+    "invocations": [
+      {
+        "invocation": "invocation:a",
+        "run": "{run:a}",
+        "capabilityRef": "capability:alpha",
+        "graphId": "graph:alpha",
+        "mode": "explicit",
+        "carriesParentFacts": false,
+        "admittedAt": "2026-10-14T12:00:00.000Z"
+      },
+      {
+        "invocation": "invocation:b",
+        "run": "{run:b}",
+        "capabilityRef": "capability:beta",
+        "graphId": "graph:beta",
+        "mode": "explicit",
+        "carriesParentFacts": false,
+        "admittedAt": "2026-10-14T12:00:05.000Z"
+      }
+    ],
+    "interactionCases": [
+      {
+        "caseId": "captured-interaction",
+        "captured": true,
+        "note": "an interaction actually captured while serving the session"
+      },
+      {
+        "caseId": "local-action",
+        "captured": false,
+        "note": "a local action of the session that the runtime never captured"
+      }
+    ]
+  },
+  "expected": {
+    "facts": [
+      {
+        "caseId": "invocation-a",
+        "eventId": "urn:sda-api:run-event:{run:a}:1",
+        "cursor": 1,
+        "laneKind": "run.admitted",
+        "payloadKind": "admission",
+        "runId": "{run:a}",
+        "rootExecutionId": "execution:graph:alpha",
+        "occurredAt": "2026-10-14T12:00:00.000Z",
+        "recordedAt": "2026-10-14T12:00:00.050Z"
+      },
+      {
+        "caseId": "invocation-a",
+        "eventId": "urn:sda-api:run-event:{run:a}:2",
+        "cursor": 2,
+        "laneKind": "{correlationEventKind}",
+        "payloadKind": "correlation",
+        "runId": "{run:a}",
+        "rootExecutionId": "execution:graph:alpha",
+        "correlationRef": "session:conformance-same-session",
+        "assertion": "the authorized root identity of the fact is this instance's own root; grouping only, no edge to invocation:b"
+      },
+      {
+        "caseId": "invocation-b",
+        "eventId": "urn:sda-api:run-event:{run:b}:1",
+        "cursor": 1,
+        "laneKind": "run.admitted",
+        "payloadKind": "admission",
+        "runId": "{run:b}",
+        "rootExecutionId": "execution:graph:beta",
+        "occurredAt": "2026-10-14T12:00:05.000Z",
+        "recordedAt": "2026-10-14T12:00:05.050Z"
+      },
+      {
+        "caseId": "invocation-b",
+        "eventId": "urn:sda-api:run-event:{run:b}:2",
+        "cursor": 2,
+        "laneKind": "{correlationEventKind}",
+        "payloadKind": "correlation",
+        "runId": "{run:b}",
+        "rootExecutionId": "execution:graph:beta",
+        "correlationRef": "session:conformance-same-session",
+        "assertion": "same reference, own root; no parentRootExecutionId, invokingCellId or invokingCellExecutionId appears on either root"
+      },
+      {
+        "caseId": "captured-interaction",
+        "laneKind": "{interactionEventKind}",
+        "payloadKind": "interaction",
+        "correlationRef": "session:conformance-same-session",
+        "recordType": "{interactionRecordType}",
+        "assertion": "an interaction fact exists only because an interaction was actually captured"
+      },
+      {
+        "caseId": "local-action",
+        "assertion": "this case must produce zero facts: a local action emits nothing"
+      }
+    ],
+    "outcomes": [
+      {
+        "read": "estate-activity-request.v1 with correlationRef session:conformance-same-session",
+        "counts": { "admittedInstances": 2 },
+        "instances": [
+          { "runId": "{run:a}", "rootExecutionId": "execution:graph:alpha" },
+          { "runId": "{run:b}", "rootExecutionId": "execution:graph:beta" }
+        ],
+        "assertion": "the two roots are returned grouped under one correlation reference and remain unlinked: no instance carries parentage to the other, and the grouping adds no causal edge"
+      },
+      {
+        "read": "provenance screen",
+        "assertion": "session grouping is derived from captured correlation facts only; the two roots are independent roots whose independence does not depend on the correlation"
+      }
+    ]
+  },
+  "open": [
+    "No evidence-backed recordType maps to `correlation` or `interaction` in conformance/corpus/runtime-facts/execution-fact-kinds.v1.json today: the mapping's recordTypes list carries admission, activity and testimony only. {correlationEventKind}, {interactionEventKind} and {interactionRecordType} are suite-bound substitutions for whatever carrier the admitted mechanic declares; the vector asserts the kinds and envelope members, never a carrier type it cannot ground.",
+    "The correlation fact's 'evidence' member beyond correlationRef and the authorized root identity is described by the envelope but not shaped; this vector asserts correlationRef plus the owning instance's rootExecutionId.",
+    "What counts as an 'actually captured' interaction (which captured interaction evidence emits the fact) is not declared in the consulted authorities.",
+    "The host-assigned runId byte form is not pinned; {run:*} members are suite-bound substitutions.",
+    "Whether correlation facts ride on the admission event or their own record is not pinned; the expected rows assert one correlation fact per instance, not its carrier."
+  ]
+}

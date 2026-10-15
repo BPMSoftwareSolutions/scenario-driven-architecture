@@ -198,7 +198,7 @@ test('graph endpoint serves the captured projection outside the bounded lane', a
     const markerIndex = page.events.findIndex((event) => event.kind === 'graph.captured');
     assert.ok(markerIndex >= 0, 'graph.captured marker is present on the lane');
     const marker = page.events[markerIndex]!;
-    assert.deepEqual(marker.payload, { graphId: GRAPH_ID, canonicalGraphDigest: DIGEST });
+    assert.deepEqual(marker.payload, { kind: 'activity', graphId: GRAPH_ID, canonicalGraphDigest: DIGEST });
     const testimonyIndex = page.events.findIndex((event) => event.kind === 'cell-execution-testimony.v1');
     assert.ok(testimonyIndex >= 0, 'cell testimony is present on the lane');
     assert.ok(markerIndex < testimonyIndex, 'the marker precedes testimony');

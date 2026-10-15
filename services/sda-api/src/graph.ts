@@ -1,4 +1,5 @@
 import { declaredProjectionSchema } from './authority.js';
+import { declaredEnvelopeMemberNames } from './execution-facts.js';
 import type { RunGraphProjection } from './types.js';
 
 export const GRAPH_CAPTURE_RECORD_KIND = 'execution-graph-captured.v1';
@@ -42,15 +43,41 @@ export function undeclaredMembers(value: unknown, node: SchemaNode, root: Schema
   });
 }
 
+export interface GraphProjectionEnvelope {
+  occurredAt?: string;
+  [member: string]: unknown;
+}
+
 export type GraphProjectionParse =
-  | { ok: true; projection: RunGraphProjection }
+  | { ok: true; projection: RunGraphProjection; envelope: GraphProjectionEnvelope }
   | { ok: false; reason: string };
 
-export function parseGraphProjection(payload: unknown, schema: SchemaNode = declaredProjectionSchema()): GraphProjectionParse {
+/**
+ * Parse one emitted execution-graph-captured.v1 record. The declared envelope
+ * members a producer stamped beside the projection (for example the kind and
+ * the producer's occurredAt) are hoisted out before the projection is checked
+ * against its own declared contract: they are execution-fact evidence, not
+ * projection members, and the projection is stored and served without them.
+ * Any other member outside the contract is still rejected.
+ */
+export function parseGraphProjection(
+  payload: unknown,
+  schema: SchemaNode = declaredProjectionSchema(),
+  envelopeMembers: readonly string[] = declaredEnvelopeMemberNames()
+): GraphProjectionParse {
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
     return { ok: false, reason: 'execution-graph-captured.v1 must be an object' };
   }
-  const record = payload as Record<string, unknown>;
+  const properties = (schema.properties ?? {}) as Record<string, SchemaNode>;
+  const record: Record<string, unknown> = {};
+  const envelope: GraphProjectionEnvelope = {};
+  for (const [member, value] of Object.entries(payload as Record<string, unknown>)) {
+    if (!Object.hasOwn(properties, member) && envelopeMembers.includes(member)) {
+      envelope[member] = value;
+    } else {
+      record[member] = value;
+    }
+  }
   const graphId = record.graphId;
   const canonicalGraphDigest = record.canonicalGraphDigest;
   if (typeof graphId !== 'string' || graphId.length === 0 || typeof canonicalGraphDigest !== 'string' || canonicalGraphDigest.length === 0) {
@@ -60,5 +87,5 @@ export function parseGraphProjection(payload: unknown, schema: SchemaNode = decl
   if (undeclared.length > 0) {
     return { ok: false, reason: `members outside the declared projection contract: ${undeclared.slice(0, 10).join(', ')}` };
   }
-  return { ok: true, projection: { ...record, graphId, canonicalGraphDigest } };
+  return { ok: true, projection: { ...record, graphId, canonicalGraphDigest }, envelope };
 }

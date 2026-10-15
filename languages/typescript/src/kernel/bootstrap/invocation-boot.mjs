@@ -5,9 +5,11 @@ import { createDatabaseConnectBoundary, connectionString, sql } from './database
 import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
 import { readAuthority } from './authority-read.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
+import { stampExecutionFact } from './execution-fact-envelope.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
+import { trustedInvocationRefusal, trustedInvocationRequestDigest, verificationFromEnvironment, verifyTrustedInvocation } from './trusted-invocation-authority.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { executionGraphCapturedRecord } from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
 import { createSynchronousSchemaAdmission } from '../../../runtimes/node/schema-contract-admission-provider.mjs';
@@ -164,7 +166,16 @@ export function canonicalInputValue(graphSource, declared, inputType, raw, { bin
 export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, effectContextOverrides, invocationChain, declaredChangeRunner, bootConfiguration, rootExecutionId }) {
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
-  const observe = value => { observations.push(value); try { onObservation?.(value); } catch { /* Observation is not execution authority. */ } };
+  // Every fact this invocation emits rides the observation channel with the
+  // declared execution-fact envelope stamped on it: kind from the shared
+  // record-type mapping and occurredAt from the fact's own observed-at instant
+  // (or the emission instant where it stamps none). The host's stamps and the
+  // members the runtime does not hold stay absent.
+  const observe = value => {
+    const fact = stampExecutionFact(value);
+    observations.push(fact);
+    try { onObservation?.(fact); } catch { /* Observation is not execution authority. */ }
+  };
   const measure = async (name, work) => {
     const start = performance.now();
     observe({ observationType: 'delivery-phase', phase: name, status: 'started', observedAt: new Date().toISOString() });
@@ -239,6 +250,25 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
     { retainObjects: false, documents: false, timings: timings.queries }));
   const cli = readCliConfiguration(bundle);
   const selected = bundle.authority.recordsets[0][0];
+  // The invocation's trusted context, when the request carries one, is
+  // verified against the resolved framing before any operation runs: a deny is
+  // a non-execution outcome refused with the declared reason, and no channel
+  // material configured fails closed. The verified context and its decision
+  // ride the execution context the declared providers receive, so a
+  // request-named nested invocation inherits a narrowed reference; a request
+  // that carries none is unchanged.
+  if (request.trustedContext !== undefined && request.trustedContext !== null) {
+    const decision = verifyTrustedInvocation({
+      trustedContext: request.trustedContext,
+      framing: { namespace: selected.namespace_id, capabilityId: request.subject,
+        scenarioId: selected.scenario_id, operation: request.verb },
+      authority: { generation: authorityIdentity.snapshotId, requestDigest: trustedInvocationRequestDigest(request) },
+      verification: verificationFromEnvironment()
+    });
+    if (decision.disposition !== 'allow') throw trustedInvocationRefusal(decision);
+    executionContext.trustedContext = request.trustedContext;
+    executionContext.trustedDecision = decision;
+  }
   const input = canonicalInputValue(bundle.graphSource, cli.input, request.inputType, request.input);
   // The canonical graph carries declared configuration exactly as declared:
   // a host-rooted vault locator (`%LOCALAPPDATA%\sfx\vault`) resolves only

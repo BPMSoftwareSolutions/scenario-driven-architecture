@@ -1,6 +1,9 @@
 import { bindValueAt, valueAt } from "./native-mechanic-primitives.mjs";
 import { invokeDeclaredCapabilityInSession } from "../../src/kernel/bootstrap/invocation-boot.mjs";
 import { executeDeclaredCapability } from "../../src/kernel/bootstrap/declared-operation-carrier.mjs";
+import { stampExecutionFact } from "../../src/kernel/bootstrap/execution-fact-envelope.mjs";
+import { narrowTrustedInvocationContext, trustedInvocationRequestDigest }
+  from "../../src/kernel/bootstrap/trusted-invocation-authority.mjs";
 
 // The Node body for the request-named capability invocation mechanic. The
 // target is named by the carrier at the declared `capabilityIdPath`; the
@@ -111,7 +114,7 @@ async function invokeAsync(configuration, input, host, invokingCell = null) {
     if (namespaceId !== null) admission.namespaceId = namespaceId;
     if (scenarioId !== null) admission.scenarioId = scenarioId;
     if (typeof host.onObservation === "function") {
-      try { host.onObservation(admission); } catch { /* Observation is not execution authority. */ }
+      try { host.onObservation(stampExecutionFact(admission)); } catch { /* Observation is not execution authority. */ }
     }
   }
   // The declared request is the target's own CLI input: the direct entry path
@@ -133,6 +136,20 @@ async function invokeAsync(configuration, input, host, invokingCell = null) {
     }
     if (namespaceId !== null) request.namespace = namespaceId;
     if (scenarioId !== null) request.scenario = scenarioId;
+    // A nested invocation under a verified trusted context inherits a narrowed
+    // reference: the parent's scope reduced to this child's exact framing and
+    // the parent's remaining budgets, never a broadened or re-minted authority
+    // and never the raw parent context. The child boot re-verifies the
+    // inherited context, so a child outside the parent scope is refused here
+    // with the declared scope code.
+    if (host.trustedContext !== undefined && host.trustedContext !== null
+      && host.trustedDecision !== undefined && host.trustedDecision !== null) {
+      request.verb = "invoke";
+      request.trustedContext = narrowTrustedInvocationContext(
+        { decision: host.trustedDecision, context: host.trustedContext },
+        { scope: { namespace: namespaceId, capabilityId, scenarioId, operation: "invoke" },
+          requestDigest: trustedInvocationRequestDigest(request) });
+    }
     const delivery = await invokeDeclaredCapabilityInSession({
       request,
       sdaRoot: host.sdaRoot,

@@ -1,9 +1,11 @@
 import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
 import { resolveOutput } from './command-output.mjs';
+import { stampExecutionFact } from './execution-fact-envelope.mjs';
 import { createHash } from 'node:crypto';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
-import { canonicalInputValue, deriveReading, loadExpressionEvaluator, readCliConfiguration } from './invocation-boot.mjs';
+import { canonicalInputValue, deriveReading, invokeDeclaredCapabilityInSession, loadExpressionEvaluator, readCliConfiguration } from './invocation-boot.mjs';
+import { trustedInvocationRefusal } from './trusted-invocation-authority.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { contentBytes, createDataAccess } from './data-access.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
@@ -388,7 +390,16 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   cliInvocationContract: suppliedCliInvocationContract, declaredChangeRunner }) {
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
-  const observe = value => { observations.push(value); try { onObservation?.(value); } catch { /* Observation is not execution authority. */ } };
+  // Every fact the delivery emits rides the observation channel with the
+  // declared execution-fact envelope stamped on it: kind from the shared
+  // record-type mapping and occurredAt from the fact's own observed-at instant
+  // (or the emission instant where it stamps none). The host's stamps and the
+  // members the runtime does not hold stay absent.
+  const observe = value => {
+    const fact = stampExecutionFact(value);
+    observations.push(fact);
+    try { onObservation?.(fact); } catch { /* Observation is not execution authority. */ }
+  };
   // Reuse declarations only within this invocation. No retained body or
   // declaration cache is consulted, and callers receive independent values.
   const declarations = new Map();
@@ -505,21 +516,50 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
       const executionTemplate = declaredRequest.execution;
       if (!object(executionTemplate))
         throw new Error('CAPABILITY_READER_REQUEST_EXECUTION_NOT_DECLARED:' + String(readerCapability));
-      const subjectBundle = await readSelectedAuthority(selection, { retainObjects: false, documents: false });
-      if (!subjectBundle.graphSource) throw new Error('DECLARED_GRAPH_SOURCE_MISSING:' + selection.capabilityId);
-      const subjectCli = readCliConfiguration(subjectBundle);
-      const subjectInput = canonicalInputValue(subjectBundle.graphSource, subjectCli.input, request.inputType, request.input);
-      const subjectGraph = structuredClone(subjectBundle.graphSource);
-      subjectGraph.input = subjectInput;
-      let subjectPlanState = null;
-      const priorOnState = config.onState;
-      config.onState = value => { if (subjectPlanState === null && object(value?.canonicalGraph)) subjectPlanState = value; priorOnState?.(value); };
-      try {
-        const subjectOutcomeResult = await measure('executeCircuitSubject', () => executeDeclaredCapability(
-          { capabilityId: 'run-declared-graph' }, subjectGraph, config));
-        subjectPlan = subjectPlanState;
-        subjectOutcome = subjectOutcomeResult ?? null;
-      } finally { config.onState = priorOnState; }
+      // A context-bearing subject invocation carries the trusted context as
+      // its own member -- never merged into the input -- and executes through
+      // the same entry path a direct invocation uses, where the boot's gate
+      // verifies the context before any operation runs. A carrier that owns no
+      // pinned session cannot verify, so it fails closed.
+      if (request.trustedContext !== undefined && request.trustedContext !== null) {
+        if (typeof readQuery !== 'function' || sessionEvidence === undefined || sessionEvidence === null)
+          throw trustedInvocationRefusal({ disposition: 'deny', reason: 'TRUSTED_CONTEXT_INVALID' });
+        const subjectRequest = {};
+        if (executionTemplate.object !== undefined) subjectRequest.object = structuredClone(executionTemplate.object);
+        if (executionTemplate.verb !== undefined) subjectRequest.verb = structuredClone(executionTemplate.verb);
+        subjectRequest.subject = structuredClone(request.subject);
+        if (request.input !== undefined) subjectRequest.input = structuredClone(request.input);
+        if (request.inputType !== undefined) subjectRequest.inputType = structuredClone(request.inputType);
+        if (request.namespace !== undefined) subjectRequest.namespace = structuredClone(request.namespace);
+        if (selectedScenarioId !== undefined) subjectRequest.scenario = selectedScenarioId;
+        subjectRequest.trustedContext = structuredClone(request.trustedContext);
+        const capturedRecords = [];
+        const delivery = await measure('executeCircuitSubject', () => invokeDeclaredCapabilityInSession({
+          request: subjectRequest, sdaRoot, credentialVault, readQuery, sessionEvidence,
+          effectContextOverrides: config.effectContextOverrides,
+          declaredChangeRunner: config.executeDeclaredChange,
+          onObservation: value => capturedRecords.push(value)
+        }));
+        subjectPlan = capturedRecords.find(value =>
+          value?.observationType === EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE) ?? null;
+        subjectOutcome = delivery?.outcome?.result ?? null;
+      } else {
+        const subjectBundle = await readSelectedAuthority(selection, { retainObjects: false, documents: false });
+        if (!subjectBundle.graphSource) throw new Error('DECLARED_GRAPH_SOURCE_MISSING:' + selection.capabilityId);
+        const subjectCli = readCliConfiguration(subjectBundle);
+        const subjectInput = canonicalInputValue(subjectBundle.graphSource, subjectCli.input, request.inputType, request.input);
+        const subjectGraph = structuredClone(subjectBundle.graphSource);
+        subjectGraph.input = subjectInput;
+        let subjectPlanState = null;
+        const priorOnState = config.onState;
+        config.onState = value => { if (subjectPlanState === null && object(value?.canonicalGraph)) subjectPlanState = value; priorOnState?.(value); };
+        try {
+          const subjectOutcomeResult = await measure('executeCircuitSubject', () => executeDeclaredCapability(
+            { capabilityId: 'run-declared-graph' }, subjectGraph, config));
+          subjectPlan = subjectPlanState;
+          subjectOutcome = subjectOutcomeResult ?? null;
+        } finally { config.onState = priorOnState; }
+      }
     }
     return executedTestimonyRequest(declaredRequest.contractId, request.subject, selectedScenarioId, subjectOutcome, subjectPlan);
   };
@@ -585,7 +625,8 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
     // and fails the delivery once the carrier returns (the carrier's state
     // seam does not propagate), so it is never dropped silently.
     if (execution === 'invocation') {
-      try { observe(executionGraphCapturedRecord(value.canonicalGraph, value.canonicalGraphDigest)); }
+      try { observe(executionGraphCapturedRecord(value.canonicalGraph, value.canonicalGraphDigest,
+        rootExecutionId ?? ('execution:' + value.canonicalGraph.graphId))); }
       catch (error) { capturedRecordFailure = error; }
     }
   };

@@ -8,12 +8,22 @@ export interface EvidenceReference {
   producer: string;
 }
 
+export interface LaneFactMembers {
+  occurredAt?: string;
+  rootExecutionId?: string;
+  admissionRef?: string;
+}
+
 export interface RunEvent {
   eventId: string;
   cursor: number;
   at: string;
+  recordedAt: string;
   kind: string;
   payload: unknown;
+  occurredAt?: string;
+  rootExecutionId?: string;
+  admissionRef?: string;
   truncated?: boolean;
   byteLength?: number;
   evidenceRef?: EvidenceReference;

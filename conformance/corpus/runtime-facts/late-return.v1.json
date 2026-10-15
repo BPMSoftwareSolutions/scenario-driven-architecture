@@ -1,0 +1,124 @@
+{
+  "conformanceType": "kernel-execution-runtime-facts-conformance.v1",
+  "corpusId": "runtime-facts.late-return.v1",
+  "status": "TARGET - authored 2026-10-14 for the runtime-facts request (sfx-embody docs/request-sda-estate-observability-runtime-facts.md, R6). The vector is the specification; each language producer and the admitting host must satisfy it. TARGET marks behaviour pinned by the cited authorities; anything not pinned by evidence is named in `open`.",
+  "vectorId": "late-return",
+  "requirementRef": "R6",
+  "purpose": "Prove late-fact availability and honest retained playback (R6, gap G5): a return captured at 12:00:03 but recorded at 12:00:08 is never visible at earlier retained instants, orders by availability max(occurredAt, recordedAt), and a resume read returns it with explicit coverage - no silent reset and no early outcome.",
+  "authority": [
+    "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json (member recordedAt; availability max(occurredAt, recordedAt); rule execution-fact.availability-ordering)",
+    "estate-activity-result.v1 (sfx-embody/sql/migrations/declare-estate-activity-contracts.commit.sql): late events honor availability max(occurredAt, recordedAt); nothing after asOf affects display; coverage carries interval and completeness",
+    "interfaces/sda-api/sda-api-v1.authority.json (monotonic cursor; after is exclusive; nextCursor; retainedFrom/evictedCount/partial)",
+    "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json (return: only where the invocation's declared result was captured)"
+  ],
+  "inputs": {
+    "run": "{run:a}",
+    "graphId": "graph:alpha",
+    "rootExecutionId": "execution:graph:alpha",
+    "timeline": [
+      {
+        "fact": "activity:started",
+        "laneKind": "run.started",
+        "payloadKind": "activity",
+        "occurredAt": "2026-10-14T12:00:01.000Z",
+        "recordedAt": "2026-10-14T12:00:01.050Z"
+      },
+      {
+        "fact": "testimony:cell",
+        "laneKind": "cell-execution-testimony.v1",
+        "payloadKind": "testimony",
+        "recordType": "cell-execution-testimony.v1",
+        "occurredAt": "2026-10-14T12:00:02.000Z",
+        "recordedAt": "2026-10-14T12:00:02.050Z"
+      },
+      {
+        "fact": "return:declared-result",
+        "laneKind": "{returnEventKind}",
+        "payloadKind": "return",
+        "occurredAt": "2026-10-14T12:00:03.000Z",
+        "recordedAt": "2026-10-14T12:00:08.000Z",
+        "note": "the invocation's declared result was captured at 12:00:03 but only reached the retaining host at 12:00:08"
+      }
+    ],
+    "reads": [
+      { "read": "run-events", "asOf": "2026-10-14T12:00:05.000Z" },
+      { "read": "run-events", "asOf": "2026-10-14T12:00:09.000Z" },
+      { "read": "run-events", "after": "urn:sda-api:run-event:{run:a}:2", "at": "2026-10-14T12:00:09.000Z", "mode": "resume" }
+    ]
+  },
+  "expected": {
+    "facts": [
+      {
+        "eventId": "urn:sda-api:run-event:{run:a}:1",
+        "cursor": 1,
+        "laneKind": "run.started",
+        "payloadKind": "activity",
+        "runId": "{run:a}",
+        "rootExecutionId": "execution:graph:alpha",
+        "occurredAt": "2026-10-14T12:00:01.000Z",
+        "recordedAt": "2026-10-14T12:00:01.050Z",
+        "availability": "2026-10-14T12:00:01.050Z"
+      },
+      {
+        "eventId": "urn:sda-api:run-event:{run:a}:2",
+        "cursor": 2,
+        "laneKind": "cell-execution-testimony.v1",
+        "payloadKind": "testimony",
+        "recordType": "cell-execution-testimony.v1",
+        "runId": "{run:a}",
+        "rootExecutionId": "execution:graph:alpha",
+        "occurredAt": "2026-10-14T12:00:02.000Z",
+        "recordedAt": "2026-10-14T12:00:02.050Z",
+        "availability": "2026-10-14T12:00:02.050Z"
+      },
+      {
+        "eventId": "urn:sda-api:run-event:{run:a}:3",
+        "cursor": 3,
+        "laneKind": "{returnEventKind}",
+        "payloadKind": "return",
+        "runId": "{run:a}",
+        "rootExecutionId": "execution:graph:alpha",
+        "occurredAt": "2026-10-14T12:00:03.000Z",
+        "recordedAt": "2026-10-14T12:00:08.000Z",
+        "availability": "2026-10-14T12:00:08.000Z",
+        "assertion": "availability is max(occurredAt, recordedAt) = recordedAt; the return is never present at any retained instant earlier than 12:00:08"
+      }
+    ],
+    "outcomes": [
+      {
+        "read": "run-events asOf 2026-10-14T12:00:05.000Z",
+        "returns": ["urn:sda-api:run-event:{run:a}:1", "urn:sda-api:run-event:{run:a}:2"],
+        "excludes": ["urn:sda-api:run-event:{run:a}:3"],
+        "state": "ACTIVE",
+        "terminal": false,
+        "assertion": "the earlier instant shows no return and no terminal state; the future is never played back as present, and absence of a return at this instant establishes nothing"
+      },
+      {
+        "read": "run-events asOf 2026-10-14T12:00:09.000Z",
+        "returns": ["urn:sda-api:run-event:{run:a}:1", "urn:sda-api:run-event:{run:a}:2", "urn:sda-api:run-event:{run:a}:3"],
+        "state": "RETURNED",
+        "terminal": true,
+        "assertion": "the return appears only from its availability instant and orders after everything available no later than it"
+      },
+      {
+        "read": "resume after urn:sda-api:run-event:{run:a}:2",
+        "returns": ["urn:sda-api:run-event:{run:a}:3"],
+        "nextCursor": 3,
+        "latestCursor": 3,
+        "retainedFrom": 1,
+        "evictedCount": 0,
+        "partial": false,
+        "coverage": { "complete": true, "through": "2026-10-14T12:00:08.000Z" },
+        "assertion": "resume returns exactly the facts after the client's cursor - the late return once - and declares its coverage explicitly; no silent reset, no duplicate replay"
+      }
+    ]
+  },
+  "open": [
+    "No evidence-backed recordType maps to `return` in conformance/corpus/runtime-facts/execution-fact-kinds.v1.json today: the mapping notes a return exists only where the invocation's declared result was captured, but names no carrier record. {returnEventKind} is a suite-bound substitution for whatever carrier the admitted mechanic declares; the vector asserts kind, timestamps and read behaviour, never a carrier it cannot ground.",
+    "asOf is named in estate-activity-result.v1's description but not its schema properties; its parameter placement is not pinned.",
+    "Whether an instance with no outcome evidence inside the reading interval renders ACTIVE or OUTCOME_UNCONFIRMED is not pinned; this vector declares ACTIVE for the live instance and asserts the essential exclusion: never a terminal state and never a return fact before availability.",
+    "coverage.basis wording is scenario data; the contract pins only the member's string type.",
+    "The host-assigned runId byte form is not pinned; {run:a} is a suite-bound substitution symbol.",
+    "The exact instant at which a resumed read must snapshot latestCursor is not pinned; the vector asserts the returned set, nextCursor at the returned record and explicit coverage."
+  ]
+}

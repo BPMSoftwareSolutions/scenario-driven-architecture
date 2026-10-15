@@ -1,0 +1,148 @@
+{
+  "conformanceType": "kernel-execution-runtime-facts-conformance.v1",
+  "corpusId": "runtime-facts.nested-call.v1",
+  "status": "TARGET - authored 2026-10-14 for the runtime-facts request (sfx-embody docs/request-sda-estate-observability-runtime-facts.md, R2). The vector is the specification; each language producer and the admitting host must satisfy it. TARGET marks behaviour pinned by the cited authorities; anything not pinned by evidence is named in `open`.",
+  "vectorId": "nested-call",
+  "requirementRef": "R2",
+  "purpose": "Prove real parentage (R2, gap G2): a nested child invocation gets its own root nested:<invokingCellExecutionId> and carries the real flat parent facts parentRootExecutionId, invokingCellId and invokingCellExecutionId; the child is a distinct instance the host retains side by side; partial parent facts remain a provenance gap with no synthesized causal edge.",
+  "authority": [
+    "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json (members rootExecutionId, parentRootExecutionId, invokingCellId, invokingCellExecutionId; rules execution-fact.instance-identity, execution-fact.parentage-no-inference)",
+    "kernel/schemas/nested-capability-invocation.schema.json (required capabilityId, rootExecutionId, parentRootExecutionId, invokingCellId, invokingCellExecutionId, observedAt)",
+    "conformance/corpus/nested-capability-observation/nested-invocation.v1.json (child root convention nested:<invokingCellExecutionId> and the concrete invoking identities this vector reuses)",
+    "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json (nested-capability-invocation.v1 -> admission; graph.captured -> activity; cell-execution-testimony.v1 -> testimony)",
+    "interfaces/sda-api/sda-api-v1.authority.json (graph.captured marker {graphId, canonicalGraphDigest, rootExecutionId?}; read-run-graph selects by rootExecutionId)"
+  ],
+  "inputs": {
+    "parentRun": {
+      "run": "{run:parent}",
+      "graphId": "graph:parent-capability",
+      "rootExecutionId": "execution:graph:parent-capability",
+      "admittedAt": "2026-10-14T12:00:00.000Z"
+    },
+    "invoking": {
+      "cellId": "cell:scenario:parent-capability:invoke-child",
+      "cellExecutionId": "execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1"
+    },
+    "nested": {
+      "capabilityId": "child-capability",
+      "namespaceId": "sidefx:conformance",
+      "scenarioId": "child-scenario",
+      "childRootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+      "invokedAt": "2026-10-14T12:00:01.000Z"
+    },
+    "cases": [
+      {
+        "caseId": "whole-parent-facts",
+        "observedParentFacts": "parentRootExecutionId, invokingCellId, invokingCellExecutionId all observed by the child"
+      },
+      {
+        "caseId": "partial-parent-facts",
+        "observedParentFacts": "only parentRootExecutionId observed; invokingCellId and invokingCellExecutionId genuinely not observed by the child"
+      }
+    ]
+  },
+  "expected": {
+    "facts": [
+      {
+        "caseId": "whole-parent-facts",
+        "eventId": "urn:sda-api:run-event:{run:parent}:1",
+        "cursor": 1,
+        "laneKind": "run.admitted",
+        "payloadKind": "admission",
+        "runId": "{run:parent}",
+        "rootExecutionId": "execution:graph:parent-capability",
+        "occurredAt": "2026-10-14T12:00:00.000Z",
+        "recordedAt": "2026-10-14T12:00:00.050Z"
+      },
+      {
+        "caseId": "whole-parent-facts",
+        "eventId": "urn:sda-api:run-event:{run:parent}:2",
+        "cursor": 2,
+        "laneKind": "nested-capability-invocation.v1",
+        "payloadKind": "admission",
+        "recordType": "nested-capability-invocation.v1",
+        "runId": "{run:parent}",
+        "capabilityId": "child-capability",
+        "namespaceId": "sidefx:conformance",
+        "scenarioId": "child-scenario",
+        "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+        "parentRootExecutionId": "execution:graph:parent-capability",
+        "invokingCellId": "cell:scenario:parent-capability:invoke-child",
+        "invokingCellExecutionId": "execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+        "occurredAt": "2026-10-14T12:00:01.000Z",
+        "recordedAt": "2026-10-14T12:00:01.050Z"
+      },
+      {
+        "caseId": "whole-parent-facts",
+        "eventId": "urn:sda-api:run-event:{run:parent}:3",
+        "cursor": 3,
+        "laneKind": "graph.captured",
+        "payloadKind": "activity",
+        "runId": "{run:parent}",
+        "graphId": "{childGraphId}",
+        "canonicalGraphDigest": "{childCanonicalGraphDigest}",
+        "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+        "occurredAt": "2026-10-14T12:00:01.100Z",
+        "recordedAt": "2026-10-14T12:00:01.150Z"
+      },
+      {
+        "caseId": "whole-parent-facts",
+        "eventId": "urn:sda-api:run-event:{run:parent}:4",
+        "cursor": 4,
+        "laneKind": "cell-execution-testimony.v1",
+        "payloadKind": "testimony",
+        "recordType": "cell-execution-testimony.v1",
+        "runId": "{run:parent}",
+        "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+        "parentRootExecutionId": "execution:graph:parent-capability",
+        "invokingCellId": "cell:scenario:parent-capability:invoke-child",
+        "invokingCellExecutionId": "execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+        "admissionRef": "urn:sda-api:run-event:{run:parent}:2",
+        "occurredAt": "2026-10-14T12:00:01.200Z",
+        "recordedAt": "2026-10-14T12:00:01.250Z"
+      },
+      {
+        "caseId": "partial-parent-facts",
+        "laneKind": "cell-execution-testimony.v1",
+        "payloadKind": "testimony",
+        "recordType": "cell-execution-testimony.v1",
+        "runId": "{run:parent}",
+        "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+        "parentRootExecutionId": "execution:graph:parent-capability",
+        "absent": ["invokingCellId", "invokingCellExecutionId"],
+        "assertion": "invokingCellId and invokingCellExecutionId are absent because the child never observed them; a member the producer does not hold stays absent, no value is synthesized and no causal edge is derived"
+      }
+    ],
+    "outcomes": [
+      {
+        "read": "estate-activity-result.v1",
+        "interval": { "start": "2026-10-14T12:00:00.000Z", "end": "2026-10-14T12:01:00.000Z" },
+        "counts": { "admittedInstances": 2 },
+        "instances": [
+          { "runId": "{run:parent}", "rootExecutionId": "execution:graph:parent-capability" },
+          { "runId": "{run:parent}", "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1" }
+        ],
+        "assertion": "the child is a distinct instance in the same run, counted once and individually inspectable; the child root is not merged into the parent root"
+      },
+      {
+        "caseId": "whole-parent-facts",
+        "read": "read-run-graph?runId={run:parent}&rootExecutionId=<child root>",
+        "assertion": "the child graph projection is retained side by side with the parent graph and addressed by the child rootExecutionId"
+      },
+      {
+        "caseId": "partial-parent-facts",
+        "read": "provenance screen",
+        "assertion": "the partial parent facts render as an explicit provenance gap; absence of invokingCellId/invokingCellExecutionId is never replaced by a synthesized edge, and the missing-of-parent-fields state is not treated as root-kind proof"
+      }
+    ]
+  },
+  "open": [
+    "The host-assigned runId byte form is not pinned; {run:parent} is a suite-bound substitution symbol.",
+    "The child graphId and canonicalGraphDigest are compile outputs of the child composition and are not pinned by this corpus; {childGraphId} and {childCanonicalGraphDigest} are suite-bound substitutions. The vector asserts that the graph.captured marker carries the child rootExecutionId, not the digest bytes.",
+    "Whether an admission fact carries its own admissionRef (as opposed to admissionRef appearing only on the facts of the admitted instance) is not stated by the consulted authorities; this vector asserts admissionRef on the child's testimony facts (the admission fact's immutable identity on the host lane) and leaves the admission row's own admissionRef unpinned.",
+    "The producer-side byte form of admissionRef (host lane eventId of the admission vs a separate admission receipt identity) is not pinned; this corpus reads admissionRef as the immutable identity of its admission fact on the host lane.",
+    "The concrete authorityRevision value is estate-resolved; vectors assert presence and per-instance consistency, never a literal.",
+    "The provenance-gap member name or placement for partial parent facts is not pinned by the envelope; the vector asserts the absence of synthesized members, not a gap-record shape.",
+    "Root selection for a request-named child through read-run-graph is declared by interfaces/sda-api, but the byte form of the query binding is out of this corpus's scope."
+  ]
+}

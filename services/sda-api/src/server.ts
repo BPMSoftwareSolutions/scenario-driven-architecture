@@ -2,17 +2,18 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { authorize } from './auth.js';
 import { readCapabilityGraph } from './capability-graph.js';
 import type { HostConfig } from './config.js';
-import { RunSupervisor, type RunRecord } from './supervisor.js';
+import { RequestKeyConflictError, RunSupervisor, type RunRecord } from './supervisor.js';
 import type { RunOutputView, RunRequest } from './types.js';
 
 const CAPABILITY_IDENTITY = /^[a-z][a-z0-9.-]*$/;
 const KIND_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
 const IDEMPOTENCY_KEY_MAX = 128;
+const CALLER_LABEL_MAX = 256;
 const PAGE_LIMIT_DEFAULT = 100;
 const PAGE_LIMIT_MAX = 500;
 const STREAM_POLL_MS = 250;
 const STREAM_KEEPALIVE_MS = 15000;
-const SUBMISSION_MEMBERS = ['object', 'operation', 'subject', 'namespace', 'input', 'idempotencyKey'] as const;
+const SUBMISSION_MEMBERS = ['object', 'operation', 'subject', 'namespace', 'input', 'idempotencyKey', 'callerSuppliedLabel'] as const;
 
 class HttpError extends Error {
   readonly status: number;
@@ -32,7 +33,13 @@ interface Route {
   method: string;
   pattern: RegExp;
   scopes: string[];
-  handler: (req: IncomingMessage, res: ServerResponse, url: URL, params: string[]) => void | Promise<void>;
+  handler: (
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+    params: string[],
+    authenticatedClientRef: string
+  ) => void | Promise<void>;
 }
 
 export interface Host {
@@ -59,7 +66,8 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
       method: 'POST',
       pattern: /^\/v1\/runs$/,
       scopes: ['sda.runs.submit'],
-      handler: (req, res) => admitRun(req, res)
+      handler: (req, res, url, params, authenticatedClientRef) =>
+        admitRun(req, res, url, params, authenticatedClientRef)
     },
     {
       method: 'GET',
@@ -111,7 +119,13 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
     }
   ];
 
-  async function admitRun(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  async function admitRun(
+    req: IncomingMessage,
+    res: ServerResponse,
+    _url: URL,
+    _params: string[],
+    authenticatedClientRef: string
+  ): Promise<void> {
     const body = await readBody(req, config.requestByteCap);
     if (body.trim().length === 0) throw new HttpError(400, 'INVALID_REQUEST', 'A run submission document is required.');
     let parsed: unknown;
@@ -162,6 +176,13 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
     if (idempotencyKey && idempotencyKey.length > IDEMPOTENCY_KEY_MAX) {
       throw new HttpError(400, 'INVALID_REQUEST', `Idempotency keys are capped at ${IDEMPOTENCY_KEY_MAX} characters.`);
     }
+    const labelRaw = submission.callerSuppliedLabel;
+    if (labelRaw !== undefined && typeof labelRaw !== 'string') {
+      throw new HttpError(400, 'INVALID_REQUEST', 'callerSuppliedLabel must be a string when supplied.');
+    }
+    if (typeof labelRaw === 'string' && labelRaw.length > CALLER_LABEL_MAX) {
+      throw new HttpError(400, 'INVALID_REQUEST', `callerSuppliedLabel is capped at ${CALLER_LABEL_MAX} characters.`);
+    }
     const request: RunRequest = {
       object,
       operation,
@@ -169,8 +190,22 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
       ...(namespace === undefined ? {} : { namespace }),
       input: submission.input ?? {}
     };
-    const { record, replayed } = supervisor.admit(request, idempotencyKey);
-    sendJson(res, 202, runResource(record, supervisor.outputView(record), replayed));
+    let admitted: { record: RunRecord; replayed: boolean };
+    try {
+      admitted = supervisor.admit(request, {
+        ...(idempotencyKey === undefined ? {} : { requestKey: idempotencyKey }),
+        ingress: {
+          authenticatedClientRef,
+          ...(typeof labelRaw === 'string' && labelRaw.length > 0 ? { callerSuppliedLabel: labelRaw } : {})
+        }
+      });
+    } catch (error) {
+      if (error instanceof RequestKeyConflictError) {
+        throw new HttpError(400, 'IDEMPOTENCY_KEY_CONFLICT', error.message);
+      }
+      throw error;
+    }
+    sendJson(res, 202, runResource(admitted.record, supervisor.outputView(admitted.record), admitted.replayed));
   }
 
   function readRun(res: ServerResponse, runId: string): void {
@@ -385,7 +420,7 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
         .exec(url.pathname)!
         .slice(1)
         .map((value) => decodeURIComponent(value));
-      await match.handler(req, res, url, params);
+      await match.handler(req, res, url, params, authResult.authenticatedClientRef);
     } catch (error) {
       if (error instanceof HttpError) {
         if (!res.headersSent) {
@@ -422,6 +457,7 @@ function isTerminal(record: RunRecord): boolean {
 function runResource(record: RunRecord, output: RunOutputView, replayed = false): Record<string, unknown> {
   return {
     runId: record.runId,
+    admissionRef: record.admissionRef,
     state: record.state,
     capability: {
       object: record.request.object,

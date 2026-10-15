@@ -37,6 +37,7 @@
   },
   "eventKeyPreservation": {
     "fields": [
+      "kind",
       "cellId",
       "cellExecutionId",
       "rootExecutionId",
@@ -50,15 +51,34 @@
       "cellAltitude",
       "logicalOrder"
     ],
-    "rule": "When a serialized event payload exceeds eventPayloadByteBound, these fields stay inline in the event payload and every other member — the shapes, providerEvidence and any non-key member — moves behind the evidence reference. Key preservation holds at any payload bound; a bound never drops a field in this list. The list names only fields the kernel's declared telemetry allowlist delivers to the lane: selectedEdgeIds (an array) and the graph identity members never reach it."
+    "rule": "When a serialized event payload exceeds eventPayloadByteBound, these fields stay inline in the event payload and every other member — the shapes, providerEvidence and any non-key member — moves behind the evidence reference. Key preservation holds at any payload bound; a bound never drops a field in this list. The list names only fields the kernel's declared telemetry allowlist delivers to the lane plus the execution-fact kind the shared mapping puts on the payload: selectedEdgeIds (an array) and the graph identity members never reach it, and kind is kept so an oversized fact's payloadKind survives truncation."
   },
   "laneEvidenceSeparation": {
     "evidenceMembers": ["providerEvidence", "inputShape", "outcomeShape", "requestShape", "responseShape", "modelResponse"],
     "evidenceRecordKinds": ["provider-exchange-shape.v1", "model-response-shape.v1"],
     "rule": "The lane is the capability's experience channel; evidence and receipts never ride it. Every declared evidence member is removed from every event, and a record of a declared evidence kind keeps only its eventKeyPreservation fields; in both cases the full record becomes an evidence reference listed at GET /v1/runs/{runId}/evidence (V1: references only). The names are the estate telemetry authority's declared evidence fields (read-observation-telemetry-authority objectFields.providerEvidence and objectFields.shapes) and its evidence record kinds."
   },
+  "executionFacts": {
+    "kindMapping": "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json",
+    "envelope": "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json",
+    "ingressCapture": {
+      "surface": "sda-api.v1:admit-run",
+      "receiptRefRule": "the admission fact's immutable lane identity (urn:sda-api:run-event:<runId>:1) on an authoritative capture; null when no authorized-ingress capture attributed the call",
+      "authenticatedClientRefRule": "client:bearer:<32 hex> - the leading hex digits of SHA-256 over the verified bearer token; the token itself never appears in a capture",
+      "classificationRule": "authored from the capture only, never from the endpoint or the caller's claim: AUTHORITATIVE_CAPTURE iff the ingress authenticated a client; else CALLER_SUPPLIED iff a caller-supplied label was captured; else UNKNOWN",
+      "callerSuppliedLabelRule": "the caller's own label, retained strictly separate in its own member; it never appears in any authoritative member and never upgrades a classification"
+    },
+    "doctrine": [
+      "Every lane fact classifies by the one shared mapping (kindMapping): the execution-fact kind rides as the payload member `kind` beside the record's own observationType, and host lifecycle events classify by the mapping's rows (run.admitted -> admission, run.started and graph.captured -> activity, run.exited -> failure only when the run's declared failure is set, otherwise activity). A record whose type the mapping does not name is a mapping gap: no kind is guessed.",
+      "The declared envelope members (envelope) a producer stamps beside a record are execution-fact evidence, not members of the record's own declared contract: the host hoists them off an execution-graph-captured.v1 record before checking it against its projection contract and carries them on the lane fact (occurredAt), so the projection served at the graph endpoint stays the declared contract document only.",
+      "A return fact exists only where the invocation's declared result was captured. run.exited is never a return; process exit, signal, timeout and disconnection are never outcomes and never classify as failure - only declared failure evidence does (the CLI's declared --json error record the host converts, or the resident result's declared failure).",
+      "At the authorized admit-run ingress the host authors the execution-ingress.v1 block from what it captured (ingressCapture) and emits its members flat on the run.admitted admission payload: surface, receiptRef, authenticatedClientRef, classification, classificationBasis and callerSuppliedLabel ride as top-level scalar members - null where the contract allows null - copied from the authored block, never nested under a capture object and never merged into any other member. The kernel observation filter admits top-level scalars and declared shapes only, so a nested block would be dropped at the emission seam, and declaring capture as a shape would classify it as an evidence member under laneEvidenceSeparation and strip it from the lane. The declared block itself is authored whole and stays intact wherever the host stores or serves it; only the lane placement is flat. callerSuppliedLabel is never presented as authoritative, and an independent root requires this ingress evidence.",
+      "No execution from inspection: every declared read executes nothing and admits no run; only the explicit admit-run command admits executions. The compile-only capability-graph read runs the kernel's composition read and compile steps and still admits no run and emits no testimony (the declared no-execution-from-inspection assurance; proven by the host's inspection probe)."
+    ]
+  },
   "payloadDoctrine": [
     "Scenario-output endpoints carry the declared scenario output document only; evidence, receipts, raw captures and testimony are never inline.",
+    "Lane facts carry the declared execution-fact envelope members (recordedAt, occurredAt, rootExecutionId, admissionRef where held) and classify by the shared kind mapping declared under executionFacts.",
     "Evidence never rides the lane (laneEvidenceSeparation): declared evidence members and evidence record kinds become evidence references at any payload size.",
     "Event payloads are bounded by eventPayloadByteBound; an oversized payload is decomposed, not nulled: the fields in eventKeyPreservation stay inline and the remaining members are replaced by an evidence reference {ref, digest, mediaType, size, producer} plus truncated/byteLength markers.",
     "Budget reconciliation: eventPayloadByteBound (4096) is the host lane bound and governs what rides the lane. The kernel's per-event emission budget has one home, the estate's read-observation-telemetry-authority (objectFields.eventByteBudget), and is not restated here. Key preservation holds regardless of either bound.",
@@ -123,13 +143,15 @@
         "operation": "STRING (required, v1: observe)",
         "subject": "STRING (required, capability identity)",
         "namespace": "STRING? (capability namespace)",
-        "input": "ANY JSON (optional; the capability's declared input; default {})"
+        "input": "ANY JSON (optional; the capability's declared input; default {})",
+        "callerSuppliedLabel": "STRING? (the caller's own label; captured into the ingress block's callerSuppliedLabel member only, never authoritative, never an attribution)"
       },
-      "header": { "Idempotency-Key": "STRING? (replay returns the earlier admitted run with replayed=true)" }
+      "header": { "Idempotency-Key": "STRING? (the client-known request key: replay returns the earlier admitted run with replayed=true and no second execution; a same-key retry with different content is refused IDEMPOTENCY_KEY_CONFLICT)" }
     },
     "runResource": {
       "members": {
         "runId": "STRING",
+        "admissionRef": "STRING (the immutable lane identity of this run's admission fact, urn:sda-api:run-event:<runId>:1; the admission receipt a client reconciles a lost response against, keyed by the client-known request key)",
         "state": "admitted | executing | completed | failed",
         "capability": "{object, operation, subject, namespace?}",
         "createdAt": "RFC3339",
@@ -151,9 +173,13 @@
       "members": {
         "eventId": "STRING (urn:sda-api:run-event:<runId>:<cursor>; source-assigned identity of this emission, identical for every listener)",
         "cursor": "INTEGER (>= 1, monotonic)",
-        "at": "RFC3339 UTC",
+        "at": "RFC3339 UTC (the host's receipt instant of this record)",
+        "recordedAt": "RFC3339 UTC (the declared execution-fact envelope member: when the admitting host recorded the fact; availability is max(occurredAt, recordedAt))",
+        "occurredAt": "RFC3339 UTC? (the producing runtime's occurred-at instant, passed through under the envelope name where the record supplied one; absent is a real gap, never synthesized)",
         "kind": "STRING (kernel observationType, or run.admitted, run.started, run.exited, graph.captured)",
-        "payload": "OBJECT|NULL (declared evidence members removed; bounded by eventPayloadByteBound; oversized payloads keep the eventKeyPreservation fields inline and move every other member behind evidenceRef)",
+        "payload": "OBJECT|NULL (declared evidence members removed; the execution-fact kind rides as payload.kind beside the record's own observationType when the shared mapping names the record type; bounded by eventPayloadByteBound; oversized payloads keep the eventKeyPreservation fields inline and move every other member behind evidenceRef)",
+        "rootExecutionId": "STRING? (the execution instance the fact belongs to, where the host holds it: the record's stamped rootExecutionId or the captured run default execution:<graphId>; absent is a real gap)",
+        "admissionRef": "STRING? (the immutable lane identity of the fact's admission: the run admission urn:sda-api:run-event:<runId>:1 for the run's default instance, the nested admission eventId for a request-named child; absent where the host holds no admission for the fact's root)",
         "truncated": "BOOLEAN?",
         "byteLength": "INTEGER? (serialized payload bytes when truncated)",
         "evidenceRef": "EVIDENCE_REFERENCE? (present when truncated)"
@@ -399,6 +425,6 @@
       "idempotency": "NOT_APPLICABLE"
     }
   ],
-  "authorityDigest": "sha256:0362dec701658977c0aea10b7af0ae274d7f982bfee8f1d52ac9af3a6196cbd6",
+  "authorityDigest": "sha256:9c2fdcdf0f057da4dbcc0c1ef14f23e17136784041faaf9f0e8e8d445cec9ebb",
   "authorityDigestMethod": "sha256 over this document's UTF-8 bytes with the authorityDigest value replaced by \"\""
 }

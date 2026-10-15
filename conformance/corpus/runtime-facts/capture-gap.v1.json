@@ -1,0 +1,85 @@
+{
+  "conformanceType": "kernel-execution-runtime-facts-conformance.v1",
+  "corpusId": "runtime-facts.capture-gap.v1",
+  "status": "TARGET - authored 2026-10-14 for the runtime-facts request (sfx-embody docs/request-sda-estate-observability-runtime-facts.md, R6). The vector is the specification; each language producer and the admitting host must satisfy it. TARGET marks behaviour pinned by the cited authorities; anything not pinned by evidence is named in `open`.",
+  "vectorId": "capture-gap",
+  "requirementRef": "R6",
+  "purpose": "Prove that retention and capture loss surface as explicit gap states, never as absence (R6, gap G5): a read past the host's retention bound returns the declared gap object with retainedFrom/evictedCount/partial; a cursor from a replaced snapshot is an explicit ESTATE_CURSOR_GAP; a known producer capture gap is emitted as a gap fact - never silence.",
+  "authority": [
+    "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json (rule execution-fact.retention-and-cursor: per-run cursors stable and contiguous under resume; graph read only against a capture mark for the exact root; retention windows declared and expiry an explicit gap state, never absence; known capture gaps emitted as gap facts)",
+    "interfaces/sda-api/sda-api-v1.authority.json (transport cursor paragraph: gap {requestedAfter, oldestCursor, reason, evictedCount}; retention never masquerades as completeness; retainedFrom/evictedCount/partial on every page and the run resource; eventsRetainedPerRun limit)",
+    "estate-activity-result.v1 (sfx-embody/sql/migrations/declare-estate-activity-contracts.commit.sql): cursor expiry explicit (ESTATE_CURSOR_GAP), retention expiry explicit (ESTATE_RETENTION_GAP); replacement snapshots carry no silent reset",
+    "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json (gap rule)"
+  ],
+  "inputs": {
+    "cases": [
+      {
+        "caseId": "retention-eviction",
+        "run": "{run:a}",
+        "lane": { "emittedEvents": 1004, "eventsRetainedPerRun": 1000, "retainedFrom": 5, "evictedCount": 4, "latestCursor": 1004 },
+        "read": { "after": 0 }
+      },
+      {
+        "caseId": "cursor-expiry",
+        "run": "{run:b}",
+        "snapshot": { "replaced": true, "note": "the client holds an after cursor from an earlier snapshot identity; the estate declares a new snapshot identity on state change or full refresh" },
+        "read": { "after": 17 }
+      },
+      {
+        "caseId": "producer-capture-gap",
+        "run": "{run:c}",
+        "knownShortfall": { "observed": true, "window": "2026-10-14T12:00:01.000Z..2026-10-14T12:00:02.000Z", "note": "the producing runtime knows facts in this window were not captured" }
+      }
+    ]
+  },
+  "expected": {
+    "facts": [
+      {
+        "caseId": "producer-capture-gap",
+        "laneKind": "{gapEventKind}",
+        "payloadKind": "gap",
+        "runId": "{run:c}",
+        "rootExecutionId": "{gapRootExecutionId}",
+        "assertion": "a known capture gap is emitted as a gap fact; the gap is never represented by absence"
+      }
+    ],
+    "outcomes": [
+      {
+        "caseId": "retention-eviction",
+        "read": "run events page after 0",
+        "gap": { "requestedAfter": 0, "oldestCursor": 5, "reason": "retention", "evictedCount": 4 },
+        "retainedFrom": 5,
+        "evictedCount": 4,
+        "partial": true,
+        "assertion": "the page starts at the oldest retained record and carries the declared gap object and completeness disclosure; the evicted window is explicit, never rendered as an empty lane and never as inactivity"
+      },
+      {
+        "caseId": "retention-eviction",
+        "read": "estate-activity-result.v1",
+        "diagnostics": ["ESTATE_RETENTION_GAP"],
+        "coverage": { "complete": false },
+        "assertion": "retention expiry surfaces as the explicit ESTATE_RETENTION_GAP; counts remain admitted-instance counts over the declared interval with completeness carried"
+      },
+      {
+        "caseId": "cursor-expiry",
+        "read": "estate-activity-result.v1",
+        "diagnostics": ["ESTATE_CURSOR_GAP"],
+        "assertion": "the stale cursor is an explicit ESTATE_CURSOR_GAP against the replacement snapshot; no silent reset and no delta disguised as a snapshot"
+      },
+      {
+        "caseId": "producer-capture-gap",
+        "read": "estate-activity-result.v1",
+        "state": "CAPTURE_UNAVAILABLE",
+        "assertion": "the known shortfall renders as capture unavailability, not as completion, failure or inactivity"
+      }
+    ]
+  },
+  "open": [
+    "No evidence-backed recordType maps to `gap` in conformance/corpus/runtime-facts/execution-fact-kinds.v1.json today; {gapEventKind} is a suite-bound substitution. {gapRootExecutionId} marks that the gap's owning instance or window is not pinned by the consulted authorities.",
+    "The gap fact's member shape (reason, window, lost counts) is not declared anywhere consulted; the vector asserts emission and kind only. The declared host page gap object {requestedAfter, oldestCursor, reason, evictedCount} is pinned and asserted verbatim.",
+    "Whether the estate activity read surfaces the host page's gap fields verbatim or re-derives the ESTATE_RETENTION_GAP diagnostic is not pinned; the vector asserts both layers' declared names.",
+    "The mapping from the producer gap fact to state CAPTURE_UNAVAILABLE is this corpus's reading of the estate contract description; the contract names the state and the law but not the mapping.",
+    "The exact retention policy mechanics (when eviction occurs, at what cursor) are the host's declared limit eventsRetainedPerRun = 1000; the vector's 1004/4 eviction numbers are scenario data consistent with that limit, not a pinned trace.",
+    "The host-assigned runId byte form is not pinned; {run:*} members are suite-bound substitution symbols."
+  ]
+}

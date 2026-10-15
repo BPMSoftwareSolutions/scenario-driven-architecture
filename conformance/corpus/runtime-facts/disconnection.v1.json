@@ -1,0 +1,86 @@
+{
+  "conformanceType": "kernel-execution-runtime-facts-conformance.v1",
+  "corpusId": "runtime-facts.disconnection.v1",
+  "status": "TARGET - authored 2026-10-14 for the runtime-facts request (sfx-embody docs/request-sda-estate-observability-runtime-facts.md, R8). The vector is the specification; each language producer and the admitting host must satisfy it. TARGET marks behaviour pinned by the cited authorities; anything not pinned by evidence is named in `open`.",
+  "vectorId": "disconnection",
+  "requirementRef": "R8",
+  "purpose": "Prove that disconnection is never an outcome (R8, gap G8): a reader disconnecting changes nothing about the execution instance and emits no outcome fact; a capture path that disconnects before outcome evidence yields an explicit loss state (CAPTURE_UNAVAILABLE) with a gap fact where the shortfall is known - never FAILED, never RETURNED, never inactivity.",
+  "authority": [
+    "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json (rules execution-fact.outcome-honesty, execution-fact.retention-and-cursor)",
+    "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json (failure: never inferred from exit code, signal, timeout or disconnection; gap: a known capture gap is emitted as a gap fact, never as silence)",
+    "estate-activity-result.v1 (sfx-embody/sql/migrations/declare-estate-activity-contracts.commit.sql): lifecycle states include CAPTURE_UNAVAILABLE; missing return or disconnected capture never establishes completion, failure or inactivity"
+  ],
+  "inputs": {
+    "cases": [
+      {
+        "caseId": "reader-disconnect",
+        "run": "{run:a}",
+        "rootExecutionId": "execution:graph:alpha",
+        "disconnect": { "at": "2026-10-14T12:00:02.000Z", "who": "an events reader (paged or streaming client)" },
+        "executionContinues": true,
+        "laterReturn": { "occurredAt": "2026-10-14T12:00:05.000Z", "recordedAt": "2026-10-14T12:00:05.050Z", "declaredResultCaptured": true }
+      },
+      {
+        "caseId": "capture-disconnect",
+        "run": "{run:b}",
+        "rootExecutionId": "execution:graph:alpha",
+        "disconnect": { "at": "2026-10-14T12:00:02.000Z", "who": "the producer's capture path (observation sink) before any outcome evidence" },
+        "executionContinues": true,
+        "knownShortfall": { "observed": true, "note": "the producer observed that capture stopped; the loss window is known even though its content is not" }
+      }
+    ]
+  },
+  "expected": {
+    "facts": [
+      {
+        "caseId": "reader-disconnect",
+        "assertion": "the reader's disconnection emits no fact of any kind: no failure, no gap, no activity of its own; it is consumer-side and is not execution evidence"
+      },
+      {
+        "caseId": "reader-disconnect",
+        "eventId": "urn:sda-api:run-event:{run:a}:3",
+        "cursor": 3,
+        "laneKind": "{returnEventKind}",
+        "payloadKind": "return",
+        "runId": "{run:a}",
+        "rootExecutionId": "execution:graph:alpha",
+        "occurredAt": "2026-10-14T12:00:05.000Z",
+        "recordedAt": "2026-10-14T12:00:05.050Z",
+        "assertion": "the execution continued independently of the reader and its captured result is a return fact; the earlier disconnection neither caused nor blocked it"
+      },
+      {
+        "caseId": "capture-disconnect",
+        "laneKind": "{gapEventKind}",
+        "payloadKind": "gap",
+        "runId": "{run:b}",
+        "rootExecutionId": "execution:graph:alpha",
+        "occurredAt": "2026-10-14T12:00:02.000Z",
+        "assertion": "the known capture shortfall is emitted as a gap fact, never as silence"
+      }
+    ],
+    "outcomes": [
+      {
+        "caseId": "reader-disconnect",
+        "read": "estate-activity-result.v1",
+        "instance": { "runId": "{run:a}", "rootExecutionId": "execution:graph:alpha" },
+        "state": "RETURNED",
+        "assertion": "the instance reaches RETURNED on captured outcome evidence alone; the reader's absence changes nothing"
+      },
+      {
+        "caseId": "capture-disconnect",
+        "read": "estate-activity-result.v1",
+        "instance": { "runId": "{run:b}", "rootExecutionId": "execution:graph:alpha" },
+        "state": "CAPTURE_UNAVAILABLE",
+        "absentKinds": ["return", "failure"],
+        "assertion": "disconnected capture renders as the explicit CAPTURE_UNAVAILABLE state; it is never FAILED, never RETURNED and never read as inactivity"
+      }
+    ]
+  },
+  "open": [
+    "No evidence-backed recordType maps to `gap` (or to `return`) in conformance/corpus/runtime-facts/execution-fact-kinds.v1.json today; {gapEventKind} and {returnEventKind} are suite-bound substitutions for whatever carriers the admitted mechanics declare.",
+    "The gap fact's member shape (reason, lost window, counts) is not declared; the vector asserts the fact's kind and emission, not its members.",
+    "The mapping from a known capture gap to the CAPTURE_UNAVAILABLE lifecycle state is this corpus's reading of the estate contract description; the contract names the state and the law but not the producer-to-state mapping.",
+    "Whether an events reader's disconnection is visible anywhere (for example as a consumer-side diagnostic) is not declared; the vector asserts it produces no execution fact.",
+    "The host-assigned runId byte form is not pinned; {run:*} members are suite-bound substitution symbols."
+  ]
+}

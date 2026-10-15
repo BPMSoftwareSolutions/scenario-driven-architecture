@@ -1,0 +1,92 @@
+{
+  "conformanceType": "kernel-execution-runtime-facts-conformance.v1",
+  "corpusId": "runtime-facts.concurrency.v1",
+  "status": "TARGET - authored 2026-10-14 for the runtime-facts request (sfx-embody docs/request-sda-estate-observability-runtime-facts.md, R2). The vector is the specification; each language producer and the admitting host must satisfy it. TARGET marks behaviour pinned by the cited authorities; anything not pinned by evidence is named in `open`.",
+  "vectorId": "concurrency",
+  "requirementRef": "R2",
+  "purpose": "Prove the instance-identity law (R2, gap G1): two concurrent explicit invocations of one capability are two distinct execution instances, each its own (runId, rootExecutionId), counted once each, never merged by capability identity, and each individually inspectable while both are live.",
+  "authority": [
+    "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json (member rootExecutionId; rules execution-fact.instance-identity, execution-fact.dedup-and-conflict)",
+    "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json (run.admitted -> admission)",
+    "interfaces/sda-api/sda-api-v1.authority.json (run = one child process; runEvent eventId urn and monotonic cursor; runResource state)",
+    "estate-activity-result.v1 (sfx-embody/sql/migrations/declare-estate-activity-contracts.commit.sql: instances are (runId, rootExecutionId); counts are admitted instances)",
+    "sfx-embody docs/request-sda-estate-observability-runtime-facts.md section 3 R2 and section 8 criterion 3 (concurrent instances counted once and inspected separately)"
+  ],
+  "inputs": {
+    "capabilityRef": "capability:alpha",
+    "graphId": "graph:alpha",
+    "rootExecutionIdConvention": "execution:<graphId>",
+    "invocations": [
+      {
+        "invocation": "invocation:a",
+        "run": "{run:a}",
+        "mode": "explicit",
+        "requestKey": "request-key:concurrency:a",
+        "admittedAt": "2026-10-14T12:00:00.000Z",
+        "recordedAt": "2026-10-14T12:00:00.050Z"
+      },
+      {
+        "invocation": "invocation:b",
+        "run": "{run:b}",
+        "mode": "explicit",
+        "requestKey": "request-key:concurrency:b",
+        "admittedAt": "2026-10-14T12:00:00.200Z",
+        "recordedAt": "2026-10-14T12:00:00.250Z"
+      }
+    ],
+    "concurrency": "invocation:b is admitted while invocation:a is still executing; neither instance has terminal evidence when the other is admitted",
+    "inspectionWhileLive": ["read-run:{run:a}", "read-run:{run:b}", "read-run-events:{run:a}", "read-run-events:{run:b}"]
+  },
+  "expected": {
+    "facts": [
+      {
+        "caseId": "invocation-a",
+        "eventId": "urn:sda-api:run-event:{run:a}:1",
+        "cursor": 1,
+        "laneKind": "run.admitted",
+        "payloadKind": "admission",
+        "runId": "{run:a}",
+        "rootExecutionId": "execution:graph:alpha",
+        "occurredAt": "2026-10-14T12:00:00.000Z",
+        "recordedAt": "2026-10-14T12:00:00.050Z",
+        "authorityRevision": "{authorityRevision}"
+      },
+      {
+        "caseId": "invocation-b",
+        "eventId": "urn:sda-api:run-event:{run:b}:1",
+        "cursor": 1,
+        "laneKind": "run.admitted",
+        "payloadKind": "admission",
+        "runId": "{run:b}",
+        "rootExecutionId": "execution:graph:alpha",
+        "occurredAt": "2026-10-14T12:00:00.200Z",
+        "recordedAt": "2026-10-14T12:00:00.250Z",
+        "authorityRevision": "{authorityRevision}"
+      }
+    ],
+    "outcomes": [
+      {
+        "read": "estate-activity-result.v1",
+        "interval": { "start": "2026-10-14T12:00:00.000Z", "end": "2026-10-14T12:01:00.000Z" },
+        "counts": { "admittedInstances": 2 },
+        "instances": [
+          { "runId": "{run:a}", "rootExecutionId": "execution:graph:alpha" },
+          { "runId": "{run:b}", "rootExecutionId": "execution:graph:alpha" }
+        ],
+        "assertion": "two admitted instances of one capability identity, counted once each; one capability identity never collapses two instances; no instance is (runId, rootExecutionId) equal to the other"
+      },
+      {
+        "read": "host lane",
+        "assertion": "each run lane is separately readable while both instances are live; no fact of one run appears on the other run's lane"
+      }
+    ]
+  },
+  "open": [
+    "The host-assigned runId byte form is not pinned by the consulted authorities; {run:a} and {run:b} are suite-bound substitution symbols standing for the host run identities. The vector asserts identity (all facts of one run share their runId; distinct runs differ), never a literal.",
+    "Whether one host run may hold two concurrent sibling roots of one capability is not declared: the envelope mints the run default root execution:<graphId> and request-named nested children nested:<invokingCellExecutionId> only, and interfaces/sda-api states run = one child process. This vector therefore models concurrency as two host runs. Concurrent in-run siblings remain an undeclared shape.",
+    "Where the admission envelope members (runId, rootExecutionId, admissionRef, authorityRevision, capture) ride on the run.admitted lane event (payload object vs resolved fields) is not pinned by the consulted authorities; the fact rows here name the members the instance's admission must make resolvable.",
+    "The concrete authorityRevision value is estate-resolved; {authorityRevision} asserts presence and per-instance consistency, never a literal.",
+    "counts member names inside estate-activity-result.v1 are not pinned by its contract schema ($schema declares counts as an unconstrained object); `admittedInstances` is this corpus's reading of the declared counting law, not a declared member name.",
+    "This vector asserts concurrency up to the two admissions; terminal rows (return/failure) for concurrently live instances are outside its scope."
+  ]
+}

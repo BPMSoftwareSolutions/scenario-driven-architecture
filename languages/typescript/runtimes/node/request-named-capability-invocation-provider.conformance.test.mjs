@@ -9,6 +9,9 @@ import {
   scenarioOutput
 } from "./request-named-capability-invocation-provider.mjs";
 import { resolveSchedulerProviders } from "../../src/kernel/bootstrap/mechanic-registry.mjs";
+import { sealTrustedInvocationContext, trustedInvocationRequestDigest, verifyTrustedInvocation }
+  from "../../src/kernel/bootstrap/trusted-invocation-authority.mjs";
+import { DATA_ACCESS_AUTHORITY_GROUND_READ } from "../../src/kernel/bootstrap/data-access.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const corpus = JSON.parse(fs.readFileSync(path.join(repositoryRoot,
@@ -167,6 +170,16 @@ test("the nested admission publishes the declared child identity and mints its r
     assert.equal(admission[member], vector.expected[member], member);
   }
   assert.ok(typeof admission.observedAt === "string" && admission.observedAt.length > 0);
+  // The declared execution-fact envelope rides the admission: the shared
+  // mapping's kind beside the record's own observationType, occurredAt as the
+  // fact's own observed-at instant, and none of the admitting host's stamps
+  // (runId, recordedAt, eventId) or the members this producer does not hold
+  // (admissionRef, authorityRevision) synthesized onto it.
+  assert.equal(admission.kind, "admission");
+  assert.equal(admission.occurredAt, admission.observedAt);
+  for (const member of ["runId", "recordedAt", "eventId", "admissionRef", "authorityRevision"]) {
+    assert.equal(Object.prototype.hasOwnProperty.call(admission, member), false, member);
+  }
 });
 
 test("repeated invocations of one graph mint distinct child roots", async () => {
@@ -184,7 +197,173 @@ test("repeated invocations of one graph mint distinct child roots", async () => 
       cellExecutionId: invoking.cellExecutionId,
       rootExecutionId: invoking.rootExecutionId
     });
+    assert.equal(observed[0].kind, "admission");
     roots.push(observed[0].rootExecutionId);
   }
   assert.deepEqual(roots, vector.expectedRoots);
+  assert.equal(new Set(roots).size, roots.length);
+});
+
+// ---- nested narrowing under a verified trusted context ----
+// The host carries the parent's verified context and allow decision; the child
+// fixture resolves one pinned session so the child boot re-verifies the
+// inherited wrapper through the real gate. Channel material is configured only
+// inside the tests that need it (restored in `finally`).
+const TRUSTED_CHANNEL_KEY = "conformance-provider-channel-key";
+const TRUSTED_KEY_ID = "conformance-provider-channel";
+const TRUSTED_SNAPSHOT_ID = "snapshot:trusted-nested-narrowing";
+const TRUSTED_PROJECTION_DIGEST = `sha256:${"0".repeat(64)}`;
+const TRUSTED_VIEW_DIGEST = `sha256:${"1".repeat(64)}`;
+const PARENT_CAPABILITY = "parent-capability";
+const CHILD_CAPABILITY = "child-capability";
+const CHILD_SCENARIO = "child-scenario";
+const CHILD_NAMESPACE = "conformance:namespace";
+const TRUSTED_RUN_GRAPH = "run-declared-graph";
+const TRUSTED_NOW = "2026-10-14T00:30:00.000Z";
+const CHANNEL_ENVIRONMENT_KEYS = ["SDA_TRUSTED_INVOCATION_CHANNEL_KEY", "SDA_TRUSTED_INVOCATION_KEY_ID"];
+
+async function withChannelEnvironment(material, work) {
+  const saved = new Map(CHANNEL_ENVIRONMENT_KEYS.map(key => [key, process.env[key]]));
+  for (const key of CHANNEL_ENVIRONMENT_KEYS) delete process.env[key];
+  if (material !== null) {
+    process.env.SDA_TRUSTED_INVOCATION_CHANNEL_KEY = material.channelKey;
+    if (material.keyId !== undefined) process.env.SDA_TRUSTED_INVOCATION_KEY_ID = material.keyId;
+  }
+  try { return await work(); }
+  finally {
+    for (const key of CHANNEL_ENVIRONMENT_KEYS) {
+      const value = saved.get(key);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+const TRUSTED_GROUND = { reads: [
+  { readId: "execution-delivery", sourceKind: "tsql", statement: "SELECT execution-delivery" },
+  { readId: "capability-authority", sourceKind: "tsql", statement: "SELECT capability-authority" },
+  { readId: "capability-closure", sourceKind: "tsql", statement: "SELECT capability-closure" },
+  { readId: "mechanic-definitions", sourceKind: "tsql", statement: "SELECT mechanic-definitions" }
+] };
+const TRUSTED_GROUND_BYTES = Buffer.from(JSON.stringify(TRUSTED_GROUND), "utf8");
+
+function trustedAuthority(recordsets) {
+  return { recordsets, snapshotId: TRUSTED_SNAPSHOT_ID,
+    projectionDigest: TRUSTED_PROJECTION_DIGEST, viewDefinitionDigest: TRUSTED_VIEW_DIGEST };
+}
+
+function trustedGraphSource(capabilityId, scenarioId) {
+  return { capabilityId, rootScenarioId: scenarioId,
+    executionAuthorities: [{ owningScenarioId: scenarioId, operations: [] }], interfaceAuthority: {} };
+}
+
+const TRUSTED_ROWS = new Map([
+  [CHILD_CAPABILITY, { scenario_id: CHILD_SCENARIO, namespace_id: CHILD_NAMESPACE,
+    graph_source: JSON.stringify(trustedGraphSource(CHILD_CAPABILITY, CHILD_SCENARIO)) }],
+  [TRUSTED_RUN_GRAPH, { scenario_id: TRUSTED_RUN_GRAPH,
+    graph_source: JSON.stringify(trustedGraphSource(TRUSTED_RUN_GRAPH, TRUSTED_RUN_GRAPH)) }]
+]);
+
+function trustedDeliveryResult() {
+  return { recordsets: [
+    [{ configuration: JSON.stringify({ capabilityId: TRUSTED_RUN_GRAPH, requestExpression: "request",
+      resultExpression: "result" }), provider_id: "trusted-nested-narrowing" }],
+    [{ default_target: "trusted-nested-target" }]
+  ], snapshotId: TRUSTED_SNAPSHOT_ID, projectionDigest: TRUSTED_PROJECTION_DIGEST, viewDefinitionDigest: TRUSTED_VIEW_DIGEST };
+}
+
+function trustedReadQuery(readLog) {
+  return async (statement, options = {}) => {
+    if (statement === DATA_ACCESS_AUTHORITY_GROUND_READ)
+      return { recordsets: [[{ content_bytes: { base64: TRUSTED_GROUND_BYTES.toString("base64") } }]] };
+    if (statement === "SELECT execution-delivery") return trustedDeliveryResult();
+    if (statement === "SELECT capability-authority") {
+      readLog.push(options.input?.capabilityId);
+      const row = TRUSTED_ROWS.get(options.input?.capabilityId);
+      if (row === undefined) throw new Error("DATA_ACCESS_READ_NOT_DECLARED:" + statement);
+      return trustedAuthority([[row]]);
+    }
+    if (statement === "SELECT capability-closure" || statement === "SELECT mechanic-definitions")
+      return trustedAuthority([[]]);
+    throw new Error("DATA_ACCESS_READ_NOT_DECLARED:" + statement);
+  };
+}
+
+function trustedBootHost(readLog) {
+  return { sdaRoot: repositoryRoot, credentialVault: { locatorBindings: {} },
+    readQuery: trustedReadQuery(readLog), sessionEvidence: { sessionId: "trusted-nested-narrowing" } };
+}
+
+function trustedParentClaim() {
+  const parentRequest = { subject: PARENT_CAPABILITY, input: {} };
+  return {
+    contextRef: "context:conformance:parent",
+    version: "sda-trusted-invocation-authority.v1",
+    subject: "subject:conformance",
+    session: "session:conformance:1",
+    issuer: "https://identity.example.test",
+    audience: "sda-public-api",
+    issuedAt: "2026-10-14T00:00:00.000Z",
+    expiresAt: "2099-01-01T00:00:00.000Z",
+    scope: { namespace: CHILD_NAMESPACE, capabilityId: PARENT_CAPABILITY, scenarioId: null, operation: "invoke" },
+    authority: { generation: TRUSTED_SNAPSHOT_ID, requestDigest: trustedInvocationRequestDigest(parentRequest) },
+    budgets: { effects: 2, steps: 10, timeMs: 60000 },
+    policy: { policyId: "policy:conformance", revision: "1" },
+    delegation: {
+      scope: { namespace: CHILD_NAMESPACE, capabilityId: [PARENT_CAPABILITY, CHILD_CAPABILITY], scenarioId: null, operation: "invoke" },
+      budgets: { effects: 1, steps: 5, timeMs: 30000 }
+    }
+  };
+}
+
+function trustedHost(delegationCapabilities) {
+  const claim = trustedParentClaim();
+  if (delegationCapabilities !== undefined) claim.delegation.scope.capabilityId = delegationCapabilities;
+  const trustedContext = sealTrustedInvocationContext(claim, TRUSTED_CHANNEL_KEY, { keyId: TRUSTED_KEY_ID });
+  const trustedDecision = verifyTrustedInvocation({
+    trustedContext,
+    framing: { namespace: CHILD_NAMESPACE, capabilityId: PARENT_CAPABILITY, scenarioId: null, operation: "invoke" },
+    authority: { generation: TRUSTED_SNAPSHOT_ID, requestDigest: claim.authority.requestDigest },
+    verification: { channelKey: TRUSTED_CHANNEL_KEY, keyId: TRUSTED_KEY_ID, now: TRUSTED_NOW }
+  });
+  assert.equal(trustedDecision.disposition, "allow");
+  return { trustedContext, trustedDecision };
+}
+
+const TRUSTED_PROVIDER_CONTEXT = {
+  configuration: { binding: { configuration: corpus.configuration } },
+  graphId: "graph:parent-capability",
+  cellId: "cell:parent-capability",
+  cellExecutionId: "execution:cell:parent-capability",
+  rootExecutionId: "execution:root:parent-capability"
+};
+
+test("a nested invocation under a verified context inherits a narrowed child wrapper", async () => {
+  const readLog = [];
+  const host = { ...trustedBootHost(readLog), ...trustedHost() };
+  const provider = createRequestNamedCapabilityInvocationProvider(host);
+  const envelope = await withChannelEnvironment({ channelKey: TRUSTED_CHANNEL_KEY, keyId: TRUSTED_KEY_ID },
+    () => provider({ capabilityId: CHILD_CAPABILITY, namespace: CHILD_NAMESPACE, scenario: CHILD_SCENARIO,
+      input: { greeting: "hello" } }, TRUSTED_PROVIDER_CONTEXT));
+  // A raw parent context would not admit the child framing (its scope names the
+  // parent), so the child boot's allow proves the provider minted the
+  // inheritance wrapper whose inheritedFrom is the parent contextRef.
+  assert.equal(envelope.outcomeValue.capabilityId, CHILD_CAPABILITY);
+  assert.equal(envelope.outcomeValue.disposition, "terminated");
+  assert.deepEqual(envelope.outcomeValue.result.input, { greeting: "hello" });
+  assert.ok(readLog.includes(TRUSTED_RUN_GRAPH), "the child executed after the inherited context verified");
+  assert.equal(JSON.stringify(envelope).includes("trustedContext"), false);
+  assert.equal(JSON.stringify(envelope).includes("delegationType"), false);
+});
+
+test("a child outside the parent's delegated scope is refused before any child read", async () => {
+  const readLog = [];
+  const host = { ...trustedBootHost(readLog), ...trustedHost([PARENT_CAPABILITY]) };
+  const provider = createRequestNamedCapabilityInvocationProvider(host);
+  await assert.rejects(
+    () => provider({ capabilityId: CHILD_CAPABILITY, namespace: CHILD_NAMESPACE, scenario: CHILD_SCENARIO, input: {} },
+      TRUSTED_PROVIDER_CONTEXT),
+    error => error.message === "TRUSTED_CONTEXT_SCOPE_MISMATCH"
+      && error.details?.decision?.reason === "TRUSTED_CONTEXT_SCOPE_MISMATCH");
+  assert.equal(readLog.length, 0, "no child authority read happened");
 });

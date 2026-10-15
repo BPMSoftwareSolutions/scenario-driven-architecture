@@ -1,0 +1,68 @@
+{
+  "conformanceType": "kernel-execution-runtime-facts-conformance.v1",
+  "corpusId": "runtime-facts.missing-return.v1",
+  "status": "TARGET - authored 2026-10-14 for the runtime-facts request (sfx-embody docs/request-sda-estate-observability-runtime-facts.md, R8). The vector is the specification; each language producer and the admitting host must satisfy it. TARGET marks behaviour pinned by the cited authorities; anything not pinned by evidence is named in `open`.",
+  "vectorId": "missing-return",
+  "requirementRef": "R8",
+  "purpose": "Prove outcome honesty (R8, gap G8): when no declared result is captured, the run's process exit emits no return fact and no failure fact; process exit and idle time are not outcomes, and the instance renders as the explicit OUTCOME_UNCONFIRMED state - a missing return establishes nothing about completion, failure or inactivity.",
+  "authority": [
+    "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json (rule execution-fact.outcome-honesty)",
+    "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json (run.exited -> failure only when a declared failure is set; otherwise activity; the lifecycle end is not a return)",
+    "interfaces/sda-api/sda-api-v1.authority.json (run.exited; child exit = terminal transport state; the CLI's declared --json error record becomes the run's failure)",
+    "estate-activity-result.v1 (sfx-embody/sql/migrations/declare-estate-activity-contracts.commit.sql): lifecycle states include OUTCOME_UNCONFIRMED; missing return or disconnected capture never establishes completion, failure or inactivity",
+    "sfx-embody docs/request-sda-estate-observability-runtime-facts.md section 3 R8 and section 8 criterion 3 (missing return and disconnection as explicit states)"
+  ],
+  "inputs": {
+    "run": "{run:a}",
+    "graphId": "graph:alpha",
+    "rootExecutionId": "execution:graph:alpha",
+    "processLifecycle": {
+      "exitCode": 0,
+      "declaredFailure": null,
+      "declaredResultCaptured": false,
+      "idleTimeObserved": "no new evidence between 12:00:02 and 12:00:30"
+    },
+    "timeline": [
+      { "fact": "admission", "laneKind": "run.admitted", "payloadKind": "admission", "occurredAt": "2026-10-14T12:00:00.000Z", "recordedAt": "2026-10-14T12:00:00.050Z" },
+      { "fact": "started", "laneKind": "run.started", "payloadKind": "activity", "occurredAt": "2026-10-14T12:00:01.000Z", "recordedAt": "2026-10-14T12:00:01.050Z" },
+      { "fact": "cell-activity", "laneKind": "cell-execution-testimony.v1", "payloadKind": "testimony", "recordType": "cell-execution-testimony.v1", "occurredAt": "2026-10-14T12:00:02.000Z", "recordedAt": "2026-10-14T12:00:02.050Z" },
+      { "fact": "exited", "laneKind": "run.exited", "payloadKind": "activity", "occurredAt": "2026-10-14T12:00:30.000Z", "recordedAt": "2026-10-14T12:00:30.050Z" }
+    ],
+    "reconciliation": "no stdout scenario output document and no CLI --json error record were produced; the host's run state is carried by run state and run.exited only"
+  },
+  "expected": {
+    "facts": [
+      {
+        "eventId": "urn:sda-api:run-event:{run:a}:4",
+        "cursor": 4,
+        "laneKind": "run.exited",
+        "payloadKind": "activity",
+        "runId": "{run:a}",
+        "rootExecutionId": "execution:graph:alpha",
+        "occurredAt": "2026-10-14T12:00:30.000Z",
+        "recordedAt": "2026-10-14T12:00:30.050Z",
+        "assertion": "no declared failure is set, so the lifecycle end classifies as activity; it is explicitly not a return"
+      }
+    ],
+    "outcomes": [
+      {
+        "read": "estate-activity-result.v1",
+        "instance": { "runId": "{run:a}", "rootExecutionId": "execution:graph:alpha" },
+        "state": "OUTCOME_UNCONFIRMED",
+        "counts": { "admittedInstances": 1 },
+        "absentKinds": ["return", "failure"],
+        "assertion": "the missing return renders as the explicit OUTCOME_UNCONFIRMED state; process exit, idle time and the absence of new evidence never yield RETURNED, FAILED or an inactivity inference"
+      },
+      {
+        "read": "run events page",
+        "assertion": "the lane contains no fact of kind return and no fact of kind failure for the instance"
+      }
+    ]
+  },
+  "open": [
+    "Where the lifecycle state is carried inside estate-activity-result.v1 is not pinned: the contract description declares the seven states (ACTIVE, RETURNED, FAILED, OUTCOME_UNCONFIRMED, NO_MATCHING_OBSERVATIONS, CAPTURE_UNAVAILABLE, RESTRICTED) but the schema leaves the instances member unconstrained. The vector asserts the state value, not its member placement.",
+    "interfaces/sda-api runResource declares the host transport state completed|failed on child exit, while the estate law says a missing return establishes nothing. How the transport terminal state and the estate lifecycle state are reconciled for display is not stated by any consulted authority; this vector asserts the estate state (OUTCOME_UNCONFIRMED) and the absence of outcome facts, and deliberately declares no host-state expectation.",
+    "What exactly counts as 'the invocation's declared result was captured' (which stdout document or record closes the outcome) is not pinned beyond interfaces/sda-api's scenario-output stdout rule.",
+    "The host-assigned runId byte form is not pinned; {run:a} is a suite-bound substitution symbol."
+  ]
+}

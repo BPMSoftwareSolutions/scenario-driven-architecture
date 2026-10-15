@@ -32,8 +32,14 @@ from .database_connect_boundary import connection_string, create_database_connec
 from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
 from .declared_operation_carrier import CarrierContext, execute_declared_capability
 from .delivery_read import read_execution_delivery
-from .observation import create_testimony_sink, observation_timestamp
+from .observation import create_testimony_sink, observation_timestamp, stamp_execution_fact
 from .runtime_configuration import KernelBootConfiguration
+from .trusted_invocation_authority import (
+    TRUSTED_CONTEXT_INVALID,
+    trusted_invocation_request_digest,
+    verification_from_environment,
+    verify_trusted_invocation,
+)
 
 _INPUT_TYPES = ("json", "text", "number", "boolean")
 
@@ -295,16 +301,16 @@ def invoke_declared_capability_in_session(
     def measure(name: str, work: Callable[[], Any]) -> Any:
         with span(name):
             started = time.perf_counter()
-            observe({"observationType": "delivery-phase", "phase": name, "status": "started",
-                     "observedAt": observation_timestamp()})
+            observe(stamp_execution_fact({"observationType": "delivery-phase", "phase": name, "status": "started",
+                                          "observedAt": observation_timestamp()}))
             try:
                 value = work()
             except BaseException:
-                observe({"observationType": "delivery-phase", "phase": name, "status": "failed",
-                         "observedAt": observation_timestamp()})
+                observe(stamp_execution_fact({"observationType": "delivery-phase", "phase": name, "status": "failed",
+                                              "observedAt": observation_timestamp()}))
                 raise
-            observe({"observationType": "delivery-phase", "phase": name, "status": "completed",
-                     "observedAt": observation_timestamp()})
+            observe(stamp_execution_fact({"observationType": "delivery-phase", "phase": name, "status": "completed",
+                                          "observedAt": observation_timestamp()}))
             timings[name] = (time.perf_counter() - started) * 1000.0
             return value
 
@@ -325,6 +331,34 @@ def invoke_declared_capability_in_session(
     if not isinstance(root_recordsets, list) or not root_recordsets or not root_recordsets[0]:
         raise RuntimeError("CAPABILITY_NOT_FOUND")
     selected = root_recordsets[0][0]
+    # The invocation's trusted context, when the request carries one, is
+    # verified against the resolved framing before any operation runs: an
+    # invalid context is a non-execution outcome. The verified context and its
+    # decision travel on the carrier so a request-named nested invocation
+    # inherits a narrowed reference; a request that carries none is unchanged.
+    trusted_context: Mapping[str, Any] | None = None
+    trusted_decision: Mapping[str, Any] | None = None
+    if request.get("trustedContext") is not None:
+        framing: dict[str, Any] = {"capabilityId": request.get("subject")}
+        if selected.get("namespace_id") is not None:
+            framing["namespace"] = selected.get("namespace_id")
+        if selected.get("scenario_id") is not None:
+            framing["scenarioId"] = selected.get("scenario_id")
+        if request.get("verb") is not None:
+            framing["operation"] = request.get("verb")
+        decision = verify_trusted_invocation(
+            trusted_context=request.get("trustedContext"),
+            framing=framing,
+            authority={
+                "generation": bundle.authority.get("snapshotId"),
+                "requestDigest": trusted_invocation_request_digest(request),
+            },
+            verification=verification_from_environment(),
+        )
+        if decision.get("disposition") != "allow":
+            raise RuntimeError(decision.get("reason") or TRUSTED_CONTEXT_INVALID)
+        trusted_context = request["trustedContext"]
+        trusted_decision = decision
     # The binding and admission gate execution only: a declared compile-only stop
     # returns the compiled plan before any cell runs, and the compiled graph and
     # its digest are a function of the declared sources, never the invocation
@@ -409,7 +443,7 @@ def invoke_declared_capability_in_session(
             except Exception as error:  # noqa: BLE001 - kept and raised after the carrier returns
                 record_failure["error"] = error
             else:
-                observe(record)
+                observe(stamp_execution_fact(record))
             try:
                 capture_altitudes(state)
             except Exception:  # noqa: BLE001 - state observation is not execution authority
@@ -469,6 +503,8 @@ def invoke_declared_capability_in_session(
         mechanics=bundle.mechanics,
         stop_when=stop_when,
         invocation_chain=invocation_chain or (str(request.get("subject")),),
+        trusted_context=trusted_context,
+        trusted_decision=trusted_decision,
     )
     outcome = measure(
         "executeDeclaredGraph",

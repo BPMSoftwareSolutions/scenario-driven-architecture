@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { declaredLaneRules } from './authority.js';
-import type { EvidenceReference, EventGap, RunEvent } from './types.js';
+import type { EvidenceReference, EventGap, LaneFactMembers, RunEvent } from './types.js';
 
 export interface RunBufferOptions {
   runId: string;
@@ -79,11 +79,30 @@ export class RunBuffer {
     return this.evictedCountValue > 0;
   }
 
-  append(kind: string, payload: unknown): RunEvent {
+  /**
+   * The immutable identity the next append will carry (the declared eventId
+   * urn). Lets an admission fact reference its own receipt before it lands.
+   */
+  nextEventId(): string {
+    return this.eventIdentity(this.nextCursor);
+  }
+
+  append(kind: string, payload: unknown, members: LaneFactMembers = {}): RunEvent {
     const cursor = this.nextCursor++;
     const serialized = JSON.stringify(payload ?? null);
     const byteLength = Buffer.byteLength(serialized, 'utf8');
-    const event: RunEvent = { eventId: this.eventIdentity(cursor), cursor, at: this.now().toISOString(), kind, payload };
+    const at = this.now().toISOString();
+    const event: RunEvent = {
+      eventId: this.eventIdentity(cursor),
+      cursor,
+      at,
+      recordedAt: at,
+      kind,
+      payload,
+      ...(members.occurredAt === undefined ? {} : { occurredAt: members.occurredAt }),
+      ...(members.rootExecutionId === undefined ? {} : { rootExecutionId: members.rootExecutionId }),
+      ...(members.admissionRef === undefined ? {} : { admissionRef: members.admissionRef })
+    };
     // Evidence never rides the lane (laneEvidenceSeparation): a record of a declared evidence
     // kind keeps only its key fields, and every declared evidence member leaves every event.
     // The full record stays addressable by reference; the bound then applies to what remains.

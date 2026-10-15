@@ -24,6 +24,23 @@ export interface AuthDenial {
   details?: unknown;
 }
 
+export interface AuthSuccess {
+  ok: true;
+  authenticatedClientRef: string;
+}
+
+const CLIENT_REFERENCE_DIGEST_LENGTH = 32;
+
+/**
+ * The stable, pseudonymous reference of a verified bearer token: the leading
+ * hex digits of its SHA-256 digest. The token itself never appears in an
+ * ingress capture, only this reference.
+ */
+export function clientReference(token: string): string {
+  const digest = createHash('sha256').update(token, 'utf8').digest('hex');
+  return `client:bearer:${digest.slice(0, CLIENT_REFERENCE_DIGEST_LENGTH)}`;
+}
+
 export function resolveAuthConfig(env: NodeJS.ProcessEnv = process.env): AuthConfig {
   const token = env.SDA_API_TOKEN;
   if (!token || token.length === 0) {
@@ -53,7 +70,7 @@ export function authorize(
   auth: AuthConfig,
   header: string | undefined,
   requiredScopes: string[]
-): { ok: true } | AuthDenial {
+): AuthSuccess | AuthDenial {
   const token = presentedToken(header);
   if (token === null || !constantTimeEqual(token, auth.token)) {
     return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'A bearer token is required.' };
@@ -68,5 +85,5 @@ export function authorize(
       details: { requiredScopes, missingScopes }
     };
   }
-  return { ok: true };
+  return { ok: true, authenticatedClientRef: clientReference(auth.token) };
 }

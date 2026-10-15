@@ -1,0 +1,88 @@
+{
+  "conformanceType": "kernel-execution-runtime-facts-conformance.v1",
+  "corpusId": "runtime-facts.reconciled-unknown-response.v1",
+  "status": "TARGET - authored 2026-10-14 for the runtime-facts request (sfx-embody docs/request-sda-estate-observability-runtime-facts.md, R5). The vector is the specification; each language producer and the admitting host must satisfy it. TARGET marks behaviour pinned by the cited authorities; anything not pinned by evidence is named in `open`.",
+  "vectorId": "reconciled-unknown-response",
+  "requirementRef": "R5",
+  "purpose": "Prove admission receipts and request-key reconciliation (R5, gap G4): an explicit invocation whose response was lost shows exactly one execution, not two; the runtime retains the request key mapped to its admissionRef so the estate's request-key read reconciles the unknown response; an unknown response never resubmits automatically, and a same-key retry is a replay of the earlier admitted run, never a second execution.",
+  "authority": [
+    "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json (rule execution-fact.request-key-reconciliation)",
+    "capability-invocation-boundary.v1 (sfx-embody/sql/migrations/declare-invocation-boundary-contract.commit.sql): explicitUserAction, unknownResponseReconciles, admissionReceipt, requestReconcileRef; reconciliation without resubmission",
+    "interfaces/sda-api/sda-api-v1.authority.json (Idempotency-Key header: replay returns the earlier admitted run with replayed=true; HEADER_OPTIONAL; error code IDEMPOTENCY_KEY_CONFLICT)",
+    "sfx-embody docs/request-sda-estate-observability-runtime-facts.md section 3 R5 (a reconciled unknown response showing one execution, not two)"
+  ],
+  "inputs": {
+    "capabilityRef": "capability:alpha",
+    "graphId": "graph:alpha",
+    "invocation": {
+      "run": "{run:a}",
+      "mode": "explicit",
+      "requestKey": "request-key:reconcile-1",
+      "responseReceived": false,
+      "admittedAt": "2026-10-14T12:00:00.000Z"
+    },
+    "afterLoss": {
+      "automaticResubmission": false,
+      "reconcileRead": { "by": "requestKey", "value": "request-key:reconcile-1" }
+    },
+    "explicitRetry": {
+      "mode": "explicit",
+      "requestKey": "request-key:reconcile-1",
+      "sameContent": true,
+      "at": "2026-10-14T12:00:10.000Z"
+    },
+    "conflictingRetry": {
+      "mode": "explicit",
+      "requestKey": "request-key:reconcile-1",
+      "sameContent": false,
+      "at": "2026-10-14T12:00:20.000Z"
+    }
+  },
+  "expected": {
+    "facts": [
+      {
+        "eventId": "urn:sda-api:run-event:{run:a}:1",
+        "cursor": 1,
+        "laneKind": "run.admitted",
+        "payloadKind": "admission",
+        "runId": "{run:a}",
+        "rootExecutionId": "execution:graph:alpha",
+        "occurredAt": "2026-10-14T12:00:00.000Z",
+        "recordedAt": "2026-10-14T12:00:00.050Z",
+        "assertion": "exactly one admission fact exists for request-key:reconcile-1; the lost response, the reconciliation read, the replay retry and the conflicting retry add no second admission"
+      }
+    ],
+    "outcomes": [
+      {
+        "read": "request-key read for request-key:reconcile-1",
+        "instance": { "runId": "{run:a}", "rootExecutionId": "execution:graph:alpha" },
+        "admissionRef": "urn:sda-api:run-event:{run:a}:1",
+        "admissionReceipt": "{admissionReceipt}",
+        "assertion": "the runtime retained the request key mapped to its admissionRef; the reconcile read answers 'did my invocation apply' with the one admitted instance"
+      },
+      {
+        "read": "estate-activity-result.v1",
+        "counts": { "admittedInstances": 1 },
+        "assertion": "one execution, not two; the unknown response never caused and never triggers an automatic resubmission"
+      },
+      {
+        "read": "explicit same-key retry",
+        "replayed": true,
+        "instance": { "runId": "{run:a}", "rootExecutionId": "execution:graph:alpha" },
+        "assertion": "the declared idempotency semantics hold: a retry with the same key and same content returns the earlier admitted run with replayed=true, without a new admission fact"
+      },
+      {
+        "read": "explicit same-key conflicting retry",
+        "errorCode": "IDEMPOTENCY_KEY_CONFLICT",
+        "assertion": "same key with different content refuses with the declared error code; no new execution is admitted"
+      }
+    ]
+  },
+  "open": [
+    "The request-key retention record's member names and placement are not declared (the envelope states the law, capability-invocation-boundary.v1 names requestReconcileRef as a plain string); the vector asserts observable behavior through the reads, not the store shape.",
+    "The estate-side request-key read itself is not yet a declared estate read in the consulted authorities beyond the requestReconcileRef member; this vector asserts the behavior the read must return.",
+    "Whether admissionReceipt is the admission fact's lane eventId urn or a separate receipt identity is not pinned; {admissionReceipt} is a suite-bound substitution asserted for presence and stability, not a literal.",
+    "The byte form of request keys is application data; this vector treats request-key:reconcile-1 as an opaque client-known key.",
+    "The host-assigned runId byte form is not pinned; {run:a} is a suite-bound substitution symbol."
+  ]
+}

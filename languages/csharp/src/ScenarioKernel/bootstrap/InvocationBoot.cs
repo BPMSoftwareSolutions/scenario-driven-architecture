@@ -78,7 +78,7 @@ public static class InvocationBoot
                 // their own declared observation event.
                 var code = error is KernelEntry.CarrierError carrier ? carrier.Code
                     : GraphObservationFailures.CodeFrom(error.Message);
-                Observe(GraphObservationFailures.Record(name, code, error.Message));
+                Observe(ExecutionFactEnvelope.Stamp(GraphObservationFailures.Record(name, code, error.Message)));
                 throw;
             }
         }
@@ -101,6 +101,35 @@ public static class InvocationBoot
         var rootRows = (bundle.Authority["recordsets"] as JsonArray)?[0] as JsonArray;
         if (rootRows is null || rootRows.Count == 0 || rootRows[0] is not JsonObject selected)
             throw new InvalidOperationException("CAPABILITY_NOT_FOUND");
+        // The invocation's trusted context, when the request carries one, is
+        // verified against the resolved framing before any operation runs: an
+        // invalid context is a non-execution outcome. The verified context and
+        // its decision travel on the carrier so a request-named nested
+        // invocation inherits a narrowed reference; a request that carries none
+        // is unchanged.
+        JsonObject? trustedContext = null;
+        JsonObject? trustedDecision = null;
+        if (request["trustedContext"] is not null)
+        {
+            var decision = TrustedInvocationAuthority.VerifyTrustedInvocation(
+                request["trustedContext"],
+                TrustedInvocationAuthority.InvocationFraming(
+                    request["subject"]?.GetValue<string>() ?? string.Empty,
+                    selected["namespace_id"]?.GetValue<string>(),
+                    selected["scenario_id"]?.GetValue<string>(),
+                    request["verb"]?.GetValue<string>()),
+                new JsonObject
+                {
+                    ["generation"] = bundle.Authority["snapshotId"]?.GetValue<string>(),
+                    ["requestDigest"] = TrustedInvocationAuthority.RequestDigest(request)
+                },
+                TrustedInvocationAuthority.VerificationFromEnvironment());
+            if (decision["disposition"]?.GetValue<string>() != TrustedInvocationAuthority.Allow)
+                throw new InvalidOperationException(
+                    decision["reason"]?.GetValue<string>() ?? TrustedInvocationAuthority.ContextInvalid);
+            trustedContext = (JsonObject)request["trustedContext"]!;
+            trustedDecision = decision;
+        }
         // The declared compile-only stop (`stopWhen.stateMember` on the operation
         // row) returns the compiled plan before any cell runs, and the compiled
         // graph and its digest are a function of the declared sources, never the
@@ -261,6 +290,8 @@ public static class InvocationBoot
             OnObservation = onObservation is null ? null : Observe,
             OnTestimony = observationSink,
             RootExecutionId = rootExecutionId,
+            TrustedContext = trustedContext,
+            TrustedDecision = trustedDecision,
             // The invocation's own capability heads the request-named chain, so a
             // direct self-invocation is refused as the composition cycle it is
             // even before its request is read. A nested request-named invocation
@@ -653,6 +684,7 @@ public static class InvocationBoot
         record["rootExecutionId"] = string.IsNullOrEmpty(rootExecutionId)
             ? "execution:" + canonicalGraph["graphId"]?.GetValue<string>()
             : rootExecutionId;
+        ExecutionFactEnvelope.Stamp(record);
         observe(record);
         return true;
     }

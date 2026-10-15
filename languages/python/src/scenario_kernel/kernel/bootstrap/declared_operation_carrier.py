@@ -56,6 +56,15 @@ class CarrierContext:
     # sda-kernel-command-operations.v1); the compile-only verb stops at the
     # compiled plan this way.
     stop_when: Callable[[State], bool] | None = None
+    # The verified trusted invocation context this invocation ran under, when
+    # its request carried one. A request-named nested invocation narrows it
+    # into the child's inherited context reference; a carrier that verified
+    # nothing (a reader or fixture carrier) carries none.
+    trusted_context: Mapping[str, Any] | None = None
+    # The bounded allow decision the trusted context produced, bound to the
+    # framing the invocation boot resolved. The nested invocation narrows only
+    # from an allow decision; a carrier that carries no context carries none.
+    trusted_decision: Mapping[str, Any] | None = None
 
 
 def read_root_authority(bundle: AuthorityBundle, scenario_id: str) -> Mapping[str, Any] | None:
@@ -133,6 +142,8 @@ def execute_declared_capability(
             "dataAccess": context.data_access,
             **({"onObservation": context.on_observation} if context.on_observation is not None else {}),
             **({"onTestimony": context.on_testimony} if context.on_testimony is not None else {}),
+            **({"trustedContext": context.trusted_context} if context.trusted_context is not None else {}),
+            **({"trustedDecision": context.trusted_decision} if context.trusted_decision is not None else {}),
         },
     )
     context.providers = scheduler_providers
@@ -175,6 +186,12 @@ def execute_declared_capability(
             resolver = context.host.get("resolveDeclaredApplication") if isinstance(context.host, Mapping) else None
             if resolver is not None:
                 port_context["resolveDeclaredApplication"] = resolver
+            # The verified trusted context and its decision travel to a
+            # request-named mechanic so a nested invocation inherits a narrowed
+            # wrapper; a request that carried no context carries none.
+            if context.trusted_context is not None and context.trusted_decision is not None:
+                port_context["trustedContext"] = context.trusted_context
+                port_context["trustedDecision"] = context.trusted_decision
             current = mechanic(configuration, current, port_context)
             if context.on_state is not None:
                 try:

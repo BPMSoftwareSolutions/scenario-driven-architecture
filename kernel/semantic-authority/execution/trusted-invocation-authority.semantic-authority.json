@@ -1,0 +1,61 @@
+{
+  "semanticAuthorityId": "execution.trusted-invocation-authority.v1",
+  "title": "Trusted Invocation Authority",
+  "kernelSpecification": "scenario-kernel.v1",
+  "appliesTo": {
+    "contracts": [
+      "sda-trusted-invocation-authority.v1",
+      "capability-invocation-boundary.v1",
+      "execution-ingress.v1"
+    ],
+    "surfaces": [
+      "the CLI invocation request's trustedContext member",
+      "the nested capability invocation carrier",
+      "the per-language runtime verifier mechanics"
+    ],
+    "producers": ["csharp", "node", "python"],
+    "estateReference": "sfx-embody docs/request-trusted-objective-invocation-authority.md - the request this declaration admits"
+  },
+  "law": "opaque-context-bounded-decision",
+  "rule": {
+    "channel": {
+      "member": "trustedContext",
+      "rule": "The invocation request carries an opaque trusted context as its own member, strictly separate from business input. It is populated only from a verified channel: the model, the caller's business input, and catalog/schema text can never manufacture, broaden or replace it. Bearer credentials never travel in it and are never retained."
+    },
+    "context": {
+      "rule": "The opaque context is a sealed document minted only by the verified channel, with the declared members contextRef, version, subject, session, issuer, audience, issuedAt, expiresAt, scope {namespace, capabilityId, scenarioId, operation}, authority {generation, requestDigest}, budgets {effects, steps, timeMs}, policy {policyId, revision}, delegation {scope, budgets} or null, and seal {algorithm, keyId, signature}. The shape is closed: an undeclared member invalidates the context, so a credential cannot ride it untyped, and a context without a valid seal over its canonical bytes is invalid - possession alone proves nothing.",
+      "inheritanceRule": "A nested context is an inheritance wrapper {delegationType, inheritedFrom, scope, budgets, authority, parent} referencing the parent context; it may only narrow scope and budgets and may not rebind the authority generation. The decision record is the bounded allow/deny: disposition, reason, decisionRef, the bound identity and framing members, remaining budgets, delegation and policy - never the seal or credential material."
+    },
+    "verifier": {
+      "input": "The opaque trusted context, the resolved invocation framing (namespace, capability, selected root scenario, operation) and the selected execution/contract authority generation and request digest.",
+      "output": "A bounded allow/deny decision (decisionRef, disposition, reason) bound to the validated subject and session, issuer/audience, expiry and revocation state; the exact namespace, capability, scenario and operation; the authority generation and request digest; the delegated authority and remaining effect/step/time budgets; and the policy/decision identity. No bearer credential is retained.",
+      "gate": "The final gate revalidates current authority and validates the entire target request against its selected input schema before any effect occurs."
+    },
+    "refusals": {
+      "vocabulary": [
+        "TRUSTED_CONTEXT_MISSING",
+        "TRUSTED_CONTEXT_EXPIRED",
+        "TRUSTED_CONTEXT_REVOKED",
+        "TRUSTED_CONTEXT_INVALID",
+        "TRUSTED_CONTEXT_SCOPE_MISMATCH",
+        "TRUSTED_AUTHORITY_STALE",
+        "TRUSTED_BUDGET_EXHAUSTED"
+      ],
+      "rule": "Unknown or missing context, stale authority, ambiguous roots, schema mismatch and budget exhaustion are explicit non-execution outcomes. A refusal is a real outcome: it is retained with the actual child outcome and is never replaced by a model summary or an HTTP completion."
+    },
+    "delegation": {
+      "rule": "A nested invocation inherits a delegated context that may only be reduced (narrower scope, smaller budgets), never broadened; the child admission carries the inherited context reference."
+    },
+    "implementations": {
+      "csharp": { "module": "languages/csharp/src/ScenarioKernel/bootstrap/TrustedInvocationAuthority.cs", "entry": "VerifyTrustedInvocation" },
+      "node": { "module": "languages/typescript/src/kernel/bootstrap/trusted-invocation-authority.mjs", "entry": "verifyTrustedInvocation" },
+      "python": { "module": "languages/python/src/scenario_kernel/kernel/bootstrap/trusted_invocation_authority.py", "entry": "verify_trusted_invocation" }
+    }
+  },
+  "rationale": "The invocation boundary contract requires explicit action, independent read/invoke authority and reconciliation without resubmission; the execution ingress contract requires that authoritative attribution is captured and never inferred. Neither is expressible while the runtime has no trusted context channel and no bounded decision: a caller or model could assert origin, scope or budget with nothing to verify it against. This authority declares the one language-neutral behavior contract - opaque context in, bounded decision out, no effect before the gate - so every projected runtime carries and enforces it identically.",
+  "enforcement": {
+    "structural": "The trustedContext member is part of the CLI invocation request's declared shape and the decision record's shape is pinned by its declared contract. The cross-fact laws (never broadening, revalidation before effect, non-retention of credentials, refusal honesty) require runtime behavior and are not expressible in portable JSON Schema alone.",
+    "semantic": "Per-language conformance suites cover the adversarial matrix: forged caller and model principals, missing and expired context, replay, revocation, cross-namespace identity collisions, stale generation, invalid or large JSON input, denied writes, authorized reads, nested delegation and exhausted budgets. Receipts retain the actual refusal and the actual child outcome. Per-language registry bindings name the verifier mechanic, and the estate's SQL integration consumes the decision before dynamic invocation."
+  },
+  "status": "draft"
+}

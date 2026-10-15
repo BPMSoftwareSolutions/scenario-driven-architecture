@@ -1,0 +1,90 @@
+{
+  "semanticAuthorityId": "execution.execution-fact-envelope.v1",
+  "title": "Execution Fact Envelope",
+  "kernelSpecification": "scenario-kernel.v1",
+  "appliesTo": {
+    "contracts": [
+      "execution-ingress.v1",
+      "capability-invocation-boundary.v1",
+      "estate-activity-request.v1",
+      "estate-activity-result.v1"
+    ],
+    "records": "Every execution fact a runtime producer emits and every fact the admitting host retains on the run lane. The vocabulary and identity rules here are language-neutral authority; each runtime is a producer bound to it, and parity is measured per mechanic.",
+    "producers": ["csharp", "node", "python"]
+  },
+  "law": "producer-envelope",
+  "rule": {
+    "kindVocabulary": [
+      "admission",
+      "activity",
+      "return",
+      "failure",
+      "testimony",
+      "correlation",
+      "interaction",
+      "gap"
+    ],
+    "members": {
+      "kind": "One value from kindVocabulary: what the fact is. It never replaces the record's own declared observationType, which stays the record's type identity.",
+      "eventId": "Stable, dedupable identity of the fact, immutable once recorded and identical for every reader. Two facts with equal eventId are one fact.",
+      "occurredAt": "When the fact occurred at its producer, RFC3339 UTC. Where a producer already stamps an observed-at instant for the same occurrence, occurredAt is that instant under the envelope name.",
+      "recordedAt": "When the ingesting runtime recorded the fact, RFC3339 UTC. Availability is max(occurredAt, recordedAt): a fact is never available at an earlier retained instant than either stamp.",
+      "runId": "The run the fact belongs to. Stamped by the admitting host at ingestion; a producer never invents one.",
+      "rootExecutionId": "The execution instance that produced the fact: the run default execution:<graphId>, or a request-named nested child identity nested:<invokingCellExecutionId>. Concurrent instances of one capability are distinct roots.",
+      "admissionRef": "The identity of the admission fact through which the producer's instance was admitted (a run admission for a root, a nested-capability-invocation admission for a child). Present on facts of an admitted instance; absence is a real gap, never synthesized.",
+      "authorityRevision": "The declared execution authority revision the instance ran under (the selected authority generation the runtime resolved), not the runtime's own version. Absent where the runtime genuinely holds none; never defaulted to a moving latest.",
+      "correlationRef": "The session/correlation reference an invocation carried, captured as a first-class fact.",
+      "capture": "The fact's own capture marks: the ingress capture block (execution-ingress.v1) attached to an admission, the graph.captured identity on a graph projection, or none for locally produced execution facts. A capture mark is evidence of a capture that happened, never of one that did not."
+    },
+    "stamping": "The producing runtime stamps the members it holds as facts (occurredAt, rootExecutionId, parent facts, ingress capture, correlationRef, admissionRef, authorityRevision, its own capture marks); the admitting host stamps runId, recordedAt and the immutable eventId at ingestion. A member the side does not genuinely hold stays absent and is read as a gap.",
+    "parentage": "A nested child's facts carry the real parent facts it can observe: parentRootExecutionId (the invoking root), invokingCellId and invokingCellExecutionId (the invoking graph cell and its execution; the runId is the shared run). These are flat runtime members, not a nested subobject.",
+    "rules": [
+      {
+        "ruleId": "execution-fact.dedup-and-conflict",
+        "statement": "Facts dedup by their immutable eventId. Equal eventId with identical content is one fact; equal eventId with divergent content is withheld and surfaced as a conflict - never merged, renumbered or overwritten."
+      },
+      {
+        "ruleId": "execution-fact.availability-ordering",
+        "statement": "Availability of a fact is max(occurredAt, recordedAt). Retained order never shows a fact at an instant earlier than its availability; a late fact lands later in retained order and orders by its availability, never retroactively at an earlier instant."
+      },
+      {
+        "ruleId": "execution-fact.instance-identity",
+        "statement": "Instances are (runId, rootExecutionId). Concurrent invocations of one capability are distinct instances, counted once each and individually inspectable."
+      },
+      {
+        "ruleId": "execution-fact.parentage-no-inference",
+        "statement": "Parentage facts derive only from what the child actually observed. Partial parent facts remain provenance gaps; a causal edge is never synthesized, and the absence of parent fields is never ingress or root-kind proof."
+      },
+      {
+        "ruleId": "execution-fact.ingress-capture",
+        "statement": "At the runtime's authorized ingress the execution-ingress.v1 block (surface, receiptRef, authenticatedClientRef, classification, classificationBasis, and any callerSuppliedLabel kept strictly separate) is captured and attached to the admission or emitted as an admission fact. Classification is authored from the capture, never inferred from the endpoint or the caller's claim; callerSuppliedLabel is never presented as authoritative. An independent root requires this ingress evidence."
+      },
+      {
+        "ruleId": "execution-fact.correlation-grouping-only",
+        "statement": "A carried session/correlation reference is captured as a correlation fact (correlationRef plus the authorized root identity). Grouping only: no causal edge is derived from correlation. Interaction facts are emitted only if actually captured; local actions emit nothing."
+      },
+      {
+        "ruleId": "execution-fact.request-key-reconciliation",
+        "statement": "An explicit invocation retains its request key mapped to its admissionRef so a lost response reconciles through the request-key read. An unknown response never resubmits automatically."
+      },
+      {
+        "ruleId": "execution-fact.retention-and-cursor",
+        "statement": "Per-run cursors stay stable and contiguous under resume; a graph read is legitimate only against a capture mark for the exact root; retention windows are declared and their expiry surfaces as an explicit gap state, never as absence; known capture gaps are emitted as gap facts."
+      },
+      {
+        "ruleId": "execution-fact.no-execution-from-inspection",
+        "statement": "Reading declarations, circuits, runs or receipts at any time executes nothing; only explicit invocation commands admit executions. Inspection-only sessions emit no admission facts."
+      },
+      {
+        "ruleId": "execution-fact.outcome-honesty",
+        "statement": "return, failure and testimony facts derive only from the instance's own captured outcome evidence. Process exit, idle time and disconnection are not outcomes; a missing return establishes nothing about completion, failure or inactivity and renders as an explicit state."
+      }
+    ]
+  },
+  "rationale": "The estate's execution-ingress, invocation-boundary and activity contracts declare what execution facts must mean; they are unimplementable unless the runtime side guarantees that facts exist, carry stable identity, dedup, order by availability, attribute parentage and ingress truthfully, and never dress process mechanics as outcomes. One shared authority - not per-language copies of the rules - keeps every projected runtime's facts mutually consumable; each runtime differs only in the producer that emits them.",
+  "enforcement": {
+    "structural": "Each fact record's own shape is pinned by its declared record schema. The cross-fact laws (dedup, availability ordering, parentage, retention and conflict handling) require runtime behavior and are not expressible in portable JSON Schema alone.",
+    "semantic": "Conformance vectors under conformance/corpus/runtime-facts/ prove each law per language producer: concurrency, nested call, two ingress surfaces, same-session independent roots, duplicate and reordered facts, late return, missing return, disconnection, capture gap, reconciled unknown response and inspection-only session. A mechanic x language parity report maps each producing mechanic to its retained evidence; the admitting host's lane guarantees identity, availability and retention disclosure."
+  },
+  "status": "draft"
+}

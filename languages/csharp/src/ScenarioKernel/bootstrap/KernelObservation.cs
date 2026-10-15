@@ -305,6 +305,7 @@ public static class KernelObservation
                 }
                 var observed = (JsonObject)testimony.DeepClone();
                 observed["observedAt"] = Timestamp();
+                ExecutionFactEnvelope.Stamp(observed);
                 observe(observed);
             }
             catch

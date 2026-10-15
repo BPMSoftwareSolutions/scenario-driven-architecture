@@ -37,6 +37,7 @@ COMMAND_OPERATIONS_READ_ID = "provider-authority"
 _REQUEST_FIELDS = (
     "object", "verb", "subject", "namespace", "input", "inputType", "query",
     "as", "scenario", "format", "display", "observationAltitudes",
+    "trustedContext",
 )
 
 # The declared display document's rendering styles. A named format outside this
@@ -464,6 +465,12 @@ def _serve_reader_operation(
                 subject_request["namespace"] = request["namespace"]
             if selected_scenario_id is not None:
                 subject_request["scenario"] = selected_scenario_id
+            # The trusted context stays its own member: a reader operation that
+            # executes its subject under a context-bearing request carries the
+            # context into that invocation, where the boot's gate verifies it;
+            # it is never merged into the reader input.
+            if request.get("trustedContext") is not None:
+                subject_request["trustedContext"] = copy.deepcopy(request["trustedContext"])
             plan_holder: dict[str, Any] = {}
 
             def capture_plan(state: Mapping[str, Any]) -> None:

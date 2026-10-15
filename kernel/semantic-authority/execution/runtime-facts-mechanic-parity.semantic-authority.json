@@ -1,0 +1,401 @@
+{
+  "parityType": "execution-runtime-facts-mechanic-parity.v1",
+  "authorityReferences": {
+    "envelopeAuthorityRef": "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json",
+    "kindMappingRef": "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json",
+    "requestRef": "sfx-embody docs/request-sda-estate-observability-runtime-facts.md",
+    "trustedInvocationAuthorityRef": "kernel/semantic-authority/execution/trusted-invocation-authority.semantic-authority.json",
+    "trustedInvocationRequestRef": "sfx-embody docs/request-trusted-objective-invocation-authority.md"
+  },
+  "registryRule": "One row per producing mechanic x language. A producer mechanic is ADMITTED only when its per-language module exists and its already-green conformance suite passes and is named here with the artifact paths it runs against. A mechanic the language producer does not carry is UNREGISTERED, never an assumed or fixture-bound pass; the corpus README's parity-report rule keeps reporting mode available without weakening the vectors. The host lane (services/sda-api) registrations cite only suites that ran green in this working tree; they claim nothing about the per-language producer obligation, which stays open where marked.",
+  "producerMechanics": [
+    {
+      "mechanicId": "execution-fact-emitter",
+      "requirementRef": "request section 3 R1/R2; envelope rules execution-fact.dedup-and-conflict, execution-fact.availability-ordering, execution-fact.instance-identity, execution-fact.parentage-no-inference"
+    },
+    {
+      "mechanicId": "ingress-capture-hook",
+      "requirementRef": "request section 3 R3; envelope rule execution-fact.ingress-capture"
+    },
+    {
+      "mechanicId": "correlation-capture-hook",
+      "requirementRef": "request section 3 R4; envelope rule execution-fact.correlation-grouping-only"
+    },
+    {
+      "mechanicId": "request-key-admission-retention",
+      "requirementRef": "request section 3 R5; envelope rule execution-fact.request-key-reconciliation"
+    },
+    {
+      "mechanicId": "cursor-and-graph-capture-provider",
+      "requirementRef": "request section 3 R6; envelope rule execution-fact.retention-and-cursor"
+    },
+    {
+      "mechanicId": "read-path-no-execution-assurance",
+      "requirementRef": "request section 3 R7; envelope rule execution-fact.no-execution-from-inspection"
+    },
+    {
+      "mechanicId": "outcome-evidence-gate",
+      "requirementRef": "request section 3 R8; envelope rule execution-fact.outcome-honesty"
+    }
+  ],
+  "languageRegistrations": [
+    {
+      "language": "csharp",
+      "mechanics": [
+        {
+          "mechanicId": "execution-fact-emitter",
+          "status": "ADMITTED",
+          "providerModule": "bootstrap/ExecutionFactEnvelope.cs",
+          "providerExport": "ExecutionFactEnvelope.Stamp",
+          "emissionSeams": [
+            "bootstrap/InvocationBoot.cs (TryEmitExecutionGraphCaptured)",
+            "bootstrap/KernelObservation.cs (testimony sink and observation filter)"
+          ],
+          "evidence": {
+            "suites": [
+              "languages/csharp/tests/ScenarioKernel.ConformanceTests/ExecutionFactEnvelopeConformanceTests.cs (dotnet test --filter FullyQualifiedName~ExecutionFactEnvelope: 8 passed, 0 failed, 2026-10-14)"
+            ],
+            "artifacts": [
+              "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json",
+              "conformance/corpus/runtime-facts/nested-call.v1.json",
+              "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json",
+              "kernel/contracts/cli/cli-invocation-contract.v1.json"
+            ]
+          }
+        },
+        {
+          "mechanicId": "ingress-capture-hook",
+          "status": "UNREGISTERED",
+          "note": "The C# producer emits the envelope members it holds, not the execution-ingress.v1 capture block."
+        },
+        {
+          "mechanicId": "correlation-capture-hook",
+          "status": "UNREGISTERED",
+          "note": "No correlation capture seam in this language; the mapping has no evidence-backed correlation carrier."
+        },
+        {
+          "mechanicId": "request-key-admission-retention",
+          "status": "UNREGISTERED",
+          "note": "Request-key retention is implemented in the admitting host lane, not this producer."
+        },
+        {
+          "mechanicId": "cursor-and-graph-capture-provider",
+          "status": "UNREGISTERED",
+          "note": "Cursors and retention belong to the admitting host lane; the producer emits the graph-captured fact only."
+        },
+        {
+          "mechanicId": "read-path-no-execution-assurance",
+          "status": "UNREGISTERED",
+          "note": "The read-path no-execution probe lives in the host lane; the language lane carries no declared assurance yet."
+        },
+        {
+          "mechanicId": "outcome-evidence-gate",
+          "status": "UNREGISTERED",
+          "note": "The outcome gate is a host-lane law; the producer emits failure testimony only from declared failure evidence."
+        }
+      ]
+    },
+    {
+      "language": "node",
+      "mechanics": [
+        {
+          "mechanicId": "execution-fact-emitter",
+          "status": "ADMITTED",
+          "providerModule": "languages/typescript/src/kernel/bootstrap/execution-fact-envelope.mjs",
+          "providerExport": "stampExecutionFact",
+          "emissionSeams": [
+            "languages/typescript/src/kernel/bootstrap/command-carrier.mjs (executeDatabaseCommand observation seam)",
+            "languages/typescript/runtimes/node/request-named-capability-invocation-provider.mjs (nested admission)"
+          ],
+          "evidence": {
+            "suites": [
+              "languages/typescript/test/conformance/execution-fact-envelope.conformance.test.mjs (node --test: 9 passed, 0 failed, 2026-10-14)",
+              "languages/typescript/runtimes/node/request-named-capability-invocation-provider.conformance.test.mjs (registry and nested admission envelope assertions)"
+            ],
+            "artifacts": [
+              "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json",
+              "conformance/corpus/runtime-facts/nested-call.v1.json",
+              "conformance/corpus/nested-capability-observation/nested-invocation.v1.json",
+              "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json"
+            ]
+          }
+        },
+        {
+          "mechanicId": "ingress-capture-hook",
+          "status": "UNREGISTERED",
+          "note": "The Node producer emits the envelope members it holds, not the execution-ingress.v1 capture block."
+        },
+        {
+          "mechanicId": "correlation-capture-hook",
+          "status": "UNREGISTERED",
+          "note": "No correlation capture seam in this language; the mapping has no evidence-backed correlation carrier."
+        },
+        {
+          "mechanicId": "request-key-admission-retention",
+          "status": "UNREGISTERED",
+          "note": "Request-key retention is implemented in the admitting host lane, not this producer."
+        },
+        {
+          "mechanicId": "cursor-and-graph-capture-provider",
+          "status": "UNREGISTERED",
+          "note": "Cursors and retention belong to the admitting host lane; the producer emits the graph-captured fact only."
+        },
+        {
+          "mechanicId": "read-path-no-execution-assurance",
+          "status": "UNREGISTERED",
+          "note": "The read-path no-execution probe lives in the host lane; the language lane carries no declared assurance yet."
+        },
+        {
+          "mechanicId": "outcome-evidence-gate",
+          "status": "UNREGISTERED",
+          "note": "The outcome gate is a host-lane law; the producer emits failure testimony only from declared failure evidence."
+        }
+      ]
+    },
+    {
+      "language": "python",
+      "mechanics": [
+        {
+          "mechanicId": "execution-fact-emitter",
+          "status": "ADMITTED",
+          "providerModule": "src/scenario_kernel/kernel/bootstrap/observation.py",
+          "providerExport": "stamp_execution_fact",
+          "emissionSeams": [
+            "src/scenario_kernel/kernel/bootstrap/invocation_boot.py (invoke_declared_capability_in_session)",
+            "src/scenario_kernel/platform/request_named_capability_invocation_provider.py (nested admission)"
+          ],
+          "evidence": {
+            "suites": [
+              "languages/python/tests/conformance/test_execution_fact_envelope.py (.venv/Scripts/python.exe -m pytest: 8 passed, 0 failed, 2026-10-14)",
+              "languages/python/tests/conformance/test_request_named_capability_invocation.py (registry and nested admission envelope assertions)"
+            ],
+            "artifacts": [
+              "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json",
+              "conformance/corpus/runtime-facts/nested-call.v1.json",
+              "conformance/corpus/nested-capability-observation/nested-invocation.v1.json",
+              "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json"
+            ]
+          }
+        },
+        {
+          "mechanicId": "ingress-capture-hook",
+          "status": "UNREGISTERED",
+          "note": "The Python producer emits the envelope members it holds, not the execution-ingress.v1 capture block."
+        },
+        {
+          "mechanicId": "correlation-capture-hook",
+          "status": "UNREGISTERED",
+          "note": "No correlation capture seam in this language; the mapping has no evidence-backed correlation carrier."
+        },
+        {
+          "mechanicId": "request-key-admission-retention",
+          "status": "UNREGISTERED",
+          "note": "Request-key retention is implemented in the admitting host lane, not this producer."
+        },
+        {
+          "mechanicId": "cursor-and-graph-capture-provider",
+          "status": "UNREGISTERED",
+          "note": "Cursors and retention belong to the admitting host lane; the producer emits the graph-captured fact only."
+        },
+        {
+          "mechanicId": "read-path-no-execution-assurance",
+          "status": "UNREGISTERED",
+          "note": "The read-path no-execution probe lives in the host lane; the language lane carries no declared assurance yet."
+        },
+        {
+          "mechanicId": "outcome-evidence-gate",
+          "status": "UNREGISTERED",
+          "note": "The outcome gate is a host-lane law; the producer emits failure testimony only from declared failure evidence."
+        }
+      ]
+    },
+    {
+      "language": "cpp",
+      "mechanics": [],
+      "note": "No runtime-facts producer or suite in this language; the runtime-facts request's per-language obligation stays open."
+    },
+    {
+      "language": "go",
+      "mechanics": [],
+      "note": "No runtime-facts producer or suite in this language; the runtime-facts request's per-language obligation stays open."
+    },
+    {
+      "language": "java",
+      "mechanics": [],
+      "note": "No runtime-facts producer or suite in this language; the runtime-facts request's per-language obligation stays open."
+    }
+  ],
+  "hostAdmissions": [
+    {
+      "mechanicId": "ingress-capture-hook",
+      "status": "ADMITTED",
+      "language": "host",
+      "providerModule": "services/sda-api/src/ingress.ts",
+      "providerExport": "authorIngressCapture",
+      "emissionSeam": "services/sda-api/src/supervisor.ts (admit emits the six execution-ingress.v1 members flat on the run.admitted admission payload; lines 184-198)",
+      "evidence": {
+        "suites": [
+          "services/sda-api/test/runtime-facts.test.ts (admit-run authors the execution-ingress.v1 capture and emits its members flat on the admission payload with no nested capture object; classification is authored from the capture: caller-supplied and uncaptured calls are never upgraded; 5 passed in the K7 lane re-run, batch 52 passed)"
+        ],
+        "artifacts": [
+          "conformance/corpus/runtime-facts/two-ingress-surfaces.v1.json",
+          "interfaces/sda-api/sda-api-v1.authority.json (executionFacts.ingressCapture.surface)"
+        ]
+      }
+    },
+    {
+      "mechanicId": "request-key-admission-retention",
+      "status": "ADMITTED",
+      "language": "host",
+      "providerModule": "services/sda-api/src/supervisor.ts",
+      "providerExport": "RunSupervisor.admit (requestKeys map, RequestKeyConflictError, replayed)",
+      "evidence": {
+        "suites": [
+          "services/sda-api/test/runtime-facts.test.ts (request-key reconciliation: a lost response reconciles to one execution, never two)"
+        ],
+        "artifacts": [
+          "conformance/corpus/runtime-facts/reconciled-unknown-response.v1.json",
+          "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json (execution-fact.request-key-reconciliation)"
+        ]
+      }
+    },
+    {
+      "mechanicId": "cursor-and-graph-capture-provider",
+      "status": "ADMITTED",
+      "language": "host",
+      "providerModule": "services/sda-api/src/buffer.ts",
+      "providerExport": "RunBuffer (monotonic cursors, retention eviction, page gap disclosure)",
+      "emissionSeam": "services/sda-api/src/graph.ts (graph.captured per root execution, GRAPH_UNAVAILABLE without a capture)",
+      "evidence": {
+        "suites": [
+          "services/sda-api/test/buffer.test.ts (cursors are monotonic and after is exclusive; retention evicts oldest cursors and reports a gap with its reason; a late viewer sees the eviction counts and the partial flag on every page)",
+          "services/sda-api/test/graph.test.ts (graph endpoint serves the captured projection outside the bounded lane; one graph per root execution: the parent and its nested child graph are retained side by side; retention partiality: the run resource, every event page and the SSE gap disclose eviction)"
+        ],
+        "artifacts": [
+          "conformance/corpus/runtime-facts/late-return.v1.json",
+          "conformance/corpus/runtime-facts/capture-gap.v1.json",
+          "conformance/corpus/runtime-facts/duplicate-and-reordered-facts.v1.json"
+        ]
+      }
+    },
+    {
+      "mechanicId": "read-path-no-execution-assurance",
+      "status": "ADMITTED",
+      "language": "host",
+      "providerModule": "services/sda-api/src/server.ts",
+      "providerExport": "declared read routes under the read scope, separate from sda.runs.submit",
+      "evidence": {
+        "suites": [
+          "services/sda-api/test/inspection-probe.test.ts (inspection-only session admits zero runs; one explicit command admits exactly one)"
+        ],
+        "artifacts": [
+          "conformance/corpus/runtime-facts/inspection-only-session.v1.json"
+        ]
+      }
+    },
+    {
+      "mechanicId": "outcome-evidence-gate",
+      "status": "ADMITTED",
+      "language": "host",
+      "providerModule": "services/sda-api/src/supervisor.ts",
+      "providerExport": "run.exited classification per the shared kind mapping",
+      "evidence": {
+        "suites": [
+          "services/sda-api/test/runtime-facts.test.ts (run.exited classifies per the shared mapping: process mechanics are never outcomes)"
+        ],
+        "artifacts": [
+          "conformance/corpus/runtime-facts/missing-return.v1.json",
+          "conformance/corpus/runtime-facts/disconnection.v1.json",
+          "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json"
+        ]
+      }
+    },
+    {
+      "mechanicId": "correlation-capture-hook",
+      "status": "UNREGISTERED",
+      "language": "host",
+      "note": "No correlation capture seam in the host lane either; the mapping has no evidence-backed correlation carrier (corpus README mapping gap)."
+    }
+  ],
+  "trustedInvocationVerifierBindings": {
+    "authorityRef": "kernel/semantic-authority/execution/trusted-invocation-authority.semantic-authority.json",
+    "authorityStatusRef": "draft (the authority's own status; implementation and green suites do not admit the authority)",
+    "status": "IMPLEMENTED_AND_TESTED",
+    "bindings": [
+      {
+        "language": "csharp",
+        "module": "languages/csharp/src/ScenarioKernel/bootstrap/TrustedInvocationAuthority.cs",
+        "entry": "VerifyTrustedInvocation",
+        "status": "IMPLEMENTED_AND_TESTED",
+        "carrierSeams": [
+          "languages/csharp/src/ScenarioKernel/bootstrap/InvocationBoot.cs (the carried context is verified against the resolved framing before any operation; line 114)",
+          "languages/csharp/src/ScenarioKernel/bootstrap/RequestNamedCapabilityInvocationProvider.cs (a nested invocation inherits a narrowed wrapper; line 168)"
+        ],
+        "evidence": {
+          "suites": [
+            "languages/csharp/tests/ScenarioKernel.ConformanceTests/TrustedInvocationAuthorityTests.cs (10 passed, 0 failed)",
+            "languages/csharp/tests/ScenarioKernel.ConformanceTests/TrustedInvocationCarrierTests.cs (5 passed, 0 failed)"
+          ],
+          "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --filter \"FullyQualifiedName~TrustedInvocation\" (15 passed, 0 failed, K7 lane re-run; the full C# suite is 536 passed)"
+        }
+      },
+      {
+        "language": "node",
+        "module": "languages/typescript/src/kernel/bootstrap/trusted-invocation-authority.mjs",
+        "entry": "verifyTrustedInvocation",
+        "status": "IMPLEMENTED_AND_TESTED",
+        "carrierSeams": [
+          "languages/typescript/src/kernel/bootstrap/invocation-boot.mjs (the boot gate verifies the carried context before any operation; lines 260-271)",
+          "languages/typescript/runtimes/node/request-named-capability-invocation-provider.mjs (a nested invocation inherits a narrowed wrapper)",
+          "languages/typescript/src/kernel/bootstrap/command-carrier.mjs (the declared-reader subject path forwards the context into the gated boot; lines 524-542)"
+        ],
+        "evidence": {
+          "suites": [
+            "languages/typescript/test/conformance/trusted-invocation-authority.conformance.test.mjs (17 passed, 0 failed, exit 0; includes the boot-gate and reader-carrier wiring tests)",
+            "languages/typescript/runtimes/node/request-named-capability-invocation-provider.conformance.test.mjs (27 passed, 0 failed; includes the narrowed trusted-context assertions)"
+          ],
+          "command": "node --test test/conformance/trusted-invocation-authority.conformance.test.mjs (17 passed, exit 0; inside & \"C:\\Program Files\\nodejs\\npm.cmd\" --prefix languages/typescript test: 107 + 497 passed, exit 0, K7 lane re-run)"
+        }
+      },
+      {
+        "language": "python",
+        "module": "languages/python/src/scenario_kernel/kernel/bootstrap/trusted_invocation_authority.py",
+        "entry": "verify_trusted_invocation",
+        "status": "IMPLEMENTED_AND_TESTED",
+        "carrierSeams": [
+          "languages/python/src/scenario_kernel/kernel/bootstrap/invocation_boot.py (the carried context is verified against the resolved framing before any operation; lines 341-361)",
+          "languages/python/src/scenario_kernel/platform/request_named_capability_invocation_provider.py (a nested invocation inherits a narrowed wrapper)"
+        ],
+        "evidence": {
+          "suites": [
+            "languages/python/tests/conformance/test_trusted_invocation_authority.py (18 passed, 0 failed)"
+          ],
+          "command": "languages/python/.venv/Scripts/python -m pytest languages/python/tests/conformance/test_trusted_invocation_authority.py -q (18 passed, K7 lane re-run; the full python conformance suite is 887 passed)"
+        }
+      }
+    ],
+    "channelEvidence": "The invocation request's trustedContext member is declared in kernel/contracts/cli/cli-invocation-contract.v1.json and kernel/schemas/cli-invocation-request.v1.schema.json (working tree), and the three module paths above exist with green verifier and carrier suites re-run in the K7 lane. What is not yet proven is the channel separation end-to-end: the shared CLI invocation contract corpus carries no trustedContext vector (open)."
+  },
+  "findings": [
+    {
+      "findingId": "runtime-facts.producer-mechanics-open",
+      "statement": "Of the seven producing mechanics, only the execution-fact emitter has per-language producers with green suites (csharp, node, python). The other six have no per-language producer seam or suite; the ingress, request-key, cursor/retention, read-path and outcome-gate mechanics are currently implemented and proven in the admitting host lane (services/sda-api), and correlation capture has no evidence-backed carrier anywhere (corpus README mapping gap). Registering those six as per-language ADMITTED would overclaim and is not done here."
+    },
+    {
+      "findingId": "runtime-facts.non-participating-languages",
+      "statement": "cpp, go and java carry no runtime-facts producer or suite; the runtime-facts request section 3 per-language obligation remains open for them."
+    },
+    {
+      "findingId": "node.request-named-preflight-registration",
+      "statement": "The Node request-named invocation factory is already registered on the production path: node-mechanic-registry.authority.v1.json declares schedulerProviders profiles node:provider:sda-node-consumer-runtime.v1 and csharp:provider:sda-node-consumer-runtime.v1 to request-named-capability-invocation-provider.mjs#createRequestNamedCapabilityInvocationProvider (factory: true), and the direct event port sda-node-consumer-runtime.v1 to invokeRequestNamedCapability (invocation: configuration). The suite languages/typescript/runtimes/node/request-named-capability-invocation-provider.conformance.test.mjs proves the registry resolves both profiles to invocable providers and the direct entry works. The v3 PROVIDER_BINDING_DIVERGENCE at slot:cell:mechanic:request-capability-from-objective-v3.operation.7 is therefore not a missing Node registry entry; the slot's estate-side overlay/declaration binding is the next owner of that symptom (sfx-embody SQL lane), and any change to languages/typescript runtime code is the Node lane's, not this lane's. No runtime code was edited."
+    },
+    {
+      "findingId": "trusted-invocation.verifier-implemented",
+      "statement": "Formerly recorded as trusted-invocation.verifier-not-implemented: the three verifier module paths now exist and are proven by green suites re-run in the K7 lane. C#: TrustedInvocationAuthority.cs (VerifyTrustedInvocation) with TrustedInvocationAuthorityTests.cs (10) and TrustedInvocationCarrierTests.cs (5) - 15 passed under --filter FullyQualifiedName~TrustedInvocation. Node: trusted-invocation-authority.mjs (verifyTrustedInvocation) with trusted-invocation-authority.conformance.test.mjs (17 passed, exit 0; boot gate and reader-carrier wiring proven). Python: trusted_invocation_authority.py (verify_trusted_invocation) with test_trusted_invocation_authority.py (18 passed). The authority itself remains status draft and the bindings admit nothing; what remains unproven is only the channel separation end-to-end, because the shared CLI invocation contract corpus carries no trustedContext vector."
+    },
+    {
+      "findingId": "node.direct-invocation-command-without-boot-gate",
+      "statement": "The T2b lane's Node divergence is confirmed in the working tree: the declared authority's verification gate lives in languages/typescript/src/kernel/bootstrap/invocation-boot.mjs (verifyTrustedInvocation on the carried-context path, lines 260-271), while the CLI command path executes every envelope through command-carrier.mjs#executeDatabaseCommand. For an invocation-class operation that carrier executes the declared graph directly (executeDeclaredCapability, line 667) with a config that carries no verified trustedContext/trustedDecision; it forwards a trustedContext into the gated boot only on the declared-reader subject path (lines 524-542). The CLI invocation request schema admits trustedContext as a declared request member (kernel/schemas/cli-invocation-request.v1.schema.json), so a direct invocation command carrying a trustedContext executes with the verifier never running on that path. The declared-reader path is covered by the Node suite (wiringCircuitCommand tests); the direct-invocation command path is not. No runtime code was edited in this lane."
+    }
+  ]
+}

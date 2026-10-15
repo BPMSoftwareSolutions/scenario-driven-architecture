@@ -1,0 +1,46 @@
+{
+  "conformanceType": "kernel-execution-fact-kinds-conformance.v1",
+  "corpusId": "execution-fact-kinds.v1",
+  "status": "TARGET - authored 2026-10-14 for the runtime-facts request (sfx-embody docs/request-sda-estate-observability-runtime-facts.md, R1). The three language producers and the sda-api host must classify by this one mapping; a divergence is an implementation defect on the emitting side. The vector is the specification.",
+  "meaning": "One shared mapping from a fact's declared record type (observationType), or the lane's lifecycle event, to the execution-fact kind vocabulary declared by kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json. Authored once; the three runtimes and the host consume it so their facts cannot diverge.",
+  "kinds": [
+    "admission",
+    "activity",
+    "return",
+    "failure",
+    "testimony",
+    "correlation",
+    "interaction",
+    "gap"
+  ],
+  "memberName": {
+    "kindMember": "kind",
+    "rule": "The kind rides as the top-level payload member `kind`, beside the record's own `observationType`; the lane event's own `kind` remains the host record-type field. The estate's observation telemetry allowlist admits `kind` for the payload to travel."
+  },
+  "laneLifecycle": [
+    { "event": "run.admitted", "kind": "admission" },
+    { "event": "run.started", "kind": "activity" },
+    { "event": "graph.captured", "kind": "activity" },
+    { "event": "run.exited", "kind": "failure", "when": "the run's declared failure is set" },
+    {
+      "event": "run.exited",
+      "kind": "activity",
+      "when": "no declared failure is set; the lifecycle end is not a return. A return fact exists only where the invocation's declared result was captured."
+    }
+  ],
+  "recordTypes": [
+    { "recordType": "nested-capability-invocation.v1", "kind": "admission" },
+    { "recordType": "execution-graph-captured.v1", "kind": "activity" },
+    { "recordType": "cell-execution-testimony.v1", "kind": "testimony" },
+    { "recordType": "edge-execution-testimony.v1", "kind": "testimony", "grounds": "kernel/schemas/edge-execution-testimony.schema.json (testimonyType const); emitted by the graph scheduler on the observation channel beside cell testimony" },
+    { "recordType": "execution-failure-testimony.v1", "kind": "failure", "grounds": "the kernel's declared failure testimony observation (languages/csharp/src/ScenarioKernel.Adapters/Graph/GraphObservationFailures.cs: observationType const, disposition failed, failureCode/failureMessage); admitted at every altitude so a lane-only consumer can explain a failure" }
+  ],
+  "rules": [
+    "return: only where the invocation's declared result was captured; process exit, idle time and disconnection are never a return and never close an outcome.",
+    "failure: declared failure evidence only (the record's failure declaration, or the CLI's declared --json error record the host converts); never inferred from exit code, signal, timeout or disconnection.",
+    "correlation: a captured session/correlation reference with its authorized root identity; grouping only, no causal edge.",
+    "interaction: emitted only where an interaction was actually captured; local actions emit nothing.",
+    "gap: a known capture gap (a declared retention or capture shortfall) is emitted as a gap fact, never as silence.",
+    "An emitted record whose type is not mapped here is a mapping gap: the emitting lane records it as a finding; no kind is guessed."
+  ]
+}

@@ -1,0 +1,162 @@
+{
+  "conformanceType": "kernel-execution-runtime-facts-conformance.v1",
+  "corpusId": "runtime-facts.two-ingress-surfaces.v1",
+  "status": "TARGET - authored 2026-10-14 for the runtime-facts request (sfx-embody docs/request-sda-estate-observability-runtime-facts.md, R3). The vector is the specification; each language producer and the admitting host must satisfy it. TARGET marks behaviour pinned by the cited authorities; anything not pinned by evidence is named in `open`.",
+  "vectorId": "two-ingress-surfaces",
+  "requirementRef": "R3",
+  "purpose": "Prove ingress capture at the authorized execution ingress (R3, gap G2): fresh independent calls from two captured surfaces retain their execution-ingress.v1 blocks; classification is authored from the capture, never inferred from the endpoint or the caller's claim; caller-supplied labels are stored separately and never surface as authoritative.",
+  "authority": [
+    "execution-ingress.v1 (sfx-embody/sql/migrations/declare-execution-ingress-contract.commit.sql): required surface, classification (AUTHORITATIVE_CAPTURE | CALLER_SUPPLIED | UNKNOWN), classificationBasis; optional receiptRef, authenticatedClientRef, callerSuppliedLabel; labels never inferred from endpoints or caller claims",
+    "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json (capture marks; rule execution-fact.ingress-capture; an independent root requires ingress evidence, and absence of parent fields is never ingress proof)",
+    "interfaces/sda-api/sda-api-v1.authority.json (executionFacts.ingressCapture and executionFacts.doctrine: at the authorized admit-run ingress the host emits the six execution-ingress.v1 members flat on the run.admitted admission payload, never nested under a capture object)",
+    "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json (run.admitted -> admission)",
+    "sfx-embody docs/request-sda-estate-observability-runtime-facts.md section 3 R3 (rootKind independent requires ingress evidence; ETO-03 provenance screen)"
+  ],
+  "inputs": {
+    "capabilityRef": "capability:alpha",
+    "graphId": "graph:alpha",
+    "calls": [
+      {
+        "call": "call:cli",
+        "run": "{run:cli}",
+        "mode": "explicit",
+        "ingress": {
+          "surface": "surface:operator-cli",
+          "receiptRef": "receipt:two-surfaces:cli",
+          "authenticatedClientRef": "client:operator-1",
+          "classification": "AUTHORITATIVE_CAPTURE",
+          "classificationBasis": "captured at the runtime's authorized ingress on surface:operator-cli",
+          "callerSuppliedLabel": null
+        },
+        "admittedAt": "2026-10-14T12:00:00.000Z"
+      },
+      {
+        "call": "call:api",
+        "run": "{run:api}",
+        "mode": "explicit",
+        "ingress": {
+          "surface": "surface:run-api",
+          "receiptRef": "receipt:two-surfaces:api",
+          "authenticatedClientRef": "client:service-2",
+          "classification": "AUTHORITATIVE_CAPTURE",
+          "classificationBasis": "captured at the runtime's authorized ingress on surface:run-api",
+          "callerSuppliedLabel": null
+        },
+        "admittedAt": "2026-10-14T12:00:10.000Z"
+      },
+      {
+        "call": "call:caller-claimed",
+        "run": "{run:claimed}",
+        "mode": "explicit",
+        "ingress": {
+          "surface": "surface:run-api",
+          "receiptRef": "receipt:two-surfaces:claimed",
+          "authenticatedClientRef": null,
+          "classification": "CALLER_SUPPLIED",
+          "classificationBasis": "no authorized-ingress capture attributed a client; the only attribution is the caller's own label",
+          "callerSuppliedLabel": "label:trusted-estate-console"
+        },
+        "admittedAt": "2026-10-14T12:00:20.000Z"
+      },
+      {
+        "call": "call:uncaptured",
+        "run": "{run:uncaptured}",
+        "mode": "explicit",
+        "ingress": {
+          "surface": "surface:run-api",
+          "receiptRef": null,
+          "authenticatedClientRef": null,
+          "classification": "UNKNOWN",
+          "classificationBasis": "no authorized-ingress capture evidence exists for this call",
+          "callerSuppliedLabel": null
+        },
+        "admittedAt": "2026-10-14T12:00:30.000Z"
+      }
+    ],
+    "note": "surface:run-api is deliberately reused by call:api (authoritative capture) and call:caller-claimed (caller-supplied label only): the same endpoint must classify differently because classification is authored from the capture, not the endpoint."
+  },
+  "expected": {
+    "facts": [
+      {
+        "caseId": "call:cli",
+        "eventId": "urn:sda-api:run-event:{run:cli}:1",
+        "cursor": 1,
+        "laneKind": "run.admitted",
+        "payloadKind": "admission",
+        "runId": "{run:cli}",
+        "rootExecutionId": "execution:graph:alpha",
+        "surface": "surface:operator-cli",
+        "receiptRef": "receipt:two-surfaces:cli",
+        "authenticatedClientRef": "client:operator-1",
+        "classification": "AUTHORITATIVE_CAPTURE",
+        "classificationBasis": "captured at the runtime's authorized ingress on surface:operator-cli",
+        "callerSuppliedLabel": null
+      },
+      {
+        "caseId": "call:api",
+        "eventId": "urn:sda-api:run-event:{run:api}:1",
+        "cursor": 1,
+        "laneKind": "run.admitted",
+        "payloadKind": "admission",
+        "runId": "{run:api}",
+        "rootExecutionId": "execution:graph:alpha",
+        "surface": "surface:run-api",
+        "receiptRef": "receipt:two-surfaces:api",
+        "authenticatedClientRef": "client:service-2",
+        "classification": "AUTHORITATIVE_CAPTURE",
+        "classificationBasis": "captured at the runtime's authorized ingress on surface:run-api",
+        "callerSuppliedLabel": null
+      },
+      {
+        "caseId": "call:caller-claimed",
+        "eventId": "urn:sda-api:run-event:{run:claimed}:1",
+        "cursor": 1,
+        "laneKind": "run.admitted",
+        "payloadKind": "admission",
+        "runId": "{run:claimed}",
+        "rootExecutionId": "execution:graph:alpha",
+        "surface": "surface:run-api",
+        "receiptRef": "receipt:two-surfaces:claimed",
+        "authenticatedClientRef": null,
+        "classification": "CALLER_SUPPLIED",
+        "classificationBasis": "no authorized-ingress capture attributed a client; the only attribution is the caller's own label",
+        "callerSuppliedLabel": "label:trusted-estate-console",
+        "assertion": "the label rides only in callerSuppliedLabel; no authoritative member (surface, receiptRef, authenticatedClientRef, classification, classificationBasis) ever carries it"
+      },
+      {
+        "caseId": "call:uncaptured",
+        "eventId": "urn:sda-api:run-event:{run:uncaptured}:1",
+        "cursor": 1,
+        "laneKind": "run.admitted",
+        "payloadKind": "admission",
+        "runId": "{run:uncaptured}",
+        "rootExecutionId": "execution:graph:alpha",
+        "surface": "surface:run-api",
+        "receiptRef": null,
+        "authenticatedClientRef": null,
+        "classification": "UNKNOWN",
+        "classificationBasis": "no authorized-ingress capture evidence exists for this call",
+        "callerSuppliedLabel": null,
+        "assertion": "UNKNOWN is the honest classification; it is never upgraded to independent-root proof"
+      }
+    ],
+    "outcomes": [
+      {
+        "read": "run events page",
+        "assertion": "each admission's six execution-ingress.v1 members are retained and returned unchanged as top-level scalars on the admission payload (R1: facts return unchanged); two surfaces each carry their own receipt and authenticated client reference"
+      },
+      {
+        "read": "provenance screen",
+        "assertion": "call:cli and call:api can be attributed to their captured surfaces and receipt refs; call:caller-claimed and call:uncaptured cannot be presented as authoritatively attributed; the absence of parent fields on any call is not ingress proof"
+      }
+    ]
+  },
+  "open": [
+    "The host-assigned runId byte form is not pinned; the {run:*} members are suite-bound substitution symbols.",
+    "surface, receiptRef, authenticatedClientRef, classificationBasis and callerSuppliedLabel literal forms are scenario data: the contract pins only their types and the classification enum, so this vector asserts retention, separation and equality to the captured inputs, not any literal vocabulary.",
+    "Member placement is landed and pinned for the host lane: the six execution-ingress.v1 members ride flat as top-level scalars on the run.admitted admission payload, never nested under a capture object (services/sda-api/src/supervisor.ts; interfaces/sda-api/sda-api-v1.authority.json executionFacts doctrine; proven by the host suite test/runtime-facts.test.ts). This vector asserts that flat placement. The estate observation-telemetry allowlist now admits these six members together with the five envelope members (installed by extend-observation-telemetry-execution-fact-envelope{,.commit}.sql; read-back 58 fields; verification run 995241ef-e189-49a2-bc2d-683c1b861dca).",
+    "The authoritative-capture mechanics (which ingress events count as capture evidence per language) are per-language assurance content and are not pinned by this corpus.",
+    "Whether an uncaptured call should be admitted at all with classification UNKNOWN, or refused, is not stated by the consulted authorities; this vector reads the contract literally: the enum has UNKNOWN and classificationBasis is mandatory.",
+    "The admission receipt shape beyond capability-invocation-boundary.v1's admissionReceipt string is not pinned."
+  ]
+}

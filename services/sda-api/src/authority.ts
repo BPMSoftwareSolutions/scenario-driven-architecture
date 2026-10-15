@@ -16,7 +16,21 @@ export interface DeclaredLaneRules {
 const REPOSITORY_ROOT_URL = new URL('../../../../', import.meta.url);
 const DEFAULT_AUTHORITY_URL = new URL('interfaces/sda-api/sda-api-v1.authority.json', REPOSITORY_ROOT_URL);
 
+/**
+ * The declared execution-fact rules: the one shared kind mapping the host
+ * classifies by (executionFacts.kindMapping), the declared envelope authority
+ * whose member vocabulary the host tolerates on producer records
+ * (executionFacts.envelope), and the authorized admit-run ingress surface its
+ * execution-ingress.v1 captures name (executionFacts.ingressCapture.surface).
+ */
+export interface DeclaredExecutionFacts {
+  kindMappingPath: string;
+  envelopePath: string;
+  ingressSurface: string;
+}
+
 let cached: DeclaredLaneRules | undefined;
+let cachedExecutionFacts: DeclaredExecutionFacts | undefined;
 const cachedProjectionSchemas = new Map<string, Record<string, unknown>>();
 
 function readAuthority(env: NodeJS.ProcessEnv): Record<string, unknown> {
@@ -52,6 +66,27 @@ function stringList(value: unknown, member: string): readonly string[] {
     throw new Error(`SDA_API_AUTHORITY_INVALID: ${member} must be a string array.`);
   }
   return Object.freeze([...value]);
+}
+
+export function declaredExecutionFacts(env: NodeJS.ProcessEnv = process.env): DeclaredExecutionFacts {
+  if (cachedExecutionFacts) return cachedExecutionFacts;
+  const authority = readAuthority(env) as {
+    executionFacts?: { kindMapping?: unknown; envelope?: unknown; ingressCapture?: { surface?: unknown } };
+  };
+  const kindMappingPath = authority.executionFacts?.kindMapping;
+  if (typeof kindMappingPath !== 'string' || kindMappingPath.length === 0) {
+    throw new Error('SDA_API_AUTHORITY_INVALID: executionFacts.kindMapping must name the shared execution-fact kind mapping.');
+  }
+  const envelopePath = authority.executionFacts?.envelope;
+  if (typeof envelopePath !== 'string' || envelopePath.length === 0) {
+    throw new Error('SDA_API_AUTHORITY_INVALID: executionFacts.envelope must name the declared execution-fact envelope authority.');
+  }
+  const ingressSurface = authority.executionFacts?.ingressCapture?.surface;
+  if (typeof ingressSurface !== 'string' || ingressSurface.length === 0) {
+    throw new Error('SDA_API_AUTHORITY_INVALID: executionFacts.ingressCapture.surface must name the authorized admit-run surface.');
+  }
+  cachedExecutionFacts = Object.freeze({ kindMappingPath, envelopePath, ingressSurface });
+  return cachedExecutionFacts;
 }
 
 export function declaredLaneRules(env: NodeJS.ProcessEnv = process.env): DeclaredLaneRules {

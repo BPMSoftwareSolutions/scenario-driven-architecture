@@ -61,6 +61,19 @@ public sealed class CarrierContext
     /// verb stops at the compiled plan this way.
     /// </summary>
     public Func<JsonNode?, bool>? StopWhen { get; set; }
+    /// <summary>
+    /// The verified trusted invocation context this invocation ran under, when
+    /// its request carried one. A request-named nested invocation narrows it
+    /// into the child's inherited context reference; a carrier that verified
+    /// nothing (a reader or fixture carrier) carries none.
+    /// </summary>
+    public JsonObject? TrustedContext { get; set; }
+    /// <summary>
+    /// The bounded allow decision the trusted context produced, bound to the
+    /// framing the invocation boot resolved. The nested invocation narrows only
+    /// from an allow decision; a carrier that carries no context carries none.
+    /// </summary>
+    public JsonObject? TrustedDecision { get; set; }
 }
 
 /// <summary>

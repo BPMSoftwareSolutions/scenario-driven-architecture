@@ -1,0 +1,72 @@
+{
+  "conformanceType": "kernel-execution-runtime-facts-conformance.v1",
+  "corpusId": "runtime-facts.inspection-only-session.v1",
+  "status": "TARGET - authored 2026-10-14 for the runtime-facts request (sfx-embody docs/request-sda-estate-observability-runtime-facts.md, R7). The vector is the specification; each language producer and the admitting host must satisfy it. TARGET marks behaviour pinned by the cited authorities; anything not pinned by evidence is named in `open`.",
+  "vectorId": "inspection-only-session",
+  "requirementRef": "R7",
+  "purpose": "Prove that inspection executes nothing (R7, gap G7): a session of reads over declarations, circuits, runs, receipts and the compile-only graph read emits zero admissions; exactly one explicit invocation command emits exactly one admission. Read authority is not invoke authority.",
+  "authority": [
+    "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json (rule execution-fact.no-execution-from-inspection)",
+    "capability-invocation-boundary.v1 (sfx-embody/sql/migrations/declare-invocation-boundary-contract.commit.sql): explicitUserAction, readAuthorityIndependent, inspectionStartsNoExecution",
+    "interfaces/sda-api/sda-api-v1.authority.json (read-capability-graph compile-only read: the host 'admits no run' and no testimony; read scopes separate from sda.runs.submit)",
+    "sfx-embody docs/request-sda-estate-observability-runtime-facts.md section 3 R7 (inspection-only session with zero admissions; one explicit command with exactly one)"
+  ],
+  "inputs": {
+    "session": "session:inspection-only",
+    "reads": [
+      { "read": "read-scenario-declarations", "target": "capability:alpha" },
+      { "read": "read-circuit", "target": "capability:alpha" },
+      { "read": "read-run", "target": "{run:existing}" },
+      { "read": "read-run-events", "target": "{run:existing}", "after": 0 },
+      { "read": "read-run-graph", "target": "{run:existing}", "rootExecutionId": "execution:graph:existing" },
+      { "read": "read-run-output", "target": "{run:existing}" },
+      { "read": "read-run-evidence", "target": "{run:existing}" },
+      { "read": "read-observation-telemetry-authority" },
+      { "read": "read-capability-graph", "target": "capability:alpha", "note": "compile-only read: declared to admit no run and produce no testimony" }
+    ],
+    "explicitCommands": [
+      { "command": "explicit-invocation", "run": "{run:new}", "capabilityRef": "capability:alpha", "graphId": "graph:alpha", "at": "2026-10-14T12:00:00.000Z" }
+    ],
+    "precondition": "{run:existing} is a run admitted before this session; its admission is outside the session scope"
+  },
+  "expected": {
+    "facts": [
+      {
+        "caseId": "reads",
+        "admissions": 0,
+        "assertion": "not one of the nine reads emits an admission fact; reading declarations, circuits, runs, receipts or the compile-only capability graph executes nothing"
+      },
+      {
+        "caseId": "explicit-invocation",
+        "eventId": "urn:sda-api:run-event:{run:new}:1",
+        "cursor": 1,
+        "laneKind": "run.admitted",
+        "payloadKind": "admission",
+        "runId": "{run:new}",
+        "rootExecutionId": "execution:graph:alpha",
+        "occurredAt": "2026-10-14T12:00:00.000Z",
+        "assertion": "the one explicit command yields exactly one admission fact"
+      }
+    ],
+    "outcomes": [
+      {
+        "read": "session evidence",
+        "admissionsFromReads": 0,
+        "admissionsFromExplicitCommands": 1,
+        "assertion": "the session's admitted-instance count increases by exactly one, attributable to the explicit command alone; read authority is independent of invoke authority"
+      },
+      {
+        "read": "compile-only capability graph read",
+        "admissions": 0,
+        "testimony": 0,
+        "assertion": "the declared compile-only read admits no run and emits no testimony even though it executes the kernel's composition read and compile steps"
+      }
+    ]
+  },
+  "open": [
+    "R7 asserts inspections emit no admissions; whether an inspection read may legitimately emit any other execution-fact kind (for example a correlation or interaction fact) is not declared. This vector asserts zero admissions from reads and, for the declared reads exercised here, no execution facts.",
+    "The per-language assurance declarations (R7's 'declare the per-language assurance and a probe') are registry content; their shape is not pinned by this corpus.",
+    "The declared read set names reads by intent; the concrete per-language read identities and command spellings are not pinned, and the vector binds them as suite substitutions.",
+    "The host-assigned runId byte form is not pinned; {run:existing} and {run:new} are suite-bound substitution symbols."
+  ]
+}

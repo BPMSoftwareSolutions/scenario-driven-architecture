@@ -19,7 +19,11 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from scenario_kernel.adapters.semantic_transformation_evaluator import value_at
-from scenario_kernel.kernel.bootstrap.observation import observation_timestamp
+from scenario_kernel.kernel.bootstrap.observation import observation_timestamp, stamp_execution_fact
+from scenario_kernel.kernel.bootstrap.trusted_invocation_authority import (
+    narrow_trusted_invocation_context,
+    trusted_invocation_request_digest,
+)
 
 _DATABASE_AUTHORITY_SOURCE = "DATABASE"
 _RETAIN_NESTED_EXECUTION = "retain-nested-execution"
@@ -144,7 +148,7 @@ def _invoke(
         observer = host.get("onObservation")
         if callable(observer):
             try:
-                observer(admission)
+                observer(stamp_execution_fact(admission))
             except Exception:  # noqa: BLE001 - observation is not execution authority
                 pass
     supplied_request = value_at(input_value, request_path)
@@ -169,6 +173,28 @@ def _invoke(
         if scenario_id is not None:
             request["scenario"] = scenario_id
             request["scenarioId"] = scenario_id
+        # A nested invocation under a verified trusted context inherits a
+        # narrowed reference: the parent's scope reduced to this child's exact
+        # framing and the parent's remaining budgets, never a broadened or
+        # re-minted authority. The child boot re-verifies the inherited
+        # context, so a child outside the parent scope is refused here with the
+        # declared scope code.
+        trusted_context = host.get("trustedContext")
+        trusted_decision = host.get("trustedDecision")
+        if trusted_context is not None and trusted_decision is not None:
+            request["verb"] = "invoke"
+            request["trustedContext"] = narrow_trusted_invocation_context(
+                {"decision": trusted_decision, "context": trusted_context},
+                {
+                    "scope": {
+                        "namespace": namespace_id,
+                        "capabilityId": capability_id,
+                        "scenarioId": scenario_id,
+                        "operation": "invoke",
+                    },
+                    "requestDigest": trusted_invocation_request_digest(request),
+                },
+            )
         delivery = invoke_declared_capability_in_session(
             request=request,
             read_query=read_query,

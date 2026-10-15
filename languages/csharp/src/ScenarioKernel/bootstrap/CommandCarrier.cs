@@ -30,7 +30,7 @@ public static class CommandCarrier
     private static readonly string[] RequestFields =
     [
         "object", "verb", "subject", "namespace", "input", "inputType", "query",
-        "as", "scenario", "format", "display", "observationAltitudes"
+        "as", "scenario", "format", "display", "observationAltitudes", "trustedContext"
     ];
 
     public static async Task<JsonObject> ReadOperationsAsync(DataAccess dataAccess, CancellationToken cancellationToken = default)
@@ -427,6 +427,12 @@ public static class CommandCarrier
                 if (request["inputType"] is not null) subjectRequest["inputType"] = request["inputType"]!.DeepClone();
                 if (request["namespace"] is not null) subjectRequest["namespace"] = request["namespace"]!.DeepClone();
                 if (selectedScenarioId is not null) subjectRequest["scenario"] = selectedScenarioId;
+                // The trusted context stays its own member: a reader operation
+                // that executes its subject under a context-bearing request
+                // carries the context into that invocation, where the boot's
+                // gate verifies it; it is never merged into the reader input.
+                if (request["trustedContext"] is not null)
+                    subjectRequest["trustedContext"] = request["trustedContext"]!.DeepClone();
                 var subjectTimings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
                 var subjectResult = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
                     subjectRequest, readQuery, sessionEvidence, dataAccess, sdaRoot, subjectTimings,

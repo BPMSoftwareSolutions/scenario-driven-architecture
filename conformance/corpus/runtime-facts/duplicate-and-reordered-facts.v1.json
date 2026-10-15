@@ -1,0 +1,104 @@
+{
+  "conformanceType": "kernel-execution-runtime-facts-conformance.v1",
+  "corpusId": "runtime-facts.duplicate-and-reordered-facts.v1",
+  "status": "TARGET - authored 2026-10-14 for the runtime-facts request (sfx-embody docs/request-sda-estate-observability-runtime-facts.md, R1/R6). The vector is the specification; each language producer and the admitting host must satisfy it. TARGET marks behaviour pinned by the cited authorities; anything not pinned by evidence is named in `open`.",
+  "vectorId": "duplicate-and-reordered-facts",
+  "requirementRef": "R1/R6",
+  "purpose": "Prove identity, dedup and conflict law (R1) and availability ordering (R6): facts dedup by their immutable eventId with equal content collapsing to one fact, equal eventId with divergent content withheld and surfaced as a conflict (never merged, renumbered or overwritten), and retained order never shows a fact at an instant earlier than its availability max(occurredAt, recordedAt).",
+  "authority": [
+    "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json (members eventId, occurredAt, recordedAt; rules execution-fact.dedup-and-conflict, execution-fact.availability-ordering)",
+    "interfaces/sda-api/sda-api-v1.authority.json (runEvent eventId urn:sda-api:run-event:<runId>:<cursor>; eventId source-assigned identity identical for every listener; monotonic cursor)",
+    "estate-activity-result.v1 (sfx-embody/sql/migrations/declare-estate-activity-contracts.commit.sql): dedup uses immutable eventIds, conflicting bytes for one id are withheld and diagnosed; late events honor availability max(occurredAt, recordedAt)"
+  ],
+  "inputs": {
+    "run": "{run:a}",
+    "graphId": "graph:alpha",
+    "cases": [
+      {
+        "caseId": "duplicate-identical",
+        "eventId": "urn:sda-api:run-event:{run:a}:1",
+        "payloadKind": "testimony",
+        "recordType": "cell-execution-testimony.v1",
+        "occurredAt": "2026-10-14T12:00:01.000Z",
+        "recordedAt": "2026-10-14T12:00:01.050Z",
+        "ingestions": 2,
+        "note": "the same fact with identical content is ingested twice (for example a re-delivered observation line)"
+      },
+      {
+        "caseId": "duplicate-divergent",
+        "eventId": "urn:sda-api:run-event:{run:a}:2",
+        "payloadKind": "failure",
+        "recordType": "execution-failure-testimony.v1",
+        "firstContent": { "failureCode": "CELL_EXECUTION_FAILED", "failureMessage": "binding missing" },
+        "secondContent": { "failureCode": "CELL_EXECUTION_FAILED", "failureMessage": "binding absent" },
+        "note": "the same eventId arrives twice with plainly divergent content"
+      },
+      {
+        "caseId": "reordered-arrival",
+        "facts": [
+          { "fact": "alpha", "occurredAt": "2026-10-14T12:00:01.000Z", "recordedAt": "2026-10-14T12:00:01.000Z" },
+          { "fact": "beta", "occurredAt": "2026-10-14T12:00:03.000Z", "recordedAt": "2026-10-14T12:00:03.000Z" },
+          { "fact": "gamma-late", "occurredAt": "2026-10-14T12:00:02.000Z", "recordedAt": "2026-10-14T12:00:04.000Z" }
+        ],
+        "note": "gamma-late occurred before beta but was recorded after it; arrival order is alpha, beta, gamma-late"
+      }
+    ]
+  },
+  "expected": {
+    "facts": [
+      {
+        "caseId": "duplicate-identical",
+        "eventId": "urn:sda-api:run-event:{run:a}:1",
+        "occurrences": 1,
+        "assertion": "two ingestions with equal eventId and identical content are one fact with one reader-visible identity; no second record, no renumbering"
+      },
+      {
+        "caseId": "duplicate-divergent",
+        "eventId": "urn:sda-api:run-event:{run:a}:2",
+        "retained": false,
+        "conflict": true,
+        "assertion": "the fact is withheld and surfaced as a conflict; neither content is displayed as the fact and the id is neither merged, renumbered nor overwritten"
+      },
+      {
+        "caseId": "reordered-arrival",
+        "retainedOrder": ["alpha", "beta", "gamma-late"],
+        "availability": [
+          { "fact": "alpha", "availability": "2026-10-14T12:00:01.000Z" },
+          { "fact": "beta", "availability": "2026-10-14T12:00:03.000Z" },
+          { "fact": "gamma-late", "availability": "2026-10-14T12:00:04.000Z" }
+        ],
+        "assertion": "retained order follows availability max(occurredAt, recordedAt), not occurredAt: gamma-late lands after beta although it occurred before beta, and is never shown at 12:00:02"
+      }
+    ],
+    "outcomes": [
+      {
+        "caseId": "duplicate-identical",
+        "read": "estate-activity-result.v1",
+        "assertion": "the instance's counted facts include the deduped fact once; repeated admissions or redeliveries of the same fact never increase counts"
+      },
+      {
+        "caseId": "duplicate-divergent",
+        "read": "estate-activity-result.v1",
+        "diagnostics": ["conflict for urn:sda-api:run-event:{run:a}:2"],
+        "assertion": "the conflict is diagnosed explicitly (withheld), never silent and never resolved by picking a winner"
+      },
+      {
+        "caseId": "reordered-arrival",
+        "read": "run events page with asOf 2026-10-14T12:00:03.500Z",
+        "assertion": "gamma-late (availability 12:00:04) is absent; alpha and beta are present; nothing after asOf affects display"
+      },
+      {
+        "caseId": "reordered-arrival",
+        "read": "run events page with asOf 2026-10-14T12:00:09.000Z",
+        "assertion": "all three facts are present in retained order by availability"
+      }
+    ]
+  },
+  "open": [
+    "Whether a re-delivered duplicate consumes a new cursor and is deduped on the lane, or is deduplicated before cursoring, is not pinned: interfaces/sda-api cursors a monotonic per-run sequence of emitted records while the envelope says two facts with equal eventId are one fact. The vector asserts one reader-visible fact, not cursor arithmetic.",
+    "The canonical comparison form for 'divergent content' (byte equality vs canonical JSON equality) is not declared; this vector uses plainly divergent failureMessage strings so any reasonable equality detects the conflict.",
+    "The conflict diagnostic's member names and placement are not declared; the vector asserts a surfaced conflict, not its shape.",
+    "asOf is named in estate-activity-result.v1's description but not its schema properties; its parameter placement is not pinned, and the vector asserts the visibility outcome, not the read binding.",
+    "The host-assigned runId byte form is not pinned; {run:a} is a suite-bound substitution symbol."
+  ]
+}

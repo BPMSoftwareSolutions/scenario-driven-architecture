@@ -126,6 +126,7 @@ public static class RequestNamedCapabilityInvocationProvider
             };
             if (namespaceId is not null) admission["namespaceId"] = namespaceId;
             if (scenarioId is not null) admission["scenarioId"] = scenarioId;
+            ExecutionFactEnvelope.Stamp(admission);
             carrier.OnObservation?.Invoke(admission);
         }
         // The declared request is the target's own CLI input: the direct entry
@@ -158,6 +159,21 @@ public static class RequestNamedCapabilityInvocationProvider
                 request["inputType"] = inputType.DeepClone();
             if (namespaceId is not null) request["namespace"] = namespaceId;
             if (scenarioId is not null) request["scenario"] = scenarioId;
+            // A nested invocation under a verified trusted context inherits a
+            // narrowed reference: the parent's scope reduced to this child's
+            // exact framing and the parent's remaining budgets, never a
+            // broadened or re-minted authority. The child boot re-verifies the
+            // inherited context, so a child outside the parent scope is refused
+            // here with the declared scope code.
+            if (carrier.TrustedContext is not null && carrier.TrustedDecision is not null)
+            {
+                request["verb"] = "invoke";
+                request["trustedContext"] = TrustedInvocationAuthority.NarrowTrustedInvocation(
+                    carrier.TrustedContext,
+                    carrier.TrustedDecision,
+                    TrustedInvocationAuthority.InvocationFraming(capabilityId, namespaceId, scenarioId, "invoke"),
+                    TrustedInvocationAuthority.RequestDigest(request));
+            }
             var delivery = await (sessionInvocation ?? InvokeSessionAsync)(
                 request,
                 carrier,

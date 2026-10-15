@@ -9,6 +9,15 @@ declared fields. The declared authority also names the bounded shape fields
 (input/outcome and provider exchange request/response), their payload byte
 bound and the per-event and per-invocation observation budgets this seam
 enforces.
+
+The same seam stamps the declared execution-fact envelope on every fact the
+runtime emits: ``kind`` from the one shared record-type mapping beside the
+record's own declared type (``observationType`` or ``testimonyType``),
+``occurredAt`` - the fact's own observed-at instant under the envelope name
+where it already stamps one, otherwise the emission instant - and the root
+execution identity the invocation carries. The admitting host's stamps
+(``runId``, ``recordedAt``, ``eventId``) never originate here, and a member the
+producer does not genuinely hold stays absent, never synthesized.
 """
 
 from __future__ import annotations
@@ -19,6 +28,7 @@ import json
 import math
 from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
+from functools import cache
 from typing import Any
 
 from scenario_kernel.platform.execution_graph_captured import EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE
@@ -32,6 +42,93 @@ def observation_timestamp() -> str:
         .isoformat(timespec="milliseconds")
         .replace("+00:00", "Z")
     )
+
+
+# The one shared execution-fact kind mapping (record type -> kind vocabulary).
+# The document is authored once under conformance/corpus/runtime-facts/; the
+# runtime consumes it and keeps no second copy, so no language's facts diverge.
+EXECUTION_FACT_KINDS_CONFORMANCE_TYPE = "kernel-execution-fact-kinds-conformance.v1"
+EXECUTION_FACT_KINDS_REFERENCE = "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json"
+
+
+@cache
+def execution_fact_kinds() -> Mapping[str, str]:
+    """The declared record-type to execution-fact kind mapping.
+
+    A mapping that cannot be read, or is not the declared conformance document,
+    resolves to no kinds: the fact keeps its gap and no kind is guessed.
+    """
+
+    from .runtime_configuration import SDA_KERNEL_ROOT
+
+    try:
+        document = json.loads((SDA_KERNEL_ROOT / EXECUTION_FACT_KINDS_REFERENCE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if (
+        not isinstance(document, Mapping)
+        or document.get("conformanceType") != EXECUTION_FACT_KINDS_CONFORMANCE_TYPE
+    ):
+        return {}
+    mapping: dict[str, str] = {}
+    record_types = document.get("recordTypes")
+    if isinstance(record_types, list):
+        for record in record_types:
+            if (
+                isinstance(record, Mapping)
+                and isinstance(record.get("recordType"), str)
+                and isinstance(record.get("kind"), str)
+            ):
+                mapping[record["recordType"]] = record["kind"]
+    return mapping
+
+
+def execution_fact_kind(observation_type: object) -> str | None:
+    """The shared mapping's kind for one emitted record type.
+
+    ``None`` means the record type is not mapped: the emitting lane records a
+    mapping finding and no kind is guessed.
+    """
+
+    if not isinstance(observation_type, str):
+        return None
+    return execution_fact_kinds().get(observation_type)
+
+
+def _execution_fact_record_type(fact: Mapping[str, Any]) -> str | None:
+    # A record's own declared type identity: the observation records carry
+    # observationType; the scheduler's testimony records carry testimonyType.
+    observed = fact.get("observationType")
+    if isinstance(observed, str):
+        return observed
+    testified = fact.get("testimonyType")
+    return testified if isinstance(testified, str) else None
+
+
+def stamp_execution_fact(fact: Mapping[str, Any]) -> dict[str, Any]:
+    """Stamp the declared execution-fact envelope members the producer holds.
+
+    ``kind`` is the shared mapping's kind for the record's own declared type
+    (``observationType`` or the testimony's ``testimonyType``) and rides beside
+    it; an unmapped record type keeps no kind - a mapping finding, never a
+    guess. ``occurredAt`` is the occurrence instant: the fact's own observed-at
+    instant under the envelope name where the fact already stamps one,
+    otherwise the emission instant. The envelope's host-side members
+    (``runId``, ``recordedAt``, ``eventId``) are never produced here;
+    ``admissionRef`` and ``authorityRevision`` stay absent until the runtime
+    genuinely holds them.
+    """
+
+    stamped = dict(fact)
+    kind = execution_fact_kind(_execution_fact_record_type(stamped))
+    if kind is not None:
+        stamped["kind"] = kind
+    if stamped.get("occurredAt") is None:
+        observed_at = stamped.get("observedAt")
+        stamped["occurredAt"] = (
+            observed_at if isinstance(observed_at, str) and observed_at else observation_timestamp()
+        )
+    return stamped
 
 
 def _scalar_member(value: object) -> bool:
@@ -353,7 +450,7 @@ def create_testimony_sink(
                     return
             else:
                 return
-            observe({**testimony, "observedAt": observation_timestamp()})
+            observe(stamp_execution_fact({**testimony, "observedAt": observation_timestamp()}))
         except Exception:  # noqa: BLE001 - testimony is not execution authority
             return
 

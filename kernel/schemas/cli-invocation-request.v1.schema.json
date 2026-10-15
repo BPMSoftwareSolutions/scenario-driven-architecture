@@ -23,6 +23,10 @@
       "minItems": 1,
       "uniqueItems": true,
       "items": { "type": "string", "minLength": 1 }
+    },
+    "trustedContext": {
+      "type": "object",
+      "description": "The opaque trusted invocation context, carried strictly separate from business input (kernel/semantic-authority/execution/trusted-invocation-authority.semantic-authority.json). Populated only from a verified channel; never manufactured by a caller claim, model output or catalog text."
     }
   }
 }

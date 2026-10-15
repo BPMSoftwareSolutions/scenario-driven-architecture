@@ -153,6 +153,7 @@ const KEY_FIELDS = EVENT_KEY_PRESERVED_FIELDS;
 function keyedTestimony(): Record<string, unknown> {
   return {
     testimonyType: 'cell-execution-testimony.v1',
+    kind: 'testimony',
     cellId: 'cell:scenario:resolve-equity-market-price-evidence',
     cellExecutionId: 'execution:cell:1',
     rootExecutionId: 'execution:graph:resolve-equity-market-price-evidence',

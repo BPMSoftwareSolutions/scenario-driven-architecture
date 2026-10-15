@@ -32,6 +32,13 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
         return JsonNode.Parse(File.ReadAllText(path))!.AsObject();
     });
 
+    private static readonly Lazy<JsonObject> RuntimeFactsNestedCall = new(() =>
+    {
+        var path = Path.Combine(RepositoryPaths.RepositoryRoot,
+            "conformance", "corpus", "runtime-facts", "nested-call.v1.json");
+        return JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+    });
+
     private static JsonArray Vectors => Corpus.Value["vectors"]!.AsArray();
 
     private static JsonObject Vector(string vectorId) =>
@@ -96,6 +103,69 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
         Assert.False(string.IsNullOrEmpty(admission["observedAt"]!.GetValue<string>()));
         Assert.Equal(expected["rootExecutionId"]!.GetValue<string>(), receivedRoot);
         Assert.Equal("child-capability", envelope!["capabilityId"]!.GetValue<string>());
+        // The admission is an execution fact of the nested child: the declared
+        // kind rides beside observationType, occurredAt is the admission's own
+        // observed-at instant, and the nested root identity is distinct from
+        // the parent root it links back to.
+        Assert.Equal("admission", admission["kind"]!.GetValue<string>());
+        Assert.Equal(admission["observedAt"]!.GetValue<string>(), admission["occurredAt"]!.GetValue<string>());
+        Assert.Equal(expected["rootExecutionId"]!.GetValue<string>(), admission["rootExecutionId"]!.GetValue<string>());
+        Assert.NotEqual(admission["parentRootExecutionId"]!.GetValue<string>(), admission["rootExecutionId"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task The_runtime_facts_nested_call_vector_pins_the_admission_event()
+    {
+        var vector = RuntimeFactsNestedCall.Value;
+        var parent = vector["inputs"]!["parentRun"]!.AsObject();
+        var invoking = vector["inputs"]!["invoking"]!.AsObject();
+        var nested = vector["inputs"]!["nested"]!.AsObject();
+        var observed = new List<JsonObject>();
+        var carrier = Carrier(withSession: true);
+        var observedCarrier = new CarrierContext
+        {
+            SdaRoot = carrier.SdaRoot,
+            DataAccess = carrier.DataAccess,
+            Host = carrier.Host,
+            InvocationChain = carrier.InvocationChain,
+            OnObservation = observed.Add
+        };
+        observedCarrier.ReadQuery = carrier.ReadQuery;
+        observedCarrier.SessionEvidence = carrier.SessionEvidence;
+        await RequestNamedCapabilityInvocationProvider.InvokeRequestNamedCapability(
+            Corpus.Value["configuration"]!.AsObject(),
+            new JsonObject
+            {
+                ["capabilityId"] = nested["capabilityId"]!.GetValue<string>(),
+                ["namespace"] = nested["namespaceId"]!.GetValue<string>(),
+                ["scenario"] = nested["scenarioId"]!.GetValue<string>(),
+                ["input"] = new JsonObject()
+            },
+            null,
+            observedCarrier,
+            CancellationToken.None,
+            (_, _, _, _, _, _) => Task.FromResult(new JsonObject
+            {
+                ["outcome"] = new JsonObject { ["result"] = new JsonObject { ["status"] = "ok" } }
+            }),
+            new GraphExecutionContext(
+                parent["graphId"]!.GetValue<string>(),
+                invoking["cellId"]!.GetValue<string>(),
+                invoking["cellExecutionId"]!.GetValue<string>(),
+                parent["rootExecutionId"]!.GetValue<string>(),
+                null, null, null, null));
+        var admission = Assert.Single(observed);
+        Assert.Equal("nested-capability-invocation.v1", admission["observationType"]!.GetValue<string>());
+        Assert.Equal("admission", admission["kind"]!.GetValue<string>());
+        Assert.Equal(nested["capabilityId"]!.GetValue<string>(), admission["capabilityId"]!.GetValue<string>());
+        Assert.Equal(nested["namespaceId"]!.GetValue<string>(), admission["namespaceId"]!.GetValue<string>());
+        Assert.Equal(nested["scenarioId"]!.GetValue<string>(), admission["scenarioId"]!.GetValue<string>());
+        Assert.Equal(nested["childRootExecutionId"]!.GetValue<string>(), admission["rootExecutionId"]!.GetValue<string>());
+        Assert.Equal(parent["rootExecutionId"]!.GetValue<string>(), admission["parentRootExecutionId"]!.GetValue<string>());
+        Assert.Equal(invoking["cellId"]!.GetValue<string>(), admission["invokingCellId"]!.GetValue<string>());
+        Assert.Equal(invoking["cellExecutionId"]!.GetValue<string>(), admission["invokingCellExecutionId"]!.GetValue<string>());
+        Assert.False(string.IsNullOrEmpty(admission["occurredAt"]!.GetValue<string>()));
+        Assert.Equal(admission["observedAt"]!.GetValue<string>(), admission["occurredAt"]!.GetValue<string>());
     }
 
     [Fact]
