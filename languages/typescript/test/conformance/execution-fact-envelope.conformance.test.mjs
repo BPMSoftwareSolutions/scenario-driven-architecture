@@ -240,7 +240,7 @@ test('a root invocation emits the process-ingress admission with its exact decla
 // travel); the host's own stamps are never on a producer-stamped fact.
 const TELEMETRY_AUTHORITY = {
   observationFields: ['observationType', 'testimonyType', 'kind', 'observedAt', 'occurredAt',
-    'rootExecutionId', 'phase', 'status',
+    'rootExecutionId', 'phase', 'status', 'outcomeContractId', 'disposition', 'outcomeVariant',
     'surface', 'receiptRef', 'authenticatedClientRef', 'classification', 'classificationBasis', 'callerSuppliedLabel'],
   entryFields: ['status', 'text'],
   objectFields: { display: ['entry'], providerEvidence: ['reachedStage'] }
@@ -283,4 +283,117 @@ test('a stamped nested admission keeps the envelope members through the allowlis
   assert.equal(emitted.rootExecutionId, admitted.rootExecutionId);
   for (const member of [...HOST_STAMPED, ...NEVER_SYNTHESIZED])
     assert.equal(Object.hasOwn(emitted, member), false, member);
+});
+
+// The declared invocation path (the command carrier's direct invocation): the
+// requested capability's own declared graph executes under the command, and
+// the boot's outcome resolution emits the return fact. The fixture resolves a
+// scheduler-shaped outcome carrying its declared contract identity, disposition
+// and variant, so the fact's held members and their exact set are pinned.
+const INVOKE_OPERATIONS = {
+  operations: { invoke: { object: 'capability', verb: 'invoke', subject: true, subjectField: 'capabilityId',
+    input: 'required', inputType: true, execution: 'invocation' } },
+  defaultView: 'meaning', defaultFormat: 'text'
+};
+const DECLARED_OUTCOME = {
+  disposition: 'completed',
+  outcome: { contractId: 'hello-world-greeting.v1', payload: { message: 'Hello, World!' } },
+  outcomeVariant: 'TERMINAL',
+  cellTestimony: [],
+  edgeTestimony: []
+};
+
+function invocationFacts({ resolved = DECLARED_OUTCOME, failExecution = false } = {}) {
+  const facts = declaredGraphFacts();
+  const resolveMechanic = async () => (configuration, state) => {
+    if (failExecution) throw new Error('DECLARED_GRAPH_EXECUTION_FAILED');
+    return { ...state, canonicalGraph: structuredClone(CANONICAL_GRAPH), canonicalGraphDigest: CANONICAL_DIGEST,
+      ...structuredClone(resolved) };
+  };
+  return { ...facts, resolveMechanic };
+}
+
+async function runInvoke({ rootExecutionId, onObservation, resolved, failExecution } = {}) {
+  const facts = invocationFacts({ resolved, failExecution });
+  return executeDatabaseCommand(
+    { deliveryType: 'sfx-command-delivery.v1', operation: 'capability invoke',
+      request: { object: 'capability', verb: 'invoke', subject: 'say-hello-world', input: {} } },
+    { sdaRoot: process.cwd(), commandOperations: INVOKE_OPERATIONS, cliInvocationContract: CLI_INVOCATION_CONTRACT,
+      readQuery: facts.readQuery, readAuthority: async () => structuredClone(facts.bundle),
+      resolveMechanic: facts.resolveMechanic,
+      ...(rootExecutionId === undefined ? {} : { rootExecutionId }),
+      ...(onObservation === undefined ? {} : { onObservation }) });
+}
+
+test('the declared outcome resolution emits exactly one return fact for the root instance', async () => {
+  const observed = [];
+  const result = await runInvoke({ onObservation: value => observed.push(value) });
+  assert.equal(result.disposition, 'terminated');
+  const returns = observed.filter(value => value.observationType === 'execution-outcome-returned.v1');
+  assert.equal(returns.length, 1, 'a resolved instance emits exactly one return fact');
+  const fact = returns[0];
+  assert.equal(fact.kind, kindFor('execution-outcome-returned.v1'));
+  assert.equal(fact.kind, 'return');
+  assert.equal(fact.rootExecutionId, 'execution:graph:say-hello-world');
+  assert.equal(fact.outcomeContractId, 'hello-world-greeting.v1',
+    'the outcome contract identity comes from the resolved outcome\'s own declared contract');
+  assert.equal(fact.disposition, 'completed');
+  assert.equal(fact.outcomeVariant, 'TERMINAL');
+  assert.match(fact.occurredAt, RFC3339_UTC);
+  assert.deepEqual(Object.keys(fact).sort(), ['disposition', 'kind', 'observationType', 'occurredAt',
+    'outcomeContractId', 'outcomeVariant', 'rootExecutionId'].sort(),
+    'the fact carries exactly the declared members it holds and no host stamp');
+  for (const member of [...HOST_STAMPED, ...NEVER_SYNTHESIZED])
+    assert.equal(Object.hasOwn(fact, member), false, member);
+});
+
+test('a nested child instance emits its own return fact under its nested root', async () => {
+  const nestedRoot = 'nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1';
+  const observed = [];
+  await runInvoke({ rootExecutionId: nestedRoot, onObservation: value => observed.push(value) });
+  const returns = observed.filter(value => value.observationType === 'execution-outcome-returned.v1');
+  assert.equal(returns.length, 1);
+  assert.equal(returns[0].kind, 'return');
+  assert.equal(returns[0].rootExecutionId, nestedRoot,
+    'the child carries its own nested root, never the run default root');
+  assert.notEqual(returns[0].rootExecutionId, 'execution:graph:say-hello-world');
+  assert.equal(returns[0].outcomeContractId, 'hello-world-greeting.v1');
+});
+
+test('members the resolved outcome does not hold are omitted, never synthesized', async () => {
+  const observed = [];
+  await runInvoke({ resolved: {}, onObservation: value => observed.push(value) });
+  const returns = observed.filter(value => value.observationType === 'execution-outcome-returned.v1');
+  assert.equal(returns.length, 1);
+  assert.deepEqual(Object.keys(returns[0]).sort(),
+    ['kind', 'observationType', 'occurredAt', 'rootExecutionId'].sort(),
+    'a contract, disposition or variant the runtime does not hold stays absent');
+});
+
+test('an invocation that never resolves its outcome emits no return fact', async () => {
+  const observed = [];
+  await assert.rejects(() => runInvoke({ failExecution: true, onObservation: value => observed.push(value) }),
+    error => error.message === 'DECLARED_GRAPH_EXECUTION_FAILED');
+  assert.equal(observed.filter(value => value.observationType === 'execution-outcome-returned.v1').length, 0,
+    'a failure path emits no return fact');
+});
+
+test('a compile-only stop emits no return fact', async () => {
+  const observed = [];
+  const result = await runCompile({ onObservation: value => observed.push(value) });
+  assert.equal(result.disposition, 'terminated');
+  assert.equal(observed.filter(value => value.observationType === 'execution-outcome-returned.v1').length, 0,
+    'no outcome was resolved, so no return fact exists');
+});
+
+test('the return fact rides the emission seam with its declared members flat', async () => {
+  const emit = createObservationFilter(TELEMETRY_AUTHORITY);
+  const lines = [];
+  await runInvoke({ onObservation: value => lines.push(JSON.stringify(emit(value))) });
+  const text = lines.join('\n');
+  assert.match(text, /"kind":"return"/);
+  assert.match(text, /"rootExecutionId":"execution:graph:say-hello-world"/);
+  assert.match(text, /"outcomeContractId":"hello-world-greeting.v1"/);
+  assert.match(text, /"disposition":"completed"/);
+  assert.match(text, /"outcomeVariant":"TERMINAL"/);
 });

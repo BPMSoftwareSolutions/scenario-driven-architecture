@@ -197,11 +197,18 @@ public static class InvocationBoot
         outputFacts["formatRequested"] = request["format"] is not null;
         var outputExperience = CommandOutputExperience.Resolve(outputFacts);
         var captured = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+        // The instance's own root as the invocation stamps it on its facts: the
+        // carried root of a request-named nested child, otherwise the captured
+        // canonical graph's run default. It stays null while the runtime holds
+        // no root; a root is never synthesized from declared sources.
+        var instanceRootExecutionId = string.IsNullOrEmpty(rootExecutionId) ? null : rootExecutionId;
         void Capture(JsonNode? state, JsonObject operation, JsonObject? binding)
         {
-            if (!captured.ContainsKey("plan") && state is JsonObject stateObject && stateObject["canonicalGraph"] is JsonObject)
+            if (!captured.ContainsKey("plan") && state is JsonObject stateObject && stateObject["canonicalGraph"] is JsonObject plannedGraph)
             {
                 captured["plan"] = stateObject.DeepClone();
+                if (instanceRootExecutionId is null)
+                    instanceRootExecutionId = "execution:" + plannedGraph["graphId"]?.GetValue<string>();
                 try { TryEmitRootAdmissionFacts(stateObject, Observe, rootExecutionId, trustedDecision); }
                 catch { /* Admission observation is not execution authority. */ }
                 try { TryEmitExecutionGraphCaptured(stateObject, Observe, rootExecutionId); }
@@ -485,6 +492,23 @@ public static class InvocationBoot
         }
         if (observedPathDigest is not null) outcomeEnvelope["observedPathDigest"] = observedPathDigest;
         ObservePhase("delivery-finalization", "completed");
+        // The invocation's declared outcome is resolved and assembled: the
+        // delivery result below is what the caller receives. The return fact
+        // rides the observation channel once, at this resolution and nowhere
+        // else. A failure that threw - a refusal, a rejected read, a crash -
+        // never reaches this seam, so an invocation that never resolved its
+        // outcome emits none; the compile-only stop returned before it;
+        // process exit, idle time and disconnection have no path to this
+        // fact, and a missing fact establishes nothing about completion,
+        // failure or inactivity. The fact carries only the members this
+        // instance genuinely holds; its absent members stay absent, never
+        // synthesized.
+        var returnFact = ExecutionFactEnvelope.OutcomeReturnedFact(outcome, instanceRootExecutionId);
+        if (returnFact is not null)
+        {
+            try { Observe(ExecutionFactEnvelope.Stamp(returnFact)); }
+            catch { /* Observation is not execution authority. */ }
+        }
         return new JsonObject
         {
             ["disposition"] = "terminated",

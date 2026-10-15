@@ -1,6 +1,6 @@
 import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
 import { resolveOutput } from './command-output.mjs';
-import { stampExecutionFact } from './execution-fact-envelope.mjs';
+import { outcomeReturnedFact, stampExecutionFact } from './execution-fact-envelope.mjs';
 import { createHash } from 'node:crypto';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
@@ -640,9 +640,15 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   let plan = null;
   let planAltitudeByCellId = null;
   let capturedRecordFailure = null;
+  // The invocation instance's own root as its facts will stamp it: the carried
+  // root for a request-named nested child, otherwise the captured canonical
+  // graph's run default root. It stays null while the runtime holds no root;
+  // a root is never synthesized from declared sources.
+  let instanceRootExecutionId = rootExecutionId ?? null;
   const capturePlan = value => {
     if (plan !== null || !object(value) || !object(value.canonicalGraph)) return;
     plan = value;
+    if (instanceRootExecutionId === null) instanceRootExecutionId = 'execution:' + value.canonicalGraph.graphId;
     planAltitudeByCellId = new Map((value.canonicalGraph.cells ?? []).map(cell => [cell.cellId, cell.altitude]));
     // The direct invocation's admission capture rides immediately before the
     // graph-capture observation - the same seam and record shape the boot
@@ -832,6 +838,21 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   }
   const observedPathDigest = requestSpec.observationAltitudes === true && typeof outcome?.observedPathDigest === 'string'
     ? outcome.observedPathDigest : undefined;
+  // The invocation's declared outcome is resolved and assembled: the delivery
+  // result below is what the caller receives. The return fact rides the
+  // observation channel once, at this resolution and nowhere else, for the
+  // invocation itself. The declared compile-only stop returned above before
+  // any outcome resolved, a declared read serves its reader and is inspection
+  // rather than an admitted instance, and every failure path above threw - so
+  // no return fact exists for an invocation that never resolved its outcome.
+  // Process exit, idle time and disconnection have no path to this fact, and
+  // a missing fact establishes nothing about completion, failure or
+  // inactivity. The fact carries only the members this instance genuinely
+  // holds; its absent members stay absent, never synthesized.
+  if (directInvocation) {
+    const returnFact = outcomeReturnedFact(outcome, instanceRootExecutionId);
+    if (returnFact !== null) observe(returnFact);
+  }
   return { disposition: 'terminated',
     outcome: { capabilityId: request.object === 'provider' && readerCapability !== undefined ? readerCapability : selection.capabilityId,
       scenarioId: selected.scenario_id, result: outcome, executions: [], observations: [],

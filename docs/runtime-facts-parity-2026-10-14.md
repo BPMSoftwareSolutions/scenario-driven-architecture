@@ -77,7 +77,8 @@ plus the trusted-invocation verifier row.
 
 | Language | Status | Evidence |
 | --- | --- | --- |
-| csharp / node / python / go / java / cpp | UNREGISTERED | The gate is a host-lane law; producers emit failure testimony only from declared failure evidence. |
+| csharp / node / python | ADMITTED | The declared return carrier `execution-outcome-returned.v1` (kind=return) is emitted exactly when the invocation's outcome is resolved and captured - root and nested, each under its own root, carrying `outcomeContractId`/`disposition`/`outcomeVariant` where genuinely held; throwing failures and the compile-only stop emit none (failure facts cover those). C# `ExecutionFactEnvelope.OutcomeReturnedFact`; Node `outcomeReturnedFact` (boot + direct invocation path); Python `execution_outcome_returned_record`. Suites: within C# 549 / Node 117+499 / Python 900. |
+| go / java / cpp | UNREGISTERED | No producer. |
 | host (sda-api) | ADMITTED | `services/sda-api/src/supervisor.ts` (`run.exited` classifies per the shared mapping). `test/runtime-facts.test.ts` - "run.exited classifies per the shared mapping: process mechanics are never outcomes" (within the 52). |
 
 ### Trusted-invocation verifier (authority status: draft)
@@ -153,25 +154,34 @@ such).
 4. **Trusted-channel separation unproven end-to-end.** No vector in the shared
    CLI invocation contract corpus carries `trustedContext`; the channel
    separation is proven only at the verifier and carrier suites.
-5. **Mapping gaps remaining:** `return`, `interaction` and `gap` still have no
-   evidence-backed record-type carriers; `correlation` now maps
-   `execution-correlation-capture.v1`.
+5. **Mapping gaps remaining:** `interaction` and `gap` still have no
+   evidence-backed record-type carriers; `correlation` maps
+   `execution-correlation-capture.v1`, `return` maps
+   `execution-outcome-returned.v1`, and the process ingress admission maps
+   `execution-ingress-capture.v1`.
 6. **Live correlation channel provisioning** (identity boundary): the capture
    mechanism is implemented, suite-proven in all three languages, and
    live-proven in Python with a locally provisioned channel key; the real
    verified channel remains outside SDA.
+7. **Python no-cell nested ingress parity gap** (recorded by the return-carrier
+   lane): on the no-cell request-named child route the Python boot cannot
+   distinguish a nested child from a process root and emits a process-ingress
+   `execution-ingress-capture.v1` under `execution:graph:<child>`; Node
+   suppresses it via the `nestedInvocation` marker and C# excludes nested
+   roots. The return fact is correct on that route; the fix is a Python-side
+   marker mirroring Node's.
 
 ## 5. Suite ground truth (re-run in this lane)
 
 | Command (repo root unless noted) | Result | Exit |
 | --- | --- | --- |
-| `dotnet test languages\csharp\tests\ScenarioKernel.ConformanceTests\ScenarioKernel.ConformanceTests.csproj -c Release` | Passed 542, Failed 0, Total 542 | 0 |
+| `dotnet test languages\csharp\tests\ScenarioKernel.ConformanceTests\ScenarioKernel.ConformanceTests.csproj -c Release` | Passed 549, Failed 0, Total 549 | 0 |
 | `dotnet test ... --filter "FullyQualifiedName~TrustedInvocation"` | Passed 15, Failed 0 | 0 |
-| `dotnet test ... --filter "FullyQualifiedName~ExecutionFactEnvelope"` | Passed 14, Failed 0 | 0 |
-| `& "C:\Program Files\nodejs\npm.cmd" --prefix languages/typescript test` | batch 1: 111 pass / 0 fail; batch 2 (`test:sej`): 499 pass / 0 fail | 0 |
-| `node --test` the three trusted-invocation, envelope and request-named provider suites (languages/typescript) | 59 pass / 0 fail combined | 0 |
-| `languages\python\.venv\Scripts\python -m pytest languages/python/tests/conformance -q` | 892 passed | 0 |
-| `... -m pytest .../test_trusted_invocation_authority.py .../test_execution_fact_envelope.py .../test_request_named_capability_invocation.py -q` | 55 passed (18 / 13 / 24) | 0 |
+| `dotnet test ... --filter "FullyQualifiedName~ExecutionFactEnvelope"` | Passed 21, Failed 0 | 0 |
+| `& "C:\Program Files\nodejs\npm.cmd" --prefix languages/typescript test` | batch 1: 117 pass / 0 fail; batch 2 (`test:sej`): 499 pass / 0 fail | 0 |
+| `node --test` the three trusted-invocation, envelope and request-named provider suites (languages/typescript) | 65 pass / 0 fail combined | 0 |
+| `languages\python\.venv\Scripts\python -m pytest languages/python/tests/conformance -q` | 900 passed | 0 |
+| `... -m pytest .../test_trusted_invocation_authority.py .../test_execution_fact_envelope.py .../test_request_named_capability_invocation.py -q` | 63 passed (18 / 19 / 26) | 0 |
 | `& "C:\Program Files\nodejs\npm.cmd" test` (workdir `services\sda-api`) | 52 pass / 0 fail (includes `runtime-facts` 5, `buffer` 12, `graph` 5, `inspection-probe` 1) | 0 |
 
 Observed environment notes: the services/sda-api `npm test` run emits a stray
@@ -213,3 +223,15 @@ installed filter. Suite totals after this update: C# 542, Node 111 + 499,
 Python 892, host 52; the registry findings above carry the same state. What
 still waits: real channel provisioning for live correlation grouping (identity
 boundary) and the `return`/`gap`/`interaction` carriers.
+
+### Return carrier (same day, after the capture-side update)
+
+R8's per-language outcome gap is closed: the declared return carrier
+`execution-outcome-returned.v1` (kind=return) is emitted at the boot's outcome
+resolution in C#, Node and Python - root and nested, each under its own root,
+members only when genuinely held; failures and compile-only stops emit none, so
+a missing return still establishes nothing. Suite totals after this update:
+C# 549, Node 117 + 499, Python 900, host 52. Registered in the parity registry;
+the desktop Estate's RETURNED state is now representable from SDA facts alone,
+and the platform's declared requirement ("an SDA-owned declared outcome fact")
+is met. Remaining mapping gaps: `interaction` and `gap`.

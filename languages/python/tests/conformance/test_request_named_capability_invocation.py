@@ -8,13 +8,17 @@ same file drives the C# and Node bindings.
 
 from __future__ import annotations
 
+import copy
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from scenario_kernel.kernel.bootstrap import declared_operation_carrier
 from scenario_kernel.kernel.bootstrap.data_access import DataAccess
+from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
 from scenario_kernel.platform.request_named_capability_invocation_provider import (
     create_request_named_capability_invocation_provider,
     invoke_request_named_capability,
@@ -179,6 +183,164 @@ def test_repeated_invocations_of_one_graph_mint_distinct_child_roots() -> None:
         )
         roots.append(observed[0]["rootExecutionId"])
     assert roots == vector["expectedRoots"]
+
+
+# The nested child boot executes under the provider's own pinned session: the
+# child's declared outcome resolution emits its return fact at the child root,
+# never the parent root, and a no-cell child carries the child's own captured
+# run default root.
+
+_SESSION_IDENTITY: dict[str, Any] = {
+    "snapshotId": "snapshot:conformance",
+    "projectionDigest": "sha256:" + ("0" * 64),
+    "viewDefinitionDigest": "sha256:" + ("1" * 64),
+}
+_CHILD_GRAPH: dict[str, Any] = {
+    "graphId": "graph:child-capability",
+    "cells": [],
+    "edges": [],
+}
+_CHILD_DIGEST = "sha256:" + ("a" * 64)
+_CHILD_GRAPH_SOURCE: dict[str, Any] = {
+    "executionAuthorities": [
+        {
+            "owningScenarioId": "child",
+            "operations": [{"kind": "invoke-port", "portId": "compile"}],
+        }
+    ],
+    "interfaceAuthority": {
+        "portBindings": [
+            {"portId": "compile", "configuration": {"platformCapabilityId": "test-compile"}}
+        ]
+    },
+}
+
+
+def _child_boot_data_access() -> DataAccess:
+    def read(
+        read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None
+    ) -> object:
+        if read_id == "execution-delivery":
+            return {
+                "recordsets": [
+                    [
+                        {
+                            "configuration": json.dumps(
+                                {
+                                    "capabilityId": "run-declared-graph",
+                                    "requestExpression": "request",
+                                    "resultExpression": "result",
+                                }
+                            ),
+                            "provider_id": "test-provider",
+                        }
+                    ],
+                    [{"default_target": "test-target"}],
+                ],
+                **_SESSION_IDENTITY,
+            }
+        if read_id == "capability-authority":
+            return {
+                "recordsets": [
+                    [{"scenario_id": "child", "graph_source": json.dumps(_CHILD_GRAPH_SOURCE)}]
+                ],
+                **_SESSION_IDENTITY,
+            }
+        return {"recordsets": [[]], **_SESSION_IDENTITY}
+
+    return DataAccess(authority={}, read=read)
+
+
+def _child_boot_host(observed: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "sdaRoot": REPOSITORY_ROOT,
+        "readQuery": lambda statement, options=None: {},
+        "dataAccess": _child_boot_data_access(),
+        "sessionEvidence": ReadSessionEvidence(),
+        "invocationChain": (),
+        "onObservation": observed.append,
+    }
+
+
+def _monkeypatch_child_compile(monkeypatch: pytest.MonkeyPatch) -> None:
+    def resolve_mechanic(
+        binding: Mapping[str, Any], sda_root: object, *, invocation: str = "configuration"
+    ) -> Any:
+        def compile_mechanic(configuration: object, state: object, port_context: object) -> object:
+            return {
+                **(state if isinstance(state, Mapping) else {}),
+                "canonicalGraph": copy.deepcopy(_CHILD_GRAPH),
+                "canonicalGraphDigest": _CHILD_DIGEST,
+            }
+
+        return compile_mechanic
+
+    def scheduler_providers(sda_root: object, host: Mapping[str, Any]) -> dict[str, Any]:
+        return {}
+
+    monkeypatch.setattr(declared_operation_carrier, "resolve_platform_mechanic", resolve_mechanic)
+    monkeypatch.setattr(
+        declared_operation_carrier, "resolve_scheduler_providers", scheduler_providers
+    )
+
+
+def test_a_nested_child_boot_emits_its_own_return_fact_under_the_nested_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    observed: list[dict[str, Any]] = []
+    _monkeypatch_child_compile(monkeypatch)
+    provider = create_request_named_capability_invocation_provider(_child_boot_host(observed))
+    envelope = provider(
+        {"capabilityId": "child-capability", "input": {}},
+        {
+            "configuration": {"binding": {"configuration": CORPUS["configuration"]}},
+            "graphId": "graph:nested-ingress-parent",
+            "cellId": "cell:nested-ingress",
+            "cellExecutionId": "execution:cell:nested-ingress",
+            "rootExecutionId": "execution:root:nested-ingress",
+        },
+    )
+    assert envelope["outcomeValue"]["disposition"] == "terminated"
+    types = [event.get("observationType") for event in observed]
+    assert "nested-capability-invocation.v1" in types, "the nested admission rides the channel"
+    assert "execution-graph-captured.v1" in types, "the child's plan capture happened"
+    assert "execution-ingress-capture.v1" not in types, (
+        "a nested child never carries the process-ingress admission"
+    )
+    returns = [
+        event for event in observed if event.get("observationType") == "execution-outcome-returned.v1"
+    ]
+    assert len(returns) == 1, "the child boot emits exactly one return fact for its instance"
+    assert returns[0]["kind"] == "return"
+    assert returns[0]["rootExecutionId"] == "nested:execution:cell:nested-ingress", (
+        "the child return carries its own nested root"
+    )
+    assert all(event.get("rootExecutionId") != "execution:root:nested-ingress" for event in returns), (
+        "the child return never carries the parent root"
+    )
+    for member in ("runId", "recordedAt", "eventId", "admissionRef", "authorityRevision"):
+        assert member not in returns[0], member
+
+
+def test_the_no_cell_child_boot_emits_its_return_fact_under_its_own_default_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    observed: list[dict[str, Any]] = []
+    _monkeypatch_child_compile(monkeypatch)
+    envelope = invoke_request_named_capability(
+        CORPUS["configuration"],
+        {"capabilityId": "child-capability", "input": {}},
+        _child_boot_host(observed),
+    )
+    assert envelope["disposition"] == "terminated"
+    returns = [
+        event for event in observed if event.get("observationType") == "execution-outcome-returned.v1"
+    ]
+    assert len(returns) == 1, "the child boot emits exactly one return fact for its instance"
+    assert returns[0]["kind"] == "return"
+    assert returns[0]["rootExecutionId"] == "execution:graph:child-capability", (
+        "the no-cell child return carries the child's own captured run default root"
+    )
 
 
 def test_inventory_registry_declares_the_request_named_profiles_and_direct_event_port() -> None:

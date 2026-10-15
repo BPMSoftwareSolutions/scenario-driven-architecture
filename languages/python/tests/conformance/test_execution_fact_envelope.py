@@ -564,3 +564,173 @@ def test_the_ingress_and_correlation_capture_members_survive_the_declared_allowl
     assert correlation is not None
     correlation_fact = stamp_execution_fact(correlation)
     assert apply_filter(correlation_fact) == correlation_fact
+
+
+# R8: the invocation's declared outcome resolved and captured. The boot emits
+# the return fact once at outcome resolution - root and nested child each under
+# their own root - carrying only the members it genuinely holds. Every failure
+# path throws before the seam and the compile-only stop resolves no outcome, so
+# neither emits; process exit, idle time and disconnection have no path here.
+
+_DECLARED_OUTCOME: dict[str, Any] = {
+    "disposition": "completed",
+    "outcome": {"contractId": "hello-world-greeting.v1", "payload": {"message": "Hello, World!"}},
+    "outcomeVariant": "TERMINAL",
+    "cellTestimony": [],
+    "edgeTestimony": [],
+}
+
+
+def _resolved_mechanic(
+    resolved: Mapping[str, Any], fail_execution: bool
+) -> Callable[..., Callable[..., object]]:
+    def resolve_mechanic(
+        binding: Mapping[str, Any], sda_root: object, *, invocation: str = "configuration"
+    ) -> Callable[..., object]:
+        def execute_mechanic(configuration: object, state: object, port_context: object) -> object:
+            if fail_execution:
+                raise RuntimeError("DECLARED_GRAPH_EXECUTION_FAILED")
+            return {
+                **(state if isinstance(state, Mapping) else {}),
+                "canonicalGraph": copy.deepcopy(_CANONICAL_GRAPH),
+                "canonicalGraphDigest": _CANONICAL_DIGEST,
+                **copy.deepcopy(dict(resolved)),
+            }
+
+        return execute_mechanic
+
+    return resolve_mechanic
+
+
+def _observed_invocation_facts(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    root_execution_id: str | None = None,
+    resolved: Mapping[str, Any] | None = None,
+    fail_execution: bool = False,
+    observed: list[Mapping[str, Any]] | None = None,
+) -> list[Mapping[str, Any]]:
+    facts: list[Mapping[str, Any]] = observed if observed is not None else []
+
+    def scheduler_providers(sda_root: object, host: Mapping[str, Any]) -> dict[str, Any]:
+        return {}
+
+    monkeypatch.setattr(
+        declared_operation_carrier,
+        "resolve_platform_mechanic",
+        _resolved_mechanic(_DECLARED_OUTCOME if resolved is None else resolved, fail_execution),
+    )
+    monkeypatch.setattr(declared_operation_carrier, "resolve_scheduler_providers", scheduler_providers)
+    invoke_declared_capability_in_session(
+        request={"object": "capability", "verb": "invoke", "subject": "say-hello-world"},
+        read_query=lambda statement, options=None: {},
+        data_access=_graph_data_access(),
+        sda_root=REPOSITORY_ROOT,
+        session_evidence=ReadSessionEvidence(),
+        on_observation=facts.append,
+        root_execution_id=root_execution_id,
+        output_context={"json": True},
+    )
+    return facts
+
+
+def _return_facts(facts: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    return [
+        fact for fact in facts if fact.get("observationType") == "execution-outcome-returned.v1"
+    ]
+
+
+def test_the_declared_outcome_resolution_emits_exactly_one_return_fact_for_the_root_instance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    returns = _return_facts(_observed_invocation_facts(monkeypatch))
+    assert len(returns) == 1, "a resolved instance emits exactly one return fact"
+    fact = returns[0]
+    assert fact["kind"] == _declared_kind("execution-outcome-returned.v1") == "return"
+    assert fact["rootExecutionId"] == "execution:graph:say-hello-world"
+    assert fact["outcomeContractId"] == "hello-world-greeting.v1", (
+        "the outcome contract identity comes from the resolved outcome's own declared contract"
+    )
+    assert fact["disposition"] == "completed"
+    assert fact["outcomeVariant"] == "TERMINAL"
+    assert _RFC3339_UTC.match(fact["occurredAt"])
+    assert set(fact) == {
+        "observationType",
+        "rootExecutionId",
+        "outcomeContractId",
+        "disposition",
+        "outcomeVariant",
+        "kind",
+        "occurredAt",
+    }, "the fact carries exactly the declared members it holds and no host stamp"
+    for member in (*_HOST_STAMPED, *_NEVER_SYNTHESIZED):
+        assert member not in fact, member
+
+
+def test_a_nested_child_instance_emits_its_own_return_fact_under_its_nested_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    nested_root = (
+        "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1"
+    )
+    returns = _return_facts(_observed_invocation_facts(monkeypatch, root_execution_id=nested_root))
+    assert len(returns) == 1
+    assert returns[0]["kind"] == "return"
+    assert returns[0]["rootExecutionId"] == nested_root, (
+        "the child carries its own nested root, never the run default root"
+    )
+    assert returns[0]["rootExecutionId"] != "execution:graph:say-hello-world"
+    assert returns[0]["outcomeContractId"] == "hello-world-greeting.v1"
+
+
+def test_members_the_resolved_outcome_does_not_hold_are_omitted_never_synthesized(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    returns = _return_facts(_observed_invocation_facts(monkeypatch, resolved={}))
+    assert len(returns) == 1
+    assert set(returns[0]) == {
+        "observationType",
+        "rootExecutionId",
+        "kind",
+        "occurredAt",
+    }, "a contract, disposition or variant the runtime does not hold stays absent"
+
+
+def test_an_invocation_that_never_resolves_its_outcome_emits_no_return_fact(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    facts: list[Mapping[str, Any]] = []
+    with pytest.raises(RuntimeError) as failure:
+        _observed_invocation_facts(monkeypatch, fail_execution=True, observed=facts)
+    assert str(failure.value) == "DECLARED_GRAPH_EXECUTION_FAILED"
+    assert _return_facts(facts) == [], "a failure path emits no return fact"
+
+
+def test_a_compile_only_stop_emits_no_return_fact(monkeypatch: pytest.MonkeyPatch) -> None:
+    facts = _observed_boot_facts(monkeypatch)
+    assert any(
+        fact.get("observationType") == "execution-graph-captured.v1" for fact in facts
+    )
+    assert _return_facts(facts) == [], "no outcome was resolved, so no return fact exists"
+
+
+def test_the_return_fact_survives_the_declared_observation_allowlist(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    authority = {
+        "observationFields": [
+            "observationType",
+            "kind",
+            "occurredAt",
+            "rootExecutionId",
+            "outcomeContractId",
+            "disposition",
+            "outcomeVariant",
+        ],
+        "entryFields": ["status"],
+        "objectFields": {"display": ["entry"], "providerEvidence": []},
+    }
+    apply_filter = create_observation_filter(authority)
+    returns = _return_facts(_observed_invocation_facts(monkeypatch))
+    assert len(returns) == 1
+    assert apply_filter(returns[0]) == returns[0]

@@ -325,6 +325,63 @@ def execution_correlation_capture_record(
     }
 
 
+def _resolved_outcome(result: object) -> object:
+    """The invocation's resolved outcome.
+
+    The graph scheduler's record carries its terminal outcome as the
+    ``outcome`` member; any other carrier result is itself the declared
+    outcome (the ScenarioOutput law the request-named provider and the C#
+    KernelEntry apply). This is the outcome document whose own declared
+    contract the return fact carries where held.
+    """
+
+    if not isinstance(result, Mapping):
+        return result
+    return (
+        result.get("outcome")
+        if "cellTestimony" in result or "edgeTestimony" in result
+        else result
+    )
+
+
+def execution_outcome_returned_record(
+    result: object, root_execution_id: object
+) -> dict[str, Any] | None:
+    """The invocation's declared outcome resolved and captured (R8).
+
+    The instance's own root rides flat - the carried root of a request-named
+    nested child or the captured canonical graph's run default - and an
+    execution whose root the runtime does not hold emits nothing rather than a
+    synthesized root. The outcome contract identity is the resolved outcome's
+    own declared contract where it holds one; the carrier disposition and
+    outcome variant ride where the carrier holds them. A member genuinely not
+    held stays absent, never synthesized. Process completion, exit zero, an
+    idle stream and disconnection never produce this fact: it exists only
+    where the invocation's declared result was captured, and its absence means
+    no captured outcome and establishes nothing.
+    """
+
+    if not isinstance(root_execution_id, str) or not root_execution_id:
+        return None
+    fact: dict[str, Any] = {
+        "observationType": "execution-outcome-returned.v1",
+        "rootExecutionId": root_execution_id,
+    }
+    if isinstance(result, Mapping):
+        outcome = _resolved_outcome(result)
+        if isinstance(outcome, Mapping):
+            contract_id = outcome.get("contractId")
+            if isinstance(contract_id, str) and contract_id:
+                fact["outcomeContractId"] = contract_id
+        disposition = result.get("disposition")
+        if isinstance(disposition, str) and disposition:
+            fact["disposition"] = disposition
+        variant = result.get("outcomeVariant")
+        if isinstance(variant, str) and variant:
+            fact["outcomeVariant"] = variant
+    return fact
+
+
 def invoke_declared_capability_in_session(
     *,
     request: Mapping[str, Any],
@@ -478,6 +535,15 @@ def invoke_declared_capability_in_session(
         "formatRequested": request.get("format") is not None})
     captured: dict[str, Any] = {}
     record_failure: dict[str, Exception] = {}
+    # The instance's own root as the invocation will stamp it on its facts: the
+    # carried root of a request-named nested child, otherwise the captured
+    # canonical graph's run default root. It stays unheld while the runtime
+    # holds no root; a root is never synthesized from declared sources.
+    instance_root: dict[str, str] = (
+        {"value": root_execution_id}
+        if isinstance(root_execution_id, str) and root_execution_id
+        else {}
+    )
 
     def capture(state: object, operation: Mapping[str, Any], binding: Mapping[str, Any] | None) -> None:
         if "plan" not in captured and isinstance(state, Mapping) and isinstance(state.get("canonicalGraph"), Mapping):
@@ -489,14 +555,16 @@ def invoke_declared_capability_in_session(
             # does not propagate), so it is never dropped silently.
             try:
                 state_graph = state["canonicalGraph"]
+                root_identity = root_execution_id or f"execution:{state_graph.get('graphId')}"
                 record = execution_graph_captured_record(
                     state_graph,
                     state.get("canonicalGraphDigest"),
-                    root_execution_id or f"execution:{state_graph.get('graphId')}",
+                    root_identity,
                 )
             except Exception as error:  # noqa: BLE001 - kept and raised after the carrier returns
                 record_failure["error"] = error
             else:
+                instance_root.setdefault("value", root_identity)
                 # The root's own admission evidence rides the observation channel
                 # immediately before the graph-capture observation: the process
                 # ingress capture, and the carried session's correlation capture
@@ -504,7 +572,6 @@ def invoke_declared_capability_in_session(
                 # child's admission is its own nested-capability-invocation fact
                 # at the provider seam, so it emits neither here.
                 if root_execution_id is None:
-                    root_identity = f"execution:{state_graph.get('graphId')}"
                     observe(stamp_execution_fact(execution_ingress_capture_record(root_identity)))
                     correlation = execution_correlation_capture_record(root_identity, trusted_decision)
                     if correlation is not None:
@@ -693,7 +760,7 @@ def invoke_declared_capability_in_session(
     )
     if observed_path_digest is not None:
         evidence["observedPathDigest"] = observed_path_digest
-    return {
+    result: dict[str, Any] = {
         "disposition": "terminated",
         "outcome": {
             "capabilityId": selection["capabilityId"],
@@ -712,6 +779,18 @@ def invoke_declared_capability_in_session(
             "evidence": evidence,
         },
     }
+    # The invocation's declared outcome is resolved and assembled: the delivery
+    # result above is what the caller receives. The return fact rides the
+    # observation channel once, at this resolution and nowhere else. Every
+    # failure path above threw, so an invocation that never resolved its
+    # outcome emits none; process exit, idle time and disconnection have no
+    # path to this fact, and a missing fact establishes nothing about
+    # completion, failure or inactivity. The fact carries only the members
+    # this instance genuinely holds; its absent members stay absent.
+    return_fact = execution_outcome_returned_record(outcome, instance_root.get("value"))
+    if return_fact is not None:
+        observe(stamp_execution_fact(return_fact))
+    return result
 
 
 def _outcome_failure_message(outcome: Mapping[str, Any]) -> str | None:

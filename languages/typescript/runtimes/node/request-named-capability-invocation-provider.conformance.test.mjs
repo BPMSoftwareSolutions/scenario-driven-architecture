@@ -433,6 +433,18 @@ test("a nested child boot captures its plan but no process-ingress admission", a
   assert.equal(observed.filter(event => event.observationType === "execution-ingress-capture.v1").length, 0,
     "a nested child never carries the process-ingress admission");
   assert.equal(observed.filter(event => event.observationType === "execution-correlation-capture.v1").length, 0);
+  // The child boot's own outcome resolution emits the child's return fact at
+  // the child root it executed under; the parent root never appears on it.
+  const returns = observed.filter(event => event.observationType === "execution-outcome-returned.v1");
+  assert.equal(returns.length, 1, "the child boot emits exactly one return fact for its instance");
+  assert.equal(returns[0].kind, "return");
+  assert.equal(returns[0].rootExecutionId, "nested:execution:cell:nested-ingress",
+    "the child return carries its own nested root");
+  assert.equal(observed.filter(event => event.observationType === "execution-outcome-returned.v1"
+    && event.rootExecutionId === "execution:root:nested-ingress").length, 0,
+    "the child return never carries the parent root");
+  for (const member of ["runId", "recordedAt", "eventId", "admissionRef", "authorityRevision"])
+    assert.equal(Object.prototype.hasOwnProperty.call(returns[0], member), false, member);
 });
 
 test("the direct event port runs the child boot marked nested, with no process-ingress admission", async () => {
@@ -445,4 +457,11 @@ test("the direct event port runs the child boot marked nested, with no process-i
   assert.equal(observed.filter(event => event.observationType === "execution-ingress-capture.v1").length, 0,
     "the no-cell child boot is still a nested invocation");
   assert.equal(observed.filter(event => event.observationType === "execution-correlation-capture.v1").length, 0);
+  // The no-cell child mints no invoking-cell nested root, so its return fact
+  // carries the child's own captured run default root.
+  const returns = observed.filter(event => event.observationType === "execution-outcome-returned.v1");
+  assert.equal(returns.length, 1, "the child boot emits exactly one return fact for its instance");
+  assert.equal(returns[0].kind, "return");
+  assert.equal(returns[0].rootExecutionId, "execution:graph:" + NESTED_COMPILE_CAPABILITY,
+    "the child return carries the child's own default root");
 });

@@ -104,8 +104,15 @@
         },
         {
           "mechanicId": "outcome-evidence-gate",
-          "status": "UNREGISTERED",
-          "note": "The outcome gate is a host-lane law; the producer emits failure testimony only from declared failure evidence."
+          "status": "ADMITTED",
+          "providerModule": "bootstrap/ExecutionFactEnvelope.cs",
+          "providerExport": "OutcomeReturnedFact (execution-outcome-returned.v1)",
+          "note": "The boot emits the declared return fact exactly when the invocation's outcome is resolved and captured (root and nested); throwing failures emit none, and failure testimony derives only from declared failure evidence.",
+          "evidence": {
+            "suites": [
+              "languages/csharp/tests/ScenarioKernel.ConformanceTests/ExecutionFactEnvelopeConformanceTests.cs (root return exact members; nested root; failure and compile-only emit none, within 549)"
+            ]
+          }
         }
       ]
     },
@@ -176,8 +183,15 @@
         },
         {
           "mechanicId": "outcome-evidence-gate",
-          "status": "UNREGISTERED",
-          "note": "The outcome gate is a host-lane law; the producer emits failure testimony only from declared failure evidence."
+          "status": "ADMITTED",
+          "providerModule": "languages/typescript/src/kernel/bootstrap/execution-fact-envelope.mjs",
+          "providerExport": "outcomeReturnedFact (execution-outcome-returned.v1); seams invocation-boot.mjs and the command-carrier direct-invocation path",
+          "note": "The declared return fact is emitted exactly when the invocation's outcome is resolved and captured (root and nested); throwing paths emit none.",
+          "evidence": {
+            "suites": [
+              "languages/typescript/test/conformance/execution-fact-envelope.conformance.test.mjs (exact members; nested root; failure and compile-only emit none, within 117 + 499)"
+            ]
+          }
         }
       ]
     },
@@ -247,8 +261,15 @@
         },
         {
           "mechanicId": "outcome-evidence-gate",
-          "status": "UNREGISTERED",
-          "note": "The outcome gate is a host-lane law; the producer emits failure testimony only from declared failure evidence."
+          "status": "ADMITTED",
+          "providerModule": "src/scenario_kernel/kernel/bootstrap/invocation_boot.py",
+          "providerExport": "execution_outcome_returned_record (execution-outcome-returned.v1)",
+          "note": "The declared return fact is emitted exactly when the invocation's outcome is resolved and captured (root and nested); throwing paths emit none.",
+          "evidence": {
+            "suites": [
+              "languages/python/tests/conformance/test_execution_fact_envelope.py (exact members; nested root; failure and compile-only emit none, within 900)"
+            ]
+          }
         }
       ]
     },
@@ -422,7 +443,7 @@
   "findings": [
     {
       "findingId": "runtime-facts.producer-mechanics-open",
-      "statement": "Updated by the capture-side lanes: the ingress-capture hook (execution-ingress-capture.v1, process surface) and the correlation-capture hook (execution-correlation-capture.v1, from the verified trusted context) are now ADMITTED per language with green suites, and the Node direct-invocation gate parity is fixed. What remains open: the request-key, cursor/retention, read-path and outcome-gate mechanics are implemented and proven in the admitting host lane by design (not per-language producer obligations in this tree); `return`, `gap` and `interaction` still have no evidence-backed record-type carriers; and live correlation grouping awaits the trusted channel being provisioned (the identity boundary's dependency)."
+      "statement": "Updated by the capture-side and return-carrier lanes: the ingress-capture hook (execution-ingress-capture.v1, process surface), the correlation-capture hook (execution-correlation-capture.v1, from the verified trusted context) and the outcome-evidence gate's return carrier (execution-outcome-returned.v1, emitted exactly when the invocation's outcome is resolved and captured) are now ADMITTED per language with green suites, and the Node direct-invocation gate parity is fixed. What remains open: the request-key, cursor/retention and read-path mechanics are implemented and proven in the admitting host lane by design; `interaction` and `gap` still have no evidence-backed record-type carriers; and live correlation grouping awaits the trusted channel being provisioned (the identity boundary's dependency)."
     },
     {
       "findingId": "runtime-facts.non-participating-languages",
@@ -439,6 +460,10 @@
     {
       "findingId": "node.direct-invocation-command-without-boot-gate",
       "statement": "Resolved by the capture-side lane: the direct invocation command path in command-carrier.mjs now verifies a carried trustedContext against the resolved framing, generation and request digest before any operation (declared-code refusal; fail-closed without channel material) and rides the verified context/decision to declared providers; the path also emits the root admission capture. Proven by the Node suite: unchanged without a context; forged, unconfigured and scope-mismatched contexts refuse before execution (a probe proves the mechanic never ran); a verified context emits exactly one correlation capture. Suite: 111 + 499 passed, exit 0."
+    },
+    {
+      "findingId": "python.nested-no-cell-ingress-parity",
+      "statement": "Parity gap recorded by the return-carrier lane: on the no-cell request-named child route the Python boot cannot distinguish a nested child from a process root and emits a process-ingress execution-ingress-capture.v1 under execution:graph:<child>, where Node suppresses it via the nestedInvocation marker and C# excludes nested roots. The return fact itself is correct on that route and no test pins the wrong behavior. The fix is a Python-side marker mirroring Node's; recorded as the next Python unit, not fixed here."
     }
   ]
 }

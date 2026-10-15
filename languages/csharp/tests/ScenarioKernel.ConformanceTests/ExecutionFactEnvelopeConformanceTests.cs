@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Consumer;
 using ScenarioKernel.Adapters.Graph;
 using ScenarioKernel.Bootstrap;
 using Xunit;
@@ -19,6 +20,11 @@ namespace ScenarioKernel.ConformanceTests;
 /// (execution-ingress-capture.v1) just before the graph-capture observation,
 /// with the correlation capture (execution-correlation-capture.v1) beside it
 /// only where a trusted context verified; a nested child emits neither.
+/// The boot's declared outcome resolution emits the return fact
+/// (execution-outcome-returned.v1) once for every instance - root and nested
+/// child, each under its own root - carrying only the members the instance
+/// genuinely holds; an invocation that never resolved its outcome, the
+/// compile-only stop and process exit emit none.
 /// Under the SIDEFX_OBSERVE emission path the envelope members reach the
 /// emitted JSON when the declared telemetry authority admits them. runId,
 /// recordedAt and eventId are the admitting host's stamps and never appear on
@@ -30,6 +36,7 @@ public sealed class ExecutionFactEnvelopeConformanceTests
     private const string Digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private const string IngressRecordType = "execution-ingress-capture.v1";
     private const string CorrelationRecordType = "execution-correlation-capture.v1";
+    private const string ReturnRecordType = "execution-outcome-returned.v1";
     private const string ChannelKey = "conformance-envelope-channel-key-0001";
     private const string KeyId = "conformance-envelope-channel";
     private const string ContextSession = "session:envelope-capture";
@@ -238,6 +245,121 @@ public sealed class ExecutionFactEnvelopeConformanceTests
         Assert.Equal(KindFor("execution-graph-captured.v1"), childCapture["kind"]!.GetValue<string>());
     }
 
+    // The declared invocation path: the subject's graph source compiles through
+    // the real compilation port, and the declared assemble port (the declared
+    // authority-transformation mechanic) resolves the scheduler-shaped outcome
+    // record the boot returns. The fixture's compiled graph is never executed;
+    // the declared read stubs and the real compile and expression mechanics
+    // drive the carrier exactly as the estate does, so the boot's real outcome
+    // resolution emits the return fact.
+    [Fact]
+    public async Task A_root_run_emits_exactly_one_return_fact_with_its_exact_members()
+    {
+        var observed = new List<JsonObject>();
+        var result = await RunFullBootAsync(AssembleLiteral(DeclaredOutcome()), observed);
+
+        Assert.Equal("terminated", result["disposition"]!.GetValue<string>());
+        var fact = Assert.Single(observed, entry =>
+            entry["observationType"]?.GetValue<string>() == ReturnRecordType);
+        Assert.Equal(
+            ["observationType", "rootExecutionId", "outcomeContractId", "disposition",
+                "outcomeVariant", "kind", "occurredAt"],
+            fact.Select(member => member.Key));
+        Assert.Equal(KindFor(ReturnRecordType), fact["kind"]!.GetValue<string>());
+        Assert.Equal("return", fact["kind"]!.GetValue<string>());
+        var capture = Assert.Single(observed, entry =>
+            entry["observationType"]?.GetValue<string>() == "execution-graph-captured.v1");
+        Assert.Equal(
+            "execution:" + capture["graphId"]!.GetValue<string>(),
+            fact["rootExecutionId"]!.GetValue<string>());
+        Assert.Equal("hello-world-greeting.v1", fact["outcomeContractId"]!.GetValue<string>());
+        Assert.Equal("completed", fact["disposition"]!.GetValue<string>());
+        Assert.Equal("TERMINAL", fact["outcomeVariant"]!.GetValue<string>());
+        Assert.False(string.IsNullOrEmpty(fact["occurredAt"]!.GetValue<string>()));
+        Assert.Null(fact["runId"]);
+        Assert.Null(fact["recordedAt"]);
+        Assert.Null(fact["eventId"]);
+    }
+
+    [Fact]
+    public async Task A_nested_child_run_emits_its_own_return_fact_under_its_nested_root()
+    {
+        const string childRoot = "nested:execution:graph:host-locator-invariance:cell:invoke:1";
+        var observed = new List<JsonObject>();
+        await RunFullBootAsync(AssembleLiteral(DeclaredOutcome()), observed, rootExecutionId: childRoot);
+
+        var fact = Assert.Single(observed, entry =>
+            entry["observationType"]?.GetValue<string>() == ReturnRecordType);
+        Assert.Equal(KindFor(ReturnRecordType), fact["kind"]!.GetValue<string>());
+        Assert.Equal(childRoot, fact["rootExecutionId"]!.GetValue<string>());
+        Assert.NotEqual(
+            "execution:graph:host-locator-invariance", fact["rootExecutionId"]!.GetValue<string>());
+        Assert.Equal("hello-world-greeting.v1", fact["outcomeContractId"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Return_fact_members_the_outcome_does_not_hold_are_omitted_never_synthesized()
+    {
+        var observed = new List<JsonObject>();
+        await RunFullBootAsync(AssembleLiteral(new JsonObject()), observed);
+
+        var fact = Assert.Single(observed, entry =>
+            entry["observationType"]?.GetValue<string>() == ReturnRecordType);
+        Assert.Equal(
+            ["observationType", "rootExecutionId", "kind", "occurredAt"],
+            fact.Select(member => member.Key));
+    }
+
+    [Fact]
+    public void A_return_fact_refuses_a_root_the_runtime_does_not_hold()
+    {
+        Assert.Null(ExecutionFactEnvelope.OutcomeReturnedFact(DeclaredOutcome(), null));
+        Assert.Null(ExecutionFactEnvelope.OutcomeReturnedFact(DeclaredOutcome(), ""));
+    }
+
+    [Fact]
+    public async Task A_failure_path_emits_no_return_fact()
+    {
+        var observed = new List<JsonObject>();
+        var error = await Assert.ThrowsAsync<SemanticTransformationRefusalException>(() =>
+            RunFullBootAsync(
+                new JsonObject { ["op"] = "refuse", ["code"] = "DECLARED_GRAPH_EXECUTION_FAILED" },
+                observed));
+
+        Assert.Equal("DECLARED_GRAPH_EXECUTION_FAILED", error.Message);
+        Assert.DoesNotContain(observed, entry =>
+            entry["observationType"]?.GetValue<string>() == ReturnRecordType);
+        var failure = Assert.Single(observed, entry =>
+            entry["observationType"]?.GetValue<string>() == "execution-failure-testimony.v1");
+        Assert.Equal("DECLARED_GRAPH_EXECUTION_FAILED", failure["failureCode"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_compile_only_stop_emits_no_return_fact()
+    {
+        var observed = new List<JsonObject>();
+        await RunCompileBootAsync(observed);
+
+        Assert.DoesNotContain(observed, entry =>
+            entry["observationType"]?.GetValue<string>() == ReturnRecordType);
+    }
+
+    [Fact]
+    public async Task Under_SIDEFX_OBSERVE_the_return_fact_rides_the_declared_allowlist_flat()
+    {
+        var observed = new List<JsonObject>();
+        await RunFullBootAsync(AssembleLiteral(DeclaredOutcome()), observed);
+
+        var filter = KernelObservation.CreateObservationFilter(TelemetryAuthority());
+        var text = string.Join("\n", observed.Select(entry =>
+            "SFX_OBSERVATION " + filter(entry).ToJsonString(new JsonSerializerOptions { WriteIndented = false })));
+        Assert.Contains("\"kind\":\"return\"", text);
+        Assert.Contains("\"rootExecutionId\":\"execution:graph:host-locator-invariance\"", text);
+        Assert.Contains("\"outcomeContractId\":\"hello-world-greeting.v1\"", text);
+        Assert.Contains("\"disposition\":\"completed\"", text);
+        Assert.Contains("\"outcomeVariant\":\"TERMINAL\"", text);
+    }
+
     [Fact]
     public void Unmapped_record_types_are_emitted_untouched()
     {
@@ -317,12 +439,14 @@ public sealed class ExecutionFactEnvelopeConformanceTests
 
     // The declared telemetry authority the estate admits the envelope members
     // through (execution-fact-kinds.v1 memberName: the allowlist admits `kind`
-    // for the payload to travel); the filter itself is the SIDEFX_OBSERVE seam.
+    // for the payload to travel; the installed estate allowlist also admits the
+    // return fact's held members); the filter itself is the SIDEFX_OBSERVE seam.
     private static JsonObject TelemetryAuthority() => new()
     {
         ["authorityType"] = "observation-telemetry-authority.v1",
         ["observationFields"] = new JsonArray(
-            "observationType", "testimonyType", "observedAt", "rootExecutionId", "kind", "occurredAt"),
+            "observationType", "testimonyType", "observedAt", "rootExecutionId", "kind", "occurredAt",
+            "outcomeContractId", "disposition", "outcomeVariant"),
         ["entryFields"] = new JsonArray("status", "text"),
         ["objectFields"] = new JsonObject
         {
@@ -369,6 +493,84 @@ public sealed class ExecutionFactEnvelopeConformanceTests
         JsonNode.Parse(File.ReadAllText(Path.Combine(
             RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures",
             "graph-compilation-capability-shaped.sources.json")))!.AsObject());
+
+    // The declared full invocation seam: the subject's graph source compiles
+    // through the real compilation port, and the declared assemble port (the
+    // declared authority-transformation mechanic) resolves the scheduler-shaped
+    // record the boot returns. The fixture's compiled graph is never executed;
+    // the real compile and expression mechanics and the declared read stubs
+    // drive the carrier's own outcome resolution.
+    private static JsonObject FullRunDeclaredGraphSource(JsonNode assembleExpression) => new()
+    {
+        ["capabilityId"] = "run-declared-graph",
+        ["rootScenarioId"] = "run-declared-graph",
+        ["executionAuthorities"] = new JsonArray(new JsonObject
+        {
+            ["owningScenarioId"] = "run-declared-graph",
+            ["operations"] = new JsonArray(
+                new JsonObject { ["kind"] = "invoke-port", ["portId"] = "compile" },
+                new JsonObject { ["kind"] = "invoke-port", ["portId"] = "assemble" })
+        }),
+        ["interfaceAuthority"] = new JsonObject
+        {
+            ["portBindings"] = new JsonArray(
+                new JsonObject
+                {
+                    ["portId"] = "compile",
+                    ["platformCapabilityId"] = "sda-semantic-execution-graph-compilation-port.v1",
+                    ["configuration"] = new JsonObject()
+                },
+                new JsonObject
+                {
+                    ["portId"] = "assemble",
+                    ["platformCapabilityId"] = "sda-authority-transformation-port.v1",
+                    ["configuration"] = new JsonObject { ["expression"] = assembleExpression.DeepClone() }
+                })
+        }
+    };
+
+    private static JsonObject AssembleLiteral(JsonNode value) => new()
+    {
+        ["op"] = "literal",
+        ["value"] = value.DeepClone()
+    };
+
+    // The declared outcome record: the graph scheduler's record shape, its
+    // terminal outcome carrying its own declared contract identity.
+    private static JsonObject DeclaredOutcome() => new()
+    {
+        ["disposition"] = "completed",
+        ["outcome"] = new JsonObject
+        {
+            ["contractId"] = "hello-world-greeting.v1",
+            ["payload"] = new JsonObject { ["message"] = "Hello, World!" }
+        },
+        ["outcomeVariant"] = "TERMINAL",
+        ["cellTestimony"] = new JsonArray(),
+        ["edgeTestimony"] = new JsonArray()
+    };
+
+    private static async Task<JsonObject> RunFullBootAsync(
+        JsonNode assembleExpression, List<JsonObject>? observed = null, string? rootExecutionId = null)
+    {
+        var sources = CompileFixture.Value["sources"]!.AsObject();
+        var dataAccess = await DeclaredCompileHarness.DeclaredDataAccessAsync(
+            sources, FullRunDeclaredGraphSource(assembleExpression));
+        return await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
+            new JsonObject
+            {
+                ["object"] = "capability",
+                ["verb"] = "invoke",
+                ["subject"] = DeclaredCompileHarness.CapabilityId(sources)
+            },
+            new ReadQuerySession(null!, null!, new JsonObject(), queryRowLimit: 1000),
+            new ReadSessionEvidence(),
+            dataAccess,
+            RepositoryPaths.RepositoryRoot,
+            new JsonObject(),
+            onObservation: observed is null ? null : observed.Add,
+            rootExecutionId: rootExecutionId);
+    }
 
     // A verified trusted context through the authority's own seal/verify
     // helpers: the decision carries the validated session the correlation

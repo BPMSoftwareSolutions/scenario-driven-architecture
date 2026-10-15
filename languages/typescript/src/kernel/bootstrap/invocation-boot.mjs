@@ -5,7 +5,7 @@ import { createDatabaseConnectBoundary, connectionString, sql } from './database
 import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
 import { readAuthority } from './authority-read.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
-import { stampExecutionFact } from './execution-fact-envelope.mjs';
+import { outcomeReturnedFact, stampExecutionFact } from './execution-fact-envelope.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
@@ -247,6 +247,11 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
     ...(request.namespace === undefined ? {} : { namespaceId: request.namespace }), target: delivery.defaultTarget };
   let plan = null;
   let capturedRecordFailure = null;
+  // The instance's own root as the invocation will stamp it on its facts: the
+  // carried root for a request-named nested child, otherwise the captured
+  // canonical graph's run default root. It stays null while the runtime holds
+  // no root; a root is never synthesized from declared sources.
+  let instanceRootExecutionId = rootExecutionId ?? null;
   // The declared public circuit record travels the observation channel once,
   // at plan capture: after compile and before execution. A canonical graph the
   // record cannot be built from is kept and fails the invocation once the
@@ -255,6 +260,7 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   const capturePlan = value => {
     if (plan !== null || !object(value) || !object(value.canonicalGraph)) return;
     plan = value;
+    if (instanceRootExecutionId === null) instanceRootExecutionId = 'execution:' + value.canonicalGraph.graphId;
     // The root invocation's admission capture rides immediately before the
     // graph-capture observation: the process-ingress admission and, only
     // where a trusted context verified, the grouping-only correlation
@@ -335,6 +341,17 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
         selection, selected, scenarioInput: input, authority: graphSource, plan, execution: outcome, reading }), as: display.as ?? 'json' };
     }
   }
+  // The invocation's declared outcome is resolved and assembled: the delivery
+  // result below is what the caller receives. The return fact rides the
+  // observation channel once, at this resolution and nowhere else. Every
+  // failure path above threw and every later failure throws before this seam
+  // is reached, so an invocation that never resolved its outcome emits none;
+  // process exit, idle time and disconnection have no path to this fact, and
+  // a missing fact establishes nothing about completion, failure or
+  // inactivity. The fact carries only the members this instance genuinely
+  // holds; its absence members stay absent, never synthesized.
+  const returnFact = outcomeReturnedFact(outcome, instanceRootExecutionId);
+  if (returnFact !== null) observe(returnFact);
   return { disposition: 'terminated',
     outcome: { capabilityId: selection.capabilityId, scenarioId: selected.scenario_id, result: outcome, executions: [], observations: [],
       ...(displayProjection ? { display: displayProjection } : display ? { display } : {}),

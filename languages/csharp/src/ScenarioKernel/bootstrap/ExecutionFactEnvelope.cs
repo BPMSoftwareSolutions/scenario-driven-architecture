@@ -29,7 +29,8 @@ public static class ExecutionFactEnvelope
         ["cell-execution-testimony.v1"] = "testimony",
         ["edge-execution-testimony.v1"] = "testimony",
         ["execution-failure-testimony.v1"] = "failure",
-        ["execution-correlation-capture.v1"] = "correlation"
+        ["execution-correlation-capture.v1"] = "correlation",
+        ["execution-outcome-returned.v1"] = "return"
     };
 
     /// <summary>The shared mapping's kind for one declared record type, or null
@@ -51,6 +52,46 @@ public static class ExecutionFactEnvelope
             fact["occurredAt"] = fact["observedAt"] is JsonValue observed && observed.TryGetValue<string>(out var instant)
                 ? instant
                 : KernelObservation.Timestamp();
+        return fact;
+    }
+
+    /// <summary>The invocation's declared outcome resolved and captured: the
+    /// return fact the producer emits at the boot's outcome resolution (the
+    /// runtime-facts request R8; the envelope's outcome-honesty rule). The
+    /// instance's own root rides flat - the carried root of a request-named
+    /// nested child or the captured canonical graph's run default - and an
+    /// execution whose root the runtime does not hold emits nothing rather
+    /// than a synthesized root. The outcome contract identity is the resolved
+    /// outcome's own declared contract where it holds one (the graph
+    /// scheduler's record carries its terminal outcome as the `outcome`
+    /// member; any other carrier result is itself the declared outcome, the
+    /// ScenarioOutput law); the carrier disposition and outcome variant ride
+    /// where the carrier holds them. A member genuinely not held stays
+    /// absent, never synthesized. Process completion, exit zero, an idle
+    /// stream and disconnection never produce this fact: it exists only where
+    /// the invocation's declared result was captured, and its absence means
+    /// no captured outcome and establishes nothing.</summary>
+    public static JsonObject? OutcomeReturnedFact(JsonNode? result, string? rootExecutionId)
+    {
+        if (string.IsNullOrEmpty(rootExecutionId)) return null;
+        var fact = new JsonObject
+        {
+            ["observationType"] = "execution-outcome-returned.v1",
+            ["rootExecutionId"] = rootExecutionId
+        };
+        if (result is JsonObject record)
+        {
+            var resolved = record.ContainsKey("cellTestimony") || record.ContainsKey("edgeTestimony")
+                ? record["outcome"]
+                : record;
+            if (resolved is JsonObject outcome
+                && StringMember(outcome, "contractId") is { Length: > 0 } contractId)
+                fact["outcomeContractId"] = contractId;
+            if (StringMember(record, "disposition") is { Length: > 0 } disposition)
+                fact["disposition"] = disposition;
+            if (StringMember(record, "outcomeVariant") is { Length: > 0 } outcomeVariant)
+                fact["outcomeVariant"] = outcomeVariant;
+        }
         return fact;
     }
 
