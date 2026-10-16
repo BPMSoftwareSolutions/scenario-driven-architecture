@@ -13,10 +13,15 @@ environment fallback. No domain resolver is imported.
 from __future__ import annotations
 
 import base64
+import errno
 import hashlib
 import http.client
+import ipaddress
+import os
+import selectors
 import socket
 import ssl
+import time
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -307,6 +312,134 @@ def _consume_credential_binding(
     return binding
 
 
+_CONNECT_IN_PROGRESS: frozenset[int] = frozenset({
+    errno.EINPROGRESS,
+    errno.EALREADY,
+    errno.EWOULDBLOCK,
+    errno.EAGAIN,
+    errno.EINTR,
+})
+
+
+def _resolved_addresses(host: str, port: int) -> list[tuple[int, tuple[Any, ...]]]:
+    """The address candidates one governed exchange may connect to.
+
+    A literal IP is used as-is; a name resolves once through the platform
+    resolver, preserving its order. Resolution failure propagates unchanged so
+    the transport disposition stays ``dns-failed``.
+    """
+
+    literal: ipaddress.IPv4Address | ipaddress.IPv6Address | None = None
+    if "%" not in host:
+        try:
+            literal = ipaddress.ip_address(host)
+        except ValueError:
+            literal = None
+    if literal is not None:
+        if isinstance(literal, ipaddress.IPv6Address):
+            return [(socket.AF_INET6, (str(literal), port, 0, 0))]
+        return [(socket.AF_INET, (str(literal), port))]
+    candidates: list[tuple[int, tuple[Any, ...]]] = []
+    seen: set[tuple[int, tuple[Any, ...]]] = set()
+    for family, _socktype, _proto, _canonname, sockaddr in socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM):
+        key = (family, tuple(sockaddr))
+        if key not in seen:
+            seen.add(key)
+            candidates.append(key)
+    if not candidates:
+        raise socket.gaierror(socket.EAI_NONAME, f"no addresses resolved for {host}")
+    return candidates
+
+
+def _connect_candidate(
+    family: int,
+    sockaddr: tuple[Any, ...],
+    timeout: float | None,
+    source_address: tuple[Any, ...] | None,
+) -> socket.socket:
+    candidate = socket.socket(family, socket.SOCK_STREAM)
+    try:
+        candidate.settimeout(timeout)
+        if source_address is not None:
+            candidate.bind(source_address)
+        candidate.connect(sockaddr)
+        return candidate
+    except BaseException:
+        candidate.close()
+        raise
+
+
+def _connect_fastest(address: tuple[str, int], timeout: float | None, source_address: tuple[Any, ...] | None = None) -> socket.socket:
+    """``socket.create_connection`` with every resolved address raced, not serial.
+
+    The declared exchange is one bounded HTTPS exchange: the client must reach
+    the endpoint as soon as any address the host resolves to accepts, instead
+    of waiting out each earlier address's platform connect timeout (a
+    dual-stack name whose first address is unreachable otherwise delays the
+    exchange by the full connect timeout). The first accepted connection wins
+    and the losing attempts are closed. DNS failure still raises
+    ``socket.gaierror``. Address selection is a transport fact of the governed
+    client alone, never declared meaning.
+    """
+
+    host, port = address
+    candidates = _resolved_addresses(host, port)
+    if len(candidates) == 1:
+        return _connect_candidate(candidates[0][0], candidates[0][1], timeout, source_address)
+    selector = selectors.DefaultSelector()
+    pending: dict[socket.socket, int] = {}
+    failures: dict[int, BaseException] = {}
+    winner: socket.socket | None = None
+    deadline = None if timeout is None else time.monotonic() + timeout
+    try:
+        for index, (family, sockaddr) in enumerate(candidates):
+            candidate: socket.socket | None = None
+            try:
+                candidate = socket.socket(family, socket.SOCK_STREAM)
+                candidate.setblocking(False)
+                if source_address is not None:
+                    candidate.bind(source_address)
+                code = candidate.connect_ex(sockaddr)
+            except OSError as error:
+                failures[index] = error
+                if candidate is not None:
+                    candidate.close()
+                continue
+            if code == 0:
+                winner = candidate
+                break
+            if code in _CONNECT_IN_PROGRESS:
+                selector.register(candidate, selectors.EVENT_WRITE)
+                pending[candidate] = index
+            else:
+                failures[index] = OSError(code, os.strerror(code))
+                candidate.close()
+        while winner is None and pending:
+            remaining = None if deadline is None else deadline - time.monotonic()
+            if remaining is not None and remaining <= 0:
+                raise TimeoutError("governed exchange connect timed out")
+            for key, _events in selector.select(remaining):
+                candidate = cast(socket.socket, key.fileobj)
+                selector.unregister(candidate)
+                index = pending.pop(candidate)
+                code = candidate.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+                if code == 0:
+                    winner = candidate
+                    break
+                failures[index] = OSError(code, os.strerror(code))
+                candidate.close()
+        if winner is None:
+            if failures:
+                raise failures[max(failures)]
+            raise OSError("no address accepted the governed exchange")
+        winner.settimeout(timeout)
+        return winner
+    finally:
+        selector.close()
+        for loser in pending:
+            loser.close()
+
+
 def _governed_fetch(url: str, method: str, headers: Mapping[str, str], body: bytes, timeout_seconds: float, max_bytes: int) -> _ExchangeResponse:
     parts = urlsplit(url)
     host = parts.hostname
@@ -318,6 +451,7 @@ def _governed_fetch(url: str, method: str, headers: Mapping[str, str], body: byt
         )
     else:
         connection = http.client.HTTPConnection(host, parts.port or 80, timeout=timeout_seconds)
+    setattr(connection, "_create_connection", _connect_fastest)
     path = parts.path or "/"
     if parts.query:
         path = f"{path}?{parts.query}"
