@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.Graph;
 using Xunit;
@@ -6,6 +9,97 @@ namespace ScenarioKernel.ConformanceTests;
 
 public sealed class GovernedEffectPortsTests
 {
+    // The governed exchange must reach an accepting endpoint address without
+    // waiting out every earlier resolved address's connect failure. A host that
+    // resolves `localhost` to an unreachable family first used to delay the
+    // exchange by the platform connect timeout (measured ~2.05s on a host whose
+    // closed loopback ports do not refuse); the declared barrier exchange then
+    // landed outside the concurrent leg's window even though the scheduler had
+    // started it. The endpoint here accepts on 127.0.0.1 only and closes
+    // immediately, so the exchange itself fails at TLS: the assertion is the
+    // bound on how long it took to get there, not the exchange disposition.
+    [Fact]
+    public async Task Exchange_reaches_an_accepting_address_without_waiting_out_a_dead_family()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var acceptLoop = new CancellationTokenSource();
+        var accepting = Task.Run(async () =>
+        {
+            while (!acceptLoop.IsCancellationRequested)
+            {
+                TcpClient client;
+                try { client = await listener.AcceptTcpClientAsync(acceptLoop.Token); }
+                catch { return; }
+                client.Close();
+            }
+        });
+        const string ruleId = "loopback-proof-rule.v1";
+        const string digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const string invocationIdentity = "loopback-proof.v1";
+        const string bindingId = "opaque-credential-binding:loopback-proof";
+        var configuration = new JsonObject
+        {
+            ["endpointAuthorities"] = new JsonArray(new JsonObject
+            {
+                ["endpointAuthorityDigest"] = digest,
+                ["urlPrefixes"] = new JsonArray($"https://localhost:{port}/"),
+                ["methods"] = new JsonArray("GET"),
+                ["allowedRequestHeaders"] = new JsonArray(),
+                ["allowedResponseHeaders"] = new JsonArray()
+            }),
+            ["credentialInjectionRules"] = new JsonArray(new JsonObject
+            {
+                ["id"] = ruleId,
+                ["headerName"] = "X-Proof-Key"
+            })
+        };
+        var input = new JsonObject
+        {
+            ["contractId"] = "observe-governed-http-exchange-input.v1",
+            ["payload"] = new JsonObject
+            {
+                ["method"] = "GET",
+                ["requestUrl"] = $"https://localhost:{port}/health",
+                ["safeHeaders"] = new JsonObject(),
+                ["allowedResponseHeaders"] = new JsonArray(),
+                ["requestBodyText"] = "",
+                ["timeoutMilliseconds"] = 5000,
+                ["maxResponseBytes"] = 65536,
+                ["endpointAuthorityDigest"] = digest,
+                ["invocationIdentity"] = invocationIdentity,
+                ["credentialInjectionRuleId"] = ruleId,
+                ["opaqueCredentialBinding"] = new JsonObject
+                {
+                    ["bindingId"] = bindingId,
+                    ["credentialInjectionRuleId"] = ruleId
+                }
+            }
+        };
+        var effects = new GovernedEffectContext();
+        effects.CredentialBindings[bindingId] = new CredentialBinding(
+            "proof-credential", invocationIdentity, "loopback-proof", digest,
+            "ONE_BOUNDED_HTTPS_EXCHANGE_NO_REDIRECT_NO_RETRY", ruleId, "x-proof-key",
+            DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeMilliseconds());
+
+        var started = Stopwatch.GetTimestamp();
+        var evidence = await GovernedEffectPorts.ObserveGovernedHttpExchange(
+            configuration, input,
+            new GraphExecutionContext("graph", "cell:physical", "execution", "root-execution", "provider:http", null, null, null),
+            effects,
+            CancellationToken.None);
+        var elapsed = Stopwatch.GetElapsedTime(started);
+
+        Assert.Equal("transport-failed", evidence["disposition"]!.GetValue<string>());
+        Assert.Equal(1, evidence["exchangeCount"]!.GetValue<int>());
+        Assert.True(elapsed < TimeSpan.FromMilliseconds(1500),
+            $"the exchange waited {elapsed.TotalMilliseconds:F0}ms to reach the accepting address");
+        acceptLoop.Cancel();
+        listener.Stop();
+        await accepting;
+    }
+
     [Fact]
     public void Request_shape_carries_host_path_and_query_names_never_values()
     {

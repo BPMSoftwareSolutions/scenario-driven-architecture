@@ -1,4 +1,6 @@
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -76,10 +78,85 @@ public static class GovernedEffectPorts
         GovernedHttpExchangePort
     };
 
-    private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
+    private static readonly HttpClient Http = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        ConnectCallback = ConnectFastestAsync
+    })
     {
         Timeout = Timeout.InfiniteTimeSpan
     };
+
+    // The declared exchange is one bounded HTTPS exchange: the governed client
+    // must reach the endpoint as soon as any address the host resolves to
+    // accepts, instead of serially waiting out each earlier address's platform
+    // connect timeout (a dual-stack name whose first address is unreachable
+    // otherwise delays the exchange by the full connect timeout). Every
+    // resolved address is attempted; the first accepted connection is used and
+    // the remaining attempts are cancelled. Address selection is not declared
+    // meaning, so this stays a transport fact of the governed client alone.
+    private static async ValueTask<Stream> ConnectFastestAsync(
+        SocketsHttpConnectionContext context,
+        CancellationToken cancellationToken)
+    {
+        var endpoint = context.DnsEndPoint;
+        IPAddress[] addresses;
+        if (IPAddress.TryParse(endpoint.Host, out var literal))
+            addresses = new[] { literal };
+        else
+        {
+            try { addresses = await Dns.GetHostAddressesAsync(endpoint.Host, cancellationToken).ConfigureAwait(false); }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                throw new HttpRequestException($"HTTP_CONNECT_ADDRESS_MISSING: '{endpoint.Host}'", error);
+            }
+        }
+        var candidates = addresses.Distinct().ToArray();
+        if (candidates.Length == 0)
+            throw new HttpRequestException($"HTTP_CONNECT_ADDRESS_MISSING: '{endpoint.Host}'");
+        if (candidates.Length == 1)
+            return await ConnectAddressAsync(candidates[0], endpoint.Port, cancellationToken).ConfigureAwait(false);
+        using var race = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var attempts = candidates
+            .Select(address => ConnectAddressAsync(address, endpoint.Port, race.Token))
+            .ToList();
+        Exception? failure = null;
+        while (attempts.Count > 0)
+        {
+            var finished = await Task.WhenAny(attempts).ConfigureAwait(false);
+            attempts.Remove(finished);
+            try
+            {
+                var stream = await finished.ConfigureAwait(false);
+                race.Cancel();
+                return stream;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception error)
+            {
+                failure ??= error;
+            }
+        }
+        throw new HttpRequestException($"HTTP_CONNECT_FAILED: '{endpoint.Host}:{endpoint.Port}'", failure);
+    }
+
+    private static async Task<Stream> ConnectAddressAsync(IPAddress address, int port, CancellationToken cancellationToken)
+    {
+        var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try
+        {
+            await socket.ConnectAsync(new IPEndPoint(address, port), cancellationToken).ConfigureAwait(false);
+            return new NetworkStream(socket, ownsSocket: true);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
 
     public static bool IsEffectPort(string mechanicId) => Ports.Contains(mechanicId);
 
