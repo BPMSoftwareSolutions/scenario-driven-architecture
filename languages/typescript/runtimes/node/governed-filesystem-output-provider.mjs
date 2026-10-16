@@ -28,7 +28,10 @@ function observedEntry(candidate) {
   try {
     return fs.lstatSync(candidate);
   } catch (error) {
-    if (error?.code === "ENOENT") return null;
+    // A parent that is a file makes every deeper entry unresolvable: Linux
+    // reports ENOTDIR where Windows reports ENOENT. Both mean the entry cannot
+    // exist; the collision itself surfaces as the write failure it is.
+    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return null;
     throw error;
   }
 }
