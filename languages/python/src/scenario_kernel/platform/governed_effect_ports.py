@@ -1,11 +1,13 @@
 """Governed platform-effect ports for the Python consumer host.
 
-Python equivalents of the two declared effect ports the node runtime executes:
+Python equivalents of the declared effect ports the node runtime executes:
 ``sda-external-credential-reference-binding-port.v1`` binds a one-use external
-credential reference into a governed effect context, and
+credential reference into a governed effect context,
 ``sda-governed-http-exchange-port.v1`` performs one bounded governed HTTPS
-exchange using that binding. A declared ``vault`` source resolves through the
-host's credential-store realization and the declared credential vault; the
+exchange using that binding, and ``sda-governed-filesystem-output-port.v1``
+materializes one bounded artifact under an allowed root, refusing every escape
+and returning the write readback. A declared ``vault`` source resolves through
+the host's credential-store realization and the declared credential vault; the
 ``environment`` source is an explicitly injected host seam and never a process
 environment fallback. No domain resolver is imported.
 """
@@ -13,14 +15,17 @@ environment fallback. No domain resolver is imported.
 from __future__ import annotations
 
 import base64
+import binascii
 import errno
 import hashlib
 import http.client
 import ipaddress
 import os
+import re
 import selectors
 import socket
 import ssl
+import tempfile
 import time
 import uuid
 from collections.abc import Callable, Mapping
@@ -31,6 +36,12 @@ from urllib.parse import urlsplit
 
 CREDENTIAL_HEADER_NAMES = {"authorization", "proxy-authorization", "x-api-key", "x-goog-api-key"}
 DEFAULT_CREDENTIAL_LIFETIME_MILLISECONDS = 120000
+FILESYSTEM_OUTPUT_DEFAULT_MAXIMUM_BYTES = 8388608
+
+_FILESYSTEM_OUTPUT_INPUT_CONTRACT_ID = "governed-filesystem-output-input.v1"
+_FILESYSTEM_OUTPUT_EVIDENCE_CONTRACT_ID = "governed-filesystem-output-evidence.v1"
+_FILESYSTEM_OUTPUT_DIGEST_PATTERN = re.compile(r"sha256:[0-9a-f]{64}")
+_FILESYSTEM_OUTPUT_DRIVE_PREFIX = re.compile(r"[A-Za-z]:")
 
 
 @dataclass
@@ -638,6 +649,169 @@ def observe_governed_http_exchange(
     })
 
 
+def _filesystem_output_refusal(reason_code: str, detail: str) -> dict[str, Any]:
+    return {
+        "contractId": _FILESYSTEM_OUTPUT_EVIDENCE_CONTRACT_ID,
+        "disposition": "refused",
+        "reasonCode": reason_code,
+        "detail": detail,
+    }
+
+
+def _filesystem_output_delivered(destination: str, media_type: str, written: bytes) -> dict[str, Any]:
+    return {
+        "contractId": _FILESYSTEM_OUTPUT_EVIDENCE_CONTRACT_ID,
+        "disposition": "DELIVERED",
+        "surface": "filesystem",
+        "path": destination,
+        "mediaType": media_type,
+        "byteLength": len(written),
+        "contentDigest": _sha256_bytes(written),
+    }
+
+
+def _os_cause(error: OSError) -> str:
+    return str(error) or type(error).__name__
+
+
+def observe_governed_filesystem_output(
+    configuration: object,
+    input_value: object,
+    options: object,
+    effect_context: GovernedEffectContext | None = None,
+) -> dict[str, Any]:
+    """The declared governed filesystem-output port: one bounded artifact, one authorized location.
+
+    Fail-closed and every refusal named. The destination resolves under exactly
+    one allowed root (each an absolute existing directory, not a symlink, taken
+    through ``os.path.realpath``); ``relativePath`` is relative, splits on both
+    separators and admits no empty, current or parent segment; every existing
+    path segment and the destination itself must not be a symlink. Under the
+    ``refuse`` policy an existing destination refuses; under ``replace`` the
+    bytes land through an atomic temporary file and ``os.replace``. The artifact
+    arrives by reference (digest and byte length) beside its base64 bytes and
+    must match both before any write. The delivered evidence carries the
+    readback digest of the bytes re-read from disk.
+    """
+
+    payload = unwrap_effect_payload(input_value, _FILESYSTEM_OUTPUT_INPUT_CONTRACT_ID)
+    declared = configuration if isinstance(configuration, Mapping) else {}
+    allowed_roots = declared.get("allowedRoots")
+    relative_path = declared.get("relativePath")
+    media_type = declared.get("mediaType")
+    overwrite = declared.get("overwrite", "refuse")
+    maximum_bytes = declared.get("maximumBytes", FILESYSTEM_OUTPUT_DEFAULT_MAXIMUM_BYTES)
+    if not isinstance(allowed_roots, list) or not allowed_roots:
+        return _filesystem_output_refusal(
+            "FILESYSTEM_ROOT_UNAUTHORIZED", "allowedRoots must declare at least one absolute existing directory"
+        )
+    if not isinstance(relative_path, str) or relative_path == "":
+        return _filesystem_output_refusal("FILESYSTEM_ROOT_UNAUTHORIZED", "relativePath is required")
+    if not isinstance(media_type, str) or media_type == "":
+        return _filesystem_output_refusal("FILESYSTEM_ROOT_UNAUTHORIZED", "mediaType is required")
+    if overwrite not in ("refuse", "replace"):
+        return _filesystem_output_refusal("FILESYSTEM_ROOT_UNAUTHORIZED", "overwrite policy is not declared")
+    if not isinstance(maximum_bytes, int) or isinstance(maximum_bytes, bool) or maximum_bytes < 1:
+        return _filesystem_output_refusal("FILESYSTEM_ROOT_UNAUTHORIZED", "maximumBytes must be a positive integer")
+    if (
+        "\0" in relative_path
+        or relative_path.startswith(("/", "\\"))
+        or _FILESYSTEM_OUTPUT_DRIVE_PREFIX.match(relative_path) is not None
+    ):
+        return _filesystem_output_refusal("FILESYSTEM_ROOT_UNAUTHORIZED", "relativePath is not a relative path")
+    segments = re.split(r"[\\/]", relative_path)
+    if any(segment == "" or segment in (".", "..") for segment in segments):
+        return _filesystem_output_refusal(
+            "FILESYSTEM_ROOT_UNAUTHORIZED", "relativePath contains an empty, current or parent segment"
+        )
+    resolved_roots: list[str] = []
+    for root in allowed_roots:
+        if not isinstance(root, str) or root == "" or "\0" in root or not os.path.isabs(root):
+            return _filesystem_output_refusal("FILESYSTEM_ROOT_UNAUTHORIZED", "an allowed root is not an absolute directory")
+        if not os.path.isdir(root) or os.path.islink(root):
+            return _filesystem_output_refusal(
+                "FILESYSTEM_ROOT_UNAUTHORIZED", "an allowed root is not an existing directory or is a symbolic link"
+            )
+        resolved = os.path.realpath(root)
+        if not os.path.isdir(resolved) or os.path.islink(resolved):
+            return _filesystem_output_refusal(
+                "FILESYSTEM_ROOT_UNAUTHORIZED", "an allowed root is not an existing directory or is a symbolic link"
+            )
+        resolved_roots.append(resolved)
+    # The destination is authorized when the resolved path stays under at
+    # least one allowed root: each root is resolved in turn, the per-segment
+    # symlink rules decide whether that root authorizes the path, and only a
+    # path every root refuses is refused. Nested or overlapping roots do not
+    # refuse; the first authorizing root materializes the destination.
+    destination: str | None = None
+    for root in resolved_roots:
+        candidate = os.path.realpath(os.path.join(root, *segments))
+        if not (candidate + os.sep).startswith(root + os.sep):
+            continue
+        cursor = root
+        linked = False
+        for segment in segments:
+            cursor = os.path.join(cursor, segment)
+            if os.path.islink(cursor):
+                linked = True
+                break
+        if linked:
+            continue
+        destination = candidate
+        break
+    if destination is None:
+        return _filesystem_output_refusal(
+            "FILESYSTEM_ROOT_UNAUTHORIZED", "the resolved destination does not stay under an allowed root"
+        )
+    if overwrite == "refuse" and os.path.lexists(destination):
+        return _filesystem_output_refusal(
+            "FILESYSTEM_OVERWRITE_REFUSED", "the destination exists and the overwrite policy is refuse"
+        )
+    artifact = payload.get("artifact")
+    content_base64 = payload.get("contentBase64")
+    if not isinstance(content_base64, str):
+        return _filesystem_output_refusal("FILESYSTEM_ARTIFACT_UNRESOLVED", "artifact content is absent")
+    try:
+        content = base64.b64decode(content_base64, validate=True)
+    except (binascii.Error, ValueError):
+        return _filesystem_output_refusal("FILESYSTEM_ARTIFACT_UNRESOLVED", "artifact content is not decodable base64")
+    if base64.b64encode(content).decode("ascii") != content_base64:
+        return _filesystem_output_refusal("FILESYSTEM_ARTIFACT_UNRESOLVED", "artifact content is not decodable base64")
+    declared_digest = artifact.get("contentDigest") if isinstance(artifact, Mapping) else None
+    declared_length = artifact.get("byteLength") if isinstance(artifact, Mapping) else None
+    if (
+        not isinstance(declared_digest, str)
+        or _FILESYSTEM_OUTPUT_DIGEST_PATTERN.fullmatch(declared_digest) is None
+        or not isinstance(declared_length, int)
+        or isinstance(declared_length, bool)
+        or declared_length < 0
+    ):
+        return _filesystem_output_refusal("FILESYSTEM_ARTIFACT_UNRESOLVED", "artifact reference is absent or malformed")
+    if declared_length != len(content) or declared_digest != _sha256_bytes(content):
+        return _filesystem_output_refusal(
+            "FILESYSTEM_ARTIFACT_DIGEST_MISMATCH", "decoded artifact does not match the declared reference"
+        )
+    if len(content) > maximum_bytes:
+        return _filesystem_output_refusal("FILESYSTEM_ARTIFACT_OVERSIZED", "decoded artifact exceeds maximumBytes")
+    directory = os.path.dirname(destination)
+    try:
+        os.makedirs(directory, exist_ok=True)
+        descriptor, temporary = tempfile.mkstemp(dir=directory, prefix=os.path.basename(destination) + ".", suffix=".tmp")
+        try:
+            with os.fdopen(descriptor, "wb") as stream:
+                stream.write(content)
+            os.replace(temporary, destination)
+        except BaseException:
+            if os.path.lexists(temporary):
+                os.unlink(temporary)
+            raise
+        with open(destination, "rb") as stream:
+            written = stream.read()
+    except OSError as error:
+        return _filesystem_output_refusal("FILESYSTEM_WRITE_FAILED", _os_cause(error))
+    return _filesystem_output_delivered(destination, media_type, written)
+
+
 def invoke_credential_vault(
     configuration: object,
     input_value: object,
@@ -662,5 +836,6 @@ def invoke_credential_vault(
 PLATFORM_EFFECT_PORTS: dict[str, Callable[..., dict[str, Any]]] = {
     "sda-external-credential-reference-binding-port.v1": bind_external_credential_reference,
     "sda-governed-http-exchange-port.v1": observe_governed_http_exchange,
+    "sda-governed-filesystem-output-port.v1": observe_governed_filesystem_output,
     "sda-credential-vault-port.v1": invoke_credential_vault,
 }

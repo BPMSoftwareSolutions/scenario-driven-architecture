@@ -468,6 +468,7 @@ public sealed class ProjectedConsumerPlatform
                 return OsEnvironmentCredentialProvider.Bind(configuration, input, rootExecutionId);
             case "sda-external-credential-reference-binding-port.v1":
             case "sda-governed-http-exchange-port.v1":
+            case "sda-governed-filesystem-output-port.v1":
             case "sda-credential-vault-port.v1":
                 return await DispatchEffectAsync(capability, configuration, input, rootExecutionId, cancellationToken).ConfigureAwait(false);
             case "sda-projected-capability-invocation-port.v2":

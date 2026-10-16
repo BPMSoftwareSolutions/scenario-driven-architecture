@@ -15,6 +15,7 @@ import { invokeGovernedFileSystemShaping } from "./governed-file-system-shaping-
 import { invokeGenericLlmConnector } from "./generic-llm-connector-provider.mjs";
 import { bindExternalCredentialReference } from "./external-credential-reference-binding-provider.mjs";
 import { observeGovernedHttpExchange } from "./governed-http-exchange-provider.mjs";
+import { observeGovernedFilesystemOutput } from "./governed-filesystem-output-provider.mjs";
 import { observeGovernedRepository } from "./governed-repository-observation-provider.mjs";
 import { observeGovernedTargetExecution } from "./governed-target-execution-observation-provider.mjs";
 
@@ -469,4 +470,4 @@ export function createNodeMechanicRegistry({
   return Object.freeze({ contractAdmissions, eventPorts, stateProjections, evidenceEvaluators });
 }
 
-export { valueAt, canonicalizeValue, canonicalDigest, createGovernedEffectContext, matchesSchema, observeExternalRepresentation, evaluateExpression, createSchemaAdmission, createSynchronousSchemaAdmission, parseCanonicalCapabilityFeature, resolveCanonicalCapabilityFeature, transactGovernedToolingBinding, invokeGovernedToolingMigrationOperation, invokeGovernedFileSystemShaping, invokeGenericLlmConnector, bindExternalCredentialReference, observeGovernedHttpExchange, observeGovernedRepository, observeGovernedTargetExecution, invokeGovernedSerialExecution };
+export { valueAt, canonicalizeValue, canonicalDigest, createGovernedEffectContext, matchesSchema, observeExternalRepresentation, evaluateExpression, createSchemaAdmission, createSynchronousSchemaAdmission, parseCanonicalCapabilityFeature, resolveCanonicalCapabilityFeature, transactGovernedToolingBinding, invokeGovernedToolingMigrationOperation, invokeGovernedFileSystemShaping, invokeGenericLlmConnector, bindExternalCredentialReference, observeGovernedHttpExchange, observeGovernedFilesystemOutput, observeGovernedRepository, observeGovernedTargetExecution, invokeGovernedSerialExecution };

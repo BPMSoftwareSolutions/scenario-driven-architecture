@@ -317,6 +317,21 @@
       "conformanceRef": "languages/typescript/runtimes/node/governed-http-effect-ports.conformance.test.mjs"
     },
     {
+      "capabilityId": "sda-governed-filesystem-output-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Effects.GovernedFilesystemOutput",
+      "providesMechanics": [
+        "event-port-invocation",
+        "governed-filesystem-output-materialization",
+        "root-scoped-write-authorization",
+        "bounded-artifact-readback"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/governed-filesystem-output-provider.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/governed-filesystem-output-provider.conformance.test.mjs"
+    },
+    {
       "capabilityId": "sda-external-credential-reference-binding-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",
@@ -347,6 +362,21 @@
       "conformanceRef": "languages/python/tests/conformance/test_governed_effect_ports.py"
     },
     {
+      "capabilityId": "sda-governed-filesystem-output-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "python",
+      "provider": "scenario_kernel.platform.governed_effect_ports",
+      "providesMechanics": [
+        "event-port-invocation",
+        "governed-filesystem-output-materialization",
+        "root-scoped-write-authorization",
+        "bounded-artifact-readback"
+      ],
+      "implementationRef": "languages/python/src/scenario_kernel/platform/governed_effect_ports.py",
+      "conformanceRef": "languages/python/tests/conformance/test_governed_filesystem_output.py"
+    },
+    {
       "capabilityId": "sda-external-credential-reference-binding-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",
@@ -375,6 +405,21 @@
       ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Graph/GovernedEffectPorts.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/GovernedEffectPortsTests.cs"
+    },
+    {
+      "capabilityId": "sda-governed-filesystem-output-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.Graph.GovernedEffectPorts",
+      "providesMechanics": [
+        "event-port-invocation",
+        "governed-filesystem-output-materialization",
+        "root-scoped-write-authorization",
+        "bounded-artifact-readback"
+      ],
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Graph/GovernedEffectPorts.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/GovernedFilesystemOutputProviderTests.cs"
     },
     {
       "capabilityId": "sda-governed-repository-observation-port.v1",

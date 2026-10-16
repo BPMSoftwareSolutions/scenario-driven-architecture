@@ -232,6 +232,13 @@
       "invocation": "effects"
     },
     {
+      "platformCapabilityId": "sda-governed-filesystem-output-port.v1",
+      "kind": "direct",
+      "providerModule": "platform/governed_effect_ports.py",
+      "providerExport": "observe_governed_filesystem_output",
+      "invocation": "effects"
+    },
+    {
       "platformCapabilityId": "sda-credential-vault-port.v1",
       "kind": "direct",
       "providerModule": "platform/governed_effect_ports.py",

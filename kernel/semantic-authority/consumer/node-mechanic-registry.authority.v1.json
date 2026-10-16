@@ -313,6 +313,13 @@
       "invocation": "effects"
     },
     {
+      "platformCapabilityId": "sda-governed-filesystem-output-port.v1",
+      "kind": "direct",
+      "providerModule": "governed-filesystem-output-provider.mjs",
+      "providerExport": "observeGovernedFilesystemOutput",
+      "invocation": "effects"
+    },
+    {
       "platformCapabilityId": "sda-credential-vault-port.v1",
       "kind": "direct",
       "providerModule": "secret-vault-provider.mjs",

@@ -101,6 +101,7 @@ public sealed class SemanticExecutionGraphCompiler
         {
             "sda-external-credential-reference-binding-port.v1",
             "sda-governed-http-exchange-port.v1",
+            "sda-governed-filesystem-output-port.v1",
             "sda-credential-vault-port.v1"
         };
         foreach (var entry in declaredEventPorts)

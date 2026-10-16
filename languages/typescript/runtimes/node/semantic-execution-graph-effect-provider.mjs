@@ -1,5 +1,6 @@
 import { bindExternalCredentialReference } from "./external-credential-reference-binding-provider.mjs";
 import { observeGovernedHttpExchange } from "./governed-http-exchange-provider.mjs";
+import { observeGovernedFilesystemOutput } from "./governed-filesystem-output-provider.mjs";
 import { invokeSecretVault } from "./secret-vault-provider.mjs";
 import { invokePlatformEffectMechanic } from "./platform-effect-provider.mjs";
 import { createGovernedEffectContext } from "./native-mechanic-primitives.mjs";
@@ -12,6 +13,7 @@ import { createGovernedEffectContext } from "./native-mechanic-primitives.mjs";
 const PLATFORM_EFFECT_PORTS = new Map([
   ["sda-external-credential-reference-binding-port.v1", bindExternalCredentialReference],
   ["sda-governed-http-exchange-port.v1", observeGovernedHttpExchange],
+  ["sda-governed-filesystem-output-port.v1", observeGovernedFilesystemOutput],
   ["sda-credential-vault-port.v1", invokeSecretVault]
 ]);
 

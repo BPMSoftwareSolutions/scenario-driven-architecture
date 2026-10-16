@@ -71,11 +71,15 @@ public static class GovernedEffectPorts
 {
     public const string ExternalCredentialReferenceBindingPort = "sda-external-credential-reference-binding-port.v1";
     public const string GovernedHttpExchangePort = "sda-governed-http-exchange-port.v1";
+    public const string GovernedFilesystemOutputPort = "sda-governed-filesystem-output-port.v1";
+
+    private const int DefaultFilesystemOutputMaximumBytes = 8388608;
 
     private static readonly IReadOnlySet<string> Ports = new HashSet<string>(StringComparer.Ordinal)
     {
         ExternalCredentialReferenceBindingPort,
-        GovernedHttpExchangePort
+        GovernedHttpExchangePort,
+        GovernedFilesystemOutputPort
     };
 
     private static readonly HttpClient Http = new(new SocketsHttpHandler
@@ -177,6 +181,8 @@ public static class GovernedEffectPorts
             case GovernedHttpExchangePort:
                 return await ObserveGovernedHttpExchange(configuration, input, context, effectContext, cancellationToken)
                     .ConfigureAwait(false);
+            case GovernedFilesystemOutputPort:
+                return ObserveGovernedFilesystemOutput(configuration, input);
             default:
                 throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: '{mechanicId}'");
         }
@@ -528,6 +534,184 @@ public static class GovernedEffectPorts
         }
     }
 
+    // The governed filesystem output: one bounded artifact materialized at a
+    // declared relative path under an authorized root, or a named refusal.
+    // Every rule fails closed before any byte reaches the destination; the
+    // delivered outcome carries the digest of the bytes re-read from disk.
+    public static JsonObject ObserveGovernedFilesystemOutput(JsonObject configuration, JsonNode? input)
+    {
+        var payload = UnwrapEffectPayload(input, "governed-filesystem-output-input.v1");
+        var relativePath = GetString(configuration, "relativePath");
+        var mediaType = GetString(configuration, "mediaType");
+        var overwriteDeclaration = configuration["overwrite"];
+        var overwrite = overwriteDeclaration is null ? "refuse" : GetString(configuration, "overwrite");
+        var maximumBytes = (long)DefaultFilesystemOutputMaximumBytes;
+        if (configuration["maximumBytes"] is not null)
+        {
+            if (GetLong(configuration, "maximumBytes") is not long declaredMaximumBytes || declaredMaximumBytes < 1)
+                return FilesystemOutputRefusal("FILESYSTEM_ROOT_UNAUTHORIZED", "maximumBytes must be a positive integer");
+            maximumBytes = declaredMaximumBytes;
+        }
+        if (relativePath is null)
+            return FilesystemOutputRefusal("FILESYSTEM_ROOT_UNAUTHORIZED", "relativePath is required");
+        if (string.IsNullOrEmpty(mediaType))
+            return FilesystemOutputRefusal("FILESYSTEM_ROOT_UNAUTHORIZED", "mediaType is required");
+        if (overwrite is not ("refuse" or "replace"))
+            return FilesystemOutputRefusal("FILESYSTEM_ROOT_UNAUTHORIZED", "overwrite must be refuse or replace");
+        if (configuration["allowedRoots"] is not JsonArray declaredRoots || declaredRoots.Count == 0)
+            return FilesystemOutputRefusal("FILESYSTEM_ROOT_UNAUTHORIZED", "allowedRoots is required");
+        var resolvedRoots = new List<string>();
+        foreach (var item in declaredRoots)
+        {
+            var root = GetString(item);
+            if (root is null || !Path.IsPathRooted(root) || !Directory.Exists(root) || IsFilesystemLink(root))
+                return FilesystemOutputRefusal("FILESYSTEM_ROOT_UNAUTHORIZED",
+                    "each allowed root must be an absolute existing directory that is not a symbolic link");
+            resolvedRoots.Add(Path.GetFullPath(root));
+        }
+        if (!TryRelativeOutputSegments(relativePath, out var segments))
+            return FilesystemOutputRefusal("FILESYSTEM_ROOT_UNAUTHORIZED",
+                "relativePath must be relative and carry no empty, '.' or '..' segments");
+        // The destination is authorized when the resolved path stays under at
+        // least one allowed root: each root is resolved in turn, the per-segment
+        // symlink rules decide whether that root authorizes the path, and only a
+        // path every root refuses is refused. Nested or overlapping roots do not
+        // refuse; the first authorizing root materializes the destination.
+        string? destination = null;
+        string? refusalDetail = null;
+        foreach (var root in resolvedRoots)
+        {
+            string candidate;
+            try
+            {
+                candidate = Path.GetFullPath(Path.Combine(new[] { root }.Concat(segments).ToArray()));
+            }
+            catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException or IOException)
+            {
+                refusalDetail ??= $"relativePath could not be resolved: {error.Message}";
+                continue;
+            }
+            var rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (!candidate.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var cursor = root;
+            string? linkRefusal = null;
+            for (var index = 0; index < segments.Length - 1; index++)
+            {
+                cursor = Path.Combine(cursor, segments[index]);
+                if (IsFilesystemLink(cursor))
+                {
+                    linkRefusal = "an existing intermediate segment is a symbolic link";
+                    break;
+                }
+            }
+            if (linkRefusal is null && IsFilesystemLink(candidate))
+                linkRefusal = "the destination is a symbolic link";
+            if (linkRefusal is not null)
+            {
+                refusalDetail ??= linkRefusal;
+                continue;
+            }
+            destination = candidate;
+            break;
+        }
+        if (destination is null)
+            return FilesystemOutputRefusal("FILESYSTEM_ROOT_UNAUTHORIZED",
+                refusalDetail ?? "the destination must stay under an allowed root");
+        if (overwrite == "refuse" && (File.Exists(destination) || Directory.Exists(destination)))
+            return FilesystemOutputRefusal("FILESYSTEM_OVERWRITE_REFUSED", "the destination exists and the overwrite policy is refuse");
+
+        if (payload["artifact"] is not JsonObject artifact)
+            return FilesystemOutputRefusal("FILESYSTEM_ARTIFACT_UNRESOLVED", "the artifact reference is missing or malformed");
+        var contentDigest = GetString(artifact, "contentDigest");
+        if (!IsSha256Reference(contentDigest) ||
+            GetLong(artifact, "byteLength") is not long byteLength || byteLength < 0)
+            return FilesystemOutputRefusal("FILESYSTEM_ARTIFACT_UNRESOLVED", "the artifact reference is missing or malformed");
+        var contentBase64 = GetString(payload, "contentBase64");
+        if (contentBase64 is null)
+            return FilesystemOutputRefusal("FILESYSTEM_ARTIFACT_UNRESOLVED", "the artifact content is missing or undecodable");
+        byte[] content;
+        try
+        {
+            content = Convert.FromBase64String(contentBase64);
+        }
+        catch (FormatException)
+        {
+            return FilesystemOutputRefusal("FILESYSTEM_ARTIFACT_UNRESOLVED", "the artifact content is missing or undecodable");
+        }
+        if (!string.Equals(Convert.ToBase64String(content), contentBase64, StringComparison.Ordinal))
+            return FilesystemOutputRefusal("FILESYSTEM_ARTIFACT_UNRESOLVED", "the artifact content is missing or undecodable");
+        if (content.Length != byteLength || !string.Equals(Sha256Bytes(content), contentDigest!, StringComparison.Ordinal))
+            return FilesystemOutputRefusal("FILESYSTEM_ARTIFACT_DIGEST_MISMATCH", "the artifact content does not match its declared reference");
+        if (content.Length > maximumBytes)
+            return FilesystemOutputRefusal("FILESYSTEM_ARTIFACT_OVERSIZED", $"the artifact exceeds the declared maximum of {maximumBytes} bytes");
+
+        var temporary = $"{destination}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.WriteAllBytes(temporary, content);
+            File.Move(temporary, destination, true);
+            var readback = File.ReadAllBytes(destination);
+            return new JsonObject
+            {
+                ["contractId"] = "governed-filesystem-output-evidence.v1",
+                ["disposition"] = "DELIVERED",
+                ["surface"] = "filesystem",
+                ["path"] = destination,
+                ["mediaType"] = mediaType,
+                ["byteLength"] = readback.Length,
+                ["contentDigest"] = Sha256Bytes(readback)
+            };
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return FilesystemOutputRefusal("FILESYSTEM_WRITE_FAILED", $"{error.GetType().Name}: {error.Message}");
+        }
+        finally
+        {
+            try { if (File.Exists(temporary)) File.Delete(temporary); } catch { /* the write outcome is already decided */ }
+        }
+    }
+
+    private static JsonObject FilesystemOutputRefusal(string reasonCode, string? detail = null)
+    {
+        var refusal = new JsonObject
+        {
+            ["contractId"] = "governed-filesystem-output-evidence.v1",
+            ["disposition"] = "refused",
+            ["reasonCode"] = reasonCode
+        };
+        if (detail is not null) refusal["detail"] = detail;
+        return refusal;
+    }
+
+    private static bool TryRelativeOutputSegments(string relativePath, out string[] segments)
+    {
+        segments = Array.Empty<string>();
+        if (Path.IsPathRooted(relativePath) ||
+            relativePath.StartsWith('/') ||
+            relativePath.StartsWith('\\') ||
+            (relativePath.Length >= 2 && relativePath[1] == ':'))
+            return false;
+        var split = relativePath.Split('/', '\\');
+        if (split.Any(segment => segment is "" or "." or "..")) return false;
+        segments = split;
+        return true;
+    }
+
+    private static bool IsSha256Reference(string? reference) =>
+        reference is { Length: 71 } &&
+        reference.StartsWith("sha256:", StringComparison.Ordinal) &&
+        reference[7..].All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
+
+    private static bool IsFilesystemLink(string path)
+    {
+        if (new FileInfo(path).LinkTarget is not null) return true;
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch (IOException) { return false; }
+    }
+
     private static CredentialBinding? ConsumeCredentialBinding(
         GovernedEffectContext effectContext,
         JsonObject payload,
@@ -757,6 +941,14 @@ public static class GovernedEffectPorts
 
     private static int? GetInt(JsonObject? obj, string key) =>
         obj?[key] is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
+
+    private static long? GetLong(JsonObject? obj, string key)
+    {
+        if (obj?[key] is not JsonValue value) return null;
+        if (value.TryGetValue<int>(out var intNumber)) return intNumber;
+        if (value.TryGetValue<long>(out var longNumber)) return longNumber;
+        return null;
+    }
 
     private static string[] StringArray(JsonNode? node) => node is JsonArray array
         ? array.Select(GetString).Where(item => item is not null).Select(item => item!).ToArray()

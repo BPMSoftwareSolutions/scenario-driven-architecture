@@ -75,6 +75,7 @@ _DECLARED_CLASSIFICATIONS = ("success", "failure")
 _KNOWN_EFFECT_PORT_IDS = (
     "sda-external-credential-reference-binding-port.v1",
     "sda-governed-http-exchange-port.v1",
+    "sda-governed-filesystem-output-port.v1",
 )
 
 # The declared sources members are exactly the members the compiler reads. The

@@ -268,6 +268,13 @@
       "invocation": "effects"
     },
     {
+      "platformCapabilityId": "sda-governed-filesystem-output-port.v1",
+      "kind": "direct",
+      "providerModule": "Graph/GovernedEffectPorts.cs",
+      "providerExport": "ObserveGovernedFilesystemOutput",
+      "invocation": "effects"
+    },
+    {
       "platformCapabilityId": "sda-credential-vault-port.v1",
       "kind": "direct",
       "providerModule": "bootstrap/CredentialStore.cs",
