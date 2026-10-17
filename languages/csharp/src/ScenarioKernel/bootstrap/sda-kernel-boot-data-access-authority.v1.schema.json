@@ -614,6 +614,9 @@
             "suspendGuardSets"
           ],
           "properties": {
+            "grantExecuteTo": {
+              "$ref": "#/$defs/identifier"
+            },
             "executeProcedure": {
               "type": "object",
               "additionalProperties": false,
