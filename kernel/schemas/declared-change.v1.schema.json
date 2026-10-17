@@ -9,6 +9,12 @@
   "properties": {
     "contractId": { "const": "declared-change.v1" },
     "changeKind": { "type": "string", "minLength": 1 },
+    "grantExecuteOn": {
+      "description": "Optional declared execute-grant provisioning: schema-qualified objects (schema.name) this change created or altered and to which the runner, as its execution principal, issues GRANT EXECUTE for the admission's declared grantee. Admissible only when the kind's admission privileges declare grantExecuteTo; the runner owns the statement, never the candidate text.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$" }
+    },
     "payload": {
       "type": "object",
       "required": ["contractId"],

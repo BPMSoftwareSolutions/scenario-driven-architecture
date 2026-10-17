@@ -55,20 +55,7 @@ public static class DeclaredChangeRunner
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 committed = true;
             }
-            return new JsonObject
-            {
-                ["contractId"] = "declared-change-receipt.v1",
-                ["changeId"] = plan.ChangeId,
-                ["changeKind"] = plan.ChangeKind,
-                ["authorityDigest"] = plan.AuthorityDigest,
-                ["parametersDigest"] = plan.ParametersDigest,
-                ["modelId"] = pinned["estate_model_pk"]!.GetValue<long>().ToString(CultureInfo.InvariantCulture),
-                ["mode"] = mode,
-                ["disposition"] = committed ? "COMMITTED" : "ROLLED_BACK",
-                ["guardsRestored"] = result.GuardsRestored,
-                ["before"] = before.DeepClone(),
-                ["result"] = result.Recordsets
-            };
+            return Receipt(plan, pinned, mode, committed, before, result);
         }
         finally
         {
@@ -78,5 +65,32 @@ public static class DeclaredChangeRunner
             }
             plan?.Dispose();
         }
+    }
+
+    /// <summary>
+    /// The mutation receipt: the admitted before-state and the installer
+    /// recordsets (actual post-write state), plus the provisioned execute
+    /// grants only when the change declared any.
+    /// </summary>
+    internal static JsonObject Receipt(
+        DeclaredChangePlan plan, JsonObject pinned, string mode, bool committed,
+        JsonObject before, DeclaredChangeExecutionResult result)
+    {
+        var receipt = new JsonObject
+        {
+            ["contractId"] = "declared-change-receipt.v1",
+            ["changeId"] = plan.ChangeId,
+            ["changeKind"] = plan.ChangeKind,
+            ["authorityDigest"] = plan.AuthorityDigest,
+            ["parametersDigest"] = plan.ParametersDigest,
+            ["modelId"] = pinned["estate_model_pk"]!.GetValue<long>().ToString(CultureInfo.InvariantCulture),
+            ["mode"] = mode,
+            ["disposition"] = committed ? "COMMITTED" : "ROLLED_BACK",
+            ["guardsRestored"] = result.GuardsRestored,
+            ["before"] = before.DeepClone(),
+            ["result"] = result.Recordsets
+        };
+        if (result.Grants is { Count: > 0 }) receipt["grants"] = result.Grants;
+        return receipt;
     }
 }

@@ -8,6 +8,7 @@ admission refusals and the execution/restoration laws without a live estate.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -161,6 +162,18 @@ def change(**overrides: Any) -> dict[str, Any]:
     return {"contractId": "declared-change.v1", "changeKind": "provider-binding", "payload": payload}
 
 
+def grant_authority() -> dict[str, Any]:
+    declared = authority()
+    declared["changeAdmissions"][0]["privileges"]["grantExecuteTo"] = "sidefx_reader"
+    return declared
+
+
+def grant_change(targets: object = None) -> dict[str, Any]:
+    envelope = change()
+    envelope["grantExecuteOn"] = ["analysis.dungeon_dispatch_command"] if targets is None else targets
+    return envelope
+
+
 def refusal(code: str, action: Any) -> None:
     with pytest.raises(DeclaredChangeError) as raised:
         action()
@@ -301,7 +314,15 @@ def test_prepared_request_pins_are_rechecked_before_install() -> None:
 
 
 class FakeTransaction:
-    def __init__(self, *, result: ProcedureResult | None = None, mutate_guard: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        result: ProcedureResult | None = None,
+        mutate_guard: bool = False,
+        observed_at: datetime | None = None,
+        clock_valid: bool = True,
+        grant_rows: dict[str, Any] | None = None,
+    ) -> None:
         self.calls: list[str] = []
         self.state: dict[str, Any] = {
             "object_id": 10,
@@ -314,6 +335,13 @@ class FakeTransaction:
         )
         self.mutate_guard = mutate_guard
         self.procedure_parameters: dict[str, Any] = {}
+        self.observed_at = observed_at if observed_at is not None else datetime(2026, 10, 16, 12, 0, 0)
+        self.clock_valid = clock_valid
+        # None answers every declared target with one fresh catalog row; a dict
+        # answers per schema.name with the rows the catalog returned, so a case
+        # can prove a missing (no rows), ambiguous (two rows) or stale target.
+        self.grant_rows = grant_rows
+        self.grant_calls: list[dict[str, Any]] = []
 
     def assert_scope(self) -> None:
         self.calls.append("assert-scope")
@@ -325,6 +353,20 @@ class FakeTransaction:
     def set_guard_disabled(self, guard: dict[str, Any], disabled: bool) -> None:
         self.calls.append("disable" if disabled else "enable")
         self.state = {**self.state, "is_disabled": disabled}
+
+    def observe_instant(self) -> Any:
+        self.calls.append("observe-instant")
+        return self.observed_at if self.clock_valid else "not-a-date"
+
+    def observe_grant_target(self, target: dict[str, Any]) -> list[dict[str, Any]]:
+        self.calls.append("observe-grant")
+        if self.grant_rows is None:
+            return [{"object_id": 123, "type": "P", "modify_date": self.observed_at}]
+        return [dict(row) for row in self.grant_rows.get(f"{target['schema']}.{target['name']}", [])]
+
+    def grant_execute(self, target: dict[str, Any], grantee: str) -> None:
+        self.calls.append("grant")
+        self.grant_calls.append({"target": dict(target), "grantee": grantee})
 
     def execute_procedure(self, name: str, parameters: dict[str, Any]) -> ProcedureResult:
         self.calls.append("execute")
@@ -381,3 +423,192 @@ def test_execution_refuses_a_nonzero_return_or_unadmitted_result() -> None:
         "DECLARED_CHANGE_RESULT_REJECTED",
         lambda: execute_prepared_change(plan, FakeTransaction(result=ProcedureResult(return_value=0, recordsets=[[{"disposition": "HELD"}]]))),  # type: ignore[arg-type]
     )
+
+
+def test_declared_grant_admits_only_against_a_declared_grantee_and_the_plan_carries_it() -> None:
+    plan = prepare_declared_change(grant_authority(), grant_change())
+    assert plan.grantee == "sidefx_reader"
+    assert plan.grant_targets == [{"schema": "analysis", "name": "dungeon_dispatch_command"}]
+    # A declared grantee alone grants nothing: a document without grantExecuteOn
+    # stays exactly the unchanged admission.
+    without_targets = prepare_declared_change(grant_authority(), change())
+    assert without_targets.grantee == "sidefx_reader"
+    assert without_targets.grant_targets == []
+
+
+def test_grant_provisioning_requires_the_admission_to_declare_the_grantee() -> None:
+    refusal("DECLARED_CHANGE_GRANT_NOT_GRANTED", lambda: prepare_declared_change(authority(), grant_change()))
+
+
+def test_malformed_grant_targets_refuse() -> None:
+    for targets in (
+        "analysis.dungeon_dispatch_command",
+        [],
+        ["dungeon_dispatch_command"],
+        ["analysis."],
+        [".dungeon_dispatch_command"],
+        ["analysis.dungeon-dispatch"],
+        ["analysis.dungeon.dispatch"],
+        ["1analysis.dungeon"],
+        ["analysis.dungeon_dispatch_command; DROP TABLE model.provider"],
+        [7],
+        [None],
+        [""],
+    ):
+        refusal(
+            "DECLARED_CHANGE_GRANT_TARGET_INVALID",
+            lambda targets=targets: prepare_declared_change(grant_authority(), grant_change(targets)),
+        )
+
+
+def test_malformed_privileges_grantee_refuses() -> None:
+    for grantee in ("", 7, ["sidefx_reader"], None, "side\0reader", "sidefx reader", "sidefx_reader; --"):
+        mutated = grant_authority()
+        mutated["changeAdmissions"][0]["privileges"]["grantExecuteTo"] = grantee
+        refusal(
+            "DECLARED_CHANGE_PRIVILEGES_REQUIRED",
+            lambda mutated=mutated: prepare_declared_change(mutated, grant_change()),
+        )
+
+
+def test_execution_provisions_each_declared_grant_in_declared_order() -> None:
+    plan = prepare_declared_change(
+        grant_authority(),
+        grant_change(["analysis.dungeon_dispatch_command", "analysis.dungeon_read_state"]),
+    )
+    transaction = FakeTransaction()
+    result = execute_prepared_change(plan, transaction)  # type: ignore[arg-type]
+    # The server instant is captured after the scope assertion and before the
+    # installer; each target's observation and its GRANT follow the installer's
+    # admitted result and precede guard restoration.
+    assert transaction.calls == [
+        "assert-scope",
+        "observe-instant",
+        "observe",
+        "disable",
+        "execute",
+        "assert-scope",
+        "observe-grant",
+        "grant",
+        "observe-grant",
+        "grant",
+        "observe",
+        "enable",
+        "observe",
+    ]
+    assert result["guardsRestored"] == 1
+    assert result["grants"] == [
+        {
+            "object": "analysis.dungeon_dispatch_command",
+            "objectId": 123,
+            "type": "P",
+            "grantee": "sidefx_reader",
+        },
+        {
+            "object": "analysis.dungeon_read_state",
+            "objectId": 123,
+            "type": "P",
+            "grantee": "sidefx_reader",
+        },
+    ]
+    assert transaction.grant_calls == [
+        {"target": {"schema": "analysis", "name": "dungeon_dispatch_command"}, "grantee": "sidefx_reader"},
+        {"target": {"schema": "analysis", "name": "dungeon_read_state"}, "grantee": "sidefx_reader"},
+    ]
+
+
+def test_execution_without_declared_grants_keeps_the_receipt_and_order_unchanged() -> None:
+    plan = prepare_declared_change(authority(), change())
+    transaction = FakeTransaction()
+    result = execute_prepared_change(plan, transaction)  # type: ignore[arg-type]
+    assert transaction.calls == ["assert-scope", "observe", "disable", "execute", "assert-scope", "observe", "enable", "observe"]
+    assert "grants" not in result
+    assert transaction.grant_calls == []
+
+
+def test_execution_refuses_a_missing_grant_target_and_restores_guards() -> None:
+    plan = prepare_declared_change(grant_authority(), grant_change())
+    transaction = FakeTransaction(grant_rows={})
+    with pytest.raises(DeclaredChangeError) as raised:
+        execute_prepared_change(plan, transaction)  # type: ignore[arg-type]
+    assert raised.value.code == "DECLARED_CHANGE_GRANT_TARGET_MISSING"
+    assert raised.value.detail == "analysis.dungeon_dispatch_command:missing"
+    assert transaction.grant_calls == []
+    assert transaction.state["is_disabled"] is False
+    assert transaction.calls[-2:] == ["enable", "observe"]
+
+
+def test_execution_refuses_an_ambiguous_grant_target_and_restores_guards() -> None:
+    observed_at = datetime(2026, 10, 16, 12, 0, 0)
+    row = {"object_id": 9, "type": "P", "modify_date": observed_at}
+    plan = prepare_declared_change(grant_authority(), grant_change())
+    transaction = FakeTransaction(
+        observed_at=observed_at,
+        grant_rows={"analysis.dungeon_dispatch_command": [row, row]},
+    )
+    with pytest.raises(DeclaredChangeError) as raised:
+        execute_prepared_change(plan, transaction)  # type: ignore[arg-type]
+    assert raised.value.code == "DECLARED_CHANGE_GRANT_TARGET_MISSING"
+    assert raised.value.detail == "analysis.dungeon_dispatch_command:ambiguous"
+    assert transaction.grant_calls == []
+    assert transaction.state["is_disabled"] is False
+
+
+def test_execution_refuses_a_stale_grant_target_and_restores_guards() -> None:
+    observed_at = datetime(2026, 10, 16, 12, 0, 0)
+    stale = {"object_id": 9, "type": "P", "modify_date": observed_at - timedelta(seconds=1)}
+    plan = prepare_declared_change(grant_authority(), grant_change())
+    transaction = FakeTransaction(observed_at=observed_at, grant_rows={"analysis.dungeon_dispatch_command": [stale]})
+    with pytest.raises(DeclaredChangeError) as raised:
+        execute_prepared_change(plan, transaction)  # type: ignore[arg-type]
+    assert raised.value.code == "DECLARED_CHANGE_GRANT_TARGET_MISSING"
+    assert raised.value.detail == "analysis.dungeon_dispatch_command:stale"
+    assert transaction.grant_calls == []
+    assert transaction.state["is_disabled"] is False
+
+
+def test_execution_refuses_every_grant_target_when_the_server_clock_is_unusable() -> None:
+    observed_at = datetime(2026, 10, 16, 12, 0, 0)
+    fresh = {"object_id": 9, "type": "P", "modify_date": observed_at}
+    plan = prepare_declared_change(grant_authority(), grant_change())
+    transaction = FakeTransaction(
+        observed_at=observed_at,
+        clock_valid=False,
+        grant_rows={"analysis.dungeon_dispatch_command": [fresh]},
+    )
+    with pytest.raises(DeclaredChangeError) as raised:
+        execute_prepared_change(plan, transaction)  # type: ignore[arg-type]
+    assert raised.value.detail == "analysis.dungeon_dispatch_command:stale"
+    assert transaction.grant_calls == []
+    assert transaction.state["is_disabled"] is False
+
+
+def test_grant_freshness_tolerance_bounds_the_observation_instant() -> None:
+    observed_at = datetime(2026, 10, 16, 12, 0, 0)
+    boundary = {"object_id": 9, "type": "P", "modify_date": observed_at - timedelta(milliseconds=5)}
+    plan = prepare_declared_change(grant_authority(), grant_change())
+    transaction = FakeTransaction(observed_at=observed_at, grant_rows={"analysis.dungeon_dispatch_command": [boundary]})
+    result = execute_prepared_change(plan, transaction)  # type: ignore[arg-type]
+    assert result["grants"] == [
+        {"object": "analysis.dungeon_dispatch_command", "objectId": 9, "type": "P", "grantee": "sidefx_reader"}
+    ]
+
+
+def test_execution_refuses_a_later_grant_target_after_earlier_grants_in_order() -> None:
+    observed_at = datetime(2026, 10, 16, 12, 0, 0)
+    fresh = {"object_id": 9, "type": "P", "modify_date": observed_at}
+    plan = prepare_declared_change(
+        grant_authority(),
+        grant_change(["analysis.dungeon_dispatch_command", "analysis.dungeon_read_state"]),
+    )
+    transaction = FakeTransaction(
+        observed_at=observed_at,
+        grant_rows={"analysis.dungeon_dispatch_command": [fresh]},
+    )
+    with pytest.raises(DeclaredChangeError) as raised:
+        execute_prepared_change(plan, transaction)  # type: ignore[arg-type]
+    assert raised.value.detail == "analysis.dungeon_read_state:missing"
+    assert transaction.grant_calls == [
+        {"target": {"schema": "analysis", "name": "dungeon_dispatch_command"}, "grantee": "sidefx_reader"}
+    ]
+    assert transaction.state["is_disabled"] is False

@@ -37,13 +37,25 @@ public static class SemanticExecutionGraphDeclaredChangeProvider
             payload = ValueAt(input, payloadPath)?.DeepClone();
         else payload = input?.DeepClone();
         if (payload is not JsonObject payloadObject) throw new InvalidOperationException("DECLARED_CHANGE_PAYLOAD_MISSING");
+        var grantDeclared = configuration.ContainsKey("grantExecuteOn");
+        JsonNode? grantTargets = grantDeclared ? configuration["grantExecuteOn"] : null;
+        if (!grantDeclared && configuration["grantExecuteOnPath"]?.GetValue<string>() is { Length: > 0 } grantExecuteOnPath)
+        {
+            grantDeclared = true;
+            grantTargets = ValueAt(input, grantExecuteOnPath);
+        }
+        if (grantDeclared && (grantTargets is not JsonArray grantArray || grantArray.Count == 0
+            || grantArray.Any(target => target is not JsonValue scalar || !scalar.TryGetValue<string>(out _))))
+            throw new InvalidOperationException("DECLARED_CHANGE_GRANT_TARGET_INVALID");
         if (execute is null) throw new InvalidOperationException("DECLARED_CHANGE_EXECUTOR_MISSING");
-        var receipt = await execute(new JsonObject
+        var change = new JsonObject
         {
             ["contractId"] = "declared-change.v1",
             ["changeKind"] = changeKind,
             ["payload"] = payloadObject
-        }, cancellationToken).ConfigureAwait(false);
+        };
+        if (grantDeclared) change["grantExecuteOn"] = grantTargets!.DeepClone();
+        var receipt = await execute(change, cancellationToken).ConfigureAwait(false);
         if (receipt is null) throw new InvalidOperationException("DECLARED_CHANGE_RECEIPT_MISSING");
         return new GraphProviderOutcome(receipt);
     }

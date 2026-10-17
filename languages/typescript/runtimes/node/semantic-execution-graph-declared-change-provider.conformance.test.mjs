@@ -92,6 +92,99 @@ test("declared change refusals are deterministic", async () => {
     error => error.message === "DECLARED_CHANGE_RECEIPT_MISSING");
 });
 
+test("a declared grant literal is forwarded to the executor verbatim", async () => {
+  const calls = [];
+  const provider = createDeclaredChangeProvider({
+    executeDeclaredChange: async change => { calls.push(change); return { disposition: "COMMITTED" }; }
+  });
+  const outcome = await provider({ change: { contractId: "provider-binding-change.v1" } }, cellContext({
+    changeKind: "provider-binding",
+    payloadPath: "change",
+    grantExecuteOn: ["analysis.dungeon_dispatch_command"]
+  }));
+
+  assert.deepEqual(calls, [{
+    contractId: "declared-change.v1",
+    changeKind: "provider-binding",
+    payload: { contractId: "provider-binding-change.v1" },
+    grantExecuteOn: ["analysis.dungeon_dispatch_command"]
+  }]);
+  assert.deepEqual(outcome.outcomeValue, { disposition: "COMMITTED" });
+});
+
+test("a declared grant path resolves against the carrier and an unresolved path refuses", async () => {
+  const calls = [];
+  const provider = createDeclaredChangeProvider({
+    executeDeclaredChange: async change => { calls.push(change); return { disposition: "COMMITTED" }; }
+  });
+  const input = {
+    change: { contractId: "provider-binding-change.v1" },
+    provisioning: { grants: ["analysis.dungeon_dispatch_command"] }
+  };
+  await provider(input, cellContext({
+    changeKind: "provider-binding",
+    payloadPath: "change",
+    grantExecuteOnPath: "provisioning.grants"
+  }));
+  assert.deepEqual(calls[0].grantExecuteOn, ["analysis.dungeon_dispatch_command"]);
+  assert.deepEqual(input.provisioning.grants, ["analysis.dungeon_dispatch_command"],
+    "the provider must not consume the carrier");
+
+  await assert.rejects(() => provider(input, cellContext({
+    changeKind: "provider-binding",
+    payloadPath: "change",
+    grantExecuteOnPath: "provisioning.missing"
+  })), error => error.message === "DECLARED_CHANGE_GRANT_TARGET_INVALID");
+});
+
+test("a declared grant literal wins over the path", async () => {
+  const calls = [];
+  const provider = createDeclaredChangeProvider({
+    executeDeclaredChange: async change => { calls.push(change); return { disposition: "COMMITTED" }; }
+  });
+  await provider({
+    change: { contractId: "provider-binding-change.v1" },
+    provisioning: { grants: ["analysis.other_object"] }
+  }, cellContext({
+    changeKind: "provider-binding",
+    payloadPath: "change",
+    grantExecuteOn: ["analysis.dungeon_dispatch_command"],
+    grantExecuteOnPath: "provisioning.grants"
+  }));
+  assert.deepEqual(calls[0].grantExecuteOn, ["analysis.dungeon_dispatch_command"]);
+});
+
+test("an absent grant declaration leaves the envelope exactly as before", async () => {
+  const calls = [];
+  const provider = createDeclaredChangeProvider({
+    executeDeclaredChange: async change => { calls.push(change); return { disposition: "COMMITTED" }; }
+  });
+  await provider({ change: { contractId: "provider-binding-change.v1" } },
+    cellContext({ changeKind: "provider-binding", payloadPath: "change" }));
+
+  assert.deepEqual(calls, [{
+    contractId: "declared-change.v1",
+    changeKind: "provider-binding",
+    payload: { contractId: "provider-binding-change.v1" }
+  }]);
+  assert.deepEqual(Object.keys(calls[0]).sort(), ["changeKind", "contractId", "payload"]);
+});
+
+test("a malformed declared grant is never forwarded", async () => {
+  const calls = [];
+  const provider = createDeclaredChangeProvider({
+    executeDeclaredChange: async change => { calls.push(change); return { disposition: "COMMITTED" }; }
+  });
+  for (const malformed of [[], "analysis.dungeon_dispatch_command", [7], null]) {
+    await assert.rejects(() => provider({ change: { contractId: "provider-binding-change.v1" } }, cellContext({
+      changeKind: "provider-binding",
+      payloadPath: "change",
+      grantExecuteOn: malformed
+    })), error => error.message === "DECLARED_CHANGE_GRANT_TARGET_INVALID");
+  }
+  assert.deepEqual(calls, [], "no malformed envelope may reach the executor");
+});
+
 test("the inventory registry declares and resolves the declared-change graph provider", async () => {
   const registry = JSON.parse(fs.readFileSync(path.join(repositoryRoot,
     "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json"), "utf8"));

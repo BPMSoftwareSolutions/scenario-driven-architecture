@@ -228,7 +228,7 @@ const fakeSql = session => ({
   Request: class {
     constructor() { this.inputs = {}; }
     input(name, _type, value) { this.inputs[name] = value; return this; }
-    async query(statement) { return session.query(statement); }
+    async query(statement) { return session.query(statement, this.inputs); }
     async execute() { return session.execute(this.inputs); }
   }
 });
@@ -270,4 +270,139 @@ test('execution refuses a nonzero return or unadmitted result', async () => {
   await assert.rejects(
     executePreparedChange(plan, { sql: fakeSql(new FakeSession({ result: { returnValue: 0, recordsets: [[{ disposition: 'HELD' }]] } })), transaction: {} }),
     error => error.message.startsWith('DECLARED_CHANGE_RESULT_REJECTED'));
+});
+
+// Declared execute-grant provisioning. The instant, the per-target catalog
+// observation and the one fixed grant shape are issued only when the admitted
+// plan carries declared targets, so every case above runs with no grant
+// statements at all.
+class GrantSession extends FakeSession {
+  constructor({ instant = new Date('2026-10-16T00:00:00.500Z'), targets = {}, grantFails = false } = {}) {
+    super();
+    this.instant = instant;
+    this.targets = targets;
+    this.grantFails = grantFails;
+    this.grantInputs = [];
+  }
+  async query(statement, inputs = {}) {
+    if (statement.startsWith('SELECT SYSDATETIME()')) {
+      this.statements.push(statement);
+      this.calls.push('timestamp');
+      return { recordset: [{ observed_at: this.instant }] };
+    }
+    if (statement.startsWith('SELECT o.object_id')) {
+      this.statements.push(statement);
+      this.calls.push('grant-observe');
+      this.grantInputs.push({ grantSchema: inputs.grantSchema, grantName: inputs.grantName });
+      const rows = this.targets[inputs.grantSchema + '.' + inputs.grantName] ?? [];
+      return { recordset: Array.isArray(rows) ? rows : [rows] };
+    }
+    if (statement.startsWith('GRANT EXECUTE ON OBJECT::')) {
+      this.statements.push(statement);
+      this.calls.push('grant');
+      if (this.grantFails) throw new Error('grant exploded');
+      return {};
+    }
+    return super.query(statement);
+  }
+}
+
+const grantTarget = (overrides = {}) => ({
+  object_id: 77, type: 'P ', modify_date: new Date('2026-10-16T00:00:00.495Z'), ...overrides
+});
+
+const grantedAuthority = () => {
+  const withGrantee = authority();
+  withGrantee.changeAdmissions[0].privileges.grantExecuteTo = 'sidefx_reader';
+  return withGrantee;
+};
+
+const grantedChange = grantExecuteOn => ({ ...change(), grantExecuteOn });
+
+test('a declared grant target is observed and granted after the installer, before restore', async () => {
+  const plan = prepareDeclaredChange(grantedAuthority(), grantedChange(['model.provider']));
+  assert.equal(plan.grantee, 'sidefx_reader');
+  assert.deepEqual(plan.grantTargets, [{ schema: 'model', name: 'provider' }]);
+  const session = new GrantSession({ targets: { 'model.provider': grantTarget() } });
+  const result = await executePreparedChange(plan, { sql: fakeSql(session), transaction: {} });
+  assert.deepEqual(session.calls, ['timestamp', 'observe', 'disable', 'execute', 'grant-observe', 'grant', 'observe', 'enable', 'observe']);
+  assert.deepEqual(session.grantInputs, [{ grantSchema: 'model', grantName: 'provider' }]);
+  assert.deepEqual(result.grants, [{ object: 'model.provider', objectId: 77, type: 'P ', grantee: 'sidefx_reader' }]);
+  assert.equal(result.guardsRestored, 1);
+  assert.equal(session.state.is_disabled, false);
+});
+
+test('an admitted grantee without declared targets provisions nothing', async () => {
+  const plan = prepareDeclaredChange(grantedAuthority(), change());
+  assert.equal(plan.grantee, 'sidefx_reader');
+  assert.deepEqual(plan.grantTargets, []);
+  const session = new FakeSession();
+  const result = await executePreparedChange(plan, { sql: fakeSql(session), transaction: {} });
+  assert.equal(result.grants, undefined);
+  assert.deepEqual(session.calls, ['observe', 'disable', 'execute', 'observe', 'enable', 'observe']);
+});
+
+test('declared grant targets are provisioned in declared order', async () => {
+  const plan = prepareDeclaredChange(grantedAuthority(), grantedChange(['model.provider', 'analysis.audit_row']));
+  const session = new GrantSession({ targets: {
+    'model.provider': grantTarget({ object_id: 77 }),
+    'analysis.audit_row': grantTarget({ object_id: 78, type: 'U ' })
+  } });
+  const result = await executePreparedChange(plan, { sql: fakeSql(session), transaction: {} });
+  assert.deepEqual(result.grants.map(grant => grant.object), ['model.provider', 'analysis.audit_row']);
+  assert.deepEqual(session.statements.filter(statement => statement.startsWith('GRANT EXECUTE ON OBJECT::')),
+    ['GRANT EXECUTE ON OBJECT::[model].[provider] TO [sidefx_reader];',
+      'GRANT EXECUTE ON OBJECT::[analysis].[audit_row] TO [sidefx_reader];']);
+});
+
+test('a declared grant without an admitted grantee is refused', () => {
+  expectRefusal('DECLARED_CHANGE_GRANT_NOT_GRANTED', () => prepareDeclaredChange(authority(), grantedChange(['model.provider'])));
+});
+
+test('a malformed admitted grantee is refused', () => {
+  for (const grantExecuteTo of [17, '', null, 'sidefx reader', 'sidefx_reader; --']) {
+    const mutated = grantedAuthority();
+    mutated.changeAdmissions[0].privileges.grantExecuteTo = grantExecuteTo;
+    expectRefusal('DECLARED_CHANGE_PRIVILEGES_REQUIRED', () => prepareDeclaredChange(mutated, change()));
+  }
+});
+
+test('malformed declared grant targets are refused', () => {
+  const mutated = grantedAuthority();
+  for (const grantExecuteOn of [
+    'model.provider', [], ['model'], ['model.'], ['.provider'], ['model.pro vide r'], ['model.provider; DROP TABLE x'], [42], [null]
+  ]) {
+    expectRefusal('DECLARED_CHANGE_GRANT_TARGET_INVALID', () => prepareDeclaredChange(mutated, grantedChange(grantExecuteOn)));
+  }
+});
+
+test('a grant target not proven this transaction is refused before any grant', async () => {
+  const plan = prepareDeclaredChange(grantedAuthority(), grantedChange(['model.provider']));
+  const missing = new GrantSession();
+  await assert.rejects(executePreparedChange(plan, { sql: fakeSql(missing), transaction: {} }),
+    error => error.message === 'DECLARED_CHANGE_GRANT_TARGET_MISSING:model.provider:missing');
+  assert.ok(!missing.calls.includes('grant'));
+  assert.equal(missing.state.is_disabled, false);
+  const ambiguous = new GrantSession({ targets: { 'model.provider': [grantTarget(), grantTarget()] } });
+  await assert.rejects(executePreparedChange(plan, { sql: fakeSql(ambiguous), transaction: {} }),
+    error => error.message === 'DECLARED_CHANGE_GRANT_TARGET_MISSING:model.provider:ambiguous');
+  assert.ok(!ambiguous.calls.includes('grant'));
+  assert.equal(ambiguous.state.is_disabled, false);
+  const stale = new GrantSession({ targets: { 'model.provider': grantTarget({ modify_date: new Date('2026-10-16T00:00:00.494Z') }) } });
+  await assert.rejects(executePreparedChange(plan, { sql: fakeSql(stale), transaction: {} }),
+    error => error.message === 'DECLARED_CHANGE_GRANT_TARGET_MISSING:model.provider:stale');
+  assert.ok(!stale.calls.includes('grant'));
+  assert.equal(stale.state.is_disabled, false);
+  const noClock = new GrantSession({ instant: 'not-a-date', targets: { 'model.provider': grantTarget() } });
+  await assert.rejects(executePreparedChange(plan, { sql: fakeSql(noClock), transaction: {} }),
+    error => error.message === 'DECLARED_CHANGE_GRANT_TARGET_MISSING:model.provider:stale');
+  assert.ok(!noClock.calls.includes('grant'));
+});
+
+test('a failing grant follows the failure path: guards restored, no receipt', async () => {
+  const plan = prepareDeclaredChange(grantedAuthority(), grantedChange(['model.provider']));
+  const session = new GrantSession({ targets: { 'model.provider': grantTarget() }, grantFails: true });
+  await assert.rejects(executePreparedChange(plan, { sql: fakeSql(session), transaction: {} }), /grant exploded/u);
+  assert.deepEqual(session.calls.slice(-2), ['enable', 'observe']);
+  assert.equal(session.state.is_disabled, false);
 });

@@ -4,10 +4,11 @@ Node ``declared-change-runner.mjs`` and the C# ``DeclaredChangeRunner``.
 A declared change resolves and admits against the selected boot authority and
 executes in its own explicit serializable transaction with the exclusive model
 pin, guard suspension and restore-required, and declared result-contract
-validation. The receipt carries the admitted before-state and the installer
-recordsets (actual post-write state). ``install`` commits; ``preflight`` proves
-the same write and rolls it back. No writer is invented: the estate's admitted
-change vocabulary names every installer.
+validation. The receipt carries the admitted before-state, the installer
+recordsets (actual post-write state), and the provisioned execute grants when
+the change declares them. ``install`` commits; ``preflight`` proves the same
+write and rolls it back. No writer is invented: the estate's admitted change
+vocabulary names every installer.
 """
 
 from __future__ import annotations
@@ -44,7 +45,7 @@ def create_declared_change_runner(
             or not isinstance(change.get("changeKind"), str)
             or not change.get("changeKind")
             or not isinstance(change.get("payload"), Mapping)
-            or any(key not in ("contractId", "changeKind", "payload") for key in change)
+            or any(key not in ("contractId", "changeKind", "payload", "grantExecuteOn") for key in change)
         ):
             raise RuntimeError("DECLARED_CHANGE_ENVELOPE_INVALID")
         declared_mode = (options or {}).get("mode", resolved_mode)
@@ -70,7 +71,7 @@ def create_declared_change_runner(
                 prepare=True,
             )
             result = execute_prepared_change(plan, PyodbcDeclaredChangeTransaction(cursor))
-            return {
+            receipt = {
                 "contractId": "declared-change-receipt.v1",
                 "changeId": plan.entry.get("changeId"),
                 "changeKind": plan.kind.get("changeKind"),
@@ -83,6 +84,10 @@ def create_declared_change_runner(
                 "before": plan.admission_result,
                 "result": result.get("recordsets"),
             }
+            # The receipt names the grants only when at least one was provisioned.
+            if result.get("grants"):
+                receipt["grants"] = result["grants"]
+            return receipt
 
         return with_declared_change_scope(connect=connect, invoke=invoke, commit=declared_mode == "install")
 

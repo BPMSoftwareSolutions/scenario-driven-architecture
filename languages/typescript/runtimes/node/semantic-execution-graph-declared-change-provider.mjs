@@ -42,9 +42,20 @@ export function createDeclaredChangeProvider(host = {}) {
         ? structuredClone(valueAt(input, configuration.payloadPath))
         : structuredClone(input);
     if (!object(payload)) throw new Error("DECLARED_CHANGE_PAYLOAD_MISSING");
+    let grantDeclared = Object.hasOwn(configuration, "grantExecuteOn");
+    let grantExecuteOn = grantDeclared ? configuration.grantExecuteOn : undefined;
+    if (!grantDeclared && typeof configuration.grantExecuteOnPath === "string" && configuration.grantExecuteOnPath.length > 0) {
+      grantDeclared = true;
+      grantExecuteOn = valueAt(input, configuration.grantExecuteOnPath);
+    }
+    if (grantDeclared && (!Array.isArray(grantExecuteOn) || grantExecuteOn.length === 0
+      || !grantExecuteOn.every(target => typeof target === "string")))
+      throw new Error("DECLARED_CHANGE_GRANT_TARGET_INVALID");
     const execute = host.executeDeclaredChange;
     if (typeof execute !== "function") throw new Error("DECLARED_CHANGE_EXECUTOR_MISSING");
-    const receipt = await execute({ contractId: "declared-change.v1", changeKind, payload });
+    const envelope = { contractId: "declared-change.v1", changeKind, payload };
+    if (grantDeclared) envelope.grantExecuteOn = structuredClone(grantExecuteOn);
+    const receipt = await execute(envelope);
     if (!object(receipt)) throw new Error("DECLARED_CHANGE_RECEIPT_MISSING");
     return { outcomeValue: receipt };
   };

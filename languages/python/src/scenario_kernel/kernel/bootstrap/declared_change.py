@@ -25,6 +25,7 @@ import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import Any
 
 
@@ -52,6 +53,12 @@ def _text(value: object) -> bool:
 
 def _identifier(value: object) -> bool:
     return _text(value) and len(str(value)) <= 128 and "\0" not in str(value)
+
+
+# The declared grant vocabulary: one principal name and one schema-qualified
+# object name, both admitted as identifiers by the declaration itself.
+_DECLARED_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_GRANT_TARGET = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*$")
 
 
 def _canonical(value: object) -> str:
@@ -122,14 +129,32 @@ class PreparedChange:
     # The admitted row is the change's authorization and before-state evidence;
     # the governed runner carries it into the mutation receipt.
     admission_result: Mapping[str, Any] | None = None
+    # The declared execute-grant provisioning: the admission's single grantee
+    # and the document's validated targets in declared order. Both are empty
+    # when the change grants nothing.
+    grantee: str | None = None
+    grant_targets: Sequence[Mapping[str, str]] = field(default_factory=list)
 
 
-def prepare_declared_change(authority: Mapping[str, Any], change: object) -> PreparedChange:
-    """Admission of one declared-change envelope against one selected authority.
+@dataclass(frozen=True)
+class _ResolvedKind:
+    kind: Mapping[str, Any]
+    admission: Mapping[str, Any]
+    privileges: Mapping[str, Any]
+    validate_admission: Callable[[object], bool]
+    grantee: str | None
+    grant_targets: Sequence[Mapping[str, str]]
+
+
+def _resolve_kind(authority: Mapping[str, Any], change: object) -> _ResolvedKind:
+    """The envelope's kind, admission, installer grant, guards and declared grants.
 
     The envelope is the only caller-controlled install selection. The kind's
-    separately declared admission policy grants one installer and named guard
-    scopes; a request cannot supply SQL, privileges, a changeId, or parameters.
+    separately declared admission policy grants one installer, named guard
+    scopes and (optionally) one execute-grant principal; a request can never
+    supply SQL, privileges, a changeId, or parameters. A document carrying
+    ``grantExecuteOn`` is admitted only against an admission that declares the
+    single ``grantExecuteTo`` grantee.
     """
 
     if (
@@ -137,7 +162,7 @@ def prepare_declared_change(authority: Mapping[str, Any], change: object) -> Pre
         or change.get("contractId") != "declared-change.v1"  # type: ignore[union-attr]
         or not _text(change.get("changeKind"))  # type: ignore[union-attr]
         or not _object(change.get("payload"))  # type: ignore[union-attr]
-        or any(key not in ("contractId", "changeKind", "payload") for key in change)  # type: ignore[union-attr]
+        or any(key not in ("contractId", "changeKind", "payload", "grantExecuteOn") for key in change)  # type: ignore[union-attr]
     ):
         _fail("DECLARED_CHANGE_ENVELOPE_INVALID")
     kind = _one(authority.get("changeKinds"), "changeKind", change["changeKind"], "DECLARED_CHANGE_KIND_NOT_ADMITTED")  # type: ignore[index]
@@ -166,13 +191,30 @@ def prepare_declared_change(authority: Mapping[str, Any], change: object) -> Pre
     privileges = admission.get("privileges")
     if (
         not _object(privileges)
-        or any(key not in ("executeProcedure", "suspendGuardSets") for key in privileges)  # type: ignore[union-attr]
+        or any(key not in ("executeProcedure", "suspendGuardSets", "grantExecuteTo") for key in privileges)  # type: ignore[union-attr]
         or not _object(privileges.get("executeProcedure"))  # type: ignore[union-attr]
         or any(key not in ("sourceKind", "name") for key in privileges["executeProcedure"])  # type: ignore[index]
         or not isinstance(privileges.get("suspendGuardSets"), list)  # type: ignore[union-attr]
         or not all(_text(item) for item in privileges["suspendGuardSets"])  # type: ignore[index]
+        or (
+            "grantExecuteTo" in privileges  # type: ignore[operator]
+            and not (isinstance(privileges.get("grantExecuteTo"), str) and _DECLARED_NAME.fullmatch(privileges["grantExecuteTo"]))  # type: ignore[union-attr,index]
+        )
     ):
         _fail("DECLARED_CHANGE_PRIVILEGES_REQUIRED", kind.get("changeKind"))
+    grantee = privileges["grantExecuteTo"] if "grantExecuteTo" in privileges else None  # type: ignore[index,operator]
+    grant_targets: list[Mapping[str, str]] = []
+    if "grantExecuteOn" in change:  # type: ignore[operator]
+        declared_targets = change["grantExecuteOn"]  # type: ignore[index]
+        if not isinstance(declared_targets, list) or len(declared_targets) == 0:
+            _fail("DECLARED_CHANGE_GRANT_TARGET_INVALID", kind.get("changeKind"))
+        for target in declared_targets:
+            if not (isinstance(target, str) and _GRANT_TARGET.fullmatch(target)):
+                _fail("DECLARED_CHANGE_GRANT_TARGET_INVALID", kind.get("changeKind"))
+            schema, name = target.split(".", 1)
+            grant_targets.append({"schema": schema, "name": name})
+        if grantee is None:
+            _fail("DECLARED_CHANGE_GRANT_NOT_GRANTED", kind.get("changeKind"))
     if not _text(admission.get("readId")):
         _fail("DECLARED_CHANGE_ADMISSION_READ_REQUIRED", kind.get("changeKind"))
     read = _one(authority.get("reads"), "readId", admission.get("readId"), "DECLARED_CHANGE_ADMISSION_READ_REQUIRED")
@@ -182,8 +224,32 @@ def prepare_declared_change(authority: Mapping[str, Any], change: object) -> Pre
     from .change_verification import resolve_change_verification
 
     resolve_change_verification(kind.get("verification"), change["payload"])  # type: ignore[index]
+    return _ResolvedKind(
+        kind=kind,
+        admission=admission,
+        privileges=privileges,  # type: ignore[arg-type]
+        validate_admission=validate_admission,
+        grantee=grantee,
+        grant_targets=grant_targets,
+    )
 
-    change_id = install.get("changeId")  # type: ignore[union-attr]
+
+def prepare_declared_change(authority: Mapping[str, Any], change: object) -> PreparedChange:
+    """Admission of one declared-change envelope against one selected authority.
+
+    The envelope is the only caller-controlled install selection. The kind's
+    separately declared admission policy grants one installer and named guard
+    scopes; a request cannot supply SQL, privileges, a changeId, or parameters.
+    Admission is complete before execution: the payload contracts validate the
+    document, the installer and guard scopes are checked against the kind's
+    separate admission, and a declared grant set is admitted only against the
+    admission's declared grantee.
+    """
+
+    resolved = _resolve_kind(authority, change)
+    kind, admission, privileges = resolved.kind, resolved.admission, resolved.privileges
+    install = kind.get("install")
+    change_id = install.get("changeId") if _object(install) else None  # type: ignore[union-attr]
     parameters: dict[str, Any] = {install.get("parameterName"): change["payload"]}  # type: ignore[union-attr,index]
     operations = authority.get("changeOperations")
     if not isinstance(operations, list):
@@ -193,9 +259,9 @@ def prepare_declared_change(authority: Mapping[str, Any], change: object) -> Pre
         _fail("DECLARED_CHANGE_ID_DUPLICATED" if matches else "DECLARED_CHANGE_NOT_DECLARED", change_id)
     entry = copy.deepcopy(matches[0])
     if (
-        entry.get("sourceKind") != privileges["executeProcedure"].get("sourceKind")  # type: ignore[index]
+        entry.get("sourceKind") != privileges["executeProcedure"].get("sourceKind")
         or entry.get("operation", {}).get("kind") != "procedure"  # type: ignore[union-attr]
-        or entry.get("operation", {}).get("name") != privileges["executeProcedure"].get("name")  # type: ignore[index,union-attr]
+        or entry.get("operation", {}).get("name") != privileges["executeProcedure"].get("name")
     ):
         _fail("DECLARED_CHANGE_INSTALL_NOT_GRANTED", kind.get("changeKind"))
     if entry.get("classification") != "effect":
@@ -271,9 +337,11 @@ def prepare_declared_change(authority: Mapping[str, Any], change: object) -> Pre
         parameters=copy.deepcopy(parameters),
         guards=guards,
         validate_result=validate_result,
-        validate_admission=validate_admission,
+        validate_admission=resolved.validate_admission,
         authority_digest=change_authority_digest(authority),
         parameters_digest=change_authority_digest(change),
+        grantee=resolved.grantee,
+        grant_targets=list(resolved.grant_targets),
     )
 
 
@@ -295,6 +363,21 @@ class DeclaredChangeTransaction:
     def set_guard_disabled(self, guard: Mapping[str, Any], disabled: bool) -> None:
         raise NotImplementedError
 
+    def observe_instant(self) -> Any:
+        """The server instant that bounds which objects this change may grant."""
+
+        raise NotImplementedError
+
+    def observe_grant_target(self, target: Mapping[str, Any]) -> Sequence[Mapping[str, Any]]:
+        """Every catalog row for one declared target; the law requires exactly one."""
+
+        raise NotImplementedError
+
+    def grant_execute(self, target: Mapping[str, Any], grantee: str) -> None:
+        """The one fixed grant shape, identifiers quoted from validated declarations."""
+
+        raise NotImplementedError
+
     def execute_procedure(self, name: str, parameters: Mapping[str, Any]) -> ProcedureResult:
         raise NotImplementedError
 
@@ -314,21 +397,33 @@ def _aggregate(first: BaseException, second: BaseException) -> BaseException:
     return error
 
 
+def _grant_target_name(target: Mapping[str, Any]) -> str:
+    return f"{target['schema']}.{target['name']}"
+
+
 def execute_prepared_change(plan: PreparedChange, transaction: DeclaredChangeTransaction) -> dict[str, Any]:
     """Execute one admitted change, restoring every observed guard.
 
     Admission is complete before the first guard is suspended. The two guard
-    toggles are the only identifier-realized statements; identifiers come from
-    admitted authority and are quoted, and every document uses bound
-    parameters. If the transaction is doomed, restoration can also fail: the
-    owner must roll back, and neither failure is ever converted into commit
-    permission.
+    toggles and the one grant shape are the only identifier-realized
+    statements; identifiers come from admitted authority and are quoted, and
+    every document uses bound parameters. When the plan declares grant targets,
+    the runner captures the server instant before the installer runs, proves
+    each declared target's catalog fact after the installer returns, and then
+    provisions the EXECUTE grant inside the change's own transaction. If the
+    transaction is doomed, restoration can also fail: the owner must roll back,
+    and neither failure is ever converted into commit permission.
     """
 
     transaction.assert_scope()
+    # The server instant that bounds which objects this change may grant. It is
+    # captured only when the plan declares targets, immediately after the scope
+    # assertion and before the installer runs.
+    observed_at = transaction.observe_instant() if plan.grant_targets else None
     observed = [(guard, transaction.observe_guard(guard)) for guard in plan.guards]
     failure: BaseException | None = None
     result: ProcedureResult | None = None
+    provisioned: list[dict[str, Any]] = []
     try:
         for guard, state in observed:
             if not state.get("is_disabled"):
@@ -338,6 +433,29 @@ def execute_prepared_change(plan: PreparedChange, transaction: DeclaredChangeTra
         transaction.assert_scope()
         if result.return_value != 0 or not plan.validate_result(result.recordsets):
             _fail("DECLARED_CHANGE_RESULT_REJECTED", plan.entry.get("changeId"))
+        for target in plan.grant_targets:
+            object_name = _grant_target_name(target)
+            rows = transaction.observe_grant_target(target)
+            if len(rows) != 1:
+                _fail(
+                    "DECLARED_CHANGE_GRANT_TARGET_MISSING",
+                    f"{object_name}:{'missing' if len(rows) == 0 else 'ambiguous'}",
+                )
+            state = rows[0]
+            modify_date = state.get("modify_date")
+            if (
+                not isinstance(observed_at, datetime)
+                or not isinstance(modify_date, datetime)
+                or modify_date < observed_at - timedelta(milliseconds=5)
+            ):
+                _fail("DECLARED_CHANGE_GRANT_TARGET_MISSING", f"{object_name}:stale")
+            transaction.grant_execute(target, str(plan.grantee))
+            provisioned.append({
+                "object": object_name,
+                "objectId": state.get("object_id"),
+                "type": state.get("type"),
+                "grantee": plan.grantee,
+            })
     except BaseException as error:  # noqa: BLE001 - restored and re-raised below
         failure = error
     finally:
@@ -363,13 +481,17 @@ def execute_prepared_change(plan: PreparedChange, transaction: DeclaredChangeTra
             failure = _aggregate(failure, error) if failure is not None else error
     if failure is not None:
         raise failure
-    return {
+    receipt: dict[str, Any] = {
         "changeId": plan.entry.get("changeId"),
         "changeKind": plan.kind.get("changeKind"),
         "authorityDigest": plan.authority_digest,
         "guardsRestored": len(observed),
         "recordsets": result.recordsets if result is not None else [],
     }
+    # The receipt gains `grants` only when at least one grant was provisioned.
+    if provisioned:
+        receipt["grants"] = provisioned
+    return receipt
 
 
 class PyodbcDeclaredChangeTransaction(DeclaredChangeTransaction):
@@ -426,6 +548,40 @@ class PyodbcDeclaredChangeTransaction(DeclaredChangeTransaction):
             + _qualified(str(guard["schema"]), str(guard["trigger"]))
             + " ON "
             + _qualified(str(guard["schema"]), str(guard["table"]))
+            + ";"
+        )
+        self._cursor.execute(statement)
+        while self._cursor.nextset():
+            pass
+
+    def observe_instant(self) -> Any:
+        self._cursor.execute("SELECT SYSDATETIME() AS observed_at;")
+        row = self._cursor.fetchone()
+        while self._cursor.nextset():
+            pass
+        # An absent or unexpected instant admits no target: the freshness check
+        # refuses every declared target as stale.
+        return None if row is None else row[0]
+
+    def observe_grant_target(self, target: Mapping[str, Any]) -> Sequence[Mapping[str, Any]]:
+        self._cursor.execute(
+            "SELECT o.object_id, o.type, o.modify_date "
+            "FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema_id "
+            "WHERE s.name=? AND o.name=?;",
+            str(target["schema"]),
+            str(target["name"]),
+        )
+        rows = self._cursor.fetchall()
+        while self._cursor.nextset():
+            pass
+        return [{"object_id": row[0], "type": row[1], "modify_date": row[2]} for row in rows]
+
+    def grant_execute(self, target: Mapping[str, Any], grantee: str) -> None:
+        statement = (
+            "GRANT EXECUTE ON OBJECT::"
+            + _qualified(str(target["schema"]), str(target["name"]))
+            + " TO "
+            + _quote(grantee)
             + ";"
         )
         self._cursor.execute(statement)

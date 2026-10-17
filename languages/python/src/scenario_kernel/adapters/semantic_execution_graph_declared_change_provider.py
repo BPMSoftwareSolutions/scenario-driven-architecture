@@ -50,10 +50,28 @@ def create_declared_change_provider(host: Mapping[str, Any] | None = None) -> Pr
             payload = copy.deepcopy(input_value)
         if not isinstance(payload, Mapping):
             raise RuntimeError("DECLARED_CHANGE_PAYLOAD_MISSING")
+        grant_declared = "grantExecuteOn" in configuration
+        grant_targets: Any = configuration.get("grantExecuteOn") if grant_declared else None
+        if not grant_declared:
+            grant_path = configuration.get("grantExecuteOnPath")
+            if isinstance(grant_path, str) and grant_path:
+                grant_declared = True
+                grant_targets = value_at(input_value, grant_path)
+        if grant_declared:
+            if (
+                not isinstance(grant_targets, list)
+                or len(grant_targets) == 0
+                or not all(isinstance(target, str) for target in grant_targets)
+            ):
+                raise RuntimeError("DECLARED_CHANGE_GRANT_TARGET_INVALID")
+            grant_targets = copy.deepcopy(grant_targets)
         execute = resolved_host.get("executeDeclaredChange")
         if not callable(execute):
             raise RuntimeError("DECLARED_CHANGE_EXECUTOR_MISSING")
-        receipt = execute({"contractId": "declared-change.v1", "changeKind": change_kind, "payload": payload})
+        envelope: dict[str, Any] = {"contractId": "declared-change.v1", "changeKind": change_kind, "payload": payload}
+        if grant_declared:
+            envelope["grantExecuteOn"] = grant_targets
+        receipt = execute(envelope)
         if not isinstance(receipt, Mapping):
             raise RuntimeError("DECLARED_CHANGE_RECEIPT_MISSING")
         return {"outcomeValue": receipt}

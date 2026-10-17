@@ -316,6 +316,10 @@
             "suspendGuardSets": {
               "type": "array",
               "items": { "$ref": "#/$defs/identifier" }
+            },
+            "grantExecuteTo": {
+              "description": "Optional: the fixed database principal (the estate read principal, e.g. sidefx_reader) to which this kind may provision EXECUTE grants for objects declared in the change document's grantExecuteOn member. Without this admission member a document carrying grantExecuteOn is refused DECLARED_CHANGE_GRANT_NOT_GRANTED.",
+              "$ref": "#/$defs/identifier"
             }
           }
         }

@@ -8,7 +8,8 @@ import { executePreparedChange } from './declared-change.mjs';
 // grant, guard scope), executed in its own explicit serializable transaction
 // with guard suspension and restore-required, validated against the declared
 // result contract, and returned as a mutation receipt carrying the admission
-// (before) record and the installer result recordsets (post-write state). The
+// (before) record, the installer result recordsets (post-write state) and, when
+// the change declared grant targets, the provisioned grants. The
 // class never invents a writer: the estate's admitted change vocabulary names
 // every installer. `install` commits; `preflight` proves the same write and
 // rolls it back, so a caller sees which half it ran in the receipt.
@@ -45,7 +46,8 @@ export function createDeclaredChangeRunner({ bootConfiguration, mode, connect } 
         disposition: declaredMode === 'install' ? 'COMMITTED' : 'ROLLED_BACK',
         guardsRestored: result.guardsRestored,
         before: plan.admissionResult ?? null,
-        result: result.recordsets
+        result: result.recordsets,
+        ...(result.grants ? { grants: result.grants } : {})
       };
     }, { commit: declaredMode === 'install' });
   };

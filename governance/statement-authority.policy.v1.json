@@ -37,6 +37,15 @@
       "statementText": "The installer procedure name and its JSON parameter come from the authority's changeOperations row, re-checked against the kind's admission grant; the executor composes no installer statement text."
     },
     {
+      "sourceId": "declared-grant-provisioning",
+      "sites": [
+        "languages/typescript/src/kernel/bootstrap/declared-change.mjs",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/declared_change.py",
+        "languages/csharp/src/ScenarioKernel/bootstrap/DeclaredChange.cs"
+      ],
+      "statementText": "After a change's installer succeeds in its own transaction, the runner may provision EXECUTE grants for the objects the change document declares in grantExecuteOn, to the single principal the kind's admission privileges declare in grantExecuteTo. The observation instant and each target's catalog fact are fixed statements carrying driver-bound parameters; the GRANT statement is the one fixed shape whose identifiers quote only admission-validated declarations. The candidate text never carries a grant and the token wall is untouched."
+    },
+    {
       "sourceId": "migration-runner-batches",
       "sites": [
         "languages/typescript/src/kernel/bootstrap/run-migration.mjs"
@@ -100,6 +109,78 @@
       "realization": "authority-quoted-identifiers",
       "match": ["ENABLE TRIGGER"],
       "justification": "The restore half of the toggle. Identifiers are quoted from the same declared guard set and the prior enabled state came from the guard observation; the statement shape is fixed to this literal and 'DISABLE TRIGGER '. Restoration is verified by re-observation and any failure prevents commit."
+    },
+    {
+      "statementId": "node-declared-change-grant-timestamp",
+      "site": "languages/typescript/src/kernel/bootstrap/declared-change.mjs",
+      "purpose": "capture the server observation instant before the installer runs, bounding which objects this transaction may grant",
+      "realization": "literal",
+      "match": ["SELECT SYSDATETIME() AS observed_at"],
+      "justification": "An object created or altered by this change has a catalog modify_date at or after this instant; the runner's own clock cannot substitute for the server's because the catalog fact is the server's. The statement is fixed and carries no values."
+    },
+    {
+      "statementId": "node-declared-change-grant-observation",
+      "site": "languages/typescript/src/kernel/bootstrap/declared-change.mjs",
+      "purpose": "observe each declared grant target's object identity, type and modify time after the installer ran",
+      "realization": "literal",
+      "match": ["FROM sys.objects o JOIN sys.schemas s"],
+      "justification": "The catalog fact proving the declared target exists and was created or altered inside this transaction. Schema and name arrive only as driver-bound RPC parameters; declaring the observation would not replace the physical fact it observes."
+    },
+    {
+      "statementId": "node-declared-change-grant-execute",
+      "site": "languages/typescript/src/kernel/bootstrap/declared-change.mjs",
+      "purpose": "provision EXECUTE on one admitted target to the admission's declared grantee, inside the change's transaction",
+      "realization": "authority-quoted-identifiers",
+      "match": ["GRANT EXECUTE ON OBJECT::"],
+      "justification": "T-SQL cannot bind an identifier as a parameter. The target's schema and name come from the change document's grantExecuteOn (validated as identifiers and proven against sys.objects in this transaction) and the grantee comes only from the kind's admission privileges grantExecuteTo. The statement shape is fixed to this one enumeration; the candidate text never carries it."
+    },
+    {
+      "statementId": "python-declared-change-grant-timestamp",
+      "site": "languages/python/src/scenario_kernel/kernel/bootstrap/declared_change.py",
+      "purpose": "capture the server observation instant before the installer runs, bounding which objects this transaction may grant",
+      "realization": "literal",
+      "match": ["SELECT SYSDATETIME() AS observed_at"],
+      "justification": "The Python mirror of the same fixed capture: the server's catalog time is the fact that bounds the grant, and the statement carries no values."
+    },
+    {
+      "statementId": "python-declared-change-grant-observation",
+      "site": "languages/python/src/scenario_kernel/kernel/bootstrap/declared_change.py",
+      "purpose": "observe each declared grant target's object identity, type and modify time after the installer ran",
+      "realization": "literal",
+      "match": ["FROM sys.objects o JOIN sys.schemas s"],
+      "justification": "The Python mirror of the target observation; schema and name are driver-bound parameters, never statement text."
+    },
+    {
+      "statementId": "python-declared-change-grant-execute",
+      "site": "languages/python/src/scenario_kernel/kernel/bootstrap/declared_change.py",
+      "purpose": "provision EXECUTE on one admitted target to the admission's declared grantee, inside the change's transaction",
+      "realization": "authority-quoted-identifiers",
+      "match": ["GRANT EXECUTE ON OBJECT::"],
+      "justification": "The Python mirror of the fixed grant shape; identifiers quote only admission-validated declarations (the document's proven targets and the admission's grantExecuteTo)."
+    },
+    {
+      "statementId": "csharp-declared-change-grant-timestamp",
+      "site": "languages/csharp/src/ScenarioKernel/bootstrap/DeclaredChange.cs",
+      "purpose": "capture the server observation instant before the installer runs, bounding which objects this transaction may grant",
+      "realization": "literal",
+      "match": ["SELECT SYSDATETIME() AS observed_at"],
+      "justification": "The C# mirror of the same fixed capture: the server's catalog time bounds the grant; the statement carries no values."
+    },
+    {
+      "statementId": "csharp-declared-change-grant-observation",
+      "site": "languages/csharp/src/ScenarioKernel/bootstrap/DeclaredChange.cs",
+      "purpose": "observe each declared grant target's object identity, type and modify time after the installer ran",
+      "realization": "literal",
+      "match": ["FROM sys.objects o JOIN sys.schemas s"],
+      "justification": "The C# mirror of the target observation; schema and name are driver-bound parameters, never statement text."
+    },
+    {
+      "statementId": "csharp-declared-change-grant-execute",
+      "site": "languages/csharp/src/ScenarioKernel/bootstrap/DeclaredChange.cs",
+      "purpose": "provision EXECUTE on one admitted target to the admission's declared grantee, inside the change's transaction",
+      "realization": "authority-quoted-identifiers",
+      "match": ["GRANT EXECUTE ON OBJECT::"],
+      "justification": "The C# mirror of the fixed grant shape; identifiers quote only admission-validated declarations (the document's proven targets and the admission's grantExecuteTo)."
     },
     {
       "statementId": "node-preflight-rollback-marker",

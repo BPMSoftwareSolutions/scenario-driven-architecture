@@ -74,6 +74,118 @@ public sealed class DeclaredChangeProviderTests
     }
 
     [Fact]
+    public async Task Declared_change_provider_forwards_a_declared_grant_literal()
+    {
+        JsonObject? observed = null;
+        var provider = SemanticExecutionGraphDeclaredChangeProvider.CreateDeclaredChangeProvider(
+            (change, _) => { observed = change; return ValueTask.FromResult<JsonObject?>(new JsonObject { ["disposition"] = "COMMITTED" }); });
+        var input = new JsonObject { ["change"] = new JsonObject { ["contractId"] = "provider-binding-change.v1" } };
+
+        var outcome = await provider(input, Context(new JsonObject
+        {
+            ["changeKind"] = "provider-binding",
+            ["payloadPath"] = "change",
+            ["grantExecuteOn"] = new JsonArray("analysis.dungeon_dispatch_command")
+        }), CancellationToken.None);
+
+        Assert.Single(observed!["grantExecuteOn"]!.AsArray());
+        Assert.Equal("analysis.dungeon_dispatch_command",
+            observed["grantExecuteOn"]!.AsArray()[0]!.GetValue<string>());
+        Assert.Equal("COMMITTED", outcome.OutcomeValue!["disposition"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Declared_change_provider_resolves_a_declared_grant_path()
+    {
+        JsonObject? observed = null;
+        var provider = SemanticExecutionGraphDeclaredChangeProvider.CreateDeclaredChangeProvider(
+            (change, _) => { observed = change; return ValueTask.FromResult<JsonObject?>(new JsonObject { ["disposition"] = "COMMITTED" }); });
+        var input = new JsonObject
+        {
+            ["change"] = new JsonObject { ["contractId"] = "provider-binding-change.v1" },
+            ["provisioning"] = new JsonObject { ["grants"] = new JsonArray("analysis.dungeon_dispatch_command") }
+        };
+
+        await provider(input, Context(new JsonObject
+        {
+            ["changeKind"] = "provider-binding",
+            ["payloadPath"] = "change",
+            ["grantExecuteOnPath"] = "provisioning.grants"
+        }), CancellationToken.None);
+
+        Assert.Equal("analysis.dungeon_dispatch_command",
+            observed!["grantExecuteOn"]!.AsArray()[0]!.GetValue<string>());
+        Assert.Equal("analysis.dungeon_dispatch_command",
+            input["provisioning"]!["grants"]!.AsArray()[0]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Declared_change_provider_grant_literal_wins_over_the_path()
+    {
+        JsonObject? observed = null;
+        var provider = SemanticExecutionGraphDeclaredChangeProvider.CreateDeclaredChangeProvider(
+            (change, _) => { observed = change; return ValueTask.FromResult<JsonObject?>(new JsonObject { ["disposition"] = "COMMITTED" }); });
+        var input = new JsonObject
+        {
+            ["change"] = new JsonObject { ["contractId"] = "provider-binding-change.v1" },
+            ["provisioning"] = new JsonObject { ["grants"] = new JsonArray("analysis.other_object") }
+        };
+
+        await provider(input, Context(new JsonObject
+        {
+            ["changeKind"] = "provider-binding",
+            ["payloadPath"] = "change",
+            ["grantExecuteOn"] = new JsonArray("analysis.dungeon_dispatch_command"),
+            ["grantExecuteOnPath"] = "provisioning.grants"
+        }), CancellationToken.None);
+
+        Assert.Equal("analysis.dungeon_dispatch_command",
+            observed!["grantExecuteOn"]!.AsArray()[0]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Declared_change_provider_without_a_declared_grant_keeps_the_envelope_unchanged()
+    {
+        JsonObject? observed = null;
+        var provider = SemanticExecutionGraphDeclaredChangeProvider.CreateDeclaredChangeProvider(
+            (change, _) => { observed = change; return ValueTask.FromResult<JsonObject?>(new JsonObject { ["disposition"] = "COMMITTED" }); });
+
+        await provider(new JsonObject { ["change"] = new JsonObject { ["contractId"] = "provider-binding-change.v1" } },
+            Context(new JsonObject { ["changeKind"] = "provider-binding", ["payloadPath"] = "change" }), CancellationToken.None);
+
+        Assert.False(observed!.ContainsKey("grantExecuteOn"));
+        Assert.Equal(3, observed.Count);
+    }
+
+    [Fact]
+    public async Task Declared_change_provider_refuses_a_malformed_declared_grant()
+    {
+        JsonObject? observed = null;
+        var provider = SemanticExecutionGraphDeclaredChangeProvider.CreateDeclaredChangeProvider(
+            (change, _) => { observed = change; return ValueTask.FromResult<JsonObject?>(new JsonObject { ["disposition"] = "COMMITTED" }); });
+        var input = new JsonObject { ["change"] = new JsonObject { ["contractId"] = "provider-binding-change.v1" } };
+
+        foreach (var malformed in new JsonNode?[] { new JsonArray(), "analysis.dungeon_dispatch_command", new JsonArray(7), null })
+        {
+            var configuration = new JsonObject { ["changeKind"] = "provider-binding", ["payloadPath"] = "change" };
+            configuration["grantExecuteOn"] = malformed?.DeepClone();
+            var refusal = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await provider(input, Context(configuration), CancellationToken.None));
+            Assert.StartsWith("DECLARED_CHANGE_GRANT_TARGET_INVALID", refusal.Message, StringComparison.Ordinal);
+        }
+
+        var unresolved = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await provider(input, Context(new JsonObject
+            {
+                ["changeKind"] = "provider-binding",
+                ["payloadPath"] = "change",
+                ["grantExecuteOnPath"] = "provisioning.grants"
+            }), CancellationToken.None));
+        Assert.StartsWith("DECLARED_CHANGE_GRANT_TARGET_INVALID", unresolved.Message, StringComparison.Ordinal);
+        Assert.Null(observed);
+    }
+
+    [Fact]
     public async Task Declared_change_provider_refusals_are_deterministic()
     {
         var configured = SemanticExecutionGraphDeclaredChangeProvider.CreateDeclaredChangeProvider(
