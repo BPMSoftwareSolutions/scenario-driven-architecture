@@ -51,7 +51,7 @@ public sealed class ProviderUpdateCommandTests
         finally { if (Directory.Exists(workspace)) Directory.Delete(workspace, recursive: true); }
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider update command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task UpdateRequiresASupersededBinding()
     {
         var document = ProviderCommandHarness.UpdateDocument();
@@ -62,7 +62,7 @@ public sealed class ProviderUpdateCommandTests
         Assert.Equal(2, error.ExitCode);
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider update command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task UpdateRefusesAnInPlaceRevision()
     {
         var document = ProviderCommandHarness.UpdateDocument();
@@ -73,7 +73,7 @@ public sealed class ProviderUpdateCommandTests
         Assert.Equal(2, error.ExitCode);
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider update command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task UpdateInstallsANewVersionAndPreservesCredentialAndPriorVersion()
     {
         var document = ProviderCommandHarness.UpdateDocument();
@@ -97,7 +97,7 @@ public sealed class ProviderUpdateCommandTests
         Assert.True(JsonNode.DeepEquals(document, preparedPayload));
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider update command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task UpdateHeldAuthoringWritesNothing()
     {
         var (report, calls, _) = await Run(held: true);
@@ -106,7 +106,7 @@ public sealed class ProviderUpdateCommandTests
         Assert.Empty(calls);
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider update command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task UpdateDryRunStopsBeforeInstall()
     {
         var (report, calls, _) = await Run(dryRun: true);
@@ -115,7 +115,7 @@ public sealed class ProviderUpdateCommandTests
         Assert.True(report["dryRun"]!.GetValue<bool>());
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider update command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task UpdateFailureNeverInstalls()
     {
         var (report, calls, _) = await Run(fail: "dry-run");

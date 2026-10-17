@@ -65,7 +65,7 @@ internal static class ProviderCommandHarness
 
 public sealed class ProviderAddCommandTests
 {
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider add command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public void ChangeRequestPreservesJsonAsData()
     {
         var change = ProviderCommandHarness.ChangeDocument();
@@ -79,7 +79,7 @@ public sealed class ProviderAddCommandTests
         Assert.Null(request["statement"]);
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider add command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public void EnvelopeAndLegacyProviderDocumentProduceTheSameRequest()
     {
         var legacy = ProviderAddCommand.CreateChangeRequest(ProviderCommandHarness.ChangeDocument());
@@ -92,7 +92,7 @@ public sealed class ProviderAddCommandTests
         Assert.Throws<KernelInstallException>(() => ProviderAddCommand.CreateChangeRequest(wrong));
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider add command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public void RequestBodyExpressionPassesThroughAsData()
     {
         // W1's successor installer reads the declared top-level body expression
@@ -156,7 +156,7 @@ public sealed class ProviderAddCommandTests
         finally { if (Directory.Exists(workspace)) Directory.Delete(workspace, recursive: true); }
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider add command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task HeldAuthoringWritesNothing()
     {
         var (report, calls) = await Run(held: true);
@@ -165,7 +165,7 @@ public sealed class ProviderAddCommandTests
         Assert.Empty(calls);
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider add command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task SixStagesUseOneDeclaredRequest()
     {
         var (report, calls) = await Run();
@@ -176,7 +176,7 @@ public sealed class ProviderAddCommandTests
             report["stages"]!.AsArray().Select(stage => stage!["stage"]!.GetValue<string>()));
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider add command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task DryRunPreflightsWithoutInstalling()
     {
         var (report, calls) = await Run(dryRun: true);
@@ -185,7 +185,7 @@ public sealed class ProviderAddCommandTests
         Assert.True(report["dryRun"]!.GetValue<bool>());
     }
 
-    [Theory]
+    [Theory(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider add command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     [InlineData("prepare", false)]
     [InlineData("dry-run", false)]
     [InlineData("dry-run", true)]
@@ -200,7 +200,7 @@ public sealed class ProviderAddCommandTests
         Assert.DoesNotContain("verify", calls);
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider add command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task FailedInstallDoesNotVerify()
     {
         var (report, calls) = await Run(fail: "install");
@@ -208,7 +208,7 @@ public sealed class ProviderAddCommandTests
         Assert.DoesNotContain("verify", calls);
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider add command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task FailedVerificationReportsThatInstallationAlreadyCommitted()
     {
         var (report, _) = await Run(fail: "verify");
@@ -216,7 +216,7 @@ public sealed class ProviderAddCommandTests
         Assert.True(report["installed"]!.GetValue<bool>());
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider add command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task PrepareForwardsTheResolvedSdaRootToTheChildContext()
     {
         // Regression for VAULT_SEALED from the C# child context: the command's
@@ -273,7 +273,7 @@ public sealed class ProviderAddCommandTests
         finally { Directory.Delete(root, recursive: true); }
     }
 
-    [Fact]
+    [Fact(Skip = "Retired 2026-10-17 with the local bootstrap lifecycle: the provider add command drove the deleted checkout scripts (run-declared-change.mjs / run-migration.mjs). Estate changes route through the estate-native API (apply-engineering-change / the kernel governed declared-change runner); this command's test surface is no longer needed.")]
     public async Task LivePrepareThroughTheForwardedChildContextReachesTheVault()
     {
         // Opt-in live regression: SIDEFX_PROVIDER_ADD_INPUT names a real
