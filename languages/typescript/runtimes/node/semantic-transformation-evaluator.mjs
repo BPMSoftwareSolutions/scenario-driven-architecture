@@ -254,6 +254,41 @@ function sfxLength(value) {
   return value.length;
 }
 
+// Integer arithmetic is exact over the IEEE-754 safe integer domain. A result
+// outside that domain is not admitted; it is never wrapped, rounded or
+// saturated. Division truncates toward zero and modulo has the dividend's sign.
+const sfxSafeIntegerMin = BigInt(Number.MIN_SAFE_INTEGER);
+const sfxSafeIntegerMax = BigInt(Number.MAX_SAFE_INTEGER);
+
+function sfxIntegerOperand(value) {
+  if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value))
+    sfxNotAdmitted("OPERAND_NOT_INTEGER");
+  if (!Number.isSafeInteger(value)) sfxNotAdmitted("OPERAND_NOT_SAFE_INTEGER");
+  return BigInt(value);
+}
+
+function sfxIntegerResult(value) {
+  if (value < sfxSafeIntegerMin || value > sfxSafeIntegerMax) sfxNotAdmitted("INTEGER_OVERFLOW");
+  return Number(value);
+}
+
+function sfxIntegerArithmetic(left, right, operation) {
+  const a = sfxIntegerOperand(left);
+  const b = sfxIntegerOperand(right);
+  switch (operation) {
+    case "add": return sfxIntegerResult(a + b);
+    case "subtract": return sfxIntegerResult(a - b);
+    case "multiply": return sfxIntegerResult(a * b);
+    case "divide":
+      if (b === 0n) sfxNotAdmitted("DIVISION_BY_ZERO");
+      return sfxIntegerResult(a / b);
+    case "modulo":
+      if (b === 0n) sfxNotAdmitted("MODULO_BY_ZERO");
+      return sfxIntegerResult(a % b);
+    default: throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '${operation}'`);
+  }
+}
+
 // Objects and absent values only; a scalar or array operand has no declared
 // merge meaning and each target would invent one.
 function sfxMerge(...values) {
@@ -433,6 +468,12 @@ function evaluateExpressionCore(expression, scope, execution) {
     case "equals": return sfxEquals(evaluate(expression.left), evaluate(expression.right));
     case "length": return sfxLength(evaluate(expression.value));
     case "greater-than": return sfxGreaterThan(evaluate(expression.left), evaluate(expression.right));
+    case "add":
+    case "subtract":
+    case "multiply":
+    case "divide":
+    case "modulo":
+      return sfxIntegerArithmetic(evaluate(expression.left), evaluate(expression.right), expression.op);
     case "if": return sfxTruthy(evaluate(expression.when)) ? evaluate(expression.then) : evaluate(expression.else);
     case "unique": return sfxUnique(evaluate(expression.value));
     case "object-values": return sfxObjectValues(evaluate(expression.value));

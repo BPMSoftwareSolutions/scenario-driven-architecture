@@ -1,7 +1,7 @@
 {
   "authorityType": "semantic-value-mechanics-authority.v1",
   "authorityId": "semantic-value-mechanics.v1",
-  "authorityVersion": "1.0.0",
+  "authorityVersion": "1.1.0",
   "lifecycle": "ADMITTED",
   "family": "Pure semantic mechanics: operations over admitted values with no external effects. Every operation is deterministic and target-neutral; each language projector lowers it to the native equivalent.",
   "mechanics": [
@@ -555,6 +555,161 @@
       }
     },
     {
+      "mechanicId": "add",
+      "meaning": "Exact integer sum of evaluated operands.",
+      "input": "two safe-integer operands",
+      "output": "integer",
+      "inputContractId": "mechanic:add:input.v1",
+      "outcomeContractId": "mechanic:add:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/add.v1"
+      ],
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "add",
+        "required": [
+          "left",
+          "right"
+        ],
+        "optional": [],
+        "arguments": {
+          "left": "semantic-expression",
+          "right": "semantic-expression"
+        },
+        "authoringNote": "Operands and result must be safe integers (|n| <= 9007199254740991); overflow is not admitted."
+      }
+    },
+    {
+      "mechanicId": "subtract",
+      "meaning": "Exact integer difference of evaluated operands.",
+      "input": "two safe-integer operands",
+      "output": "integer",
+      "inputContractId": "mechanic:subtract:input.v1",
+      "outcomeContractId": "mechanic:subtract:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/subtract.v1"
+      ],
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "subtract",
+        "required": [
+          "left",
+          "right"
+        ],
+        "optional": [],
+        "arguments": {
+          "left": "semantic-expression",
+          "right": "semantic-expression"
+        },
+        "authoringNote": "Operands and result must be safe integers (|n| <= 9007199254740991); overflow is not admitted."
+      }
+    },
+    {
+      "mechanicId": "multiply",
+      "meaning": "Exact integer product of evaluated operands.",
+      "input": "two safe-integer operands",
+      "output": "integer",
+      "inputContractId": "mechanic:multiply:input.v1",
+      "outcomeContractId": "mechanic:multiply:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/multiply.v1"
+      ],
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "multiply",
+        "required": [
+          "left",
+          "right"
+        ],
+        "optional": [],
+        "arguments": {
+          "left": "semantic-expression",
+          "right": "semantic-expression"
+        },
+        "authoringNote": "Operands and result must be safe integers (|n| <= 9007199254740991); overflow is not admitted."
+      }
+    },
+    {
+      "mechanicId": "divide",
+      "meaning": "Integer quotient of evaluated operands, truncated toward zero.",
+      "input": "two safe-integer operands with a non-zero divisor",
+      "output": "integer",
+      "inputContractId": "mechanic:divide:input.v1",
+      "outcomeContractId": "mechanic:divide:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/divide.v1"
+      ],
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "divide",
+        "required": [
+          "left",
+          "right"
+        ],
+        "optional": [],
+        "arguments": {
+          "left": "semantic-expression",
+          "right": "semantic-expression"
+        },
+        "authoringNote": "The quotient truncates toward zero; operands and result must be safe integers; a zero divisor is not admitted."
+      }
+    },
+    {
+      "mechanicId": "modulo",
+      "meaning": "Integer remainder of evaluated operands, with the sign of the dividend.",
+      "input": "two safe-integer operands with a non-zero divisor",
+      "output": "integer",
+      "inputContractId": "mechanic:modulo:input.v1",
+      "outcomeContractId": "mechanic:modulo:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/modulo.v1"
+      ],
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "modulo",
+        "required": [
+          "left",
+          "right"
+        ],
+        "optional": [],
+        "arguments": {
+          "left": "semantic-expression",
+          "right": "semantic-expression"
+        },
+        "authoringNote": "The remainder has the sign of the dividend; operands and result must be safe integers; a zero divisor is not admitted."
+      }
+    },
+    {
       "mechanicId": "if",
       "meaning": "Evaluate the predicate and return the then or else branch.",
       "input": "predicate and two branch expressions",
@@ -1088,5 +1243,5 @@
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
-  "authorityDigest": "sha256:533b856ded71d2e6334dd2f4911b1ec5edb265c4cdc3e79620584fe4cdca1877"
+  "authorityDigest": "sha256:645d988c3690dcea03f487784101c65908f5ec5079e315ca9c58ec2e11d160bf"
 }

@@ -8,7 +8,7 @@ namespace ScenarioKernel.Adapters.Consumer;
 /// <summary>Closed, bounded, pure execution of existing transformation authority.</summary>
 public sealed class SemanticTransformationProgram
 {
-    private static readonly HashSet<string> Supported = new(("literal path object array let if equals structural-equals greater-than includes lookup " +
+    private static readonly HashSet<string> Supported = new(("literal path object array let if equals structural-equals greater-than add subtract multiply divide modulo includes lookup " +
         "format join try-parse-json call refuse matches type length unique object-entries object-from-entries json-canonical map filter find some every document-select").Split(' '));
     private static readonly Dictionary<string, int> Ceilings = new() { ["steps"] = 200000, ["depth"] = 64, ["nodes"] = 20000, ["stringLength"] = 262144, ["documentBytes"] = 16777216 };
     private readonly Dictionary<string, JsonObject> _expressions = new(StringComparer.Ordinal);

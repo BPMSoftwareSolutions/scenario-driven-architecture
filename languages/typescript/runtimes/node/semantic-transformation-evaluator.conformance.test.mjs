@@ -12,7 +12,8 @@ test("the transformation authority schema admits every implemented record operat
   const admitted = new Set(schema.$defs.expression.properties.op.enum);
 
   assert.deepEqual(
-    ["object-values", "canonicalize", "directed-graph-closure", "try-parse-json", "bind-path"].filter((operation) => !admitted.has(operation)),
+    ["object-values", "canonicalize", "directed-graph-closure", "try-parse-json", "bind-path",
+      "add", "subtract", "multiply", "divide", "modulo"].filter((operation) => !admitted.has(operation)),
     []
   );
 });
@@ -34,6 +35,24 @@ test("bind-path realizes the declared cloned dotted-path binding with prototype 
   const source = { a: { b: 1 } };
   evaluateExpression({ op: "bind-path", from: "input", path: "a.b", value: { op: "literal", value: 2 } }, { input: source });
   assert.deepEqual(source, { a: { b: 1 } }, "the source carrier is not mutated");
+});
+
+test("integer arithmetic realizes the declared safe-integer vectors exactly", () => {
+  for (const operation of ["add", "subtract", "multiply", "divide", "modulo"]) {
+    const corpus = JSON.parse(fs.readFileSync(new URL(
+      `../../../../conformance/execution-graph/mechanics/${operation}.v1`,
+      import.meta.url
+    ), "utf8"));
+    assert.equal(corpus.mechanicId, operation);
+    for (const vector of corpus.vectors) {
+      if (Object.hasOwn(vector.outcome, "value")) {
+        assert.deepEqual(evaluateExpression(vector.expression, vector.scope), vector.outcome.value, vector.label);
+      } else {
+        assert.throws(() => evaluateExpression(vector.expression, vector.scope),
+          (error) => error.code === vector.outcome.notAdmitted, vector.label);
+      }
+    }
+  }
 });
 
 test("canonicalize realizes the declared recursive sorted-key semantic mechanic", () => {

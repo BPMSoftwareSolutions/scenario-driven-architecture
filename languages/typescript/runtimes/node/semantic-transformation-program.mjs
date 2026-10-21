@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { evaluateExpression } from './semantic-transformation-evaluator.mjs';
 
 const supported = new Set(['literal', 'path', 'object', 'array', 'let', 'if', 'equals', 'structural-equals',
-  'greater-than', 'includes', 'lookup', 'format', 'join', 'try-parse-json', 'call', 'refuse', 'matches',
+  'greater-than', 'add', 'subtract', 'multiply', 'divide', 'modulo', 'includes', 'lookup', 'format', 'join', 'try-parse-json', 'call', 'refuse', 'matches',
   'type', 'length', 'unique', 'object-entries', 'object-from-entries', 'json-canonical', 'map', 'filter', 'find', 'some', 'every', 'document-select']);
 export function refuseProgram(code) { const error = new Error(code); error.code = code; throw error; }
 const object = value => value !== null && typeof value === 'object'

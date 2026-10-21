@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <set>
 #include <string>
@@ -54,6 +56,48 @@ bool strict_equal(const JsonValue& left, const JsonValue& right) {
   if (left.is_number() && right.is_number()) return left.as_number() == right.as_number();
   if (left.is_string() && right.is_string()) return left.as_string() == right.as_string();
   return false;
+}
+
+constexpr double kSafeIntegerMax = 9007199254740991.0;
+constexpr std::int64_t kSafeIntegerMaxInteger = 9007199254740991LL;
+
+std::int64_t integer_operand(const JsonValue& value) {
+  if (!value.is_number()) refuse("OPERAND_NOT_INTEGER");
+  const double number = value.as_number();
+  if (!std::isfinite(number) || std::trunc(number) != number) refuse("OPERAND_NOT_INTEGER");
+  if (std::fabs(number) > kSafeIntegerMax) refuse("OPERAND_NOT_SAFE_INTEGER");
+  return static_cast<std::int64_t>(number);
+}
+
+JsonValue integer_arithmetic(const JsonValue& left, const JsonValue& right,
+                             const std::string& operation) {
+  const std::int64_t a = integer_operand(left);
+  const std::int64_t b = integer_operand(right);
+  std::int64_t result = 0;
+  if (operation == "add") {
+    result = a + b;
+  } else if (operation == "subtract") {
+    result = a - b;
+  } else if (operation == "multiply") {
+    if (a != 0 && b != 0) {
+      const std::int64_t abs_a = a < 0 ? -a : a;
+      const std::int64_t abs_b = b < 0 ? -b : b;
+      if (abs_a > kSafeIntegerMaxInteger / abs_b) refuse("INTEGER_OVERFLOW");
+    }
+    result = a * b;
+  } else if (operation == "divide") {
+    if (b == 0) refuse("DIVISION_BY_ZERO");
+    result = a / b;
+  } else if (operation == "modulo") {
+    if (b == 0) refuse("MODULO_BY_ZERO");
+    result = a % b;
+  } else {
+    refuse("MISSING_SDA_PLATFORM_CAPABILITY");
+  }
+  if (result < -kSafeIntegerMaxInteger || result > kSafeIntegerMaxInteger) {
+    refuse("INTEGER_OVERFLOW");
+  }
+  return JsonValue(static_cast<double>(result));
 }
 
 std::string coerce_text(const JsonValue& value) {
@@ -787,6 +831,14 @@ JsonValue evaluate(const JsonValue& expression, const Scope& scope) {
       return JsonValue(left.as_string() > right.as_string());
     }
     refuse("OPERAND_NOT_ORDERED");
+  }
+  if (operation == "add" || operation == "subtract" || operation == "multiply" ||
+      operation == "divide" || operation == "modulo") {
+    const JsonValue* left_expression = field(object, "left");
+    const JsonValue* right_expression = field(object, "right");
+    JsonValue left = left_expression != nullptr ? evaluate(*left_expression, scope) : JsonValue();
+    JsonValue right = right_expression != nullptr ? evaluate(*right_expression, scope) : JsonValue();
+    return integer_arithmetic(left, right, operation);
   }
   if (operation == "if") {
     const JsonValue* when_expression = field(object, "when");

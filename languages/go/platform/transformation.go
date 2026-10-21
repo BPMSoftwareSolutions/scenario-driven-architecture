@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
+	"math/big"
 	"regexp"
 	"sort"
 	"strconv"
@@ -363,6 +365,8 @@ func transformValueCore(expression any, scope map[string]any) (any, error) {
 		return transformLength(object, scope)
 	case "greater-than":
 		return transformGreaterThan(object, scope)
+	case "add", "subtract", "multiply", "divide", "modulo":
+		return transformIntegerArithmetic(operation, object, scope)
 	case "if":
 		when, err := transformValue(objectField(object, "when"), scope)
 		if err != nil {
@@ -685,6 +689,63 @@ func transformGreaterThan(object *jsonObject, scope map[string]any) (any, error)
 		return leftText > rightText, nil
 	}
 	return nil, refuse("OPERAND_NOT_ORDERED")
+}
+
+const safeIntegerMax = 9007199254740991
+
+func transformIntegerArithmetic(operation string, object *jsonObject, scope map[string]any) (any, error) {
+	left, err := transformValue(objectField(object, "left"), scope)
+	if err != nil {
+		return nil, err
+	}
+	right, err := transformValue(objectField(object, "right"), scope)
+	if err != nil {
+		return nil, err
+	}
+	a, err := integerOperand(left)
+	if err != nil {
+		return nil, err
+	}
+	b, err := integerOperand(right)
+	if err != nil {
+		return nil, err
+	}
+	var result *big.Int
+	switch operation {
+	case "add":
+		result = new(big.Int).Add(a, b)
+	case "subtract":
+		result = new(big.Int).Sub(a, b)
+	case "multiply":
+		result = new(big.Int).Mul(a, b)
+	case "divide":
+		if b.Sign() == 0 {
+			return nil, refuse("DIVISION_BY_ZERO")
+		}
+		result = new(big.Int).Quo(a, b)
+	case "modulo":
+		if b.Sign() == 0 {
+			return nil, refuse("MODULO_BY_ZERO")
+		}
+		result = new(big.Int).Rem(a, b)
+	default:
+		return nil, refuse("MISSING_SDA_PLATFORM_CAPABILITY")
+	}
+	if !result.IsInt64() || result.Int64() < -safeIntegerMax || result.Int64() > safeIntegerMax {
+		return nil, refuse("INTEGER_OVERFLOW")
+	}
+	return float64(result.Int64()), nil
+}
+
+func integerOperand(value any) (*big.Int, error) {
+	number, ok := numberValue(value)
+	if !ok || math.IsNaN(number) || math.IsInf(number, 0) || number != math.Trunc(number) {
+		return nil, refuse("OPERAND_NOT_INTEGER")
+	}
+	if math.Abs(number) > safeIntegerMax {
+		return nil, refuse("OPERAND_NOT_SAFE_INTEGER")
+	}
+	return big.NewInt(int64(number)), nil
 }
 
 func transformUnique(object *jsonObject, scope map[string]any) (any, error) {

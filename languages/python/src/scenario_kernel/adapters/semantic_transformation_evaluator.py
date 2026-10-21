@@ -15,6 +15,7 @@ import base64
 import copy
 import hashlib
 import json
+import math
 import re
 import sys
 from typing import Any
@@ -38,6 +39,51 @@ def _is_primitive(value: Any) -> bool:
 
 def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+_SAFE_INTEGER_MAX = 9007199254740991
+
+
+def _integer_operand(value: Any) -> int:
+    if not _is_number(value):
+        _refuse("OPERAND_NOT_INTEGER")
+    if isinstance(value, int):
+        if abs(value) > _SAFE_INTEGER_MAX:
+            _refuse("OPERAND_NOT_SAFE_INTEGER")
+        return value
+    if not math.isfinite(value) or value != math.trunc(value):
+        _refuse("OPERAND_NOT_INTEGER")
+    if abs(value) > _SAFE_INTEGER_MAX:
+        _refuse("OPERAND_NOT_SAFE_INTEGER")
+    return int(value)
+
+
+def _integer_result(value: int) -> int:
+    if value < -_SAFE_INTEGER_MAX or value > _SAFE_INTEGER_MAX:
+        _refuse("INTEGER_OVERFLOW")
+    return value
+
+
+def _integer_arithmetic(left: Any, right: Any, operation: str) -> int:
+    a, b = _integer_operand(left), _integer_operand(right)
+    if operation == "add":
+        return _integer_result(a + b)
+    if operation == "subtract":
+        return _integer_result(a - b)
+    if operation == "multiply":
+        return _integer_result(a * b)
+    if operation == "divide":
+        if b == 0:
+            _refuse("DIVISION_BY_ZERO")
+        quotient = abs(a) // abs(b)
+        return _integer_result(-quotient if (a < 0) != (b < 0) else quotient)
+    if operation == "modulo":
+        if b == 0:
+            _refuse("MODULO_BY_ZERO")
+        quotient = abs(a) // abs(b)
+        truncated = -quotient if (a < 0) != (b < 0) else quotient
+        return _integer_result(a - truncated * b)
+    _refuse(f"MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '{operation}'")
 
 
 def _is_object(value: Any) -> bool:
@@ -520,6 +566,8 @@ def _evaluate(expression: Any, scope: dict, execution) -> Any:
         if not ordered:
             _refuse("OPERAND_NOT_ORDERED")
         return left > right
+    if op in ("add", "subtract", "multiply", "divide", "modulo"):
+        return _integer_arithmetic(ev(expression["left"]), ev(expression["right"]), op)
     if op == "if":
         return ev(expression["then"]) if _truthy(ev(expression["when"])) else ev(expression["else"])
     if op == "unique":

@@ -122,6 +122,31 @@ for (const vector of documents.vectors) test(`document selection: ${vector.id}`,
   }
 });
 
+test('the arithmetic pure profile admits an LCG step through the production program loader', () => {
+  const arithmeticProfile = read('kernel/semantic-authority/consumer/sej-pure-profile.v2.json');
+  const arithmeticAuthority = {
+    authorityType: 'semantic-transformation-authority.v1',
+    transformations: [{
+      id: 'draw-step',
+      expression: {
+        op: 'modulo',
+        left: {
+          op: 'add',
+          left: {
+            op: 'multiply',
+            left: { op: 'literal', value: 1664525 },
+            right: { op: 'path', path: 'state' }
+          },
+          right: { op: 'literal', value: 1013904223 }
+        },
+        right: { op: 'literal', value: 2147483647 }
+      }
+    }]
+  };
+  const program = new TransformationProgram(arithmeticAuthority, arithmeticProfile);
+  assert.equal(program.execute('draw-step', { state: 1 }), 1015568748);
+});
+
 test('unknown and malformed nested operations are rejected before execution', () => {
   for (const expression of [
     { op: 'host-execute', value: 'anything' },

@@ -22,7 +22,8 @@ import java.util.regex.Pattern;
 public final class SemanticTransformationProgram {
     private static final Set<String> SUPPORTED = Set.of(
         "literal", "path", "object", "array", "let", "if", "equals", "structural-equals",
-        "greater-than", "includes", "lookup", "format", "join", "try-parse-json", "call",
+        "greater-than", "add", "subtract", "multiply", "divide", "modulo",
+        "includes", "lookup", "format", "join", "try-parse-json", "call",
         "refuse", "matches", "type", "length", "unique", "object-entries",
         "object-from-entries", "json-canonical", "map", "filter", "find", "some", "every",
         "document-select");

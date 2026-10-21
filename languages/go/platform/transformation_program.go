@@ -81,7 +81,7 @@ func NewTransformationProgram(authorityBytes, profileBytes []byte) (*Transformat
 			return nil, refuse("SEJ_PROFILE_REJECTED")
 		}
 	}
-	supported := strings.Fields("literal path object array let if equals structural-equals greater-than includes lookup format join try-parse-json call refuse matches type length unique object-entries object-from-entries json-canonical map filter find some every document-select")
+	supported := strings.Fields("literal path object array let if equals structural-equals greater-than add subtract multiply divide modulo includes lookup format join try-parse-json call refuse matches type length unique object-entries object-from-entries json-canonical map filter find some every document-select")
 	for name, spec := range profile.Operations {
 		if !containsString(supported, name) || spec.Required == nil {
 			return nil, refuse("SEJ_PROFILE_REJECTED")

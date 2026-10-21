@@ -1,0 +1,163 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/divide.v1",
+  "mechanicId": "divide",
+  "meaning": "Integer quotient of evaluated operands, truncated toward zero.",
+  "authoringNote": "Integer division truncates toward zero; operands and result must be safe integers; a zero divisor is not admitted.",
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [
+    {
+      "id": "integer-quotient",
+      "question": "How is the quotient rounded?",
+      "ruling": "The quotient truncates toward zero; the remainder is discarded.",
+      "rationale": "The targets' native integer division truncates toward zero, while Python's `//` floors and would disagree for negative operands. The vectors pin one rule.",
+      "evidence": "The game's rasterizer and partition decisions need integer cut positions; the live database has no integer-division mechanic to inherit a rule from."
+    },
+    {
+      "id": "zero-divisor",
+      "question": "What happens when the divisor is zero?",
+      "ruling": "The operation is not admitted with DIVISION_BY_ZERO.",
+      "rationale": "A zero quotient or infinity would silently change the decision; a refusal is a result.",
+      "evidence": "The declared arrow is a pure integer operation; there is no declared zero-divisor value."
+    },
+    {
+      "id": "safe-integer-domain",
+      "question": "What numbers may be divided?",
+      "ruling": "Integral JSON numbers within the IEEE-754 safe integer range, -(2^53-1) through 2^53-1.",
+      "rationale": "JSON numbers are binary64; outside this range an integer result is not portable across targets.",
+      "evidence": "The live database holds no arithmetic mechanic (runs 9cb9fea7 and 78ed80a6, 194 selected MECHANIC objects)."
+    }
+  ],
+  "vectors": [
+    {
+      "label": "positive quotient",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": 7 },
+        "right": { "op": "literal", "value": 2 }
+      },
+      "scope": {},
+      "outcome": { "value": 3 }
+    },
+    {
+      "label": "negative left operand truncates toward zero",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": -7 },
+        "right": { "op": "literal", "value": 2 }
+      },
+      "scope": {},
+      "outcome": { "value": -3 }
+    },
+    {
+      "label": "negative right operand truncates toward zero",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": 7 },
+        "right": { "op": "literal", "value": -2 }
+      },
+      "scope": {},
+      "outcome": { "value": -3 }
+    },
+    {
+      "label": "two negative operands",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": -7 },
+        "right": { "op": "literal", "value": -2 }
+      },
+      "scope": {},
+      "outcome": { "value": 3 }
+    },
+    {
+      "label": "fractional quotient truncates to zero",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": 1 },
+        "right": { "op": "literal", "value": 2 }
+      },
+      "scope": {},
+      "outcome": { "value": 0 }
+    },
+    {
+      "label": "negative fractional quotient truncates to zero",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": -1 },
+        "right": { "op": "literal", "value": 2 }
+      },
+      "scope": {},
+      "outcome": { "value": 0 }
+    },
+    {
+      "label": "zero dividend",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": 0 },
+        "right": { "op": "literal", "value": 5 }
+      },
+      "scope": {},
+      "outcome": { "value": 0 }
+    },
+    {
+      "label": "safe boundary quotient",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": 9007199254740991 },
+        "right": { "op": "literal", "value": 3 }
+      },
+      "scope": {},
+      "outcome": { "value": 3002399751580330 }
+    },
+    {
+      "label": "zero divisor not admitted",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": 5 },
+        "right": { "op": "literal", "value": 0 }
+      },
+      "scope": {},
+      "outcome": { "notAdmitted": "DIVISION_BY_ZERO" }
+    },
+    {
+      "label": "zero divided by zero not admitted",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": 0 },
+        "right": { "op": "literal", "value": 0 }
+      },
+      "scope": {},
+      "outcome": { "notAdmitted": "DIVISION_BY_ZERO" }
+    },
+    {
+      "label": "fractional operand not admitted",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": 1.5 },
+        "right": { "op": "literal", "value": 1 }
+      },
+      "scope": {},
+      "outcome": { "notAdmitted": "OPERAND_NOT_INTEGER" }
+    },
+    {
+      "label": "text operand not admitted",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": "5" },
+        "right": { "op": "literal", "value": 1 }
+      },
+      "scope": {},
+      "outcome": { "notAdmitted": "OPERAND_NOT_INTEGER" }
+    },
+    {
+      "label": "unsafe operand not admitted",
+      "expression": {
+        "op": "divide",
+        "left": { "op": "literal", "value": 9007199254740992 },
+        "right": { "op": "literal", "value": 1 }
+      },
+      "scope": {},
+      "outcome": { "notAdmitted": "OPERAND_NOT_SAFE_INTEGER" }
+    }
+  ]
+}

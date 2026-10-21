@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -109,6 +110,8 @@ public sealed class SemanticTransformationEngine
             "equals" => JsonValue.Create(StrictEquals(Eval("left"), Eval("right"))),
             "length" => JsonValue.Create(Length(Eval("value"))),
             "greater-than" => JsonValue.Create(GreaterThan(Eval("left"), Eval("right"))),
+            "add" or "subtract" or "multiply" or "divide" or "modulo" =>
+                IntegerArithmetic(Eval("left"), Eval("right"), operation),
             "if" => Truthy(Eval("when")) ? Eval("then") : Eval("else"),
             "unique" => EvaluateUnique(Eval("value")),
             "object-values" => EvaluateObjectValues(Eval("value")),
@@ -727,6 +730,43 @@ public sealed class SemanticTransformationEngine
         if (IsString(left) && IsString(right))
             return string.Compare(AsString(left), AsString(right), StringComparison.Ordinal) > 0;
         throw new SemanticTransformationRefusalException("OPERAND_NOT_ORDERED");
+    }
+
+    private const double SafeIntegerMaxDouble = 9007199254740991d;
+    private static readonly BigInteger SafeIntegerMinInteger = new(-9007199254740991L);
+    private static readonly BigInteger SafeIntegerMaxInteger = new(9007199254740991L);
+
+    private static JsonNode IntegerArithmetic(JsonNode? left, JsonNode? right, string operation)
+    {
+        var a = IntegerOperand(left);
+        var b = IntegerOperand(right);
+        BigInteger result;
+        switch (operation)
+        {
+            case "add": result = a + b; break;
+            case "subtract": result = a - b; break;
+            case "multiply": result = a * b; break;
+            case "divide":
+                if (b.IsZero) throw Refuse("DIVISION_BY_ZERO");
+                result = a / b;
+                break;
+            case "modulo":
+                if (b.IsZero) throw Refuse("MODULO_BY_ZERO");
+                result = a % b;
+                break;
+            default:
+                throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '{operation}'");
+        }
+        if (result < SafeIntegerMinInteger || result > SafeIntegerMaxInteger) throw Refuse("INTEGER_OVERFLOW");
+        return JsonValue.Create((long)result)!;
+    }
+
+    private static BigInteger IntegerOperand(JsonNode? value)
+    {
+        if (!TryGetNumber(value, out var number) || !double.IsFinite(number) || number != Math.Truncate(number))
+            throw Refuse("OPERAND_NOT_INTEGER");
+        if (Math.Abs(number) > SafeIntegerMaxDouble) throw Refuse("OPERAND_NOT_SAFE_INTEGER");
+        return new BigInteger(number);
     }
 
     private static int Length(JsonNode? value) => value switch

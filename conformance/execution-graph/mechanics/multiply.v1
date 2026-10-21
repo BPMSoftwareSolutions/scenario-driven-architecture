@@ -1,0 +1,146 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/multiply.v1",
+  "mechanicId": "multiply",
+  "meaning": "Exact integer product of evaluated operands.",
+  "authoringNote": "Operands and result must be safe integers (|n| <= 9007199254740991); overflow is not admitted.",
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [
+    {
+      "id": "safe-integer-domain",
+      "question": "What numbers may be multiplied?",
+      "ruling": "Integral JSON numbers within the IEEE-754 safe integer range, -(2^53-1) through 2^53-1.",
+      "rationale": "JSON numbers are binary64; outside this range an integer result is not portable across targets.",
+      "evidence": "The live database holds no arithmetic mechanic (runs 9cb9fea7 and 78ed80a6, 194 selected MECHANIC objects). The game's LCG multiplies by 1664525; its largest intermediate product is below 2^52."
+    },
+    {
+      "id": "exact-result-or-refusal",
+      "question": "What happens when the result leaves the safe integer range?",
+      "ruling": "The operation is not admitted with INTEGER_OVERFLOW; it does not wrap, round or saturate.",
+      "rationale": "A wrapped or rounded result would differ by target and would not reproduce the declared integer arithmetic.",
+      "evidence": "The declared semantics require every language to produce the same numbers; a lossy result cannot satisfy that."
+    }
+  ],
+  "vectors": [
+    {
+      "label": "positive product",
+      "expression": {
+        "op": "multiply",
+        "left": { "op": "literal", "value": 6 },
+        "right": { "op": "literal", "value": 7 }
+      },
+      "scope": {},
+      "outcome": { "value": 42 }
+    },
+    {
+      "label": "negative left operand",
+      "expression": {
+        "op": "multiply",
+        "left": { "op": "literal", "value": -6 },
+        "right": { "op": "literal", "value": 7 }
+      },
+      "scope": {},
+      "outcome": { "value": -42 }
+    },
+    {
+      "label": "two negative operands",
+      "expression": {
+        "op": "multiply",
+        "left": { "op": "literal", "value": -6 },
+        "right": { "op": "literal", "value": -7 }
+      },
+      "scope": {},
+      "outcome": { "value": 42 }
+    },
+    {
+      "label": "zero product with a boundary operand",
+      "expression": {
+        "op": "multiply",
+        "left": { "op": "literal", "value": 0 },
+        "right": { "op": "literal", "value": 9007199254740991 }
+      },
+      "scope": {},
+      "outcome": { "value": 0 }
+    },
+    {
+      "label": "identity at the safe boundary",
+      "expression": {
+        "op": "multiply",
+        "left": { "op": "literal", "value": 1 },
+        "right": { "op": "literal", "value": 9007199254740991 }
+      },
+      "scope": {},
+      "outcome": { "value": 9007199254740991 }
+    },
+    {
+      "label": "safe product",
+      "expression": {
+        "op": "multiply",
+        "left": { "op": "literal", "value": 3037000499 },
+        "right": { "op": "literal", "value": 2 }
+      },
+      "scope": {},
+      "outcome": { "value": 6074000998 }
+    },
+    {
+      "label": "positive overflow",
+      "expression": {
+        "op": "multiply",
+        "left": { "op": "literal", "value": 9007199254740991 },
+        "right": { "op": "literal", "value": 2 }
+      },
+      "scope": {},
+      "outcome": { "notAdmitted": "INTEGER_OVERFLOW" }
+    },
+    {
+      "label": "negative overflow",
+      "expression": {
+        "op": "multiply",
+        "left": { "op": "literal", "value": -9007199254740991 },
+        "right": { "op": "literal", "value": 2 }
+      },
+      "scope": {},
+      "outcome": { "notAdmitted": "INTEGER_OVERFLOW" }
+    },
+    {
+      "label": "square overflow",
+      "expression": {
+        "op": "multiply",
+        "left": { "op": "literal", "value": 3037000499 },
+        "right": { "op": "literal", "value": 3037000499 }
+      },
+      "scope": {},
+      "outcome": { "notAdmitted": "INTEGER_OVERFLOW" }
+    },
+    {
+      "label": "fractional operand not admitted",
+      "expression": {
+        "op": "multiply",
+        "left": { "op": "literal", "value": 1.5 },
+        "right": { "op": "literal", "value": 2 }
+      },
+      "scope": {},
+      "outcome": { "notAdmitted": "OPERAND_NOT_INTEGER" }
+    },
+    {
+      "label": "text operand not admitted",
+      "expression": {
+        "op": "multiply",
+        "left": { "op": "literal", "value": "6" },
+        "right": { "op": "literal", "value": 7 }
+      },
+      "scope": {},
+      "outcome": { "notAdmitted": "OPERAND_NOT_INTEGER" }
+    },
+    {
+      "label": "unsafe operand not admitted",
+      "expression": {
+        "op": "multiply",
+        "left": { "op": "literal", "value": 9007199254740992 },
+        "right": { "op": "literal", "value": 1 }
+      },
+      "scope": {},
+      "outcome": { "notAdmitted": "OPERAND_NOT_SAFE_INTEGER" }
+    }
+  ]
+}

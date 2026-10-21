@@ -1,0 +1,378 @@
+{
+  "profileType": "semantic-transformation-profile.v1",
+  "profileId": "sej-pure.v2",
+  "limits": {
+    "steps": 200000,
+    "depth": 64,
+    "nodes": 20000,
+    "stringLength": 262144,
+    "documentBytes": 16777216
+  },
+  "operations": {
+    "literal": {
+      "required": [
+        "value"
+      ]
+    },
+    "path": {
+      "required": [
+        "path"
+      ],
+      "optional": [
+        "from"
+      ],
+      "strings": [
+        "path",
+        "from"
+      ]
+    },
+    "object": {
+      "required": [
+        "fields"
+      ],
+      "maps": [
+        "fields"
+      ]
+    },
+    "array": {
+      "required": [
+        "items"
+      ],
+      "lists": [
+        "items"
+      ]
+    },
+    "let": {
+      "required": [
+        "bindings",
+        "value"
+      ],
+      "maps": [
+        "bindings"
+      ],
+      "expressions": [
+        "value"
+      ]
+    },
+    "if": {
+      "required": [
+        "when",
+        "then",
+        "else"
+      ],
+      "expressions": [
+        "when",
+        "then",
+        "else"
+      ]
+    },
+    "equals": {
+      "required": [
+        "left",
+        "right"
+      ],
+      "expressions": [
+        "left",
+        "right"
+      ]
+    },
+    "structural-equals": {
+      "required": [
+        "left",
+        "right"
+      ],
+      "expressions": [
+        "left",
+        "right"
+      ]
+    },
+    "greater-than": {
+      "required": [
+        "left",
+        "right"
+      ],
+      "expressions": [
+        "left",
+        "right"
+      ]
+    },
+    "add": {
+      "required": [
+        "left",
+        "right"
+      ],
+      "expressions": [
+        "left",
+        "right"
+      ]
+    },
+    "subtract": {
+      "required": [
+        "left",
+        "right"
+      ],
+      "expressions": [
+        "left",
+        "right"
+      ]
+    },
+    "multiply": {
+      "required": [
+        "left",
+        "right"
+      ],
+      "expressions": [
+        "left",
+        "right"
+      ]
+    },
+    "divide": {
+      "required": [
+        "left",
+        "right"
+      ],
+      "expressions": [
+        "left",
+        "right"
+      ]
+    },
+    "modulo": {
+      "required": [
+        "left",
+        "right"
+      ],
+      "expressions": [
+        "left",
+        "right"
+      ]
+    },
+    "includes": {
+      "required": [
+        "in",
+        "value"
+      ],
+      "expressions": [
+        "in",
+        "value"
+      ]
+    },
+    "lookup": {
+      "required": [
+        "value",
+        "path"
+      ],
+      "expressions": [
+        "value",
+        "path"
+      ]
+    },
+    "format": {
+      "required": [
+        "template",
+        "values"
+      ],
+      "strings": [
+        "template"
+      ],
+      "maps": [
+        "values"
+      ]
+    },
+    "join": {
+      "required": [
+        "value"
+      ],
+      "optional": [
+        "separator"
+      ],
+      "strings": [
+        "separator"
+      ],
+      "expressions": [
+        "value"
+      ]
+    },
+    "try-parse-json": {
+      "required": [
+        "value"
+      ],
+      "optional": [
+        "stripBom"
+      ],
+      "booleans": [
+        "stripBom"
+      ],
+      "expressions": [
+        "value"
+      ]
+    },
+    "call": {
+      "required": [
+        "target",
+        "value"
+      ],
+      "strings": [
+        "target"
+      ],
+      "expressions": [
+        "value"
+      ]
+    },
+    "refuse": {
+      "required": [
+        "code"
+      ],
+      "strings": [
+        "code"
+      ]
+    },
+    "matches": {
+      "required": [
+        "value",
+        "pattern"
+      ],
+      "strings": [
+        "pattern"
+      ],
+      "expressions": [
+        "value"
+      ]
+    },
+    "type": {
+      "required": [
+        "value"
+      ],
+      "expressions": [
+        "value"
+      ]
+    },
+    "length": {
+      "required": [
+        "value"
+      ],
+      "expressions": [
+        "value"
+      ]
+    },
+    "unique": {
+      "required": [
+        "value"
+      ],
+      "expressions": [
+        "value"
+      ]
+    },
+    "object-entries": {
+      "required": [
+        "value"
+      ],
+      "expressions": [
+        "value"
+      ]
+    },
+    "object-from-entries": {
+      "required": [
+        "value"
+      ],
+      "expressions": [
+        "value"
+      ]
+    },
+    "json-canonical": {
+      "required": [
+        "value"
+      ],
+      "expressions": [
+        "value"
+      ]
+    },
+    "map": {
+      "required": [
+        "from",
+        "as",
+        "value"
+      ],
+      "strings": [
+        "as"
+      ],
+      "expressions": [
+        "from",
+        "value"
+      ]
+    },
+    "filter": {
+      "required": [
+        "from",
+        "as",
+        "where"
+      ],
+      "strings": [
+        "as"
+      ],
+      "expressions": [
+        "from",
+        "where"
+      ]
+    },
+    "find": {
+      "required": [
+        "from",
+        "as",
+        "where"
+      ],
+      "strings": [
+        "as"
+      ],
+      "expressions": [
+        "from",
+        "where"
+      ]
+    },
+    "some": {
+      "required": [
+        "from",
+        "as",
+        "where"
+      ],
+      "strings": [
+        "as"
+      ],
+      "expressions": [
+        "from",
+        "where"
+      ]
+    },
+    "every": {
+      "required": [
+        "from",
+        "as",
+        "where"
+      ],
+      "strings": [
+        "as"
+      ],
+      "expressions": [
+        "from",
+        "where"
+      ]
+    },
+    "document-select": {
+      "required": [
+        "document",
+        "selections"
+      ],
+      "optional": [
+        "stripBom"
+      ],
+      "strings": [
+        "document"
+      ],
+      "booleans": [
+        "stripBom"
+      ],
+      "expressions": [
+        "selections"
+      ]
+    }
+  }
+}

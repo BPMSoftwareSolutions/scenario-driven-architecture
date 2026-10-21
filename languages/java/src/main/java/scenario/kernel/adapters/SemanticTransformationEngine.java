@@ -1,6 +1,7 @@
 package scenario.kernel.adapters;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -126,6 +127,9 @@ public final class SemanticTransformationEngine {
             case "length" -> length(evaluate(authority.get("value"), scope, execution));
             case "greater-than" -> greaterThan(
                 evaluate(authority.get("left"), scope, execution), evaluate(authority.get("right"), scope, execution));
+            case "add", "subtract", "multiply", "divide", "modulo" -> integerArithmetic(
+                evaluate(authority.get("left"), scope, execution),
+                evaluate(authority.get("right"), scope, execution), operation);
             case "if" -> truthy(evaluate(authority.get("when"), scope, execution))
                 ? evaluate(authority.get("then"), scope, execution) : evaluate(authority.get("else"), scope, execution);
             case "unique" -> unique(evaluate(authority.get("value"), scope, execution));
@@ -269,6 +273,41 @@ public final class SemanticTransformationEngine {
             return leftText.compareTo(rightText) > 0;
         }
         throw refuse("OPERAND_NOT_ORDERED");
+    }
+
+    private static final BigInteger SAFE_INTEGER_MIN = BigInteger.valueOf(-9007199254740991L);
+    private static final BigInteger SAFE_INTEGER_MAX = BigInteger.valueOf(9007199254740991L);
+
+    private static long integerArithmetic(Object left, Object right, String operation) {
+        BigInteger a = integerOperand(left);
+        BigInteger b = integerOperand(right);
+        BigInteger result;
+        switch (operation) {
+            case "add" -> result = a.add(b);
+            case "subtract" -> result = a.subtract(b);
+            case "multiply" -> result = a.multiply(b);
+            case "divide" -> {
+                if (b.signum() == 0) throw refuse("DIVISION_BY_ZERO");
+                result = a.divide(b);
+            }
+            case "modulo" -> {
+                if (b.signum() == 0) throw refuse("MODULO_BY_ZERO");
+                result = a.remainder(b);
+            }
+            default -> throw refuse("MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '" + operation + "'");
+        }
+        if (result.compareTo(SAFE_INTEGER_MIN) < 0 || result.compareTo(SAFE_INTEGER_MAX) > 0) {
+            throw refuse("INTEGER_OVERFLOW");
+        }
+        return result.longValue();
+    }
+
+    private static BigInteger integerOperand(Object value) {
+        if (!(value instanceof Number number)) throw refuse("OPERAND_NOT_INTEGER");
+        double encoded = number.doubleValue();
+        if (!Double.isFinite(encoded) || encoded != Math.rint(encoded)) throw refuse("OPERAND_NOT_INTEGER");
+        if (Math.abs(encoded) > 9007199254740991.0) throw refuse("OPERAND_NOT_SAFE_INTEGER");
+        return BigInteger.valueOf((long) encoded);
     }
 
     private static int length(Object value) {
