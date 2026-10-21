@@ -303,6 +303,16 @@ function inputContractFixture() {
   return { ...capabilityShapedFixture, sources };
 }
 
+test("a compiled for-each operation carries the kernel-native authority", async () => {
+  const fixture = readJson("conformance/execution-graph/fixtures/graph-compilation.sources.json");
+  const compiled = await compileSemanticExecutionGraph({}, structuredClone(fixture.sources));
+  assert.equal(compiled.canonicalGraphDigest, fixture.expectedGraphDigest);
+  const fold = compiled.canonicalGraph.cells.find(cell => cell.cellId === "cell:mechanic:root.fold");
+  assert.equal(fold.execution.authorityId, "operation:for-each");
+  const foldSlot = compiled.canonicalGraph.requiredProviderSlots.find(slot => slot.cellId === "cell:mechanic:root.fold");
+  assert.equal(foldSlot.mechanicId, "sda-memory-scenario-loader.v1");
+});
+
 test("a declared compile-only stop does not admit the invocation input", async () => {
   const host = vector.hostEnvironments.find(item => item.hostId === "alpha");
   const fixture = inputContractFixture();

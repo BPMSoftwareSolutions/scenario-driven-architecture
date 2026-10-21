@@ -535,7 +535,9 @@ ExecutionGraphCompilation SemanticExecutionGraphCompiler::compile(const JsonValu
       {
         JsonObject execution;
         execution.set("kind", JsonValue("mechanic"));
-        execution.set("authorityId", JsonValue("operation:" + mechanic_id));
+        execution.set("authorityId",
+                      JsonValue(is_for_each ? std::string("operation:for-each")
+                                            : "operation:" + mechanic_id));
         execution.set("authorityDigest", JsonValue(sha256_value(operation)));
         execution.set("protocolRef", JsonValue("cell-execution-protocol.v1"));
         if (!provider_slot_id.empty()) execution.set("providerSlotId", JsonValue(provider_slot_id));

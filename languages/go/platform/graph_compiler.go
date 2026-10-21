@@ -458,6 +458,10 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 			for key, value := range operationOutcome {
 				mechanicOutcome[key] = value
 			}
+			operationAuthorityID := "operation:" + mechanicID
+			if isForEach {
+				operationAuthorityID = "operation:for-each"
+			}
 			cells = append(cells, map[string]any{
 				"cellId":          operationCellID,
 				"semanticAddress": capabilityID + "/scenario/" + scenarioID + "/operation/" + operationID,
@@ -466,7 +470,7 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 				"input":           map[string]any{"portId": operationCellID + ":input", "contractId": operationInputContract},
 				"execution": map[string]any{
 					"kind":            "mechanic",
-					"authorityId":     "operation:" + mechanicID,
+					"authorityId":     operationAuthorityID,
 					"authorityDigest": operationDigest,
 					"protocolRef":     "cell-execution-protocol.v1",
 					"providerSlotId":  providerSlotID,

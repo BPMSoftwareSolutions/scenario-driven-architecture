@@ -214,7 +214,7 @@
       }
     ]
   },
-  "expectedGraphDigest": "sha256:9d2604b78e6ef1f15d6aafa3ebdb184a3e66daa9c2868786d31924e30f4abdc5",
+  "expectedGraphDigest": "sha256:f245f32c116408d5457597e15920cfbe57ea06545f00ee9894ff9c9360c376b5",
   "expectedCellCount": 15,
   "expectedEdgeCount": 16
 }

@@ -201,7 +201,7 @@ public final class SemanticExecutionGraphCompiler {
                 }
                 Map<String, Object> operationExecution = new LinkedHashMap<>();
                 operationExecution.put("kind", "mechanic");
-                operationExecution.put("authorityId", "operation:" + mechanicId);
+                operationExecution.put("authorityId", isForEach ? "operation:for-each" : "operation:" + mechanicId);
                 operationExecution.put("authorityDigest", GraphNormalizer.sha256(operation));
                 operationExecution.put("protocolRef", "cell-execution-protocol.v1");
                 if (providerSlotId != null) operationExecution.put("providerSlotId", providerSlotId);

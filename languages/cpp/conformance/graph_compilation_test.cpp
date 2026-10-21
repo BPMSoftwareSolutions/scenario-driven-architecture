@@ -21,9 +21,9 @@ using sda::graph::parse_ordered_json;
 using sda::graph::SemanticExecutionGraphCompiler;
 
 const char* kExpectedDigest =
-    "sha256:9d2604b78e6ef1f15d6aafa3ebdb184a3e66daa9c2868786d31924e30f4abdc5";
+    "sha256:f245f32c116408d5457597e15920cfbe57ea06545f00ee9894ff9c9360c376b5";
 const char* kExpectedClassificationDigest =
-    "sha256:cf65fdf61a6bd84ec40722faa8e1117f41a84d033dbcdb5405d2fbd50accdd41";
+    "sha256:7b85c6fa3b2e3258e4fa54e9315ac44af57882e16dbfc72fa4d8401ca34e12a2";
 
 const JsonValue* member(const JsonValue& value, std::string_view key) {
   if (!value.is_object()) return nullptr;

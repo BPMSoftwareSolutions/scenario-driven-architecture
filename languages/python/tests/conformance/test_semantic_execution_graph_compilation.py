@@ -18,6 +18,11 @@ def test_cross_target_graph_compilation_reproduces_the_canonical_graph_digest() 
     assert len(compiled["graph"]["cells"]) == fixture["expectedCellCount"]
     assert len(compiled["graph"]["edges"]) == fixture["expectedEdgeCount"]
 
+    fold = next(cell for cell in compiled["graph"]["cells"] if cell["cellId"] == "cell:mechanic:root.fold")
+    assert fold["execution"]["authorityId"] == "operation:for-each"
+    fold_slot = next(slot for slot in compiled["graph"]["requiredProviderSlots"] if slot["cellId"] == "cell:mechanic:root.fold")
+    assert fold_slot["mechanicId"] == "sda-memory-scenario-loader.v1"
+
 
 def test_root_scope_compilation_matches_the_shared_fixture() -> None:
     repository_root = Path(__file__).resolve().parents[4]

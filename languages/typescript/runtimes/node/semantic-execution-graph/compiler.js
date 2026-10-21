@@ -211,7 +211,7 @@ export class SemanticExecutionGraphCompiler {
                     input: Object.freeze({ portId: `${operationCellId}:input`, contractId: operationInputContract }),
                     execution: Object.freeze({
                         kind: "mechanic",
-                        authorityId: `operation:${mechanicId}`,
+                        authorityId: isForEach ? "operation:for-each" : `operation:${mechanicId}`,
                         authorityDigest: sha256(operation),
                         protocolRef: "cell-execution-protocol.v1",
                         ...(providerSlotId ? { providerSlotId } : {}),

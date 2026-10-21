@@ -214,7 +214,7 @@ public sealed class SemanticExecutionGraphCompiler
                 var execution = new JsonObject
                 {
                     ["kind"] = "mechanic",
-                    ["authorityId"] = $"operation:{mechanicId}",
+                    ["authorityId"] = isForEach ? "operation:for-each" : $"operation:{mechanicId}",
                     ["authorityDigest"] = GraphCanonical.Sha256(operation),
                     ["protocolRef"] = "cell-execution-protocol.v1",
                     ["providerSlotId"] = providerSlotId,

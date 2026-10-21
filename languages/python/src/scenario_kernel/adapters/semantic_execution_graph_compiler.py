@@ -654,7 +654,7 @@ class SemanticExecutionGraphCompiler:
                 # binding must carry the evaluable expression rather than only a reference.
                 cell_binding = {**binding, "configuration": {**(config or {}), "expression": _object(transformation["expression"], "TRANSFORMATION_EXPRESSION")}} if binding and transformation else binding
                 configuration = {**operation, "bodyProviderSlotId": body_provider_slot_id} if is_for_each else {**operation, **({"binding": cell_binding} if cell_binding else {})}
-                execution: dict[str, Any] = {"kind": "mechanic", "authorityId": f"operation:{mechanic_id}", "authorityDigest": sha256(operation), "protocolRef": "cell-execution-protocol.v1", "configuration": configuration}
+                execution: dict[str, Any] = {"kind": "mechanic", "authorityId": "operation:for-each" if is_for_each else f"operation:{mechanic_id}", "authorityDigest": sha256(operation), "protocolRef": "cell-execution-protocol.v1", "configuration": configuration}
                 if provider_slot_id:
                     execution["providerSlotId"] = provider_slot_id
                 cells.append({
