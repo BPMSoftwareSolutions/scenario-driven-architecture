@@ -66,11 +66,13 @@ public sealed class DataAccess
 {
     private readonly Dictionary<string, JsonObject> reads = new(StringComparer.Ordinal);
     private readonly DataAccessQuery query;
+    private readonly DataAccessSourceRegistry sources;
 
-    private DataAccess(JsonObject authority, DataAccessQuery query)
+    private DataAccess(JsonObject authority, DataAccessQuery query, DataAccessSourceRegistry? sources = null)
     {
         Authority = authority;
         this.query = query;
+        this.sources = sources ?? DataAccessSourceRegistry.Default(query);
         if (authority["reads"] is not JsonArray declared) throw new InvalidOperationException("DATA_ACCESS_READS_NOT_DECLARED");
         foreach (var node in declared)
         {
@@ -113,8 +115,11 @@ public sealed class DataAccess
         return authority;
     }
 
-    public static async Task<DataAccess> CreateAsync(DataAccessQuery query, JsonObject? authority = null) =>
-        new(authority ?? await LoadAuthorityAsync(query), query);
+    public static async Task<DataAccess> CreateAsync(
+        DataAccessQuery query,
+        JsonObject? authority = null,
+        DataAccessSourceRegistry? sources = null) =>
+        new(authority ?? await LoadAuthorityAsync(query), query, sources);
 
     public async Task<JsonObject> ReadAsync(string readId, JsonNode? input, JsonObject? options = null)
     {
@@ -122,13 +127,13 @@ public sealed class DataAccess
         if (!reads.TryGetValue(readId, out var entry))
             throw new InvalidOperationException("DATA_ACCESS_READ_NOT_DECLARED:" + readId);
         var sourceKind = entry["sourceKind"]?.GetValue<string>();
-        if (sourceKind != "tsql")
-            throw new InvalidOperationException($"DATA_ACCESS_SOURCE_KIND_NOT_RESOLVED:{sourceKind}:{readId}");
-        var statement = entry["statement"]?.GetValue<string>()
-            ?? throw new InvalidOperationException("DATA_ACCESS_STATEMENT_MISSING:" + readId);
+        if (string.IsNullOrWhiteSpace(sourceKind))
+            throw new InvalidOperationException("DATA_ACCESS_SOURCE_KIND_REQUIRED:" + readId);
+        var resolver = sources.Resolve(sourceKind)
+            ?? throw new InvalidOperationException($"DATA_ACCESS_SOURCE_KIND_NOT_RESOLVED:{sourceKind}:{readId}");
         var effective = options?.DeepClone() as JsonObject ?? new JsonObject();
         effective["input"] = input?.DeepClone();
-        var result = await query(statement, input, effective);
+        var result = await resolver(entry, input, effective, Authority);
         if (result is not JsonObject objectResult) throw new InvalidOperationException("DATA_ACCESS_RESULT_INVALID:" + readId);
         if (entry["resultMapping"]?["recordsets"] is JsonArray declaredRecordsets && declaredRecordsets.Count > 0)
         {

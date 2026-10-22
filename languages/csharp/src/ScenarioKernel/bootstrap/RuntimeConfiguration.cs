@@ -25,7 +25,10 @@ public sealed record KernelBootConfiguration(
     CredentialVaultConfiguration CredentialVault,
     int QueryRowLimit,
     int RequestTimeoutMs,
-    string DeclaredChangeMode = "preflight");
+    string DeclaredChangeMode = "preflight",
+    string? MySqlConnectionCredentialReference = null,
+    string? JsonDataSourceRoot = null,
+    string? DataAccessAuthorityPath = null);
 
 public static class RuntimeConfiguration
 {
@@ -96,7 +99,15 @@ public static class RuntimeConfiguration
                 "preflight" => "preflight",
                 "install" => "install",
                 _ => throw new InvalidOperationException("DECLARED_CHANGE_RUNNER_MODE_INVALID")
-            });
+            },
+            MySqlConnectionCredentialReference:
+                declared["mysqlConnectionCredentialReference"]?.GetValue<string>(),
+            JsonDataSourceRoot: declared["jsonDataSourceRoot"]?.GetValue<string>() is { } jsonRoot
+                ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, jsonRoot))
+                : null,
+            DataAccessAuthorityPath: declared["dataAccessAuthorityPath"]?.GetValue<string>() is { } authorityPath
+                ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, authorityPath))
+                : null);
     }
 
     public static string FindRepositoryRoot(string start)

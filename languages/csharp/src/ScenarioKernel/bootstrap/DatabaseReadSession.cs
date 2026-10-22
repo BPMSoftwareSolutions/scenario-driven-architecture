@@ -172,7 +172,7 @@ public static class DatabaseReadSession
     /// query carries, usable before the model-definition digest is resolved (the
     /// digest parameter is then absent). The resident session resolves its
     /// declared session-policy reads through this seam; every carrier read goes
-    /// through <see cref="ReadQuerySession.QueryAsync"/>, where the digest is
+    /// through <see cref="IReadSession.QueryAsync"/>, where the digest is
     /// pinned.
     /// </summary>
     public static async Task<JsonNode?> QueryPinnedAsync(
@@ -266,7 +266,7 @@ public sealed class ReadSessionEvidence
     }
 }
 
-public sealed class ReadQuerySession
+public sealed class ReadQuerySession : IReadSession
 {
     private readonly SqlConnection connection;
     private readonly SqlTransaction transaction;
@@ -398,7 +398,7 @@ public static class DatabaseReadSessionRunner
         Func<CancellationToken, Task<SqlConnection>> connect,
         int queryRowLimit,
         int requestTimeoutMs,
-        Func<ReadQuerySession, ReadSessionEvidence, Task<T>> invoke,
+        Func<IReadSession, ReadSessionEvidence, Task<T>> invoke,
         CancellationToken cancellationToken = default,
         Action<JsonObject>? onObservation = null)
     {

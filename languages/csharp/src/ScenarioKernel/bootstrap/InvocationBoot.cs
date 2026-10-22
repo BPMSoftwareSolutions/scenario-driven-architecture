@@ -21,7 +21,7 @@ public static class InvocationBoot
 
     public static async Task<JsonObject> InvokeDeclaredCapabilityInSessionAsync(
         JsonObject request,
-        ReadQuerySession readQuery,
+        IReadSession readQuery,
         ReadSessionEvidence sessionEvidence,
         DataAccess dataAccess,
         string sdaRoot,
@@ -539,9 +539,10 @@ public static class InvocationBoot
             {
                 captured = evidence;
                 var timings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
+                DataAccessQuery query = (statement, input, options) =>
+                    CountedQueryAsync(session, evidence, statement, input, options, cancellationToken);
                 var dataAccess = await DataAccess.CreateAsync(
-                    (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken),
-                    session.Authority);
+                    query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query));
                 return await InvokeDeclaredCapabilityInSessionAsync(
                     request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken,
                     bootConfiguration.CredentialVault.RealizationId, onPresentation: onPresentation,
@@ -593,7 +594,7 @@ public static class InvocationBoot
     /// declared read executes under the same host authority on either path.
     /// </summary>
     public static Func<string, JsonNode?, DeclaredReadResult> CreateReadQueryBinding(
-        ReadQuerySession readQuery,
+        IReadSession readQuery,
         ReadSessionEvidence sessionEvidence,
         CancellationToken cancellationToken)
     {
@@ -620,7 +621,7 @@ public static class InvocationBoot
     }
 
     private static async Task<JsonNode?> CountedQueryAsync(
-        ReadQuerySession session,
+        IReadSession session,
         ReadSessionEvidence evidence,
         string statement,
         JsonNode? input,

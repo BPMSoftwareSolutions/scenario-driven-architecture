@@ -1368,6 +1368,253 @@
       ],
       "implementationRef": "languages/cpp/platform/consumer_platform.cpp",
       "conformanceRef": "languages/cpp/conformance/consumer_platform_test.cpp"
+    },
+    {
+      "capabilityId": "sda-projected-capability-invocation-port.v2",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.Consumer.ProjectedCapabilityInvocationProvider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "projected-capability-invocation",
+        "parent-carrier-preservation",
+        "nested-execution-lineage",
+        "pinned-capability-binding"
+      ],
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/ProjectedCapabilityInvocationProvider.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/ProjectedCapabilityInvocationProviderTests.cs"
+    },
+    {
+      "capabilityId": "sda-projected-capability-invocation-port.v2",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "python",
+      "provider": "scenario_kernel.platform.projected_capability_invocation_provider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "projected-capability-invocation",
+        "parent-carrier-preservation",
+        "nested-execution-lineage",
+        "pinned-capability-binding"
+      ],
+      "implementationRef": "languages/python/src/scenario_kernel/platform/projected_capability_invocation_provider.py",
+      "conformanceRef": "languages/python/tests/conformance/test_projected_capability_invocation.py"
+    },
+    {
+      "capabilityId": "sda-semantic-execution-graph-compilation-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.Graph.SemanticExecutionGraphCompilationProvider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "authority-driven-transformation",
+        "semantic-execution-graph-compilation",
+        "canonical-topology-normalization",
+        "source-lineage-publication"
+      ],
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphCompilationProvider.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/SemanticExecutionGraphCompilerTests.cs"
+    },
+    {
+      "capabilityId": "sda-semantic-execution-graph-compilation-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "python",
+      "provider": "scenario_kernel.adapters.semantic_execution_graph_compilation_provider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "authority-driven-transformation",
+        "semantic-execution-graph-compilation",
+        "canonical-topology-normalization",
+        "source-lineage-publication"
+      ],
+      "implementationRef": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_compilation_provider.py",
+      "conformanceRef": "languages/python/tests/conformance/test_semantic_execution_graph_compilation.py"
+    },
+    {
+      "capabilityId": "sda-semantic-execution-graph-execution-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.Graph.SemanticExecutionGraphExecutionProvider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "semantic-execution"
+      ],
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphExecutionProvider.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/SemanticExecutionGraphExecutionProviderTests.cs"
+    },
+    {
+      "capabilityId": "sda-semantic-execution-graph-execution-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Execution.SemanticExecutionGraphExecution",
+      "providesMechanics": [
+        "event-port-invocation",
+        "semantic-execution"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs",
+      "conformanceRef": "conformance/execution-graph/run-mechanic-conformance.mjs"
+    },
+    {
+      "capabilityId": "sda-semantic-execution-graph-execution-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "python",
+      "provider": "scenario_kernel.adapters.semantic_execution_graph_execution_provider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "semantic-execution"
+      ],
+      "implementationRef": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_execution_provider.py",
+      "conformanceRef": "languages/python/tests/conformance/test_semantic_execution_graph_execution.py"
+    },
+    {
+      "capabilityId": "sda-semantic-execution-graph-overlay-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.Graph.SemanticExecutionGraphOverlayProvider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "runtime-projection"
+      ],
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphOverlayProvider.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/SemanticExecutionGraphExecutionProviderTests.cs"
+    },
+    {
+      "capabilityId": "sda-semantic-execution-graph-overlay-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Execution.SemanticExecutionGraphOverlay",
+      "providesMechanics": [
+        "event-port-invocation",
+        "runtime-projection"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/semantic-execution-graph-overlay-provider.mjs",
+      "conformanceRef": "conformance/execution-graph/run-mechanic-conformance.mjs"
+    },
+    {
+      "capabilityId": "sda-semantic-execution-graph-overlay-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "python",
+      "provider": "scenario_kernel.adapters.semantic_execution_graph_overlay_provider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "runtime-projection"
+      ],
+      "implementationRef": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_overlay_provider.py",
+      "conformanceRef": "languages/python/tests/conformance/test_semantic_execution_graph_execution.py"
+    },
+    {
+      "capabilityId": "sda-filesystem-artifact-store.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "python",
+      "provider": "scenario_kernel.adapters.filesystem_artifact_store_provider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "durable-artifact-materialization"
+      ],
+      "implementationRef": "languages/python/src/scenario_kernel/adapters/filesystem_artifact_store_provider.py",
+      "conformanceRef": "languages/python/tests/conformance/test_filesystem_artifact_store_provider.py"
+    },
+    {
+      "capabilityId": "sda-credential-vault-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Bootstrap.CredentialStore",
+      "providesMechanics": [
+        "event-port-invocation",
+        "credential-injection-without-disclosure",
+        "secret-non-disclosure"
+      ],
+      "implementationRef": "languages/csharp/src/ScenarioKernel/bootstrap/CredentialStore.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/VaultLocatorBindingTests.cs"
+    },
+    {
+      "capabilityId": "sda-credential-vault-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Effects.SecretVault",
+      "providesMechanics": [
+        "event-port-invocation",
+        "credential-injection-without-disclosure",
+        "secret-non-disclosure"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/secret-vault-provider.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/secret-vault.conformance.test.mjs"
+    },
+    {
+      "capabilityId": "sda-credential-vault-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "python",
+      "provider": "scenario_kernel.platform.governed_effect_ports",
+      "providesMechanics": [
+        "event-port-invocation",
+        "credential-injection-without-disclosure",
+        "secret-non-disclosure"
+      ],
+      "implementationRef": "languages/python/src/scenario_kernel/platform/governed_effect_ports.py",
+      "conformanceRef": "languages/python/tests/conformance/test_credential_vault.py"
+    },
+    {
+      "capabilityId": "sda-node-consumer-runtime.v1",
+      "kind": "consumer-runtime",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Bootstrap.RequestNamedCapabilityInvocationProvider",
+      "providesMechanics": [
+        "scenario-orchestration",
+        "contract-document-reading",
+        "canonicalization",
+        "schema-admission",
+        "authority-resolution",
+        "semantic-execution",
+        "telemetry-observation",
+        "scenario-invocation",
+        "transition-binding-projection",
+        "interface-delivery",
+        "runtime-projection",
+        "artifact-result-delivery",
+        "authority-driven-transformation",
+        "durable-artifact-materialization"
+      ],
+      "implementationRef": "languages/csharp/src/ScenarioKernel/bootstrap/RequestNamedCapabilityInvocationProvider.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/RequestNamedCapabilityInvocationProviderTests.cs"
+    },
+    {
+      "capabilityId": "sda-node-consumer-runtime.v1",
+      "kind": "consumer-runtime",
+      "status": "ADMITTED",
+      "projectionTarget": "python",
+      "provider": "scenario_kernel.platform.request_named_capability_invocation_provider",
+      "providesMechanics": [
+        "scenario-orchestration",
+        "contract-document-reading",
+        "canonicalization",
+        "schema-admission",
+        "authority-resolution",
+        "semantic-execution",
+        "telemetry-observation",
+        "scenario-invocation",
+        "transition-binding-projection",
+        "interface-delivery",
+        "runtime-projection",
+        "artifact-result-delivery",
+        "authority-driven-transformation",
+        "durable-artifact-materialization"
+      ],
+      "implementationRef": "languages/python/src/scenario_kernel/platform/request_named_capability_invocation_provider.py",
+      "conformanceRef": "languages/python/tests/conformance/test_request_named_capability_invocation.py"
     }
   ]
 }

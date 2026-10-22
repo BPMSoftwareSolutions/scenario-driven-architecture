@@ -46,7 +46,7 @@ public interface IResidentSessionGround : IAsyncDisposable
 public sealed class ResidentPinnedEnvelope
 {
     public required JsonObject Pinned { get; init; }
-    public required ReadQuerySession QuerySession { get; init; }
+    public required IReadSession QuerySession { get; init; }
 }
 
 /// <summary>
@@ -61,7 +61,7 @@ public interface IResidentSession : IAsyncDisposable
 /// <summary>The per-envelope surface the command carrier runs against.</summary>
 public sealed class ResidentEnvelopeLease
 {
-    public required ReadQuerySession Query { get; init; }
+    public required IReadSession Query { get; init; }
     public required ReadSessionEvidence Evidence { get; init; }
     public required DataAccess DataAccess { get; init; }
     public required double SetupMs { get; init; }

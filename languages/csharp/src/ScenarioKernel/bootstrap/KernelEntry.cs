@@ -498,22 +498,39 @@ public static class KernelEntry
         CancellationToken cancellationToken = default)
     {
         using var timing = CommandTimeline.Begin("command-vocabulary");
+        return await WithReadSessionAsync(
+            bootConfiguration,
+            async (session, evidence) =>
+            {
+                DataAccessQuery query = (statement, input, options) =>
+                    CountedQueryAsync(session, evidence, statement, input, options, cancellationToken);
+                var dataAccess = await DataAccess.CreateAsync(
+                    query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query));
+                return await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken);
+            },
+            cancellationToken);
+    }
+
+    private static Task<T> WithReadSessionAsync<T>(
+        KernelBootConfiguration bootConfiguration,
+        Func<IReadSession, ReadSessionEvidence, Task<T>> invoke,
+        CancellationToken cancellationToken,
+        Action<JsonObject>? onObservation = null)
+    {
+        if (bootConfiguration.DataAccessAuthorityPath is { Length: > 0 } authorityPath)
+            return ProviderReadSessionRunner.WithProviderReadSessionAsync(
+                bootConfiguration, authorityPath, invoke, cancellationToken);
         var connect = DatabaseConnectBoundary.Create(
             DatabaseConnectBoundary.ConnectionString(bootConfiguration),
             bootConfiguration.ConnectionCredentialReference,
             bootConfiguration.RequestTimeoutMs);
-        return await DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
+        return DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
             connect,
             bootConfiguration.QueryRowLimit,
             bootConfiguration.RequestTimeoutMs,
-            async (session, evidence) =>
-            {
-                var dataAccess = await DataAccess.CreateAsync(
-                    (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken),
-                    session.Authority);
-                return await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken);
-            },
-            cancellationToken);
+            invoke,
+            cancellationToken,
+            onObservation);
     }
 
     public static async Task<JsonObject> ExecuteKernelCommandAsync(
@@ -532,26 +549,21 @@ public static class KernelEntry
         // kernel execution. This carrier serves every declared operation; an
         // operation absent from the declared vocabulary (the projection
         // lifecycle among them) is refused by that absence, never by a rule here.
-        var connect = DatabaseConnectBoundary.Create(
-            DatabaseConnectBoundary.ConnectionString(bootConfiguration),
-            bootConfiguration.ConnectionCredentialReference,
-            bootConfiguration.RequestTimeoutMs);
         var setupTime = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         ReadSessionEvidence? captured = null;
         // Teardown spans are emitted after the invocation callback returns, so
         // the resolved (filtered) observation seam is captured here and always
         // preferred over the raw carrier sink.
         Action<JsonObject>? resolvedObservation = null;
-        var result = await DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
-            connect,
-            bootConfiguration.QueryRowLimit,
-            bootConfiguration.RequestTimeoutMs,
+        var result = await WithReadSessionAsync(
+            bootConfiguration,
             async (session, evidence) =>
             {
                 captured = evidence;
+                DataAccessQuery query = (statement, input, options) =>
+                    CountedQueryAsync(session, evidence, statement, input, options, cancellationToken);
                 var dataAccess = await DataAccess.CreateAsync(
-                    (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken),
-                    session.Authority);
+                    query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query));
                 var executed = await ExecuteKernelCommandInSessionAsync(
                     envelope, bootConfiguration, session, dataAccess, evidence, commandOperations,
                     onObservation, cancellationToken, prepareEnvelope, outputContext, onPresentation);
@@ -575,7 +587,7 @@ public static class KernelEntry
     internal static async Task<SessionCommandExecution> ExecuteKernelCommandInSessionAsync(
         JsonObject envelope,
         KernelBootConfiguration bootConfiguration,
-        ReadQuerySession session,
+        IReadSession session,
         DataAccess dataAccess,
         ReadSessionEvidence evidence,
         JsonObject? commandOperations,
@@ -657,7 +669,7 @@ public static class KernelEntry
     }
 
     private static async Task<JsonNode?> CountedQueryAsync(
-        ReadQuerySession session,
+        IReadSession session,
         ReadSessionEvidence evidence,
         string statement,
         JsonNode? input,

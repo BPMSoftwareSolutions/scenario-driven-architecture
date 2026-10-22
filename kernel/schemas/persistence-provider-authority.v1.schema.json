@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/persistence-provider-authority.v1.schema.json",
+  "title": "Persistence provider authority v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["authorityType", "authorityId", "authorityVersion", "lifecycle", "providers", "digestAlgorithm", "authorityDigest"],
+  "properties": {
+    "authorityType": { "const": "persistence-provider-authority.v1" },
+    "authorityId": { "type": "string", "minLength": 1 },
+    "authorityVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "lifecycle": { "type": "string", "enum": ["PROPOSED", "ADMITTED", "HELD", "RETIRED"] },
+    "providers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["providerId", "sourceKind", "engine", "dialect", "parameterStyle", "identifierQuote", "resultMode", "capabilities", "session", "implementations"],
+        "properties": {
+          "providerId": { "type": "string", "minLength": 1 },
+          "sourceKind": { "type": "string", "minLength": 1 },
+          "engine": { "type": "string", "minLength": 1 },
+          "dialect": { "type": "string", "minLength": 1 },
+          "parameterStyle": { "type": "string", "enum": ["positional", "named", "named-at"] },
+          "identifierQuote": { "type": "string", "enum": ["bracket", "backtick", "none"] },
+          "resultMode": { "type": "string", "enum": ["recordsets"] },
+          "capabilities": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "enum": ["read", "change", "transaction", "rollback", "read-your-writes"] }
+          },
+          "session": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["pin", "reader", "isolation"],
+            "properties": {
+              "pin": { "type": "string", "minLength": 1 },
+              "reader": { "type": "string", "minLength": 1 },
+              "isolation": { "type": "string", "minLength": 1 },
+              "setupStatements": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 }
+              }
+            }
+          },
+          "implementations": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "digestAlgorithm": { "type": "string", "minLength": 1 },
+    "authorityDigest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}

@@ -29,7 +29,7 @@ public sealed class CarrierContext
     /// carrier that declares none (a reader or a fixture carrier) keeps the
     /// declared-operations route.
     /// </summary>
-    public ReadQuerySession? ReadQuery { get; set; }
+    public IReadSession? ReadQuery { get; set; }
     public ReadSessionEvidence? SessionEvidence { get; set; }
     public string? CredentialStoreRealizationId { get; set; }
     public IReadOnlyDictionary<string, string>? VaultLocatorBindings { get; set; }
