@@ -143,6 +143,65 @@ test("a declared environment locator resolves in the vault store and keystore ke
   }
 });
 
+test("the node registry carries the host locator mapping through one effect context", async (t) => {
+  const declared = "%SDA_NODE_MAPPED_VAULT%\\sfx\\vault";
+  const hostDir = fs.mkdtempSync(path.join(os.tmpdir(), "sda-node-mapped-vault-"));
+  t.after(() => fs.rmSync(hostDir, { recursive: true, force: true }));
+  const env = makeVault({ vaultLocatorBindings: { [declared]: hostDir } });
+  t.after(() => fs.rmSync(env.vaultDir, { recursive: true, force: true }));
+  const registry = createNodeMechanicRegistry({
+    bindingUrl: new URL("./secret-vault.conformance.test.mjs", import.meta.url),
+    invokeBinding: async () => { throw new Error("nested invocation is not expected"); },
+    nativeEffectContext: env.effectContext
+  });
+  const port = registry.eventPorts.get("sda-credential-vault-port.v1");
+  const context = { ...ROOT_CONTEXT, executions: [], nestedExecutions: [] };
+  const stored = await port({
+    bindingId: "port:vault:store",
+    configuration: { ...env.storeConfiguration, storeLocator: declared }
+  }, { referenceName: REFERENCE_NAME, secret: SENTINEL }, context);
+  assert.equal(stored.disposition, "CREDENTIAL_STORED");
+  assert.equal(fs.existsSync(path.join(hostDir, "vault.json")), true);
+  const bound = await port({
+    bindingId: "port:vault:apply",
+    configuration: { ...env.applyConfiguration, storeLocator: declared }
+  }, applyRequest(), context);
+  assert.equal(bound.disposition, "CREDENTIAL_BOUND");
+});
+
+test("the host locator mapping is shared by store and apply", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-vault-locator-map-"));
+  try {
+    const declared = "%SDA_DECLARED_VAULT%\\sfx\\vault";
+    const hostDir = path.join(root, "host", "sfx", "vault");
+    const realization = createInMemoryRealization();
+    const effectContext = createGovernedEffectContext({
+      credentialStoreRealization: realization,
+      vaultLocatorBindings: { [declared]: hostDir }
+    });
+    const policy = {
+      referenceName: REFERENCE_NAME,
+      requestingCapabilityIds: [REQUESTING_CAPABILITY_ID],
+      endpointAuthorityDigests: [ENDPOINT_DIGEST],
+      effectScopes: [EFFECT_SCOPE],
+      lifetimeMilliseconds: 60000,
+      injectionRule: { id: RULE_ID, headerName: HEADER_NAME }
+    };
+    const stored = await storeSecret({
+      operation: "store", storeLocator: declared, allowedReferenceNames: [REFERENCE_NAME], maximumSecretBytes: 512
+    }, { referenceName: REFERENCE_NAME, secret: SENTINEL }, ROOT_CONTEXT, effectContext);
+    assert.equal(stored.disposition, "CREDENTIAL_STORED");
+    assert.equal(fs.existsSync(path.join(hostDir, "vault.json")), true);
+    assert.equal(fs.existsSync(path.resolve(process.cwd(), declared, "vault.json")), false);
+    const applied = await applyCredential({
+      operation: "apply", storeLocator: declared, allowedReferenceNames: [REFERENCE_NAME], referencePolicy: [policy]
+    }, applyRequest(), ROOT_CONTEXT, effectContext);
+    assert.equal(applied.disposition, "CREDENTIAL_BOUND");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 function applyRequest(overrides = {}) {
   return {
     credentialReference: REFERENCE_NAME,

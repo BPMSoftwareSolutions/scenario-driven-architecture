@@ -54,6 +54,10 @@ class GovernedEffectContext:
     credential_reader: Callable[[str], str | None] | None = None
     credential_store_realization: object | None = None
     secret_vault_key_handle: object | None = None
+    # The host's declared-to-resolved vault locator mapping rides the same
+    # effect context as key custody, so store/apply/boot/external binding all
+    # resolve one file and one key.
+    vault_locator_bindings: Mapping[str, str] = field(default_factory=dict)
     random_id: Callable[[], str] = field(default=lambda: str(uuid.uuid4()))
     now: Callable[[], datetime] = field(default=lambda: datetime.now(timezone.utc))
     allow_loopback_http_for_conformance: bool = False
@@ -76,6 +80,13 @@ def create_governed_effect_context(overrides: Mapping[str, Any] | None = None) -
         context.credential_store_realization = resolved["credentialStoreRealization"]
     if resolved.get("secretVaultKeyHandle") is not None:
         context.secret_vault_key_handle = resolved["secretVaultKeyHandle"]
+    bindings = resolved.get("vaultLocatorBindings")
+    if isinstance(bindings, Mapping):
+        context.vault_locator_bindings = {
+            str(key): str(value)
+            for key, value in bindings.items()
+            if isinstance(key, str) and isinstance(value, str) and value
+        }
     if callable(resolved.get("randomId")):
         context.random_id = cast(Callable[[], str], resolved["randomId"])
     if callable(resolved.get("now")):

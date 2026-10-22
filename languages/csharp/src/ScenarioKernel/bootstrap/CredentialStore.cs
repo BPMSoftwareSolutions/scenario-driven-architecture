@@ -27,6 +27,10 @@ public static class CredentialStore
     private static readonly System.Text.RegularExpressions.Regex EnvironmentReference =
         new("%([A-Za-z_][A-Za-z0-9_]*)%", System.Text.RegularExpressions.RegexOptions.Compiled);
 
+    private static readonly System.Text.RegularExpressions.Regex UnresolvedReference =
+        new(@"(?:%[A-Za-z_][A-Za-z0-9_]*%|\$\{[^}]+\})",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
+
     public static string ExpandEnvironmentReferences(string value)
     {
         var expanded = EnvironmentReference.Replace(value, match =>
@@ -51,6 +55,8 @@ public static class CredentialStore
     {
         if (string.IsNullOrEmpty(locator)) throw new InvalidOperationException("CREDENTIAL_VAULT_LOCATOR_REQUIRED");
         var resolved = ExpandEnvironmentReferences(locator);
+        if (UnresolvedReference.IsMatch(resolved))
+            throw new InvalidOperationException("CREDENTIAL_VAULT_LOCATOR_UNRESOLVED");
         return resolved.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
             ? Path.GetFullPath(resolved)
             : Path.GetFullPath(Path.Combine(resolved, "vault.json"));
@@ -60,6 +66,22 @@ public static class CredentialStore
     {
         var locator = configuration?["storeLocator"]?.GetValue<string>();
         return string.IsNullOrEmpty(locator) ? configuration?["vaultLocator"]?.GetValue<string>() : locator;
+    }
+
+    /// <summary>
+    /// Resolve the declared vault locator through the host mapping before any
+    /// key release or file access. A declared locator that still contains an
+    /// unresolved environment reference is invalid; it is not a new directory.
+    /// </summary>
+    public static string? ResolveVaultStoreLocator(JsonObject? configuration, GovernedEffectContext? effectContext)
+    {
+        var declared = VaultStoreLocator(configuration);
+        if (string.IsNullOrEmpty(declared)) return null;
+        var bindings = effectContext?.VaultLocatorBindings;
+        var mapped = bindings is not null && bindings.TryGetValue(declared, out var host) && !string.IsNullOrEmpty(host)
+            ? host : declared;
+        var resolved = ExpandEnvironmentReferences(mapped);
+        return UnresolvedReference.IsMatch(resolved) ? null : resolved;
     }
 
     public static JsonObject? ReadVault(string filePath)
@@ -102,14 +124,14 @@ public static class CredentialStore
         return new ReleasedKey(keyBytes, vaultId, keyVersion > 0 ? keyVersion : 1);
     }
 
-    public static (ReleasedKey? Handle, string Realization) ReleaseVaultKey(GovernedEffectContext effectContext, JsonObject? configuration)
+    public static (ReleasedKey? Handle, string Realization) ReleaseVaultKey(GovernedEffectContext effectContext, string? storeLocator)
     {
         if (effectContext.CredentialStoreRealization is { } realization)
         {
             var realizationId = realization.RealizationId;
             try
             {
-                var released = realization.ReleaseKeyHandle(VaultStoreLocator(configuration));
+                var released = realization.ReleaseKeyHandle(storeLocator);
                 if (released is null || released["sealed"]?.GetValue<bool>() == true)
                     return (null, realizationId);
                 return (NormalizeKeyHandle(released), realizationId);
@@ -156,7 +178,9 @@ public static class CredentialStore
             ["nonDisclosureVerified"] = true
         };
 
-        var (handle, _) = ReleaseVaultKey(effectContext, configuration);
+        var storeLocator = ResolveVaultStoreLocator(configuration, effectContext);
+        if (storeLocator is null) return Receipt("CREDENTIAL_STORE_REJECTED");
+        var (handle, _) = ReleaseVaultKey(effectContext, storeLocator);
         if (handle is null) return Receipt("VAULT_SEALED");
         var secret = payload["secret"]?.GetValue<string>();
         var allowed = configuration?["allowedReferenceNames"] as JsonArray;
@@ -167,7 +191,7 @@ public static class CredentialStore
             return Receipt("CREDENTIAL_STORE_REJECTED");
         var secretBytes = Encoding.UTF8.GetBytes(secret);
         if (maximum < 1 || secretBytes.Length > maximum) return Receipt("CREDENTIAL_STORE_REJECTED");
-        var filePath = VaultFilePath(VaultStoreLocator(configuration));
+        var filePath = VaultFilePath(storeLocator);
         JsonObject? vault;
         try { vault = ReadVault(filePath); }
         catch (InvalidOperationException) { return Receipt("CREDENTIAL_STORE_REJECTED"); }
@@ -212,7 +236,10 @@ public static class CredentialStore
     public static JsonObject ApplyCredential(JsonObject? configuration, JsonNode? input, GovernedEffectContext effectContext)
     {
         var payload = UnwrapVaultPayload(input);
-        var (handle, realization) = ReleaseVaultKey(effectContext, configuration);
+        var storeLocator = ResolveVaultStoreLocator(configuration, effectContext);
+        ReleasedKey? handle = null;
+        var realization = "unavailable";
+        if (storeLocator is not null) (handle, realization) = ReleaseVaultKey(effectContext, storeLocator);
 
         JsonObject Evidence(string disposition, string? opaqueBindingId = null, string? expiresAt = null) => new()
         {
@@ -225,6 +252,7 @@ public static class CredentialStore
             ["realization"] = realization
         };
 
+        if (storeLocator is null) return Evidence("CREDENTIAL_NOT_AVAILABLE");
         if (handle is null) return Evidence("VAULT_SEALED");
         var required = new[] { "credentialReference", "invocationIdentity", "requestingCapabilityId", "endpointAuthorityDigest", "effectScope" };
         if (required.Any(field => string.IsNullOrEmpty(payload[field]?.GetValue<string>()))) return Evidence("CREDENTIAL_NOT_AVAILABLE");
@@ -244,7 +272,7 @@ public static class CredentialStore
             || !StringArray(authority["effectScopes"]).Contains(payload["effectScope"]!.GetValue<string>(), StringComparer.Ordinal))
             return Evidence("IDENTITY_MISMATCH");
         JsonObject? vault;
-        try { vault = ReadVault(VaultFilePath(VaultStoreLocator(configuration))); }
+        try { vault = ReadVault(VaultFilePath(storeLocator)); }
         catch (InvalidOperationException) { return Evidence("CREDENTIAL_NOT_AVAILABLE"); }
         if (vault is null) return Evidence("CREDENTIAL_NOT_AVAILABLE");
         if (vault["vaultId"]?.GetValue<string>() != handle.VaultId) return Evidence("VAULT_SEALED");

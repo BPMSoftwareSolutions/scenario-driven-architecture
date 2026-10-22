@@ -48,6 +48,7 @@ public static class BootCredential
         var realization = CredentialRealization.CreatePlatformRealization(realizationId: vault.RealizationId);
         var effectContext = new GovernedEffectContext
         {
+            VaultLocatorBindings = vault.LocatorBindings,
             CredentialStoreRealization = new KernelCredentialStoreRealization
             {
                 RealizationId = realization.RealizationId,

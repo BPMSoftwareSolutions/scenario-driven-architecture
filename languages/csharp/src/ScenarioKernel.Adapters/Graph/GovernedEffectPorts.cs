@@ -35,6 +35,13 @@ public sealed class GovernedEffectContext
     public JsonObject? SecretVaultKeyHandle { get; set; }
 
     /// <summary>
+    /// The host's declared-to-resolved vault locator mapping. It rides the
+    /// governed effect context so every vault entry point -- store, apply, boot
+    /// and the external-binding callback -- resolves the same file and key.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? VaultLocatorBindings { get; set; }
+
+    /// <summary>
     /// The declared credential vault's apply body, supplied by the boot's own
     /// native seam. A reference whose declared source is <c>vault</c> resolves
     /// here; absent the host body the reference fails closed, never falling

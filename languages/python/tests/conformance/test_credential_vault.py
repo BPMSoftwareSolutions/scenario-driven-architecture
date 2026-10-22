@@ -134,6 +134,53 @@ def test_store_then_apply_releases_one_use_credential(tmp_path: Path) -> None:
     assert binding["headerName"] == "authorization"
 
 
+def test_host_locator_mapping_is_shared_by_store_and_apply(tmp_path: Path) -> None:
+    declared = "%SDA_DECLARED_VAULT%\\sfx\\vault"
+    host_locator = tmp_path / "host" / "sfx" / "vault"
+    context = create_governed_effect_context({"vaultLocatorBindings": {declared: str(host_locator)}})
+    context.credential_store_realization = _realization(host_locator, tmp_path / "keys")
+    store_configuration = {
+        "operation": "store",
+        "storeLocator": declared,
+        "maximumSecretBytes": 4096,
+        "allowedReferenceNames": ["DB_CONNECTION_STRING"],
+    }
+    stored = invoke_secret_vault(
+        store_configuration,
+        {"referenceName": "DB_CONNECTION_STRING", "secret": "Server=locator-map"},
+        context,
+    )
+    assert stored["disposition"] == "CREDENTIAL_STORED"
+    assert (host_locator / "vault.json").exists()
+
+    apply_configuration = {
+        **_apply_configuration(host_locator),
+        "storeLocator": declared,
+    }
+    applied = invoke_secret_vault(apply_configuration, _apply_payload(), context)
+    assert applied["disposition"] == "CREDENTIAL_BOUND"
+    binding = context.credential_bindings[str(applied["opaqueBindingId"])]
+    assert binding["credential"] == "Server=locator-map"
+
+
+def test_unresolved_locator_does_not_create_a_vault(tmp_path: Path) -> None:
+    declared = "%SDA_CONFORMANCE_UNRESOLVED_VAULT%\\sfx\\vault"
+    context = create_governed_effect_context()
+    context.credential_store_realization = _realization(tmp_path / "host", tmp_path / "keys")
+    store_configuration = {
+        "operation": "store",
+        "storeLocator": declared,
+        "maximumSecretBytes": 4096,
+        "allowedReferenceNames": ["DB_CONNECTION_STRING"],
+    }
+    stored = invoke_secret_vault(
+        store_configuration,
+        {"referenceName": "DB_CONNECTION_STRING", "secret": "Server=unresolved"},
+        context,
+    )
+    assert stored["disposition"] == "CREDENTIAL_STORE_REJECTED"
+
+
 def test_absent_entry_fails_closed_with_credential_not_available(tmp_path: Path) -> None:
     locator = tmp_path / "vault"
     context = create_governed_effect_context()

@@ -206,6 +206,7 @@ def _invoke(
             on_observation=host.get("onObservation") if callable(host.get("onObservation")) else None,
             on_testimony=host.get("onTestimony") if callable(host.get("onTestimony")) else None,
             root_execution_id=nested_root_execution_id,
+            vault_locator_bindings=getattr(host.get("effectContext"), "vault_locator_bindings", None),
         )
         outcome = scenario_output(delivery.get("outcome") if isinstance(delivery, Mapping) else None)
     else:

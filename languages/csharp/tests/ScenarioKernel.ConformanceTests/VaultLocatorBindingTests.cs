@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Graph;
 using ScenarioKernel.Bootstrap;
 
 public sealed class VaultLocatorBindingTests
@@ -30,5 +32,163 @@ public sealed class VaultLocatorBindingTests
         Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local/share/sfx/vault"),
             CredentialStore.ExpandEnvironmentReferences("${" + name + ":-~/.local/share}/sfx/vault"));
         Assert.Equal("${" + name + "}/vault", CredentialStore.ExpandEnvironmentReferences("${" + name + "}/vault"));
+    }
+
+    [Fact]
+    public void StoreAndApplyShareTheMappedVaultLocator()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "sda-vault-store-apply-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var declared = Path.Combine("%SDA_REPRO_DECLARED_VAULT%", "sfx", "vault");
+            var hostLocator = Path.Combine(root, "host", "sfx", "vault");
+            var keyBytes = RandomNumberGenerator.GetBytes(CredentialStore.MasterKeyBytes);
+            var effectContext = new GovernedEffectContext
+            {
+                VaultLocatorBindings = new Dictionary<string, string> { [declared] = hostLocator },
+                SecretVaultKeyHandle = new JsonObject
+                {
+                    ["vaultId"] = "vault-repro",
+                    ["keyVersion"] = 1,
+                    ["keyBytes"] = Convert.ToBase64String(keyBytes)
+                }
+            };
+            var storeConfiguration = new JsonObject
+            {
+                ["operation"] = "store",
+                ["storeLocator"] = declared,
+                ["allowedReferenceNames"] = new JsonArray("TEST_CREDENTIAL"),
+                ["maximumSecretBytes"] = 128
+            };
+            var stored = CredentialStore.InvokeSecretVault(storeConfiguration, new JsonObject
+            {
+                ["referenceName"] = "TEST_CREDENTIAL",
+                ["secret"] = "sentinel-value"
+            }, effectContext);
+            Assert.Equal("CREDENTIAL_STORED", stored["disposition"]!.GetValue<string>());
+            Assert.True(File.Exists(Path.Combine(hostLocator, "vault.json")));
+
+            var applyConfiguration = new JsonObject
+            {
+                ["operation"] = "apply",
+                ["storeLocator"] = declared,
+                ["allowedReferenceNames"] = new JsonArray("TEST_CREDENTIAL"),
+                ["referencePolicy"] = new JsonArray(new JsonObject
+                {
+                    ["referenceName"] = "TEST_CREDENTIAL",
+                    ["requestingCapabilityIds"] = new JsonArray("test-capability"),
+                    ["endpointAuthorityDigests"] = new JsonArray("test-endpoint"),
+                    ["effectScopes"] = new JsonArray("test-scope"),
+                    ["injectionRule"] = new JsonObject { ["id"] = "test-rule", ["headerName"] = "X-Test-Credential" }
+                })
+            };
+            var applied = CredentialStore.InvokeSecretVault(applyConfiguration, new JsonObject
+            {
+                ["credentialReference"] = "TEST_CREDENTIAL",
+                ["invocationIdentity"] = "test-invocation",
+                ["requestingCapabilityId"] = "test-capability",
+                ["endpointAuthorityDigest"] = "test-endpoint",
+                ["effectScope"] = "test-scope"
+            }, effectContext);
+            Assert.Equal("CREDENTIAL_BOUND", applied["disposition"]!.GetValue<string>());
+            var bindingId = applied["opaqueBindingId"]!.GetValue<string>();
+            Assert.Equal("sentinel-value", effectContext.CredentialBindings[bindingId].Credential);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task EffectDispatcherUsesTheMappedVaultLocatorForStoreAndApply()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "sda-vault-dispatch-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var declared = Path.Combine("%SDA_REPRO_DECLARED_VAULT%", "sfx", "vault");
+            var hostLocator = Path.Combine(root, "host", "sfx", "vault");
+            var effectContext = new GovernedEffectContext
+            {
+                VaultLocatorBindings = new Dictionary<string, string> { [declared] = hostLocator },
+                SecretVaultKeyHandle = new JsonObject
+                {
+                    ["vaultId"] = "vault-repro",
+                    ["keyVersion"] = 1,
+                    ["keyBytes"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(CredentialStore.MasterKeyBytes))
+                }
+            };
+            var dispatcher = MechanicRegistry.CreateEffectDispatcher(RuntimeConfiguration.SdaKernelRoot, effectContext);
+            var execution = new GraphExecutionContext("test-graph", "test-cell", "test-cell-execution", "test-root",
+                null, null, null, null);
+            var stored = await dispatcher("sda-credential-vault-port.v1", new JsonObject
+            {
+                ["operation"] = "store",
+                ["storeLocator"] = declared,
+                ["allowedReferenceNames"] = new JsonArray("TEST_CREDENTIAL"),
+                ["maximumSecretBytes"] = 128
+            }, new JsonObject
+            {
+                ["referenceName"] = "TEST_CREDENTIAL",
+                ["secret"] = "sentinel-value"
+            }, execution, null, CancellationToken.None);
+            Assert.Equal("CREDENTIAL_STORED", stored!["disposition"]!.GetValue<string>());
+            Assert.True(File.Exists(Path.Combine(hostLocator, "vault.json")));
+
+            var applied = await dispatcher("sda-credential-vault-port.v1", new JsonObject
+            {
+                ["operation"] = "apply",
+                ["storeLocator"] = declared,
+                ["allowedReferenceNames"] = new JsonArray("TEST_CREDENTIAL"),
+                ["referencePolicy"] = new JsonArray(new JsonObject
+                {
+                    ["referenceName"] = "TEST_CREDENTIAL",
+                    ["requestingCapabilityIds"] = new JsonArray("test-capability"),
+                    ["endpointAuthorityDigests"] = new JsonArray("test-endpoint"),
+                    ["effectScopes"] = new JsonArray("test-scope"),
+                    ["injectionRule"] = new JsonObject { ["id"] = "test-rule", ["headerName"] = "X-Test-Credential" }
+                })
+            }, new JsonObject
+            {
+                ["credentialReference"] = "TEST_CREDENTIAL",
+                ["invocationIdentity"] = "test-invocation",
+                ["requestingCapabilityId"] = "test-capability",
+                ["endpointAuthorityDigest"] = "test-endpoint",
+                ["effectScope"] = "test-scope"
+            }, execution, null, CancellationToken.None);
+            Assert.Equal("CREDENTIAL_BOUND", applied!["disposition"]!.GetValue<string>());
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void UnresolvedVaultLocatorDoesNotCreateAKeyOrVault()
+    {
+        var declared = Path.Combine("%SDA_CONFORMANCE_UNRESOLVED_VAULT%", "sfx", "vault");
+        var effectContext = new GovernedEffectContext
+        {
+            SecretVaultKeyHandle = new JsonObject
+            {
+                ["vaultId"] = "vault-repro",
+                ["keyVersion"] = 1,
+                ["keyBytes"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(CredentialStore.MasterKeyBytes))
+            }
+        };
+        var stored = CredentialStore.InvokeSecretVault(new JsonObject
+        {
+            ["operation"] = "store",
+            ["storeLocator"] = declared,
+            ["allowedReferenceNames"] = new JsonArray("TEST_CREDENTIAL"),
+            ["maximumSecretBytes"] = 128
+        }, new JsonObject
+        {
+            ["referenceName"] = "TEST_CREDENTIAL",
+            ["secret"] = "sentinel-value"
+        }, effectContext);
+        Assert.Equal("CREDENTIAL_STORE_REJECTED", stored["disposition"]!.GetValue<string>());
+        Assert.False(File.Exists(Path.Combine(Directory.GetCurrentDirectory(), declared, "vault.json")));
     }
 }

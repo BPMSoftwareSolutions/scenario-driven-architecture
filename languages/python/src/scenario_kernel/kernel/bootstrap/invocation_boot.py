@@ -397,6 +397,7 @@ def invoke_declared_capability_in_session(
     invocation_chain: tuple[str, ...] | None = None,
     execute_declared_change: Callable[..., Mapping[str, Any]] | None = None,
     root_execution_id: str | None = None,
+    vault_locator_bindings: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """One invocation after the ground has opened its pinned read session."""
 
@@ -595,7 +596,7 @@ def invoke_declared_capability_in_session(
     # mints a one-use binding the exchange port consumes on a later cell. The
     # host realization owns key custody; no key material is copied onto the
     # context, state, results or evidence.
-    effect_context = create_governed_effect_context()
+    effect_context = create_governed_effect_context({"vaultLocatorBindings": vault_locator_bindings or {}})
     effect_context.credential_store_realization = create_platform_credential_store_realization()
     if execute_declared_change is None:
         from .declared_change_runner import create_declared_change_runner
@@ -866,6 +867,7 @@ def invoke_declared_capability(
             sda_root=boot_configuration.sda_root,
             session_evidence=session_evidence,
             execute_declared_change=create_declared_change_runner(boot_configuration=boot_configuration),
+            vault_locator_bindings=boot_configuration.credential_vault.locator_bindings,
         )
     outcome = result.get("outcome")
     if isinstance(outcome, dict):

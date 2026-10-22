@@ -12,7 +12,8 @@ there is no environment fallback.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Any
 
 from scenario_kernel.platform.governed_effect_ports import create_governed_effect_context
@@ -33,6 +34,7 @@ class CredentialVaultConfiguration:
     store_locator: str
     maximum_secret_bytes: int
     realization_id: str
+    locator_bindings: Mapping[str, str] = field(default_factory=dict)
 
 
 def _boot_vault_configuration(reference_name: str, vault: CredentialVaultConfiguration) -> dict[str, Any]:
@@ -65,7 +67,7 @@ def release_boot_credential(
     if not isinstance(reference_name, str) or not reference_name:
         raise RuntimeError("BOOT_CREDENTIAL_REFERENCE_REQUIRED")
     realization = create_platform_credential_store_realization()
-    effect_context = create_governed_effect_context()
+    effect_context = create_governed_effect_context({"vaultLocatorBindings": vault.locator_bindings})
     effect_context.credential_store_realization = realization
     configuration = _boot_vault_configuration(reference_name, vault)
     evidence = invoke_secret_vault(

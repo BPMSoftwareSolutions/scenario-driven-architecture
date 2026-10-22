@@ -48,12 +48,19 @@ class KernelBootConfiguration:
 def _credential_vault(declared: dict[str, object]) -> CredentialVaultConfiguration:
     store_locator = declared.get("credentialVaultStoreLocator")
     maximum = declared.get("credentialVaultMaximumSecretBytes")
+    bindings = declared.get("credentialVaultLocatorBindings")
+    locator_bindings = {
+        str(key): str(value)
+        for key, value in bindings.items()
+        if isinstance(key, str) and isinstance(value, str) and value
+    } if isinstance(bindings, dict) else {}
     return CredentialVaultConfiguration(
         store_locator=store_locator if isinstance(store_locator, str) and store_locator
         else DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR,
         maximum_secret_bytes=maximum if isinstance(maximum, int) and not isinstance(maximum, bool)
         else DEFAULT_CREDENTIAL_VAULT_MAXIMUM_SECRET_BYTES,
         realization_id=DEFAULT_CREDENTIAL_STORE_REALIZATION_ID,
+        locator_bindings=locator_bindings,
     )
 
 

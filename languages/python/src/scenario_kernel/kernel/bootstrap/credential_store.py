@@ -66,10 +66,17 @@ def expand_environment_references(value: object) -> str:
     return text
 
 
+def _has_unresolved_reference(value: str) -> bool:
+    return bool(_ENVIRONMENT_REFERENCE.search(value) or _VARIABLE_REFERENCE.search(value))
+
+
 def vault_file_path(locator: object) -> Path:
     if not isinstance(locator, str) or not locator:
         raise RuntimeError("CREDENTIAL_VAULT_LOCATOR_REQUIRED")
-    resolved = Path(expand_environment_references(locator))
+    resolved_text = expand_environment_references(locator)
+    if _has_unresolved_reference(resolved_text):
+        raise RuntimeError("CREDENTIAL_VAULT_LOCATOR_UNRESOLVED")
+    resolved = Path(resolved_text)
     return resolved if resolved.suffix.lower() == ".json" else resolved / "vault.json"
 
 
@@ -80,6 +87,22 @@ def vault_store_locator(configuration: object) -> object:
             return locator
         return configuration.get("vaultLocator")
     return None
+
+
+def resolve_vault_store_locator(configuration: object, effect_context: object) -> str | None:
+    """Resolve the declared locator through the host mapping before key release.
+
+    A declared locator that still contains an environment reference after
+    expansion is invalid; it must not become a literal directory.
+    """
+
+    declared = vault_store_locator(configuration)
+    if not isinstance(declared, str) or not declared:
+        return None
+    bindings = getattr(effect_context, "vault_locator_bindings", None)
+    mapped = bindings.get(declared) if isinstance(bindings, Mapping) else None
+    resolved = expand_environment_references(mapped if isinstance(mapped, str) and mapped else declared)
+    return None if _has_unresolved_reference(resolved) else resolved
 
 
 def read_vault(file_path: Path) -> dict[str, Any] | None:
@@ -120,7 +143,7 @@ def normalize_key_handle(handle: object) -> dict[str, Any] | None:
     return {"keyBytes": bytes(key_bytes), "vaultId": vault_id, "keyVersion": version}
 
 
-def release_vault_key(effect_context: object, configuration: object) -> dict[str, Any]:
+def release_vault_key(effect_context: object, store_locator: object) -> dict[str, Any]:
     realization = getattr(effect_context, "credential_store_realization", None)
     if realization is not None:
         realization_id = getattr(realization, "realization_id", None) or "unavailable"
@@ -128,7 +151,7 @@ def release_vault_key(effect_context: object, configuration: object) -> dict[str
         if not callable(release):
             return {"handle": None, "realization": realization_id}
         try:
-            released = release(store_locator=vault_store_locator(configuration))
+            released = release(store_locator=store_locator)
         except Exception:  # noqa: BLE001 - a broken realization is sealed, never a fallback
             released = None
         if not isinstance(released, Mapping) or released.get("sealed") is True:
@@ -187,7 +210,10 @@ def store_secret(configuration: object, input_value: object, effect_context: obj
             "nonDisclosureVerified": True,
         }
 
-    released = release_vault_key(effect_context, configuration)
+    store_locator = resolve_vault_store_locator(configuration, effect_context)
+    if store_locator is None:
+        return receipt("CREDENTIAL_STORE_REJECTED")
+    released = release_vault_key(effect_context, store_locator)
     handle = released["handle"]
     if not handle:
         return receipt("VAULT_SEALED")
@@ -201,7 +227,7 @@ def store_secret(configuration: object, input_value: object, effect_context: obj
     secret_bytes = secret.encode("utf-8")
     if not isinstance(maximum, int) or isinstance(maximum, bool) or maximum < 1 or len(secret_bytes) > maximum:
         return receipt("CREDENTIAL_STORE_REJECTED")
-    file_path = vault_file_path(vault_store_locator(configuration))
+    file_path = vault_file_path(store_locator)
     try:
         vault = read_vault(file_path)
     except RuntimeError:
@@ -237,7 +263,12 @@ def store_secret(configuration: object, input_value: object, effect_context: obj
 
 def apply_credential(configuration: object, input_value: object, effect_context: object) -> dict[str, Any]:
     payload = unwrap_vault_payload(input_value)
-    released = release_vault_key(effect_context, configuration)
+    store_locator = resolve_vault_store_locator(configuration, effect_context)
+    released = (
+        {"handle": None, "realization": "unavailable"}
+        if store_locator is None
+        else release_vault_key(effect_context, store_locator)
+    )
 
     def evidence(disposition: str, values: Mapping[str, Any] | None = None) -> dict[str, Any]:
         resolved = values or {}
@@ -253,6 +284,8 @@ def apply_credential(configuration: object, input_value: object, effect_context:
             "realization": released["realization"],
         }
 
+    if store_locator is None:
+        return evidence("CREDENTIAL_NOT_AVAILABLE")
     handle = released["handle"]
     if not handle:
         return evidence("VAULT_SEALED")
@@ -289,7 +322,7 @@ def apply_credential(configuration: object, input_value: object, effect_context:
     ):
         return evidence("IDENTITY_MISMATCH")
     try:
-        vault = read_vault(vault_file_path(vault_store_locator(configuration)))
+        vault = read_vault(vault_file_path(store_locator))
     except RuntimeError:
         return evidence("CREDENTIAL_NOT_AVAILABLE")
     if vault is None:

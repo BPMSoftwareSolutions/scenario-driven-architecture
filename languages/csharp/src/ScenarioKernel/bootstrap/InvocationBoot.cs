@@ -243,7 +243,10 @@ public static class InvocationBoot
         // The typed host bindings: the pinned read runner, the governed effect
         // dispatcher and the scheduler's observation sink. The metadata carries
         // the boot's non-secret roots to the declared providers.
-        var effectContext = new GovernedEffectContext();
+        var effectContext = new GovernedEffectContext
+        {
+            VaultLocatorBindings = vaultLocatorBindings
+        };
         void EnsureCredentialRealization()
         {
             if (effectContext.CredentialStoreRealization is not null) return;
