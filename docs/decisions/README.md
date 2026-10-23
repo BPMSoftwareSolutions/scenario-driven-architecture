@@ -18,5 +18,7 @@ These records capture accepted SDA architecture boundaries for intent realizatio
 | [ADR-0012](0012-author-presentation-replacement-through-semantic-capabilities-only.md) | Author presentation replacement through semantic capabilities and the generic conveyor only |
 | [ADR-0013](0013-hand-authored-surface-is-language-resolvers-only.md) | Allow hand-authored executable surface only in declared language-resolver bodies |
 | [ADR-0014](0014-admit-one-versioned-execution-graph-bootstrap-compiler.md) | Admit one versioned execution-graph bootstrap compiler, bound to its own replacement |
+| [ADR-0015](0015-remove-the-hand-authored-tooling-surface.md) | Remove the hand-authored tooling surface; do not project it |
+| [ADR-0016](0016-provider-profile-and-generic-resolver-are-the-boundary.md) | Provider profile and generic resolver are the kernel boundary; data access is host/consumer |
 
 New records use the next number and contain status, context, decision, consequences, and conformance implications. Reversing an accepted record requires a superseding record; editing history must not silently reverse an architectural decision.

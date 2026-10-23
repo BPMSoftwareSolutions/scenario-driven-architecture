@@ -55,6 +55,22 @@ a local edit:
 - Never a local hack, and never a specific capability, scenario, contract or
   provider identity named in runtime code.
 
+## Provider boundary (law)
+
+The kernel owns only the provider-profile schema and the generic provider
+resolver. A profile names identity, target language, module/export and factory;
+the resolver turns it into a provider instance; the kernel invokes a generic
+operation with an input, a result envelope, an observation/effect
+classification and a failure envelope. The host/consumer owns which providers
+exist, connection strings and credentials, endpoints, read/change operations,
+SQL/JSON/HTTP semantics, database schemas, sessions, retries and dialect
+details. See [ADR-0016](docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md).
+
+Never add `DataAccess`, `PersistenceProvider`, `sourceKind`, SQL statement
+literals, database engine identities, dialect fields or a data-access contract
+to kernel runtime code. Fetching the kernel authority is a generic provider
+operation, not a SQL ground read.
+
 ## Repair discipline
 
 - Inspect sets live in `sfx-embody/sql/inspect/<topic>/`: numbered (`00-...`),
@@ -109,5 +125,7 @@ inspect evidence shows the procedure cannot express the change.
 - Kernel changes are cross-language requests; no single-language shortcut for a
   mechanic exists.
 - No capability, scenario, contract, provider or port identity in runtime code.
+- No data-access primitive, database engine identity, dialect or SQL text in the
+  kernel; provider profile plus generic resolver is the boundary (ADR-0016).
 - Database repairs are authored as migrations in `sfx-embody`, not here.
 - A missing result set is not an empty list.

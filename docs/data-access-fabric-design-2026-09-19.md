@@ -1,7 +1,15 @@
 # The data-access fabric: the pattern the violations are missing
 
-**Status:** Design proposal — for team review
+**Status:** Design proposal - partly superseded by ADR-0016
 **Date:** 2026-09-19
+
+> **Superseded in part.** ADR-0016 makes the provider-profile schema and generic
+> resolver the kernel boundary. This proposal's acceptance of a `DataAccess`
+> primitive, a SQL ground read, or a data-access contract as kernel authority is
+> superseded. Data access is host/consumer provider implementation behind the
+> generic provider profile and resolver. The source-kind registry analysis below
+> remains useful evidence of the missing generic resolver; the database-shaped
+> authority and kernel `DataAccess` are not the target.
 **Scope:** `DataAccess`, `AuthorityRead`, `platform-effect-mechanics.authority.v1`, the database seam in all resolver homes
 **Related:** [statement authority and violation blocking](statement-authority-and-violation-blocking-strategy-2026-09-19.md), [SEJ resolver opportunity](semantic-executable-json-resolver-opportunity-research-2026-09-19.md), [domain leakage](kernel-domain-leakage-remediation-strategy-2026-09-19.md)
 
