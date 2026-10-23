@@ -66,10 +66,17 @@ exist, connection strings and credentials, endpoints, read/change operations,
 SQL/JSON/HTTP semantics, database schemas, sessions, retries and dialect
 details. See [ADR-0016](docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md).
 
+Every provider family belongs to the host/consumer: HTTP, SQL Server, MongoDB,
+filesystem, process, clock, random identity and credential transport are
+provider modules, not kernel implementations. The RapidAPI providers work only
+through kernel HTTP debt and are not precedent. `sfx-sqlserver-read-provider.v1`
+is the conforming shape: engine code on the host, each database bound as data.
+
 Never add `DataAccess`, `PersistenceProvider`, `sourceKind`, SQL statement
-literals, database engine identities, dialect fields or a data-access contract
-to kernel runtime code. Fetching the kernel authority is a generic provider
-operation, not a SQL ground read.
+literals, database engine identities, dialect fields, a data-access contract, a
+governed HTTP exchange, a filesystem-output provider or a header-shaped
+credential binding to kernel runtime code. Fetching the kernel authority is a
+generic provider operation, not a SQL ground read.
 
 ## Repair discipline
 
@@ -125,7 +132,9 @@ inspect evidence shows the procedure cannot express the change.
 - Kernel changes are cross-language requests; no single-language shortcut for a
   mechanic exists.
 - No capability, scenario, contract, provider or port identity in runtime code.
-- No data-access primitive, database engine identity, dialect or SQL text in the
-  kernel; provider profile plus generic resolver is the boundary (ADR-0016).
+- No data-access primitive, database engine identity, dialect, SQL text,
+  governed HTTP exchange, filesystem-output provider or header-shaped
+  credential binding in the kernel; provider profile plus generic resolver is
+  the boundary (ADR-0016).
 - Database repairs are authored as migrations in `sfx-embody`, not here.
 - A missing result set is not an empty list.

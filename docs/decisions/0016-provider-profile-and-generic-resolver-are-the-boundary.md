@@ -82,6 +82,17 @@ provider implementation.
    `persistence-providers` authority. Data access is one provider family,
    implemented and selected by the host/consumer like any other provider.
 
+7. **Every provider family belongs to the host/consumer.** HTTP, SQL Server,
+   MongoDB, filesystem, process, clock, random identity and credential
+   transport are provider modules selected by a provider profile and resolved
+   through the generic resolver. The kernel provides the profile schema, the
+   resolver and the generic operation/effect envelope; it does not provide the
+   family's semantics. An exchange, driver, browser, filesystem or header
+   injection written in kernel runtime code is non-conforming debt, not a
+   pattern to copy. The RapidAPI providers work today only because that debt is
+   present. `sfx-sqlserver-read-provider.v1` is the conforming shape: engine
+   code written once on the host, with each database bound as data.
+
 ### Non-conforming artifacts
 
 The following are debt, not precedent, and must be removed or moved to the
@@ -93,6 +104,16 @@ host/consumer:
 - `DataAccessAuthority`, `DataAccess`, `DataAccessSourceRegistry`,
   `PersistenceProviderBindings`, and `ProviderReadSession`
 - the SQL ground reads in C#, Node, and Python
+- the kernel HTTP exchange and filesystem output implementations in
+  `GovernedEffectPorts.cs`, `governed-http-exchange-provider.mjs` and their
+  Python equivalents
+- the kernel `sda-governed-http-exchange-port.v1` and
+  `sda-governed-filesystem-output-port.v1` family semantics and registrations
+- the HTTP-shaped credential binding (`injectionRule.headerName` /
+  `credentialInjectionRules`) as a kernel model; the host/consumer owns how a
+  credential is applied to its own transport
+- the RapidAPI providers as evidence of the target shape; they work only through
+  the kernel HTTP debt above
 - any runtime branch on database engine, dialect, or provider identity
 
 ## Consequences
@@ -108,8 +129,15 @@ host/consumer:
 - C# host entries may name a `providerAssembly`; the resolver loads that
   assembly and resolves the declared module/export. Node and Python host entries
   may name host module roots or absolute module paths.
+- Three host integration seams apply equally to every family: the resolver
+  reads the host/estate provider authority, the host supplies the provider
+  module root/assembly, and the host supplies its credential channel. HTTP and
+  SQL Server use the same three seams.
+- The governed HTTP exchange and the header-shaped credential binding are
+  non-conforming debt. The RapidAPI providers are not a model for new work;
+  `sfx-sqlserver-read-provider.v1` is the conforming host-provider shape.
 - C#, Node, and Python use the same provider-profile and generic-resolver
-  boundary. Database adapters are language provider modules, not kernel
+  boundary. Database and HTTP adapters are language provider modules, not kernel
   bootstrap code.
 - Existing data-access tests are replaced by provider-boundary tests using
   neutral synthetic providers with distinct modules.
@@ -120,7 +148,8 @@ host/consumer:
 
 - A repository scan fails if kernel runtime code contains SQL statement
   literals, database engine identifiers, `DataAccess`, `PersistenceProvider`,
-  `sourceKind`, dialect fields, or a data-access contract.
+  `sourceKind`, dialect fields, a data-access contract, a governed HTTP exchange,
+  a filesystem-output provider, or a header-shaped credential binding rule.
 - Resolver tests must prove that two different provider profiles resolve to two
   different modules through the same generic path, with no engine-specific
   branch.
