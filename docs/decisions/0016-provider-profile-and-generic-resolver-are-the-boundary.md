@@ -101,6 +101,13 @@ host/consumer:
   providers. SDA may retain a provider-neutral schema and conformance fixtures.
 - The boot configuration points at the host-selected authority provider; it does
   not name a database engine or a SQL statement.
+- `providerAuthorityPath` supplies the host/estate provider authority. The
+  language resolver merges it with its built-in platform catalog and rejects a
+  duplicate profile identity. A profile declared only in the host/estate
+  resolves without editing SDA.
+- C# host entries may name a `providerAssembly`; the resolver loads that
+  assembly and resolves the declared module/export. Node and Python host entries
+  may name host module roots or absolute module paths.
 - C#, Node, and Python use the same provider-profile and generic-resolver
   boundary. Database adapters are language provider modules, not kernel
   bootstrap code.

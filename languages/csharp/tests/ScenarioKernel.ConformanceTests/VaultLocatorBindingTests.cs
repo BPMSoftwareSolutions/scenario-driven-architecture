@@ -165,6 +165,63 @@ public sealed class VaultLocatorBindingTests
     }
 
     [Fact]
+    public void HostProviderAuthorityAddsAProviderWithoutChangingTheBuiltInRegistry()
+    {
+        var hostAuthority = Path.Combine(Path.GetTempPath(), "sda-host-providers-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            File.WriteAllText(hostAuthority, new JsonObject
+            {
+                ["registryType"] = "host-provider-authority.v1",
+                ["schedulerProviders"] = new JsonArray(new JsonObject
+                {
+                    ["providerProfileId"] = "host-test-provider.v1",
+                    ["providerAssembly"] = typeof(HostProviderFixture).Assembly.Location,
+                    ["providerModule"] = "HostProviderFixture",
+                    ["providerExport"] = "Create",
+                    ["factory"] = true
+                })
+            }.ToJsonString());
+            var providers = MechanicRegistry.ResolveSchedulerProviders(
+                RuntimeConfiguration.SdaKernelRoot, null, providerAuthorityPath: hostAuthority);
+            Assert.True(providers.ContainsKey("host-test-provider.v1"));
+            Assert.True(providers.ContainsKey("sda-platform-effect-graph-provider.v1"));
+        }
+        finally
+        {
+            File.Delete(hostAuthority);
+        }
+    }
+
+    [Fact]
+    public void HostProviderAuthorityCannotSilentlyReplaceABuiltInProfile()
+    {
+        var hostAuthority = Path.Combine(Path.GetTempPath(), "sda-host-providers-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            File.WriteAllText(hostAuthority, """
+                {
+                  "registryType": "host-provider-authority.v1",
+                  "schedulerProviders": [
+                    {
+                      "providerProfileId": "sda-platform-effect-graph-provider.v1",
+                      "providerModule": "HostProviderFixture",
+                      "providerExport": "Create",
+                      "factory": true
+                    }
+                  ]
+                }
+                """);
+            Assert.Throws<InvalidOperationException>(() => MechanicRegistry.ResolveSchedulerProviders(
+                RuntimeConfiguration.SdaKernelRoot, null, providerAuthorityPath: hostAuthority));
+        }
+        finally
+        {
+            File.Delete(hostAuthority);
+        }
+    }
+
+    [Fact]
     public void UnresolvedVaultLocatorDoesNotCreateAKeyOrVault()
     {
         var declared = Path.Combine("%SDA_CONFORMANCE_UNRESOLVED_VAULT%", "sfx", "vault");
@@ -191,4 +248,10 @@ public sealed class VaultLocatorBindingTests
         Assert.Equal("CREDENTIAL_STORE_REJECTED", stored["disposition"]!.GetValue<string>());
         Assert.False(File.Exists(Path.Combine(Directory.GetCurrentDirectory(), declared, "vault.json")));
     }
+}
+
+public static class HostProviderFixture
+{
+    public static GraphProvider Create() =>
+        (input, _, _) => ValueTask.FromResult(new GraphProviderOutcome(input?.DeepClone()));
 }

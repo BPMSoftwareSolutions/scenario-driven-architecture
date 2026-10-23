@@ -47,6 +47,7 @@ export function readKernelBootConfiguration() {
   return { sdaRoot: SDA_KERNEL_ROOT,
     connectionCredentialReference: DEFAULT_CONNECTION_CREDENTIAL_REFERENCE,
     credentialVault: credentialVaultConfiguration(),
+    providerAuthorityPath: null,
     queryRowLimit: DEFAULT_QUERY_ROW_LIMIT, requestTimeoutMs: DEFAULT_REQUEST_TIMEOUT_MS,
     // The governed declared-change execution class defaults to the proof mode:
     // the change is fully executed and rolled back. An operator opts a host
@@ -72,6 +73,9 @@ export async function readRuntimeConfiguration(configurationFile) {
     config.connectionCredentialReference = declared.connectionCredentialReference;
   }
   config.credentialVault = credentialVaultConfiguration(declared);
+  if (typeof declared.providerAuthorityPath === 'string' && declared.providerAuthorityPath.length > 0) {
+    config.providerAuthorityPath = path.resolve(path.dirname(configFile), declared.providerAuthorityPath);
+  }
   for (const key of ['queryRowLimit', 'requestTimeoutMs']) {
     if (declared[key] !== undefined) config[key] = declared[key];
   }

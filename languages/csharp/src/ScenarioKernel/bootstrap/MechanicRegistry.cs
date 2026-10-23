@@ -18,22 +18,73 @@ public static class MechanicRegistry
 
     private static readonly Dictionary<string, JsonObject> Registries = new(StringComparer.Ordinal);
 
-    public static JsonObject Read(string sdaRoot)
+    public static JsonObject Read(string sdaRoot, string? providerAuthorityPath = null)
     {
-        if (!Registries.TryGetValue(sdaRoot, out var document))
+        var cacheKey = sdaRoot + "\0" + (providerAuthorityPath ?? string.Empty);
+        if (!Registries.TryGetValue(cacheKey, out var document))
         {
             var path = Path.Combine(sdaRoot, RegistryRef.Replace('/', Path.DirectorySeparatorChar));
-            document = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+            var builtIn = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
                 ?? throw new InvalidOperationException("MECHANIC_REGISTRY_INVALID");
-            Registries[sdaRoot] = document;
+            document = builtIn;
+            if (!string.IsNullOrEmpty(providerAuthorityPath))
+            {
+                if (!File.Exists(providerAuthorityPath))
+                    throw new InvalidOperationException("PROVIDER_AUTHORITY_NOT_FOUND:" + providerAuthorityPath);
+                var host = JsonNode.Parse(File.ReadAllText(providerAuthorityPath)) as JsonObject
+                    ?? throw new InvalidOperationException("PROVIDER_AUTHORITY_INVALID:" + providerAuthorityPath);
+                document = Merge(builtIn, host);
+            }
+            Registries[cacheKey] = document;
         }
         return document;
     }
 
-    public static IReadOnlyDictionary<string, GraphProvider> ResolveSchedulerProviders(
-        string sdaRoot, KernelHostBindings? host, CarrierContext? carrier = null)
+    /// <summary>
+    /// Merge the host/estate-owned provider entries over the built-in language
+    /// registry. The built-in registry remains the resolver's platform catalog;
+    /// the host authority adds the providers the deployment chooses. A duplicate
+    /// profile identity is a conflict, never a silent override.
+    /// </summary>
+    private static JsonObject Merge(JsonObject builtIn, JsonObject host)
     {
-        var registry = Read(sdaRoot);
+        var merged = (JsonObject)builtIn.DeepClone();
+        foreach (var section in new[] { "graphProviderProfiles", "schedulerProviders", "contractAdmissions", "eventPorts", "stateProjections", "executionPatterns" })
+        {
+            if (host[section] is not JsonArray hostEntries) continue;
+            var target = merged[section] as JsonArray;
+            if (target is null)
+            {
+                merged[section] = (JsonArray)hostEntries.DeepClone();
+                continue;
+            }
+            var identity = section switch
+            {
+                "schedulerProviders" => "providerProfileId",
+                "graphProviderProfiles" => "profileId",
+                "executionPatterns" => "patternType",
+                _ => "platformCapabilityId"
+            };
+            var present = new HashSet<string>(
+                target.OfType<JsonObject>().Select(entry => entry[identity]?.GetValue<string>() ?? string.Empty),
+                StringComparer.Ordinal);
+            foreach (var entry in hostEntries.OfType<JsonObject>())
+            {
+                var id = entry[identity]?.GetValue<string>();
+                if (string.IsNullOrEmpty(id) || !present.Add(id))
+                    throw new InvalidOperationException("PROVIDER_AUTHORITY_DUPLICATE:" + (id ?? "unknown"));
+                target.Add(entry.DeepClone());
+            }
+        }
+        if (host["providerModuleRoot"] is JsonValue root && merged["providerModuleRoot"] is null)
+            merged["providerModuleRoot"] = root.DeepClone();
+        return merged;
+    }
+
+    public static IReadOnlyDictionary<string, GraphProvider> ResolveSchedulerProviders(
+        string sdaRoot, KernelHostBindings? host, CarrierContext? carrier = null, string? providerAuthorityPath = null)
+    {
+        var registry = Read(sdaRoot, providerAuthorityPath);
         var providers = new Dictionary<string, GraphProvider>(StringComparer.Ordinal);
         if (registry["schedulerProviders"] is not JsonArray declared) return providers;
         foreach (var node in declared)
@@ -46,7 +97,7 @@ public static class MechanicRegistry
             var providerExport = entry["providerExport"]?.GetValue<string>()
                 ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
             var factory = entry["factory"]?.GetValue<bool>() == true;
-            var type = ResolveType(providerModule);
+            var type = ResolveType(providerModule, AssemblyPath(entry, providerAuthorityPath));
             // The typed host binding decides the overload: a factory that can
             // consume the pinned read runner, the governed effect dispatcher or
             // the observation sink takes it over the host-metadata-only shape.
@@ -103,14 +154,15 @@ public static class MechanicRegistry
         GraphExecutionContext? execution = null,
         GovernedEffectContext? effects = null,
         CancellationToken cancellationToken = default,
-        CarrierContext? carrier = null)
+        CarrierContext? carrier = null,
+        string? providerAuthorityPath = null)
     {
         if (invocation is not ("configuration" or "effects")) return null;
         if (invocation == "effects" && (execution is null || effects is null))
             throw new InvalidOperationException("PLATFORM_EFFECT_CONTEXT_REQUIRED");
         var platformCapabilityId = binding["platformCapabilityId"]?.GetValue<string>();
         if (string.IsNullOrEmpty(platformCapabilityId)) return null;
-        var registry = Read(sdaRoot);
+        var registry = Read(sdaRoot, providerAuthorityPath);
         foreach (var section in invocation == "effects" ? new[] { "eventPorts" } : new[] { "contractAdmissions", "eventPorts", "stateProjections" })
         {
             if (registry[section] is not JsonArray entries) continue;
@@ -123,7 +175,7 @@ public static class MechanicRegistry
                 var providerModule = entry["providerModule"]?.GetValue<string>();
                 var providerExport = entry["providerExport"]?.GetValue<string>();
                 if (providerModule is null || providerExport is null) continue;
-                var type = ResolveType(providerModule);
+                var type = ResolveType(providerModule, AssemblyPath(entry, providerAuthorityPath));
                 var method = PickPortMethod(type, providerExport, invocation);
                 if (method is null) continue;
                 return (configuration, input, context) =>
@@ -134,24 +186,65 @@ public static class MechanicRegistry
     }
 
     public static Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>
-        CreateEffectDispatcher(string sdaRoot, GovernedEffectContext effects) =>
+        CreateEffectDispatcher(string sdaRoot, GovernedEffectContext effects, string? providerAuthorityPath = null) =>
         (identity, configuration, input, execution, context, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             var mechanic = ResolvePlatformMechanic(new JsonObject { ["platformCapabilityId"] = identity },
                 sdaRoot, new Dictionary<string, GraphProvider>(), invocation: "effects",
-                execution: execution, effects: effects, cancellationToken: cancellationToken)
+                execution: execution, effects: effects, cancellationToken: cancellationToken,
+                providerAuthorityPath: providerAuthorityPath)
                 ?? throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: '{identity}'");
             return mechanic(configuration, input, context);
         };
 
-    private static Type ResolveType(string providerModule)
+    private static string? AssemblyPath(JsonObject entry, string? providerAuthorityPath)
     {
-        var name = Path.GetFileNameWithoutExtension(providerModule);
-        foreach (var assembly in new[] { typeof(MechanicRegistry).Assembly, typeof(SemanticExecutionGraphScheduler).Assembly })
+        var assembly = entry["providerAssembly"]?.GetValue<string>();
+        if (string.IsNullOrEmpty(assembly)) return null;
+        if (Path.IsPathRooted(assembly)) return Path.GetFullPath(assembly);
+        var root = string.IsNullOrEmpty(providerAuthorityPath)
+            ? Directory.GetCurrentDirectory()
+            : Path.GetDirectoryName(Path.GetFullPath(providerAuthorityPath))!;
+        return Path.GetFullPath(Path.Combine(root, assembly));
+    }
+
+    private static Type ResolveType(string providerModule, string? providerAssembly = null)
+    {
+        if (!string.IsNullOrEmpty(providerAssembly))
         {
-            var type = assembly.GetType(name, throwOnError: false)
-                ?? assembly.GetTypes().FirstOrDefault(candidate => candidate.Name == name);
+            try
+            {
+                var assembly = Assembly.LoadFrom(providerAssembly);
+                var assemblyTypeName = Path.GetFileNameWithoutExtension(providerModule);
+                var type = assembly.GetType(providerModule, throwOnError: false)
+                    ?? assembly.GetTypes().FirstOrDefault(candidate => candidate.Name == assemblyTypeName);
+                if (type is not null) return type;
+            }
+            catch (Exception error) when (error is IOException or BadImageFormatException or FileNotFoundException)
+            {
+                throw new InvalidOperationException("PLATFORM_MECHANIC_ASSEMBLY_NOT_LOADED:" + providerAssembly, error);
+            }
+        }
+        var qualified = Type.GetType(providerModule, throwOnError: false);
+        if (qualified is not null) return qualified;
+        var name = Path.GetFileNameWithoutExtension(providerModule);
+        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            var type = assembly.GetType(name, throwOnError: false);
+            if (type is not null) return type;
+            try
+            {
+                type = assembly.GetTypes().FirstOrDefault(candidate => candidate.Name == name);
+            }
+            catch (ReflectionTypeLoadException error)
+            {
+                type = error.Types.FirstOrDefault(candidate => candidate?.Name == name);
+            }
+            catch (NotSupportedException)
+            {
+                type = null;
+            }
             if (type is not null) return type;
         }
         throw new InvalidOperationException("PLATFORM_MECHANIC_TYPE_NOT_RESOLVED:" + providerModule);

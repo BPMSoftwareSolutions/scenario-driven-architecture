@@ -43,6 +43,7 @@ class CarrierContext:
     root_execution_id: str | None = None
     host: dict[str, Any] = field(default_factory=dict)
     providers: dict[str, Callable[..., object]] = field(default_factory=dict)
+    provider_authority_path: Any = None
     mechanics: Mapping[str, Any] | None = None
     declarations: dict[str, AuthorityBundle] = field(default_factory=dict)
     # The capabilities already being invoked through the declared request-named
@@ -132,19 +133,21 @@ def execute_declared_capability(
     authority = read_root_authority(bundle, str(selected))
     if authority is None:
         raise RuntimeError("ESTATE_AUTHORITY_NOT_RESOLVED:" + capability_id)
-    scheduler_providers = context.providers or resolve_scheduler_providers(
-        context.sda_root,
-        {
-            "sdaRoot": str(context.sda_root),
-            **context.host,
-            "invocationChain": context.invocation_chain,
-            "sessionEvidence": context.host.get("sessionEvidence"),
-            "dataAccess": context.data_access,
-            **({"onObservation": context.on_observation} if context.on_observation is not None else {}),
-            **({"onTestimony": context.on_testimony} if context.on_testimony is not None else {}),
-            **({"trustedContext": context.trusted_context} if context.trusted_context is not None else {}),
-            **({"trustedDecision": context.trusted_decision} if context.trusted_decision is not None else {}),
-        },
+    scheduler_host = {
+        "sdaRoot": str(context.sda_root),
+        **context.host,
+        "invocationChain": context.invocation_chain,
+        "sessionEvidence": context.host.get("sessionEvidence"),
+        "dataAccess": context.data_access,
+        **({"onObservation": context.on_observation} if context.on_observation is not None else {}),
+        **({"onTestimony": context.on_testimony} if context.on_testimony is not None else {}),
+        **({"trustedContext": context.trusted_context} if context.trusted_context is not None else {}),
+        **({"trustedDecision": context.trusted_decision} if context.trusted_decision is not None else {}),
+    }
+    scheduler_providers = context.providers or (
+        resolve_scheduler_providers(context.sda_root, scheduler_host, context.provider_authority_path)
+        if context.provider_authority_path is not None
+        else resolve_scheduler_providers(context.sda_root, scheduler_host)
     )
     context.providers = scheduler_providers
     current = state
@@ -162,7 +165,13 @@ def execute_declared_capability(
                 raise RuntimeError(
                     "ESTATE_PROVIDER_NOT_PERMITTED:" + capability_id + ":" + str(operation.get("portId"))
                 )
-            mechanic = resolve_platform_mechanic(binding, context.sda_root)
+            mechanic = (
+                resolve_platform_mechanic(
+                    binding, context.sda_root,
+                    provider_authority_path=context.provider_authority_path)
+                if context.provider_authority_path is not None
+                else resolve_platform_mechanic(binding, context.sda_root)
+            )
             if mechanic is None:
                 raise RuntimeError(
                     "PLATFORM_MECHANIC_NOT_DECLARED:" + capability_id + ":" + str(operation.get("portId"))

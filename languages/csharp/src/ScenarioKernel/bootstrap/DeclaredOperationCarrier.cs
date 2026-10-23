@@ -33,6 +33,8 @@ public sealed class CarrierContext
     public ReadSessionEvidence? SessionEvidence { get; set; }
     public string? CredentialStoreRealizationId { get; set; }
     public IReadOnlyDictionary<string, string>? VaultLocatorBindings { get; set; }
+    /// <summary>The host/estate-owned provider authority merged into the resolver.</summary>
+    public string? ProviderAuthorityPath { get; set; }
     /// <summary>
     /// The parent invocation's raw observation callback. A request-named
     /// nested invocation publishes its admitted child identity through it and
@@ -132,7 +134,8 @@ public static class DeclaredOperationCarrier
         var selected = (bundle.Authority["recordsets"] as JsonArray)?[0]?[0]?["scenario_id"]?.GetValue<string>();
         var authority = ReadRootAuthority(bundle, selected ?? string.Empty)
             ?? throw new InvalidOperationException("ESTATE_AUTHORITY_NOT_RESOLVED:" + capabilityId);
-        context.Providers ??= MechanicRegistry.ResolveSchedulerProviders(context.SdaRoot, context.Host, context);
+        context.Providers ??= MechanicRegistry.ResolveSchedulerProviders(
+            context.SdaRoot, context.Host, context, context.ProviderAuthorityPath);
         var providers = context.Providers;
         var current = state;
         foreach (var operation in (authority["operations"] as JsonArray)?.OfType<JsonObject>() ?? [])
@@ -162,7 +165,9 @@ public static class DeclaredOperationCarrier
                     : (JsonObject)binding.DeepClone();
                 if (!ReferenceEquals(resolvedConfiguration, configuration))
                     resolvedBinding["configuration"] = resolvedConfiguration;
-                var mechanic = MechanicRegistry.ResolvePlatformMechanic(resolvedBinding, context.SdaRoot, providers, context.Host, carrier: context)
+                var mechanic = MechanicRegistry.ResolvePlatformMechanic(
+                    resolvedBinding, context.SdaRoot, providers, context.Host, carrier: context,
+                    providerAuthorityPath: context.ProviderAuthorityPath)
                     ?? throw new InvalidOperationException(
                         "PLATFORM_MECHANIC_NOT_DECLARED:" + capabilityId + ":" + operation["portId"]?.GetValue<string>());
                 var portContext = new JsonObject { ["sdaRoot"] = context.SdaRoot };

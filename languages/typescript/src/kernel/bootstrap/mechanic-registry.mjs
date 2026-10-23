@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // The target language's admitted mechanic registry is declared authority. A Port
@@ -8,17 +9,52 @@ export const NODE_MECHANIC_REGISTRY_REF = 'kernel/semantic-authority/consumer/no
 const registries = new Map();
 const sdaBaseUrl = sdaRoot => pathToFileURL(String(sdaRoot).replace(/\\/g, '/').replace(/\/?$/, '/'));
 
-export async function readNodeMechanicRegistry(sdaRoot) {
+function mergeRegistry(builtIn, host) {
+  const merged = structuredClone(builtIn);
+  for (const section of ['graphProviderProfiles', 'schedulerProviders', 'contractAdmissions', 'eventPorts', 'stateProjections', 'executionPatterns']) {
+    const hostEntries = host?.[section];
+    if (!Array.isArray(hostEntries)) continue;
+    const target = Array.isArray(merged[section]) ? merged[section] : (merged[section] = []);
+    const identity = section === 'schedulerProviders' ? 'providerProfileId'
+      : section === 'graphProviderProfiles' ? 'profileId'
+        : section === 'executionPatterns' ? 'patternType' : 'platformCapabilityId';
+    const present = new Set(target.map(entry => entry?.[identity]));
+    for (const entry of hostEntries) {
+      const id = entry?.[identity];
+      if (typeof id !== 'string' || id.length === 0 || present.has(id)) {
+        throw new Error('PROVIDER_AUTHORITY_DUPLICATE:' + (typeof id === 'string' && id ? id : 'unknown'));
+      }
+      present.add(id);
+      target.push(structuredClone(entry));
+    }
+  }
+  if (typeof host?.providerModuleRoot === 'string' && typeof merged.providerModuleRoot !== 'string') {
+    merged.providerModuleRoot = host.providerModuleRoot;
+  }
+  return merged;
+}
+
+export async function readNodeMechanicRegistry(sdaRoot, providerAuthorityPath = null) {
   const url = new URL(NODE_MECHANIC_REGISTRY_REF, sdaBaseUrl(sdaRoot));
-  if (!registries.has(url.href)) registries.set(url.href, fs.readFile(url, 'utf8').then(text => JSON.parse(text)));
-  return registries.get(url.href);
+  const key = providerAuthorityPath ? `${url.href}\0${path.resolve(providerAuthorityPath)}` : url.href;
+  if (!registries.has(key)) {
+    registries.set(key, (async () => {
+      const builtIn = JSON.parse(await fs.readFile(url, 'utf8'));
+      if (typeof providerAuthorityPath !== 'string' || providerAuthorityPath.length === 0) return builtIn;
+      let host;
+      try { host = JSON.parse(await fs.readFile(path.resolve(providerAuthorityPath), 'utf8')); }
+      catch (error) { throw new Error('PROVIDER_AUTHORITY_NOT_FOUND:' + providerAuthorityPath, { cause: error }); }
+      return mergeRegistry(builtIn, host);
+    })());
+  }
+  return registries.get(key);
 }
 
 export async function resolvePlatformMechanic(binding, context) {
   const platformCapabilityId = binding?.platformCapabilityId;
   if (typeof platformCapabilityId !== 'string' || platformCapabilityId.length === 0
     || typeof context?.sdaRoot !== 'string' || context.sdaRoot.length === 0) return null;
-  const registry = await readNodeMechanicRegistry(context.sdaRoot);
+  const registry = await readNodeMechanicRegistry(context.sdaRoot, context.providerAuthorityPath);
   const entries = [...(registry.contractAdmissions ?? []), ...(registry.eventPorts ?? []), ...(registry.stateProjections ?? [])];
   // A `url-context` Port whose binding declares a provider authority is served
   // by the declared-authority reader: the carrier resolves the authority through
@@ -31,8 +67,15 @@ export async function resolvePlatformMechanic(binding, context) {
     && (candidate.invocation === 'configuration' || (candidate.invocation === 'url-context' && declaredAuthorityBinding))
     && typeof candidate.providerModule === 'string' && typeof candidate.providerExport === 'string');
   if (!entry) return null;
-  const moduleRoot = typeof registry.providerModuleRoot === 'string' ? registry.providerModuleRoot : '';
-  const providerModule = await import(new URL(moduleRoot + '/' + entry.providerModule, sdaBaseUrl(context.sdaRoot)).href);
+  const moduleRoot = typeof entry.providerModuleRoot === 'string'
+    ? entry.providerModuleRoot
+    : typeof registry.providerModuleRoot === 'string' ? registry.providerModuleRoot : '';
+  const moduleUrl = path.isAbsolute(entry.providerModule)
+    ? pathToFileURL(entry.providerModule)
+    : path.isAbsolute(moduleRoot)
+      ? pathToFileURL(path.resolve(moduleRoot, entry.providerModule))
+      : new URL(moduleRoot + '/' + entry.providerModule, sdaBaseUrl(context.sdaRoot));
+  const providerModule = await import(moduleUrl.href);
   return typeof providerModule[entry.providerExport] === 'function' ? providerModule[entry.providerExport] : null;
 }
 
@@ -42,8 +85,8 @@ export async function resolvePlatformMechanic(binding, context) {
 // one provider per carrier context, so occurrence and effect state stay
 // invocation-owned. The registry is declared authority; no profile identity
 // lives in code.
-export async function resolveSchedulerProviders(sdaRoot, host = {}) {
-  const registry = await readNodeMechanicRegistry(sdaRoot);
+export async function resolveSchedulerProviders(sdaRoot, host = {}, providerAuthorityPath = null) {
+  const registry = await readNodeMechanicRegistry(sdaRoot, providerAuthorityPath);
   const providers = {};
   for (const entry of registry.schedulerProviders ?? []) {
     if (entry === null || typeof entry !== 'object') continue;
@@ -51,8 +94,15 @@ export async function resolveSchedulerProviders(sdaRoot, host = {}) {
     if (typeof providerProfileId !== 'string' || typeof providerModule !== 'string' || typeof providerExport !== 'string') {
       throw new Error('SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID');
     }
-    const moduleRoot = typeof registry.providerModuleRoot === 'string' ? registry.providerModuleRoot : '';
-    const loaded = await import(new URL(moduleRoot + '/' + providerModule, sdaBaseUrl(sdaRoot)).href);
+    const moduleRoot = typeof entry.providerModuleRoot === 'string'
+      ? entry.providerModuleRoot
+      : typeof registry.providerModuleRoot === 'string' ? registry.providerModuleRoot : '';
+    const moduleUrl = path.isAbsolute(providerModule)
+      ? pathToFileURL(providerModule)
+      : path.isAbsolute(moduleRoot)
+        ? pathToFileURL(path.resolve(moduleRoot, providerModule))
+        : new URL(moduleRoot + '/' + providerModule, sdaBaseUrl(sdaRoot));
+    const loaded = await import(moduleUrl.href);
     const exported = loaded[providerExport];
     if (typeof exported !== 'function') {
       throw new Error(`SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING: '${providerExport}'`);

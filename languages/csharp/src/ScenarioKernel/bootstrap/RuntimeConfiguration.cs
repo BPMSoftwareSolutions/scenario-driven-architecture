@@ -28,7 +28,8 @@ public sealed record KernelBootConfiguration(
     string DeclaredChangeMode = "preflight",
     string? MySqlConnectionCredentialReference = null,
     string? JsonDataSourceRoot = null,
-    string? DataAccessAuthorityPath = null);
+    string? DataAccessAuthorityPath = null,
+    string? ProviderAuthorityPath = null);
 
 public static class RuntimeConfiguration
 {
@@ -107,6 +108,9 @@ public static class RuntimeConfiguration
                 : null,
             DataAccessAuthorityPath: declared["dataAccessAuthorityPath"]?.GetValue<string>() is { } authorityPath
                 ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, authorityPath))
+                : null,
+            ProviderAuthorityPath: declared["providerAuthorityPath"]?.GetValue<string>() is { } providerAuthorityPath
+                ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, providerAuthorityPath))
                 : null);
     }
 

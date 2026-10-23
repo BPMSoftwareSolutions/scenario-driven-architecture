@@ -398,6 +398,7 @@ def invoke_declared_capability_in_session(
     execute_declared_change: Callable[..., Mapping[str, Any]] | None = None,
     root_execution_id: str | None = None,
     vault_locator_bindings: Mapping[str, str] | None = None,
+    provider_authority_path: object = None,
 ) -> dict[str, Any]:
     """One invocation after the ground has opened its pinned read session."""
 
@@ -604,11 +605,12 @@ def invoke_declared_capability_in_session(
         execute_declared_change = create_declared_change_runner()
     host = {
         "readQuery": read_query,
-        "effects": resolve_effect_ports(sda_root),
+        "effects": resolve_effect_ports(sda_root, provider_authority_path),
         "effectContext": effect_context,
         "resolveDeclaredApplication": create_declared_application_resolver(data_access),
         "sessionEvidence": session_evidence,
         "dataAccess": data_access,
+        "providerAuthorityPath": provider_authority_path,
         "executeDeclaredChange": execute_declared_change,
     }
     testimony_sink = on_testimony
@@ -639,6 +641,7 @@ def invoke_declared_capability_in_session(
         invocation_chain=invocation_chain or (str(request.get("subject")),),
         trusted_context=trusted_context,
         trusted_decision=trusted_decision,
+        provider_authority_path=provider_authority_path,
     )
     outcome = measure(
         "executeDeclaredGraph",
@@ -702,10 +705,11 @@ def invoke_declared_capability_in_session(
                 data_access=data_access,
                 host={
                 "readQuery": read_query,
-                "effects": resolve_effect_ports(sda_root),
+        "effects": resolve_effect_ports(sda_root, provider_authority_path),
                 "resolveDeclaredApplication": create_declared_application_resolver(data_access),
             },
                 mechanics=projection_bundle.mechanics,
+                provider_authority_path=provider_authority_path,
             )
             projection = execute_declared_capability("run-declared-graph", projection_source, projection_context)
             if isinstance(projection, Mapping) and (
@@ -868,6 +872,7 @@ def invoke_declared_capability(
             session_evidence=session_evidence,
             execute_declared_change=create_declared_change_runner(boot_configuration=boot_configuration),
             vault_locator_bindings=boot_configuration.credential_vault.locator_bindings,
+            provider_authority_path=boot_configuration.provider_authority_path,
         )
     outcome = result.get("outcome")
     if isinstance(outcome, dict):

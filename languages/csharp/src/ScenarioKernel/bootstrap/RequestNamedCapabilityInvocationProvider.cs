@@ -75,6 +75,7 @@ public static class RequestNamedCapabilityInvocationProvider
             outputContext: new JsonObject { ["json"] = true },
             invocationChain: invocationChain,
             vaultLocatorBindings: carrier.VaultLocatorBindings,
+            providerAuthorityPath: carrier.ProviderAuthorityPath,
             executeDeclaredChange: executeDeclaredChange,
             onObservation: carrier.OnObservation,
             onTestimony: carrier.OnTestimony,

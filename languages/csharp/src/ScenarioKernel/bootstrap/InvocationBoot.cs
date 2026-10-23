@@ -37,7 +37,8 @@ public static class InvocationBoot
         IReadOnlyDictionary<string, string>? vaultLocatorBindings = null,
         DeclaredChangeExecution? executeDeclaredChange = null,
         Action<JsonObject>? onTestimony = null,
-        string? rootExecutionId = null)
+        string? rootExecutionId = null,
+        string? providerAuthorityPath = null)
     {
         void Observe(JsonObject value)
         {
@@ -277,7 +278,7 @@ public static class InvocationBoot
         {
             Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
             ReadQuery = CreateReadQueryBinding(readQuery, sessionEvidence, cancellationToken),
-            InvokePlatformEffect = MechanicRegistry.CreateEffectDispatcher(sdaRoot, effectContext),
+            InvokePlatformEffect = MechanicRegistry.CreateEffectDispatcher(sdaRoot, effectContext, providerAuthorityPath),
             ObservationSink = observationSink,
             ResolveDeclaredApplication = CreateDeclaredApplicationResolver(dataAccess),
             ExecuteDeclaredChange = executeDeclaredChange
@@ -299,6 +300,7 @@ public static class InvocationBoot
             SessionEvidence = sessionEvidence,
             CredentialStoreRealizationId = credentialStoreRealizationId,
             VaultLocatorBindings = vaultLocatorBindings,
+            ProviderAuthorityPath = providerAuthorityPath,
             OnObservation = onObservation is null ? null : Observe,
             OnTestimony = observationSink,
             RootExecutionId = rootExecutionId,
@@ -384,7 +386,8 @@ public static class InvocationBoot
                     Metadata = hostBindings.Metadata,
                     ReadQuery = hostBindings.ReadQuery,
                     InvokePlatformEffect = hostBindings.InvokePlatformEffect
-                }
+                },
+                ProviderAuthorityPath = providerAuthorityPath
             };
             // Both graphs execute within this same pinned read session. Reuse
             // its already resolved carrier declarations without reusing the

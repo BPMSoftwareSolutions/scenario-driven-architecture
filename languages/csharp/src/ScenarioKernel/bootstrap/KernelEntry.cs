@@ -629,7 +629,8 @@ public static class KernelEntry
                 cancellationToken: cancellationToken,
                 credentialStoreRealizationId: bootConfiguration.CredentialVault.RealizationId,
                 vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings,
-                executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration));
+                executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration),
+                providerAuthorityPath: bootConfiguration.ProviderAuthorityPath);
             var telemetryDocument = telemetry["outcome"]?["result"]?["outcome"] ?? telemetry["outcome"]?["result"];
             var filterObservation = KernelObservation.CreateObservationFilter(telemetryDocument);
             observationSink = value => onObservation?.Invoke(filterObservation(value));
@@ -639,7 +640,8 @@ public static class KernelEntry
             commandOperations, observationSink, cancellationToken,
             bootConfiguration.CredentialVault.RealizationId, outputContext,
             onPresentation: onPresentation, vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings,
-            executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration));
+            executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration),
+            providerAuthorityPath: bootConfiguration.ProviderAuthorityPath);
         return new SessionCommandExecution(result, observationSink);
     }
 

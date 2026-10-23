@@ -43,6 +43,7 @@ class KernelBootConfiguration:
     # The governed declared-change execution class defaults to the proof mode
     # (execute and roll back); an operator opts a host into durable installs.
     declared_change_mode: str = "preflight"
+    provider_authority_path: Path | None = None
 
 
 def _credential_vault(declared: dict[str, object]) -> CredentialVaultConfiguration:
@@ -98,6 +99,7 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
             credential_vault=config.credential_vault,
             query_row_limit=config.query_row_limit,
             request_timeout_ms=config.request_timeout_ms,
+            provider_authority_path=config.provider_authority_path,
         )
     reference = declared.get("connectionCredentialReference", config.connection_credential_reference)
     query_row_limit = declared.get("queryRowLimit", config.query_row_limit)
@@ -118,4 +120,9 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
         query_row_limit=query_row_limit,
         request_timeout_ms=request_timeout_ms,
         declared_change_mode=declared_change_mode,
+        provider_authority_path=(
+            (config_file.parent / declared["providerAuthorityPath"]).resolve()
+            if isinstance(declared.get("providerAuthorityPath"), str) and declared["providerAuthorityPath"]
+            else config.provider_authority_path
+        ),
     )

@@ -70,7 +70,8 @@ export async function executeDeclaredCapability({ capabilityId, scenarioId, name
   // declares no repository root keeps its injected mechanic resolver.
   if (context.providers === undefined) {
     try {
-      context.providers = await resolveSchedulerProviders(context.sdaRoot, context);
+      context.providers = await resolveSchedulerProviders(
+        context.sdaRoot, context, context.providerAuthorityPath ?? null);
     } catch (error) {
       if (error?.code !== 'ENOENT') throw error;
     }

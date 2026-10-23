@@ -275,7 +275,9 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
       rootExecutionId ?? ('execution:' + value.canonicalGraph.graphId))); }
     catch (error) { capturedRecordFailure = error; }
   };
-  const executionContext = { sdaRoot, credentialVault, deliveryTarget: delivery.defaultTarget,
+  const executionContext = { sdaRoot, credentialVault,
+    ...(bootConfiguration?.providerAuthorityPath ? { providerAuthorityPath: bootConfiguration.providerAuthorityPath } : {}),
+    deliveryTarget: delivery.defaultTarget,
     resolveDeclaredApplication: createDeclaredApplicationResolver({ readQuery }),
     spawnDeclared: processEvidence?.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
     onState: capturePlan, sessionEvidence,

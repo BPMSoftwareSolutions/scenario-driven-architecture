@@ -207,6 +207,7 @@ def _invoke(
             on_testimony=host.get("onTestimony") if callable(host.get("onTestimony")) else None,
             root_execution_id=nested_root_execution_id,
             vault_locator_bindings=getattr(host.get("effectContext"), "vault_locator_bindings", None),
+            provider_authority_path=host.get("providerAuthorityPath"),
         )
         outcome = scenario_output(delivery.get("outcome") if isinstance(delivery, Mapping) else None)
     else:
