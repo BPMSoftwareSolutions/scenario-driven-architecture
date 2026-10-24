@@ -278,7 +278,13 @@ register a scheduler provider; it needs a compiled C# factory plus a kernel rein
 > constructor factory. The proof is
 > `DeclaredProviderResolutionTests.cs`, plus the Node
 > `declared-provider-operation.conformance.test.mjs` and the Python
-> `test_declared_provider_operation.py`. SDA still names no provider.
+> `test_declared_provider_operation.py`. SDA still names no provider. The host
+> credential authority declaration is validated by
+> `HostCredentialAuthorityDeclarationTests`; it proves the declaration contract,
+> not runtime wiring. The fractal runtime proof is
+> `ProjectedCapabilityInvocationProviderTests`: capability -> provider binding ->
+> capability -> provider binding -> result. No test supplies a host callback or
+> promotes one as the production path.
 
 ### 8.6 Standardized capability authoring procedures (sfx-embody `bde1d72`)
 
