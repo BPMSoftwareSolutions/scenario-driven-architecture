@@ -96,7 +96,10 @@ def _read_computed(target: Any, selector: Any) -> Any:
     if target is None:
         return None
     if isinstance(selector, int):
-        return target[selector] if isinstance(target, (list, tuple)) and 0 <= selector < len(target) else None
+        try:
+            return target[selector]
+        except (IndexError, KeyError, TypeError):
+            return None
     if isinstance(selector, str):
         if isinstance(target, Mapping):
             return target.get(selector)

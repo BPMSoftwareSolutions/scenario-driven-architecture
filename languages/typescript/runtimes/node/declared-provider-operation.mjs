@@ -72,7 +72,7 @@ async function loadExport(entry, context) {
   if (typeof exportName !== "string" || exportName.length === 0) {
     throw new Error("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
   }
-  const exported = imported[exportName];
+  const exported = imported[exportName] ?? imported?.default?.[exportName];
   if (typeof exported !== "function") {
     throw new Error(`SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING: '${exportName}'`);
   }

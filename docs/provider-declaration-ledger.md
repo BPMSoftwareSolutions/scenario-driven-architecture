@@ -280,11 +280,17 @@ register a scheduler provider; it needs a compiled C# factory plus a kernel rein
 > `declared-provider-operation.conformance.test.mjs` and the Python
 > `test_declared_provider_operation.py`. SDA still names no provider. The host
 > credential authority declaration is validated by
-> `HostCredentialAuthorityDeclarationTests`; it proves the declaration contract,
-> not runtime wiring. The fractal runtime proof is
-> `ProjectedCapabilityInvocationProviderTests`: capability -> provider binding ->
-> capability -> provider binding -> result. No test supplies a host callback or
-> promotes one as the production path.
+> `HostCredentialAuthorityDeclarationTests`; it proves the declaration contract.
+> The complete consumer proof is `ConsumerSqlServerVaultLiveWiringTests`, gated
+> by `SDA_SQLSERVER_TEST_CONNECTION`: it stores the connection string in a temp
+> vault, resolves the declared host authority, and runs the declared SQL provider
+> operation against a live SQL Server. The credential channel there is the
+> consumer's test host, not an SDA runtime path. The Node
+> `consumer-sql-server-vault-live-wiring.test.mjs` uses
+> `SDA_SQLSERVER_TEST_CONNECTION`; the Python
+> `test_consumer_sql_server_vault_live_wiring.py` uses
+> `SDA_PYODBC_TEST_CONNECTION`. The fractal provider proof remains
+> `ProjectedCapabilityInvocationProviderTests`.
 
 ### 8.6 Standardized capability authoring procedures (sfx-embody `bde1d72`)
 

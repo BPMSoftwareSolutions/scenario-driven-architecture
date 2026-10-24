@@ -331,7 +331,7 @@ public static class DeclaredProviderResolver
     {
         if (target is null) throw new InvalidOperationException("DECLARED_PROVIDER_TARGET_NULL:" + name);
         var type = target.GetType();
-        var property = type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+        var property = FindProperty(type, name);
         if (property is not null) return property.GetValue(target);
         var field = type.GetField(name, BindingFlags.Public | BindingFlags.Instance);
         if (field is not null) return field.GetValue(target);
@@ -343,7 +343,7 @@ public static class DeclaredProviderResolver
     {
         if (target is null) throw new InvalidOperationException("DECLARED_PROVIDER_TARGET_NULL:" + name);
         var type = target.GetType();
-        var property = type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+        var property = FindProperty(type, name);
         if (property is not null && property.CanWrite)
         {
             property.SetValue(target, ConvertValue(value, property.PropertyType));
@@ -358,6 +358,35 @@ public static class DeclaredProviderResolver
         throw new InvalidOperationException("DECLARED_PROVIDER_WRITE_MEMBER_MISSING:" + name);
     }
 
+    private static PropertyInfo? FindProperty(Type type, string name)
+    {
+        return type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(candidate => candidate.Name == name && candidate.GetIndexParameters().Length == 0)
+            .OrderByDescending(candidate => Depth(candidate.DeclaringType))
+            .FirstOrDefault();
+    }
+
+    private static PropertyInfo? FindIndexer(Type type, Type indexType)
+    {
+        return type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(candidate => candidate.Name == "Item"
+                && candidate.GetIndexParameters().Length == 1
+                && candidate.GetIndexParameters()[0].ParameterType == indexType)
+            .OrderByDescending(candidate => Depth(candidate.DeclaringType))
+            .FirstOrDefault();
+    }
+
+    private static int Depth(Type? type)
+    {
+        var depth = 0;
+        while (type is not null)
+        {
+            depth++;
+            type = type.BaseType;
+        }
+        return depth;
+    }
+
     private static object? ReadComputed(object? target, object? selector)
     {
         if (target is JsonObject obj && selector is string key)
@@ -368,14 +397,14 @@ public static class DeclaredProviderResolver
         var type = target.GetType();
         if (selector is string keyName)
         {
-            var indexer = type.GetProperty("Item", new[] { typeof(string) });
+            var indexer = FindIndexer(type, typeof(string));
             if (indexer is not null) return indexer.GetValue(target, new object?[] { keyName });
-            var property = type.GetProperty(keyName, BindingFlags.Public | BindingFlags.Instance);
+            var property = FindProperty(type, keyName);
             if (property is not null) return property.GetValue(target);
         }
         if (selector is int ordinal)
         {
-            var indexer = type.GetProperty("Item", new[] { typeof(int) });
+            var indexer = FindIndexer(type, typeof(int));
             if (indexer is not null) return indexer.GetValue(target, new object?[] { ordinal });
         }
         throw new InvalidOperationException("DECLARED_PROVIDER_COMPUTED_READ_UNSUPPORTED");
@@ -473,7 +502,18 @@ public static class DeclaredProviderResolver
             if (current is null) return null;
             current = GetMember(current, segment);
         }
-        return current;
+        return Unwrap(current);
+    }
+
+    private static object? Unwrap(object? value)
+    {
+        if (value is not JsonValue scalar) return value;
+        if (scalar.TryGetValue<string>(out var text)) return text;
+        if (scalar.TryGetValue<int>(out var integer)) return integer;
+        if (scalar.TryGetValue<long>(out var longInteger)) return longInteger;
+        if (scalar.TryGetValue<bool>(out var boolean)) return boolean;
+        if (scalar.TryGetValue<double>(out var number)) return number;
+        return value;
     }
 
     private static object? LiteralValue(JsonNode? node)
