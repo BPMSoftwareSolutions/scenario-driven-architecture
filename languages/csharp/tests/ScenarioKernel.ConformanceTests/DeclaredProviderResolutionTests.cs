@@ -139,6 +139,153 @@ public sealed class DeclaredProviderResolutionTests
         Assert.Equal("secret-connection", outcome.OutcomeValue!.GetValue<string>());
     }
     [Fact]
+    public async Task Declared_provider_selects_overloads_that_accept_the_evaluated_arguments()
+    {
+        var entry = new JsonObject
+        {
+            ["providerProfileId"] = "overload-profile",
+            ["language"] = "csharp",
+            ["type"] = typeof(DeclaredProviderOverloadFixture).FullName!,
+            ["method"] = ".ctor",
+            ["factory"] = true,
+            ["operations"] = new JsonArray(new JsonObject
+            {
+                ["operationId"] = "read",
+                ["parameters"] = new JsonArray(new JsonObject
+                {
+                    ["name"] = "value",
+                    ["source"] = "input",
+                    ["path"] = "value"
+                }),
+                ["program"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["bind"] = "client",
+                        ["invocation"] = "new DeclaredProviderOverloadFixture",
+                        ["arguments"] = new JsonArray(new JsonObject
+                        {
+                            ["op"] = "path",
+                            ["from"] = "scope",
+                            ["path"] = "value"
+                        }),
+                        ["release"] = new JsonObject { ["invocation"] = "client.Close" }
+                    },
+                    new JsonObject
+                    {
+                        ["bind"] = "decoded",
+                        ["invocation"] = "client.Decode",
+                        ["arguments"] = new JsonArray(new JsonObject
+                        {
+                            ["op"] = "path",
+                            ["from"] = "scope",
+                            ["path"] = "value"
+                        })
+                    }),
+                ["result"] = new JsonObject { ["from"] = "decoded" }
+            })
+        };
+        var provider = DeclaredProviderResolver.ResolveProvider(
+            entry, new JsonObject { ["sdaRoot"] = RepositoryPaths.RepositoryRoot });
+
+        var outcome = await provider(
+            new JsonObject { ["value"] = Convert.ToBase64String(new byte[] { 1, 2, 3 }) },
+            null!,
+            CancellationToken.None);
+
+        Assert.Equal("array", outcome.OutcomeValue!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Declared_provider_invokes_utf8_get_string_on_the_byte_array_overload()
+    {
+        var entry = new JsonObject
+        {
+            ["providerProfileId"] = "utf8-profile",
+            ["language"] = "csharp",
+            ["type"] = typeof(System.Text.UTF8Encoding).FullName!,
+            ["method"] = ".ctor",
+            ["factory"] = true,
+            ["operations"] = new JsonArray(new JsonObject
+            {
+                ["operationId"] = "read",
+                ["parameters"] = new JsonArray(new JsonObject
+                {
+                    ["name"] = "bytes",
+                    ["source"] = "input",
+                    ["path"] = "bytes"
+                }),
+                ["program"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["bind"] = "client",
+                        ["invocation"] = "new UTF8Encoding"
+                    },
+                    new JsonObject
+                    {
+                        ["bind"] = "decoded",
+                        ["invocation"] = "client.GetString",
+                        ["arguments"] = new JsonArray(new JsonObject
+                        {
+                            ["op"] = "path",
+                            ["from"] = "scope",
+                            ["path"] = "bytes"
+                        })
+                    }),
+                ["result"] = new JsonObject { ["from"] = "decoded" }
+            })
+        };
+        var provider = DeclaredProviderResolver.ResolveProvider(
+            entry, new JsonObject { ["sdaRoot"] = RepositoryPaths.RepositoryRoot });
+
+        var outcome = await provider(
+            new JsonObject { ["bytes"] = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("hello")) },
+            null!,
+            CancellationToken.None);
+
+        Assert.Equal("hello", outcome.OutcomeValue!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Declared_provider_constructs_aes_gcm_and_releases_it()
+    {
+        var entry = new JsonObject
+        {
+            ["providerProfileId"] = "aes-profile",
+            ["language"] = "csharp",
+            ["type"] = typeof(System.Security.Cryptography.AesGcm).FullName!,
+            ["method"] = ".ctor",
+            ["factory"] = true,
+            ["operations"] = new JsonArray(new JsonObject
+            {
+                ["operationId"] = "read",
+                ["parameters"] = new JsonArray(
+                    new JsonObject { ["name"] = "key", ["source"] = "input", ["path"] = "key" },
+                    new JsonObject { ["name"] = "tagSize", ["source"] = "input", ["path"] = "tagSize" }),
+                ["program"] = new JsonArray(new JsonObject
+                {
+                    ["bind"] = "client",
+                    ["invocation"] = "new AesGcm",
+                    ["arguments"] = new JsonArray(
+                        new JsonObject { ["op"] = "path", ["from"] = "scope", ["path"] = "key" },
+                        new JsonObject { ["op"] = "path", ["from"] = "scope", ["path"] = "tagSize" }),
+                    ["release"] = new JsonObject { ["invocation"] = "client.Dispose" }
+                }),
+                ["result"] = new JsonObject { ["from"] = "value" }
+            })
+        };
+        var provider = DeclaredProviderResolver.ResolveProvider(
+            entry, new JsonObject { ["sdaRoot"] = RepositoryPaths.RepositoryRoot });
+
+        await provider(
+            new JsonObject
+            {
+                ["key"] = Convert.ToBase64String(new byte[32]),
+                ["tagSize"] = 16
+            },
+            null!,
+            CancellationToken.None);
+    }
+    [Fact]
     public void Declared_provider_may_not_duplicate_a_registry_provider()
     {
         var baseProviders = new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
@@ -275,6 +422,22 @@ public sealed class DeclaredProviderResolutionTests
     }
 }
 
+public sealed class DeclaredProviderOverloadFixture
+{
+    private readonly string source;
+
+    public DeclaredProviderOverloadFixture(ReadOnlySpan<byte> value) => source = "span:" + value.Length;
+
+    public DeclaredProviderOverloadFixture(byte[] value) => source = "array:" + value.Length;
+
+    public string Decode(ReadOnlySpan<byte> value) => "span";
+
+    public string Decode(byte[] value) => "array";
+
+    public string ReadSource() => source;
+
+    public void Close() { }
+}
 public sealed class ConstructorFactoryProvider
 {
     public ConstructorFactoryProvider() { }

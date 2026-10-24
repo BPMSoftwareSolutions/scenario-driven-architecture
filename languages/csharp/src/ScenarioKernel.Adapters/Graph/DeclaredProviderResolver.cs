@@ -264,11 +264,12 @@ public static class DeclaredProviderResolver
             && !string.Equals(declaredName, type.FullName, StringComparison.Ordinal))
             type = ResolveType(declaredName, null, null);
         var constructor = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
-            .FirstOrDefault(candidate => candidate.GetParameters().Length == arguments.Count)
+            .FirstOrDefault(candidate => TryBindArguments(candidate.GetParameters(), arguments, out _))
             ?? throw new InvalidOperationException("DECLARED_PROVIDER_CONSTRUCTOR_MISSING:" + declaredName);
+        TryBindArguments(constructor.GetParameters(), arguments, out var converted);
         try
         {
-            return constructor.Invoke(ConvertArguments(constructor.GetParameters(), arguments));
+            return constructor.Invoke(converted);
         }
         catch (TargetInvocationException error) when (error.InnerException is not null)
         {
@@ -282,17 +283,47 @@ public static class DeclaredProviderResolver
         if (target is null) throw new InvalidOperationException("DECLARED_PROVIDER_TARGET_NULL:" + name);
         var type = target.GetType();
         var method = type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
-            .Where(candidate => candidate.Name == name && candidate.GetParameters().Length == arguments.Count)
-            .FirstOrDefault()
+            .FirstOrDefault(candidate => candidate.Name == name
+                && TryBindArguments(candidate.GetParameters(), arguments, out _))
             ?? throw new InvalidOperationException("DECLARED_PROVIDER_METHOD_MISSING:" + name);
+        TryBindArguments(method.GetParameters(), arguments, out var converted);
         try
         {
-            return method.Invoke(target, ConvertArguments(method.GetParameters(), arguments));
+            return method.Invoke(target, converted);
         }
         catch (TargetInvocationException error) when (error.InnerException is not null)
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error.InnerException).Throw();
             throw;
+        }
+    }
+
+    private static bool TryBindArguments(
+        ParameterInfo[] parameters, IReadOnlyList<object?> arguments, out object?[] converted)
+    {
+        converted = new object?[parameters.Length];
+        if (parameters.Length != arguments.Count) return false;
+        for (var index = 0; index < parameters.Length; index++)
+        {
+            var parameterType = parameters[index].ParameterType;
+            if (parameterType.IsByRef || parameterType.IsPointer || parameterType.IsByRefLike) return false;
+            if (!TryConvertValue(arguments[index], parameterType, out converted[index])) return false;
+        }
+        return true;
+    }
+
+    private static bool TryConvertValue(object? value, Type targetType, out object? converted)
+    {
+        try
+        {
+            converted = ConvertValue(value, targetType);
+            return true;
+        }
+        catch (Exception error) when (error is InvalidCastException or FormatException or JsonException
+            or NotSupportedException or ArgumentException)
+        {
+            converted = null;
+            return false;
         }
     }
 
@@ -385,14 +416,6 @@ public static class DeclaredProviderResolver
             return text;
         return null;
     }
-    private static object?[] ConvertArguments(ParameterInfo[] parameters, IReadOnlyList<object?> arguments)
-    {
-        var converted = new object?[parameters.Length];
-        for (var index = 0; index < parameters.Length; index++)
-            converted[index] = ConvertValue(arguments[index], parameters[index].ParameterType);
-        return converted;
-    }
-
     private static object? ConvertValue(object? value, Type targetType)
     {
         if (value is null) return targetType.IsValueType ? Activator.CreateInstance(targetType) : null;
