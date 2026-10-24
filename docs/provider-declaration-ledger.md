@@ -254,6 +254,32 @@ Execution reaches the scheduler and refuses `PROVIDER_BINDING_DIVERGENCE` — th
 is the install-dir `csharp-mechanic-registry.authority.v1.json`, and no database procedure can
 register a scheduler provider; it needs a compiled C# factory plus a kernel reinstall.
 
+> **Correction (2026-10-23).** The last sentence is not the provider-registry
+> law. The host/consumer owns the provider registry, profiles, configuration
+> ports and dependencies. A profile declared only in the estate resolves through
+> host provider authority (`providerAuthorityPath`, host module root/assembly)
+> without editing SDA. The `PROVIDER_BINDING_DIVERGENCE` above means the selected
+> profile was not supplied to the runtime; it does not mean SDA must add a
+> provider named in the estate. In particular, `sidefx:providers/sql-server-client`
+> has `implementationRef: sidefx:dependencies/sql-server-client` and per-language
+> `capabilities` entries pointing at dependency read programs; only the
+> host/consumer can bind those to executable modules. If the generic resolver
+> cannot consume the host's profile binding shape, the repair is an
+> identity-neutral resolver gap, never a specific provider entry. See ADR-0016,
+> ADR-0018 and `governance/kernel-violation-ledger.v1.json` KV-011. The
+> boundary is proven by
+> `languages/csharp/tests/ScenarioKernel.ConformanceTests/ProviderProfileBoundaryTests.cs`:
+> a schema-admitted `sda-provider-profile.v2` plus a provider entry in the
+> invocation configuration reaches the provider without a host authority file.
+>
+> **Resolved 2026-10-24.** The generic resolver now merges the execution
+> port's declared `configuration.providers` with the registry list (duplicate
+> IDs fail closed) and executes a declared provider operation program after a
+> constructor factory. The proof is
+> `DeclaredProviderResolutionTests.cs`, plus the Node
+> `declared-provider-operation.conformance.test.mjs` and the Python
+> `test_declared_provider_operation.py`. SDA still names no provider.
+
 ### 8.6 Standardized capability authoring procedures (sfx-embody `bde1d72`)
 
 `model.declare_capability_envelope` (atomic envelope + `capability_version` + scenario/root copy +

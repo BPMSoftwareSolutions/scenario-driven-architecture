@@ -78,11 +78,47 @@ capability-backed provider. The target capability, authority and application are
 configuration data; no platform provider set or product behavior belongs in the
 kernel. See [ADR-0017](docs/decisions/0017-the-kernel-is-a-runtime-not-the-platform.md).
 
+The host/consumer owns the provider registry: profiles, configuration ports,
+dependencies, credentials and endpoints. SDA may ship a default registry for
+conformance and fixtures, but it is not an allowlist. Host authority may add
+provider profiles without an SDA change; runtime code must not name a specific
+provider. A duplicate profile ID is a conflict, not a closed-set rule. See
+[ADR-0018](docs/decisions/0018-no-code-platform-only-language-resolvers.md).
+
 Never add `DataAccess`, `PersistenceProvider`, `sourceKind`, SQL statement
 literals, database engine identities, dialect fields, a data-access contract, a
 governed HTTP exchange, a filesystem-output provider or a header-shaped
 credential binding to kernel runtime code. Fetching the kernel authority is a
 generic provider operation, not a SQL ground read.
+
+## No-code platform (law)
+
+The platform is no-code. The only handwritten executable surface admitted to
+SDA is the per-language runtime resolver body used for invocation: it reads
+declared authority, resolves identities and bindings, constructs the generic
+operation envelope, dispatches the provider, and maps the generic result and
+failure envelopes. Platform behavior belongs to the host/consumer as declared
+data or provider modules.
+
+The current closed-world authority is
+`C:\lab\repos\contract-driven-artifact-governance-engine\profiles\closed-world-artifact-conformance.v6.json`
+(SHA-256 `A5390256F4B2FDA4830D0974FEB11B1FEB6BE06596774365A181E868CA1287F3`).
+Its `forbiddenExecutableMechanics` - `branch`, `iteration`,
+`exception-handling`, `throw`, `object-construction`, `serialization`,
+`normalization`, `validation`, `fallback`, `retry`, `state-mutation` - are not
+used to build platform behavior outside an admitted resolver body. A resolver
+file is not a loophole: platform semantics placed inside one remain platform
+semantics.
+
+Every known violation is inventoried in
+[governance/kernel-violation-ledger.v1.json](governance/kernel-violation-ledger.v1.json)
+and tracked by the estate project `kernel-no-code-platform-cleanup`. The
+inventory is the source of truth for cleanup scope; the estate project is the
+execution record. A new executable platform surface is a violation even if it is
+written in a language-resolver directory. K032 `primitiveSurface` entries for
+data access, credentials, database sessions and process isolation are
+classification debt, not safe harbors. See
+[ADR-0018](docs/decisions/0018-no-code-platform-only-language-resolvers.md).
 
 ## Repair discipline
 

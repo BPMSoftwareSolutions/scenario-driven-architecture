@@ -25,6 +25,8 @@ public sealed class KernelHostBindings
 
     public Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>? InvokePlatformEffect { get; init; }
 
+    public Func<JsonObject, JsonNode?, string?>? ResolveProviderCredential { get; init; }
+
     public Action<JsonObject>? ObservationSink { get; init; }
 
     /// <summary>

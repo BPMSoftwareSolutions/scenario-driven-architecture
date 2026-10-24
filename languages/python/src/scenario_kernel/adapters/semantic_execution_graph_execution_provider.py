@@ -10,13 +10,11 @@ modules declared in ``configuration["providers"]`` are imported under
 
 from __future__ import annotations
 
-import importlib
-import importlib.util
 from collections.abc import Callable, Mapping
-from pathlib import Path
 from typing import Any, cast
 
 from ..platform.execution_graph import BindingProjector, JsonValue, Provider, SemanticExecutionGraphScheduler
+from .declared_provider_operation import resolve_declared_providers
 from .semantic_execution_graph_compiler import canonical_graph_digest
 from .semantic_execution_graph_mechanic_provider import create_mechanic_provider
 from .semantic_execution_graph_overlay_provider import build_semantic_execution_graph_overlay
@@ -88,46 +86,15 @@ def _plan_from(input_value: object, configuration: object) -> Mapping[str, Any]:
     return plan
 
 
-def _load_provider(module_ref: str, export: str, sda_root: str) -> Provider:
-    provider: Any = None
-    candidate = Path(sda_root) / module_ref
-    if candidate.is_file():
-        spec = importlib.util.spec_from_file_location(f"_sda_provider_{abs(hash((module_ref, sda_root)))}", candidate)
-        if spec is None or spec.loader is None:
-            raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_PROVIDER_MODULE_MISSING:" + module_ref)
-        provider_module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(provider_module)
-        provider = getattr(provider_module, export, None)
-    if provider is None:
-        dotted = module_ref[:-3].replace("/", ".") if module_ref.endswith(".py") else module_ref
-        provider = getattr(importlib.import_module(dotted), export, None)
-    if not callable(provider):
-        raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING:" + export)
-    return cast(Provider, provider)
-
-
 def _resolve_base_providers(
     plan: Mapping[str, Any], configuration: object, context: Mapping[str, Any] | None
 ) -> dict[str, Provider]:
-    if isinstance(context, Mapping) and context.get("providers") is not None:
-        return cast(dict[str, Provider], context["providers"])
+    has_base = isinstance(context, Mapping) and context.get("providers") is not None
+    base = cast(Mapping[str, Provider], context.get("providers") or {}) if isinstance(context, Mapping) else {}
     declared = configuration.get("providers") if isinstance(configuration, Mapping) else None
-    if isinstance(declared, list):
-        sda_root = context.get("sdaRoot") if isinstance(context, Mapping) else None
-        if not isinstance(sda_root, str) or sda_root == "":
-            raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_SDA_ROOT_MISSING")
-        providers: dict[str, Provider] = {}
-        for raw in declared:
-            entry = cast(Mapping[str, Any], raw)
-            provider = _load_provider(str(entry["module"]), str(entry["export"]), sda_root)
-            # A factory export builds one provider per invocation, which keeps
-            # collection-recurrence occurrence state from leaking between runs. The
-            # host context is passed so a generic declared-read provider can execute
-            # its statement without importing a domain resolver.
-            if entry.get("factory") is True:
-                provider = cast(Provider, cast(Any, provider)(context))
-            providers[str(entry["providerProfileId"])] = provider
-        return providers
+    if has_base or isinstance(declared, list):
+        return resolve_declared_providers(
+            configuration if isinstance(configuration, Mapping) else None, context, base)
     resolver = context.get("resolve_provider") if isinstance(context, Mapping) else None
     if callable(resolver):
         bindings = (plan.get("realizationOverlay") or {}).get("providerBindings") or []

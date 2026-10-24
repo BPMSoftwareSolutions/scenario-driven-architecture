@@ -1,8 +1,8 @@
-import { pathToFileURL } from "node:url";
 import { GraphTokenScheduler, canonicalGraphDigest } from "@sda/semantic-execution-graph-resolver";
 import { buildSemanticExecutionGraphOverlay } from "./semantic-execution-graph-overlay-provider.mjs";
 import { createSynchronousSchemaAdmission } from "./schema-contract-admission-provider.mjs";
 import { createMechanicProvider } from "./semantic-execution-graph-mechanic-provider.mjs";
+import { resolveDeclaredProviders as resolveDeclaredProviderEntries } from "./declared-provider-operation.mjs";
 
 // Contract admission is kernel-native: the scheduler enforces it through
 // `admitContract`, so the graph must not require a bindable provider for it.
@@ -59,48 +59,12 @@ function resolvePlan(input, configuration) {
   };
 }
 
-function resolveFactoryHost(configuration, context) {
-  const declaredOverrides = isObject(configuration?.effectContextOverrides) ? configuration.effectContextOverrides : undefined;
-  const declaredEffectContext = isObject(configuration?.effectContext) ? configuration.effectContext : undefined;
-  if (declaredOverrides === undefined && declaredEffectContext === undefined) return context;
-  return {
-    ...context,
-    ...(declaredOverrides === undefined ? {} : {
-      effectContextOverrides: {
-        ...declaredOverrides,
-        ...(isObject(context?.effectContextOverrides) ? context.effectContextOverrides : {})
-      }
-    }),
-    ...(declaredEffectContext === undefined ? {} : {
-      effectContext: { ...declaredEffectContext, ...(isObject(context?.effectContext) ? context.effectContext : {}) }
-    })
-  };
-}
-
 async function resolveBaseProviders(plan, configuration, context) {
-  if (context?.providers) return context.providers;
-  if (Array.isArray(configuration?.providers)) {
-    const sdaRoot = context?.sdaRoot;
-    if (typeof sdaRoot !== "string" || sdaRoot.length === 0) {
-      throw new Error("SEMANTIC_EXECUTION_GRAPH_SDA_ROOT_MISSING");
-    }
-    const base = pathToFileURL(sdaRoot.replaceAll("\\", "/").replace(/\/?$/, "/")).href;
-    const resolved = await Promise.all(configuration.providers.map(async (entry) => {
-      if (!isObject(entry) || typeof entry.module !== "string" || typeof entry.export !== "string") {
-        throw new Error("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
-      }
-      const providerModule = await import(new URL(entry.module, base).href);
-      const providerExport = providerModule[entry.export];
-      if (typeof providerExport !== "function") {
-        throw new Error(`SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING: '${entry.export}'`);
-      }
-      // A factory export builds one provider per invocation, which keeps
-      // collection-recurrence occurrence state from leaking between runs. The
-      // host context (query runner, roots) is passed so a generic declared-read
-      // provider can execute its statement without importing a domain resolver.
-      return [entry.providerProfileId, entry.factory === true ? providerExport(resolveFactoryHost(configuration, context)) : providerExport];
-    }));
-    return Object.fromEntries(resolved);
+  const hasBase = isObject(context?.providers);
+  const base = hasBase ? context.providers : {};
+  if (hasBase || (Array.isArray(configuration?.providers) && configuration.providers.length > 0)) {
+    const merged = await resolveDeclaredProviderEntries(configuration, context, base);
+    if (Object.keys(merged).length > 0 || hasBase) return merged;
   }
   if (typeof context?.resolveProvider === "function") {
     const bindings = plan.realizationOverlay?.providerBindings ?? [];
@@ -110,7 +74,6 @@ async function resolveBaseProviders(plan, configuration, context) {
   }
   throw new Error("SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING");
 }
-
 async function resolveDeclaredProviders(plan, configuration, context) {
   const bindings = plan.realizationOverlay?.providerBindings ?? [];
   const nativeRequired = bindings.some(binding => binding.providerProfileId === NATIVE_CONTRACT_ADMISSION_ID);

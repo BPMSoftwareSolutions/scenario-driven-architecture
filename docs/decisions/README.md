@@ -21,5 +21,6 @@ These records capture accepted SDA architecture boundaries for intent realizatio
 | [ADR-0015](0015-remove-the-hand-authored-tooling-surface.md) | Remove the hand-authored tooling surface; do not project it |
 | [ADR-0016](0016-provider-profile-and-generic-resolver-are-the-boundary.md) | Provider profile and generic resolver are the kernel boundary; data access is host/consumer |
 | [ADR-0017](0017-the-kernel-is-a-runtime-not-the-platform.md) | The SDA kernel is a runtime, not the platform; consumers may implement platform capabilities |
+| [ADR-0018](0018-no-code-platform-only-language-resolvers.md) | The platform is no-code; only language runtime resolvers execute, and every violation is ledgered |
 
 New records use the next number and contain status, context, decision, consequences, and conformance implications. Reversing an accepted record requires a superseding record; editing history must not silently reverse an architectural decision.

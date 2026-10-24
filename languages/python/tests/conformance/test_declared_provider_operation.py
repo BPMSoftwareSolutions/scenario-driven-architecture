@@ -1,0 +1,127 @@
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from scenario_kernel.adapters import execute_semantic_execution_graph
+from scenario_kernel.adapters.declared_provider_operation import resolve_declared_provider
+
+_REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
+_FIXTURE = json.loads((
+    _REPOSITORY_ROOT / "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+).read_text())
+
+_PROVIDER = {
+    "providerProfileId": "constructor-profile",
+    "language": "python",
+    "module": "conformance/execution-graph/providers/declared_provider_fixture.py",
+    "export": "connect",
+    "factory": True,
+    "operations": [{
+        "operationId": "read",
+        "parameters": [{"name": "input", "source": "input", "path": ""}],
+        "program": [
+            {
+                "bind": "client",
+                "invocation": "connect",
+                "arguments": [{"op": "literal", "value": "fixture:"}],
+                "release": {"invocation": "client.close"},
+            },
+            {
+                "bind": "value",
+                "invocation": "client.invoke",
+                "arguments": [{"op": "path", "from": "scope", "path": "input"}],
+            },
+        ],
+        "result": {"from": "value"},
+    }],
+}
+
+
+def _configuration() -> tuple[dict, dict]:
+    plan = copy.deepcopy(_FIXTURE["plan"])
+    for binding in plan["realizationOverlay"]["providerBindings"]:
+        binding["providerProfileId"] = "constructor-profile"
+    return (
+        {
+            "rootExecutionId": _FIXTURE["rootExecutionId"],
+            "providers": [
+                _PROVIDER,
+                {
+                    "providerProfileId": "csharp-live-entry",
+                    "language": "csharp",
+                    "type": "Microsoft.Data.SqlClient.SqlConnection",
+                    "method": ".ctor",
+                    "assembly": "Microsoft.Data.SqlClient",
+                    "factory": True,
+                },
+            ],
+        },
+        {"plan": plan, "input": copy.deepcopy(_FIXTURE["input"])},
+    )
+
+
+def test_carrier_shaped_declared_provider_merges_and_runs_a_constructor_operation() -> None:
+    configuration, input_value = _configuration()
+
+    result = execute_semantic_execution_graph(
+        configuration,
+        input_value,
+        {
+            "sdaRoot": str(_REPOSITORY_ROOT),
+            "providers": {"registry-provider": lambda _input, _context=None: {"outcomeValue": None}},
+        },
+    )
+
+    assert result["disposition"] == "completed"
+    assert result["outcome"] == {"passed": True, "cases": ["alpha", "beta", "gamma"]}
+
+
+def test_declared_provider_may_not_duplicate_a_registry_provider() -> None:
+    configuration, input_value = _configuration()
+
+    with pytest.raises(RuntimeError, match="PROVIDER_AUTHORITY_DUPLICATE:constructor-profile"):
+        execute_semantic_execution_graph(
+            configuration,
+            input_value,
+            {
+                "sdaRoot": str(_REPOSITORY_ROOT),
+                "providers": {"constructor-profile": lambda _input, _context=None: {"outcomeValue": None}},
+            },
+        )
+
+
+def test_declared_provider_credential_resolves_from_the_input_data_source() -> None:
+    entry = {
+        "providerProfileId": "credential-profile",
+        "language": "python",
+        "module": "conformance/execution-graph/providers/declared_provider_fixture.py",
+        "export": "connect",
+        "factory": True,
+        "operations": [{
+            "operationId": "read",
+            "parameters": [{
+                "name": "connectionString",
+                "source": "credential",
+                "dataSource": {"idPath": "dataSource"},
+                "connectionPath": "connection",
+            }],
+            "program": [
+                {
+                    "bind": "client",
+                    "invocation": "connect",
+                    "arguments": [{"op": "path", "from": "scope", "path": "connectionString"}],
+                },
+                {"bind": "value", "invocation": "client.read_prefix"},
+            ],
+            "result": {"from": "value"},
+        }],
+    }
+    provider = resolve_declared_provider(entry, {}, {"sdaRoot": str(_REPOSITORY_ROOT)})
+
+    outcome = provider({"dataSource": {"connection": "secret-connection"}}, None)
+
+    assert outcome["outcomeValue"] == "secret-connection"

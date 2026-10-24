@@ -1,0 +1,136 @@
+{
+  "contractId": "declared-change.v1",
+  "changeKind": "project-tracking",
+  "payload": {
+    "contractId": "project-tracking-change.v1",
+    "project": {
+      "projectId": "kernel-no-code-platform-cleanup",
+      "displayName": "Kernel no-code platform cleanup",
+      "status": "ACTIVE",
+      "planMd": "Burn down every executable platform, provider-family, reference-host, tooling and presentation surface in SDA until only the language-specific runtime resolver bodies used for invocation remain. The inventory is governance/kernel-violation-ledger.v1.json; the law is ADR-0018. Each task closes only with removed or repointed paths and retained evidence. This project has no plan approval yet; creation records the inventory, not authorization to delete externally consumed behavior.",
+      "goal": "Make SDA a no-code kernel runtime with a complete, durable violation inventory.",
+      "benefit": "Stops the kernel from accreting platform code and makes the remaining debt visible, owned and finite."
+    },
+    "tasks": [
+      {
+        "projectTaskId": "knc-data-access-and-persistence",
+        "description": "Move data access and persistence providers to the host/consumer",
+        "md": "Closes KV-001. Remove the C#/Node/Python data-access primitives, database sessions, persistence bindings, resident sessions and MySQL/JSON source providers from SDA; prove invocation through a host/consumer provider module in all three language suites. Do not add a replacement data-access abstraction to the kernel.",
+        "status": "OPEN",
+        "requiredOutcome": "No data-access primitive, database session, persistence binding or MySQL/JSON source provider remains in SDA runtime code; all three language suites resolve data access through a host/consumer provider module.",
+        "capabilityRef": "UNRESOLVED: host/consumer data-access provider API and cross-language conformance migration"
+      },
+      {
+        "projectTaskId": "knc-persistence-authority",
+        "description": "Move persistence authority out of the kernel",
+        "md": "Closes KV-002. Move persistence-providers.authority.v1.json and the per-language data-access authority schemas to the host/consumer. SDA keeps only the generic provider-profile schema and resolver contracts.",
+        "status": "OPEN",
+        "requiredOutcome": "Persistence authority and data-access authority schemas are host/consumer-owned; SDA retains only generic provider-profile and resolver contracts.",
+        "capabilityRef": "UNRESOLVED: host/consumer authority relocation"
+      },
+      {
+        "projectTaskId": "knc-http-external-observation",
+        "description": "Move HTTP and external observation providers to the host/consumer",
+        "md": "Closes KV-003. Remove governed HTTP exchange, external observation and generic external connector implementations from SDA, including the HTTP/credential slices in GovernedEffectPorts. Keep only generic effect envelopes, classification and dispatch. The host/consumer owns endpoints, headers, retries and transport semantics.",
+        "status": "OPEN",
+        "requiredOutcome": "HTTP exchange and external observation are host/consumer providers; SDA has no governed HTTP body, header-shaped credential binding or external connector implementation.",
+        "capabilityRef": "UNRESOLVED: host/consumer HTTP and external-observation providers"
+      },
+      {
+        "projectTaskId": "knc-filesystem-and-repository",
+        "description": "Move filesystem and repository providers to the host/consumer",
+        "md": "Closes KV-004. Remove filesystem artifact stores, governed filesystem output, filesystem shaping, repository observation and external-root filesystem projection from SDA. Keep generic artifact contracts and effect envelopes.",
+        "status": "OPEN",
+        "requiredOutcome": "Filesystem and repository effects are host/consumer providers; SDA has no filesystem-output, artifact-store, shaping or repository-observation implementation.",
+        "capabilityRef": "UNRESOLVED: host/consumer filesystem and repository providers"
+      },
+      {
+        "projectTaskId": "knc-credentials",
+        "description": "Move credential transport to the host/consumer",
+        "md": "Closes KV-005. Remove credential stores, credential realization, boot credentials, environment credential providers, vault/keychain/secret-service providers and header-shaped credential binding from SDA. SDA retains credential references and the generic provider contract only.",
+        "status": "OPEN",
+        "requiredOutcome": "Credential stores, vaults, keychains, environment bindings and header credential injection are host/consumer providers; no credential transport implementation remains in SDA runtime code.",
+        "capabilityRef": "UNRESOLVED: host/consumer credential provider API"
+      },
+      {
+        "projectTaskId": "knc-process-target-execution",
+        "description": "Move process and target-execution effects to the host/consumer",
+        "md": "Closes KV-006. Remove process isolation, process arguments, process restriction, target-execution observation and the Node platform process effect provider from SDA. Confirm clock and random-identity effects are host/consumer providers rather than undiscovered SDA code.",
+        "status": "OPEN",
+        "requiredOutcome": "Process, clock and random-identity effects are host/consumer providers; SDA has no process-family or target-execution implementation.",
+        "capabilityRef": "UNRESOLVED: host/consumer process provider"
+      },
+      {
+        "projectTaskId": "knc-reference-host-service",
+        "description": "Move the reference host out of the kernel repository",
+        "md": "Closes KV-007. Move or delete services/sda-api, the C# AdmittedConsumerPlatform/ProjectedConsumerPlatform/DeclarativeConsumerMechanics host classes and the Node semantic-vector-index provider. ADR-0006 admitted a reference host; ADR-0018 places host/platform code with the host/consumer. Preserve the contracts and fixtures SDA needs to prove host integration.",
+        "status": "OPEN",
+        "requiredOutcome": "services/sda-api is moved to the host/consumer boundary or deleted; SDA retains only contracts, schemas, fixtures and resolver tests.",
+        "capabilityRef": "UNRESOLVED: host/consumer repository boundary decision"
+      },
+      {
+        "projectTaskId": "knc-hand-authored-tooling",
+        "description": "Remove the remaining hand-authored tooling scripts",
+        "md": "Closes KV-008. Remove tools/scripts/capability-parity-ledger.mjs, tools/scripts/project-kernel-bootstrap-authority-schemas.mjs, the Node governed-tooling binding/migration providers and query-cli. Express the work through admitted capabilities or host/consumer tooling with retained evidence; do not project the tooling surface.",
+        "status": "OPEN",
+        "requiredOutcome": "No hand-authored tooling script remains in SDA; parity and schema projection work is executed by admitted capabilities or host/consumer tooling.",
+        "capabilityRef": "UNRESOLVED: capability or host tooling replacement"
+      },
+      {
+        "projectTaskId": "knc-class-c-burndown",
+        "description": "Burn down the K032 Class C baseline",
+        "md": "Closes KV-009. Reduce the 49 recorded Class C files and 11,913 lines to true resolver primitives only. Each removal needs an admitted semantic executable successor and digest-parity evidence. No file may grow; no bare baseline expansion is allowed.",
+        "status": "OPEN",
+        "requiredOutcome": "The K032 baseline shrinks to true resolver primitives only; every removed file has an admitted successor and digest-parity evidence.",
+        "capabilityRef": "UNRESOLVED: declared execution replacement and interpreter coverage"
+      },
+      {
+        "projectTaskId": "knc-presentation-and-ui-runtime",
+        "description": "Move presentation runtimes to the host/consumer",
+        "md": "Closes KV-010. Move the C++/Java/Kotlin/Swift/TypeScript presentation runtimes, browser runtime and WPF surfaces to the host/consumer. SDA keeps presentation contracts, projection documents and conformance fixtures only.",
+        "status": "OPEN",
+        "requiredOutcome": "Presentation runtimes and UI embodiment providers live with the host/consumer; SDA has no executable UI runtime.",
+        "capabilityRef": "UNRESOLVED: host/consumer presentation runtime boundary"
+      },
+      {
+        "projectTaskId": "knc-provider-registration",
+        "description": "Repoint provider registrations to host/consumer modules",
+        "md": "Closes KV-011. Audit the six built-in mechanic registries and remove or repoint only the profiles that resolve to SDA platform modules. The registry is host/consumer-owned: the built-in registry is a default/conformance catalog, not an allowlist, and host authority may add profiles, configuration ports and dependencies without an SDA change. Registration data stays; SDA implementations move. No built-in profile may name an SDA data-access, HTTP, filesystem, credential or process module.",
+        "status": "OPEN",
+        "requiredOutcome": "SDA built-in provider profiles resolve only to host/consumer modules; host authority can add provider profiles, configuration ports and dependencies without an SDA change; SDA does not maintain a closed provider allowlist.",
+        "capabilityRef": "UNRESOLVED: host provider authority path/module roots per language"
+      },
+      {
+        "projectTaskId": "knc-k032-primitive-surface",
+        "description": "Remove platform code from the K032 primitive surface",
+        "md": "Closes KV-012. K032 currently treats data access, credentials, database sessions and process isolation as native seams. Reclassify them as violations, narrow the primitive surface, and record the reduction through a K032 amendment. This is classification debt, not permission.",
+        "status": "OPEN",
+        "requiredOutcome": "K032 no longer lists data-access, credential, database-session or process-isolation files as primitive surfaces; the policy records the reduction with the successor.",
+        "capabilityRef": "UNRESOLVED: resolver policy amendment and scan evidence"
+      },
+      {
+        "projectTaskId": "knc-enforcement-gate",
+        "description": "Add the no-code enforcement gate",
+        "md": "Add a deterministic scan that rejects forbidden mechanics outside admitted resolver bodies, rejects new provider-family implementations, and keeps the ledger and estate task state aligned. The gate runs in the SDA conformance workflow. It depends on the cleanup tasks so it does not freeze known debt in place.",
+        "status": "OPEN",
+        "requiredOutcome": "CI rejects new non-resolver executable surface and new provider-family implementations; ledger entries and estate tasks agree on status; known violations remain visible until removed.",
+        "capabilityRef": "UNRESOLVED: kernel no-code scan capability and CI wiring",
+        "dependencyRefs": "knc-data-access-and-persistence;knc-persistence-authority;knc-http-external-observation;knc-filesystem-and-repository;knc-credentials;knc-process-target-execution;knc-reference-host-service;knc-hand-authored-tooling;knc-class-c-burndown;knc-presentation-and-ui-runtime;knc-provider-registration;knc-k032-primitive-surface"
+      }
+    ],
+    "verificationCapabilityId": "read-project-tracker",
+    "preflight": {
+      "input": {
+        "payload": {
+          "projectId": "kernel-no-code-platform-cleanup"
+        }
+      },
+      "expected": {
+        "disposition": "terminated"
+      }
+    },
+    "route": {
+      "resolvedDisposition": "terminated"
+    }
+  }
+}

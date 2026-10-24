@@ -335,6 +335,8 @@ public static class MechanicRegistry
                 arguments[index] = bindings?.InvokePlatformEffect;
             else if (parameterType == typeof(Func<string, string, CancellationToken, ValueTask<JsonObject?>>))
                 arguments[index] = bindings?.ResolveDeclaredApplication;
+            else if (parameterType == typeof(Func<JsonObject, JsonNode?, string?>))
+                arguments[index] = bindings?.ResolveProviderCredential;
             else if (parameterType == typeof(string) && name.Contains("rootExecutionId", StringComparison.Ordinal))
                 arguments[index] = host?["rootExecutionId"]?.GetValue<string>()
                     ?? configuration?["rootExecutionId"]?.GetValue<string>();

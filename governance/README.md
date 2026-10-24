@@ -16,6 +16,10 @@ This directory documents and enforces the workspace architecture through explici
 
 ## Core Rules
 
+The executable-platform violation inventory is
+`kernel-violation-ledger.v1.json`; its human view is
+`../docs/kernel-violation-ledger.md`, and its law is ADR-0018.
+
 See `workspace/governance-rules.json` for the complete set of enforced rules.
 
 Key governance categories:
