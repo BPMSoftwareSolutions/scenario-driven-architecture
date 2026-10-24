@@ -72,6 +72,12 @@ provider modules, not kernel implementations. The RapidAPI providers work only
 through kernel HTTP debt and are not precedent. `sfx-sqlserver-read-provider.v1`
 is the conforming shape: engine code on the host, each database bound as data.
 
+The SDA kernel is a runtime, not the platform. Platform capability identities are
+contracts; the host/consumer may implement them, including with a
+capability-backed provider. The target capability, authority and application are
+configuration data; no platform provider set or product behavior belongs in the
+kernel. See [ADR-0017](docs/decisions/0017-the-kernel-is-a-runtime-not-the-platform.md).
+
 Never add `DataAccess`, `PersistenceProvider`, `sourceKind`, SQL statement
 literals, database engine identities, dialect fields, a data-access contract, a
 governed HTTP exchange, a filesystem-output provider or a header-shaped
@@ -136,5 +142,8 @@ inspect evidence shows the procedure cannot express the change.
   governed HTTP exchange, filesystem-output provider or header-shaped
   credential binding in the kernel; provider profile plus generic resolver is
   the boundary (ADR-0016).
+- The kernel is a runtime, not the platform. Platform capability implementations,
+  including capability-backed providers, may live with the host/consumer
+  (ADR-0017).
 - Database repairs are authored as migrations in `sfx-embody`, not here.
 - A missing result set is not an empty list.
