@@ -1,0 +1,50 @@
+name: Promote accepted SDA to platform
+
+# Native conformance is SDA's acceptance boundary. Its successful main commit
+# is promoted through the platform's normal checks, staging gates and rollback.
+on:
+  workflow_run:
+    workflows: ['SDA native conformance']
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      conformance_run_id:
+        description: 'Successful SDA main native conformance run ID (revalidated before promotion)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+# Deliberately no shared concurrency group: GitHub replaces queued pending runs.
+# Concurrent promotions use ordinary fast-forward pushes and ancestry guards,
+# so an older CI completion can never overwrite a newer accepted SDA pin.
+jobs:
+  promote:
+    if: >-
+      github.repository == 'BPMSoftwareSolutions/scenario-driven-architecture' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the platform promotion authority
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: BPMSoftwareSolutions/sfx-platform
+          ref: main
+          fetch-depth: 0
+          ssh-key: ${{ secrets.SFX_PLATFORM_PROMOTION_SSH_KEY }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Verify promotion guards
+        run: node --test tools/sda-promotion/promote.test.mjs
+      - name: Pin the accepted SDA commit and start platform qualification
+        env:
+          SDA_GITHUB_TOKEN: ${{ github.token }}
+          SDA_CONFORMANCE_RUN_ID: ${{ github.event.workflow_run.id || inputs.conformance_run_id }}
+        run: node tools/sda-promotion/promote.mjs
