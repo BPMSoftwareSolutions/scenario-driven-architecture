@@ -21,7 +21,7 @@ For the north-star model in which SDA governs enterprise capability meaning
 and proof while Kubernetes reconciles admitted provider realization, see
 [SDA as an enterprise capability operating system](docs/enterprise-capability-operating-system.md).
 
-## Profile schema boundary
+## Profile schema boundary (law)
 
 SDA owns only the provider-profile schema and the generic provider resolver. The
 schema defines provider identity, target language, module/export/factory and the
@@ -34,11 +34,14 @@ bodies. A schema-valid provider profile may be added through host/consumer
 authority without an SDA change. The built-in language registry is a default and
 conformance catalog, not an allowlist.
 
-This boundary is what keeps SDA a runtime rather than the platform. See
-[ADR-0016](docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md),
-[ADR-0017](docs/decisions/0017-the-kernel-is-a-runtime-not-the-platform.md),
-[ADR-0018](docs/decisions/0018-no-code-platform-only-language-resolvers.md) and
-the [kernel violation ledger](governance/kernel-violation-ledger.v1.json).
+This boundary is the whole architecture, not a detail of the provider
+resolver. It decides what is declared, what a resolver may execute, what the
+host/consumer owns and where every new concern belongs. The canonical statement
+is [ADR-0019](docs/decisions/0019-the-profile-schema-is-the-architecture-boundary.md);
+it refines [ADR-0016](docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md),
+[ADR-0017](docs/decisions/0017-the-kernel-is-a-runtime-not-the-platform.md) and
+[ADR-0018](docs/decisions/0018-no-code-platform-only-language-resolvers.md).
+Known debt is tracked in the [kernel violation ledger](governance/kernel-violation-ledger.v1.json); code or documents that still contradict this boundary are recorded debt, not alternative authority.
 
 The canonical authority for scenario-driven execution semantics lives in the **kernel/**. All language implementations conform to this shared contract through language-specific bindings.
 

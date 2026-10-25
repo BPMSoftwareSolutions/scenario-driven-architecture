@@ -1,6 +1,6 @@
 # Kernel violation ledger
 
-**Law:** [ADR-0018](decisions/0018-no-code-platform-only-language-resolvers.md) - the platform is no-code; only the language-specific runtime resolver used for invocation may execute.
+**Law:** [ADR-0019](decisions/0019-the-profile-schema-is-the-architecture-boundary.md) - the profile schema is the architecture boundary; only the language-specific runtime resolver used for invocation may execute, and everything beyond the schema is host/consumer-owned. It refines [ADR-0016](decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md), [ADR-0017](decisions/0017-the-kernel-is-a-runtime-not-the-platform.md) and [ADR-0018](decisions/0018-no-code-platform-only-language-resolvers.md).
 
 **Machine inventory:** [governance/kernel-violation-ledger.v1.json](../governance/kernel-violation-ledger.v1.json)
 

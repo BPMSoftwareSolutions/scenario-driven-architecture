@@ -117,8 +117,13 @@ inventory is the source of truth for cleanup scope; the estate project is the
 execution record. A new executable platform surface is a violation even if it is
 written in a language-resolver directory. K032 `primitiveSurface` entries for
 data access, credentials, database sessions and process isolation are
-classification debt, not safe harbors. See
-[ADR-0018](docs/decisions/0018-no-code-platform-only-language-resolvers.md).
+classification debt, not safe harbors. The profile schema boundary is the
+architecture, not a provider detail: read
+[ADR-0019](docs/decisions/0019-the-profile-schema-is-the-architecture-boundary.md)
+before deciding where a new concern belongs; it refines ADR-0016, ADR-0017 and
+ADR-0018. ADR-0019 is the canonical boundary statement. Reports, decks, plans and
+older design documents are evidence or examples, not authority; where they
+conflict, correct them.
 
 ## Repair discipline
 

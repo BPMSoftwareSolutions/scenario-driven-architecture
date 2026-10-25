@@ -4,7 +4,12 @@
   "recordedAt": "2026-10-23",
   "status": "OPEN",
   "law": {
-    "decision": "docs/decisions/0018-no-code-platform-only-language-resolvers.md",
+    "decision": "docs/decisions/0019-the-profile-schema-is-the-architecture-boundary.md",
+    "relatedDecisions": [
+      "docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md",
+      "docs/decisions/0017-the-kernel-is-a-runtime-not-the-platform.md",
+      "docs/decisions/0018-no-code-platform-only-language-resolvers.md"
+    ],
     "authority": "C:/lab/repos/contract-driven-artifact-governance-engine/profiles/closed-world-artifact-conformance.v6.json",
     "authoritySha256": "A5390256F4B2FDA4830D0974FEB11B1FEB6BE06596774365A181E868CA1287F3",
     "forbiddenExecutableMechanics": [

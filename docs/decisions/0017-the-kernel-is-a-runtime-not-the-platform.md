@@ -1,6 +1,7 @@
 # ADR-0017: The SDA kernel is a runtime, not the platform
 
 - Status: Accepted
+- Canonical detail: ADR-0019 (`0019-the-profile-schema-is-the-architecture-boundary.md`) is the full statement of the profile schema boundary.
 - Date: 2026-10-23
 - Refines: ADR-0008, ADR-0016
 - Related: `docs/transistor-model.md`, `docs/target-architecture.md`

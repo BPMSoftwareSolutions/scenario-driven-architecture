@@ -1,6 +1,7 @@
 # ADR-0016: Provider profile and generic resolver are the kernel boundary
 
 - Status: Accepted
+- Canonical detail: ADR-0019 (`0019-the-profile-schema-is-the-architecture-boundary.md`) is the full statement of the profile schema boundary.
 - Date: 2026-10-23
 - Refines: ADR-0008, ADR-0013, ADR-0015
 - Supersedes: the data-access special case in

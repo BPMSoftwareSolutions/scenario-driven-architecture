@@ -1,5 +1,22 @@
 # The transistor model: resolvers (0) and declared authority (1)
 
+> **Canonical boundary.** [ADR-0019](decisions/0019-the-profile-schema-is-the-architecture-boundary.md)
+> is the full statement of the profile schema boundary. The 0/1 classification
+> applies to SDA-owned executable authority. A provider implementation beyond
+> the profile schema is host/consumer-owned and is selected by declared
+> authority (1); it is not an SDA resolver and not a third SDA state.
+> `nativeFloor:true` is a consumer obligation, never permission for SDA to
+> implement the effect.
+>
+> **Contradictions are ledger debt.** Current repository code and weaker
+> documents still contradict this model. They are not competing authority. The
+> complete inventory is
+> [governance/kernel-violation-ledger.v1.json](../governance/kernel-violation-ledger.v1.json)
+> and its human view
+> [docs/kernel-violation-ledger.md](kernel-violation-ledger.md), tracked by
+> the `kernel-no-code-platform-cleanup` estate project. A contradiction is
+> either a recorded violation or a new one to add before review.
+
 This is the durable statement of the architecture's smallest primitive. It exists
 because the runtime must support more than one language, and therefore the
 bootstrap must exist in more than one language. It answers, once, the question
@@ -201,6 +218,14 @@ import at :121-122). Every one of these is 0 or 1; none is "neutral".
 
 ## 4. The irreducible resolver floor (per language)
 
+**Effect-port clarification (ADR-0019).** The effect-provider rows below are
+legacy classifications. A platform effect port (credential, HTTP, filesystem,
+process, clock, random identity) is a host/consumer provider module, not an SDA
+resolver floor. The SDA effect-provider files shown below are current ledger
+debt; the host/consumer owes the native implementation for its language/OS. The
+SDA resolver floor is the generic resolution, envelope and dispatch mechanics,
+not the provider family body.
+
 The minimal surface a language must provide to boot and execute the *same* declared
 capability, as it exists today in SDA:
 
@@ -322,6 +347,11 @@ confidentiality, not authenticity.
 ---
 
 ## 7. Current state and gaps (honest inventory)
+
+The inventory below is not the architecture; it is the debt or missing resolver
+work. The authoritative violation inventory is
+[governance/kernel-violation-ledger.v1.json](../governance/kernel-violation-ledger.v1.json)
+with its [human view](kernel-violation-ledger.md).
 
 ### 7.1 What holds
 

@@ -1,6 +1,7 @@
 # ADR-0018: The platform is no-code; only language runtime resolvers execute
 
 - Status: Accepted
+- Canonical detail: ADR-0019 (`0019-the-profile-schema-is-the-architecture-boundary.md`) is the full statement of the profile schema boundary.
 - Date: 2026-10-23
 - Refines: ADR-0013, ADR-0016, ADR-0017
 - Clarifies placement consequences of: ADR-0006, ADR-0008, ADR-0010, ADR-0012
