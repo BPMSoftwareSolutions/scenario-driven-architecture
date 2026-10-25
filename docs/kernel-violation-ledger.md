@@ -85,8 +85,10 @@ and **1 ledger-integrity entry** (KV-012).
   and random identity belong to the same host/consumer family; any undiscovered
   implementation is added to this entry.
 - **KV-007** moves or deletes `services/sda-api`, the C# consumer host/platform
-  classes and the Node vector-index service. ADR-0006 admitted one reference
-  host; ADR-0018 places host/platform code with the host/consumer.
+  classes, the Node consumer runtime behind `ScenarioKernel.NodePlatform`
+  (`admitted-consumer-platform.mjs`) and the Node vector-index service. ADR-0006
+  admitted one reference host; ADR-0018 places host/platform code with the
+  host/consumer.
 - **KV-008** removes the remaining hand-authored tooling scripts and tooling
   providers after ADR-0015.
 - **KV-009** is the existing K032 Class C baseline: 49 files, 11,913 lines. It

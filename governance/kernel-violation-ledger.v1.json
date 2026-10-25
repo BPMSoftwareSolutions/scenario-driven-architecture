@@ -273,7 +273,7 @@
       "status": "OPEN",
       "disposition": "MOVE_TO_HOST",
       "estateTaskId": "knc-reference-host-service",
-      "summary": "`services/sda-api`, the C# consumer host/platform classes and the Node vector-index service are reference host/platform implementations inside the kernel repository. ADR-0006 admitted one reference host; ADR-0018 requires host/platform code to live with the host/consumer, not in SDA.",
+      "summary": "`services/sda-api`, the C# consumer host/platform classes, the Node consumer runtime (`ScenarioKernel.NodePlatform`) and the Node vector-index service are reference host/platform implementations inside the kernel repository. ADR-0006 admitted one reference host; ADR-0018 requires host/platform code to live with the host/consumer, not in SDA.",
       "paths": [
         "services/sda-api/package.json",
         "services/sda-api/tsconfig.json",
@@ -283,6 +283,7 @@
         "languages/csharp/src/ScenarioKernel.Adapters/Consumer/ProjectedConsumerPlatform.cs",
         "languages/csharp/src/ScenarioKernel.Adapters/Consumer/DeclarativeConsumerMechanics.cs",
         "languages/csharp/src/ScenarioKernel.Platform/**",
+        "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
         "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs"
       ],
       "lawRefs": [

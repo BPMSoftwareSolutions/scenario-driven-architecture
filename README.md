@@ -21,6 +21,25 @@ For the north-star model in which SDA governs enterprise capability meaning
 and proof while Kubernetes reconciles admitted provider realization, see
 [SDA as an enterprise capability operating system](docs/enterprise-capability-operating-system.md).
 
+## Profile schema boundary
+
+SDA owns only the provider-profile schema and the generic provider resolver. The
+schema defines provider identity, target language, module/export/factory and the
+generic operation/result/failure envelopes. It does not define which providers
+exist.
+
+The host/consumer owns the provider registry: profiles, configuration ports,
+dependencies, credentials, endpoints, implementations and platform capability
+bodies. A schema-valid provider profile may be added through host/consumer
+authority without an SDA change. The built-in language registry is a default and
+conformance catalog, not an allowlist.
+
+This boundary is what keeps SDA a runtime rather than the platform. See
+[ADR-0016](docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md),
+[ADR-0017](docs/decisions/0017-the-kernel-is-a-runtime-not-the-platform.md),
+[ADR-0018](docs/decisions/0018-no-code-platform-only-language-resolvers.md) and
+the [kernel violation ledger](governance/kernel-violation-ledger.v1.json).
+
 The canonical authority for scenario-driven execution semantics lives in the **kernel/**. All language implementations conform to this shared contract through language-specific bindings.
 
 ```
@@ -109,8 +128,12 @@ npm run project:consumer-capability -- <consumer-workspace> --targets=node,cshar
 ```
 
 Generated C# consumers contain a mechanically sterile program seam and project
-file; orchestration, schema admission, transformation execution, telemetry,
-fixture proof, and CLI delivery remain admitted SDA platform mechanics.
+file. They are host/consumer applications. SDA retains the contracts, schemas
+and generic provider resolver; orchestration, schema admission, transformation
+execution, telemetry, fixture proof and CLI delivery are host/consumer mechanics
+or declared data. Any remaining SDA implementation is tracked debt in the
+[kernel violation ledger](governance/kernel-violation-ledger.v1.json), not
+admitted platform behavior.
 
 ## Language Scope
 
