@@ -32,7 +32,11 @@ The host/consumer owns the provider registry: profiles, configuration ports,
 dependencies, credentials, endpoints, implementations and platform capability
 bodies. A schema-valid provider profile may be added through host/consumer
 authority without an SDA change. The built-in language registry is a default and
-conformance catalog, not an allowlist.
+conformance catalog, not an allowlist. Runtime target selection is also
+host/consumer-owned: a consumer declares the capability/provider/binding once, and
+the host routes to the matching language runtime or supplies the bridge. A
+consumer is not expected to duplicate a provider entry for the API host's
+installed kernel language.
 
 This boundary is the whole architecture, not a detail of the provider
 resolver. It decides what is declared, what a resolver may execute, what the

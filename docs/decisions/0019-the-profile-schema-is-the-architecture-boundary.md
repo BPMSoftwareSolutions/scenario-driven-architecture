@@ -143,6 +143,26 @@ default and conformance catalog, not an allowlist. A duplicate profile ID is a
 conflict, not a closed-set rule; the consumer may add a distinct profile and
 bind it.
 
+### 4a. Runtime selection is host/consumer-owned
+
+The consumer declares the capability, the provider profile(s), the port binding
+and the overlay. It does not choose the installed kernel language of a
+particular API deployment, and it is not required to author a duplicate provider
+entry for every runtime.
+
+A provider profile may carry per-language entries. The host/consumer platform
+selects the target language for the invocation and supplies the matching
+provider module or assembly. If a capability is declared for Node and the API
+host only runs the C# kernel, the host must route the invocation to a Node
+runtime or supply a host-owned bridge; it must not ask the consumer to
+redeclare the provider in C#. A language mismatch is a host/consumer
+configuration failure (`PROVIDER_LANGUAGE_UNAVAILABLE` or an equivalent host
+error), not `PROVIDER_BINDING_DIVERGENCE`, not a consumer repair and not a
+generic SDA resolver change.
+
+Language profiles are provider declarations, not per-invocation consumer
+obligations. The platform may package every runtime profile a capability needs;
+the consumer's declaration remains one capability/provider/binding set.
 ### 5. The transistor model's scope
 
 Inside SDA, the transistor remains binary:

@@ -84,6 +84,12 @@ conformance and fixtures, but it is not an allowlist. Host authority may add
 provider profiles without an SDA change; runtime code must not name a specific
 provider. A duplicate profile ID is a conflict, not a closed-set rule. See
 [ADR-0018](docs/decisions/0018-no-code-platform-only-language-resolvers.md).
+Runtime/provider target selection is host/consumer-owned: the consumer declares
+the capability/provider/binding once, and the host routes to the matching
+language runtime or supplies the bridge. A consumer must not be asked to
+duplicate a provider entry for the API host's installed kernel language; a
+language mismatch is a host configuration failure, not
+`PROVIDER_BINDING_DIVERGENCE`. See ADR-0019.
 
 Never add `DataAccess`, `PersistenceProvider`, `sourceKind`, SQL statement
 literals, database engine identities, dialect fields, a data-access contract, a

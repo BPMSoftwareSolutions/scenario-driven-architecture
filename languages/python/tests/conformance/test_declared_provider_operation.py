@@ -125,3 +125,27 @@ def test_declared_provider_credential_resolves_from_the_input_data_source() -> N
     outcome = provider({"dataSource": {"connection": "secret-connection"}}, None)
 
     assert outcome["outcomeValue"] == "secret-connection"
+
+
+def test_declared_provider_resolves_an_installed_python_package() -> None:
+    entry = {
+        "providerProfileId": "pymysql-converters",
+        "language": "python",
+        "module": "pymysql.converters",
+        "export": "escape_string",
+        "operations": [{
+            "operationId": "escape",
+            "parameters": [{"name": "value", "source": "input", "path": "value"}],
+            "program": [{
+                "bind": "value",
+                "invocation": "escape_string",
+                "arguments": [{"op": "path", "from": "scope", "path": "value"}],
+            }],
+            "result": {"from": "value"},
+        }],
+    }
+    provider = resolve_declared_provider(entry, {}, {})
+
+    outcome = provider({"value": "O'R"}, None)
+
+    assert outcome["outcomeValue"] == "O\\'R"

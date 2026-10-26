@@ -26,10 +26,12 @@ export interface EstateCli {
   baseArgs: string[];
   deliveryType?: DeliveryType;
   deliveryArgs?: string[];
+  target?: string;
 }
 
 interface DeliveryConfig {
   type?: unknown;
+  target?: unknown;
   command?: unknown;
   cwd?: unknown;
   args?: unknown;
@@ -51,8 +53,9 @@ const DELIVERY_MODE_FLAGS = ['--stdin-envelope', '--resident-envelopes'];
 
 /**
  * Resolve the declared delivery the host invokes. SDA_DELIVERY_ID selects the
- * sfx.config.json deliveries entry; it defaults to `database-memory`. The
- * delivery's declared `type` selects process argv or the resident envelope
+ * sfx.config.json deliveries entry; SDA_DELIVERY_TARGET selects the unique
+ * delivery whose declared target matches. It defaults to `database-memory`.
+ * The delivery's declared `type` selects process argv or the resident envelope
  * protocol; an absent type is the unchanged process delivery.
  */
 export function resolveEstateCli(env: NodeJS.ProcessEnv = process.env): EstateCli {
@@ -70,7 +73,27 @@ export function resolveEstateCli(env: NodeJS.ProcessEnv = process.env): EstateCl
   } catch (error) {
     throw new HostConfigError('ESTATE_NOT_CONFIGURED', `Cannot read ${configPath}: ${(error as Error).message}`);
   }
-  const deliveryId = env.SDA_DELIVERY_ID?.trim() || 'database-memory';
+  const requestedId = env.SDA_DELIVERY_ID?.trim();
+  const requestedTarget = env.SDA_DELIVERY_TARGET?.trim();
+  let deliveryId = requestedId;
+  if (!deliveryId && requestedTarget) {
+    const matches = Object.entries(config.deliveries ?? {}).filter(
+      ([, candidate]) => typeof candidate.target === 'string' && candidate.target === requestedTarget);
+    if (matches.length === 0) {
+      throw new HostConfigError(
+        'DELIVERY_TARGET_NOT_CONFIGURED',
+        `sfx.config.json has no delivery for target ${requestedTarget}.`
+      );
+    }
+    if (matches.length > 1) {
+      throw new HostConfigError(
+        'DELIVERY_TARGET_AMBIGUOUS',
+        `sfx.config.json has multiple deliveries for target ${requestedTarget}.`
+      );
+    }
+    deliveryId = matches[0]![0];
+  }
+  deliveryId ||= 'database-memory';
   const delivery = config.deliveries?.[deliveryId];
   if (!delivery || typeof delivery.command !== 'string' || typeof delivery.cwd !== 'string') {
     throw new HostConfigError(
@@ -96,7 +119,8 @@ export function resolveEstateCli(env: NodeJS.ProcessEnv = process.env): EstateCl
   const deliveryArgs = [...declaredArgs];
   if (!deliveryArgs.includes('--config')) deliveryArgs.push('--config', 'kernel-host.json');
   const baseArgs = deliveryArgs.filter((arg) => !DELIVERY_MODE_FLAGS.includes(arg));
-  return { estateDir, command: delivery.command, cwd: delivery.cwd, baseArgs, deliveryType, deliveryArgs };
+  return { estateDir, command: delivery.command, cwd: delivery.cwd, baseArgs, deliveryType, deliveryArgs,
+    target: typeof delivery.target === 'string' ? delivery.target : undefined };
 }
 
 export function buildObservationArgv(cli: EstateCli, request: RunRequest): string[] {
