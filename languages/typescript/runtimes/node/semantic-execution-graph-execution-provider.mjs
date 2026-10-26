@@ -62,8 +62,11 @@ function resolvePlan(input, configuration) {
 async function resolveBaseProviders(plan, configuration, context) {
   const hasBase = isObject(context?.providers);
   const base = hasBase ? context.providers : {};
+  const requiredProfiles = new Set(
+    (plan.realizationOverlay?.providerBindings ?? []).map(binding => binding.providerProfileId)
+  );
   if (hasBase || (Array.isArray(configuration?.providers) && configuration.providers.length > 0)) {
-    const merged = await resolveDeclaredProviderEntries(configuration, context, base);
+    const merged = await resolveDeclaredProviderEntries(configuration, context, base, requiredProfiles);
     if (Object.keys(merged).length > 0 || hasBase) return merged;
   }
   if (typeof context?.resolveProvider === "function") {

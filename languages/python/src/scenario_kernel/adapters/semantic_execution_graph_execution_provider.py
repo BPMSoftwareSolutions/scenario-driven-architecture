@@ -92,12 +92,17 @@ def _resolve_base_providers(
     has_base = isinstance(context, Mapping) and context.get("providers") is not None
     base = cast(Mapping[str, Provider], context.get("providers") or {}) if isinstance(context, Mapping) else {}
     declared = configuration.get("providers") if isinstance(configuration, Mapping) else None
+    bindings = cast(list[Mapping[str, Any]], (plan.get("realizationOverlay") or {}).get("providerBindings") or [])
+    required_profiles = {
+        str(binding["providerProfileId"])
+        for binding in bindings
+        if isinstance(binding.get("providerProfileId"), str)
+    }
     if has_base or isinstance(declared, list):
         return resolve_declared_providers(
-            configuration if isinstance(configuration, Mapping) else None, context, base)
+            configuration if isinstance(configuration, Mapping) else None, context, base, required_profiles)
     resolver = context.get("resolve_provider") if isinstance(context, Mapping) else None
     if callable(resolver):
-        bindings = (plan.get("realizationOverlay") or {}).get("providerBindings") or []
         return {str(binding["providerProfileId"]): cast(Provider, resolver(binding, configuration)) for binding in bindings}
     raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING")
 

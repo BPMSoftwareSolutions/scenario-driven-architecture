@@ -55,7 +55,7 @@ credential or process semantics are added to it.
 | KV-004 | Filesystem and repository | Move to host/consumer | `knc-filesystem-and-repository` | OPEN |
 | KV-005 | Credentials | Move to host/consumer | `knc-credentials` | OPEN |
 | KV-006 | Process and target execution | Move to host/consumer | `knc-process-target-execution` | OPEN |
-| KV-007 | Reference host service | Move to host/consumer | `knc-reference-host-service` | OPEN |
+| KV-007 | Reference host / NodePlatform | Move to host/consumer | `knc-reference-host-service` | OPEN |
 | KV-008 | Hand-authored tooling | Remove | `knc-hand-authored-tooling` | OPEN |
 | KV-009 | Resolver Class C | Replace with declared execution | `knc-class-c-burndown` | OPEN |
 | KV-010 | Presentation and UI runtime | Move to host/consumer | `knc-presentation-and-ui-runtime` | OPEN |
@@ -84,10 +84,15 @@ and **1 ledger-integrity entry** (KV-012).
 - **KV-006** removes process isolation and target-execution observation. Clock
   and random identity belong to the same host/consumer family; any undiscovered
   implementation is added to this entry.
-- **KV-007** moves or deletes `services/sda-api`, the C# consumer host/platform
-  classes, the Node consumer runtime behind `ScenarioKernel.NodePlatform`
-  (`admitted-consumer-platform.mjs`) and the Node vector-index service. ADR-0006
-  admitted one reference host; ADR-0018 places host/platform code with the
+- **KV-007** records `ScenarioKernel.NodePlatform`
+  (`languages/typescript/runtimes/node/admitted-consumer-platform.mjs`) as an
+  architecture violation, not a host bridge: it is a bespoke Node platform
+  implementation inside SDA, beyond the profile schema boundary. The per-language
+  platform entry is the pattern to eliminate; it must move to the host/consumer
+  or be deleted, not wrapped as a resolver or recreated under another name. The
+  same entry moves or deletes `services/sda-api`, the C# consumer host/platform
+  classes and the Node vector-index service. ADR-0006 admitted one reference
+  host; ADR-0017, ADR-0018 and ADR-0019 place host/platform code with the
   host/consumer.
 - **KV-008** removes the remaining hand-authored tooling scripts and tooling
   providers after ADR-0015.

@@ -215,13 +215,19 @@ export async function resolveDeclaredProvider(entry, configuration, context) {
   return entry.factory === true ? exported(factoryHost(configuration, context)) : exported;
 }
 
-export async function resolveDeclaredProviders(configuration, context, baseProviders) {
+export async function resolveDeclaredProviders(configuration, context, baseProviders, requiredProfiles = null) {
   const providers = { ...(baseProviders ?? {}) };
   const declared = Array.isArray(configuration?.providers) ? configuration.providers : [];
   const declaredIds = new Set();
+  const unavailable = new Map();
   for (const entry of declared) {
     if (!isObject(entry)) continue;
-    if (typeof entry.language === "string" && entry.language !== "node") continue;
+    if (typeof entry.language === "string" && entry.language !== "node") {
+      if (typeof entry.providerProfileId === "string" && entry.providerProfileId.length > 0) {
+        unavailable.set(entry.providerProfileId, entry.language);
+      }
+      continue;
+    }
     if (entry.type !== undefined && entry.method !== undefined
       && entry.module === undefined && entry.providerModule === undefined) continue;
     const declaredModule = entry.module ?? entry.providerModule;
@@ -235,6 +241,13 @@ export async function resolveDeclaredProviders(configuration, context, baseProvi
     }
     declaredIds.add(profileId);
     providers[profileId] = await resolveDeclaredProvider(entry, configuration, context);
+  }
+  for (const [profileId, declaredLanguage] of unavailable) {
+    if (Object.prototype.hasOwnProperty.call(providers, profileId)) continue;
+    if (requiredProfiles !== null && !requiredProfiles.has(profileId)) continue;
+    throw new Error(
+      `PROVIDER_LANGUAGE_UNAVAILABLE: '${profileId}' is declared for '${declaredLanguage}', not 'node'.`
+    );
   }
   return providers;
 }

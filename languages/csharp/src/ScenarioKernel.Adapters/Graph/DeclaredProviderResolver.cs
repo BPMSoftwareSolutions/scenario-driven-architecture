@@ -13,25 +13,38 @@ public static class DeclaredProviderResolver
         JsonObject? context = null,
         IReadOnlyDictionary<string, GraphProvider>? baseProviders = null,
         string targetLanguage = "csharp",
-        Func<JsonObject, JsonNode?, string?>? resolveCredential = null)
+        Func<JsonObject, JsonNode?, string?>? resolveCredential = null,
+        IReadOnlySet<string>? requiredProfiles = null)
     {
         var providers = baseProviders is null
             ? new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
             : new Dictionary<string, GraphProvider>(baseProviders, StringComparer.Ordinal);
         if (configuration["providers"] is not JsonArray declared) return providers;
         var declaredIds = new HashSet<string>(StringComparer.Ordinal);
+        var unavailable = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var node in declared.OfType<JsonObject>())
         {
+            var profileId = node["providerProfileId"]?.GetValue<string>();
             if (node["language"] is JsonValue language && language.TryGetValue<string>(out var declaredLanguage)
                 && !string.Equals(declaredLanguage, targetLanguage, StringComparison.Ordinal))
+            {
+                if (profileId is { Length: > 0 }) unavailable[profileId] = declaredLanguage;
                 continue;
+            }
             if (node["type"] is null && node["method"] is null)
                 continue;
-            var profileId = node["providerProfileId"]?.GetValue<string>()
-                ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
+            if (string.IsNullOrEmpty(profileId))
+                throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
             if (!declaredIds.Add(profileId) || providers.ContainsKey(profileId))
                 throw new InvalidOperationException("PROVIDER_AUTHORITY_DUPLICATE:" + profileId);
             providers[profileId] = ResolveProvider(node, context, resolveCredential);
+        }
+        foreach (var (profileId, declaredLanguage) in unavailable)
+        {
+            if (providers.ContainsKey(profileId)) continue;
+            if (requiredProfiles is not null && !requiredProfiles.Contains(profileId)) continue;
+            throw new InvalidOperationException(
+                $"PROVIDER_LANGUAGE_UNAVAILABLE: '{profileId}' is declared for '{declaredLanguage}', not '{targetLanguage}'.");
         }
         return providers;
     }

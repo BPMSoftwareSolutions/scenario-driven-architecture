@@ -278,7 +278,8 @@
       "status": "OPEN",
       "disposition": "MOVE_TO_HOST",
       "estateTaskId": "knc-reference-host-service",
-      "summary": "`services/sda-api`, the C# consumer host/platform classes, the Node consumer runtime (`ScenarioKernel.NodePlatform`) and the Node vector-index service are reference host/platform implementations inside the kernel repository. ADR-0006 admitted one reference host; ADR-0018 requires host/platform code to live with the host/consumer, not in SDA.",
+      "summary": "`ScenarioKernel.NodePlatform` (`languages/typescript/runtimes/node/admitted-consumer-platform.mjs`) is a bespoke Node platform implementation inside SDA. It implements platform behavior beyond the profile schema boundary in Node-specific code, so it is an architecture violation, not a host bridge, provider profile or generic resolver. `services/sda-api`, the C# consumer host/platform classes and the Node vector-index service are the same host/platform scope. ADR-0006 admitted one reference host; ADR-0017, ADR-0018 and ADR-0019 require host/platform code to live with the host/consumer, not in SDA.",
+      "notes": "`NodePlatform` is the pattern to eliminate: a per-language platform entry inside SDA. Do not treat it as precedent, wrap it as a resolver, or recreate it under another name. The host/consumer replacement must be a provider implementation selected by a declared provider profile outside SDA.",
       "paths": [
         "services/sda-api/package.json",
         "services/sda-api/tsconfig.json",
@@ -294,9 +295,10 @@
       "lawRefs": [
         "ADR-0006",
         "ADR-0017",
-        "ADR-0018"
+        "ADR-0018",
+        "ADR-0019"
       ],
-      "exitCriteria": "The reference host has moved to the host/consumer boundary or is deleted from SDA; SDA retains only the contracts, schemas, fixtures and resolver tests needed to prove host integration."
+      "exitCriteria": "`ScenarioKernel.NodePlatform` and the other reference host/platform implementations have moved to the host/consumer boundary or are deleted from SDA; no bespoke per-language platform entry or same-behavior replacement remains in SDA; SDA retains only the contracts, schemas, fixtures and resolver tests needed to prove host integration."
     },
     {
       "id": "KV-008",

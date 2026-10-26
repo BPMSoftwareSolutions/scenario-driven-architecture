@@ -121,7 +121,12 @@ Every known violation is inventoried in
 and tracked by the estate project `kernel-no-code-platform-cleanup`. The
 inventory is the source of truth for cleanup scope; the estate project is the
 execution record. A new executable platform surface is a violation even if it is
-written in a language-resolver directory. K032 `primitiveSurface` entries for
+written in a language-resolver directory. `ScenarioKernel.NodePlatform`
+(`languages/typescript/runtimes/node/admitted-consumer-platform.mjs`) is a
+recorded architecture violation, not a host bridge: it is a bespoke Node
+platform implementation beyond the profile schema boundary. That per-language
+platform-entry pattern is what the boundary eliminates; do not wrap it as a
+resolver or recreate it under another name. K032 `primitiveSurface` entries for
 data access, credentials, database sessions and process isolation are
 classification debt, not safe harbors. The profile schema boundary is the
 architecture, not a provider detail: read

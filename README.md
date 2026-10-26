@@ -45,7 +45,7 @@ is [ADR-0019](docs/decisions/0019-the-profile-schema-is-the-architecture-boundar
 it refines [ADR-0016](docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md),
 [ADR-0017](docs/decisions/0017-the-kernel-is-a-runtime-not-the-platform.md) and
 [ADR-0018](docs/decisions/0018-no-code-platform-only-language-resolvers.md).
-Known debt is tracked in the [kernel violation ledger](governance/kernel-violation-ledger.v1.json); code or documents that still contradict this boundary are recorded debt, not alternative authority.
+Known debt is tracked in the [kernel violation ledger](governance/kernel-violation-ledger.v1.json); code or documents that still contradict this boundary are recorded debt, not alternative authority. `ScenarioKernel.NodePlatform` (`languages/typescript/runtimes/node/admitted-consumer-platform.mjs`) is a recorded architecture violation, not a host bridge: it is a bespoke Node platform implementation beyond the profile schema boundary, and that per-language platform-entry pattern is what SDA is eliminating.
 
 The canonical authority for scenario-driven execution semantics lives in the **kernel/**. All language implementations conform to this shared contract through language-specific bindings.
 

@@ -4,58 +4,83 @@ using ScenarioKernel.Bootstrap;
 
 namespace ScenarioKernel.ConformanceTests;
 
-public sealed class ProviderLanguageResolutionTests
+// ADR-0019 4a: runtime selection is host/consumer-owned. The consumer declares one
+// capability/provider/binding set; a provider entry declared for another language is a
+// language this runtime does not resolve, a host configuration failure
+// (PROVIDER_LANGUAGE_UNAVAILABLE), not a binding that diverges. These tests stay inside the
+// profile schema boundary: the C# runtime is not expected to load a Node module or to route
+// the invocation anywhere, only to read the declared profile and classify what it finds.
+public sealed class ProviderLanguageUnavailableTests
 {
     [Fact]
-    public async Task Csharp_runtime_refuses_a_node_language_provider_entry_at_the_profile_boundary()
+    public async Task Csharp_runtime_classifies_a_node_only_provider_entry_as_language_unavailable()
     {
-        var (configuration, input) = Fixture(new JsonObject
+        var error = await RefusalFor(NodeEntry());
+
+        Assert.Contains("PROVIDER_LANGUAGE_UNAVAILABLE", error.Message);
+        Assert.Contains("npm-semver", error.Message);
+        Assert.Contains("node", error.Message);
+        Assert.DoesNotContain("PROVIDER_BINDING_DIVERGENCE", error.Message);
+    }
+
+    [Fact]
+    public async Task Csharp_runtime_keeps_binding_divergence_for_a_provider_with_no_declared_entry()
+    {
+        var error = await RefusalFor(null);
+
+        Assert.Contains("PROVIDER_BINDING_DIVERGENCE: 'npm-semver'", error.Message);
+    }
+
+    private static JsonObject NodeEntry() => new()
+    {
+        ["providerProfileId"] = "npm-semver",
+        ["language"] = "node",
+        ["module"] = "semver",
+        ["export"] = "satisfies",
+        ["factory"] = true,
+        ["operations"] = new JsonArray(new JsonObject
         {
-            ["providerProfileId"] = "npm-semver",
-            ["language"] = "node",
-            ["module"] = "semver",
-            ["export"] = "satisfies",
-            ["factory"] = true,
-            ["operations"] = new JsonArray(new JsonObject
+            ["operationId"] = "satisfies",
+            ["parameters"] = new JsonArray(
+                new JsonObject { ["name"] = "version", ["source"] = "input", ["path"] = "version" },
+                new JsonObject { ["name"] = "range", ["source"] = "input", ["path"] = "range" }),
+            ["program"] = new JsonArray(new JsonObject
             {
-                ["operationId"] = "satisfies",
-                ["parameters"] = new JsonArray(
-                    new JsonObject { ["name"] = "version", ["source"] = "input", ["path"] = "version" },
-                    new JsonObject { ["name"] = "range", ["source"] = "input", ["path"] = "range" }),
-                ["program"] = new JsonArray(new JsonObject
-                {
-                    ["bind"] = "value",
-                    ["invocation"] = "satisfies",
-                    ["arguments"] = new JsonArray(
-                        new JsonObject { ["op"] = "path", ["from"] = "scope", ["path"] = "version" },
-                        new JsonObject { ["op"] = "path", ["from"] = "scope", ["path"] = "range" })
-                }),
-                ["result"] = new JsonObject { ["from"] = "value" }
-            })
-        });
+                ["bind"] = "value",
+                ["invocation"] = "satisfies",
+                ["arguments"] = new JsonArray(
+                    new JsonObject { ["op"] = "path", ["from"] = "scope", ["path"] = "version" },
+                    new JsonObject { ["op"] = "path", ["from"] = "scope", ["path"] = "range" })
+            }),
+            ["result"] = new JsonObject { ["from"] = "value" }
+        })
+    };
+
+    private static async Task<InvalidOperationException> RefusalFor(JsonObject? providerEntry)
+    {
+        var (configuration, input) = Fixture(providerEntry);
         var mechanic = MechanicRegistry.ResolvePlatformMechanic(
             new JsonObject { ["platformCapabilityId"] = "sda-semantic-execution-graph-execution-port.v1" },
             RepositoryPaths.RepositoryRoot,
             new Dictionary<string, GraphProvider>(StringComparer.Ordinal));
         Assert.NotNull(mechanic);
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+        return await Assert.ThrowsAsync<InvalidOperationException>(
             async () => await mechanic!(configuration, input, new JsonObject()));
-
-        Assert.Contains("PROVIDER_BINDING_DIVERGENCE: 'npm-semver'", error.Message);
     }
-    private static (JsonObject Configuration, JsonObject Input) Fixture(JsonObject providerEntry)
+
+    private static (JsonObject Configuration, JsonObject Input) Fixture(JsonObject? providerEntry)
     {
         var digest = "sha256:" + new string('a', 64);
         var graph = new JsonObject
         {
             ["graphType"] = "sda-semantic-execution-graph.v1",
-            ["graphId"] = "graph:provider-language",
+            ["graphId"] = "graph:provider-language-unavailable",
             ["graphVersion"] = "1.0.0",
             ["rootCellId"] = "cell:provider",
             ["authority"] = new JsonObject
             {
-                ["capabilityId"] = "provider-language",
+                ["capabilityId"] = "provider-language-unavailable",
                 ["authorityDigest"] = digest,
                 ["sourceRefs"] = new JsonArray("fixture.json")
             },
@@ -116,8 +141,8 @@ public sealed class ProviderLanguageResolutionTests
             ["realizationOverlay"] = new JsonObject
             {
                 ["overlayType"] = "execution-graph-realization-overlay.v1",
-                ["overlayId"] = "overlay:provider-language",
-                ["graphId"] = "graph:provider-language",
+                ["overlayId"] = "overlay:provider-language-unavailable",
+                ["graphId"] = "graph:provider-language-unavailable",
                 ["canonicalGraphDigest"] = graphDigest,
                 ["targetId"] = "csharp",
                 ["providerBindings"] = new JsonArray(new JsonObject
@@ -133,10 +158,11 @@ public sealed class ProviderLanguageResolutionTests
                 ["physicalEdges"] = new JsonArray()
             }
         };
+        var providers = providerEntry is null ? new JsonArray() : new JsonArray(providerEntry);
         return (new JsonObject
         {
-            ["rootExecutionId"] = "provider-language.execution",
-            ["providers"] = new JsonArray(providerEntry)
+            ["rootExecutionId"] = "provider-language-unavailable.execution",
+            ["providers"] = providers
         }, new JsonObject { ["plan"] = plan, ["input"] = new JsonObject() });
     }
 }

@@ -79,6 +79,31 @@ test("a declared provider may not duplicate a registry provider", async () => {
 });
 
 
+test("a declared provider for another language is a host configuration failure", async () => {
+  const { configuration: config, input } = configuration("csharp-live-entry", []);
+
+  await assert.rejects(
+    () => executeSemanticExecutionGraph(config, input, { sdaRoot: rootPath }),
+    (error) => {
+      assert.match(error.message, /PROVIDER_LANGUAGE_UNAVAILABLE/);
+      assert.match(error.message, /csharp-live-entry/);
+      assert.match(error.message, /csharp/);
+      assert.doesNotMatch(error.message, /PROVIDER_BINDING_DIVERGENCE/);
+      return true;
+    }
+  );
+});
+
+test("a missing provider entry still reports binding divergence", async () => {
+  const { configuration: config, input } = configuration("missing-profile", [constructorProvider]);
+
+  await assert.rejects(
+    () => executeSemanticExecutionGraph(config, input, { sdaRoot: rootPath }),
+    /PROVIDER_BINDING_DIVERGENCE/
+  );
+});
+
+
 test("declared provider credential resolves from the input data source", async () => {
   const entry = {
     ...constructorProvider,

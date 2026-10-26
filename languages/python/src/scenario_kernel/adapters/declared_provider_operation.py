@@ -223,15 +223,20 @@ def resolve_declared_providers(
     configuration: Mapping[str, Any] | None,
     context: Mapping[str, Any] | None,
     base_providers: Mapping[str, Callable[..., Any]] | None = None,
+    required_profiles: set[str] | None = None,
 ) -> dict[str, Callable[..., Any]]:
     providers = dict(base_providers or {})
     declared = configuration.get("providers") if isinstance(configuration, Mapping) else None
     declared_ids: set[str] = set()
+    unavailable: dict[str, str] = {}
     for entry in declared if isinstance(declared, list) else []:
         if not isinstance(entry, Mapping):
             continue
         language = entry.get("language")
         if isinstance(language, str) and language != "python":
+            profile_id = entry.get("providerProfileId")
+            if isinstance(profile_id, str) and profile_id:
+                unavailable[profile_id] = language
             continue
         if "type" in entry and "method" in entry and "module" not in entry and "providerModule" not in entry:
             continue
@@ -245,4 +250,13 @@ def resolve_declared_providers(
             raise RuntimeError("PROVIDER_AUTHORITY_DUPLICATE:" + profile_id)
         declared_ids.add(profile_id)
         providers[profile_id] = resolve_declared_provider(entry, configuration, context)
+    for profile_id, declared_language in unavailable.items():
+        if profile_id in providers:
+            continue
+        if required_profiles is not None and profile_id not in required_profiles:
+            continue
+        raise RuntimeError(
+            f"PROVIDER_LANGUAGE_UNAVAILABLE: '{profile_id}' is declared for "
+            f"'{declared_language}', not 'python'."
+        )
     return providers

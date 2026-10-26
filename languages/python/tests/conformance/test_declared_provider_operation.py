@@ -149,3 +149,36 @@ def test_declared_provider_resolves_an_installed_python_package() -> None:
     outcome = provider({"value": "O'R"}, None)
 
     assert outcome["outcomeValue"] == "O\\'R"
+
+
+def _configuration_for(profile_id: str) -> tuple[dict, dict]:
+    configuration, input_value = _configuration()
+    for binding in input_value["plan"]["realizationOverlay"]["providerBindings"]:
+        binding["providerProfileId"] = profile_id
+    return configuration, input_value
+
+
+def test_declared_provider_for_another_language_is_a_host_configuration_failure() -> None:
+    configuration, input_value = _configuration_for("csharp-live-entry")
+
+    with pytest.raises(RuntimeError, match="PROVIDER_LANGUAGE_UNAVAILABLE") as refusal:
+        execute_semantic_execution_graph(
+            configuration,
+            input_value,
+            {"sdaRoot": str(_REPOSITORY_ROOT)},
+        )
+
+    assert "csharp-live-entry" in str(refusal.value)
+    assert "csharp" in str(refusal.value)
+    assert "PROVIDER_BINDING_DIVERGENCE" not in str(refusal.value)
+
+
+def test_missing_provider_entry_still_reports_binding_divergence() -> None:
+    configuration, input_value = _configuration_for("missing-profile")
+
+    with pytest.raises(RuntimeError, match="PROVIDER_BINDING_DIVERGENCE"):
+        execute_semantic_execution_graph(
+            configuration,
+            input_value,
+            {"sdaRoot": str(_REPOSITORY_ROOT)},
+        )

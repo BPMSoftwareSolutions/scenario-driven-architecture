@@ -155,14 +155,32 @@ selects the target language for the invocation and supplies the matching
 provider module or assembly. If a capability is declared for Node and the API
 host only runs the C# kernel, the host must route the invocation to a Node
 runtime or supply a host-owned bridge; it must not ask the consumer to
-redeclare the provider in C#. A language mismatch is a host/consumer
-configuration failure (`PROVIDER_LANGUAGE_UNAVAILABLE` or an equivalent host
-error), not `PROVIDER_BINDING_DIVERGENCE`, not a consumer repair and not a
-generic SDA resolver change.
+redeclare the provider in C#. A provider profile bound by the plan with no entry
+for the selected language is a host/consumer configuration failure
+(`PROVIDER_LANGUAGE_UNAVAILABLE` or an equivalent host error), not
+`PROVIDER_BINDING_DIVERGENCE`, not a consumer repair and not a generic SDA
+resolver change. A bound profile with no declared provider entry at all remains
+`PROVIDER_BINDING_DIVERGENCE`; the two failures are distinct.
 
 Language profiles are provider declarations, not per-invocation consumer
 obligations. The platform may package every runtime profile a capability needs;
 the consumer's declaration remains one capability/provider/binding set.
+
+### 4b. `NodePlatform` is a violation, not a host bridge
+
+`ScenarioKernel.NodePlatform` (`languages/typescript/runtimes/node/admitted-consumer-platform.mjs`)
+is a bespoke Node platform implementation inside SDA. It is not a provider
+profile, not the generic resolver body, and not a host-owned bridge supplied by
+a consumer. It implements platform behavior beyond the profile schema boundary
+in Node-specific code, so it is an architecture violation, recorded as KV-007 in
+the kernel violation ledger.
+
+The pattern is the problem: SDA must not grow a separate bespoke platform entry
+per language. A host bridge belongs to the host/consumer and is reached through
+a declared provider profile, generic resolution and invocation. `NodePlatform`
+must not be cited as precedent, wrapped as a resolver, or recreated under a
+different name while its concern is moved to the host/consumer or deleted.
+
 ### 5. The transistor model's scope
 
 Inside SDA, the transistor remains binary:

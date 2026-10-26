@@ -57,8 +57,18 @@ public static class SemanticExecutionGraphExecutionProvider
         var plan = ResolvePlan(input, configuration);
         var caseInput = input is JsonObject carrier && carrier.ContainsKey("input") ? carrier["input"]
             : rootInput ?? input;
+        var requiredProfiles = new HashSet<string>(StringComparer.Ordinal);
+        if (plan["realizationOverlay"] is JsonObject overlay
+            && overlay["providerBindings"] is JsonArray bindings)
+        {
+            foreach (var binding in bindings.OfType<JsonObject>())
+            {
+                if (binding["providerProfileId"]?.GetValue<string>() is { Length: > 0 } profileId)
+                    requiredProfiles.Add(profileId);
+            }
+        }
         var merged = DeclaredProviderResolver.ResolveDeclaredProviders(
-            configuration, context, providers, "csharp", resolveCredential);
+            configuration, context, providers, "csharp", resolveCredential, requiredProfiles);
         var resolvedProviders = ResolveNativeProviders(plan, merged);
         var catalogAdmission = admitContract is null ? ResolveContractAdmission(plan) : null;
         try

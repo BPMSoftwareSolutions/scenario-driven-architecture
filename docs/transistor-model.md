@@ -240,11 +240,15 @@ capability, as it exists today in SDA:
 | 7 | schema / contract admission | `schema-contract-admission-provider.mjs` | `platform/consumer.py` | `Schema/SemanticContractCatalogAdmission.cs` | `platform/SemanticExecutionGraphConsumerHost.java` | `platform/graph_consumer_host.go` | `graph/contract_catalog_admission.cpp` |
 | 8 | effect ports | external-credential / http / … | `platform/governed_effect_ports.py` | `Graph/GovernedEffectPorts.cs` | `platform/GovernedEffectPorts.java` | `platform/…effect ports` | `graph/governed_effect_ports.cpp` |
 | 9 | kernel state machine + disposition | `src/kernel/scenario-kernel.ts` | `kernel/scenario_kernel.py` | `src/ScenarioKernel/ScenarioKernel.cs` | `kernel/ScenarioKernel.java` | `kernel/scenario_kernel.go` | **DEFECT — `generated/execution/…` is projected (1), not resolver (0)** |
-| 10 | consumer platform entry | `runtimes/node/admitted-consumer-platform.mjs` | `platform/consumer.py` | `Consumer/AdmittedConsumerPlatform.cs` | `platform/AdmittedConsumerPlatform.java` | `platform/platform.go` | `platform/consumer_platform.cpp` |
+| 10 | consumer platform entry | **DEFECT - `NodePlatform` is a bespoke Node platform implementation (KV-007), beyond the profile schema boundary; not resolver (0)** | `platform/consumer.py` | `Consumer/AdmittedConsumerPlatform.cs` | `platform/AdmittedConsumerPlatform.java` | `platform/platform.go` | `platform/consumer_platform.cpp` |
 | 11 | mechanic-registry loader | `node-mechanic-registry-loader.mjs` | **not found** | **not found** | **not found** | **not found** | **not found** |
 | 12 | frontdoor / loader / DB runner / sandbox | this repo `src/` | **not found** | **not found** | **not found** | **not found** | **not found** |
 
-Rows 1–8 and 10 are resolver bodies (0): native code each language must provide.
+Rows 1–8 are resolver bodies (0): native code each language must provide.
+Row 10 is a recorded host/platform violation (KV-007), not a resolver body.
+`NodePlatform` is the bespoke per-language platform-entry pattern SDA is
+eliminating; it must not be cited as a resolver floor or recreated under another
+name.
 Row 9 (the linear kernel state machine) is a resolver body (0) for
 node/python/csharp/java/go, but for C++ it is `generated`.
 
