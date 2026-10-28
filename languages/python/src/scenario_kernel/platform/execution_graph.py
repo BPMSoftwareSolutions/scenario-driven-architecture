@@ -1457,7 +1457,12 @@ class SemanticExecutionGraphScheduler:
             decomposition_input=decomposition_input,
             root_input=scenario_root,
         )
-        raw = provider(physical_input, context)
+        try:
+            raw = provider(physical_input, context)
+        except Exception as error:
+            # A cell's refusal is a cell outcome, not an invocation failure:
+            # the declared graph owns the failure edge.
+            return {"code": "CELL_EXECUTION_FAILED", "message": str(error)}, "FAILURE", "failed", profile
         if isinstance(raw, Mapping) and "outcomeValue" in raw:
             outcome = cast(JsonValue, raw["outcomeValue"])
             variant = str(raw.get("outcomeVariant") or self._variant(outcome, cell))

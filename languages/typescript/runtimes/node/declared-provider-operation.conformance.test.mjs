@@ -192,14 +192,6 @@ function runConfigurationSourceCase(caseId, operation) {
     { sdaRoot: rootPath });
 }
 
-// A refusal reaches the caller as the failed run's outcome or, from a fold body, as the thrown error.
-async function refusalOf(run) {
-  const settled = await run.then(value => ({ value }), error => ({ error }));
-  if (settled.error !== undefined) return settled.error.message;
-  assert.equal(settled.value.disposition, "failed");
-  return settled.value.outcome.message;
-}
-
 test("the configuration source runs each port binding's own value", async () => {
   const result = await runConfigurationSourceCase("per-binding-value", trailOperation);
 
@@ -207,10 +199,11 @@ test("the configuration source runs each port binding's own value", async () => 
   assert.equal(result.outcome, configurationSource.cases["per-binding-value"].expected.outcome);
 });
 
-test("a binding without the declared configuration key refuses", async () => {
-  assert.equal(
-    await refusalOf(runConfigurationSourceCase("missing-value", trailOperation)),
-    configurationSource.cases["missing-value"].expected.refusal);
+test("a binding without the declared configuration key refuses as a failed run", async () => {
+  const result = await runConfigurationSourceCase("missing-value", trailOperation);
+
+  assert.equal(result.disposition, configurationSource.cases["missing-value"].expected.disposition);
+  assert.deepEqual(result.outcome, configurationSource.cases["missing-value"].expected.outcome);
 });
 
 test("a configuration object declared json-text arrives as text", async () => {
@@ -220,8 +213,11 @@ test("a configuration object declared json-text arrives as text", async () => {
   assert.deepEqual(result.outcome, configurationSource.cases["object-value"].expected.outcome);
 });
 
-test("a for-each body carries no binding configuration and refuses", async () => {
-  assert.equal(
-    await refusalOf(runConfigurationSourceCase("fold-body", trailOperation)),
-    configurationSource.cases["fold-body"].expected.refusal);
+test("a for-each body carries no binding configuration and raises the refusal", async () => {
+  await assert.rejects(
+    () => runConfigurationSourceCase("fold-body", trailOperation),
+    (error) => {
+      assert.equal(error.message, configurationSource.cases["fold-body"].expected.raised);
+      return true;
+    });
 });

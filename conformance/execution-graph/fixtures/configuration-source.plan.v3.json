@@ -484,7 +484,11 @@
         "conformanceClosures": []
       },
       "expected": {
-        "refusal": "DECLARED_PROVIDER_CONFIGURATION_VALUE_MISSING:statement"
+        "disposition": "failed",
+        "outcome": {
+          "code": "CELL_EXECUTION_FAILED",
+          "message": "DECLARED_PROVIDER_CONFIGURATION_VALUE_MISSING:statement"
+        }
       }
     },
     "object-value": {
@@ -668,7 +672,7 @@
     "fold-body": {
       "planFixture": "for-each-parity.plan.v3.json",
       "expected": {
-        "refusal": "DECLARED_PROVIDER_CONFIGURATION_ABSENT:statement"
+        "raised": "DECLARED_PROVIDER_CONFIGURATION_ABSENT:statement"
       }
     }
   }

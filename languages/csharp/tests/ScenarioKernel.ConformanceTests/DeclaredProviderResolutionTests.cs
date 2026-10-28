@@ -405,11 +405,14 @@ public sealed class DeclaredProviderResolutionTests
     }
 
     [Fact]
-    public async Task Binding_without_the_declared_configuration_key_refuses()
+    public async Task Binding_without_the_declared_configuration_key_refuses_as_a_failed_run()
     {
-        Assert.Equal(
-            ConfigurationSourceCase("missing-value")["expected"]!["refusal"]!.GetValue<string>(),
-            await RefusalOf(() => RunConfigurationSourceCase("missing-value", TrailOperation())));
+        var expected = ConfigurationSourceCase("missing-value")["expected"]!;
+
+        var result = await RunConfigurationSourceCase("missing-value", TrailOperation());
+
+        Assert.Equal(expected["disposition"]!.GetValue<string>(), result["disposition"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(expected["outcome"], result["outcome"]));
     }
 
     [Fact]
@@ -424,11 +427,12 @@ public sealed class DeclaredProviderResolutionTests
     }
 
     [Fact]
-    public async Task For_each_body_carries_no_binding_configuration_and_refuses()
+    public async Task For_each_body_carries_no_binding_configuration_and_raises_the_refusal()
     {
-        Assert.Equal(
-            ConfigurationSourceCase("fold-body")["expected"]!["refusal"]!.GetValue<string>(),
-            await RefusalOf(() => RunConfigurationSourceCase("fold-body", TrailOperation())));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => RunConfigurationSourceCase("fold-body", TrailOperation()));
+
+        Assert.Equal(ConfigurationSourceCase("fold-body")["expected"]!["raised"]!.GetValue<string>(), error.Message);
     }
 
     private static JsonObject ConfigurationSourceFixture() => JsonNode.Parse(File.ReadAllText(Path.Combine(
@@ -509,22 +513,6 @@ public sealed class DeclaredProviderResolutionTests
             configuration,
             new JsonObject { ["plan"] = plan, ["input"] = source["input"]!.DeepClone() },
             new JsonObject { ["sdaRoot"] = RepositoryPaths.RepositoryRoot });
-    }
-
-    // A refusal reaches the caller as the failed run's outcome or, from a fold body, as the thrown error.
-    private static async Task<string> RefusalOf(Func<Task<JsonObject>> run)
-    {
-        JsonObject result;
-        try
-        {
-            result = await run();
-        }
-        catch (InvalidOperationException error)
-        {
-            return error.Message;
-        }
-        Assert.Equal("failed", result["disposition"]!.GetValue<string>());
-        return result["outcome"]!["message"]!.GetValue<string>();
     }
 
     private static (JsonObject Configuration, JsonObject Input) Fixture(string profileId)

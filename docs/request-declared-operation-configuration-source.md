@@ -101,9 +101,9 @@ first. The file holds one input (`"start"`), one provider profile and four cases
 | Case | Plan | Expected |
 | --- | --- | --- |
 | `per-binding-value` | two invoke-port cells in sequence on two ports, one profile, `statement` `"first"` and `"second"` | completed, outcome `"start/first/second"` |
-| `missing-value` | the same, with the second binding configuration holding `resultColumn` but no `statement` | `DECLARED_PROVIDER_CONFIGURATION_VALUE_MISSING:statement` |
+| `missing-value` | the same, with the second binding configuration holding `resultColumn` but no `statement` | failed run, outcome `{"code": "CELL_EXECUTION_FAILED", "message": "DECLARED_PROVIDER_CONFIGURATION_VALUE_MISSING:statement"}` |
 | `object-value` | one cell whose `statement` is the object `{"items": ["a", "b"]}` | completed, outcome `{"items": ["a", "b"]}` |
-| `fold-body` | `for-each-parity.plan.v3.json` with the profile bound to the body | `DECLARED_PROVIDER_CONFIGURATION_ABSENT:statement` |
+| `fold-body` | `for-each-parity.plan.v3.json` with the profile bound to the body | raised `DECLARED_PROVIDER_CONFIGURATION_ABSENT:statement` |
 
 Values are neutral text, not SQL. Each language supplies its own provider entry over its existing
 declared-provider fixture class, as the existing tests do. In the trail operation, each cell
@@ -121,10 +121,11 @@ They must assert:
 
 - (a) the same declared operation, bound on two ports with different `configuration.statement`
   values, runs each binding's own statement: the first cell sees `"first"`, the second `"second"`;
-- (b) the binding without the key refuses `DECLARED_PROVIDER_CONFIGURATION_VALUE_MISSING:statement`;
+- (b) the binding without the key refuses `DECLARED_PROVIDER_CONFIGURATION_VALUE_MISSING:statement`
+  as a failed run (`CELL_EXECUTION_FAILED`, the code as `outcome.message`) in every language;
 - (c) the operation run as a `for-each` body (`for-each-parity.plan.v3.json`; the fold body runs with
   the fold cell's configuration, `SemanticExecutionGraphScheduler.cs:1604-1606`, node
-  `scheduler.js:519`) refuses `DECLARED_PROVIDER_CONFIGURATION_ABSENT:statement`;
+  `scheduler.js:519`) raises `DECLARED_PROVIDER_CONFIGURATION_ABSENT:statement` in every language;
 - (d) an object value with `encoding: "json-text"` arrives as text that parses to the declared object;
 - (e) the existing `input`, `credential` and static-path tests pass unchanged;
 - (f) the three languages produce the same run outcome for (a).
@@ -142,26 +143,35 @@ Results, 2026-10-28, local working tree (Windows):
 | csharp `DeclaredProviderResolutionTests` | 14 passed (10 existing, 4 new) |
 | csharp full conformance (`-c Release`) | 573 passed, 18 skipped, 14 failed; the 14 are `WindowsLauncher*` process tests and fail identically on the baseline without this change |
 | python `test_declared_provider_operation.py` | 10 passed (6 existing, 4 new) |
-| python full conformance | 963 passed, 1 skipped, 19 failed; the 19 are in `test_windows_launcher.py` and fail identically on the baseline (959 passed) |
+| python full conformance | 963 passed, 1 skipped, 19 failed; the 19 are in `test_windows_launcher.py` and fail identically on the baseline (959 passed). Rerun after the containment repair: identical, no other test affected |
 | node `npm test` main list (run directly; local npm is broken) | 124 passed |
 | node `test:sej` list, including `declared-provider-operation.conformance.test.mjs` | 540 passed, 0 failed (541 tests) |
 | go `./platform ./conformance` | passed |
 | java | not run locally; no Java file changed |
 
-How a refusal reaches the caller differs by scheduler path, not by this change. The tests assert
-the code either way:
-- node and csharp contain a normal cell's refusal as a failed run (`CELL_EXECUTION_FAILED`, with
-  the code as `outcome.message`);
-- python's sequential `_execute_cell` path (`platform/execution_graph.py:1460`) raises it;
-- a fold body's refusal is raised in node and python.
-
-See section 6.
+How a refusal reaches the caller is now the same in every language, and the tests require the
+exact shape:
+- a normal cell's refusal is a failed run (`CELL_EXECUTION_FAILED`, the code as
+  `outcome.message`). Python's sequential `_execute_cell` path raised it until the parity repair
+  in section 6;
+- a fold body's refusal is raised. csharp runs `ExecuteFoldAsync` inside `PrepareCellAsync`,
+  outside the provider containment (`SemanticExecutionGraphScheduler.cs:1541-1546`); node and
+  python raise from their fold loops too.
 
 End-to-end acceptance on the live csharp kernel (consumer seam): after reinstall, one capability
 that `estate-purity/00` marks translatable is translated with its statement in port configuration
 and bound to the consumer's generic operation, and it runs its binding's statement. Translating a
 second capability adds no provider entry to `run-declared-graph-execute`: re-running
 `estate-purity/01` after each translation shows the provider-entry count unchanged.
+
+The consumer's generic statement operation needs a csharp, a node and a python entry. A
+csharp-only entry would make every capability translated onto it csharp-only: a Node or Python
+kernel would refuse it `PROVIDER_LANGUAGE_UNAVAILABLE`, a host configuration failure under
+ADR-0019 §4a. The shapes already exist in SDA's live wiring tests, which declare the same
+profile for node (`mssql`, `consumer-sql-server-vault-live-wiring.test.mjs:145-161`) and python
+(`pyodbc`, `test_consumer_sql_server_vault_live_wiring.py:147-167`), reading `statement` from
+`input`. The configuration-source and refusal steps of the live acceptance run on all three
+kernels.
 
 ## 6. Estate side already in place (do not re-declare)
 
@@ -177,13 +187,16 @@ Separate findings, not this request; each is its own unit of work:
 - Estate: the whole-row rewrite in `model-declare-port-provider-binding` makes revision storage
   quadratic in the number of bindings. This change stops the growth for translated capabilities;
   it does not repair the writer.
-- SDA scheduler parity: every scheduler states that "a cell's refusal is a cell outcome", and
-  node (`scheduler.js:491-495`), csharp (`SemanticExecutionGraphScheduler.cs:1541-1546`) and
-  python's concurrent dispatch path (`execution_graph.py:1017-1020`) contain it as
-  `CELL_EXECUTION_FAILED`. Python's sequential `_execute_cell` path (`execution_graph.py:1460`)
-  calls the provider without that containment, so the same declared refusal is a failed run in
-  node and a raised error in python. Fold-body refusals are raised rather than contained in node
-  and python. Closing this is a cross-language scheduler change with its own conformance.
+- SDA scheduler parity (closed by this change): every scheduler states that "a cell's refusal is
+  a cell outcome". Node (`scheduler.js:491-495`), csharp (`SemanticExecutionGraphScheduler.cs:1541-1546`)
+  and python's concurrent dispatch path (`execution_graph.py:1017-1020`) contained it as
+  `CELL_EXECUTION_FAILED`. Python's sequential `_execute_cell` path called the provider without
+  that containment, so the same declared refusal was a failed run in node and a raised error in
+  python. The compiler emits graph v1 unless the sources declare v2, so python took the
+  sequential path by default. The repair wraps that one provider call exactly as csharp does:
+  binding divergence before the call stays raised. The shared `missing-value` case now requires
+  the failed-run shape in every language. Fold-body refusals are raised in all three, which is
+  consistent; whether a fold body's refusal should become a cell outcome is a separate decision.
 
 ## 7. Future options (recorded, not admitted)
 
@@ -208,11 +221,12 @@ consumer contract); the provider profile id (it would let a program branch on pr
 - No source other than `configuration`; section 7 is a record, not scope.
 - No compiler change for `for-each` bodies; the one expression body on
   `sda-authority-transformation-port.v1` inside a fold stays a named gap.
-- No change to the static/factory provider path, the schedulers, the compilers or the overlay
-  builder.
+- No change to the static/factory provider path, the compilers or the overlay builder, and none
+  to the schedulers beyond the python refusal-containment parity repair (section 6).
 - No change to the `model-declare-port-provider-binding` writer (section 6, separate finding).
 - No retirement of the kernel-resident declared-read provider here.
-- Node and python acceptance does not gate the csharp install; csharp unblocks the live kernel.
+- Node and python acceptance does not gate the csharp install; csharp unblocks the live kernel
+  first. The platform still keeps all three kernels in live acceptance (`d0e6896`).
 
 ## 9. Exit criteria
 

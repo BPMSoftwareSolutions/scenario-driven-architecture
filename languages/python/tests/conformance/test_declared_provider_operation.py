@@ -246,16 +246,6 @@ def _run_configuration_source_case(case_id: str, operation: dict) -> dict:
     )
 
 
-def _refusal_of(case_id: str, operation: dict) -> str:
-    # A refusal reaches the caller as the failed run's outcome or, from a fold body, as the raised error.
-    try:
-        result = _run_configuration_source_case(case_id, operation)
-    except RuntimeError as error:
-        return str(error)
-    assert result["disposition"] == "failed"
-    return str(result["outcome"]["message"])
-
-
 def test_configuration_source_runs_each_port_bindings_own_value() -> None:
     expected = _CONFIGURATION_SOURCE["cases"]["per-binding-value"]["expected"]
 
@@ -265,9 +255,13 @@ def test_configuration_source_runs_each_port_bindings_own_value() -> None:
     assert result["outcome"] == expected["outcome"]
 
 
-def test_binding_without_the_declared_configuration_key_refuses() -> None:
-    assert _refusal_of("missing-value", _TRAIL_OPERATION) == (
-        _CONFIGURATION_SOURCE["cases"]["missing-value"]["expected"]["refusal"])
+def test_binding_without_the_declared_configuration_key_refuses_as_a_failed_run() -> None:
+    expected = _CONFIGURATION_SOURCE["cases"]["missing-value"]["expected"]
+
+    result = _run_configuration_source_case("missing-value", _TRAIL_OPERATION)
+
+    assert result["disposition"] == expected["disposition"]
+    assert result["outcome"] == expected["outcome"]
 
 
 def test_configuration_object_declared_json_text_arrives_as_text() -> None:
@@ -279,6 +273,8 @@ def test_configuration_object_declared_json_text_arrives_as_text() -> None:
     assert result["outcome"] == expected["outcome"]
 
 
-def test_for_each_body_carries_no_binding_configuration_and_refuses() -> None:
-    assert _refusal_of("fold-body", _TRAIL_OPERATION) == (
-        _CONFIGURATION_SOURCE["cases"]["fold-body"]["expected"]["refusal"])
+def test_for_each_body_carries_no_binding_configuration_and_raises_the_refusal() -> None:
+    with pytest.raises(RuntimeError) as raised:
+        _run_configuration_source_case("fold-body", _TRAIL_OPERATION)
+
+    assert str(raised.value) == _CONFIGURATION_SOURCE["cases"]["fold-body"]["expected"]["raised"]
