@@ -393,6 +393,140 @@ public sealed class DeclaredProviderResolutionTests
         Assert.Contains("ESTATE_PROVIDER_NOT_PERMITTED:fixture-carrier:port:fixture", error.Message);
     }
 
+    [Fact]
+    public async Task Configuration_source_runs_each_port_bindings_own_value()
+    {
+        var expected = ConfigurationSourceCase("per-binding-value")["expected"]!;
+
+        var result = await RunConfigurationSourceCase("per-binding-value", TrailOperation());
+
+        Assert.Equal(expected["disposition"]!.GetValue<string>(), result["disposition"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(expected["outcome"], result["outcome"]));
+    }
+
+    [Fact]
+    public async Task Binding_without_the_declared_configuration_key_refuses()
+    {
+        Assert.Equal(
+            ConfigurationSourceCase("missing-value")["expected"]!["refusal"]!.GetValue<string>(),
+            await RefusalOf(() => RunConfigurationSourceCase("missing-value", TrailOperation())));
+    }
+
+    [Fact]
+    public async Task Configuration_object_declared_json_text_arrives_as_text()
+    {
+        var expected = ConfigurationSourceCase("object-value")["expected"]!;
+
+        var result = await RunConfigurationSourceCase("object-value", EncodedOperation());
+
+        Assert.Equal(expected["disposition"]!.GetValue<string>(), result["disposition"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(expected["outcome"], result["outcome"]));
+    }
+
+    [Fact]
+    public async Task For_each_body_carries_no_binding_configuration_and_refuses()
+    {
+        Assert.Equal(
+            ConfigurationSourceCase("fold-body")["expected"]!["refusal"]!.GetValue<string>(),
+            await RefusalOf(() => RunConfigurationSourceCase("fold-body", TrailOperation())));
+    }
+
+    private static JsonObject ConfigurationSourceFixture() => JsonNode.Parse(File.ReadAllText(Path.Combine(
+        RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures",
+        "configuration-source.plan.v3.json")))!.AsObject();
+
+    private static JsonObject ConfigurationSourceCase(string caseId) =>
+        ConfigurationSourceFixture()["cases"]![caseId]!.AsObject();
+
+    // Each cell appends its own binding's statement to the trail it receives.
+    private static JsonObject TrailOperation() => JsonNode.Parse("""
+        {
+          "parameters": [
+            { "name": "trail", "source": "input", "path": "" },
+            { "name": "statement", "source": "configuration" }
+          ],
+          "program": [
+            {
+              "bind": "client",
+              "invocation": "new ConstructorFactoryProvider",
+              "arguments": [{
+                "op": "join",
+                "value": { "op": "array", "items": [
+                  { "op": "path", "from": "scope", "path": "trail" },
+                  { "op": "literal", "value": "/" },
+                  { "op": "path", "from": "scope", "path": "statement" }
+                ] }
+              }]
+            },
+            { "bind": "value", "invocation": "client.ReadPrefix" }
+          ],
+          "result": { "from": "value" }
+        }
+        """)!.AsObject();
+
+    private static JsonObject EncodedOperation() => JsonNode.Parse("""
+        {
+          "parameters": [{ "name": "statement", "source": "configuration", "encoding": "json-text" }],
+          "program": [
+            {
+              "bind": "client",
+              "invocation": "new ConstructorFactoryProvider",
+              "arguments": [{ "op": "path", "from": "scope", "path": "statement" }]
+            },
+            { "bind": "value", "invocation": "client.ReadPrefix" }
+          ],
+          "result": { "from": "value", "encoding": "json-text" }
+        }
+        """)!.AsObject();
+
+    private static async Task<JsonObject> RunConfigurationSourceCase(string caseId, JsonObject operation)
+    {
+        var fixture = ConfigurationSourceFixture();
+        var declared = fixture["cases"]![caseId]!.AsObject();
+        var source = declared["planFixture"] is JsonValue planFixture
+            ? JsonNode.Parse(File.ReadAllText(Path.Combine(
+                RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures",
+                planFixture.GetValue<string>())))!.AsObject()
+            : new JsonObject { ["plan"] = declared["plan"]!.DeepClone(), ["input"] = fixture["input"]!.DeepClone() };
+        var profileId = fixture["providerProfileId"]!.GetValue<string>();
+        var plan = (JsonObject)source["plan"]!.DeepClone();
+        foreach (var binding in plan["realizationOverlay"]!["providerBindings"]!.AsArray().OfType<JsonObject>())
+            binding["providerProfileId"] = profileId;
+        operation["operationId"] = "read";
+        var configuration = new JsonObject
+        {
+            ["rootExecutionId"] = fixture["rootExecutionId"]!.DeepClone(),
+            ["providers"] = new JsonArray(new JsonObject
+            {
+                ["providerProfileId"] = profileId,
+                ["type"] = typeof(ConstructorFactoryProvider).FullName!,
+                ["method"] = ".ctor",
+                ["factory"] = true,
+                ["operations"] = new JsonArray(operation)
+            })
+        };
+        return await SemanticExecutionGraphExecutionProvider.ExecuteSemanticExecutionGraph(
+            configuration,
+            new JsonObject { ["plan"] = plan, ["input"] = source["input"]!.DeepClone() },
+            new JsonObject { ["sdaRoot"] = RepositoryPaths.RepositoryRoot });
+    }
+
+    // A refusal reaches the caller as the failed run's outcome or, from a fold body, as the thrown error.
+    private static async Task<string> RefusalOf(Func<Task<JsonObject>> run)
+    {
+        JsonObject result;
+        try
+        {
+            result = await run();
+        }
+        catch (InvalidOperationException error)
+        {
+            return error.Message;
+        }
+        Assert.Equal("failed", result["disposition"]!.GetValue<string>());
+        return result["outcome"]!["message"]!.GetValue<string>();
+    }
+
     private static (JsonObject Configuration, JsonObject Input) Fixture(string profileId)
     {
         var fixture = JsonNode.Parse(File.ReadAllText(Path.Combine(

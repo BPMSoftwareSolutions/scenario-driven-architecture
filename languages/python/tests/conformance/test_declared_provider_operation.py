@@ -182,3 +182,103 @@ def test_missing_provider_entry_still_reports_binding_divergence() -> None:
             input_value,
             {"sdaRoot": str(_REPOSITORY_ROOT)},
         )
+
+_CONFIGURATION_SOURCE = json.loads((
+    _REPOSITORY_ROOT / "conformance/execution-graph/fixtures/configuration-source.plan.v3.json"
+).read_text())
+
+# Each cell appends its own binding's statement to the trail it receives.
+_TRAIL_OPERATION = {
+    "parameters": [
+        {"name": "trail", "source": "input", "path": ""},
+        {"name": "statement", "source": "configuration"},
+    ],
+    "program": [
+        {
+            "bind": "client",
+            "invocation": "connect",
+            "arguments": [{
+                "op": "join",
+                "value": {"op": "array", "items": [
+                    {"op": "path", "from": "scope", "path": "trail"},
+                    {"op": "literal", "value": "/"},
+                    {"op": "path", "from": "scope", "path": "statement"},
+                ]},
+            }],
+        },
+        {"bind": "value", "invocation": "client.read_prefix"},
+    ],
+    "result": {"from": "value"},
+}
+
+_ENCODED_OPERATION = {
+    "parameters": [{"name": "statement", "source": "configuration", "encoding": "json-text"}],
+    "program": [
+        {
+            "bind": "client",
+            "invocation": "connect",
+            "arguments": [{"op": "path", "from": "scope", "path": "statement"}],
+        },
+        {"bind": "value", "invocation": "client.read_prefix"},
+    ],
+    "result": {"from": "value", "encoding": "json-text"},
+}
+
+
+def _run_configuration_source_case(case_id: str, operation: dict) -> dict:
+    declared = _CONFIGURATION_SOURCE["cases"][case_id]
+    source = (
+        {"plan": declared["plan"], "input": _CONFIGURATION_SOURCE["input"]}
+        if "planFixture" not in declared
+        else json.loads((
+            _REPOSITORY_ROOT / "conformance/execution-graph/fixtures" / declared["planFixture"]
+        ).read_text())
+    )
+    plan = copy.deepcopy(source["plan"])
+    for binding in plan["realizationOverlay"]["providerBindings"]:
+        binding["providerProfileId"] = _CONFIGURATION_SOURCE["providerProfileId"]
+    provider = {**_PROVIDER, "providerProfileId": _CONFIGURATION_SOURCE["providerProfileId"],
+                "operations": [{"operationId": "read", **operation}]}
+    return execute_semantic_execution_graph(
+        {"rootExecutionId": _CONFIGURATION_SOURCE["rootExecutionId"], "providers": [provider]},
+        {"plan": plan, "input": copy.deepcopy(source["input"])},
+        {"sdaRoot": str(_REPOSITORY_ROOT)},
+    )
+
+
+def _refusal_of(case_id: str, operation: dict) -> str:
+    # A refusal reaches the caller as the failed run's outcome or, from a fold body, as the raised error.
+    try:
+        result = _run_configuration_source_case(case_id, operation)
+    except RuntimeError as error:
+        return str(error)
+    assert result["disposition"] == "failed"
+    return str(result["outcome"]["message"])
+
+
+def test_configuration_source_runs_each_port_bindings_own_value() -> None:
+    expected = _CONFIGURATION_SOURCE["cases"]["per-binding-value"]["expected"]
+
+    result = _run_configuration_source_case("per-binding-value", _TRAIL_OPERATION)
+
+    assert result["disposition"] == expected["disposition"]
+    assert result["outcome"] == expected["outcome"]
+
+
+def test_binding_without_the_declared_configuration_key_refuses() -> None:
+    assert _refusal_of("missing-value", _TRAIL_OPERATION) == (
+        _CONFIGURATION_SOURCE["cases"]["missing-value"]["expected"]["refusal"])
+
+
+def test_configuration_object_declared_json_text_arrives_as_text() -> None:
+    expected = _CONFIGURATION_SOURCE["cases"]["object-value"]["expected"]
+
+    result = _run_configuration_source_case("object-value", _ENCODED_OPERATION)
+
+    assert result["disposition"] == expected["disposition"]
+    assert result["outcome"] == expected["outcome"]
+
+
+def test_for_each_body_carries_no_binding_configuration_and_refuses() -> None:
+    assert _refusal_of("fold-body", _TRAIL_OPERATION) == (
+        _CONFIGURATION_SOURCE["cases"]["fold-body"]["expected"]["refusal"])

@@ -92,6 +92,19 @@ def _credential(parameter: Mapping[str, Any], input_value: Any, context: Mapping
     return value
 
 
+def _select_binding_configuration(graph_context: Any, path_text: str, name: str) -> Any:
+    # The configuration source reads only the invoking cell's port binding configuration.
+    cell_configuration = getattr(graph_context, "configuration", None)
+    binding = cell_configuration.get("binding") if isinstance(cell_configuration, Mapping) else None
+    configuration = binding.get("configuration") if isinstance(binding, Mapping) else None
+    if not isinstance(configuration, Mapping):
+        raise RuntimeError("DECLARED_PROVIDER_CONFIGURATION_ABSENT:" + name)
+    value = _select(configuration, path_text)
+    if value is None:
+        raise RuntimeError("DECLARED_PROVIDER_CONFIGURATION_VALUE_MISSING:" + name)
+    return value
+
+
 def _read_computed(target: Any, selector: Any) -> Any:
     if target is None:
         return None
@@ -119,16 +132,18 @@ def _create_operation_provider(entry: Mapping[str, Any], operation: Mapping[str,
     exported = _load_export(entry, str(context.get("sdaRoot")) if isinstance(context, Mapping) and context.get("sdaRoot") else None)
     export_name = str(entry.get("export") or entry.get("providerExport") or "")
 
-    def provider(input_value: Any, _graph_context: Any = None) -> Mapping[str, Any]:
+    def provider(input_value: Any, graph_context: Any = None) -> Mapping[str, Any]:
         scope: dict[str, Any] = {}
         for parameter in operation.get("parameters") or []:
             if not isinstance(parameter, Mapping) or not isinstance(parameter.get("name"), str):
                 raise RuntimeError("DECLARED_PROVIDER_PARAMETER_NAME_MISSING")
             name = str(parameter["name"])
             source = parameter.get("source")
-            if source == "input":
+            if source in ("input", "configuration"):
                 declared_path = parameter.get("path")
-                value = _select(input_value, declared_path if isinstance(declared_path, str) else name)
+                path_text = declared_path if isinstance(declared_path, str) else name
+                value = (_select(input_value, path_text) if source == "input"
+                         else _select_binding_configuration(graph_context, path_text, name))
                 if parameter.get("encoding") == "json-text" and not isinstance(value, str):
                     value = json.dumps(value, separators=(",", ":"))
                 scope[name] = value

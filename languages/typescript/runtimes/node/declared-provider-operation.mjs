@@ -115,16 +115,27 @@ async function resolveCredential(parameter, input, context) {
   return value;
 }
 
+// The configuration source reads only the invoking cell's port binding configuration.
+function selectBindingConfiguration(graphContext, pathText, name) {
+  const configuration = graphContext?.configuration?.binding?.configuration;
+  if (!isObject(configuration)) throw new Error("DECLARED_PROVIDER_CONFIGURATION_ABSENT:" + name);
+  const value = select(configuration, pathText);
+  if (value === undefined || value === null) throw new Error("DECLARED_PROVIDER_CONFIGURATION_VALUE_MISSING:" + name);
+  return value;
+}
+
 async function createOperationProvider(entry, operation, configuration, context) {
   const exported = await loadExport(entry, context);
-  return async function declaredOperationProvider(input) {
+  return async function declaredOperationProvider(input, graphContext) {
     const scope = {};
     for (const parameter of Array.isArray(operation.parameters) ? operation.parameters : []) {
       if (!isObject(parameter) || typeof parameter.name !== "string") {
         throw new Error("DECLARED_PROVIDER_PARAMETER_NAME_MISSING");
       }
-      if (parameter.source === "input") {
-        let value = select(input, parameter.path ?? parameter.name);
+      if (parameter.source === "input" || parameter.source === "configuration") {
+        const pathText = parameter.path ?? parameter.name;
+        let value = parameter.source === "input"
+          ? select(input, pathText) : selectBindingConfiguration(graphContext, pathText, parameter.name);
         if (parameter.encoding === "json-text" && typeof value !== "string") value = JSON.stringify(value);
         scope[parameter.name] = value;
       } else if (parameter.source === "credential") {

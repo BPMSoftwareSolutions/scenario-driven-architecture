@@ -119,7 +119,7 @@ public static class DeclaredProviderResolver
             ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
         var assemblyRef = entry["assembly"]?.GetValue<string>() ?? entry["providerAssembly"]?.GetValue<string>();
         var type = ResolveType(typeName, assemblyRef, context);
-        return (input, _, token) => ExecuteOperationAsync(entry, operation, type, input, resolveCredential, token);
+        return (input, context, token) => ExecuteOperationAsync(entry, operation, type, input, context, resolveCredential, token);
     }
 
     private static async ValueTask<GraphProviderOutcome> ExecuteOperationAsync(
@@ -127,6 +127,7 @@ public static class DeclaredProviderResolver
         JsonObject operation,
         Type type,
         JsonNode? input,
+        GraphExecutionContext? context,
         Func<JsonObject, JsonNode?, string?>? resolveCredential,
         CancellationToken cancellationToken)
     {
@@ -138,9 +139,10 @@ public static class DeclaredProviderResolver
             var source = parameter["source"]?.GetValue<string>()
                 ?? throw new InvalidOperationException("DECLARED_PROVIDER_PARAMETER_SOURCE_MISSING");
             object? value;
-            if (source == "input")
+            if (source is "input" or "configuration")
             {
-                value = SelectValue(input, parameter["path"]?.GetValue<string>() ?? name);
+                var path = parameter["path"]?.GetValue<string>() ?? name;
+                value = source == "input" ? SelectValue(input, path) : SelectBindingConfiguration(context, path, name);
                 if (parameter["encoding"]?.GetValue<string>() == "json-text" && value is not string)
                     value = ToNode(value)?.ToJsonString();
             }
@@ -445,6 +447,16 @@ public static class DeclaredProviderResolver
             return asTask.GetType().GetProperty("Result")?.GetValue(asTask);
         }
         return value;
+    }
+
+    // The configuration source reads only the invoking cell's port binding configuration.
+    private static object? SelectBindingConfiguration(GraphExecutionContext? context, string path, string name)
+    {
+        if (context?.Configuration?["binding"] is not JsonObject binding
+            || binding["configuration"] is not JsonObject configuration)
+            throw new InvalidOperationException("DECLARED_PROVIDER_CONFIGURATION_ABSENT:" + name);
+        return SelectValue(configuration, path)
+            ?? throw new InvalidOperationException("DECLARED_PROVIDER_CONFIGURATION_VALUE_MISSING:" + name);
     }
 
     private static string? ResolveDeclaredCredential(JsonObject parameter, JsonNode? input)

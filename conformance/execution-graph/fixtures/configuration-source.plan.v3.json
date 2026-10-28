@@ -1,0 +1,675 @@
+{
+  "fixtureType": "sda-declared-operation-configuration-source-fixture.v1",
+  "fixtureId": "configuration-source",
+  "description": "One declared operation bound on several ports reads each binding's own configuration (source: \"configuration\", rooted at binding.configuration). See docs/request-declared-operation-configuration-source.md.",
+  "providerProfileId": "configuration-source-profile",
+  "rootExecutionId": "configuration-source.execution",
+  "input": "start",
+  "cases": {
+    "per-binding-value": {
+      "canonicalGraphDigest": "sha256:e50129b5948c1c5753b46e2ee5f64d29891af97f4b20863713a2f42df8d6d690",
+      "plan": {
+        "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+        "target": "portable",
+        "capabilityId": "configuration-source",
+        "canonicalGraph": {
+          "graphType": "sda-semantic-execution-graph.v1",
+          "graphId": "graph:configuration-source:per-binding-value",
+          "graphVersion": "1.0.0",
+          "rootCellId": "cell:scenario:per-binding-value",
+          "authority": {
+            "capabilityId": "configuration-source",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sourceRefs": [
+              "configuration-source.authority.json"
+            ]
+          },
+          "cells": [
+            {
+              "cellId": "cell:mechanic:first",
+              "semanticAddress": "configuration-source/scenario/per-binding-value/operation/first",
+              "altitude": "mechanic",
+              "parentCellId": "cell:scenario:per-binding-value",
+              "input": {
+                "portId": "cell:mechanic:first:input",
+                "contractId": "semantic-value.v1"
+              },
+              "execution": {
+                "kind": "mechanic",
+                "authorityId": "operation:fixture-configuration-source",
+                "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "protocolRef": "cell-execution-protocol.v1",
+                "providerSlotId": "slot:first",
+                "configuration": {
+                  "kind": "invoke-port",
+                  "portId": "port:first",
+                  "binding": {
+                    "platformCapabilityId": "fixture:configuration-source-port",
+                    "configuration": {
+                      "statement": "first"
+                    }
+                  }
+                }
+              },
+              "outcome": {
+                "portId": "cell:mechanic:first:outcome",
+                "contractId": "semantic-value.v1",
+                "variants": [
+                  "SUCCESS"
+                ]
+              },
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/per-binding-value/operation/first"
+              ],
+              "sourceAuthorityDigests": [
+                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              ]
+            },
+            {
+              "cellId": "cell:mechanic:second",
+              "semanticAddress": "configuration-source/scenario/per-binding-value/operation/second",
+              "altitude": "mechanic",
+              "parentCellId": "cell:scenario:per-binding-value",
+              "input": {
+                "portId": "cell:mechanic:second:input",
+                "contractId": "semantic-value.v1"
+              },
+              "execution": {
+                "kind": "mechanic",
+                "authorityId": "operation:fixture-configuration-source",
+                "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "protocolRef": "cell-execution-protocol.v1",
+                "providerSlotId": "slot:second",
+                "configuration": {
+                  "kind": "invoke-port",
+                  "portId": "port:second",
+                  "binding": {
+                    "platformCapabilityId": "fixture:configuration-source-port",
+                    "configuration": {
+                      "statement": "second"
+                    }
+                  }
+                }
+              },
+              "outcome": {
+                "portId": "cell:mechanic:second:outcome",
+                "contractId": "semantic-value.v1",
+                "variants": [
+                  "SUCCESS"
+                ]
+              },
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/per-binding-value/operation/second"
+              ],
+              "sourceAuthorityDigests": [
+                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              ]
+            },
+            {
+              "cellId": "cell:scenario:per-binding-value",
+              "semanticAddress": "configuration-source/scenario/per-binding-value",
+              "altitude": "scenario",
+              "parentCellId": null,
+              "input": {
+                "portId": "cell:scenario:per-binding-value:input",
+                "contractId": "semantic-value.v1"
+              },
+              "execution": {
+                "kind": "scenario",
+                "authorityId": "authority:per-binding-value",
+                "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "protocolRef": "cell-execution-protocol.v1"
+              },
+              "outcome": {
+                "portId": "cell:scenario:per-binding-value:outcome",
+                "contractId": "semantic-value.v1",
+                "variants": [
+                  "SUCCESS"
+                ]
+              },
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/per-binding-value"
+              ],
+              "sourceAuthorityDigests": [
+                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "edgeId": "edge:per-binding-value:return",
+              "kind": "return",
+              "from": {
+                "cellId": "cell:mechanic:second",
+                "portId": "cell:mechanic:second:outcome"
+              },
+              "to": {
+                "cellId": "cell:scenario:per-binding-value",
+                "portId": "cell:scenario:per-binding-value:outcome"
+              },
+              "edgeContractId": "semantic-value.v1",
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/per-binding-value"
+              ]
+            },
+            {
+              "edgeId": "edge:per-binding-value:sequence:1",
+              "kind": "sequence",
+              "from": {
+                "cellId": "cell:mechanic:first",
+                "portId": "cell:mechanic:first:outcome"
+              },
+              "to": {
+                "cellId": "cell:mechanic:second",
+                "portId": "cell:mechanic:second:input"
+              },
+              "edgeContractId": "semantic-value.v1",
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/per-binding-value"
+              ]
+            }
+          ],
+          "decompositions": [
+            {
+              "parentCellId": "cell:scenario:per-binding-value",
+              "entryCellIds": [
+                "cell:mechanic:first"
+              ],
+              "exitCellIds": [
+                "cell:mechanic:second"
+              ],
+              "returnBindingAuthorityId": "binding:return:per-binding-value"
+            }
+          ],
+          "edgeGroups": [],
+          "recurrenceAuthorities": [],
+          "requiredProviderSlots": [
+            {
+              "slotId": "slot:first",
+              "cellId": "cell:mechanic:first",
+              "mechanicId": "fixture-configuration-source",
+              "profileConstraints": [
+                "profile-bound"
+              ]
+            },
+            {
+              "slotId": "slot:second",
+              "cellId": "cell:mechanic:second",
+              "mechanicId": "fixture-configuration-source",
+              "profileConstraints": [
+                "profile-bound"
+              ]
+            }
+          ]
+        },
+        "canonicalGraphDigest": "sha256:e50129b5948c1c5753b46e2ee5f64d29891af97f4b20863713a2f42df8d6d690",
+        "realizationOverlay": {
+          "overlayType": "execution-graph-realization-overlay.v1",
+          "overlayId": "overlay:graph:configuration-source:per-binding-value:portable",
+          "graphId": "graph:configuration-source:per-binding-value",
+          "canonicalGraphDigest": "sha256:e50129b5948c1c5753b46e2ee5f64d29891af97f4b20863713a2f42df8d6d690",
+          "targetId": "portable",
+          "providerBindings": [
+            {
+              "slotId": "slot:first",
+              "cellId": "cell:mechanic:first",
+              "mechanicId": "fixture-configuration-source",
+              "providerProfileId": "configuration-source-profile",
+              "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "implementationRef": "fixture-provider"
+            },
+            {
+              "slotId": "slot:second",
+              "cellId": "cell:mechanic:second",
+              "mechanicId": "fixture-configuration-source",
+              "providerProfileId": "configuration-source-profile",
+              "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "implementationRef": "fixture-provider"
+            }
+          ],
+          "physicalCells": [],
+          "physicalEdges": []
+        },
+        "realizedGraphDigest": "sha256:0094197f5e44cecbb3b60c54859eaa01d24fd54c7f299a0850fcf8d323b7fd8a",
+        "sourceMap": {},
+        "contractCatalog": {
+          "authorityType": "consumer-contract-authorities.v1",
+          "contracts": {}
+        },
+        "bindingAuthorities": [],
+        "cellProtocolVersion": "cell-execution-protocol.v1",
+        "conformanceClosures": []
+      },
+      "expected": {
+        "disposition": "completed",
+        "outcome": "start/first/second"
+      }
+    },
+    "missing-value": {
+      "canonicalGraphDigest": "sha256:84167dc1228f0a008c25235e8142b390e61b9d9a5cf960651deef8322f20a0eb",
+      "plan": {
+        "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+        "target": "portable",
+        "capabilityId": "configuration-source",
+        "canonicalGraph": {
+          "graphType": "sda-semantic-execution-graph.v1",
+          "graphId": "graph:configuration-source:missing-value",
+          "graphVersion": "1.0.0",
+          "rootCellId": "cell:scenario:missing-value",
+          "authority": {
+            "capabilityId": "configuration-source",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sourceRefs": [
+              "configuration-source.authority.json"
+            ]
+          },
+          "cells": [
+            {
+              "cellId": "cell:mechanic:first",
+              "semanticAddress": "configuration-source/scenario/missing-value/operation/first",
+              "altitude": "mechanic",
+              "parentCellId": "cell:scenario:missing-value",
+              "input": {
+                "portId": "cell:mechanic:first:input",
+                "contractId": "semantic-value.v1"
+              },
+              "execution": {
+                "kind": "mechanic",
+                "authorityId": "operation:fixture-configuration-source",
+                "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "protocolRef": "cell-execution-protocol.v1",
+                "providerSlotId": "slot:first",
+                "configuration": {
+                  "kind": "invoke-port",
+                  "portId": "port:first",
+                  "binding": {
+                    "platformCapabilityId": "fixture:configuration-source-port",
+                    "configuration": {
+                      "statement": "first"
+                    }
+                  }
+                }
+              },
+              "outcome": {
+                "portId": "cell:mechanic:first:outcome",
+                "contractId": "semantic-value.v1",
+                "variants": [
+                  "SUCCESS"
+                ]
+              },
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/missing-value/operation/first"
+              ],
+              "sourceAuthorityDigests": [
+                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              ]
+            },
+            {
+              "cellId": "cell:mechanic:unkeyed",
+              "semanticAddress": "configuration-source/scenario/missing-value/operation/unkeyed",
+              "altitude": "mechanic",
+              "parentCellId": "cell:scenario:missing-value",
+              "input": {
+                "portId": "cell:mechanic:unkeyed:input",
+                "contractId": "semantic-value.v1"
+              },
+              "execution": {
+                "kind": "mechanic",
+                "authorityId": "operation:fixture-configuration-source",
+                "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "protocolRef": "cell-execution-protocol.v1",
+                "providerSlotId": "slot:unkeyed",
+                "configuration": {
+                  "kind": "invoke-port",
+                  "portId": "port:unkeyed",
+                  "binding": {
+                    "platformCapabilityId": "fixture:configuration-source-port",
+                    "configuration": {
+                      "resultColumn": "value"
+                    }
+                  }
+                }
+              },
+              "outcome": {
+                "portId": "cell:mechanic:unkeyed:outcome",
+                "contractId": "semantic-value.v1",
+                "variants": [
+                  "SUCCESS"
+                ]
+              },
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/missing-value/operation/unkeyed"
+              ],
+              "sourceAuthorityDigests": [
+                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              ]
+            },
+            {
+              "cellId": "cell:scenario:missing-value",
+              "semanticAddress": "configuration-source/scenario/missing-value",
+              "altitude": "scenario",
+              "parentCellId": null,
+              "input": {
+                "portId": "cell:scenario:missing-value:input",
+                "contractId": "semantic-value.v1"
+              },
+              "execution": {
+                "kind": "scenario",
+                "authorityId": "authority:missing-value",
+                "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "protocolRef": "cell-execution-protocol.v1"
+              },
+              "outcome": {
+                "portId": "cell:scenario:missing-value:outcome",
+                "contractId": "semantic-value.v1",
+                "variants": [
+                  "SUCCESS"
+                ]
+              },
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/missing-value"
+              ],
+              "sourceAuthorityDigests": [
+                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "edgeId": "edge:missing-value:return",
+              "kind": "return",
+              "from": {
+                "cellId": "cell:mechanic:unkeyed",
+                "portId": "cell:mechanic:unkeyed:outcome"
+              },
+              "to": {
+                "cellId": "cell:scenario:missing-value",
+                "portId": "cell:scenario:missing-value:outcome"
+              },
+              "edgeContractId": "semantic-value.v1",
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/missing-value"
+              ]
+            },
+            {
+              "edgeId": "edge:missing-value:sequence:1",
+              "kind": "sequence",
+              "from": {
+                "cellId": "cell:mechanic:first",
+                "portId": "cell:mechanic:first:outcome"
+              },
+              "to": {
+                "cellId": "cell:mechanic:unkeyed",
+                "portId": "cell:mechanic:unkeyed:input"
+              },
+              "edgeContractId": "semantic-value.v1",
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/missing-value"
+              ]
+            }
+          ],
+          "decompositions": [
+            {
+              "parentCellId": "cell:scenario:missing-value",
+              "entryCellIds": [
+                "cell:mechanic:first"
+              ],
+              "exitCellIds": [
+                "cell:mechanic:unkeyed"
+              ],
+              "returnBindingAuthorityId": "binding:return:missing-value"
+            }
+          ],
+          "edgeGroups": [],
+          "recurrenceAuthorities": [],
+          "requiredProviderSlots": [
+            {
+              "slotId": "slot:first",
+              "cellId": "cell:mechanic:first",
+              "mechanicId": "fixture-configuration-source",
+              "profileConstraints": [
+                "profile-bound"
+              ]
+            },
+            {
+              "slotId": "slot:unkeyed",
+              "cellId": "cell:mechanic:unkeyed",
+              "mechanicId": "fixture-configuration-source",
+              "profileConstraints": [
+                "profile-bound"
+              ]
+            }
+          ]
+        },
+        "canonicalGraphDigest": "sha256:84167dc1228f0a008c25235e8142b390e61b9d9a5cf960651deef8322f20a0eb",
+        "realizationOverlay": {
+          "overlayType": "execution-graph-realization-overlay.v1",
+          "overlayId": "overlay:graph:configuration-source:missing-value:portable",
+          "graphId": "graph:configuration-source:missing-value",
+          "canonicalGraphDigest": "sha256:84167dc1228f0a008c25235e8142b390e61b9d9a5cf960651deef8322f20a0eb",
+          "targetId": "portable",
+          "providerBindings": [
+            {
+              "slotId": "slot:first",
+              "cellId": "cell:mechanic:first",
+              "mechanicId": "fixture-configuration-source",
+              "providerProfileId": "configuration-source-profile",
+              "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "implementationRef": "fixture-provider"
+            },
+            {
+              "slotId": "slot:unkeyed",
+              "cellId": "cell:mechanic:unkeyed",
+              "mechanicId": "fixture-configuration-source",
+              "providerProfileId": "configuration-source-profile",
+              "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "implementationRef": "fixture-provider"
+            }
+          ],
+          "physicalCells": [],
+          "physicalEdges": []
+        },
+        "realizedGraphDigest": "sha256:caae63cab8140227e3b70686665e5aeb200064e7b11e6a95d472b581e17edd79",
+        "sourceMap": {},
+        "contractCatalog": {
+          "authorityType": "consumer-contract-authorities.v1",
+          "contracts": {}
+        },
+        "bindingAuthorities": [],
+        "cellProtocolVersion": "cell-execution-protocol.v1",
+        "conformanceClosures": []
+      },
+      "expected": {
+        "refusal": "DECLARED_PROVIDER_CONFIGURATION_VALUE_MISSING:statement"
+      }
+    },
+    "object-value": {
+      "canonicalGraphDigest": "sha256:e6ae885854fb306192116e36d84c46b61a95713d3090977b727e30def7b65608",
+      "plan": {
+        "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+        "target": "portable",
+        "capabilityId": "configuration-source",
+        "canonicalGraph": {
+          "graphType": "sda-semantic-execution-graph.v1",
+          "graphId": "graph:configuration-source:object-value",
+          "graphVersion": "1.0.0",
+          "rootCellId": "cell:scenario:object-value",
+          "authority": {
+            "capabilityId": "configuration-source",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sourceRefs": [
+              "configuration-source.authority.json"
+            ]
+          },
+          "cells": [
+            {
+              "cellId": "cell:mechanic:shaped",
+              "semanticAddress": "configuration-source/scenario/object-value/operation/shaped",
+              "altitude": "mechanic",
+              "parentCellId": "cell:scenario:object-value",
+              "input": {
+                "portId": "cell:mechanic:shaped:input",
+                "contractId": "semantic-value.v1"
+              },
+              "execution": {
+                "kind": "mechanic",
+                "authorityId": "operation:fixture-configuration-source",
+                "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "protocolRef": "cell-execution-protocol.v1",
+                "providerSlotId": "slot:shaped",
+                "configuration": {
+                  "kind": "invoke-port",
+                  "portId": "port:shaped",
+                  "binding": {
+                    "platformCapabilityId": "fixture:configuration-source-port",
+                    "configuration": {
+                      "statement": {
+                        "items": [
+                          "a",
+                          "b"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "outcome": {
+                "portId": "cell:mechanic:shaped:outcome",
+                "contractId": "semantic-value.v1",
+                "variants": [
+                  "SUCCESS"
+                ]
+              },
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/object-value/operation/shaped"
+              ],
+              "sourceAuthorityDigests": [
+                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              ]
+            },
+            {
+              "cellId": "cell:scenario:object-value",
+              "semanticAddress": "configuration-source/scenario/object-value",
+              "altitude": "scenario",
+              "parentCellId": null,
+              "input": {
+                "portId": "cell:scenario:object-value:input",
+                "contractId": "semantic-value.v1"
+              },
+              "execution": {
+                "kind": "scenario",
+                "authorityId": "authority:object-value",
+                "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "protocolRef": "cell-execution-protocol.v1"
+              },
+              "outcome": {
+                "portId": "cell:scenario:object-value:outcome",
+                "contractId": "semantic-value.v1",
+                "variants": [
+                  "SUCCESS"
+                ]
+              },
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/object-value"
+              ],
+              "sourceAuthorityDigests": [
+                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "edgeId": "edge:object-value:return",
+              "kind": "return",
+              "from": {
+                "cellId": "cell:mechanic:shaped",
+                "portId": "cell:mechanic:shaped:outcome"
+              },
+              "to": {
+                "cellId": "cell:scenario:object-value",
+                "portId": "cell:scenario:object-value:outcome"
+              },
+              "edgeContractId": "semantic-value.v1",
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "sourcePointers": [
+                "configuration-source.authority.json#/scenario/object-value"
+              ]
+            }
+          ],
+          "decompositions": [
+            {
+              "parentCellId": "cell:scenario:object-value",
+              "entryCellIds": [
+                "cell:mechanic:shaped"
+              ],
+              "exitCellIds": [
+                "cell:mechanic:shaped"
+              ],
+              "returnBindingAuthorityId": "binding:return:object-value"
+            }
+          ],
+          "edgeGroups": [],
+          "recurrenceAuthorities": [],
+          "requiredProviderSlots": [
+            {
+              "slotId": "slot:shaped",
+              "cellId": "cell:mechanic:shaped",
+              "mechanicId": "fixture-configuration-source",
+              "profileConstraints": [
+                "profile-bound"
+              ]
+            }
+          ]
+        },
+        "canonicalGraphDigest": "sha256:e6ae885854fb306192116e36d84c46b61a95713d3090977b727e30def7b65608",
+        "realizationOverlay": {
+          "overlayType": "execution-graph-realization-overlay.v1",
+          "overlayId": "overlay:graph:configuration-source:object-value:portable",
+          "graphId": "graph:configuration-source:object-value",
+          "canonicalGraphDigest": "sha256:e6ae885854fb306192116e36d84c46b61a95713d3090977b727e30def7b65608",
+          "targetId": "portable",
+          "providerBindings": [
+            {
+              "slotId": "slot:shaped",
+              "cellId": "cell:mechanic:shaped",
+              "mechanicId": "fixture-configuration-source",
+              "providerProfileId": "configuration-source-profile",
+              "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "implementationRef": "fixture-provider"
+            }
+          ],
+          "physicalCells": [],
+          "physicalEdges": []
+        },
+        "realizedGraphDigest": "sha256:68776c78bd2fdf9b89017c983da168e1ec987333398dea7caa16e9057489ec13",
+        "sourceMap": {},
+        "contractCatalog": {
+          "authorityType": "consumer-contract-authorities.v1",
+          "contracts": {}
+        },
+        "bindingAuthorities": [],
+        "cellProtocolVersion": "cell-execution-protocol.v1",
+        "conformanceClosures": []
+      },
+      "expected": {
+        "disposition": "completed",
+        "outcome": {
+          "items": [
+            "a",
+            "b"
+          ]
+        }
+      }
+    },
+    "fold-body": {
+      "planFixture": "for-each-parity.plan.v3.json",
+      "expected": {
+        "refusal": "DECLARED_PROVIDER_CONFIGURATION_ABSENT:statement"
+      }
+    }
+  }
+}
