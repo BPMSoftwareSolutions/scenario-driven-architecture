@@ -107,6 +107,13 @@
       "factory": true
     },
     {
+      "providerProfileId": "generic-capability-invocation-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "bootstrap/RequestNamedCapabilityInvocationProvider.cs",
+      "providerExport": "CreateRequestNamedCapabilityInvocationProvider",
+      "factory": true
+    },
+    {
       "providerProfileId": "node:provider:sda-argv-reading-port.v1",
       "effectClassification": "effect",
       "providerModule": "Consumer/ProcessArgumentsProvider.cs",
@@ -241,6 +248,13 @@
     },
     {
       "platformCapabilityId": "sda-node-consumer-runtime.v1",
+      "kind": "direct",
+      "providerModule": "bootstrap/RequestNamedCapabilityInvocationProvider.cs",
+      "providerExport": "InvokeRequestNamedCapability",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "generic-capability-invocation.v1",
       "kind": "direct",
       "providerModule": "bootstrap/RequestNamedCapabilityInvocationProvider.cs",
       "providerExport": "InvokeRequestNamedCapability",

@@ -296,6 +296,89 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
         Assert.Equal(vector["expectedCode"]!.GetValue<string>(), error.Message);
     }
 
+    private static readonly Lazy<JsonObject> Identities = new(() =>
+    {
+        var path = Path.Combine(RepositoryPaths.RepositoryRoot,
+            "conformance", "corpus", "request-named-capability-invocation", "identities.v1.json");
+        return JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+    });
+
+    private static IEnumerable<string> IdentityMembers(string section, string member) =>
+        Identities.Value[section]!.AsArray().Select(item => item![member]!.GetValue<string>());
+
+    // A bound cell carries its port binding's configuration; a for-each body
+    // carries only the fold cell's own configuration.
+    private static GraphExecutionContext IdentityInvokingContext(string contextId, string profileId, JsonObject configuration) =>
+        contextId == "fold-body"
+            ? new GraphExecutionContext("graph:identity", "cell:identity", "cell:identity:1", "identity.execution",
+                profileId, (JsonObject)configuration.DeepClone(), null, null, FoldIndex: 0)
+            : new GraphExecutionContext("graph:identity", "cell:identity", "cell:identity:1", "identity.execution",
+                profileId, new JsonObject { ["binding"] = new JsonObject { ["configuration"] = configuration.DeepClone() } },
+                null, null);
+
+    [Fact]
+    public void Every_identity_of_the_request_named_body_is_the_same_registry_entry()
+    {
+        var registry = JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.RepositoryRoot,
+            "kernel", "semantic-authority", "consumer", "csharp-mechanic-registry.authority.v1.json")))!.AsObject();
+        string Shape(JsonArray entries, string key, string id, params string[] members)
+        {
+            var entry = entries.OfType<JsonObject>().FirstOrDefault(item => item[key]?.GetValue<string>() == id);
+            Assert.True(entry is not null, $"missing {id}");
+            return string.Join("|", members.Select(member => entry![member]?.ToJsonString() ?? "null"));
+        }
+        var profiles = IdentityMembers("schedulerProfiles", "providerProfileId")
+            .Select(id => Shape(registry["schedulerProviders"]!.AsArray(), "providerProfileId", id,
+                "providerModule", "providerExport", "factory", "effectClassification"))
+            .ToList();
+        Assert.All(profiles, profile => Assert.Equal(profiles[0], profile));
+        var ports = IdentityMembers("directPorts", "platformCapabilityId")
+            .Select(id => Shape(registry["eventPorts"]!.AsArray(), "platformCapabilityId", id,
+                "kind", "providerModule", "providerExport", "invocation"))
+            .ToList();
+        Assert.All(ports, port => Assert.Equal(ports[0], port));
+    }
+
+    [Theory]
+    [MemberData(nameof(RefusalVectorIds))]
+    public async Task Every_scheduler_profile_raises_the_refusal_from_a_bound_cell_and_a_for_each_body(string vectorId)
+    {
+        var vector = Vector(vectorId);
+        var invocationChain = (vector["invocationChain"] as JsonArray)?.Select(item => item!.GetValue<string>());
+        var providers = MechanicRegistry.ResolveSchedulerProviders(
+            RepositoryPaths.RepositoryRoot, KernelHostBindings.Empty, Carrier(invocationChain));
+        foreach (var profileId in IdentityMembers("schedulerProfiles", "providerProfileId"))
+            foreach (var contextId in IdentityMembers("invokingContexts", "contextId"))
+            {
+                var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                    await providers[profileId](vector["input"]?.DeepClone(),
+                        IdentityInvokingContext(contextId, profileId, vector["configuration"]!.AsObject()),
+                        CancellationToken.None));
+                Assert.True(vector["expectedCode"]!.GetValue<string>() == error.Message,
+                    $"{profileId} {contextId}: {error.Message}");
+            }
+    }
+
+    [Theory]
+    [MemberData(nameof(RefusalVectorIds))]
+    public async Task Every_direct_port_raises_the_refusal(string vectorId)
+    {
+        var vector = Vector(vectorId);
+        var invocationChain = (vector["invocationChain"] as JsonArray)?.Select(item => item!.GetValue<string>());
+        foreach (var platformCapabilityId in IdentityMembers("directPorts", "platformCapabilityId"))
+        {
+            var mechanic = MechanicRegistry.ResolvePlatformMechanic(
+                new JsonObject { ["platformCapabilityId"] = platformCapabilityId },
+                RepositoryPaths.RepositoryRoot,
+                new Dictionary<string, GraphProvider>(StringComparer.Ordinal),
+                carrier: Carrier(invocationChain));
+            Assert.True(mechanic is not null, platformCapabilityId);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await mechanic!((JsonObject)vector["configuration"]!.DeepClone(), vector["input"]?.DeepClone(), new JsonObject()));
+            Assert.True(vector["expectedCode"]!.GetValue<string>() == error.Message, $"{platformCapabilityId}: {error.Message}");
+        }
+    }
+
     [Theory]
     [MemberData(nameof(ScenarioOutputVectorIds))]
     public void Scenario_output_vector_resolves_the_declared_output(string vectorId)

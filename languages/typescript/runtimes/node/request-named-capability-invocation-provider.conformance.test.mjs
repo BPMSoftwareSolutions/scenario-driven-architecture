@@ -8,7 +8,7 @@ import {
   invokeRequestNamedCapability,
   scenarioOutput
 } from "./request-named-capability-invocation-provider.mjs";
-import { resolveSchedulerProviders } from "../../src/kernel/bootstrap/mechanic-registry.mjs";
+import { resolvePlatformMechanic, resolveSchedulerProviders } from "../../src/kernel/bootstrap/mechanic-registry.mjs";
 import { sealTrustedInvocationContext, trustedInvocationRequestDigest, verifyTrustedInvocation }
   from "../../src/kernel/bootstrap/trusted-invocation-authority.mjs";
 import { DATA_ACCESS_AUTHORITY_GROUND_READ } from "../../src/kernel/bootstrap/data-access.mjs";
@@ -464,4 +464,61 @@ test("the direct event port runs the child boot marked nested, with no process-i
   assert.equal(returns[0].kind, "return");
   assert.equal(returns[0].rootExecutionId, "execution:graph:" + NESTED_COMPILE_CAPABILITY,
     "the child return carries the child's own default root");
+});
+
+const identities = JSON.parse(fs.readFileSync(path.join(repositoryRoot,
+  "conformance/corpus/request-named-capability-invocation/identities.v1.json"), "utf8"));
+const identityRefusals = corpus.vectors.filter(vector => vector.family === "refuse");
+
+// A bound cell carries its port binding's configuration; a for-each body
+// carries only the fold cell's own configuration.
+function identityInvokingContext(contextId, configuration) {
+  return contextId === "fold-body" ? { configuration, foldIndex: 0 } : { configuration: { binding: { configuration } } };
+}
+
+test("every identity of the request-named body is the same registry entry", () => {
+  const registry = JSON.parse(fs.readFileSync(path.join(repositoryRoot,
+    "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json"), "utf8"));
+  const profiles = identities.schedulerProfiles.map(identity => {
+    const entry = (registry.schedulerProviders ?? []).find(item => item.providerProfileId === identity.providerProfileId);
+    assert.ok(entry, `missing scheduler provider ${identity.providerProfileId}`);
+    const { providerModule, providerExport, factory, effectClassification } = entry;
+    return { providerModule, providerExport, factory, effectClassification };
+  });
+  for (const profile of profiles) assert.deepEqual(profile, profiles[0]);
+  const ports = identities.directPorts.map(identity => {
+    const entry = (registry.eventPorts ?? []).find(item => item.platformCapabilityId === identity.platformCapabilityId);
+    assert.ok(entry, `missing direct port ${identity.platformCapabilityId}`);
+    const { kind, providerModule, providerExport, invocation } = entry;
+    return { kind, providerModule, providerExport, invocation };
+  });
+  for (const port of ports) assert.deepEqual(port, ports[0]);
+});
+
+test("every scheduler profile raises each declared refusal from a bound cell and a for-each body", async () => {
+  for (const vector of identityRefusals) {
+    const providers = await resolveSchedulerProviders(repositoryRoot, { invocationChain: vector.invocationChain ?? [] });
+    for (const identity of identities.schedulerProfiles) {
+      for (const invoking of identities.invokingContexts) {
+        await assert.rejects(
+          () => providers[identity.providerProfileId](structuredClone(vector.input),
+            identityInvokingContext(invoking.contextId, vector.configuration)),
+          error => error.message === vector.expectedCode,
+          `${identity.providerProfileId} ${invoking.contextId} ${vector.vectorId}`);
+      }
+    }
+  }
+});
+
+test("every direct port raises each declared refusal", async () => {
+  for (const identity of identities.directPorts) {
+    const mechanic = await resolvePlatformMechanic({ platformCapabilityId: identity.platformCapabilityId }, { sdaRoot: repositoryRoot });
+    assert.equal(typeof mechanic, "function", identity.platformCapabilityId);
+    for (const vector of identityRefusals) {
+      await assert.rejects(
+        () => mechanic(vector.configuration, structuredClone(vector.input), { invocationChain: vector.invocationChain }),
+        error => error.message === vector.expectedCode,
+        `${identity.platformCapabilityId} ${vector.vectorId}`);
+    }
+  }
 });

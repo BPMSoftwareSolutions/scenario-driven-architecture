@@ -19,6 +19,7 @@ import pytest
 from scenario_kernel.kernel.bootstrap import declared_operation_carrier
 from scenario_kernel.kernel.bootstrap.data_access import DataAccess
 from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
+from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_platform_mechanic, resolve_scheduler_providers
 from scenario_kernel.platform.request_named_capability_invocation_provider import (
     create_request_named_capability_invocation_provider,
     invoke_request_named_capability,
@@ -363,3 +364,65 @@ def test_inventory_registry_declares_the_request_named_profiles_and_direct_event
         "providerExport": "invoke_request_named_capability",
         "invocation": "configuration",
     }
+
+
+IDENTITIES = json.loads(
+    (REPOSITORY_ROOT / "conformance/corpus/request-named-capability-invocation/identities.v1.json")
+    .read_text(encoding="utf-8")
+)
+
+
+def _identity_invoking_context(context_id: str, configuration: Mapping[str, Any]) -> dict[str, Any]:
+    # A bound cell carries its port binding's configuration; a for-each body
+    # carries only the fold cell's own configuration.
+    if context_id == "fold-body":
+        return {"configuration": configuration, "foldIndex": 0}
+    return {"configuration": {"binding": {"configuration": configuration}}}
+
+
+def test_every_identity_of_the_request_named_body_is_the_same_registry_entry() -> None:
+    registry = json.loads(
+        (REPOSITORY_ROOT / "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json")
+        .read_text(encoding="utf-8")
+    )
+    providers = {entry["providerProfileId"]: entry for entry in registry["schedulerProviders"]}
+    profiles = [
+        {member: providers[identity["providerProfileId"]].get(member)
+         for member in ("providerModule", "providerExport", "factory", "effectClassification")}
+        for identity in IDENTITIES["schedulerProfiles"]
+    ]
+    assert all(profile == profiles[0] for profile in profiles)
+    ports = [
+        {member: next(entry for entry in registry["eventPorts"]
+                      if entry.get("platformCapabilityId") == identity["platformCapabilityId"]).get(member)
+         for member in ("kind", "providerModule", "providerExport", "invocation")}
+        for identity in IDENTITIES["directPorts"]
+    ]
+    assert all(port == ports[0] for port in ports)
+
+
+@pytest.mark.parametrize("vector", REFUSAL_VECTORS, ids=lambda vector: vector["vectorId"])
+def test_every_scheduler_profile_raises_the_refusal_from_a_bound_cell_and_a_for_each_body(
+    vector: dict[str, Any],
+) -> None:
+    providers = resolve_scheduler_providers(
+        REPOSITORY_ROOT, {"invocationChain": tuple(vector.get("invocationChain") or ())})
+    for identity in IDENTITIES["schedulerProfiles"]:
+        for invoking in IDENTITIES["invokingContexts"]:
+            with pytest.raises(RuntimeError) as refusal:
+                providers[identity["providerProfileId"]](
+                    copy.deepcopy(vector["input"]),
+                    _identity_invoking_context(invoking["contextId"], vector["configuration"]))
+            assert str(refusal.value) == vector["expectedCode"], (identity, invoking)
+
+
+@pytest.mark.parametrize("vector", REFUSAL_VECTORS, ids=lambda vector: vector["vectorId"])
+def test_every_direct_port_raises_the_refusal(vector: dict[str, Any]) -> None:
+    for identity in IDENTITIES["directPorts"]:
+        mechanic = resolve_platform_mechanic(
+            {"platformCapabilityId": identity["platformCapabilityId"]}, REPOSITORY_ROOT)
+        assert callable(mechanic), identity
+        with pytest.raises(RuntimeError) as refusal:
+            mechanic(vector["configuration"], copy.deepcopy(vector["input"]),
+                     {"invocationChain": tuple(vector.get("invocationChain") or ())})
+        assert str(refusal.value) == vector["expectedCode"], identity

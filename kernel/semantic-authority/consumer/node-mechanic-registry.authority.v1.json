@@ -128,6 +128,13 @@
       "providerModule": "request-named-capability-invocation-provider.mjs",
       "providerExport": "createRequestNamedCapabilityInvocationProvider",
       "factory": true
+    },
+    {
+      "providerProfileId": "generic-capability-invocation-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "request-named-capability-invocation-provider.mjs",
+      "providerExport": "createRequestNamedCapabilityInvocationProvider",
+      "factory": true
     }
   ],
   "executionPatterns": [
@@ -278,6 +285,13 @@
     },
     {
       "platformCapabilityId": "sda-node-consumer-runtime.v1",
+      "kind": "direct",
+      "providerModule": "request-named-capability-invocation-provider.mjs",
+      "providerExport": "invokeRequestNamedCapability",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "generic-capability-invocation.v1",
       "kind": "direct",
       "providerModule": "request-named-capability-invocation-provider.mjs",
       "providerExport": "invokeRequestNamedCapability",

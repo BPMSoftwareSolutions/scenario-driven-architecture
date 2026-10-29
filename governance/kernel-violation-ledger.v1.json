@@ -136,7 +136,10 @@
         "languages/python/src/scenario_kernel/kernel/bootstrap/database_connect_boundary.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/database_read_session.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/resident_session.py",
-        "languages/python/src/scenario_kernel/kernel/bootstrap/mysql_data_source_provider.py"
+        "languages/python/src/scenario_kernel/kernel/bootstrap/mysql_data_source_provider.py",
+        "languages/csharp/src/ScenarioKernel/bootstrap/RequestNamedCapabilityInvocationProvider.cs",
+        "languages/typescript/runtimes/node/request-named-capability-invocation-provider.mjs",
+        "languages/python/src/scenario_kernel/platform/request_named_capability_invocation_provider.py"
       ],
       "lawRefs": [
         "ADR-0016",

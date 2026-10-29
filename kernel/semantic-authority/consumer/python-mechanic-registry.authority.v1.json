@@ -99,6 +99,13 @@
       "providerModule": "platform/request_named_capability_invocation_provider.py",
       "providerExport": "create_request_named_capability_invocation_provider",
       "factory": true
+    },
+    {
+      "providerProfileId": "generic-capability-invocation-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/request_named_capability_invocation_provider.py",
+      "providerExport": "create_request_named_capability_invocation_provider",
+      "factory": true
     }
   ],
   "executionPatterns": [
@@ -205,6 +212,13 @@
     },
     {
       "platformCapabilityId": "sda-node-consumer-runtime.v1",
+      "kind": "direct",
+      "providerModule": "platform/request_named_capability_invocation_provider.py",
+      "providerExport": "invoke_request_named_capability",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "generic-capability-invocation.v1",
       "kind": "direct",
       "providerModule": "platform/request_named_capability_invocation_provider.py",
       "providerExport": "invoke_request_named_capability",

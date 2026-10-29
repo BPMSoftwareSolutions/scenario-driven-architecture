@@ -73,7 +73,12 @@ and **1 ledger-integrity entry** (KV-012).
 - **KV-001/KV-002** remove the kernel's data-access concern. The old
   `sda-kernel-boot-data-access-authority` schemas are not a safe harbor; ADR-0016
   assigns connections, SQL/dialect semantics, sessions and persistence to the
-  host/consumer.
+  host/consumer. KV-001 also holds the request-named capability invocation body
+  in all three languages (reached as `generic-capability-invocation.v1`): the
+  nested invocation itself is the resolver's recursion (ADR-0019 §7), but its live
+  branch adopts the parent's pinned read session and reads its child's authority
+  with `authoritySource: DATABASE`. That branch closes with KV-001's boot
+  conversion.
 - **KV-003** removes governed HTTP, external observation and external connector
   bodies. The generic effect envelope and observation/effect classification stay.
 - **KV-004** removes filesystem and repository providers, including the

@@ -1615,6 +1615,45 @@
       ],
       "implementationRef": "languages/python/src/scenario_kernel/platform/request_named_capability_invocation_provider.py",
       "conformanceRef": "languages/python/tests/conformance/test_request_named_capability_invocation.py"
+    },
+    {
+      "capabilityId": "generic-capability-invocation.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Bootstrap.RequestNamedCapabilityInvocationProvider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "scenario-invocation"
+      ],
+      "implementationRef": "languages/csharp/src/ScenarioKernel/bootstrap/RequestNamedCapabilityInvocationProvider.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/RequestNamedCapabilityInvocationProviderTests.cs"
+    },
+    {
+      "capabilityId": "generic-capability-invocation.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "request-named-capability-invocation-provider.mjs#invokeRequestNamedCapability",
+      "providesMechanics": [
+        "event-port-invocation",
+        "scenario-invocation"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/request-named-capability-invocation-provider.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/request-named-capability-invocation-provider.conformance.test.mjs"
+    },
+    {
+      "capabilityId": "generic-capability-invocation.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "python",
+      "provider": "scenario_kernel.platform.request_named_capability_invocation_provider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "scenario-invocation"
+      ],
+      "implementationRef": "languages/python/src/scenario_kernel/platform/request_named_capability_invocation_provider.py",
+      "conformanceRef": "languages/python/tests/conformance/test_request_named_capability_invocation.py"
     }
   ]
 }

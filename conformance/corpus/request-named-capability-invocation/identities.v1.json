@@ -1,0 +1,17 @@
+{
+  "corpusType": "request-named-capability-invocation-identities.v1",
+  "description": "The identities that reach the request-named capability invocation body in every obligation registry (csharp, node, python). generic-capability-invocation.v1 and generic-capability-invocation-provider.v1 are the neutral identity (ADR-0019 sections 4a and 7); the sda-node-consumer-runtime.v1 identities are retained while the estate repoints its bindings and are removed when the estate's rows show no binding on them. Every scheduler profile and every direct port listed here must resolve to the same body and raise the same declared code for every refusal vector of request-named-invocation.v1.json.",
+  "schedulerProfiles": [
+    { "providerProfileId": "generic-capability-invocation-provider.v1", "status": "current" },
+    { "providerProfileId": "node:provider:sda-node-consumer-runtime.v1", "status": "retiring" },
+    { "providerProfileId": "csharp:provider:sda-node-consumer-runtime.v1", "status": "retiring" }
+  ],
+  "directPorts": [
+    { "platformCapabilityId": "generic-capability-invocation.v1", "status": "current" },
+    { "platformCapabilityId": "sda-node-consumer-runtime.v1", "status": "retiring" }
+  ],
+  "invokingContexts": [
+    { "contextId": "bound-cell", "configurationShape": "binding.configuration" },
+    { "contextId": "fold-body", "configurationShape": "cell configuration, no binding" }
+  ]
+}

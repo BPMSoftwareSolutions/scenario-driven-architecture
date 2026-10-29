@@ -13,7 +13,7 @@ A capability is not a supplier identity. `PARITY` means every obligation target 
 | --- | ---: |
 | CLASS_MEMBER | 32 |
 | INTERNAL | 1 |
-| PARITY | 7 |
+| PARITY | 8 |
 | PARITY_OWED | 20 |
 | RESOLVER_DETAIL | 8 |
 | SUPERSEDED | 1 |
@@ -48,6 +48,7 @@ The 13-mechanic profile in `sda-platform-mechanic-parity.semantic-authority.json
 
 | Capability | Kind | Catalog targets | Registry targets | Status | Class / note |
 | --- | --- | --- | --- | --- | --- |
+| generic-capability-invocation.v1 | event-port | csharp+node+python | csharp+node+python | PARITY | - |
 | sda-argv-reading-port.v1 | event-port | - | csharp | INTERNAL | csharp boot resolver detail for process arguments; every target reads its own argv natively and no port parity is owed. |
 | sda-authority-state-projection.v1 | state-projection | csharp+node+python | node | PARITY | - |
 | sda-authority-transformation-port.v1 | event-port | csharp+node+python | csharp+node | CLASS_MEMBER | semantic-transformation |
