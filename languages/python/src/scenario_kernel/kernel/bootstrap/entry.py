@@ -468,7 +468,9 @@ def _execute_kernel_command_in_session(
     """
 
     read_query = counting_query(session, session_evidence)
-    data_access = create_data_access(query=read_query, authority=session.authority)
+    data_access = create_data_access(
+        query=read_query, authority=session.authority, declarations=session.declarations
+    )
     if prepare_envelope is not None:
         # Resolve grammar and delivery under this same authority/model pin.
         with span("command-vocabulary"):
@@ -522,6 +524,7 @@ def _execute_kernel_command_in_session(
         evidence = outcome.get("evidence")
         if isinstance(evidence, dict):
             evidence["readSession"] = session_evidence.as_dict()
+            evidence["declarations"] = data_access.declarations.as_dict()
             timings = evidence.get("timings")
             if not isinstance(timings, dict):
                 timings = {"unit": "milliseconds", "queries": {}}

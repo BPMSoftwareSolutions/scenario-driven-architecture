@@ -72,19 +72,30 @@ public sealed class ResidentEnvelopeLease
 
 public sealed class DatabaseResidentSession : IResidentSession
 {
+    /// <summary>
+    /// The reuse row's declared declaration generation: a value the estate
+    /// declares to change on every committed write that can change a
+    /// declaration read's result. A row without it reports no generation, so
+    /// the resolver's declaration cache stays off.
+    /// </summary>
+    public const string DeclarationGenerationColumn = "declaration_generation";
+
     private readonly IResidentSessionGround ground;
     private readonly int queryRowLimit;
     private readonly int requestTimeoutMs;
+    private readonly DeclarationCache declarations;
     private GroundCache? cache;
     private bool connected;
 
     private sealed record GroundCache(JsonNode? ReuseKey, JsonObject Authority, string ViewDefinitionDigest);
 
-    public DatabaseResidentSession(IResidentSessionGround ground, int queryRowLimit, int requestTimeoutMs)
+    public DatabaseResidentSession(
+        IResidentSessionGround ground, int queryRowLimit, int requestTimeoutMs, DeclarationCache? declarations = null)
     {
         this.ground = ground;
         this.queryRowLimit = queryRowLimit;
         this.requestTimeoutMs = requestTimeoutMs;
+        this.declarations = declarations ?? DeclarationCache.Process;
     }
 
     public static DatabaseResidentSession Create(KernelBootConfiguration bootConfiguration) =>
@@ -112,16 +123,17 @@ public sealed class DatabaseResidentSession : IResidentSession
             if (cache is not null) envelope.Pinned["view_definition_digest"] = cache.ViewDefinitionDigest;
             var reused = false;
             JsonObject authority;
+            JsonObject reuseRow;
             if (cache is null)
             {
                 authority = await ground.ReadGroundAuthorityAsync(envelope, cancellationToken);
-                var reuseKey = await ReadReuseKeyAsync(envelope, authority, evidence, cancellationToken);
-                cache = await RefreshAsync(envelope, authority, reuseKey, evidence, cancellationToken);
+                reuseRow = await ReadReuseRowAsync(envelope, authority, evidence, cancellationToken);
+                cache = await RefreshAsync(envelope, authority, reuseRow["reuse_key"], evidence, cancellationToken);
             }
             else
             {
-                var reuseKey = await ReadReuseKeyAsync(envelope, cache.Authority, evidence, cancellationToken);
-                if (JsonNode.DeepEquals(reuseKey, cache.ReuseKey))
+                reuseRow = await ReadReuseRowAsync(envelope, cache.Authority, evidence, cancellationToken);
+                if (JsonNode.DeepEquals(reuseRow["reuse_key"], cache.ReuseKey))
                 {
                     authority = cache.Authority;
                     reused = true;
@@ -129,7 +141,7 @@ public sealed class DatabaseResidentSession : IResidentSession
                 else
                 {
                     authority = await ground.ReadGroundAuthorityAsync(envelope, cancellationToken);
-                    cache = await RefreshAsync(envelope, authority, reuseKey, evidence, cancellationToken);
+                    cache = await RefreshAsync(envelope, authority, reuseRow["reuse_key"], evidence, cancellationToken);
                 }
             }
             envelope.Pinned["view_definition_digest"] = cache.ViewDefinitionDigest;
@@ -143,6 +155,7 @@ public sealed class DatabaseResidentSession : IResidentSession
             evidence.Reused = reused;
             evidence.SetupMs = Elapsed(started);
             var dataAccess = await DataAccess.CreateAsync(CarrierQuery(envelope, evidence, cancellationToken), authority);
+            dataAccess.Declarations = declarations.Begin(DeclarationGeneration(reuseRow, envelope.Pinned));
             var capturedEnvelope = envelope;
             var capturedCookie = cookie;
             return new ResidentEnvelopeLease
@@ -184,7 +197,7 @@ public sealed class DatabaseResidentSession : IResidentSession
 
     public ValueTask DisposeAsync() => ground.DisposeAsync();
 
-    private async Task<JsonNode?> ReadReuseKeyAsync(
+    private async Task<JsonObject> ReadReuseRowAsync(
         ResidentPinnedEnvelope envelope,
         JsonObject authority,
         ReadSessionEvidence evidence,
@@ -199,8 +212,25 @@ public sealed class DatabaseResidentSession : IResidentSession
         var row = ((result["recordsets"] as JsonArray)?[0] as JsonArray)?[0] as JsonObject;
         if (row?["reuse_key"] is null)
             throw new InvalidOperationException("REUSE_GENERATION_ROW_NOT_DECLARED");
-        return row["reuse_key"];
+        return row;
     }
+
+    /// <summary>
+    /// The generation the declaration cache keys on: the estate's declared
+    /// declaration generation joined with this envelope's snapshot pin, so a
+    /// changed pin refreshes exactly as a changed generation does. A reuse row
+    /// without the declared column reports none.
+    /// </summary>
+    private static JsonObject? DeclarationGeneration(JsonObject reuseRow, JsonObject pinned) =>
+        reuseRow[DeclarationGenerationColumn] is JsonNode generation
+            ? new JsonObject
+            {
+                ["declarationGeneration"] = generation.DeepClone(),
+                ["snapshotId"] = pinned["snapshot_id"]?.DeepClone(),
+                ["projectionDigest"] = pinned["projection_id"]?.DeepClone(),
+                ["viewDefinitionDigest"] = pinned["view_definition_digest"]?.DeepClone()
+            }
+            : null;
 
     private async Task<GroundCache> RefreshAsync(
         ResidentPinnedEnvelope envelope,

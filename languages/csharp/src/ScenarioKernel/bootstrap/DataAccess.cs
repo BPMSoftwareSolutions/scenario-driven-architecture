@@ -86,6 +86,13 @@ public sealed class DataAccess
 
     public JsonObject Authority { get; }
 
+    /// <summary>
+    /// The envelope's view of the resolver's declaration cache, set by the
+    /// source that reports the envelope's generation (the resident session).
+    /// Every other data access reads every resolution, as before.
+    /// </summary>
+    public DeclarationEnvelope Declarations { get; set; } = DeclarationEnvelope.Uncached();
+
     public static async Task<JsonObject> LoadAuthorityAsync(DataAccessQuery query)
     {
         var ground = await query(DataAccessAuthority.GroundRead, null, new JsonObject

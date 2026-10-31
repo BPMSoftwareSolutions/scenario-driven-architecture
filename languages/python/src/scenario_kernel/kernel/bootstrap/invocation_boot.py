@@ -879,6 +879,7 @@ def invoke_declared_capability(
         evidence = outcome.get("evidence")
         if isinstance(evidence, dict):
             evidence["readSession"] = session_evidence.as_dict()
+            evidence["declarations"] = data_access.declarations.as_dict()
             timings = evidence.get("timings")
             if isinstance(timings, dict):
                 timings["processSetup"] = setup_time

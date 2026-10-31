@@ -25,6 +25,7 @@ from typing import Any
 from .command_timeline import span
 from .data_access import DataAccess, create_data_access, read_ground_authority
 from .data_access_authority_schema import assert_data_access_authority
+from .declaration_cache import PROCESS_DECLARATION_CACHE, DeclarationCache
 from .database_read_session import (
     ReadQuerySession,
     ReadSessionEvidence,
@@ -43,6 +44,11 @@ from .invocation_boot import counting_query
 # changes whenever the cached ground authority or model-definition digest would.
 REUSE_GENERATION_READ_ID = "reuse-generation"
 _REUSE_KEY_MEMBER = "reuse_key"
+# The reuse row's declared declaration generation: a value the estate declares
+# to change on every committed write that can change a declaration read's
+# result. A row without it reports no generation, so the resolver's declaration
+# cache stays off.
+DECLARATION_GENERATION_COLUMN = "declaration_generation"
 
 # The sentinel for "the loaded authority declares no reuse key": it never
 # compares equal to a captured key, so the cache is never reused unproven.
@@ -58,8 +64,8 @@ class ResidentSessionFatal(RuntimeError):
         self.exit_code = exit_code
 
 
-def reuse_generation_key(data_access: DataAccess) -> object:
-    """Execute the declared reuse read and return its key, or ``_NO_REUSE_KEY``.
+def reuse_generation_row(data_access: DataAccess) -> Mapping[str, Any] | None:
+    """Execute the declared reuse read and return its row, or ``None`` when undeclared.
 
     An absent read is not a reuse proof: the ground and definitions are re-read
     for that envelope. A read that exists but returns no ``reuse_key`` is a
@@ -70,7 +76,7 @@ def reuse_generation_key(data_access: DataAccess) -> object:
         result = data_access.read(REUSE_GENERATION_READ_ID, {}, {"rowLimit": 1})
     except RuntimeError as error:
         if str(error).startswith("DATA_ACCESS_READ_NOT_DECLARED:"):
-            return _NO_REUSE_KEY
+            return None
         raise
     recordsets = result.get("recordsets") if isinstance(result, Mapping) else None
     rows = recordsets[0] if isinstance(recordsets, list) and recordsets and isinstance(recordsets[0], list) else None
@@ -80,7 +86,32 @@ def reuse_generation_key(data_access: DataAccess) -> object:
             "DATA_ACCESS_REUSE_GENERATION_MALFORMED:" + REUSE_GENERATION_READ_ID,
             f"The declared {REUSE_GENERATION_READ_ID} read returned no reuse_key.",
         )
-    return row[_REUSE_KEY_MEMBER]
+    return row
+
+
+def reuse_generation_key(data_access: DataAccess) -> object:
+    """The declared reuse read's key, or ``_NO_REUSE_KEY`` when the read is undeclared."""
+
+    row = reuse_generation_row(data_access)
+    return _NO_REUSE_KEY if row is None else row[_REUSE_KEY_MEMBER]
+
+
+def declaration_generation(row: Mapping[str, Any] | None, pinned: Mapping[str, object]) -> dict[str, Any] | None:
+    """The generation the declaration cache keys on.
+
+    The estate's declared declaration generation joined with this envelope's
+    snapshot pin, so a changed pin refreshes exactly as a changed generation
+    does. A reuse row without the declared column reports none.
+    """
+
+    if row is None or row.get(DECLARATION_GENERATION_COLUMN) is None:
+        return None
+    return {
+        "declarationGeneration": row[DECLARATION_GENERATION_COLUMN],
+        "snapshotId": pinned.get("snapshot_id"),
+        "projectionDigest": pinned.get("projection_id"),
+        "viewDefinitionDigest": pinned.get("view_definition_digest"),
+    }
 
 
 def _fatal_code(error: BaseException) -> str:
@@ -94,10 +125,18 @@ def _fatal_code(error: BaseException) -> str:
 class ResidentReadSession:
     """One private connection, one pinned envelope transaction at a time."""
 
-    def __init__(self, *, connect: Callable[[], Any], query_row_limit: int, request_timeout_ms: int) -> None:
+    def __init__(
+        self,
+        *,
+        connect: Callable[[], Any],
+        query_row_limit: int,
+        request_timeout_ms: int,
+        declaration_cache: DeclarationCache | None = None,
+    ) -> None:
         self._connect = connect
         self._query_row_limit = query_row_limit
         self._request_timeout_ms = request_timeout_ms
+        self._declaration_cache = declaration_cache if declaration_cache is not None else PROCESS_DECLARATION_CACHE
         self._connection: Any = None
         self._authority: Mapping[str, Any] | None = None
         self._view_definition_digest: str | None = None
@@ -125,8 +164,8 @@ class ResidentReadSession:
         session: ReadQuerySession,
         read_query: Callable[..., Any],
         evidence: ReadSessionEvidence,
-    ) -> tuple[Mapping[str, Any], str]:
-        """The authority and model-definition digest this envelope runs under.
+    ) -> tuple[Mapping[str, Any], str, Mapping[str, Any] | None]:
+        """The authority, model-definition digest and reuse row this envelope runs under.
 
         The declared reuse read runs under the same applock as the pin. When it
         equals the cached key and the cache exists, both cached values are
@@ -135,9 +174,10 @@ class ResidentReadSession:
         """
 
         if self._authority is not None and self._view_definition_digest is not None:
-            key = reuse_generation_key(create_data_access(query=read_query, authority=self._authority))
+            row = reuse_generation_row(create_data_access(query=read_query, authority=self._authority))
+            key = _NO_REUSE_KEY if row is None else row[_REUSE_KEY_MEMBER]
             if key is not _NO_REUSE_KEY and key == self._reuse_key:
-                return self._authority, self._view_definition_digest
+                return self._authority, self._view_definition_digest, row
         evidence.queries += 1
         authority = read_ground_authority(session)
         assert_data_access_authority(authority)
@@ -147,13 +187,14 @@ class ResidentReadSession:
                 "DATA_ACCESS_SESSION_POLICY_NOT_DECLARED",
                 "The loaded data-access authority declares no session policy.",
             )
-        key = reuse_generation_key(create_data_access(query=read_query, authority=authority))
+        row = reuse_generation_row(create_data_access(query=read_query, authority=authority))
+        key = _NO_REUSE_KEY if row is None else row[_REUSE_KEY_MEMBER]
         definitions = model_definitions(cursor, _session_policy_statement(policy, "modelDefinitions"))
         view_definition_digest = digest_bytes(stable(definitions).encode("utf-8"))
         self._authority = authority
         self._view_definition_digest = view_definition_digest
         self._reuse_key = key
-        return authority, view_definition_digest
+        return authority, view_definition_digest, row
 
     def run_envelope(
         self,
@@ -181,11 +222,12 @@ class ResidentReadSession:
                     pinned=pinned, query_row_limit=self._query_row_limit, _cursor=cursor
                 )
                 read_query = counting_query(session, evidence)
-                authority, view_definition_digest = self._resolve_authority(
+                authority, view_definition_digest, reuse_row = self._resolve_authority(
                     cursor, session, read_query, evidence
                 )
                 pinned["view_definition_digest"] = view_definition_digest
                 session.authority = authority
+                session.declarations = self._declaration_cache.begin(declaration_generation(reuse_row, pinned))
                 policy = authority.get("sessionPolicy")
                 if not isinstance(policy, Mapping):
                     raise ResidentSessionFatal(

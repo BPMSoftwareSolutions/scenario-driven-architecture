@@ -1,0 +1,61 @@
+{
+  "serviceLevelType": "kernel-envelope-service-level.v1",
+  "description": "The kernel's service-level agreement for resident delivery (docs/request-declaration-generation-cache.md, section 3), declared once so the timing-coherence harness and the estate's reading consume one declaration instead of prose. Targets were ratified on 2026-10-31; a change is ratified first and recorded in the request.",
+  "requestRef": "docs/request-declaration-generation-cache.md",
+  "ratified": "2026-10-31",
+  "provider": "sda-kernel resident delivery (csharp, node, python)",
+  "window": "from the kernel beginning an envelope to writing that envelope's result line",
+  "populations": [
+    { "populationId": "warm", "rule": "readSession.connections == 0 and declarations.generationReused == true and declarations.read == 0" },
+    { "populationId": "new-selection", "rule": "declarations.generationReused == true and declarations.read > 0" },
+    { "populationId": "refresh", "rule": "declarations.generationReused == false" },
+    { "populationId": "uncached", "rule": "declarations.generationDigest == null" }
+  ],
+  "indicators": [
+    { "indicatorId": "SLI-1", "name": "kernel envelope overhead", "unit": "milliseconds",
+      "definition": "timings.processTotal minus host provider time; host provider time is the sum of cell durationMilliseconds over cells whose provider profile is classified effect in the registry that resolved it, excluding the profiles that invoke a capability (conformance/corpus/request-named-capability-invocation/identities.v1.json), whose children are counted instead" },
+    { "indicatorId": "SLI-2", "name": "definition resolution time", "unit": "milliseconds", "source": "declarations.resolveMilliseconds" },
+    { "indicatorId": "SLI-3", "name": "definition reads", "unit": "count", "source": "declarations.read" },
+    { "indicatorId": "SLI-4", "name": "freshness", "unit": "verdict",
+      "definition": "for each installed writer, an envelope begun after the writer's commit resolves the written definition" },
+    { "indicatorId": "SLI-5", "name": "equivalence", "unit": "verdict",
+      "definition": "cached and uncached delivery of the same envelope produce equal disposition, outcome, cell and edge testimony, canonicalGraphDigest, realizedGraphDigest and observedPathDigest" },
+    { "indicatorId": "SLI-6", "name": "unaccounted overhead", "unit": "milliseconds", "source": "read-invocation-timing unaccountedOverheadMilliseconds" },
+    { "indicatorId": "SLI-7", "name": "session setup", "unit": "milliseconds", "source": "timings.processSetup" },
+    { "indicatorId": "SLI-8", "name": "kernel failure", "unit": "count",
+      "definition": "an envelope whose result line is a kernel failure record, or whose kernel process ends without writing one" },
+    { "indicatorId": "SLI-9", "name": "warm share", "unit": "ratio", "definition": "the share of sampled envelopes in each population; reported, with no objective" }
+  ],
+  "objectives": [
+    { "objectiveId": "SLO-1", "indicatorId": "SLI-1", "populationId": "warm", "target": { "p50": 200, "p95": 400 }, "judged": false,
+      "note": "judged only once the unexplained pre-step time is attributed against first result 4" },
+    { "objectiveId": "SLO-2a", "indicatorId": "SLI-3", "populationId": "warm", "target": { "equals": 0, "share": 1.0 }, "errorBudget": 0,
+      "rule": "no selection already resolved under the same generation and pin is read again" },
+    { "objectiveId": "SLO-2b", "indicatorId": "SLI-2", "populationId": "warm", "target": { "p95": 25 }, "provisional": true,
+      "note": "provisional until the uncached baseline exists" },
+    { "objectiveId": "SLO-3", "indicatorId": "SLI-2", "populationId": ["refresh", "new-selection"], "target": { "p95RatioToUncachedBaseline": 1.10 } },
+    { "objectiveId": "SLO-4", "indicatorId": "SLI-4", "target": { "share": 1.0 }, "errorBudget": 0, "dependsOn": "E1" },
+    { "objectiveId": "SLO-5", "indicatorId": "SLI-5", "target": { "share": 1.0 }, "errorBudget": 0 },
+    { "objectiveId": "SLO-6", "indicatorId": "SLI-6", "target": { "absoluteMaximum": 5, "share": 1.0 }, "errorBudget": 0 },
+    { "objectiveId": "SLO-7", "indicatorId": "SLI-7", "populationId": "warm", "target": { "p95": 300 },
+      "note": "carried as KV-001 debt; leaves this agreement when session setup moves to the host" },
+    { "objectiveId": "SLO-8", "indicatorId": "SLI-8", "target": { "equals": 0, "sample": 200 }, "errorBudget": 0 }
+  ],
+  "firstResults": [
+    { "resultId": 1, "metric": "warm declaration reads", "objectiveId": "SLO-2a", "desired": "zero for already-cached selections" },
+    { "resultId": 2, "metric": "warm declaration resolution", "objectiveId": "SLO-2b", "desired": "p95 <= 25 ms (proposed)" },
+    { "resultId": 3, "metric": "cached versus uncached behavior", "objectiveId": "SLO-5", "desired": "100% semantic and digest equivalence" },
+    { "resultId": 4, "metric": "entire warm envelope", "indicatorIds": ["SLI-1", "SLI-7"], "populationId": "warm",
+      "desired": "measured p50, p95 and p99 of the whole kernel window, host provider time and the remainder (session setup and kernel overhead)" }
+  ],
+  "protocol": {
+    "workloads": ["W1: a single-definition declared read (read-run-evidence)", "W2: an invocation that resolves five or more definitions, named by the host in the receipt"],
+    "warmUpDiscarded": 5,
+    "warmSample": 200,
+    "refreshSample": 20,
+    "percentiles": "nearest-rank",
+    "report": ["p50", "p95", "p99", "max", "count"],
+    "retention": "receipts in the estate's evidence lane; the API keeps only its newest 200 runs",
+    "cadence": "every SDA pin the platform takes, and before any target changes"
+  }
+}

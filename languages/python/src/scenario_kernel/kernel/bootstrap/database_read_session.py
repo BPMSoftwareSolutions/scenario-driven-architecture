@@ -33,6 +33,7 @@ import pyodbc
 
 from .data_access import read_ground_authority
 from .data_access_authority_schema import assert_data_access_authority
+from .declaration_cache import DeclarationEnvelope
 
 PIN_MODEL_APPLOCK = (
     "DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='sidefx:model-write',"
@@ -210,6 +211,10 @@ class ReadQuerySession:
     # consumer on this session builds its DataAccess from this document rather
     # than repeating the ground read.
     authority: Mapping[str, object] | None = None
+    # The envelope's view of the resolver's declaration cache, set by the
+    # resident session that reports the envelope's generation; every other
+    # session reads every resolution.
+    declarations: DeclarationEnvelope | None = None
 
     def __call__(self, statement: str, options: Mapping[str, object] | None = None) -> dict[str, object]:
         declared: Mapping[str, object] = options or {}

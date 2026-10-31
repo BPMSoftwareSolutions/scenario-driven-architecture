@@ -109,7 +109,7 @@
       "status": "OPEN",
       "disposition": "MOVE_TO_HOST",
       "estateTaskId": "knc-data-access-and-persistence",
-      "summary": "SDA implements data-access primitives, database sessions, persistence bindings, MySQL/JSON source providers and data-access authority inside the kernel runtime. ADR-0016 assigns all of this to the host/consumer.",
+      "summary": "SDA implements data-access primitives, database sessions, persistence bindings, MySQL/JSON source providers and data-access authority inside the kernel runtime. ADR-0016 assigns all of this to the host/consumer. The resident sessions also report the estate's declared declaration generation (the reuse row's declaration_generation column) and carry the envelope's view of the resolver's declaration cache on the data access (docs/request-declaration-generation-cache.md); that reporting is interim surface inside these paths and moves to the host provider's result envelope at the boot conversion. The declaration cache modules themselves (DeclarationCache.cs, declaration-cache.mjs, declaration_cache.py) are resolver work, not KV-001.",
       "paths": [
         "languages/csharp/src/ScenarioKernel/bootstrap/DataAccess.cs",
         "languages/csharp/src/ScenarioKernel/bootstrap/DataAccessSources.cs",

@@ -130,7 +130,8 @@ public static class ResidentDelivery
         }
         KernelEntry.ApplyProcessEvidence(
             result, lease.Evidence, lease.SetupMs,
-            (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency);
+            (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency,
+            lease.DataAccess.Declarations);
         return result;
     }
 

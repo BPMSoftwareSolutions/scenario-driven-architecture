@@ -19,6 +19,13 @@ public sealed record AuthorityBundle(
 /// </summary>
 public static class AuthorityRead
 {
+    /// <summary>
+    /// Resolves through the envelope's declaration cache: a selection already
+    /// resolved under the same generation and pin is served without a read.
+    /// The selection and the read options form the key, so a different
+    /// selection or option is a different read. Supplied mechanics are returned
+    /// as supplied, exactly as an uncached read returns them.
+    /// </summary>
     public static async Task<AuthorityBundle> ReadAuthorityAsync(
         DataAccess dataAccess,
         JsonObject selection,
@@ -28,6 +35,39 @@ public static class AuthorityRead
         JsonObject? mechanics = null,
         JsonObject? timings = null,
         CancellationToken cancellationToken = default)
+    {
+        var entry = new JsonObject
+        {
+            ["read"] = "capability-authority",
+            ["selection"] = selection.DeepClone(),
+            ["retainObjects"] = retainObjects,
+            ["resolution"] = resolution,
+            ["documents"] = documents,
+            ["mechanicsSupplied"] = mechanics is not null
+        };
+        var bundle = await dataAccess.Declarations.ResolveAsync(
+            entry,
+            () => ReadDeclaredAuthorityAsync(dataAccess, selection, retainObjects, resolution, documents, mechanics, timings),
+            Copy);
+        return mechanics is null ? bundle : bundle with { Mechanics = mechanics };
+    }
+
+    private static AuthorityBundle Copy(AuthorityBundle bundle) => new(
+        (JsonObject)bundle.Selection.DeepClone(),
+        (JsonObject)bundle.Authority.DeepClone(),
+        (JsonObject)bundle.Closure.DeepClone(),
+        bundle.Resolutions?.DeepClone() as JsonObject,
+        (JsonObject)bundle.Mechanics.DeepClone(),
+        (JsonObject)bundle.GraphSource.DeepClone());
+
+    private static async Task<AuthorityBundle> ReadDeclaredAuthorityAsync(
+        DataAccess dataAccess,
+        JsonObject selection,
+        bool retainObjects,
+        string resolution,
+        bool documents,
+        JsonObject? mechanics,
+        JsonObject? timings)
     {
         async Task<JsonObject> ReadAsync(string name, string readId, JsonNode? input, int rowLimit)
         {

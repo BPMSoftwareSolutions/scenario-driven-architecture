@@ -16,8 +16,10 @@ import base64
 import hashlib
 import json
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
+
+from .declaration_cache import DeclarationEnvelope, uncached_declarations
 
 DATA_ACCESS_AUTHORITY_ID = "sda-kernel-boot-data-access.v1"
 DATA_ACCESS_AUTHORITY_GROUND_READ = """SELECT co.byte_length,
@@ -112,9 +114,18 @@ def map_declared_recordsets(entry: Mapping[str, Any], result: object) -> object:
 class DataAccess:
     authority: Mapping[str, Any]
     read: Callable[[str, object, Mapping[str, Any] | None], object]
+    # The envelope's view of the resolver's declaration cache. Only the source
+    # that reports the envelope's generation (the resident session) supplies
+    # one that caches; every other data access reads every resolution.
+    declarations: DeclarationEnvelope = field(default_factory=uncached_declarations)
 
 
-def create_data_access(*, query: QueryRunner, authority: Mapping[str, Any] | None = None) -> DataAccess:
+def create_data_access(
+    *,
+    query: QueryRunner,
+    authority: Mapping[str, Any] | None = None,
+    declarations: DeclarationEnvelope | None = None,
+) -> DataAccess:
     resolved = authority if authority is not None else read_ground_authority(query)
     reads: dict[str, Mapping[str, Any]] = {}
     for entry in resolved.get("reads") or []:
@@ -138,4 +149,8 @@ def create_data_access(*, query: QueryRunner, authority: Mapping[str, Any] | Non
             context: dict[str, Any] = {"query": query, "authority": resolved, **effective}
             return map_declared_recordsets(entry, resolver(entry, input_value, context))
 
-    return DataAccess(authority=resolved, read=read)
+    return DataAccess(
+        authority=resolved,
+        read=read,
+        declarations=declarations if declarations is not None else uncached_declarations(),
+    )

@@ -391,7 +391,9 @@ public static class InvocationBoot
             };
             // Both graphs execute within this same pinned read session. Reuse
             // its already resolved carrier declarations without reusing the
-            // first graph's observation sink or introducing a process cache.
+            // first graph's observation sink. Across envelopes only the
+            // resolver's declaration cache, keyed by the declared generation,
+            // serves an authority read.
             foreach (var declaration in context.Declarations)
                 projectionContext.Declarations[declaration.Key] = declaration.Value;
             var projection = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
@@ -537,6 +539,7 @@ public static class InvocationBoot
             bootConfiguration.RequestTimeoutMs);
         var setupTime = Elapsed(started);
         ReadSessionEvidence? captured = null;
+        DataAccess? capturedAccess = null;
         var result = await DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
             connect,
             bootConfiguration.QueryRowLimit,
@@ -549,6 +552,7 @@ public static class InvocationBoot
                     CountedQueryAsync(session, evidence, statement, input, options, cancellationToken);
                 var dataAccess = await DataAccess.CreateAsync(
                     query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query));
+                capturedAccess = dataAccess;
                 return await InvokeDeclaredCapabilityInSessionAsync(
                     request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken,
                     bootConfiguration.CredentialVault.RealizationId, onPresentation: onPresentation,
@@ -559,6 +563,7 @@ public static class InvocationBoot
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)
         {
             if (captured is not null) outcomeEvidence["readSession"] = captured.ToJson();
+            if (capturedAccess is not null) outcomeEvidence["declarations"] = capturedAccess.Declarations.ToJson();
             if (outcomeEvidence["timings"] is JsonObject outcomeTimings)
             {
                 outcomeTimings["processSetup"] = setupTime;

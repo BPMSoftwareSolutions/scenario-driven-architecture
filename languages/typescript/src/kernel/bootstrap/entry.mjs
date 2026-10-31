@@ -8,6 +8,7 @@ import { readKernelBootConfiguration, readRuntimeConfiguration } from './runtime
 import { createDatabaseConnectBoundary, connectionString, sql } from './database-connect-boundary.mjs';
 import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
 import { readAuthority } from './authority-read.mjs';
+import { declarationsFor } from './declaration-cache.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { executeDatabaseCommand, createObservationFilter, declaredOperation, loadCommandOperations } from './command-carrier.mjs';
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
@@ -361,7 +362,10 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
         { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority, spawnDeclared: processEvidence.spawnDeclared,
           onObservation: observationSink, commandOperations, cliInvocationContract: cliContract, outputContext, sessionEvidence,
           declaredChangeRunner: createDeclaredChangeRunner({ bootConfiguration: config }) });
-      if (commandResult.outcome?.evidence) commandResult.outcome.evidence.readSession = sessionEvidence;
+      if (commandResult.outcome?.evidence) {
+        commandResult.outcome.evidence.readSession = sessionEvidence;
+        commandResult.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
+      }
       return commandResult;
     });
   // Authoring owns its own session and file permissions. Release the grammar
@@ -410,7 +414,10 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
       { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority,
         spawnDeclared: processEvidence.spawnDeclared, onObservation: observationSink, outputContext, sessionEvidence,
         declaredChangeRunner: createDeclaredChangeRunner({ bootConfiguration: config }) });
-    if (commandResult.outcome?.evidence) commandResult.outcome.evidence.readSession = sessionEvidence;
+    if (commandResult.outcome?.evidence) {
+      commandResult.outcome.evidence.readSession = sessionEvidence;
+      commandResult.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
+    }
     return commandResult;
   });
   if (result.outcome?.evidence) {

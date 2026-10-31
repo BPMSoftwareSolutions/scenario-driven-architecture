@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from .data_access import DataAccess, ensure_object
@@ -58,8 +58,47 @@ def read_authority(
     ``resolution='requirements'`` additionally reads the language-resolution map,
     which expands every capability/scenario pair; invocation does not ask for it.
     ``documents=False`` keeps only graph-required assembly.
+
+    The read resolves through the envelope's declaration cache: a selection
+    already resolved under the same generation and pin is served without a
+    read. The selection and the read options form the key, so a different
+    selection or option is a different read. Supplied mechanics are returned as
+    supplied, exactly as an uncached read returns them.
     """
 
+    entry = {
+        "read": "capability-authority",
+        "selection": dict(selection),
+        "retainObjects": retain_objects,
+        "resolution": resolution,
+        "documents": documents,
+        "mechanicsSupplied": mechanics is not None,
+    }
+    bundle = data_access.declarations.resolve(
+        entry,
+        lambda: _read_declared_authority(
+            data_access,
+            selection,
+            retain_objects=retain_objects,
+            resolution=resolution,
+            documents=documents,
+            mechanics=mechanics,
+            timings=timings,
+        ),
+    )
+    return bundle if mechanics is None else replace(bundle, mechanics=mechanics)
+
+
+def _read_declared_authority(
+    data_access: DataAccess,
+    selection: Mapping[str, Any],
+    *,
+    retain_objects: bool,
+    resolution: str,
+    documents: bool,
+    mechanics: Mapping[str, Any] | None,
+    timings: dict[str, float] | None,
+) -> AuthorityBundle:
     def measure(name: str, work: Callable[[], Mapping[str, Any]]) -> Mapping[str, Any]:
         started = time.perf_counter()
         try:

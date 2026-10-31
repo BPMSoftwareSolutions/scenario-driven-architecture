@@ -551,6 +551,7 @@ public static class KernelEntry
         // lifecycle among them) is refused by that absence, never by a rule here.
         var setupTime = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         ReadSessionEvidence? captured = null;
+        DataAccess? capturedAccess = null;
         // Teardown spans are emitted after the invocation callback returns, so
         // the resolved (filtered) observation seam is captured here and always
         // preferred over the raw carrier sink.
@@ -564,6 +565,7 @@ public static class KernelEntry
                     CountedQueryAsync(session, evidence, statement, input, options, cancellationToken);
                 var dataAccess = await DataAccess.CreateAsync(
                     query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query));
+                capturedAccess = dataAccess;
                 var executed = await ExecuteKernelCommandInSessionAsync(
                     envelope, bootConfiguration, session, dataAccess, evidence, commandOperations,
                     onObservation, cancellationToken, prepareEnvelope, outputContext, onPresentation);
@@ -572,7 +574,8 @@ public static class KernelEntry
             },
             cancellationToken,
             onObservation: value => (resolvedObservation ?? onObservation)?.Invoke(value));
-        ApplyProcessEvidence(result, captured, setupTime, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        ApplyProcessEvidence(result, captured, setupTime, Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+            capturedAccess?.Declarations);
         return result;
     }
 
@@ -654,11 +657,13 @@ public static class KernelEntry
         JsonObject result,
         ReadSessionEvidence? captured,
         double setupMilliseconds,
-        double totalMilliseconds)
+        double totalMilliseconds,
+        DeclarationEnvelope? declarations = null)
     {
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)
         {
             if (captured is not null) outcomeEvidence["readSession"] = captured.ToJson();
+            if (declarations is not null) outcomeEvidence["declarations"] = declarations.ToJson();
             if (outcomeEvidence["timings"] is not JsonObject timings)
             {
                 timings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };

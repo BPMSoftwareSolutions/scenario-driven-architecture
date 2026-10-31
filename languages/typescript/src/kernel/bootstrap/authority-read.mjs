@@ -1,4 +1,5 @@
 import { createDataAccess } from './data-access.mjs';
+import { declarationsFor } from './declaration-cache.mjs';
 
 // The loader's declaration read. It assembles a capability's executable
 // authority by resolving declared data-access reads -- never by carrying a
@@ -20,10 +21,25 @@ import { createDataAccess } from './data-access.mjs';
 // retains the full document set as JSON in the primary row's `documents` column.
 // The frontdoor supplies `query` and invocation-local mechanics; direct extraction
 // can still use the standalone query primitive.
+//
+// The read resolves through the envelope's declaration cache: a selection
+// already resolved under the same generation and pin is served without a read.
+// The selection and the read options form the key, so a different selection or
+// option is a different read. Supplied mechanics are returned as supplied,
+// exactly as an uncached read returns them.
 export async function readAuthority(selection, options = {}, legacyOptions) {
   // Lifecycle callers still pass an ignored first argument before the selection;
   // their rebase is a later unit. Invocation passes the selection first.
   if (typeof selection === 'string') { selection = options; options = legacyOptions ?? {}; }
+  const { retainObjects = true, resolution = 'closure', documents = true, query, mechanics, dataAccess } = options;
+  const mechanicsSupplied = mechanics !== undefined && mechanics !== null;
+  const bundle = await declarationsFor(query ?? dataAccess).resolve(
+    { read: 'capability-authority', selection, retainObjects, resolution, documents, mechanicsSupplied },
+    () => readDeclaredAuthority(selection, options));
+  return mechanicsSupplied ? { ...bundle, mechanics } : bundle;
+}
+
+async function readDeclaredAuthority(selection, options) {
   const { retainObjects = true, timings, resolution = 'closure', documents = true,
     query: suppliedQuery, mechanics: suppliedMechanics, dataAccess: suppliedDataAccess } = options;
   const dataAccess = suppliedDataAccess ?? await createDataAccess({ query: suppliedQuery });

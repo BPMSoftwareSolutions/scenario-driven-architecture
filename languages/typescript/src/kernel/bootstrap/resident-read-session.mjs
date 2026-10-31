@@ -2,6 +2,7 @@ import { beginSpan } from './command-timeline.mjs';
 import { createDataAccess, loadDataAccessAuthority, primeDataAccessAuthority } from './data-access.mjs';
 import { assertDataAccessAuthoritySchema } from './data-access-authority-schema.mjs';
 import { sessionPolicyStatement } from './database-read-session.mjs';
+import { bindDeclarations, processDeclarationCache } from './declaration-cache.mjs';
 
 // The resident delivery's session: one boot-credential connection and one
 // transaction, applock and coherence pin per envelope, with the declared
@@ -11,6 +12,11 @@ import { sessionPolicyStatement } from './database-read-session.mjs';
 // the envelope and reverted before the rollback, so every envelope leaves the
 // connection as the boot login.
 export const REUSE_GENERATION_READ_ID = 'reuse-generation';
+// The reuse row's declared declaration generation: a value the estate declares
+// to change on every committed write that can change a declaration read's
+// result. A row without it reports no generation, so the resolver's
+// declaration cache stays off.
+export const DECLARATION_GENERATION_COLUMN = 'declaration_generation';
 export const REVERT_IMPERSONATION_STATEMENT = 'REVERT WITH COOKIE = @cookie';
 export const IMPERSONATION_COOKIE_PARAMETER = 'cookie';
 export const IMPERSONATION_COOKIE_COLUMN = 'cookie';
@@ -39,13 +45,23 @@ function impersonationCookie(result) {
   return undefined;
 }
 
-export function createResidentReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit }) {
+// The generation the declaration cache keys on: the estate's declared
+// declaration generation joined with this envelope's snapshot pin, so a
+// changed pin refreshes exactly as a changed generation does.
+function declarationGeneration(declared, pinned) {
+  if (declared === undefined || declared === null) return null;
+  return { declarationGeneration: declared, snapshotId: pinned.snapshot_id ?? null,
+    projectionDigest: pinned.projection_id ?? null, viewDefinitionDigest: pinned.viewDefinitionDigest ?? null };
+}
+
+export function createResidentReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit,
+  declarationCache = processDeclarationCache }) {
   let pool = null;
   let authority;
   let definitionsDigest;
   let reuseKey;
 
-  const reuseGenerationKey = async (readQuery, currentAuthority) => {
+  const reuseGeneration = async (readQuery, currentAuthority) => {
     try {
       primeDataAccessAuthority(readQuery, currentAuthority);
       const dataAccess = await createDataAccess({ query: readQuery });
@@ -54,9 +70,10 @@ export function createResidentReadSession({ connect, sql, pinModel, normalizeSql
       if (record === undefined || record.reuse_key === undefined || record.reuse_key === null)
         throw new ResidentSessionFatal('DATA_ACCESS_REUSE_GENERATION_MALFORMED:' + REUSE_GENERATION_READ_ID,
           `The declared ${REUSE_GENERATION_READ_ID} read returned no reuse_key.`);
-      return stable(record.reuse_key);
+      return { key: stable(record.reuse_key), declared: record[DECLARATION_GENERATION_COLUMN] };
     } catch (error) {
-      if (String(error?.message).startsWith('DATA_ACCESS_READ_NOT_DECLARED:' + REUSE_GENERATION_READ_ID)) return undefined;
+      if (String(error?.message).startsWith('DATA_ACCESS_READ_NOT_DECLARED:' + REUSE_GENERATION_READ_ID))
+        return { key: undefined, declared: undefined };
       throw error;
     }
   };
@@ -132,22 +149,26 @@ export function createResidentReadSession({ connect, sql, pinModel, normalizeSql
         pending = work.then(() => {}, error => { queryFailure ??= error; });
         return work;
       };
+      let generation;
       if (authority !== undefined) {
         primeDataAccessAuthority(readQuery, authority);
         pinned.viewDefinitionDigest = definitionsDigest;
-        const observedKey = await reuseGenerationKey(readQuery, authority);
-        if (observedKey === undefined || reuseKey === undefined || observedKey !== reuseKey) {
+        generation = await reuseGeneration(readQuery, authority);
+        if (generation.key === undefined || reuseKey === undefined || generation.key !== reuseKey) {
           const refreshed = await refreshAuthority(tx, readQuery, pinned);
           authority = refreshed.authority;
           definitionsDigest = refreshed.definitionsDigest;
-          reuseKey = await reuseGenerationKey(readQuery, authority);
+          generation = await reuseGeneration(readQuery, authority);
+          reuseKey = generation.key;
         }
       } else {
         const refreshed = await refreshAuthority(tx, readQuery, pinned);
         authority = refreshed.authority;
         definitionsDigest = refreshed.definitionsDigest;
-        reuseKey = await reuseGenerationKey(readQuery, authority);
+        generation = await reuseGeneration(readQuery, authority);
+        reuseKey = generation.key;
       }
+      bindDeclarations(readQuery, declarationCache.begin(declarationGeneration(generation.declared, pinned)));
       const policy = authority?.sessionPolicy;
       if (policy === null || typeof policy !== 'object' || Array.isArray(policy))
         throw new ResidentSessionFatal('DATA_ACCESS_SESSION_POLICY_NOT_DECLARED',

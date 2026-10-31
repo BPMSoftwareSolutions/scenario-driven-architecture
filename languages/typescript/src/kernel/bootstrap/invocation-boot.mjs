@@ -5,6 +5,7 @@ import { createDatabaseConnectBoundary, connectionString, sql } from './database
 import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
 import { readAuthority } from './authority-read.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
+import { declarationsFor } from './declaration-cache.mjs';
 import { outcomeReturnedFact, stampExecutionFact } from './execution-fact-envelope.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
@@ -224,8 +225,9 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
       throw error;
     } finally { timings[name] = performance.now() - start; }
   };
-  // Reuse declarations only within this invocation. No retained body or
-  // declaration cache is consulted, and callers receive independent values.
+  // Reuse declarations within this invocation; callers receive independent
+  // values. Across envelopes only the resolver's declaration cache, keyed by
+  // the declared generation, serves an authority read (declaration-cache.mjs).
   const declarations = new Map();
   let authorityIdentity, mechanics;
   const readSelectedAuthority = async (selection, options = {}) => {
@@ -376,7 +378,11 @@ export async function invokeDeclaredCapability({ request, onObservation, bootCon
   const processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
   const setupTime = performance.now();
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    (readQuery, sessionEvidence) => invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, bootConfiguration: config }));
+    async (readQuery, sessionEvidence) => {
+      const invoked = await invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, bootConfiguration: config });
+      if (invoked.outcome?.evidence) invoked.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
+      return invoked;
+    });
   if (result.outcome?.evidence) {
     result.outcome.evidence.timings.processSetup = setupTime;
     result.outcome.evidence.timings.processTotal = performance.now();

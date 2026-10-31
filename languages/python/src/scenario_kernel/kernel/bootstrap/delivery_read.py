@@ -14,6 +14,14 @@ from .data_access import DataAccess
 
 
 def read_execution_delivery(data_access: DataAccess) -> dict[str, Any]:
+    """Resolve through the envelope's declaration cache, like the authority read."""
+
+    return data_access.declarations.resolve(
+        {"read": "execution-delivery"}, lambda: _read_declared_delivery(data_access)
+    )
+
+
+def _read_declared_delivery(data_access: DataAccess) -> dict[str, Any]:
     result = data_access.read("execution-delivery", None, {"retainObjects": False, "rowLimit": 100})
     if not isinstance(result, Mapping) or result.get("truncated"):
         raise RuntimeError("EXECUTION_DELIVERY_NOT_RESOLVED")

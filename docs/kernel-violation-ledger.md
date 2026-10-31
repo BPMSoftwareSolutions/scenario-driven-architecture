@@ -78,7 +78,13 @@ and **1 ledger-integrity entry** (KV-012).
   nested invocation itself is the resolver's recursion (ADR-0019 §7), but its live
   branch adopts the parent's pinned read session and reads its child's authority
   with `authoritySource: DATABASE`. That branch closes with KV-001's boot
-  conversion.
+  conversion. The resident sessions also report the estate's declared
+  declaration generation (the reuse row's `declaration_generation`) and carry
+  the envelope's view of the resolver's declaration cache on the data access
+  ([request-declaration-generation-cache.md](request-declaration-generation-cache.md)).
+  That reporting is interim surface inside the existing KV-001 paths and moves
+  to the host provider's result envelope at the boot conversion. The cache
+  modules themselves are resolver work, not KV-001.
 - **KV-003** removes governed HTTP, external observation and external connector
   bodies. The generic effect envelope and observation/effect classification stay.
 - **KV-004** removes filesystem and repository providers, including the

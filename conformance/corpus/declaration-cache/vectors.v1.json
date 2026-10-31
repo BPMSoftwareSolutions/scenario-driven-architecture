@@ -1,0 +1,154 @@
+{
+  "corpusType": "declaration-cache-vectors.v1",
+  "description": "The resolver's declaration cache (docs/request-declaration-generation-cache.md, section 5). Each vector is a sequence of envelopes replayed against one cache in every language (csharp, node, python). An envelope begins under the generation its authority source reports (null reports none), resolves its declarations in order through the authority reader (read: capability-authority) or the delivery reader (read: execution-delivery), and must report the expected declarations evidence. sourceReads is counted by the source double, independently of the cache: it is the number of capability-authority and execution-delivery reads the source actually served during the envelope. The source double answers capability-authority with one root row whose scenario_id is '<capabilityId>:root'. Options default to the invocation's reads: documents false, retainObjects false, resolution closure.",
+  "evidenceShape": {
+    "generationDigest": ["string", "null"],
+    "generationReused": ["boolean", "null"],
+    "resolved": ["integer"],
+    "reused": ["integer"],
+    "read": ["integer"],
+    "resolveMilliseconds": ["number"]
+  },
+  "vectors": [
+    {
+      "vectorId": "unchanged-generation-reuses",
+      "conformanceCase": 1,
+      "envelopes": [
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [{ "read": "capability-authority", "selection": { "capabilityId": "alpha" } }],
+          "expect": { "generationReused": false, "resolved": 1, "reused": 0, "read": 1, "sourceReads": 1 }
+        },
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [{ "read": "capability-authority", "selection": { "capabilityId": "alpha" } }],
+          "expect": { "generationReused": true, "resolved": 1, "reused": 1, "read": 0, "sourceReads": 0 }
+        }
+      ]
+    },
+    {
+      "vectorId": "changed-generation-rereads",
+      "conformanceCase": 2,
+      "envelopes": [
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [
+            { "read": "capability-authority", "selection": { "capabilityId": "alpha" } },
+            { "read": "capability-authority", "selection": { "capabilityId": "beta" } }
+          ],
+          "expect": { "generationReused": false, "resolved": 2, "reused": 0, "read": 2, "sourceReads": 2 }
+        },
+        {
+          "generation": { "declarationGeneration": "g2", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [
+            { "read": "capability-authority", "selection": { "capabilityId": "alpha" } },
+            { "read": "capability-authority", "selection": { "capabilityId": "beta" } }
+          ],
+          "expect": { "generationReused": false, "resolved": 2, "reused": 0, "read": 2, "sourceReads": 2 }
+        }
+      ]
+    },
+    {
+      "vectorId": "changed-pin-refreshes",
+      "conformanceCase": 3,
+      "envelopes": [
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [{ "read": "capability-authority", "selection": { "capabilityId": "alpha" } }],
+          "expect": { "generationReused": false, "resolved": 1, "reused": 0, "read": 1, "sourceReads": 1 }
+        },
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s2", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [{ "read": "capability-authority", "selection": { "capabilityId": "alpha" } }],
+          "expect": { "generationReused": false, "resolved": 1, "reused": 0, "read": 1, "sourceReads": 1 }
+        }
+      ]
+    },
+    {
+      "vectorId": "no-generation-never-caches",
+      "conformanceCase": 4,
+      "envelopes": [
+        {
+          "generation": null,
+          "resolve": [{ "read": "capability-authority", "selection": { "capabilityId": "alpha" } }],
+          "expect": { "generationReused": null, "resolved": 1, "reused": 0, "read": 1, "sourceReads": 1 }
+        },
+        {
+          "generation": null,
+          "resolve": [{ "read": "capability-authority", "selection": { "capabilityId": "alpha" } }],
+          "expect": { "generationReused": null, "resolved": 1, "reused": 0, "read": 1, "sourceReads": 1 }
+        }
+      ]
+    },
+    {
+      "vectorId": "new-selection-under-held-generation",
+      "conformanceCase": 8,
+      "envelopes": [
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [{ "read": "capability-authority", "selection": { "capabilityId": "alpha" } }],
+          "expect": { "generationReused": false, "resolved": 1, "reused": 0, "read": 1, "sourceReads": 1 }
+        },
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [
+            { "read": "capability-authority", "selection": { "capabilityId": "alpha" } },
+            { "read": "capability-authority", "selection": { "capabilityId": "beta" } }
+          ],
+          "expect": { "generationReused": true, "resolved": 2, "reused": 1, "read": 1, "sourceReads": 1 }
+        },
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [{ "read": "capability-authority", "selection": { "capabilityId": "beta" } }],
+          "expect": { "generationReused": true, "resolved": 1, "reused": 1, "read": 0, "sourceReads": 0 }
+        }
+      ]
+    },
+    {
+      "vectorId": "member-order-and-read-options",
+      "conformanceCase": 9,
+      "envelopes": [
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [{ "read": "capability-authority", "selection": { "capabilityId": "alpha", "target": "t" } }],
+          "expect": { "generationReused": false, "resolved": 1, "reused": 0, "read": 1, "sourceReads": 1 }
+        },
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [{ "read": "capability-authority", "selection": { "target": "t", "capabilityId": "alpha" } }],
+          "expect": { "generationReused": true, "resolved": 1, "reused": 1, "read": 0, "sourceReads": 0 }
+        },
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [
+            { "read": "capability-authority", "selection": { "capabilityId": "alpha", "target": "t" }, "options": { "documents": true } },
+            { "read": "capability-authority", "selection": { "capabilityId": "alpha", "target": "t", "scenarioId": "alpha:root" } }
+          ],
+          "expect": { "generationReused": true, "resolved": 2, "reused": 0, "read": 2, "sourceReads": 2 }
+        }
+      ]
+    },
+    {
+      "vectorId": "delivery-read-follows-the-generation",
+      "conformanceCase": 1,
+      "envelopes": [
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [{ "read": "execution-delivery" }],
+          "expect": { "generationReused": false, "resolved": 1, "reused": 0, "read": 1, "sourceReads": 1 }
+        },
+        {
+          "generation": { "declarationGeneration": "g1", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [{ "read": "execution-delivery" }],
+          "expect": { "generationReused": true, "resolved": 1, "reused": 1, "read": 0, "sourceReads": 0 }
+        },
+        {
+          "generation": { "declarationGeneration": "g2", "snapshotId": "s1", "projectionDigest": "p1", "viewDefinitionDigest": "v1" },
+          "resolve": [{ "read": "execution-delivery" }],
+          "expect": { "generationReused": false, "resolved": 1, "reused": 0, "read": 1, "sourceReads": 1 }
+        }
+      ]
+    }
+  ],
+  "counts": { "total": 7 }
+}
