@@ -541,7 +541,8 @@ public static class KernelEntry
         CancellationToken cancellationToken = default,
         Func<JsonObject, JsonObject>? prepareEnvelope = null,
         JsonObject? outputContext = null,
-        Action<JsonObject>? onPresentation = null)
+        Action<JsonObject>? onPresentation = null,
+        bool? declaredTelemetry = null)
     {
         var started = Stopwatch.GetTimestamp();
         // The admitted consumer projector is the frozen TypeScript artifact
@@ -568,7 +569,8 @@ public static class KernelEntry
                 capturedAccess = dataAccess;
                 var executed = await ExecuteKernelCommandInSessionAsync(
                     envelope, bootConfiguration, session, dataAccess, evidence, commandOperations,
-                    onObservation, cancellationToken, prepareEnvelope, outputContext, onPresentation);
+                    onObservation, cancellationToken, prepareEnvelope, outputContext, onPresentation,
+                    declaredTelemetry);
                 resolvedObservation = executed.ResolvedObservation;
                 return executed.Result;
             },
@@ -598,7 +600,8 @@ public static class KernelEntry
         CancellationToken cancellationToken,
         Func<JsonObject, JsonObject>? prepareEnvelope,
         JsonObject? outputContext,
-        Action<JsonObject>? onPresentation)
+        Action<JsonObject>? onPresentation,
+        bool? declaredTelemetry = null)
     {
         if (prepareEnvelope is not null)
         {
@@ -609,12 +612,14 @@ public static class KernelEntry
             envelope = prepareEnvelope(commandOperations);
         }
         Action<JsonObject>? observationSink = onObservation;
-        if (Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1")
+        if (onObservation is not null
+            && (declaredTelemetry ?? Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1"))
         {
             // Only declared telemetry leaves the observation channel. The
             // allowlist is declared authority
             // (read-observation-telemetry-authority), read once through the
-            // same declared-invocation path; the seam applies it.
+            // same declared-invocation path; the seam applies it. A delivery
+            // that is not sampled has no sink and resolves nothing.
             var telemetry = await CommandCarrier.ExecuteDatabaseCommandAsync(
                 new JsonObject
                 {
@@ -704,6 +709,7 @@ public static class KernelEntry
         JsonObject? commandOperations = null;
         CommandTimeline? timeline = null;
         CommandTimeline.Span? commandSpan = null;
+        DeliveryObservation? delivery = null;
         try
         {
             var preflight = PreflightCarrier(argv);
@@ -734,16 +740,16 @@ public static class KernelEntry
             var bootConfiguration = boot;
             if (preflight.Values.TryGetValue("config", out var configFile) && configFile is not null)
                 bootConfiguration = RuntimeConfiguration.ReadRuntimeConfiguration(configFile.GetValue<string>());
-            Action<JsonObject>? observe = null;
-            if (Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1")
-            {
-                // Evidence and testimony travel only on the observation channel:
-                // the SFX_OBSERVATION stream. The launcher forwards it to the
-                // declared sink and no observation event reaches the operator
-                // surface.
-                observe = value => errorWriter.Write("SFX_OBSERVATION "
-                    + value.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
-            }
+            // Evidence and testimony travel only on the observation channel: the
+            // SFX_OBSERVATION stream. The launcher forwards it to the declared
+            // sink and no observation event reaches the operator surface. An
+            // envelope delivery decides per envelope whether it writes there
+            // (delivery-observation.v1); the process default decides for an
+            // envelope that does not say and for a direct command.
+            var processObservation = Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1";
+            Action<JsonObject> channel = value => errorWriter.Write("SFX_OBSERVATION "
+                + value.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
+            var observe = processObservation ? channel : null;
             var timeoutMs = preflight.Values.TryGetValue("timeout", out var timeout)
                 ? int.Parse(timeout!.GetValue<string>())
                 : DefaultTimeoutMs;
@@ -767,7 +773,8 @@ public static class KernelEntry
                     Output = outWriter,
                     Error = errorWriter,
                     TimeoutMs = timeoutMs,
-                    OnObservation = observe,
+                    OnObservation = channel,
+                    ProcessObservation = processObservation,
                     OutputContext = new JsonObject
                     {
                         ["json"] = jsonOutput, ["envelope"] = true,
@@ -808,7 +815,14 @@ public static class KernelEntry
             using (CommandTimeline.Begin("command-delivery"))
             {
                 var envelope = preflight.Envelope ? ReadEnvelope(inputReader) : new JsonObject();
-                var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations, observe,
+                if (preflight.Envelope)
+                {
+                    delivery = DeliveryObservation.Admit(envelope, processObservation, channel, channel);
+                    delivery.Open();
+                }
+                var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations,
+                    delivery is null ? observe : delivery.Observe,
+                    declaredTelemetry: delivery?.Sampled ?? processObservation,
                     prepareEnvelope: preflight.Envelope ? null : PrepareEnvelope,
                     outputContext: new JsonObject
                     {
@@ -826,6 +840,7 @@ public static class KernelEntry
                     throw new CarrierError("DELIVERY_TIMEOUT",
                         $"Delivery exceeded {timeoutMs}ms; external effects may be incomplete.", 4);
                 result = await work;
+                delivery?.Close();
             }
             if (timeline is not null && result["outcome"]?["evidence"] is JsonObject timingEvidence)
                 timingEvidence["commandSpansBeforeOutput"] = timeline.Snapshot();
@@ -869,6 +884,9 @@ public static class KernelEntry
             var code = ErrorCode(error);
             var record = new JsonObject { ["code"] = code, ["message"] = error.Message };
             if (error is CarrierError { Details: not null } carrier) record["details"] = carrier.Details.DeepClone();
+            // A one-shot delivery's stream closes before its own failure line; a
+            // timeout abandons the delivery and leaves the stream open (S7).
+            if (code != "DELIVERY_TIMEOUT") delivery?.Close();
             if (argv.Contains("--stdin-envelope") || argv.Contains("--resident-envelopes"))
                 outWriter.Write(new JsonObject
                 {

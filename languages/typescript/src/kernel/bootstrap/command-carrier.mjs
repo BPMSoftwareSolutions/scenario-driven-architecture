@@ -11,8 +11,9 @@ import { contentBytes, createDataAccess } from './data-access.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE, executionGraphCapturedRecord }
   from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
-import { admitCliInvocationRequest, admitCommandOperations, loadCliInvocationContract, resolveDeclaredOperation }
-  from './cli-invocation-contract.mjs';
+import { admitCliDeliveryObservation, admitCliInvocationRequest, admitCommandOperations, loadCliInvocationContract,
+  resolveDeclaredOperation } from './cli-invocation-contract.mjs';
+import { DELIVERY_OBSERVATION_MEMBER } from './delivery-observation.mjs';
 
 // The kernel carrier's declared operation vocabulary. The verbs, the entity each
 // addresses, the input contract, the reader capability and the presentation
@@ -140,6 +141,8 @@ export function validateDatabaseCommand(envelope, commandOperations, cliInvocati
   const operations = commandOperations.operations;
   if (!object(envelope) || envelope.deliveryType !== cliInvocationContract.deliveryType
     || !Object.keys(envelope).every(key => cliInvocationContract.deliveryMembers.includes(key))) throw new Error('DELIVERY_PROTOCOL_REJECTED');
+  if (Object.hasOwn(envelope, DELIVERY_OBSERVATION_MEMBER))
+    admitCliDeliveryObservation(envelope[DELIVERY_OBSERVATION_MEMBER], cliInvocationContract);
   const request = envelope.request;
   const resolved = declaredOperation(commandOperations, request, cliInvocationContract);
   const spec = resolved?.value ?? (Object.hasOwn(operations, envelope.operation) ? operations[envelope.operation] : undefined);

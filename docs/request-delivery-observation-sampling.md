@@ -4,7 +4,8 @@ Cross-language request. The envelope declares whether a delivery's execution fac
 Every sampled delivery's stream is framed, so a host knows exactly which records belong to the
 delivery and when the stream is complete.
 
-Date: 2026-11-01. Status: draft, for ratification. This request made no database or source changes.
+Date: 2026-11-01. Status: approved 2026-11-01 (request and rules S1–S10); implemented in all three
+languages (section 11). The csharp kernel install and live acceptance are open. No database changes.
 
 Owners:
 - SDA language maintainers. csharp is the live kernel; node and python complete parity.
@@ -285,8 +286,64 @@ Beyond the vectors:
 
 ## 10. Exit criteria
 
-- [ ] Rules S1–S10 ratified, in particular S8 (no frames without the member) and S3 (an unsampled
+- [x] Rules S1–S10 ratified, in particular S8 (no frames without the member) and S3 (an unsampled
       delivery resolves no telemetry authority).
-- [ ] Contract, schemas, semantic authority and corpus admitted; contract digest re-minted.
-- [ ] V1–V11 pass in all three languages; CI green.
+- [x] Contract, schemas, semantic authority and corpus admitted; contract digest re-minted.
+- [ ] V1–V11 pass in all three languages (local: yes, section 11); CI green.
 - [ ] csharp kernel installed from the admitting revision; live acceptance recorded here.
+
+## 11. Implementation record
+
+**What landed.**
+
+| Artifact | Path |
+| --- | --- |
+| Member schema | `kernel/schemas/delivery-observation.v1.schema.json` |
+| Frame schema | `kernel/schemas/observation-stream-frame.v1.schema.json` |
+| Rules | `kernel/semantic-authority/execution/delivery-observation-sampling.semantic-authority.json`. S7 states which exits leave the stream open: a delivery timeout, and in resident delivery any condition after which the process does not serve the next envelope. A one-shot delivery that writes its own failure line closes first. |
+| Contract | `cli-invocation-contract.v1.json` admits `observation` in `deliveryMembers` and carries `deliveryObservationSchemaId` and `deliveryObservationSchema`; its schema admits both members. The binding digest in `cli-application-binding.v1.json` is re-minted; it had been stale since `48d7a57`. |
+| Vectors | `conformance/corpus/delivery-observation-sampling/vectors.v1.json`: 18 admission vectors (S1, S9, S10) and 11 delivery vectors (V1–V8, V10, V11). The CLI contract corpus gains one admitted and two refused envelopes. |
+| csharp | `DeliveryObservation.cs`; `ResidentDelivery`, `KernelEntry` and `CommandCarrier.Validate`. The resident executor delegate receives the delivery's observation. |
+| node | `delivery-observation.mjs`; `resident-delivery.mjs`, `entry.mjs`, `command-carrier.mjs`. Validation checks the member against the contract's own `deliveryObservationSchema` (`admitCliDeliveryObservation`), as it does the request. |
+| python | `delivery_observation.py`; `entry.py` (`run_resident_envelopes`, the one-shot path) and `command_carrier.py`. |
+
+The telemetry resolution moved into one helper per language, gated by the delivery's sink and
+decision instead of the process environment: node `readObservationTelemetry`, python
+`_read_observation_telemetry`, csharp in place. Node's resident executor takes it as an injectable
+`readTelemetry`, in the style of `readAuthority`, so S3 can be counted.
+
+**Local evidence (2026-11-01).**
+
+| Suite | Result |
+| --- | --- |
+| csharp: `DeliveryObservationConformanceTests` (5) | Pass. Covers the admission and validation vectors, all delivery vectors, S3 against the real carrier, and the one-shot path through `RunKernelEntryAsync`. The S3 test's counterfactual (no member, process default on) fails as expected. |
+| csharp: full suite | 621 passed, 14 failed, 19 skipped. The 14 failures are the existing `WindowsLauncher*` tests. |
+| node: `delivery-observation.conformance.test.mjs` (5) | Pass. Frames are validated with Ajv against the frame schema, and the native admission check is pinned to the member schema. |
+| node: CI lists | 138 of 138 pass, and 558 pass with 1 skipped. `resident-envelopes.conformance.test.mjs` was not in the CI list; it is now. |
+| python: `test_delivery_observation.py` | Pass: 50 cases, including S3 and the one-shot path with seams replaced. |
+| python: full suite | 1048 passed, 19 failed, 1 skipped. All 19 failures are `test_windows_launcher.py`: `sfx-utf8.cmd` is not on this machine's PATH. |
+
+**Recorded limits.**
+
+- **V7** (nested child inside one frame pair) holds by construction. A delivery has one sink, and
+  the request-named nested invocation observes through `carrier.OnObservation`
+  (`RequestNamedCapabilityInvocationProvider.cs:80`, `:131`, `:150`). The vector pins it at the
+  framing layer, not through a real nested graph.
+- **V8** (equal result lines) is pinned at the delivery layer with a stub executor. A real carrier
+  run needs a fixture that serves the telemetry authority.
+- **The node one-shot path has no end-to-end test.** Its first failure point after admission is the
+  boot credential release, so a test would reach the host vault. The C# and Python one-shot tests
+  stand for the mechanic.
+- **A delivery without the member keeps the process sink.** An explicitly sampled delivery always
+  writes the declared `SFX_OBSERVATION` JSON binding. A delivery without the member keeps the
+  process sink, which in node and python without `--json` renders human lines, while C# writes
+  JSON. This divergence predates this request; S8 keeps it unchanged.
+
+**Follow-ups outside SDA.**
+
+- **Estate.** The node kernel reads the CLI contract from the retained
+  `sda-kernel-cli-invocation-contract.v1` row. Until that row carries this contract, a live node
+  kernel refuses an envelope with the member (`DELIVERY_PROTOCOL_REJECTED`, failing closed). csharp
+  and python admit the member from code.
+- **Host.** The binding steps of section 5. The declared capability that composes a run's envelope
+  declares `observation: {sample: true, ref}`.

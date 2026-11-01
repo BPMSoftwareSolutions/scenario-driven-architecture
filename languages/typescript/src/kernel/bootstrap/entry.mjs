@@ -18,6 +18,7 @@ import { emitDisplay, observationLine, createStreamClock } from './display-outpu
 import { runProject } from './project.mjs';
 import { createResidentReadSession } from './resident-read-session.mjs';
 import { runResidentDelivery } from './resident-delivery.mjs';
+import { admitDeliveryObservation } from './delivery-observation.mjs';
 
 // The CLI invocation vocabulary and identity expressions are declared authority
 // (cli-invocation-contract.v1); the entry holds none of them.
@@ -312,12 +313,23 @@ export function findProviderAdd(argv) {
   return -1;
 }
 
+// Only declared telemetry leaves the observation channel. The allowlist is
+// declared authority (read-observation-telemetry-authority), read once per
+// sampled delivery through the same declared-invocation path; the seam applies
+// it. A delivery that is not sampled has no sink and resolves nothing.
+export async function readObservationTelemetry(context) {
+  const telemetry = await executeDatabaseCommand({ deliveryType: 'sfx-command-delivery.v1', operation: 'invoke',
+    request: { object: 'capability', verb: 'invoke', subject: 'read-observation-telemetry-authority',
+      input: { contractId: 'observation-telemetry-request.v1' } } }, context);
+  return createObservationFilter(telemetry?.outcome?.result?.outcome ?? telemetry?.outcome?.result);
+}
+
 // One command envelope on the kernel ground: the boot configuration's single
 // vault credential reference, one pinned read session, the kernel's declared
 // reads and its declared-graph carrier. The observation channel is the
 // declared telemetry allowlist (read-observation-telemetry-authority); the
 // projection lifecycle command is routed here too. No meaning is selected.
-export async function executeKernelCommand(envelope, { bootConfiguration, onObservation, commandOperations, cliInvocationContract, prepareEnvelope, outputContext }) {
+export async function executeKernelCommand(envelope, { bootConfiguration, onObservation, declaredTelemetry, commandOperations, cliInvocationContract, prepareEnvelope, outputContext }) {
   if (envelope.operation === 'project') {
     return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
   }
@@ -347,15 +359,9 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
       processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
       const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
       let observationSink = onObservation;
-      if (process.env.SIDEFX_OBSERVE === '1') {
-        // Only declared telemetry leaves the observation channel. The allowlist
-        // is declared authority (read-observation-telemetry-authority), read
-        // once through the same declared-invocation path; the seam applies it.
-        const telemetry = await executeDatabaseCommand({ deliveryType: 'sfx-command-delivery.v1', operation: 'invoke',
-          request: { object: 'capability', verb: 'invoke', subject: 'read-observation-telemetry-authority',
-            input: { contractId: 'observation-telemetry-request.v1' } } },
-        { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority, commandOperations, cliInvocationContract: cliContract });
-        const filter = createObservationFilter(telemetry?.outcome?.result?.outcome ?? telemetry?.outcome?.result);
+      if (typeof onObservation === 'function' && (declaredTelemetry ?? process.env.SIDEFX_OBSERVE === '1')) {
+        const filter = await readObservationTelemetry({ sdaRoot, credentialVault, readQuery,
+          readAuthority: readSelectedAuthority, commandOperations, cliInvocationContract: cliContract });
         observationSink = observation => onObservation?.(filter(observation));
       }
       const commandResult = await executeDatabaseCommand(envelope,
@@ -392,7 +398,8 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
 // declared reader identity. The carrier body is the same one the one-shot path
 // runs; the session owns the connection, applock, pin, impersonation cookie and
 // rollback.
-export async function executeResidentEnvelope(envelope, { session, bootConfiguration, onObservation, processEvidence, setupTime, outputContext }) {
+export async function executeResidentEnvelope(envelope, { session, bootConfiguration, onObservation, declaredTelemetry,
+  processEvidence, setupTime, outputContext, readTelemetry = readObservationTelemetry }) {
   if (envelope.operation === 'project') {
     return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
   }
@@ -402,12 +409,8 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
   const result = await session.run(async (readQuery, sessionEvidence) => {
     const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
     let observationSink = onObservation;
-    if (process.env.SIDEFX_OBSERVE === '1') {
-      const telemetry = await executeDatabaseCommand({ deliveryType: 'sfx-command-delivery.v1', operation: 'invoke',
-        request: { object: 'capability', verb: 'invoke', subject: 'read-observation-telemetry-authority',
-          input: { contractId: 'observation-telemetry-request.v1' } } },
-      { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority });
-      const filter = createObservationFilter(telemetry?.outcome?.result?.outcome ?? telemetry?.outcome?.result);
+    if (typeof onObservation === 'function' && (declaredTelemetry ?? process.env.SIDEFX_OBSERVE === '1')) {
+      const filter = await readTelemetry({ sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority });
       observationSink = observation => onObservation?.(filter(observation));
     }
     const commandResult = await executeDatabaseCommand(envelope,
@@ -431,7 +434,7 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
   return result;
 }
 
-async function runResidentEntry({ values, bootConfiguration, observe, timeoutMs, stdin, stdout }) {
+async function runResidentEntry({ values, bootConfiguration, observation, timeoutMs, stdin, stdout }) {
   const config = bootConfiguration ?? readKernelBootConfiguration();
   const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot, credentialVault } = config;
   const connect = createDatabaseConnectBoundary({ sql,
@@ -444,14 +447,16 @@ async function runResidentEntry({ values, bootConfiguration, observe, timeoutMs,
   const outputContext = { json: values.json === true, envelope: true, trace: values.trace === true,
     profile: process.env.SFX_OUTPUT_PROFILE ?? null, setting: process.env.SFX_TIMING ?? null,
     environment: process.env.SIDEFX_OBSERVE === '1' };
-  const executeEnvelope = envelope => executeResidentEnvelope(envelope,
-    { session, bootConfiguration, onObservation: observe, processEvidence, setupTime, outputContext });
-  return await runResidentDelivery({ stdin, stdout, timeoutMs, executeEnvelope, teardown: () => session.close() });
+  const executeEnvelope = (envelope, delivery) => executeResidentEnvelope(envelope,
+    { session, bootConfiguration, onObservation: delivery.observe, declaredTelemetry: delivery.sampled,
+      processEvidence, setupTime, outputContext });
+  return await runResidentDelivery({ stdin, stdout, timeoutMs, executeEnvelope, observation,
+    teardown: () => session.close() });
 }
 
 export async function runKernelEntry(argv, { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin } = {}) {
   const json = argv.includes('--json');
-  let timeline, commandSpan;
+  let timeline, commandSpan, delivery;
   try {
     // The bootstrap installer commands are resolver (0), not declared
     // operations: they are dispatched before the capability carrier, exactly
@@ -493,10 +498,16 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     const { values } = options;
     if (values.timeout !== undefined) validateTimeout(values.timeout);
     const bootConfiguration = values.config === undefined ? undefined : await readRuntimeConfiguration(path.resolve(values.config));
+    // The observation channel is the SFX_OBSERVATION stream. An envelope
+    // delivery decides per envelope whether it writes there
+    // (delivery-observation.v1); the process default decides for an envelope
+    // that does not say and for a direct command.
+    const processObservation = process.env.SIDEFX_OBSERVE === '1';
+    const channel = value => stderr.write('SFX_OBSERVATION ' + JSON.stringify(value) + '\n');
     let observe;
-    if (process.env.SIDEFX_OBSERVE === '1') {
+    if (processObservation) {
       if (json) {
-        observe = value => stderr.write('SFX_OBSERVATION ' + JSON.stringify(value) + '\n');
+        observe = channel;
       } else {
         // The declared display entry owns the streamed bytes; the terminal
         // renders the glyph, time and framing. --json keeps the machine stream
@@ -511,7 +522,8 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     const timeoutMs = values.timeout === undefined ? DEFAULT_TIMEOUT_MS : Number(values.timeout);
     if (values['resident-envelopes'] === true) {
       await parseCarrier(argv, loadCommandOperationsForEntry, options);
-      return await runResidentEntry({ values, bootConfiguration, observe, timeoutMs, stdin, stdout });
+      return await runResidentEntry({ values, bootConfiguration, timeoutMs, stdin, stdout,
+        observation: { processObservation, processSink: observe, channel } });
     }
     const prepareEnvelope = async (operations, cliInvocationContract) => {
       parsed = await parseCarrier(argv, async () => operations, options, cliInvocationContract);
@@ -531,13 +543,18 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     if (values['stdin-envelope']) {
       parsed = await parseCarrier(argv, loadCommandOperationsForEntry, options);
       envelope = await readEnvelope(stdin);
+      delivery = admitDeliveryObservation(envelope, { processObservation, processSink: observe, channel });
+      delivery.open();
     }
+    const onObservation = delivery === undefined ? observe : delivery.observe;
     const result = await timed("command-delivery", () => withTimeout(timeoutMs, () => executeKernelCommand(envelope,
-      { ...(bootConfiguration === undefined ? {} : { bootConfiguration }), ...(observe === undefined ? {} : { onObservation: observe }),
+      { ...(bootConfiguration === undefined ? {} : { bootConfiguration }), ...(onObservation === undefined ? {} : { onObservation }),
+        declaredTelemetry: delivery === undefined ? processObservation : delivery.sampled,
         ...(values['stdin-envelope'] ? {} : { prepareEnvelope }),
         outputContext: { json, envelope: values['stdin-envelope'] === true, trace: values.trace === true,
           profile: process.env.SFX_OUTPUT_PROFILE ?? null, setting: process.env.SFX_TIMING ?? null,
           environment: process.env.SIDEFX_OBSERVE === '1' } })));
+    delivery?.close();
     // The closed envelope is the CLI wire protocol: its full disposition/outcome
     // result is the delivery. A direct argv invocation reads the declared
     // output: --json is the canonical result, human mode is the declared display
@@ -560,6 +577,9 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     if (error.code === 'EPIPE') return 0;
     const errorCode = error.code ?? /^[A-Z][A-Z0-9_]+(?=:|$)/.exec(error.message)?.[0] ?? 'SIDEFX_FAILURE';
     const errorRecord = { ...record(error), code: errorCode };
+    // A one-shot delivery's stream closes before its own failure line; a
+    // timeout abandons the delivery and leaves the stream open (S7).
+    if (errorCode !== 'DELIVERY_TIMEOUT') delivery?.close();
     // The closed envelope is the CLI wire protocol: its failure is a closed
     // result envelope on standard output, exactly as its success is. A direct
     // argv invocation reads diagnostics on standard error instead.

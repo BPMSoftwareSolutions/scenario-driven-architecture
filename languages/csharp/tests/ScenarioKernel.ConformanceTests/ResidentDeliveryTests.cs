@@ -176,7 +176,7 @@ public sealed class ResidentDeliveryTests
     {
         var (session, vocabulary) = await CompileSessionAsync();
         var output = new StringWriter();
-        var executor = new ResidentEnvelopeExecutor(async (_, _, cancellationToken) =>
+        var executor = new ResidentEnvelopeExecutor(async (_, _, _, cancellationToken) =>
         {
             await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
             return new JsonObject();

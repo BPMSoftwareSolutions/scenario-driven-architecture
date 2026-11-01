@@ -1,0 +1,83 @@
+{
+  "semanticAuthorityId": "execution.delivery-observation-sampling.v1",
+  "title": "Delivery Observation Sampling",
+  "kernelSpecification": "scenario-kernel.v1",
+  "appliesTo": {
+    "contracts": [
+      "sfx-command-delivery.v1",
+      "delivery-observation.v1",
+      "observation-stream-frame.v1"
+    ],
+    "schemas": [
+      "kernel/schemas/delivery-observation.v1.schema.json",
+      "kernel/schemas/observation-stream-frame.v1.schema.json"
+    ],
+    "records": "The observation member of every sfx-command-delivery.v1 envelope delivery (one-shot and resident), and the records and frames that delivery writes on the kernel's observation channel. Each runtime is bound to these rules; parity is measured per rule.",
+    "producers": [
+      "csharp",
+      "node",
+      "python"
+    ]
+  },
+  "law": "delivery-envelope",
+  "rule": {
+    "members": {
+      "sample": "Whether this delivery's execution facts are emitted.",
+      "ref": "Optional and opaque: the host's own name for the delivery. Echoed on the two frames only; never interpreted, never a source of identity, never placed on an execution fact."
+    },
+    "processDefault": "Observation turned on when the kernel process starts (SIDEFX_OBSERVE=1). It decides only for a delivery whose envelope carries no well-formed observation member.",
+    "frames": {
+      "opened": "observation-stream-opened.v1 {observationType, ref?, observedAt}",
+      "closed": "observation-stream-closed.v1 {observationType, ref?, observedAt, records}"
+    },
+    "transportBinding": "Process deliveries (--stdin-envelope, --resident-envelopes) write each record and frame as one line on standard error prefixed 'SFX_OBSERVATION ' with compact JSON. The delivery's result stays the only line on standard output, unchanged.",
+    "rules": [
+      {
+        "ruleId": "S1.decision",
+        "statement": "A delivery is sampled when its envelope carries observation.sample: true, or carries no observation member and the process default is on. sample: false is never sampled. A malformed member decides nothing: the delivery keeps the process default, unframed, and envelope validation refuses it (S10)."
+      },
+      {
+        "ruleId": "S2.once-at-admission",
+        "statement": "The decision is taken once, when the delivery is admitted and before its session begins or anything executes. It covers every execution root the delivery produces, including request-named nested children, which observe through the delivery's one sink; a child never decides again."
+      },
+      {
+        "ruleId": "S3.unsampled-costs-nothing",
+        "statement": "An unsampled delivery has no observation sink: it writes nothing to the observation channel, resolves no observation telemetry authority and builds no record."
+      },
+      {
+        "ruleId": "S4.observation-changes-no-execution",
+        "statement": "Sampled and unsampled deliveries of the same envelope produce equal result lines: disposition, outcome, testimony and graph digests. Frames and records never travel the result line."
+      },
+      {
+        "ruleId": "S5.framing",
+        "statement": "A delivery whose envelope carries observation.sample: true writes exactly one opening frame before its first record and one closing frame after its last, whatever its disposition and when it fails at begin or during execution. The closing frame is written before the delivery's result or failure line. Frames are stream structure, not execution facts: their schema is closed, the declared telemetry filter does not apply to them and a host does not ingest them as facts."
+      },
+      {
+        "ruleId": "S6.count",
+        "statement": "records on the closing frame is the number of records written between the two frames."
+      },
+      {
+        "ruleId": "S7.incomplete-stream",
+        "statement": "A fatal kernel exit ends the channel without a closing frame: a delivery timeout, and in resident delivery any condition after which the process does not serve the next envelope (a session that cannot continue, a protocol rejection). A one-shot delivery that writes its own failure line is not a fatal exit; its stream closes before that line. A stream without its closing frame is incomplete, and nothing in it establishes completion."
+      },
+      {
+        "ruleId": "S8.compatibility",
+        "statement": "An envelope without the member behaves exactly as before this authority: the same records through the same process sink, and no frames."
+      },
+      {
+        "ruleId": "S9.identity",
+        "statement": "The kernel stamps only what it holds, as the execution-fact envelope's stamping rule says. It never stamps runId, recordedAt or eventId, and ref appears only on frames."
+      },
+      {
+        "ruleId": "S10.refusal",
+        "statement": "A malformed member is refused DELIVERY_PROTOCOL_REJECTED, as any other malformed envelope is: not an object, an unknown member, sample absent or not a boolean, or ref not a string matching ^[A-Za-z0-9._:/-]{1,256}$."
+      }
+    ]
+  },
+  "rationale": "Only the producing runtime holds a fact as it occurs, so the kernel emits; only the composer of an envelope knows whether a subscriber needs it, so the decision is declared on the envelope; only the host knows runs, subscribers and transport. A process-wide switch could not sample one delivery and skip the next, and a stream without boundaries left a reader to infer completeness from silence, which the execution-fact law refuses as evidence.",
+  "enforcement": {
+    "structural": "The member and frame shapes are pinned by kernel/schemas/delivery-observation.v1.schema.json and kernel/schemas/observation-stream-frame.v1.schema.json; the member is admitted by deliveryMembers and deliveryObservationSchema of kernel/contracts/cli/cli-invocation-contract.v1.json.",
+    "semantic": "conformance/corpus/delivery-observation-sampling/vectors.v1.json: admission vectors (S1, S10) and delivery vectors (S2-S8) run by every producer's resident delivery."
+  },
+  "status": "admitted 2026-11-01 (docs/request-delivery-observation-sampling.md)"
+}

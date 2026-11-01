@@ -1,0 +1,593 @@
+{
+  "conformanceType": "delivery-observation-sampling-conformance.v1",
+  "corpusId": "delivery-observation-sampling.v1",
+  "status": "ADMITTED 2026-11-01. Every producer (csharp, node, python) satisfies every vector.",
+  "authority": [
+    "kernel/semantic-authority/execution/delivery-observation-sampling.semantic-authority.json",
+    "kernel/schemas/delivery-observation.v1.schema.json",
+    "kernel/schemas/observation-stream-frame.v1.schema.json",
+    "kernel/contracts/cli/cli-invocation-contract.v1.json"
+  ],
+  "meaning": "Admission vectors decide one envelope's observation member against the process default (S1) and its well-formedness (S10): every member with wellFormed false is refused DELIVERY_PROTOCOL_REJECTED by envelope validation, and every other envelope passes the member check. Delivery vectors run a sequence of envelopes through the producer's resident delivery with a stub session and executor and compare the observation channel, the result lines and the exit code.",
+  "behaviors": {
+    "complete": "The executor writes 'records' records through the delivery's observation sink, if it has one, then returns {disposition: 'terminated', outcome: {subject}} with the envelope's request subject.",
+    "execution-failure": "The executor writes 'records' records through the delivery's sink, then fails with the non-fatal code DELIVERY_FIXTURE_FAILED.",
+    "begin-failure": "The session cannot begin the envelope (non-fatal, LOCK_TIMEOUT); nothing executes.",
+    "fatal": "The session meets a condition it cannot continue past (SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE, exit 4); nothing executes."
+  },
+  "record": "Each written record is {observationType: 'fixture-record.v1', index} plus rootExecutionId when the envelope names roots (cycled in order).",
+  "subject": "An envelope's request subject is its 'subject', else 'delivery-<index>' (index from 0).",
+  "channelTokens": "Each line the deliveries write on the observation channel, in order: 'opened' or 'opened@<ref>' for observation-stream-opened.v1; 'closed:<records>' or 'closed:<records>@<ref>' for observation-stream-closed.v1; 'record' for any other record. Every frame must also satisfy kernel/schemas/observation-stream-frame.v1.schema.json.",
+  "lines": "Each result line in order: 'result' for a delivered result, 'failed' for a failure line. equalLines names two result lines that must be byte-equal.",
+  "admission": [
+    {
+      "vectorId": "absent-process-off",
+      "rule": "S1",
+      "observationAbsent": true,
+      "processObservation": false,
+      "expect": {
+        "wellFormed": null,
+        "sampled": false,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "absent-process-on",
+      "rule": "S8",
+      "observationAbsent": true,
+      "processObservation": true,
+      "expect": {
+        "wellFormed": null,
+        "sampled": true,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "sample-true",
+      "rule": "S1",
+      "observation": {
+        "sample": true
+      },
+      "processObservation": false,
+      "expect": {
+        "wellFormed": true,
+        "sampled": true,
+        "framed": true,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "sample-true-with-ref",
+      "rule": "S9",
+      "observation": {
+        "sample": true,
+        "ref": "run:0f8e5c2a-1d3b-4c55-9e1a-7b6d2f3a4c5e"
+      },
+      "processObservation": false,
+      "expect": {
+        "wellFormed": true,
+        "sampled": true,
+        "framed": true,
+        "ref": "run:0f8e5c2a-1d3b-4c55-9e1a-7b6d2f3a4c5e"
+      }
+    },
+    {
+      "vectorId": "sample-true-process-on",
+      "rule": "S1",
+      "observation": {
+        "sample": true,
+        "ref": "urn:host/delivery.7"
+      },
+      "processObservation": true,
+      "expect": {
+        "wellFormed": true,
+        "sampled": true,
+        "framed": true,
+        "ref": "urn:host/delivery.7"
+      }
+    },
+    {
+      "vectorId": "sample-false-process-on",
+      "rule": "S3",
+      "observation": {
+        "sample": false
+      },
+      "processObservation": true,
+      "expect": {
+        "wellFormed": true,
+        "sampled": false,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "sample-false-with-ref",
+      "rule": "S9",
+      "observation": {
+        "sample": false,
+        "ref": "run:1"
+      },
+      "processObservation": false,
+      "expect": {
+        "wellFormed": true,
+        "sampled": false,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "ref-at-bound",
+      "rule": "S10",
+      "observation": {
+        "sample": true,
+        "ref": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "processObservation": false,
+      "expect": {
+        "wellFormed": true,
+        "sampled": true,
+        "framed": true,
+        "ref": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      }
+    },
+    {
+      "vectorId": "malformed-not-object",
+      "rule": "S10",
+      "observation": true,
+      "processObservation": true,
+      "expect": {
+        "wellFormed": false,
+        "sampled": true,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "malformed-null",
+      "rule": "S10",
+      "observation": null,
+      "processObservation": false,
+      "expect": {
+        "wellFormed": false,
+        "sampled": false,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "malformed-array",
+      "rule": "S10",
+      "observation": [],
+      "processObservation": false,
+      "expect": {
+        "wellFormed": false,
+        "sampled": false,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "malformed-sample-absent",
+      "rule": "S10",
+      "observation": {},
+      "processObservation": true,
+      "expect": {
+        "wellFormed": false,
+        "sampled": true,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "malformed-sample-not-boolean",
+      "rule": "S10",
+      "observation": {
+        "sample": "true"
+      },
+      "processObservation": false,
+      "expect": {
+        "wellFormed": false,
+        "sampled": false,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "malformed-unknown-member",
+      "rule": "S10",
+      "observation": {
+        "sample": true,
+        "stream": "x"
+      },
+      "processObservation": false,
+      "expect": {
+        "wellFormed": false,
+        "sampled": false,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "malformed-ref-empty",
+      "rule": "S10",
+      "observation": {
+        "sample": true,
+        "ref": ""
+      },
+      "processObservation": false,
+      "expect": {
+        "wellFormed": false,
+        "sampled": false,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "malformed-ref-space",
+      "rule": "S10",
+      "observation": {
+        "sample": true,
+        "ref": "run 1"
+      },
+      "processObservation": false,
+      "expect": {
+        "wellFormed": false,
+        "sampled": false,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "malformed-ref-over-bound",
+      "rule": "S10",
+      "observation": {
+        "sample": true,
+        "ref": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "processObservation": false,
+      "expect": {
+        "wellFormed": false,
+        "sampled": false,
+        "framed": false,
+        "ref": null
+      }
+    },
+    {
+      "vectorId": "malformed-ref-not-string",
+      "rule": "S10",
+      "observation": {
+        "sample": true,
+        "ref": 12
+      },
+      "processObservation": false,
+      "expect": {
+        "wellFormed": false,
+        "sampled": false,
+        "framed": false,
+        "ref": null
+      }
+    }
+  ],
+  "deliveries": [
+    {
+      "vectorId": "V1-unsampled-process-off",
+      "rule": "S8",
+      "processObservation": false,
+      "envelopes": [
+        {
+          "behavior": "complete",
+          "records": 2
+        }
+      ],
+      "expect": {
+        "channel": [],
+        "lines": [
+          "result"
+        ],
+        "exit": 0
+      }
+    },
+    {
+      "vectorId": "V2-process-default-unframed",
+      "rule": "S8",
+      "processObservation": true,
+      "envelopes": [
+        {
+          "behavior": "complete",
+          "records": 2
+        }
+      ],
+      "expect": {
+        "channel": [
+          "record",
+          "record"
+        ],
+        "lines": [
+          "result"
+        ],
+        "exit": 0
+      }
+    },
+    {
+      "vectorId": "V3-sampled-framed-with-ref",
+      "rule": "S5",
+      "processObservation": false,
+      "envelopes": [
+        {
+          "observation": {
+            "sample": true,
+            "ref": "run:1"
+          },
+          "behavior": "complete",
+          "records": 2
+        }
+      ],
+      "expect": {
+        "channel": [
+          "opened@run:1",
+          "record",
+          "record",
+          "closed:2@run:1"
+        ],
+        "lines": [
+          "result"
+        ],
+        "exit": 0
+      }
+    },
+    {
+      "vectorId": "V3-sampled-framed-without-ref",
+      "rule": "S6",
+      "processObservation": false,
+      "envelopes": [
+        {
+          "observation": {
+            "sample": true
+          },
+          "behavior": "complete",
+          "records": 1
+        }
+      ],
+      "expect": {
+        "channel": [
+          "opened",
+          "record",
+          "closed:1"
+        ],
+        "lines": [
+          "result"
+        ],
+        "exit": 0
+      }
+    },
+    {
+      "vectorId": "V4-sample-false-under-process-default",
+      "rule": "S3",
+      "processObservation": true,
+      "envelopes": [
+        {
+          "observation": {
+            "sample": false
+          },
+          "behavior": "complete",
+          "records": 3
+        }
+      ],
+      "expect": {
+        "channel": [],
+        "lines": [
+          "result"
+        ],
+        "exit": 0
+      }
+    },
+    {
+      "vectorId": "V5-begin-failure-closes-empty",
+      "rule": "S5",
+      "processObservation": false,
+      "envelopes": [
+        {
+          "observation": {
+            "sample": true,
+            "ref": "run:2"
+          },
+          "behavior": "begin-failure"
+        },
+        {
+          "observation": {
+            "sample": true,
+            "ref": "run:3"
+          },
+          "behavior": "complete",
+          "records": 1
+        }
+      ],
+      "expect": {
+        "channel": [
+          "opened@run:2",
+          "closed:0@run:2",
+          "opened@run:3",
+          "record",
+          "closed:1@run:3"
+        ],
+        "lines": [
+          "failed",
+          "result"
+        ],
+        "exit": 0
+      }
+    },
+    {
+      "vectorId": "V6-execution-failure-inside-frames",
+      "rule": "S5",
+      "processObservation": false,
+      "envelopes": [
+        {
+          "observation": {
+            "sample": true
+          },
+          "behavior": "execution-failure",
+          "records": 1
+        }
+      ],
+      "expect": {
+        "channel": [
+          "opened",
+          "record",
+          "closed:1"
+        ],
+        "lines": [
+          "failed"
+        ],
+        "exit": 0
+      }
+    },
+    {
+      "vectorId": "V7-nested-child-one-frame-pair",
+      "rule": "S2",
+      "processObservation": false,
+      "envelopes": [
+        {
+          "observation": {
+            "sample": true
+          },
+          "behavior": "complete",
+          "records": 2,
+          "roots": [
+            "execution:parent-graph",
+            "nested:parent-cell-execution"
+          ]
+        }
+      ],
+      "expect": {
+        "channel": [
+          "opened",
+          "record",
+          "record",
+          "closed:2"
+        ],
+        "lines": [
+          "result"
+        ],
+        "exit": 0
+      }
+    },
+    {
+      "vectorId": "V8-result-line-unchanged-by-sampling",
+      "rule": "S4",
+      "processObservation": false,
+      "envelopes": [
+        {
+          "subject": "same-request",
+          "observation": {
+            "sample": true,
+            "ref": "run:5"
+          },
+          "behavior": "complete",
+          "records": 2
+        },
+        {
+          "subject": "same-request",
+          "behavior": "complete",
+          "records": 2
+        }
+      ],
+      "expect": {
+        "channel": [
+          "opened@run:5",
+          "record",
+          "record",
+          "closed:2@run:5"
+        ],
+        "lines": [
+          "result",
+          "result"
+        ],
+        "equalLines": [
+          0,
+          1
+        ],
+        "exit": 0
+      }
+    },
+    {
+      "vectorId": "V10-resident-sequence",
+      "rule": "S5",
+      "processObservation": false,
+      "envelopes": [
+        {
+          "observation": {
+            "sample": true,
+            "ref": "a"
+          },
+          "behavior": "complete",
+          "records": 1
+        },
+        {
+          "observation": {
+            "sample": false
+          },
+          "behavior": "complete",
+          "records": 3
+        },
+        {
+          "observation": {
+            "sample": true,
+            "ref": "b"
+          },
+          "behavior": "complete",
+          "records": 2
+        }
+      ],
+      "expect": {
+        "channel": [
+          "opened@a",
+          "record",
+          "closed:1@a",
+          "opened@b",
+          "record",
+          "record",
+          "closed:2@b"
+        ],
+        "lines": [
+          "result",
+          "result",
+          "result"
+        ],
+        "exit": 0
+      }
+    },
+    {
+      "vectorId": "V11-fatal-exit-leaves-the-stream-open",
+      "rule": "S7",
+      "processObservation": false,
+      "envelopes": [
+        {
+          "observation": {
+            "sample": true,
+            "ref": "run:4"
+          },
+          "behavior": "fatal"
+        },
+        {
+          "observation": {
+            "sample": true
+          },
+          "behavior": "complete",
+          "records": 1
+        }
+      ],
+      "expect": {
+        "channel": [
+          "opened@run:4"
+        ],
+        "lines": [
+          "failed"
+        ],
+        "exit": 4
+      }
+    }
+  ]
+}

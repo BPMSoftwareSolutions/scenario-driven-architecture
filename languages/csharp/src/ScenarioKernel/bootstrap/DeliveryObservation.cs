@@ -1,0 +1,118 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace ScenarioKernel.Bootstrap;
+
+/// <summary>
+/// One delivery's declared observation (delivery-observation.v1; rules S1-S10 of
+/// kernel/semantic-authority/execution/delivery-observation-sampling.semantic-authority.json).
+/// It is decided once, at admission: a well-formed envelope member decides, and
+/// an absent or malformed member leaves the process default (envelope
+/// validation refuses a malformed one). An unsampled delivery has no sink. An
+/// explicit <c>sample: true</c> frames the delivery's stream on the channel:
+/// one opening frame, its records, and one closing frame that counts them.
+/// </summary>
+public sealed class DeliveryObservation
+{
+    public const string Member = "observation";
+    public const string OpenedFrame = "observation-stream-opened.v1";
+    public const string ClosedFrame = "observation-stream-closed.v1";
+
+    private static readonly Regex StreamReference = new(@"^[A-Za-z0-9._:/-]{1,256}\z", RegexOptions.CultureInvariant);
+
+    private readonly Action<JsonObject>? channel;
+    private int records;
+    private bool opened;
+    private bool closed;
+
+    private DeliveryObservation(
+        bool sampled, bool framed, string? reference, Action<JsonObject>? sink, Action<JsonObject>? channel)
+    {
+        Sampled = sampled;
+        Framed = framed;
+        Reference = reference;
+        this.channel = channel;
+        if (sink is not null)
+            Observe = value =>
+            {
+                sink(value);
+                Interlocked.Increment(ref records);
+            };
+    }
+
+    public bool Sampled { get; }
+    public bool Framed { get; }
+    public string? Reference { get; }
+
+    /// <summary>
+    /// The delivery's one observation sink, shared by every execution root it
+    /// produces, nested children included; null when it is not sampled.
+    /// </summary>
+    public Action<JsonObject>? Observe { get; }
+
+    public static bool IsWellFormed(JsonNode? member) =>
+        member is JsonObject declared
+        && declared.All(item => item.Key is "sample" or "ref")
+        && declared["sample"] is JsonValue sample
+        && sample.GetValueKind() is JsonValueKind.True or JsonValueKind.False
+        && (!declared.ContainsKey("ref")
+            || declared["ref"] is JsonValue reference
+            && reference.GetValueKind() == JsonValueKind.String
+            && StreamReference.IsMatch(reference.GetValue<string>()));
+
+    /// <summary>
+    /// The admission decision. <paramref name="processSink"/> carries the
+    /// process default's records; <paramref name="channel"/> is the observation
+    /// channel an explicitly sampled delivery writes its frames and records to.
+    /// </summary>
+    public static DeliveryObservation Admit(
+        JsonObject envelope,
+        bool processObservation,
+        Action<JsonObject>? processSink,
+        Action<JsonObject>? channel)
+    {
+        var declared = envelope.TryGetPropertyValue(Member, out var member) && IsWellFormed(member);
+        var sample = declared && member!["sample"]!.GetValue<bool>();
+        var sampled = declared ? sample : processObservation;
+        var framed = declared && sample;
+        var reference = framed ? member!["ref"]?.GetValue<string>() : null;
+        return new DeliveryObservation(sampled, framed, reference,
+            !sampled ? null : framed ? channel : processSink, channel);
+    }
+
+    /// <summary>Writes the opening frame of an explicitly sampled delivery.</summary>
+    public void Open()
+    {
+        if (!Framed || opened) return;
+        opened = true;
+        Write(Frame(OpenedFrame));
+    }
+
+    /// <summary>
+    /// Writes the closing frame with the count of records written since the
+    /// opening one. A delivery abandoned by a fatal exit is never closed.
+    /// </summary>
+    public void Close()
+    {
+        if (!opened || closed) return;
+        closed = true;
+        var frame = Frame(ClosedFrame);
+        frame["records"] = Volatile.Read(ref records);
+        Write(frame);
+    }
+
+    private JsonObject Frame(string observationType)
+    {
+        var frame = new JsonObject { ["observationType"] = observationType };
+        if (Reference is not null) frame["ref"] = Reference;
+        frame["observedAt"] = KernelObservation.Timestamp();
+        return frame;
+    }
+
+    private void Write(JsonObject frame)
+    {
+        try { channel?.Invoke(frame); }
+        catch { /* Observation is not execution authority. */ }
+    }
+}

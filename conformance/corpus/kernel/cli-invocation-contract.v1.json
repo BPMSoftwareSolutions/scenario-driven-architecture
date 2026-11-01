@@ -171,6 +171,22 @@
       "vectorId": "refuse-delivery-extra-member",
       "envelope": { "deliveryType": "sfx-command-delivery.v1", "operation": "observe", "request": { "object": "capability", "verb": "observe", "subject": "say-hello-world", "input": {}, "observationAltitudes": ["scenario"] }, "caller": "extra" },
       "expect": { "refusal": "DELIVERY_PROTOCOL_REJECTED" }
+    },
+    {
+      "vectorId": "admit-delivery-observation",
+      "envelope": { "deliveryType": "sfx-command-delivery.v1", "operation": "observe", "request": { "object": "capability", "verb": "observe", "subject": "say-hello-world", "input": {}, "observationAltitudes": ["scenario"] }, "observation": { "sample": true, "ref": "run:1" } },
+      "request": { "object": "capability", "verb": "observe", "subject": "say-hello-world", "input": {}, "observationAltitudes": ["scenario"] },
+      "expect": { "admission": "ADMITTED" }
+    },
+    {
+      "vectorId": "refuse-delivery-observation-not-boolean",
+      "envelope": { "deliveryType": "sfx-command-delivery.v1", "operation": "observe", "request": { "object": "capability", "verb": "observe", "subject": "say-hello-world", "input": {}, "observationAltitudes": ["scenario"] }, "observation": { "sample": "yes" } },
+      "expect": { "refusal": "DELIVERY_PROTOCOL_REJECTED" }
+    },
+    {
+      "vectorId": "refuse-delivery-observation-unknown-member",
+      "envelope": { "deliveryType": "sfx-command-delivery.v1", "operation": "observe", "request": { "object": "capability", "verb": "observe", "subject": "say-hello-world", "input": {}, "observationAltitudes": ["scenario"] }, "observation": { "sample": true, "stream": "x" } },
+      "expect": { "refusal": "DELIVERY_PROTOCOL_REJECTED" }
     }
   ],
   "vocabularyVectors": [

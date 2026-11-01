@@ -159,7 +159,9 @@ public static class CommandCarrier
             throw new DatabaseCommandRejectedException("COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED");
         if (envelope is not JsonObject closed
             || closed["deliveryType"]?.GetValue<string>() != "sfx-command-delivery.v1"
-            || closed.Any(member => member.Key is not ("deliveryType" or "operation" or "request")))
+            || closed.Any(member => member.Key is not ("deliveryType" or "operation" or "request" or DeliveryObservation.Member))
+            || closed.TryGetPropertyValue(DeliveryObservation.Member, out var observation)
+                && !DeliveryObservation.IsWellFormed(observation))
             throw new DatabaseCommandRejectedException("DELIVERY_PROTOCOL_REJECTED");
         var request = closed["request"] as JsonObject;
         var operation = closed["operation"]?.GetValue<string>();

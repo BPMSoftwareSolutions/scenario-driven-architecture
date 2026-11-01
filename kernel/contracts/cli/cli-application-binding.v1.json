@@ -12,7 +12,7 @@
   },
   "cliInvocationContract": {
     "ref": "kernel/contracts/cli/cli-invocation-contract.v1.json",
-    "digest": "sha256:bd6d20fe667c67d66d49600b27fd80afc68ce6d64513783a2500bd6addca5f51"
+    "digest": "sha256:4782062f40d0b11d22e19699dc61eafe81b83a8353a131dc1186dec9cd52ce23"
   },
   "commandOperationsAuthorityId": "sda-kernel-command-operations.v1",
   "commandPipelineAuthority": {

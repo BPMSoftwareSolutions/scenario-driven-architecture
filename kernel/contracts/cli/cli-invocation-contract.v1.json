@@ -5,7 +5,8 @@
   "deliveryMembers": [
     "deliveryType",
     "operation",
-    "request"
+    "request",
+    "observation"
   ],
   "requestSchemaId": "https://schemas.scenario-driven.dev/kernel/cli-invocation-request.v1.schema.json",
   "requestSchema": {
@@ -72,6 +73,27 @@
       "trustedContext": {
         "type": "object",
         "description": "The opaque trusted invocation context, carried strictly separate from business input (kernel/semantic-authority/execution/trusted-invocation-authority.semantic-authority.json). Populated only from a verified channel; never manufactured by a caller claim, model output or catalog text."
+      }
+    }
+  },
+  "deliveryObservationSchemaId": "https://schemas.scenario-driven.dev/kernel/delivery-observation.v1.schema.json",
+  "deliveryObservationSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.scenario-driven.dev/kernel/delivery-observation.v1.schema.json",
+    "title": "SDA Delivery Observation v1",
+    "description": "Whether one sfx-command-delivery.v1 delivery emits its execution facts, and the host's opaque name for the delivery's stream. The rules are kernel/semantic-authority/execution/delivery-observation-sampling.semantic-authority.json.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "sample"
+    ],
+    "properties": {
+      "sample": {
+        "type": "boolean"
+      },
+      "ref": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9._:/-]{1,256}$"
       }
     }
   },

@@ -92,6 +92,21 @@ export function admitCliInvocationRequest(request, cliInvocationContract) {
   return request;
 }
 
+// The delivery's observation member is admitted against the contract's own
+// delivery observation schema; a member outside it is a malformed envelope.
+const deliveryObservationValidators = new WeakMap();
+export function admitCliDeliveryObservation(member, cliInvocationContract) {
+  let validator = deliveryObservationValidators.get(cliInvocationContract);
+  if (validator === undefined) {
+    if (!object(cliInvocationContract.deliveryObservationSchema))
+      throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:deliveryObservationSchema');
+    validator = new Ajv2020({ strict: false, allErrors: false }).compile(cliInvocationContract.deliveryObservationSchema);
+    deliveryObservationValidators.set(cliInvocationContract, validator);
+  }
+  if (!validator(member)) throw new Error('DELIVERY_PROTOCOL_REJECTED');
+  return member;
+}
+
 // The operation authority document is admitted against the contract's own
 // operation schema: the declared row vocabulary is shape-checked before any row
 // is consulted, so a malformed vocabulary fails closed as authority, not as an

@@ -5,6 +5,8 @@
 // timeout and the failure envelope are resolver-floor mechanics; a failure
 // writes the same closed result the process delivery writes and terminates
 // the process, and the host respawns it.
+import { admitDeliveryObservation } from './delivery-observation.mjs';
+
 export const MAXIMUM_RESIDENT_LINE_BYTES = 8 * 1024 * 1024;
 
 export class ResidentDeliveryError extends Error {
@@ -77,24 +79,34 @@ function withResidentTimeout(timeoutMs, work) {
   })]).finally(() => clearTimeout(timer));
 }
 
-export async function runResidentDelivery({ stdin, stdout, executeEnvelope, timeoutMs, teardown }) {
+// observation: { processObservation, processSink, channel } of the process.
+// Each envelope's observation is decided once, at admission, before its
+// session begins (S1, S2). Its stream closes before every result or failure
+// line the loop continues past; an exit leaves it open (S7).
+export async function runResidentDelivery({ stdin, stdout, executeEnvelope, timeoutMs, teardown, observation = {} }) {
   let exitCode = 0;
   try {
     for await (const line of readResidentLines(stdin)) {
       if (line.trim().length === 0) continue;
       let result;
+      let delivery;
       try {
         const envelope = parseResidentEnvelope(line);
-        result = await withResidentTimeout(timeoutMs, () => executeEnvelope(envelope));
+        delivery = admitDeliveryObservation(envelope, observation);
+        delivery.open();
+        result = await withResidentTimeout(timeoutMs, () => executeEnvelope(envelope, delivery));
       } catch (error) {
         if (error?.code === 'EPIPE') return 0;
+        const fatal = error instanceof ResidentDeliveryError || error?.fatal === true;
+        if (!fatal) delivery?.close();
         stdout.write(`${failureEnvelopeLine(error)}\n`);
-        if (error instanceof ResidentDeliveryError || error?.fatal === true) {
+        if (fatal) {
           exitCode = error.exitCode ?? 4;
           break;
         }
         continue;
       }
+      delivery.close();
       stdout.write(`${JSON.stringify(result)}\n`);
     }
   } catch (error) {

@@ -26,6 +26,7 @@ from .command_carrier import execute_database_command, read_command_operations
 from .data_access import create_data_access
 from .database_connect_boundary import connection_string, create_database_connect_boundary
 from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
+from .delivery_observation import DeliveryObservation
 from .display_output import StreamClock, emit_display, observation_line
 from .invocation_boot import counting_query
 from .observation import create_observation_filter
@@ -448,6 +449,48 @@ def load_command_operations_for_entry(boot_configuration: KernelBootConfiguratio
         return read_command_operations(data_access)
 
 
+def _read_observation_telemetry(
+    *,
+    boot_configuration: KernelBootConfiguration,
+    data_access: Any,
+    session_evidence: ReadSessionEvidence,
+    read_query: Any,
+    command_operations: Mapping[str, Any] | None,
+) -> Callable[[Mapping[str, Any]], Any]:
+    """Only declared telemetry leaves the observation channel.
+
+    The allowlist is declared authority (read-observation-telemetry-authority),
+    read once per sampled delivery through the same declared-invocation path;
+    the seam applies it. A delivery that is not sampled has no sink and
+    resolves nothing.
+    """
+
+    telemetry = execute_database_command(
+        {
+            "deliveryType": "sfx-command-delivery.v1",
+            "operation": "invoke",
+            "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "read-observation-telemetry-authority",
+                "input": {"contractId": "observation-telemetry-request.v1"},
+            },
+        },
+        sda_root=boot_configuration.sda_root,
+        data_access=data_access,
+        session_evidence=session_evidence,
+        read_query=read_query,
+        command_operations=command_operations,
+    )
+    telemetry_result = (telemetry.get("outcome") or {}).get("result")
+    authority_document = (
+        telemetry_result.get("outcome")
+        if isinstance(telemetry_result, Mapping) and telemetry_result.get("outcome") is not None
+        else telemetry_result
+    )
+    return create_observation_filter(authority_document)
+
+
 def _execute_kernel_command_in_session(
     envelope: Mapping[str, Any],
     *,
@@ -460,6 +503,7 @@ def _execute_kernel_command_in_session(
     output_context: Mapping[str, Any] | None = None,
     setup_time: float = 0.0,
     started: float | None = None,
+    declared_telemetry: bool | None = None,
 ) -> dict[str, Any]:
     """One command envelope on an already-pinned read session.
 
@@ -477,38 +521,18 @@ def _execute_kernel_command_in_session(
             command_operations = read_command_operations(data_access)
             envelope = prepare_envelope(command_operations)
     observation_sink = on_observation
-    if os.environ.get("SIDEFX_OBSERVE") == "1":
-        # Only declared telemetry leaves the observation channel. The
-        # allowlist is declared authority (read-observation-telemetry-authority),
-        # read once through the same declared-invocation path; the seam
-        # applies it.
-        telemetry = execute_database_command(
-            {
-                "deliveryType": "sfx-command-delivery.v1",
-                "operation": "invoke",
-                "request": {
-                    "object": "capability",
-                    "verb": "invoke",
-                    "subject": "read-observation-telemetry-authority",
-                    "input": {"contractId": "observation-telemetry-request.v1"},
-                },
-            },
-            sda_root=boot_configuration.sda_root,
+    telemetry_declared = (
+        declared_telemetry if declared_telemetry is not None else os.environ.get("SIDEFX_OBSERVE") == "1"
+    )
+    if on_observation is not None and telemetry_declared:
+        filter_observation = _read_observation_telemetry(
+            boot_configuration=boot_configuration,
             data_access=data_access,
             session_evidence=session_evidence,
             read_query=read_query,
             command_operations=command_operations,
         )
-        telemetry_result = (telemetry.get("outcome") or {}).get("result")
-        authority_document = (
-            telemetry_result.get("outcome")
-            if isinstance(telemetry_result, Mapping) and telemetry_result.get("outcome") is not None
-            else telemetry_result
-        )
-        filter_observation = create_observation_filter(authority_document)
-        observation_sink = lambda value: (
-            on_observation(filter_observation(value)) if on_observation is not None else None
-        )
+        observation_sink = lambda value: on_observation(filter_observation(value))
     result = execute_database_command(
         envelope,
         sda_root=boot_configuration.sda_root,
@@ -546,6 +570,7 @@ def execute_kernel_command(
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
     prepare_envelope: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None,
     output_context: Mapping[str, Any] | None = None,
+    declared_telemetry: bool | None = None,
 ) -> dict[str, Any]:
     """One command envelope on the kernel ground: one pinned read session."""
 
@@ -568,6 +593,7 @@ def execute_kernel_command(
             output_context=output_context,
             setup_time=setup_time,
             started=started,
+            declared_telemetry=declared_telemetry,
         )
 
 
@@ -691,6 +717,8 @@ def run_resident_envelopes(
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
     output_context: Mapping[str, Any] | None = None,
     session: ResidentReadSession | None = None,
+    process_observation: bool = False,
+    observation_channel: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> int:
     """Serve envelopes from one long-lived process, one line in and out.
 
@@ -700,6 +728,12 @@ def run_resident_envelopes(
     still-working connection and exits 4. An envelope whose execution fails
     writes the one-shot failure line and the resident process keeps serving the
     stream; a session condition that cannot be reverted is fatal.
+
+    Each envelope's observation is decided once, at admission, before its
+    session begins (S1, S2): ``on_observation`` is the process default's sink
+    and ``observation_channel`` the channel an explicitly sampled envelope
+    writes to. The stream closes before every result or failure line the loop
+    continues past; an exit leaves it open (S7).
     """
 
     active_session = session if session is not None else _resident_session(boot_configuration=boot_configuration)
@@ -712,22 +746,31 @@ def run_resident_envelopes(
                 _write_delivery_failure(stdout, error)
                 return error.exit_code
             envelope_started = time.perf_counter()
+            delivery = DeliveryObservation.admit(
+                envelope,
+                process_observation=process_observation,
+                process_sink=on_observation,
+                channel=observation_channel,
+            )
+            delivery.open()
 
             def deliver(
                 session_state: ReadQuerySession,
                 session_evidence: ReadSessionEvidence,
                 envelope: Mapping[str, Any] = envelope,
                 envelope_started: float = envelope_started,
+                delivery: DeliveryObservation = delivery,
             ) -> dict[str, Any]:
                 return _execute_kernel_command_in_session(
                     envelope,
                     boot_configuration=boot_configuration,
                     session=session_state,
                     session_evidence=session_evidence,
-                    on_observation=on_observation,
+                    on_observation=delivery.observe,
                     output_context=output_context,
                     setup_time=session_evidence.setup_ms,
                     started=envelope_started,
+                    declared_telemetry=delivery.sampled,
                 )
 
             try:
@@ -746,8 +789,10 @@ def run_resident_envelopes(
                 _write_delivery_failure(stdout, error)
                 return error.exit_code
             except BaseException as error:  # noqa: BLE001 - the envelope's own failure is one line
+                delivery.close()
                 _write_delivery_failure(stdout, error)
                 continue
+            delivery.close()
             stdout.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")
             stdout.flush()
         return 0
@@ -769,6 +814,7 @@ def run_kernel_entry(
     json_output = "--json" in argv
     command_operations: dict[str, Any] | None = None
     timeline = command_span = None
+    delivery: DeliveryObservation | None = None
     try:
         # The bootstrap installer commands are resolver (0), not declared
         # operations: they are dispatched before the capability carrier,
@@ -812,13 +858,19 @@ def run_kernel_entry(
         boot_configuration = boot
         if values.get("config") is not None:
             boot_configuration = read_runtime_configuration(Path(str(values["config"])))
-        observe: Callable[[Mapping[str, Any]], None] | None = None
-        if os.environ.get("SIDEFX_OBSERVE") == "1":
-            if json_output:
-                def observe_json(value: Mapping[str, Any]) -> None:
-                    err.write("SFX_OBSERVATION " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n")
+        # The observation channel is the SFX_OBSERVATION stream. An envelope
+        # delivery decides per envelope whether it writes there
+        # (delivery-observation.v1); the process default decides for an
+        # envelope that does not say and for a direct command.
+        process_observation = os.environ.get("SIDEFX_OBSERVE") == "1"
 
-                observe = observe_json
+        def channel(value: Mapping[str, Any]) -> None:
+            err.write("SFX_OBSERVATION " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+        observe: Callable[[Mapping[str, Any]], None] | None = None
+        if process_observation:
+            if json_output:
+                observe = channel
             else:
                 # The declared display entry owns the streamed bytes; the
                 # terminal renders the glyph, time and framing. --json keeps the
@@ -837,6 +889,8 @@ def run_kernel_entry(
                 stdin=source,
                 stdout=out,
                 on_observation=observe,
+                process_observation=process_observation,
+                observation_channel=channel,
                 output_context={
                     "json": json_output,
                     "envelope": True,
@@ -878,13 +932,19 @@ def run_kernel_entry(
             return {"deliveryType": "sfx-command-delivery.v1", "operation": parsed.verb, "request": request}
 
         envelope = _read_envelope(source) if preflight.envelope else {}
+        if preflight.envelope:
+            delivery = DeliveryObservation.admit(
+                envelope, process_observation=process_observation, process_sink=observe, channel=channel
+            )
+            delivery.open()
         result = _with_timeout(
             timeout_ms,
             lambda: execute_kernel_command(
                 envelope,
                 boot_configuration=boot_configuration,
                 command_operations=command_operations,
-                on_observation=observe,
+                on_observation=observe if delivery is None else delivery.observe,
+                declared_telemetry=process_observation if delivery is None else delivery.sampled,
                 prepare_envelope=None if preflight.envelope else prepare_envelope,
                 output_context={"json": json_output, "envelope": preflight.envelope,
                                 "trace": values.get("trace") is True,
@@ -893,6 +953,8 @@ def run_kernel_entry(
                                 "environment": os.environ.get("SIDEFX_OBSERVE") == "1"},
             ),
         )
+        if delivery is not None:
+            delivery.close()
         if timeline and isinstance(result.get("outcome"), dict):
             result["outcome"].setdefault("evidence", {})["commandSpansBeforeOutput"] = timeline.snapshot()
         with span("render-and-write-output"):
@@ -922,6 +984,10 @@ def run_kernel_entry(
             return 4
         error_code = _error_code(error)
         error_record = _error_record(error)
+        # A one-shot delivery's stream closes before its own failure line; a
+        # timeout abandons the delivery and leaves the stream open (S7).
+        if delivery is not None and error_code != "DELIVERY_TIMEOUT":
+            delivery.close()
         if "--stdin-envelope" in argv or "--resident-envelopes" in argv:
             out.write(json.dumps({"disposition": "failed", "errorCode": error_code, "error": error_record},
                                  ensure_ascii=False, separators=(",", ":")) + "\n")

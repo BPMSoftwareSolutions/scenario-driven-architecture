@@ -5,10 +5,14 @@ using System.Text.Json.Nodes;
 
 namespace ScenarioKernel.Bootstrap;
 
-/// <summary>Runs one envelope through the carrier path against an open lease.</summary>
+/// <summary>
+/// Runs one envelope through the carrier path against an open lease, observing
+/// through the delivery's admitted observation.
+/// </summary>
 public delegate Task<JsonObject> ResidentEnvelopeExecutor(
     JsonObject envelope,
     ResidentEnvelopeLease lease,
+    DeliveryObservation observation,
     CancellationToken cancellationToken);
 
 /// <summary>
@@ -27,7 +31,10 @@ public sealed class ResidentDeliveryRequest
     public IResidentSession? Session { get; init; }
     public ResidentEnvelopeExecutor? Executor { get; init; }
     public JsonObject? CommandOperations { get; init; }
+    /// <summary>The observation channel writer.</summary>
     public Action<JsonObject>? OnObservation { get; init; }
+    /// <summary>The process default: observation turned on when the kernel started.</summary>
+    public bool ProcessObservation { get; init; }
     public Action<JsonObject>? OnPresentation { get; init; }
     public JsonObject? OutputContext { get; init; }
 }
@@ -73,6 +80,12 @@ public static class ResidentDelivery
         JsonObject envelope,
         CancellationToken cancellationToken)
     {
+        // The delivery's observation is decided once, at admission, before the
+        // session begins (S1, S2). Its stream closes before every result or
+        // failure line the loop continues past; an exit leaves it open (S7).
+        var observation = DeliveryObservation.Admit(
+            envelope, request.ProcessObservation, request.OnObservation, request.OnObservation);
+        observation.Open();
         ResidentEnvelopeLease lease;
         try { lease = await session.BeginEnvelopeAsync(cancellationToken); }
         catch (ResidentSessionFatal fatal)
@@ -85,13 +98,14 @@ public static class ResidentDelivery
             // An envelope that cannot begin, such as a lock timeout while the
             // estate is written, fails alone: the session rolled it back and
             // serves the next envelope, as the Node and Python loops do.
+            observation.Close();
             var failure = KernelEntry.FailureOf(error);
             WriteFailure(request.Output, failure.Code, failure.Record);
             return null;
         }
         var executor = request.Executor ?? DefaultExecutor(request);
         using var envelopeCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var work = ProcessEnvelopeAsync(executor, lease, envelope, envelopeCancellation.Token);
+        var work = ProcessEnvelopeAsync(executor, lease, envelope, observation, envelopeCancellation.Token);
         if (await Task.WhenAny(work, Task.Delay(request.TimeoutMs)) != work)
         {
             envelopeCancellation.Cancel();
@@ -117,10 +131,12 @@ public static class ResidentDelivery
         }
         catch (Exception error)
         {
+            observation.Close();
             var failure = KernelEntry.FailureOf(error);
             WriteFailure(request.Output, failure.Code, failure.Record);
             return null;
         }
+        observation.Close();
         request.Output.Write(result.ToJsonString(CompactOptions) + "\n");
         request.Output.Flush();
         return null;
@@ -130,11 +146,12 @@ public static class ResidentDelivery
         ResidentEnvelopeExecutor executor,
         ResidentEnvelopeLease lease,
         JsonObject envelope,
+        DeliveryObservation observation,
         CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
         JsonObject result;
-        try { result = await executor(envelope, lease, cancellationToken); }
+        try { result = await executor(envelope, lease, observation, cancellationToken); }
         finally
         {
             // finally reverts the cookie (when captured) and rolls the envelope
@@ -153,13 +170,13 @@ public static class ResidentDelivery
     }
 
     private static ResidentEnvelopeExecutor DefaultExecutor(ResidentDeliveryRequest request) =>
-        async (envelope, lease, cancellationToken) =>
+        async (envelope, lease, observation, cancellationToken) =>
         {
             var executed = await KernelEntry.ExecuteKernelCommandInSessionAsync(
                 envelope, request.BootConfiguration, lease.Query, lease.DataAccess, lease.Evidence,
-                request.CommandOperations, request.OnObservation, cancellationToken,
+                request.CommandOperations, observation.Observe, cancellationToken,
                 prepareEnvelope: null, outputContext: request.OutputContext,
-                onPresentation: request.OnPresentation);
+                onPresentation: request.OnPresentation, declaredTelemetry: observation.Sampled);
             return executed.Result;
         };
 

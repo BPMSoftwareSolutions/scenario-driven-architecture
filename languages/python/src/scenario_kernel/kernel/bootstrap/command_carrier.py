@@ -20,6 +20,7 @@ from .authority_read import read_authority
 from .data_access import DataAccess, content_bytes
 from .database_read_session import ReadSessionEvidence
 from .declared_operation_carrier import CarrierContext, execute_declared_capability
+from .delivery_observation import DELIVERY_OBSERVATION_MEMBER, well_formed_delivery_observation
 from .invocation_boot import (
     derive_reading,
     invoke_declared_capability_in_session,
@@ -188,7 +189,9 @@ def validate_database_command(envelope: object, command_operations: Mapping[str,
     if (
         not isinstance(envelope, Mapping)
         or envelope.get("deliveryType") != "sfx-command-delivery.v1"
-        or not all(key in ("deliveryType", "operation", "request") for key in envelope)
+        or not all(key in ("deliveryType", "operation", "request", DELIVERY_OBSERVATION_MEMBER) for key in envelope)
+        or DELIVERY_OBSERVATION_MEMBER in envelope
+        and not well_formed_delivery_observation(envelope[DELIVERY_OBSERVATION_MEMBER])
     ):
         raise DatabaseCommandRejected("DELIVERY_PROTOCOL_REJECTED")
     request = envelope.get("request")
