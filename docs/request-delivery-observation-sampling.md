@@ -1,0 +1,292 @@
+# Request — sample a delivery's observations by declaration
+
+Cross-language request. The envelope declares whether a delivery's execution facts are emitted.
+Every sampled delivery's stream is framed, so a host knows exactly which records belong to the
+delivery and when the stream is complete.
+
+Date: 2026-11-01. Status: draft, for ratification. This request made no database or source changes.
+
+Owners:
+- SDA language maintainers. csharp is the live kernel; node and python complete parity.
+- The host binds to the contracts in section 3. Its own steps are in section 5; they are not SDA
+  work.
+
+Source citations are at SDA revision `37a745f`.
+
+## 1. Boundary
+
+The question this request answers: where is a run sampled?
+
+| Concern | Owner | Classification (ADR-0019 §6) |
+| --- | --- | --- |
+| Whether a delivery is sampled | Whoever composes the envelope: a declared capability, or host data | declared (1) |
+| What a sampled delivery emits (altitudes, fields, bounds, budgets) | The declared observation telemetry authority and the request's `observationAltitudes` (unchanged) | declared (1) |
+| Emitting each fact as it occurs, for every execution root of the delivery | Kernel | resolver (0) |
+| Framing the delivery's stream: one opening, one closing, a record count | Kernel | resolver (0) |
+| Attributing the stream to a run; stamping `runId`, `recordedAt` and `eventId` | Host | host/consumer |
+| Subscription, fan-out, cursors, retention, transport to observers | Host | host/consumer |
+| Selection by rate or chance | Host (a random source is a provider family) | host/consumer |
+| Selection after the outcome, such as keeping only failed or slow runs | Host, after the closing frame | host/consumer |
+| Retained facts | Estate, after the host ingests them | declared (1) |
+
+Neither the estate nor the kernel makes the sampling decision:
+- The estate sees a run only after the host retains it, so it cannot trigger sampling.
+- The kernel only honours the decision the envelope carries.
+
+No capability, scenario, provider or run identity enters runtime code.
+
+## 2. Evidence: what the current contract cannot express
+
+**Facts are already emitted as they occur.**
+- Admission and graph-capture facts are emitted when the plan is captured
+  (`InvocationBoot.cs:213-215`).
+- Cell and edge testimony is emitted as each cell and edge runs (`KernelObservation.cs:279-315`).
+- All of them go through one observation sink.
+
+Only the producing runtime holds `occurredAt`, `rootExecutionId`, parentage and `admissionRef`. The
+host stamps `runId`, `recordedAt` and `eventId` when it ingests a fact (`stamping` in
+`execution-fact-envelope.semantic-authority.json`). This request keeps that split.
+
+**The decision is made per process.**
+- Whether anything is emitted is read from the process environment (`SIDEFX_OBSERVE=1`):
+  - csharp `KernelEntry.cs:612`, `:738`;
+  - node `entry.mjs:350`, `:405`, `:497`;
+  - python `entry.py:480`, `:816`.
+- A resident kernel fixes the setting at start for every envelope it will serve.
+- So a host cannot sample one delivery and skip the next.
+- On an observing process, an unsampled delivery still pays for observation: the telemetry authority
+  is resolved for every envelope (`KernelEntry.cs:618-639`).
+
+**The envelope cannot carry the decision.** `sfx-command-delivery.v1` admits exactly three members:
+`deliveryType`, `operation` and `request`. They are listed in `deliveryMembers` of
+`cli-invocation-contract.v1.json` and enforced at:
+- `CommandCarrier.cs:160-163`;
+- `command-carrier.mjs:141-142`;
+- `command_carrier.py:190-193`.
+
+**A reader cannot tell when a delivery's stream is complete.**
+- The result line and the observation records travel on different channels. When the result
+  arrives, records may still be in transit.
+- No record marks the end of a delivery's stream. `delivery-phase` records belong to each
+  invocation (`InvocationBoot.cs:48-76`, `:466-502`):
+  - a nested child emits its own;
+  - a delivery that fails before it invokes anything emits none.
+- A host is left to infer completeness from silence. The execution-fact law already refuses that as
+  evidence: under `execution-fact.outcome-honesty`, idle time is not an outcome.
+
+## 3. Contracts the host binds to
+
+### 3.1 Delivery request: the `observation` member
+
+`sfx-command-delivery.v1` gains one optional member:
+
+```json
+{
+  "deliveryType": "sfx-command-delivery.v1",
+  "operation": "observe",
+  "request": { "object": "capability", "verb": "observe", "subject": "<capability>" },
+  "observation": { "sample": true, "ref": "run:<host reference>" }
+}
+```
+
+Schema, `kernel/schemas/delivery-observation.v1.schema.json`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/delivery-observation.v1.schema.json",
+  "title": "SDA Delivery Observation v1",
+  "description": "Whether one sfx-command-delivery.v1 delivery emits its execution facts, and the host's opaque name for the delivery's stream.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sample"],
+  "properties": {
+    "sample": { "type": "boolean" },
+    "ref": { "type": "string", "pattern": "^[A-Za-z0-9._:/-]{1,256}$" }
+  }
+}
+```
+
+- `sample` says whether this delivery's facts are emitted.
+- `ref` is optional and opaque: the host's own name for the delivery. The kernel:
+  - echoes it on the two frames;
+  - never interprets it or derives an identity from it;
+  - never places it on an execution fact.
+
+Design choices:
+- **The member sits on the delivery, not the request.** Sampling is a property of the delivery, so it
+  applies to every operation. Request members are checked against each operation's declared options.
+- **The member is additive within v1**, as `trustedContext` was for the request. A kernel that
+  predates it refuses an envelope carrying it with `DELIVERY_PROTOCOL_REJECTED`. So a host declares
+  the member only against a kernel that admits it, and a mismatch fails closed.
+
+### 3.2 Observation stream: frames
+
+A sampled delivery's stream:
+
+```text
+observation-stream-opened.v1  {ref?}
+<execution facts, in emission order>   execution-fact-envelope.v1, selected by the declared telemetry
+observation-stream-closed.v1  {ref?, records}
+```
+
+Schema, `kernel/schemas/observation-stream-frame.v1.schema.json`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/observation-stream-frame.v1.schema.json",
+  "title": "SDA Observation Stream Frame v1",
+  "description": "The two frames that bound one sampled delivery's records on the observation channel.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observationType", "observedAt"],
+      "properties": {
+        "observationType": { "const": "observation-stream-opened.v1" },
+        "ref": { "type": "string" },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observationType", "observedAt", "records"],
+      "properties": {
+        "observationType": { "const": "observation-stream-closed.v1" },
+        "ref": { "type": "string" },
+        "observedAt": { "type": "string", "format": "date-time" },
+        "records": { "type": "integer", "minimum": 0 }
+      }
+    }
+  ]
+}
+```
+
+Frames are stream structure, not execution facts:
+- Their schema is closed and carries no execution data, so the telemetry filter does not apply to
+  them.
+- A host does not ingest them as facts.
+
+### 3.3 Transport binding
+
+The stream travels on the kernel's existing observation channel. For process deliveries
+(`--stdin-envelope` and `--resident-envelopes`):
+- each record is one line on standard error, prefixed `SFX_OBSERVATION `;
+- the delivery's result stays the only line on standard output, unchanged.
+
+The frames do not depend on the transport: another channel binding would carry the same records.
+
+## 4. Rules
+
+The rules are declared as language-neutral authority in
+`kernel/semantic-authority/execution/delivery-observation-sampling.semantic-authority.json`, and each
+runtime is bound to them. "Observation on" means the process was started with observation turned on
+(`SIDEFX_OBSERVE=1` today).
+
+| Rule | Statement |
+| --- | --- |
+| S1 decision | A delivery is sampled when its envelope carries `observation.sample: true`, or when it carries no `observation` member and observation is on. `sample: false` is never sampled. |
+| S2 once, at admission | The decision is made once, when the delivery is admitted and before anything executes. It covers every execution root the delivery produces, including request-named nested children. A child never decides again. |
+| S3 unsampled costs nothing | An unsampled delivery writes nothing to the observation channel. It resolves no telemetry authority and builds no record. |
+| S4 observation changes no execution | Sampled and unsampled deliveries of the same envelope produce equal result lines: disposition, outcome, testimony and graph digests. |
+| S5 framing | A delivery whose envelope carries `observation.sample: true` writes exactly one opening frame before its first record and one closing frame after its last. This holds whatever its disposition, and when it fails at begin or during execution. The closing frame is written before the delivery's result. |
+| S6 count | `records` on the closing frame is the number of records written between the two frames. |
+| S7 incomplete stream | A fatal kernel exit, including a delivery timeout, ends the channel without a closing frame. A stream without its closing frame is incomplete, and nothing in it establishes completion. |
+| S8 compatibility | An envelope without the member behaves exactly as today: the same records and no frames. |
+| S9 identity | The kernel stamps only what it holds, as the execution-fact envelope's `stamping` rule says. It never stamps `runId`, `recordedAt` or `eventId`, and `ref` appears only on frames. |
+| S10 refusal | A malformed member is refused with `DELIVERY_PROTOCOL_REJECTED`, as any other malformed envelope is. Malformed means: not an object, an unknown member, `sample` not a boolean, or `ref` outside its pattern. |
+
+## 5. Host binding
+
+What a host does to sample runs. This is the host's own work; it is listed here so the contract can
+be checked against a real use.
+
+1. **Request sampling where a subscriber needs it.** A declared capability that composes a run's
+   envelope declares `observation: {sample: true, ref: <run reference>}`. The decision is then
+   declared data, not host code.
+2. **Read the observation channel.** The records between `observation-stream-opened.v1` and
+   `observation-stream-closed.v1` that carry the delivery's `ref` belong to that delivery.
+3. **Treat the closing frame as the end of the stream**, and compare `records` with what was
+   received. Never infer completion from the result line or from silence.
+4. **Ingest:** stamp `runId`, `recordedAt` and `eventId`, then publish, fan out and retain.
+5. **Send everything else unsampled.** Use `sample: false`, or omit the member on a process with
+   observation off. These deliveries need no channel reader.
+
+A host then needs no observing process to sample a delivery, and pays nothing for observation on
+deliveries nobody subscribes to.
+
+## 6. Per-language implementation
+
+The mechanic is the same in each language, and parity is measured per rule.
+
+| Mechanic | csharp | node | python |
+| --- | --- | --- | --- |
+| Admit and validate the member (S10) | `CommandCarrier.Validate` | `command-carrier.mjs`. It already reads `deliveryMembers` from the contract; add the member's shape check | `command_carrier.py` |
+| Decide at admission (S1, S2); gate the sink and the telemetry resolution (S3) | `KernelEntry.ExecuteKernelCommandInSessionAsync`; envelope deliveries in `RunKernelEntryAsync` | `entry.mjs`: `executeKernelCommand`, `executeResidentEnvelope` | `entry.py`: `_execute_kernel_command_in_session` |
+| Frame and count (S5, S6), one-shot and resident | `KernelEntry` envelope path; `ResidentDelivery.ProcessAsync` | `entry.mjs`; `resident-delivery.mjs` | `entry.py`: `execute_kernel_command`, `run_resident_envelopes` |
+
+A process delivery with observation off creates no observation writer today. An envelope that
+requests sampling must still reach one. So the writer exists for every envelope delivery, and S1
+decides whether it is used.
+
+## 7. Contract and authority entries
+
+New:
+- `kernel/schemas/delivery-observation.v1.schema.json` and
+  `kernel/schemas/observation-stream-frame.v1.schema.json` (section 3).
+- `kernel/semantic-authority/execution/delivery-observation-sampling.semantic-authority.json`: rules
+  S1–S10; producers csharp, node and python.
+- `conformance/corpus/delivery-observation-sampling/vectors.v1.json`: the vectors of section 8.
+
+Changed:
+- `kernel/contracts/cli/cli-invocation-contract.v1.json`:
+  - `deliveryMembers` gains `"observation"`;
+  - new `deliveryObservationSchemaId` and `deliveryObservationSchema` beside `requestSchema`.
+- `kernel/schemas/cli-invocation-contract.v1.schema.json`: admits the two new contract members.
+- `kernel/contracts/cli/cli-application-binding.v1.json`: re-mint the contract digest.
+- `conformance/corpus/kernel/cli-invocation-contract.v1.json`: carries the same member.
+
+## 8. Conformance evidence
+
+Shared vectors, each run in csharp, node and python:
+
+| # | Envelope and process | Expected |
+| --- | --- | --- |
+| V1 | No member; observation off | No records and no frames (today) |
+| V2 | No member; observation on | Today's record sequence; no frames |
+| V3 | `sample: true`; observation off | Opened, then records, then closed; `records` exact; `ref` echoed |
+| V4 | `sample: false`; observation on | Nothing written; telemetry authority resolved 0 times |
+| V5 | `sample: true`; fails at begin | Opened, then closed with `records: 0`, both before the failure line |
+| V6 | `sample: true`; fails during execution | The failure facts inside the frames |
+| V7 | `sample: true`; request-named nested child | The child's facts inside the parent's single pair of frames |
+| V8 | One envelope, sampled and unsampled | Equal result lines (S4) |
+| V9 | Each malformed member of S10 | `DELIVERY_PROTOCOL_REJECTED` |
+| V10 | Resident: sampled, unsampled, sampled on one process | Frames only around the two sampled deliveries; counts exact |
+| V11 | `sample: true`; fatal exit during the delivery | No closing frame |
+
+Beyond the vectors:
+- the three suites are green in the `SDA native conformance` workflow;
+- live acceptance on the installed csharp kernel: a resident process with observation off serves a
+  sampled envelope with exact frames, and an unsampled one with nothing on the channel.
+
+## 9. Non-goals
+
+- **Observation profiles and subscriptions:** resolution, signals, overlays and predicates (O5 in
+  the protocol-layer plan, §13). They select within a sampled delivery; this request supplies the
+  per-delivery switch they need.
+- **Selection by rate or chance, and selection after the outcome.** Both belong to the host.
+- **Any run identity in the kernel**, or `ref` on execution facts.
+- **Concurrent deliveries in one process.** The resident contract serves one envelope at a time, and
+  framing relies on it.
+- **The CLI argv path** (`--trace`, `--observation-altitude` and the launcher), which is unchanged.
+- **The host's binding work** (section 5).
+
+## 10. Exit criteria
+
+- [ ] Rules S1–S10 ratified, in particular S8 (no frames without the member) and S3 (an unsampled
+      delivery resolves no telemetry authority).
+- [ ] Contract, schemas, semantic authority and corpus admitted; contract digest re-minted.
+- [ ] V1–V11 pass in all three languages; CI green.
+- [ ] csharp kernel installed from the admitting revision; live acceptance recorded here.
