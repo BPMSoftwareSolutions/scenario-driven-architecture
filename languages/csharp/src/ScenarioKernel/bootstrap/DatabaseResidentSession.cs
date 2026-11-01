@@ -58,6 +58,22 @@ public interface IResidentSession : IAsyncDisposable
     Task<ResidentEnvelopeLease> BeginEnvelopeAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// A resident-session condition the process cannot continue past, as in the
+/// Node and Python resident sessions: the session is never reused at an
+/// unknown security context or with an envelope still open. The resident loop
+/// writes its failure line and exits; any other envelope failure fails that
+/// envelope alone.
+/// </summary>
+public sealed class ResidentSessionFatal : Exception
+{
+    public ResidentSessionFatal(string code, string message, Exception? cause = null)
+        : base(message, cause) => Code = code;
+
+    public string Code { get; }
+    public int ExitCode => 4;
+}
+
 /// <summary>The per-envelope surface the command carrier runs against.</summary>
 public sealed class ResidentEnvelopeLease
 {
@@ -108,7 +124,11 @@ public sealed class DatabaseResidentSession : IResidentSession
         var evidence = new ReadSessionEvidence();
         if (!connected)
         {
-            await ground.ConnectAsync(cancellationToken);
+            try { await ground.ConnectAsync(cancellationToken); }
+            catch (Exception error)
+            {
+                throw new ResidentSessionFatal(KernelEntry.FailureOf(error).Code, error.Message, error);
+            }
             connected = true;
             evidence.Connections = 1;
         }
@@ -145,19 +165,19 @@ public sealed class DatabaseResidentSession : IResidentSession
                 }
             }
             envelope.Pinned["view_definition_digest"] = cache.ViewDefinitionDigest;
-            var policy = DataAccessAuthority.SessionPolicy(authority);
+            var policy = SessionPolicy(authority);
             var impersonation = DataAccessAuthority.SessionPolicyStatement(policy, "impersonation");
             cookie = await ground.ImpersonateAsync(envelope, impersonation, cancellationToken);
             if (cookie is null)
-                throw new KernelEntry.CarrierError("SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE",
-                    "The declared session impersonation returned no cookie; the envelope cannot be reverted.", 4);
+                throw new ResidentSessionFatal("SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE",
+                    "The declared session impersonation returned no cookie; the envelope cannot be reverted.");
             evidence.ReaderSwitches = 1;
             evidence.Reused = reused;
             evidence.SetupMs = Elapsed(started);
             var dataAccess = await DataAccess.CreateAsync(CarrierQuery(envelope, evidence, cancellationToken), authority);
             dataAccess.Declarations = declarations.Begin(DeclarationGeneration(reuseRow, envelope.Pinned));
             var capturedEnvelope = envelope;
-            var capturedCookie = cookie;
+            byte[] capturedCookie = cookie;
             return new ResidentEnvelopeLease
             {
                 Query = capturedEnvelope.QuerySession,
@@ -166,34 +186,45 @@ public sealed class DatabaseResidentSession : IResidentSession
                 SetupMs = evidence.SetupMs,
                 CompleteAsync = async token =>
                 {
-                    try
-                    {
-                        if (capturedCookie is not null)
-                            await ground.RevertAsync(capturedEnvelope, capturedCookie, token);
-                    }
-                    finally
-                    {
-                        await ground.EndEnvelopeAsync(capturedEnvelope, token);
-                        evidence.TotalMs = Elapsed(started);
-                    }
+                    // The revert runs before the rollback, which does not undo
+                    // an impersonation; a revert that fails is fatal and wins
+                    // over a rollback failure.
+                    Exception? unreverted = null;
+                    try { await ground.RevertAsync(capturedEnvelope, capturedCookie, token); }
+                    catch (Exception error) { unreverted = error; }
+                    try { await ground.EndEnvelopeAsync(capturedEnvelope, token); }
+                    catch when (unreverted is not null) { /* the failed revert is the cause */ }
+                    finally { evidence.TotalMs = Elapsed(started); }
+                    if (unreverted is not null) throw NotRevertible(unreverted);
                 }
             };
         }
-        catch
+        catch (Exception error)
         {
+            Exception? unreverted = null;
             if (envelope is not null)
             {
-                try
+                if (cookie is not null)
                 {
-                    if (cookie is not null) await ground.RevertAsync(envelope, cookie, CancellationToken.None);
+                    try { await ground.RevertAsync(envelope, cookie, CancellationToken.None); }
+                    catch (Exception revertError) { unreverted = revertError; }
                 }
-                catch { /* the envelope's own failure is the cause */ }
                 try { await ground.EndEnvelopeAsync(envelope, CancellationToken.None); }
                 catch { /* the envelope's own failure is the cause */ }
             }
+            if (unreverted is not null && error is not ResidentSessionFatal) throw NotRevertible(unreverted);
             throw;
         }
     }
+
+    private static ResidentSessionFatal NotRevertible(Exception cause) => new(
+        "SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE",
+        "The resident session could not revert the declared impersonation.", cause);
+
+    private static JsonObject SessionPolicy(JsonObject authority) =>
+        authority["sessionPolicy"] as JsonObject
+            ?? throw new ResidentSessionFatal("DATA_ACCESS_SESSION_POLICY_NOT_DECLARED",
+                "The loaded data-access authority declares no session policy.");
 
     public ValueTask DisposeAsync() => ground.DisposeAsync();
 
@@ -239,7 +270,7 @@ public sealed class DatabaseResidentSession : IResidentSession
         ReadSessionEvidence evidence,
         CancellationToken cancellationToken)
     {
-        var policy = DataAccessAuthority.SessionPolicy(authority);
+        var policy = SessionPolicy(authority);
         var statement = DataAccessAuthority.SessionPolicyStatement(policy, "modelDefinitions");
         evidence.Queries++;
         var definitions = await ground.ReadModelDefinitionsAsync(envelope, statement, cancellationToken);

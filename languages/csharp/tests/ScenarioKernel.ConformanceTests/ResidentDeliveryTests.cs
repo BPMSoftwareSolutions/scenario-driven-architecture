@@ -8,7 +8,8 @@ namespace ScenarioKernel.ConformanceTests;
 /// <summary>
 /// The resident transport framing: one compact result line per envelope, in
 /// order; blank lines ignored; EOF exits 0; a protocol rejection exits 2; a
-/// per-envelope timeout exits 4. The carrier path is the existing compile
+/// per-envelope timeout exits 4; an envelope that cannot begin fails alone; a
+/// fatal session condition exits 4. The carrier path is the existing compile
 /// harness, so the loop is exercised against real carrier output without a
 /// database.
 /// </summary>
@@ -22,11 +23,14 @@ public sealed class ResidentDeliveryTests
 
         public int Begins { get; private set; }
         public bool Disposed { get; private set; }
+        public Queue<Exception> BeginFailures { get; } = new();
 
         public Task<ResidentEnvelopeLease> BeginEnvelopeAsync(CancellationToken cancellationToken)
         {
             Begins++;
-            return Task.FromResult(lease);
+            return BeginFailures.TryDequeue(out var failure)
+                ? Task.FromException<ResidentEnvelopeLease>(failure)
+                : Task.FromResult(lease);
         }
 
         public ValueTask DisposeAsync()
@@ -43,7 +47,8 @@ public sealed class ResidentDeliveryTests
         1000,
         600000);
 
-    private static async Task<(StubResidentSession Session, JsonObject Vocabulary)> CompileSessionAsync()
+    private static async Task<(StubResidentSession Session, JsonObject Vocabulary)> CompileSessionAsync(
+        Func<CancellationToken, Task>? complete = null)
     {
         var fixture = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(
             RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures",
@@ -56,7 +61,7 @@ public sealed class ResidentDeliveryTests
             Evidence = new ReadSessionEvidence(),
             DataAccess = dataAccess,
             SetupMs = 0,
-            CompleteAsync = _ => Task.CompletedTask
+            CompleteAsync = complete ?? (_ => Task.CompletedTask)
         };
         return (new StubResidentSession(lease), DeclaredCompileHarness.CompileVocabulary());
     }
@@ -200,5 +205,63 @@ public sealed class ResidentDeliveryTests
         Assert.Equal(2, exit);
         Assert.Contains("\"errorCode\":\"INPUT_TOO_LARGE\"", output.ToString());
         Assert.Equal(0, session.Begins);
+    }
+
+    [Fact]
+    public async Task An_envelope_that_cannot_begin_fails_alone_and_the_next_is_served()
+    {
+        var (session, vocabulary) = await CompileSessionAsync();
+        session.BeginFailures.Enqueue(new InvalidOperationException("LOCK_TIMEOUT: the model-write applock was not granted."));
+        var output = new StringWriter();
+        var input = new StringReader(Envelope("resident-a") + "\n" + Envelope("resident-b") + "\n");
+
+        var exit = await ResidentDelivery.RunAsync(Request(input, output, session, vocabulary));
+
+        Assert.Equal(0, exit);
+        var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, lines.Length);
+        Assert.Contains("\"disposition\":\"failed\"", lines[0]);
+        Assert.Contains("\"errorCode\":\"LOCK_TIMEOUT\"", lines[0]);
+        Assert.Contains("\"capabilityId\":\"resident-b\"", lines[1]);
+        Assert.Equal(2, session.Begins);
+    }
+
+    [Fact]
+    public async Task A_fatal_session_condition_at_begin_writes_the_failure_and_exits_four()
+    {
+        var (session, vocabulary) = await CompileSessionAsync();
+        session.BeginFailures.Enqueue(new ResidentSessionFatal("SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE",
+            "The declared session impersonation returned no cookie; the envelope cannot be reverted."));
+        var output = new StringWriter();
+        var input = new StringReader(Envelope("resident-a") + "\n" + Envelope("resident-b") + "\n");
+
+        var exit = await ResidentDelivery.RunAsync(Request(input, output, session, vocabulary));
+
+        Assert.Equal(4, exit);
+        var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Single(lines);
+        Assert.Contains("\"errorCode\":\"SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE\"", lines[0]);
+        Assert.Equal(1, session.Begins);
+        Assert.True(session.Disposed);
+    }
+
+    [Fact]
+    public async Task A_revert_that_fails_at_teardown_replaces_the_result_and_exits_four()
+    {
+        var (session, vocabulary) = await CompileSessionAsync(_ => throw new ResidentSessionFatal(
+            "SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE",
+            "The resident session could not revert the declared impersonation."));
+        var output = new StringWriter();
+        var input = new StringReader(Envelope("resident-a") + "\n" + Envelope("resident-b") + "\n");
+
+        var exit = await ResidentDelivery.RunAsync(Request(input, output, session, vocabulary));
+
+        Assert.Equal(4, exit);
+        var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Single(lines);
+        Assert.Contains("\"disposition\":\"failed\"", lines[0]);
+        Assert.Contains("\"errorCode\":\"SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE\"", lines[0]);
+        Assert.Equal(1, session.Begins);
+        Assert.True(session.Disposed);
     }
 }

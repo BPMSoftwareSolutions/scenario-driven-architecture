@@ -84,7 +84,16 @@ and **1 ledger-integrity entry** (KV-012).
   ([request-declaration-generation-cache.md](request-declaration-generation-cache.md)).
   That reporting is interim surface inside the existing KV-001 paths and moves
   to the host provider's result envelope at the boot conversion. The cache
-  modules themselves are resolver work, not KV-001.
+  modules themselves are resolver work, not KV-001. The C# resident session was
+  corrected on 2026-11-01 to the behaviour the Node and Python sessions already
+  had, without extending it:
+  - it binds the revert cookie as `varbinary(8000)`. SQL Server refuses a
+    `varbinary(max)` cookie, so each envelope leaked one impersonation level
+    and the 33rd failed its nesting limit;
+  - a revert that fails ends the session;
+  - an envelope that cannot begin, such as on a lock timeout, fails alone.
+
+  That code leaves with KV-001 like the rest of the session.
 - **KV-003** removes governed HTTP, external observation and external connector
   bodies. The generic effect envelope and observation/effect classification stay.
 - **KV-004** removes filesystem and repository providers, including the

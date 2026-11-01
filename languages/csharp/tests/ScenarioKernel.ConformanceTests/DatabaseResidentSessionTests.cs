@@ -9,7 +9,8 @@ namespace ScenarioKernel.ConformanceTests;
 /// one connection for many envelopes; the ground authority and model-definition
 /// digest are reused while the declared reuse generation is unchanged and
 /// re-read when it changes; REVERT WITH COOKIE runs before rollback; a declared
-/// statement that returns no cookie fails closed.
+/// statement that returns no cookie fails closed; a revert that fails ends the
+/// session; an envelope whose pin fails fails alone.
 /// </summary>
 public sealed class DatabaseResidentSessionTests
 {
@@ -31,18 +32,28 @@ public sealed class DatabaseResidentSessionTests
         public List<string> Events { get; } = [];
         public JsonNode ReuseKey { get; set; } = "generation-1";
         public byte[]? Cookie { get; set; } = [1, 2, 3];
+        public Exception? ConnectFailure { get; set; }
+        public Exception? PinFailure { get; set; }
+        public Exception? RevertFailure { get; set; }
 
         public Task ConnectAsync(CancellationToken cancellationToken)
         {
             Connects++;
             Events.Add("connect");
-            return Task.CompletedTask;
+            return ConnectFailure is null ? Task.CompletedTask : Task.FromException(ConnectFailure);
         }
 
         public Task<ResidentPinnedEnvelope> BeginEnvelopeAsync(CancellationToken cancellationToken)
         {
             Begins++;
             Events.Add("begin");
+            if (PinFailure is { } pinFailure)
+            {
+                // The ground rolls back its own transaction when the pin fails.
+                PinFailure = null;
+                Events.Add("rollback");
+                return Task.FromException<ResidentPinnedEnvelope>(pinFailure);
+            }
             return Task.FromResult(new ResidentPinnedEnvelope
             {
                 Pinned = new JsonObject
@@ -105,7 +116,7 @@ public sealed class DatabaseResidentSessionTests
             Reverts++;
             Events.Add("revert");
             Assert.Equal(Cookie, cookie);
-            return Task.CompletedTask;
+            return RevertFailure is null ? Task.CompletedTask : Task.FromException(RevertFailure);
         }
 
         public Task EndEnvelopeAsync(ResidentPinnedEnvelope envelope, CancellationToken cancellationToken)
@@ -214,7 +225,7 @@ public sealed class DatabaseResidentSessionTests
         var ground = new FakeResidentGround(Authority()) { Cookie = null };
         await using var session = new DatabaseResidentSession(ground, 1000, 600000);
 
-        var error = await Assert.ThrowsAsync<KernelEntry.CarrierError>(
+        var error = await Assert.ThrowsAsync<ResidentSessionFatal>(
             () => session.BeginEnvelopeAsync(CancellationToken.None));
 
         Assert.Equal("SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE", error.Code);
@@ -222,6 +233,65 @@ public sealed class DatabaseResidentSessionTests
         Assert.Equal(1, ground.Impersonations);
         Assert.Equal(0, ground.Reverts);
         Assert.Equal(1, ground.RollsBack);
+    }
+
+    [Fact]
+    public async Task A_failed_revert_is_fatal_and_the_envelope_still_rolls_back()
+    {
+        var ground = new FakeResidentGround(Authority());
+        await using var session = new DatabaseResidentSession(ground, 1000, 600000);
+        var lease = await session.BeginEnvelopeAsync(CancellationToken.None);
+        ground.RevertFailure = new InvalidOperationException("Invalid data type is supplied in the 'Revert' statement.");
+
+        var error = await Assert.ThrowsAsync<ResidentSessionFatal>(() => lease.CompleteAsync(CancellationToken.None));
+
+        Assert.Equal("SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE", error.Code);
+        Assert.Equal(4, error.ExitCode);
+        Assert.Same(ground.RevertFailure, error.InnerException);
+        Assert.Equal(["revert", "rollback"], ground.Events[^2..]);
+    }
+
+    [Fact]
+    public async Task A_failed_pin_fails_its_envelope_alone_and_the_session_serves_the_next()
+    {
+        var ground = new FakeResidentGround(Authority())
+        {
+            PinFailure = new InvalidOperationException("LOCK_TIMEOUT: the model-write applock was not granted.")
+        };
+        await using var session = new DatabaseResidentSession(ground, 1000, 600000);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => session.BeginEnvelopeAsync(CancellationToken.None));
+        var next = await session.BeginEnvelopeAsync(CancellationToken.None);
+        await next.CompleteAsync(CancellationToken.None);
+
+        Assert.IsNotType<ResidentSessionFatal>(error);
+        Assert.Equal(1, ground.Connects);
+        Assert.Equal(0, next.Evidence.Connections);
+        Assert.Equal(1, ground.Impersonations);
+        Assert.Equal(1, ground.Reverts);
+        Assert.Equal(["connect", "begin", "rollback", "begin"], ground.Events[..4]);
+    }
+
+    [Fact]
+    public async Task A_failed_connect_and_an_undeclared_session_policy_are_fatal()
+    {
+        var unreachable = new FakeResidentGround(Authority()) { ConnectFailure = new InvalidOperationException("DATABASE_UNREACHABLE") };
+        await using var unreachableSession = new DatabaseResidentSession(unreachable, 1000, 600000);
+        var connect = await Assert.ThrowsAsync<ResidentSessionFatal>(
+            () => unreachableSession.BeginEnvelopeAsync(CancellationToken.None));
+
+        var authority = Authority();
+        authority.Remove("sessionPolicy");
+        var undeclared = new FakeResidentGround(authority);
+        await using var undeclaredSession = new DatabaseResidentSession(undeclared, 1000, 600000);
+        var policy = await Assert.ThrowsAsync<ResidentSessionFatal>(
+            () => undeclaredSession.BeginEnvelopeAsync(CancellationToken.None));
+
+        Assert.Equal("DATABASE_UNREACHABLE", connect.Code);
+        Assert.Equal("DATA_ACCESS_SESSION_POLICY_NOT_DECLARED", policy.Code);
+        Assert.Equal(0, undeclared.Impersonations);
+        Assert.Equal(1, undeclared.RollsBack);
     }
 
     [Fact]

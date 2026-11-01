@@ -75,11 +75,19 @@ public static class ResidentDelivery
     {
         ResidentEnvelopeLease lease;
         try { lease = await session.BeginEnvelopeAsync(cancellationToken); }
+        catch (ResidentSessionFatal fatal)
+        {
+            WriteFailure(request.Output, fatal.Code, fatal.Message);
+            return fatal.ExitCode;
+        }
         catch (Exception error)
         {
+            // An envelope that cannot begin, such as a lock timeout while the
+            // estate is written, fails alone: the session rolled it back and
+            // serves the next envelope, as the Node and Python loops do.
             var failure = KernelEntry.FailureOf(error);
             WriteFailure(request.Output, failure.Code, failure.Record);
-            return failure.ExitCode;
+            return null;
         }
         var executor = request.Executor ?? DefaultExecutor(request);
         using var envelopeCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -100,6 +108,12 @@ public static class ResidentDelivery
             WriteFailure(request.Output, error);
             await session.DisposeAsync();
             return 2;
+        }
+        catch (ResidentSessionFatal fatal)
+        {
+            WriteFailure(request.Output, fatal.Code, fatal.Message);
+            await session.DisposeAsync();
+            return fatal.ExitCode;
         }
         catch (Exception error)
         {
@@ -125,7 +139,10 @@ public static class ResidentDelivery
         {
             // finally reverts the cookie (when captured) and rolls the envelope
             // back, so no transaction, lock or identity survives the envelope.
+            // A revert that fails is fatal and replaces the delivery cause; any
+            // other teardown failure must not.
             try { await lease.CompleteAsync(CancellationToken.None); }
+            catch (ResidentSessionFatal) { throw; }
             catch { /* a teardown failure must not replace the delivery cause */ }
         }
         KernelEntry.ApplyProcessEvidence(

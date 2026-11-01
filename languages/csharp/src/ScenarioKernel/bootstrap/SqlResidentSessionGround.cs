@@ -57,11 +57,27 @@ public sealed class SqlResidentSessionGround : IResidentSessionGround
         var active = connection
             ?? throw new InvalidOperationException("DATABASE_RESIDENT_SESSION_NOT_CONNECTED");
         if (transaction is not null)
-            throw new InvalidOperationException("DATABASE_RESIDENT_ENVELOPE_ALREADY_OPEN");
-        transaction = (SqlTransaction)await active.BeginTransactionAsync(cancellationToken);
-        var pinned = await DatabaseReadSession.PinModelAsync(active, transaction, cancellationToken, requestTimeoutMs);
-        var querySession = new ReadQuerySession(active, transaction, pinned, queryRowLimit, requestTimeoutMs);
-        return new ResidentPinnedEnvelope { Pinned = pinned, QuerySession = querySession };
+            throw new ResidentSessionFatal("DATABASE_RESIDENT_ENVELOPE_ALREADY_OPEN",
+                "A resident envelope is still open; the session cannot begin another.");
+        try
+        {
+            transaction = (SqlTransaction)await active.BeginTransactionAsync(cancellationToken);
+            var pinned = await DatabaseReadSession.PinModelAsync(active, transaction, cancellationToken, requestTimeoutMs);
+            var querySession = new ReadQuerySession(active, transaction, pinned, queryRowLimit, requestTimeoutMs);
+            return new ResidentPinnedEnvelope { Pinned = pinned, QuerySession = querySession };
+        }
+        catch (Exception error)
+        {
+            // A pin that fails, such as a lock timeout while the estate is
+            // written, fails its envelope alone: the transaction is rolled back
+            // and the session serves the next envelope. A connection that did
+            // not survive the failure ends the session instead.
+            try { await RollbackAsync(CancellationToken.None); }
+            catch { /* the pin's failure is the cause */ }
+            if (active.State != ConnectionState.Open)
+                throw new ResidentSessionFatal(KernelEntry.FailureOf(error).Code, error.Message, error);
+            throw;
+        }
     }
 
     public async Task<JsonObject> ReadGroundAuthorityAsync(
@@ -112,7 +128,21 @@ public sealed class SqlResidentSessionGround : IResidentSessionGround
             ?? throw new InvalidOperationException("DATABASE_RESIDENT_SESSION_NOT_CONNECTED");
         var activeTransaction = transaction
             ?? throw new InvalidOperationException("DATABASE_RESIDENT_ENVELOPE_NOT_OPEN");
-        await using var command = new SqlCommand(statement, active, activeTransaction)
+        return await ImpersonateAsync(active, activeTransaction, statement, requestTimeoutMs, cancellationToken);
+    }
+
+    /// <summary>
+    /// Sends the declared impersonation as-is, a plain batch (SQL Server allows
+    /// <c>COOKIE INTO</c> only at the ad hoc level), and returns its cookie.
+    /// </summary>
+    internal static async Task<byte[]?> ImpersonateAsync(
+        SqlConnection connection,
+        SqlTransaction? transaction,
+        string statement,
+        int requestTimeoutMs,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new SqlCommand(statement, connection, transaction)
         {
             CommandTimeout = DatabaseReadSession.CommandTimeoutSeconds(requestTimeoutMs)
         };
@@ -134,15 +164,45 @@ public sealed class SqlResidentSessionGround : IResidentSessionGround
             ?? throw new InvalidOperationException("DATABASE_RESIDENT_SESSION_NOT_CONNECTED");
         var activeTransaction = transaction
             ?? throw new InvalidOperationException("DATABASE_RESIDENT_ENVELOPE_NOT_OPEN");
-        await using var command = new SqlCommand("REVERT WITH COOKIE = @cookie;", active, activeTransaction)
-        {
-            CommandTimeout = DatabaseReadSession.CommandTimeoutSeconds(requestTimeoutMs)
-        };
-        command.Parameters.Add(new SqlParameter("@cookie", SqlDbType.VarBinary, -1) { Value = cookie });
+        await RevertAsync(active, activeTransaction, cookie, requestTimeoutMs, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reverts the impersonation with its cookie. SQL Server refuses a
+    /// <c>varbinary(max)</c> cookie ("Invalid data type is supplied in the
+    /// 'Revert' statement"), leaving one impersonation level per envelope until
+    /// the 33rd fails its nesting limit, so the cookie is bound as
+    /// <c>varbinary(8000)</c>, as the Node and Python sessions bind it.
+    /// </summary>
+    internal static async Task RevertAsync(
+        SqlConnection connection,
+        SqlTransaction? transaction,
+        byte[] cookie,
+        int requestTimeoutMs,
+        CancellationToken cancellationToken)
+    {
+        await using var command = RevertCommand(connection, transaction, cookie, requestTimeoutMs);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    public async Task EndEnvelopeAsync(ResidentPinnedEnvelope envelope, CancellationToken cancellationToken)
+    internal static SqlCommand RevertCommand(
+        SqlConnection? connection,
+        SqlTransaction? transaction,
+        byte[] cookie,
+        int requestTimeoutMs)
+    {
+        var command = new SqlCommand("REVERT WITH COOKIE = @cookie;", connection, transaction)
+        {
+            CommandTimeout = DatabaseReadSession.CommandTimeoutSeconds(requestTimeoutMs)
+        };
+        command.Parameters.Add(new SqlParameter("@cookie", SqlDbType.VarBinary, 8000) { Value = cookie });
+        return command;
+    }
+
+    public Task EndEnvelopeAsync(ResidentPinnedEnvelope envelope, CancellationToken cancellationToken) =>
+        RollbackAsync(cancellationToken);
+
+    private async Task RollbackAsync(CancellationToken cancellationToken)
     {
         if (transaction is null) return;
         var active = transaction;
