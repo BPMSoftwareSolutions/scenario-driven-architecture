@@ -296,6 +296,8 @@ public static class CredentialStore
             return Evidence("CREDENTIAL_NOT_AVAILABLE");
         }
         if (credential.Length == 0) return Evidence("CREDENTIAL_NOT_AVAILABLE");
+        // A credential the kernel's own boundary releases is never observed (C1).
+        ReleasedCredentials.Process.Register(credential);
         var opaqueBindingId = "opaque-credential-binding:" + effectContext.RandomId();
         var lifetime = authority["lifetimeMilliseconds"]?.GetValue<int>() ?? 0;
         var lifetimeMilliseconds = lifetime > 0 ? lifetime : DefaultCredentialLifetimeMilliseconds;

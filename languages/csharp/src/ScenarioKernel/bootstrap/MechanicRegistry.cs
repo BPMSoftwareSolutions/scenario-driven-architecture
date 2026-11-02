@@ -178,8 +178,20 @@ public static class MechanicRegistry
                 var type = ResolveType(providerModule, AssemblyPath(entry, providerAuthorityPath));
                 var method = PickPortMethod(type, providerExport, invocation);
                 if (method is null) continue;
-                return (configuration, input, context) =>
+                PortMechanic mechanic = (configuration, input, context) =>
                     InvokePortMethodAsync(method, configuration, input, context, providers, host, execution, effects, cancellationToken, carrier);
+                // A provider whose entry declares credentialPointers returns released
+                // credentials at those pointers; they are registered before the
+                // result reaches any cell, so no observation can carry them (C1).
+                var pointers = (entry["credentialPointers"] as JsonArray)?
+                    .Select(item => item?.GetValue<string>()).Where(item => item is not null).Select(item => item!).ToArray();
+                if (pointers is not { Length: > 0 }) return mechanic;
+                return async (configuration, input, context) =>
+                {
+                    var result = await mechanic(configuration, input, context);
+                    ReleasedCredentials.Process.RegisterAt(result, pointers);
+                    return result;
+                };
             }
         }
         return null;

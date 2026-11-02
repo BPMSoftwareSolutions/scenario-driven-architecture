@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import inspect
 import json
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+from .released_credentials import PROCESS_CREDENTIALS
 
 if TYPE_CHECKING:
     from scenario_kernel.platform.execution_graph import Provider
@@ -130,8 +133,32 @@ def resolve_platform_mechanic(
                 entry.get("providerModuleRoot", registry.get("providerModuleRoot")),
             )
             if callable(export):
-                return export
+                return _releasing(export, entry.get("credentialPointers"))
     return None
+
+
+def _releasing(export: Callable[..., object], declared: object) -> Callable[..., object]:
+    """A provider whose entry declares credentialPointers returns released
+    credentials at those pointers; they are registered before the result reaches
+    any cell, so no observation can carry them (C1)."""
+
+    pointers = [item for item in declared if isinstance(item, str)] if isinstance(declared, list) else []
+    if not pointers:
+        return export
+
+    def releasing(*args: object, **kwargs: object) -> object:
+        result = export(*args, **kwargs)
+        if inspect.isawaitable(result):
+            async def settled() -> object:
+                value = await result
+                PROCESS_CREDENTIALS.register_at(value, pointers)
+                return value
+
+            return settled()
+        PROCESS_CREDENTIALS.register_at(result, pointers)
+        return result
+
+    return releasing
 
 
 def resolve_effect_ports(sda_root: Path, provider_authority_path: object = None) -> dict[str, Callable[..., object]]:

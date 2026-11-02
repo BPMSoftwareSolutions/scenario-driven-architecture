@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, cast
+from .released_credentials import PROCESS_CREDENTIALS
 
 VAULT_FORMAT_VERSION = "sda-secret-vault.v1"
 VAULT_KEY_RECORD_FORMAT_VERSION = "sda-credential-vault-key.v1"
@@ -349,6 +350,8 @@ def apply_credential(configuration: object, input_value: object, effect_context:
         return evidence("CREDENTIAL_NOT_AVAILABLE")
     if not credential:
         return evidence("CREDENTIAL_NOT_AVAILABLE")
+    # A credential the kernel's own boundary releases is never observed (C1).
+    PROCESS_CREDENTIALS.register(credential)
     opaque_binding_id = f"opaque-credential-binding:{_effect_random_id(effect_context)}"
     lifetime = authority.get("lifetimeMilliseconds")
     lifetime_milliseconds = (

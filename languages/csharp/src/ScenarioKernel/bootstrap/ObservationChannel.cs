@@ -54,7 +54,18 @@ public sealed class ObservationChannel : IObservationChannel
         writing = Task.Run(WriteAsync);
     }
 
-    public bool Record(JsonObject value) => Enqueue(Line(value), frame: false);
+    /// <summary>
+    /// The channel is the last guard: a record that carries a released
+    /// credential is redacted, and one that cannot be redacted is refused,
+    /// never written (C3, C6).
+    /// </summary>
+    public bool Record(JsonObject value)
+    {
+        JsonObject observed;
+        try { observed = ReleasedCredentials.Process.Redact(value); }
+        catch { return false; }
+        return Enqueue(Line(observed), frame: false);
+    }
 
     public void Frame(JsonObject value) => Enqueue(Line(value), frame: true);
 

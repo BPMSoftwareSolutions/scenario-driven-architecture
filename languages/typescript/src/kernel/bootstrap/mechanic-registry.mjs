@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { processCredentials } from './released-credentials.mjs';
 
 // The target language's admitted mechanic registry is declared authority. A Port
 // that names a platform mechanic by `platformCapabilityId` carries no module
@@ -76,7 +77,17 @@ export async function resolvePlatformMechanic(binding, context) {
       ? pathToFileURL(path.resolve(moduleRoot, entry.providerModule))
       : new URL(moduleRoot + '/' + entry.providerModule, sdaBaseUrl(context.sdaRoot));
   const providerModule = await import(moduleUrl.href);
-  return typeof providerModule[entry.providerExport] === 'function' ? providerModule[entry.providerExport] : null;
+  const mechanic = typeof providerModule[entry.providerExport] === 'function' ? providerModule[entry.providerExport] : null;
+  // A provider whose entry declares credentialPointers returns released
+  // credentials at those pointers; they are registered before the result
+  // reaches any cell, so no observation can carry them (C1).
+  const pointers = Array.isArray(entry.credentialPointers) ? entry.credentialPointers.filter(item => typeof item === 'string') : [];
+  if (mechanic === null || pointers.length === 0) return mechanic;
+  return async (...args) => {
+    const result = await mechanic(...args);
+    processCredentials.registerAt(result, pointers);
+    return result;
+  };
 }
 
 // The target's admitted scheduler provider profiles: every profile the graph

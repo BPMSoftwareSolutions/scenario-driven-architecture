@@ -611,7 +611,12 @@ public static class KernelEntry
             commandOperations = await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken);
             envelope = prepareEnvelope(commandOperations);
         }
-        Action<JsonObject>? observationSink = onObservation;
+        // A released credential never reaches the observation channel: every
+        // record is redacted before anything else reads it, the declared
+        // telemetry filter included, so no payload digest covers a credential (C3).
+        Action<JsonObject>? observationSink = onObservation is null
+            ? null
+            : value => onObservation(ReleasedCredentials.Process.Redact(value));
         if (onObservation is not null
             && (declaredTelemetry ?? Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1"))
         {
@@ -641,7 +646,7 @@ public static class KernelEntry
                 providerAuthorityPath: bootConfiguration.ProviderAuthorityPath);
             var telemetryDocument = telemetry["outcome"]?["result"]?["outcome"] ?? telemetry["outcome"]?["result"];
             var filterObservation = KernelObservation.CreateObservationFilter(telemetryDocument);
-            observationSink = value => onObservation?.Invoke(filterObservation(value));
+            observationSink = value => onObservation(filterObservation(ReleasedCredentials.Process.Redact(value)));
         }
         var result = await CommandCarrier.ExecuteDatabaseCommandAsync(
             envelope, bootConfiguration.SdaRoot, dataAccess, evidence, session,

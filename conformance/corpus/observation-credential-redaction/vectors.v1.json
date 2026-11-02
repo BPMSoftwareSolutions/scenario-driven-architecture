@@ -1,0 +1,306 @@
+{
+  "conformanceType": "observation-credential-redaction-conformance.v1",
+  "corpusId": "observation-credential-redaction.v1",
+  "status": "ADMITTED 2026-11-02. Every producer (csharp, node, python) satisfies every vector.",
+  "authority": [
+    "kernel/semantic-authority/execution/observation-credential-redaction.semantic-authority.json",
+    "kernel/schemas/provider-profile.v2.schema.json"
+  ],
+  "marker": {
+    "redacted": "vault-credential"
+  },
+  "meaning": "Redaction vectors register the listed values in a fresh registry and redact the record; the result must equal expect exactly. Pointer vectors register a provider result at the listed JSON Pointers in a fresh registry; every registered string must then redact a record {v: <string>} to {v: marker}, and every notRegistered string must leave such a record unchanged.",
+  "redaction": [
+    {
+      "vectorId": "exact-value",
+      "rule": "C3",
+      "registered": [
+        "probe-alpha-2026-11-02T02:07:26Z"
+      ],
+      "record": {
+        "observationType": "fixture-record.v1",
+        "inputShape": {
+          "payload": {
+            "value": "probe-alpha-2026-11-02T02:07:26Z",
+            "kind": "credential"
+          }
+        }
+      },
+      "expect": {
+        "observationType": "fixture-record.v1",
+        "inputShape": {
+          "payload": {
+            "value": {
+              "redacted": "vault-credential"
+            },
+            "kind": "credential"
+          }
+        }
+      }
+    },
+    {
+      "vectorId": "header-containing-value",
+      "rule": "C3",
+      "registered": [
+        "probe-beta"
+      ],
+      "record": {
+        "outcomeShape": {
+          "payload": {
+            "headerValue": "Bearer probe-beta",
+            "method": "GET"
+          }
+        }
+      },
+      "expect": {
+        "outcomeShape": {
+          "payload": {
+            "headerValue": {
+              "redacted": "vault-credential"
+            },
+            "method": "GET"
+          }
+        }
+      }
+    },
+    {
+      "vectorId": "connection-containing-value",
+      "rule": "C3",
+      "registered": [
+        "pr0be;Gamma"
+      ],
+      "record": {
+        "inputShape": {
+          "payload": {
+            "dataSource": {
+              "connection": "Server=tcp:db;User ID=u;Password=pr0be;Gamma;",
+              "engine": "tsql"
+            }
+          }
+        }
+      },
+      "expect": {
+        "inputShape": {
+          "payload": {
+            "dataSource": {
+              "connection": {
+                "redacted": "vault-credential"
+              },
+              "engine": "tsql"
+            }
+          }
+        }
+      }
+    },
+    {
+      "vectorId": "json-escaped-form",
+      "rule": "C3",
+      "registered": [
+        "probe\"delta\\"
+      ],
+      "record": {
+        "body": "{\"value\":\"probe\\\"delta\\\\\"}"
+      },
+      "expect": {
+        "body": {
+          "redacted": "vault-credential"
+        }
+      }
+    },
+    {
+      "vectorId": "base64-form",
+      "rule": "C3",
+      "registered": [
+        "probe-epsilon"
+      ],
+      "record": {
+        "authorization": "Basic cHJvYmUtZXBzaWxvbg=="
+      },
+      "expect": {
+        "authorization": {
+          "redacted": "vault-credential"
+        }
+      }
+    },
+    {
+      "vectorId": "array-member",
+      "rule": "C3",
+      "registered": [
+        "probe-zeta"
+      ],
+      "record": {
+        "items": [
+          "a",
+          "x probe-zeta y",
+          3,
+          true,
+          null
+        ]
+      },
+      "expect": {
+        "items": [
+          "a",
+          {
+            "redacted": "vault-credential"
+          },
+          3,
+          true,
+          null
+        ]
+      }
+    },
+    {
+      "vectorId": "numbers-are-not-strings",
+      "rule": "C4",
+      "registered": [
+        "12345"
+      ],
+      "record": {
+        "port": 12345,
+        "text": "id 12345"
+      },
+      "expect": {
+        "port": 12345,
+        "text": {
+          "redacted": "vault-credential"
+        }
+      }
+    },
+    {
+      "vectorId": "nothing-registered-matches",
+      "rule": "C4",
+      "registered": [
+        "probe-eta"
+      ],
+      "record": {
+        "value": "nothing here",
+        "n": 42,
+        "nested": {
+          "kind": "credential"
+        }
+      },
+      "expect": {
+        "value": "nothing here",
+        "n": 42,
+        "nested": {
+          "kind": "credential"
+        }
+      }
+    },
+    {
+      "vectorId": "empty-value-is-not-registered",
+      "rule": "C1",
+      "registered": [
+        ""
+      ],
+      "record": {
+        "value": "",
+        "other": "text"
+      },
+      "expect": {
+        "value": "",
+        "other": "text"
+      }
+    }
+  ],
+  "pointers": [
+    {
+      "vectorId": "value-member",
+      "pointers": [
+        "/value"
+      ],
+      "result": {
+        "contractId": "vault-credential-result.v1",
+        "disposition": "RELEASED",
+        "value": "probe-p1"
+      },
+      "registered": [
+        "probe-p1"
+      ],
+      "notRegistered": [
+        "vault-credential-result.v1",
+        "RELEASED"
+      ]
+    },
+    {
+      "vectorId": "nested-object",
+      "pointers": [
+        "/credential"
+      ],
+      "result": {
+        "credential": {
+          "user": "user-p2",
+          "password": "probe-p2"
+        },
+        "status": "ok"
+      },
+      "registered": [
+        "user-p2",
+        "probe-p2"
+      ],
+      "notRegistered": [
+        "ok"
+      ]
+    },
+    {
+      "vectorId": "escaped-tokens",
+      "pointers": [
+        "/a~1b/c~0d"
+      ],
+      "result": {
+        "a/b": {
+          "c~d": "probe-p3"
+        },
+        "other": "plain-p3"
+      },
+      "registered": [
+        "probe-p3"
+      ],
+      "notRegistered": [
+        "plain-p3"
+      ]
+    },
+    {
+      "vectorId": "array-index",
+      "pointers": [
+        "/values/1"
+      ],
+      "result": {
+        "values": [
+          "plain-p4",
+          "probe-p4"
+        ]
+      },
+      "registered": [
+        "probe-p4"
+      ],
+      "notRegistered": [
+        "plain-p4"
+      ]
+    },
+    {
+      "vectorId": "absent-pointer",
+      "pointers": [
+        "/absent"
+      ],
+      "result": {
+        "value": "plain-p5"
+      },
+      "registered": [],
+      "notRegistered": [
+        "plain-p5"
+      ]
+    },
+    {
+      "vectorId": "whole-result",
+      "pointers": [
+        ""
+      ],
+      "result": "probe-p6",
+      "registered": [
+        "probe-p6"
+      ],
+      "notRegistered": []
+    }
+  ]
+}

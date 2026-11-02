@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createGovernedEffectContext, effectNow, expandEnvironmentReferences } from "./native-mechanic-primitives.mjs";
+import { processCredentials } from "../../src/kernel/bootstrap/released-credentials.mjs";
 
 const VAULT_FORMAT_VERSION = "sda-secret-vault.v1";
 const MASTER_KEY_BYTES = 32;
@@ -232,6 +233,8 @@ export async function applyCredential(configuration, input, context, suppliedEff
     return evidence("CREDENTIAL_NOT_AVAILABLE");
   }
   if (credential.length === 0) return evidence("CREDENTIAL_NOT_AVAILABLE");
+  // A credential the kernel's own boundary releases is never observed (C1).
+  processCredentials.register(credential);
   const opaqueBindingId = `opaque-credential-binding:${effectContext.randomId()}`;
   const lifetimeMilliseconds = Number.isInteger(authority.lifetimeMilliseconds) && authority.lifetimeMilliseconds > 0
     ? authority.lifetimeMilliseconds

@@ -20,6 +20,7 @@ import { createResidentReadSession } from './resident-read-session.mjs';
 import { runResidentDelivery } from './resident-delivery.mjs';
 import { admitDeliveryObservation } from './delivery-observation.mjs';
 import { createObservationChannel, descriptorWriter } from './observation-channel.mjs';
+import { processCredentials } from './released-credentials.mjs';
 
 // The CLI invocation vocabulary and identity expressions are declared authority
 // (cli-invocation-contract.v1); the entry holds none of them.
@@ -359,11 +360,15 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
       }
       processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
       const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
-      let observationSink = onObservation;
+      // A released credential never reaches the observation channel: every
+      // record is redacted before anything else reads it, the declared telemetry
+      // filter included, so no payload digest covers a credential (C3).
+      let observationSink = typeof onObservation === 'function'
+        ? observation => onObservation(processCredentials.redact(observation)) : onObservation;
       if (typeof onObservation === 'function' && (declaredTelemetry ?? process.env.SIDEFX_OBSERVE === '1')) {
         const filter = await readObservationTelemetry({ sdaRoot, credentialVault, readQuery,
           readAuthority: readSelectedAuthority, commandOperations, cliInvocationContract: cliContract });
-        observationSink = observation => onObservation?.(filter(observation));
+        observationSink = observation => onObservation(filter(processCredentials.redact(observation)));
       }
       const commandResult = await executeDatabaseCommand(envelope,
         { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority, spawnDeclared: processEvidence.spawnDeclared,
@@ -409,10 +414,11 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
   const started = performance.now();
   const result = await session.run(async (readQuery, sessionEvidence) => {
     const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
-    let observationSink = onObservation;
+    let observationSink = typeof onObservation === 'function'
+      ? observation => onObservation(processCredentials.redact(observation)) : onObservation;
     if (typeof onObservation === 'function' && (declaredTelemetry ?? process.env.SIDEFX_OBSERVE === '1')) {
       const filter = await readTelemetry({ sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority });
-      observationSink = observation => onObservation?.(filter(observation));
+      observationSink = observation => onObservation(filter(processCredentials.redact(observation)));
     }
     const commandResult = await executeDatabaseCommand(envelope,
       { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority,
@@ -512,8 +518,17 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
         write: stderr === process.stderr && !process.stderr.isTTY ? descriptorWriter(2) : async line => { stderr.write(line); } });
     }
     const machineLine = value => 'SFX_OBSERVATION ' + JSON.stringify(value) + '\n';
-    const channel = { record: value => observationChannel.record(machineLine(value)),
-      frame: value => observationChannel.frame(machineLine(value)) };
+    // The channel is the last guard: a record that carries a released credential
+    // is redacted, and one that cannot be redacted is refused, never written
+    // (C3, C6).
+    const guarded = value => { try { return processCredentials.redact(value); } catch { return undefined; } };
+    const channel = {
+      record: value => {
+        const observed = guarded(value);
+        return observed !== undefined && observationChannel.record(machineLine(observed));
+      },
+      frame: value => observationChannel.frame(machineLine(value))
+    };
     let observe;
     if (processObservation) {
       if (json) {
@@ -524,7 +539,9 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
         // exactly as the estate reports it.
         const clock = createStreamClock();
         observe = value => {
-          const line = observationLine(value, clock.gap(value));
+          const observed = guarded(value);
+          if (observed === undefined) return false;
+          const line = observationLine(observed, clock.gap(observed));
           return line ? observationChannel.record(line + '\n') : true;
         };
       }

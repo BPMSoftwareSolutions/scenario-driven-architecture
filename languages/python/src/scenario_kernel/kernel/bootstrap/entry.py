@@ -31,6 +31,7 @@ from .display_output import StreamClock, emit_display, observation_line
 from .invocation_boot import counting_query
 from .observation import create_observation_filter
 from .observation_channel import ObservationChannel, ObservationSinks, descriptor_writer
+from .released_credentials import PROCESS_CREDENTIALS
 from .process_isolation import restrict_memory_process
 from .resident_session import ResidentReadSession, ResidentSessionFatal
 from .runtime_configuration import (
@@ -521,7 +522,12 @@ def _execute_kernel_command_in_session(
         with span("command-vocabulary"):
             command_operations = read_command_operations(data_access)
             envelope = prepare_envelope(command_operations)
-    observation_sink = on_observation
+    # A released credential never reaches the observation channel: every record
+    # is redacted before anything else reads it, the declared telemetry filter
+    # included, so no payload digest covers a credential (C3).
+    observation_sink = (
+        (lambda value: on_observation(PROCESS_CREDENTIALS.redact(value))) if on_observation is not None else None
+    )
     telemetry_declared = (
         declared_telemetry if declared_telemetry is not None else os.environ.get("SIDEFX_OBSERVE") == "1"
     )
@@ -533,7 +539,7 @@ def _execute_kernel_command_in_session(
             read_query=read_query,
             command_operations=command_operations,
         )
-        observation_sink = lambda value: on_observation(filter_observation(value))
+        observation_sink = lambda value: on_observation(filter_observation(PROCESS_CREDENTIALS.redact(value)))
     result = execute_database_command(
         envelope,
         sda_root=boot_configuration.sda_root,
@@ -886,8 +892,21 @@ def run_kernel_entry(
         def machine_line(value: Mapping[str, Any]) -> str:
             return "SFX_OBSERVATION " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n"
 
+        # The channel is the last guard: a record that carries a released
+        # credential is redacted, and one that cannot be redacted is refused,
+        # never written (C3, C6).
+        def guarded(value: Mapping[str, Any]) -> Mapping[str, Any] | None:
+            try:
+                return PROCESS_CREDENTIALS.redact(value)
+            except Exception:  # noqa: BLE001 - an unredactable record is refused
+                return None
+
+        def record_machine_line(value: Mapping[str, Any]) -> bool:
+            observed = guarded(value)
+            return observed is not None and observation_channel.record(machine_line(observed))
+
         channel = ObservationSinks(
-            record=lambda value: observation_channel.record(machine_line(value)),
+            record=record_machine_line,
             frame=lambda value: observation_channel.frame(machine_line(value)),
         )
         observe: Callable[[Mapping[str, Any]], bool] | None = None
@@ -901,7 +920,10 @@ def run_kernel_entry(
                 clock = StreamClock()
 
                 def observe_human(value: Mapping[str, Any]) -> bool:
-                    return observation_channel.record(observation_line(value, clock.gap(value)) + "\n")
+                    observed = guarded(value)
+                    if observed is None:
+                        return False
+                    return observation_channel.record(observation_line(observed, clock.gap(observed)) + "\n")
 
                 observe = observe_human
         timeout_ms = _DEFAULT_TIMEOUT_MS if values.get("timeout") is None else int(values["timeout"])
