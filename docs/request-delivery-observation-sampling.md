@@ -347,12 +347,24 @@ decision instead of the process environment: node `readObservationTelemetry`, py
   process sink, which in node and python without `--json` renders human lines, while C# writes
   JSON. This divergence predates this request; S8 keeps it unchanged.
 
-**Follow-ups outside SDA.**
+**SDA's retained contract (corrected 2026-11-01).** The node kernel reads the CLI contract from the
+estate's retained AUTHORITY `sda-kernel-cli-invocation-contract.v1` (semantic object 205376,
+definition 217008). That authority is SDA's own contract, so republishing it is SDA's work, not the
+estate's or the host's; this record first listed it wrongly as an estate follow-up.
 
-- **Estate.** The node kernel reads the CLI contract from the retained
-  `sda-kernel-cli-invocation-contract.v1` row. Until that row carries this contract, a live node
-  kernel refuses an envelope with the member (`DELIVERY_PROTOCOL_REJECTED`, failing closed). csharp
-  and python admit the member from code.
+- **The retained copy is stale.** Its selected definition retains
+  `sha256:bd6d20fe667c67d66d49600b27fd80afc68ce6d64513783a2500bd6addca5f51`, the contract as of
+  `c49236a`. A live node kernel has resolved a stale contract since `48d7a57`, not only since this
+  request.
+- **The fix is authored in sfx-embody.** The migration pair
+  `sql/migrations/redeclare-kernel-cli-invocation-contract.{sql,commit.sql}` retains the exact blob
+  of this contract at `aa32214` (`sha256:4782062f…`, 10,140 bytes) and re-declares the authority
+  through `model.put_semantic_definition`. It verifies the selected bytes inside the transaction.
+- **Applying it is not done.** It goes through the estate's mandatory flight process, unless the
+  owner tells the agent to take the wheel. Until then, a live node kernel refuses an envelope that
+  carries the member (`DELIVERY_PROTOCOL_REJECTED`). csharp and python admit the member from code.
+
+**Follow-ups outside SDA.**
 - **Host.** The binding steps of section 5. The declared capability that composes a run's envelope
   declares `observation: {sample: true, ref}`.
 

@@ -23,5 +23,6 @@ These records capture accepted SDA architecture boundaries for intent realizatio
 | [ADR-0017](0017-the-kernel-is-a-runtime-not-the-platform.md) | The SDA kernel is a runtime, not the platform; consumers may implement platform capabilities |
 | [ADR-0018](0018-no-code-platform-only-language-resolvers.md) | The platform is no-code; only language runtime resolvers execute, and every violation is ledgered |
 | [ADR-0019](0019-the-profile-schema-is-the-architecture-boundary.md) | The profile schema is the architecture boundary; everything beyond it is host/consumer-owned, and 0/1 decides placement |
+| [ADR-0020](0020-host-authority-is-pinned-data-the-kernel-loads.md) | A host's own authority is a digest-pinned bundle the kernel admits at boot and serves without the estate; pinned host authority is evidence |
 
 New records use the next number and contain status, context, decision, consequences, and conformance implications. Reversing an accepted record requires a superseding record; editing history must not silently reverse an architectural decision.

@@ -27,9 +27,13 @@ mechanics, fewer rediscoveries, more deterministic coverage.
 
 ## Evidence law
 
-The live database is the source of truth. Code and markdown are hypotheses to be
-tested with rows; a claim that is not visible in the estate's rows is not
-evidence. Read base tables and the `sys.*` catalog; decode retained text with
+The live database is the source of truth for the consumer's authority. A host's
+own authority is evidence when it is a host authority bundle pinned by digest:
+every delivery it serves names the bundle digest, and the host can produce the
+bytes for that digest ([ADR-0020](docs/decisions/0020-host-authority-is-pinned-data-the-kernel-loads.md)).
+Code and markdown are hypotheses to be tested with rows or against a pinned
+bundle; a claim that is visible in neither is not evidence. Read base tables
+and the `sys.*` catalog; decode retained text with
 the UTF-8 cast idiom; always pair lists with counts; the runner does not print
 empty result sets, so an absent result set is not proof of absence.
 
