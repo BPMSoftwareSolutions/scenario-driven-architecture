@@ -709,6 +709,7 @@ public static class KernelEntry
         JsonObject? commandOperations = null;
         CommandTimeline? timeline = null;
         CommandTimeline.Span? commandSpan = null;
+        ObservationChannel? channel = null;
         DeliveryObservation? delivery = null;
         try
         {
@@ -745,11 +746,13 @@ public static class KernelEntry
             // sink and no observation event reaches the operator surface. An
             // envelope delivery decides per envelope whether it writes there
             // (delivery-observation.v1); the process default decides for an
-            // envelope that does not say and for a direct command.
+            // envelope that does not say and for a direct command. The channel
+            // is one bounded queue drained by its own writer, so recording
+            // never waits on the reader (S11).
             var processObservation = Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1";
-            Action<JsonObject> channel = value => errorWriter.Write("SFX_OBSERVATION "
-                + value.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
-            var observe = processObservation ? channel : null;
+            if (processObservation || preflight.Envelope || preflight.Resident)
+                channel = new ObservationChannel(errorWriter, bootConfiguration.Observation);
+            Action<JsonObject>? observe = processObservation ? value => channel!.Record(value) : null;
             var timeoutMs = preflight.Values.TryGetValue("timeout", out var timeout)
                 ? int.Parse(timeout!.GetValue<string>())
                 : DefaultTimeoutMs;
@@ -773,7 +776,7 @@ public static class KernelEntry
                     Output = outWriter,
                     Error = errorWriter,
                     TimeoutMs = timeoutMs,
-                    OnObservation = channel,
+                    Observation = channel,
                     ProcessObservation = processObservation,
                     OutputContext = new JsonObject
                     {
@@ -817,7 +820,7 @@ public static class KernelEntry
                 var envelope = preflight.Envelope ? ReadEnvelope(inputReader) : new JsonObject();
                 if (preflight.Envelope)
                 {
-                    delivery = DeliveryObservation.Admit(envelope, processObservation, channel, channel);
+                    delivery = DeliveryObservation.Admit(envelope, processObservation, channel);
                     delivery.Open();
                 }
                 var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations,
@@ -884,10 +887,15 @@ public static class KernelEntry
             var code = ErrorCode(error);
             var record = new JsonObject { ["code"] = code, ["message"] = error.Message };
             if (error is CarrierError { Details: not null } carrier) record["details"] = carrier.Details.DeepClone();
-            // A one-shot delivery's stream closes before its own failure line; a
-            // timeout abandons the delivery and leaves the stream open (S7).
+            // A one-shot delivery queues its closing frame with its own failure
+            // line and the line does not wait for it; a timeout abandons the
+            // delivery and leaves the stream open (S5, S7).
             if (code != "DELIVERY_TIMEOUT") delivery?.Close();
-            if (argv.Contains("--stdin-envelope") || argv.Contains("--resident-envelopes"))
+            var envelopeDelivery = argv.Contains("--stdin-envelope") || argv.Contains("--resident-envelopes");
+            // A direct command's diagnostics follow its observations on the same
+            // stream, so the process-end drain comes first there.
+            if (!envelopeDelivery && channel is not null) await channel.DrainAsync();
+            if (envelopeDelivery)
                 outWriter.Write(new JsonObject
                 {
                     ["disposition"] = "failed",
@@ -906,7 +914,13 @@ public static class KernelEntry
             }
             return error is CarrierError carrierError ? carrierError.ExitCode : 4;
         }
-        finally { commandSpan?.Dispose(); }
+        finally
+        {
+            // Process end: the writer drains for at most the drain deadline; a
+            // stream left without its closing frame reads as incomplete (S7, S11).
+            if (channel is not null) await channel.DrainAsync();
+            commandSpan?.Dispose();
+        }
     }
 
     private static string ErrorCode(Exception error)

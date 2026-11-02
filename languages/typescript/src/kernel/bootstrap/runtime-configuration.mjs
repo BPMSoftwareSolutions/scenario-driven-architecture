@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { observationBounds } from './observation-channel.mjs';
 
 // Boot configuration: the delivery's own database ground. This is resolver (0)
 // boot config (docs/transistor-model.md corollary 2), not declared capability
@@ -83,5 +84,6 @@ export async function readRuntimeConfiguration(configurationFile) {
     if (!['preflight', 'install'].includes(declared.declaredChangeMode)) throw new Error('DECLARED_CHANGE_RUNNER_MODE_INVALID');
     config.declaredChangeMode = declared.declaredChangeMode;
   }
+  if (declared.observation !== undefined) config.observation = observationBounds(declared.observation);
   return config;
 }

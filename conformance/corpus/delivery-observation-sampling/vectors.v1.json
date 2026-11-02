@@ -17,8 +17,10 @@
   },
   "record": "Each written record is {observationType: 'fixture-record.v1', index} plus rootExecutionId when the envelope names roots (cycled in order).",
   "subject": "An envelope's request subject is its 'subject', else 'delivery-<index>' (index from 0).",
-  "channelTokens": "Each line the deliveries write on the observation channel, in order: 'opened' or 'opened@<ref>' for observation-stream-opened.v1; 'closed:<records>' or 'closed:<records>@<ref>' for observation-stream-closed.v1; 'record' for any other record. Every frame must also satisfy kernel/schemas/observation-stream-frame.v1.schema.json.",
+  "channelTokens": "Each line the deliveries write on the observation channel, in order: 'opened' or 'opened@<ref>' for observation-stream-opened.v1; 'closed:<records>', followed by ';dropped:<dropped>' when dropped is not 0 and by '@<ref>' when the frame carries one, for observation-stream-closed.v1; 'record' for any other record. Every frame must also satisfy kernel/schemas/observation-stream-frame.v1.schema.json.",
   "lines": "Each result line in order: 'result' for a delivered result, 'failed' for a failure line. equalLines names two result lines that must be byte-equal.",
+  "deliveryHarness": "Delivery vectors run through the producer's real observation channel with a writer that always writes; the channel is drained before the stream is compared.",
+  "channelHarness": "Channel vectors run the deliveries through the producer's real observation channel, bounded as declared, whose writer is stalled: it blocks on its first line until released. The resident delivery must finish and write every result line while the writer is stalled (linesWhileStalled, exit). The writer is then released, unless neverReleased, and the channel drained: drained is the drain's outcome within drainDeadlineMs, and channel is the stream that reached the writer.",
   "admission": [
     {
       "vectorId": "absent-process-off",
@@ -587,6 +589,139 @@
           "failed"
         ],
         "exit": 4
+      }
+    }
+  ],
+  "channel": [
+    {
+      "vectorId": "A1-stalled-channel-does-not-block-execution",
+      "rule": "S11",
+      "bounds": {
+        "queueEvents": 64,
+        "queueBytes": 1048576,
+        "drainDeadlineMs": 2000
+      },
+      "envelopes": [
+        {
+          "observation": {
+            "sample": true,
+            "ref": "a"
+          },
+          "behavior": "complete",
+          "records": 2
+        },
+        {
+          "observation": {
+            "sample": true,
+            "ref": "b"
+          },
+          "behavior": "complete",
+          "records": 1
+        }
+      ],
+      "expect": {
+        "linesWhileStalled": [
+          "result",
+          "result"
+        ],
+        "exit": 0,
+        "drained": true,
+        "channel": [
+          "opened@a",
+          "record",
+          "record",
+          "closed:2@a",
+          "opened@b",
+          "record",
+          "closed:1@b"
+        ]
+      }
+    },
+    {
+      "vectorId": "A1-full-queue-drops-and-counts",
+      "rule": "S6",
+      "bounds": {
+        "queueEvents": 3,
+        "queueBytes": 1048576,
+        "drainDeadlineMs": 2000
+      },
+      "envelopes": [
+        {
+          "observation": {
+            "sample": true
+          },
+          "behavior": "complete",
+          "records": 5
+        }
+      ],
+      "expect": {
+        "linesWhileStalled": [
+          "result"
+        ],
+        "exit": 0,
+        "drained": true,
+        "channel": [
+          "opened",
+          "record",
+          "record",
+          "closed:2;dropped:3"
+        ]
+      }
+    },
+    {
+      "vectorId": "A1-byte-bound-drops-every-record-and-keeps-the-frames",
+      "rule": "S11",
+      "bounds": {
+        "queueEvents": 64,
+        "queueBytes": 64,
+        "drainDeadlineMs": 2000
+      },
+      "envelopes": [
+        {
+          "observation": {
+            "sample": true,
+            "ref": "run:6"
+          },
+          "behavior": "complete",
+          "records": 2
+        }
+      ],
+      "expect": {
+        "linesWhileStalled": [
+          "result"
+        ],
+        "exit": 0,
+        "drained": true,
+        "channel": [
+          "opened@run:6",
+          "closed:0;dropped:2@run:6"
+        ]
+      }
+    },
+    {
+      "vectorId": "A1-drain-deadline-leaves-the-stream-open",
+      "rule": "S7",
+      "bounds": {
+        "queueEvents": 64,
+        "queueBytes": 1048576,
+        "drainDeadlineMs": 50
+      },
+      "neverReleased": true,
+      "envelopes": [
+        {
+          "observation": {
+            "sample": true
+          },
+          "behavior": "complete",
+          "records": 1
+        }
+      ],
+      "expect": {
+        "linesWhileStalled": [
+          "result"
+        ],
+        "exit": 0,
+        "drained": false
       }
     }
   ]

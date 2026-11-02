@@ -29,7 +29,8 @@ public sealed record KernelBootConfiguration(
     string? MySqlConnectionCredentialReference = null,
     string? JsonDataSourceRoot = null,
     string? DataAccessAuthorityPath = null,
-    string? ProviderAuthorityPath = null);
+    string? ProviderAuthorityPath = null,
+    ObservationBounds? Observation = null);
 
 public static class RuntimeConfiguration
 {
@@ -111,7 +112,35 @@ public static class RuntimeConfiguration
                 : null,
             ProviderAuthorityPath: declared["providerAuthorityPath"]?.GetValue<string>() is { } providerAuthorityPath
                 ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, providerAuthorityPath))
-                : null);
+                : null,
+            Observation: ReadObservationBounds(declared["observation"]));
+    }
+
+    /// <summary>
+    /// The observation channel's queue bounds are host data (rule S12): an absent
+    /// member keeps its default; an unknown member, or one that is not an integer
+    /// within its range, rejects the configuration.
+    /// </summary>
+    private static ObservationBounds? ReadObservationBounds(JsonNode? declared)
+    {
+        if (declared is null) return null;
+        if (declared is not JsonObject bounds
+            || bounds.Any(item => item.Key is not ("queueEvents" or "queueBytes" or "drainDeadlineMs")))
+            throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
+        var defaults = ObservationBounds.Default;
+        return new ObservationBounds(
+            (int)Bound(bounds["queueEvents"], defaults.QueueEvents, 1, 100000),
+            Bound(bounds["queueBytes"], defaults.QueueBytes, 64, 1073741824),
+            (int)Bound(bounds["drainDeadlineMs"], defaults.DrainDeadlineMs, 1, 60000));
+    }
+
+    private static long Bound(JsonNode? value, long fallback, long minimum, long maximum)
+    {
+        if (value is null) return fallback;
+        if (value is JsonValue number && number.GetValueKind() == JsonValueKind.Number
+            && number.TryGetValue<long>(out var bound) && bound >= minimum && bound <= maximum)
+            return bound;
+        throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
     }
 
     public static string FindRepositoryRoot(string start)

@@ -28,7 +28,7 @@
     "processDefault": "Observation turned on when the kernel process starts (SIDEFX_OBSERVE=1). It decides only for a delivery whose envelope carries no well-formed observation member.",
     "frames": {
       "opened": "observation-stream-opened.v1 {observationType, ref?, observedAt}",
-      "closed": "observation-stream-closed.v1 {observationType, ref?, observedAt, records}"
+      "closed": "observation-stream-closed.v1 {observationType, ref?, observedAt, records, dropped}"
     },
     "transportBinding": "Process deliveries (--stdin-envelope, --resident-envelopes) write each record and frame as one line on standard error prefixed 'SFX_OBSERVATION ' with compact JSON. The delivery's result stays the only line on standard output, unchanged.",
     "rules": [
@@ -46,19 +46,19 @@
       },
       {
         "ruleId": "S4.observation-changes-no-execution",
-        "statement": "Sampled and unsampled deliveries of the same envelope produce equal result lines: disposition, outcome, testimony and graph digests. Frames and records never travel the result line."
+        "statement": "Sampled and unsampled deliveries of the same envelope produce equal result lines: disposition, outcome, testimony and graph digests. Recording an observation never waits on the channel (S11)."
       },
       {
         "ruleId": "S5.framing",
-        "statement": "A delivery whose envelope carries observation.sample: true writes exactly one opening frame before its first record and one closing frame after its last, whatever its disposition and when it fails at begin or during execution. The closing frame is written before the delivery's result or failure line. Frames are stream structure, not execution facts: their schema is closed, the declared telemetry filter does not apply to them and a host does not ingest them as facts."
+        "statement": "A delivery whose envelope carries observation.sample: true places exactly one opening frame before its first record and one closing frame after its last, whatever its disposition and when it fails at begin or during execution. The closing frame is not ordered against the result line: a delivery's result never waits for its stream. Frames are stream structure, not execution facts: their schema is closed, the declared telemetry filter does not apply to them and a host does not ingest them as facts."
       },
       {
         "ruleId": "S6.count",
-        "statement": "records on the closing frame is the number of records written between the two frames."
+        "statement": "On the closing frame, records is the number of records written between the two frames and dropped the number the full queue refused (S11). records + dropped is every record the delivery produced."
       },
       {
         "ruleId": "S7.incomplete-stream",
-        "statement": "A fatal kernel exit ends the channel without a closing frame: a delivery timeout, and in resident delivery any condition after which the process does not serve the next envelope (a session that cannot continue, a protocol rejection). A one-shot delivery that writes its own failure line is not a fatal exit; its stream closes before that line. A stream without its closing frame is incomplete, and nothing in it establishes completion."
+        "statement": "A fatal kernel exit ends the channel without a closing frame: a delivery timeout, and in resident delivery any condition after which the process does not serve the next envelope (a session that cannot continue, a protocol rejection). So does a process end whose drain deadline expires (S11). A one-shot delivery that writes its own failure line is not a fatal exit; its closing frame is queued before that line is written. A stream without its closing frame is incomplete, and nothing in it establishes completion."
       },
       {
         "ruleId": "S8.compatibility",
@@ -71,13 +71,27 @@
       {
         "ruleId": "S10.refusal",
         "statement": "A malformed member is refused DELIVERY_PROTOCOL_REJECTED, as any other malformed envelope is: not an object, an unknown member, sample absent or not a boolean, or ref not a string matching ^[A-Za-z0-9._:/-]{1,256}$."
+      },
+      {
+        "ruleId": "S11.asynchronous-emission",
+        "statement": "Each kernel process has one bounded FIFO queue and one independent writer that drains it to the channel in order. Recording an observation appends to the queue and returns. A record the full queue cannot take is dropped and counted against its delivery; frames are always admitted. Execution, the result line and the next envelope never wait for the writer. At process end the writer drains for at most the drain deadline."
+      },
+      {
+        "ruleId": "S12.bounds-are-host-data",
+        "statement": "queueEvents, queueBytes and drainDeadlineMs are host configuration: the observation object of the kernel's runtime configuration (sfx-database-memory-runtime.v1). An absent member keeps its default; a member that is not an integer within its range, or an unknown member, is refused RUNTIME_CONFIGURATION_REJECTED."
       }
-    ]
+    ],
+    "queue": {
+      "queueEvents": "Lines the channel holds before it refuses a record: default 512, 1-100000.",
+      "queueBytes": "UTF-8 bytes the channel holds before it refuses a record: default 1048576, 64-1073741824.",
+      "drainDeadlineMs": "How long the writer drains at process end: default 2000, 1-60000.",
+      "accounting": "A line counts against the bounds from the moment it is queued until it has been written."
+    }
   },
-  "rationale": "Only the producing runtime holds a fact as it occurs, so the kernel emits; only the composer of an envelope knows whether a subscriber needs it, so the decision is declared on the envelope; only the host knows runs, subscribers and transport. A process-wide switch could not sample one delivery and skip the next, and a stream without boundaries left a reader to infer completeness from silence, which the execution-fact law refuses as evidence.",
+  "rationale": "Only the producing runtime holds a fact as it occurs, so the kernel emits; only the composer of an envelope knows whether a subscriber needs it, so the decision is declared on the envelope; only the host knows runs, subscribers and transport. A process-wide switch could not sample one delivery and skip the next, and a stream without boundaries left a reader to infer completeness from silence, which the execution-fact law refuses as evidence. Emission is asynchronous for the same reason the launcher's delivery is (LAUNCHER_OBSERVATION_DELIVERY_BLOCKS_PIPE_DRAIN): a channel reader that falls behind must never stop execution or hold a result.",
   "enforcement": {
     "structural": "The member and frame shapes are pinned by kernel/schemas/delivery-observation.v1.schema.json and kernel/schemas/observation-stream-frame.v1.schema.json; the member is admitted by deliveryMembers and deliveryObservationSchema of kernel/contracts/cli/cli-invocation-contract.v1.json.",
     "semantic": "conformance/corpus/delivery-observation-sampling/vectors.v1.json: admission vectors (S1, S10) and delivery vectors (S2-S8) run by every producer's resident delivery."
   },
-  "status": "admitted 2026-11-01 (docs/request-delivery-observation-sampling.md)"
+  "status": "admitted 2026-11-01 (docs/request-delivery-observation-sampling.md); amendment A1 (S4-S7, S11, S12) admitted 2026-11-01"
 }

@@ -5,7 +5,9 @@ Every sampled delivery's stream is framed, so a host knows exactly which records
 delivery and when the stream is complete.
 
 Date: 2026-11-01. Status: approved 2026-11-01 (request and rules S1–S10); implemented in all three
-languages (section 11). The csharp kernel install and live acceptance are open. No database changes.
+languages (section 11). Amendment A1 (asynchronous emission, section 12) was admitted and
+implemented the same day: it corrects S5 and the synchronous emission underneath it. The csharp kernel install
+and live acceptance are open. No database changes.
 
 Owners:
 - SDA language maintainers. csharp is the live kernel; node and python complete parity.
@@ -128,7 +130,7 @@ A sampled delivery's stream:
 ```text
 observation-stream-opened.v1  {ref?}
 <execution facts, in emission order>   execution-fact-envelope.v1, selected by the declared telemetry
-observation-stream-closed.v1  {ref?, records}
+observation-stream-closed.v1  {ref?, records, dropped}
 ```
 
 Schema, `kernel/schemas/observation-stream-frame.v1.schema.json`:
@@ -138,7 +140,7 @@ Schema, `kernel/schemas/observation-stream-frame.v1.schema.json`:
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/kernel/observation-stream-frame.v1.schema.json",
   "title": "SDA Observation Stream Frame v1",
-  "description": "The two frames that bound one sampled delivery's records on the observation channel.",
+  "description": "The two frames that bound one sampled delivery's records on the observation channel. The closing frame counts the records written between the frames and the records the full queue refused.",
   "oneOf": [
     {
       "type": "object",
@@ -153,12 +155,13 @@ Schema, `kernel/schemas/observation-stream-frame.v1.schema.json`:
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["observationType", "observedAt", "records"],
+      "required": ["observationType", "observedAt", "records", "dropped"],
       "properties": {
         "observationType": { "const": "observation-stream-closed.v1" },
         "ref": { "type": "string" },
         "observedAt": { "type": "string", "format": "date-time" },
-        "records": { "type": "integer", "minimum": 0 }
+        "records": { "type": "integer", "minimum": 0 },
+        "dropped": { "type": "integer", "minimum": 0 }
       }
     }
   ]
@@ -174,8 +177,10 @@ Frames are stream structure, not execution facts:
 
 The stream travels on the kernel's existing observation channel. For process deliveries
 (`--stdin-envelope` and `--resident-envelopes`):
-- each record is one line on standard error, prefixed `SFX_OBSERVATION `;
-- the delivery's result stays the only line on standard output, unchanged.
+- each record is one line on standard error, prefixed `SFX_OBSERVATION `, written by the channel's
+  own writer from a bounded queue (S11);
+- the delivery's result stays the only line on standard output, unchanged, and never waits for the
+  observation channel.
 
 The frames do not depend on the transport: another channel binding would carry the same records.
 
@@ -191,13 +196,15 @@ runtime is bound to them. "Observation on" means the process was started with ob
 | S1 decision | A delivery is sampled when its envelope carries `observation.sample: true`, or when it carries no `observation` member and observation is on. `sample: false` is never sampled. |
 | S2 once, at admission | The decision is made once, when the delivery is admitted and before anything executes. It covers every execution root the delivery produces, including request-named nested children. A child never decides again. |
 | S3 unsampled costs nothing | An unsampled delivery writes nothing to the observation channel. It resolves no telemetry authority and builds no record. |
-| S4 observation changes no execution | Sampled and unsampled deliveries of the same envelope produce equal result lines: disposition, outcome, testimony and graph digests. |
-| S5 framing | A delivery whose envelope carries `observation.sample: true` writes exactly one opening frame before its first record and one closing frame after its last. This holds whatever its disposition, and when it fails at begin or during execution. The closing frame is written before the delivery's result. |
-| S6 count | `records` on the closing frame is the number of records written between the two frames. |
-| S7 incomplete stream | A fatal kernel exit, including a delivery timeout, ends the channel without a closing frame. A stream without its closing frame is incomplete, and nothing in it establishes completion. |
+| S4 observation changes no execution (A1) | Sampled and unsampled deliveries of the same envelope produce equal result lines: disposition, outcome, testimony and graph digests. Recording an observation never waits on the channel (S11). |
+| S5 framing (A1) | A delivery whose envelope carries `observation.sample: true` places exactly one opening frame before its first record and one closing frame after its last, whatever its disposition and when it fails at begin or during execution. The closing frame is not ordered against the result line: a delivery's result never waits for its stream. |
+| S6 count (A1) | On the closing frame, `records` is the number of records written between the two frames and `dropped` the number the full queue refused (S11). `records + dropped` is every record the delivery produced. |
+| S7 incomplete stream (A1) | A fatal kernel exit, including a delivery timeout, ends the channel without a closing frame, and so does a process end whose drain deadline expires (S11). A stream without its closing frame is incomplete, and nothing in it establishes completion. |
 | S8 compatibility | An envelope without the member behaves exactly as today: the same records and no frames. |
 | S9 identity | The kernel stamps only what it holds, as the execution-fact envelope's `stamping` rule says. It never stamps `runId`, `recordedAt` or `eventId`, and `ref` appears only on frames. |
 | S10 refusal | A malformed member is refused with `DELIVERY_PROTOCOL_REJECTED`, as any other malformed envelope is. Malformed means: not an object, an unknown member, `sample` not a boolean, or `ref` outside its pattern. |
+| S11 asynchronous emission (A1) | Each kernel process has one bounded FIFO queue and one independent writer that drains it to the channel in order. Recording an observation appends to the queue and returns. A record the full queue cannot take is dropped and counted against its delivery; frames are always admitted. Execution, the result line and the next envelope never wait for the writer. At process end the writer drains for at most the drain deadline. |
+| S12 bounds are host data (A1) | `queueEvents`, `queueBytes` and `drainDeadlineMs` are host configuration: an `observation` object in the kernel's runtime configuration (`sfx-database-memory-runtime.v1`). The defaults are the launcher's: 512 events, 1 MiB, 2000 ms. A member that is not an integer within its range (1–100000, 64–1073741824, 1–60000), or an unknown member, is refused `RUNTIME_CONFIGURATION_REJECTED`. |
 
 ## 5. Host binding
 
@@ -210,7 +217,8 @@ be checked against a real use.
 2. **Read the observation channel.** The records between `observation-stream-opened.v1` and
    `observation-stream-closed.v1` that carry the delivery's `ref` belong to that delivery.
 3. **Treat the closing frame as the end of the stream**, and compare `records` with what was
-   received. Never infer completion from the result line or from silence.
+   received. The closing frame can arrive after the result line. Never infer completion from the
+   result line or from silence; `dropped > 0` is a capture gap to record.
 4. **Ingest:** stamp `runId`, `recordedAt` and `eventId`, then publish, fan out and retain.
 5. **Send everything else unsampled.** Use `sample: false`, or omit the member on a process with
    observation off. These deliveries need no channel reader.
@@ -347,3 +355,93 @@ decision instead of the process environment: node `readObservationTelemetry`, py
   and python admit the member from code.
 - **Host.** The binding steps of section 5. The declared capability that composes a run's envelope
   declares `observation: {sample: true, ref}`.
+
+## 12. Amendment A1: asynchronous emission (admitted 2026-11-01)
+
+**Defect.** In all three kernels, emitting an observation is synchronous. Each record is filtered,
+serialized and written to the channel on the executing thread, and execution continues only after
+the write returns:
+
+- csharp: `KernelEntry.cs:750`, the channel writer the delivery's sink calls;
+- node: `entry.mjs:506`;
+- python: the `channel` writer in `entry.py`.
+
+S5's clause "the closing frame is written before the delivery's result" wrote that coupling into the
+contract. Two consequences:
+
+- A slow or stalled channel reader fills the pipe and stops execution. Observation then changes
+  execution, which S4 and the protocol layer's Observation-Projection law forbid.
+- A delivery's result waits on its observation stream.
+
+SDA already settled this rule for the launcher's leg (`request-asynchronous-launcher-observation-delivery.md`,
+finding `LAUNCHER_OBSERVATION_DELIVERY_BLOCKS_PIPE_DRAIN`): "Observation delivery must run
+independently of capability execution and output collection." The producer is held to the same rule.
+
+**Amended and added rules.** S1–S3, S8–S10 are unchanged.
+
+| Rule | Statement |
+| --- | --- |
+| S4 observation changes no execution | Sampled and unsampled deliveries of the same envelope produce equal result lines: disposition, outcome, testimony and graph digests. Recording an observation never waits on the channel (S11). |
+| S5 framing | A delivery whose envelope carries `observation.sample: true` places exactly one opening frame before its first record and one closing frame after its last, whatever its disposition and when it fails at begin or during execution. The closing frame is not ordered against the result line: a delivery's result never waits for its stream. |
+| S6 count | On the closing frame, `records` is the number of records written between the two frames and `dropped` the number the full queue refused (S11). `records + dropped` is every record the delivery produced. |
+| S7 incomplete stream | A fatal kernel exit, including a delivery timeout, ends the channel without a closing frame, and so does a process end whose drain deadline expires (S11). A stream without its closing frame is incomplete, and nothing in it establishes completion. |
+| S11 asynchronous emission | Each kernel process has one bounded FIFO queue and one independent writer that drains it to the channel in order. Recording an observation appends to the queue and returns. A record the full queue cannot take is dropped and counted against its delivery; frames are always admitted. Execution, the result line and the next envelope never wait for the writer. At process end the writer drains for at most the drain deadline. |
+| S12 bounds are host data | `queueEvents`, `queueBytes` and `drainDeadlineMs` are host configuration: an `observation` object in the kernel's runtime configuration (`sfx-database-memory-runtime.v1`). The defaults are the launcher's: 512 events, 1 MiB, 2000 ms. |
+
+**Contract changes.**
+
+- The closing frame gains a required `dropped` (integer, minimum 0) in
+  `observation-stream-frame.v1.schema.json`. No host binds the frame schema yet, so v1 is amended
+  in place and the amendment is recorded here, rather than minting v2.
+- The runtime configuration gains the optional `observation` bounds object (S12).
+- Host binding (section 5) step 3 becomes: the closing frame can arrive after the result line. The
+  stream is complete at the closing frame; `dropped > 0` is a capture gap the host records.
+
+**Per-language mechanics.** The queue's head may run the declared filter and serialize the record
+(bounded CPU, needed for `queueBytes`); only the channel write leaves the executing thread.
+
+| Language | Writer |
+| --- | --- |
+| csharp | a bounded queue drained by one background task writing to standard error |
+| node | a bounded array queue drained through a non-blocking writer on file descriptor 2, so the event loop never blocks (`process.stderr` writes to a pipe synchronously on Linux) |
+| python | a bounded `queue.Queue` drained by one daemon thread |
+
+**Conformance (added vectors).**
+
+- A stalled channel: deliveries complete and their result lines are written while the writer
+  cannot write.
+- Overflow: a delivery that produces more records than the queue holds while the channel is stalled
+  closes with exact `records` and `dropped`.
+- Order: frames and records keep their order across consecutive deliveries.
+- Drain deadline: a process end with a stalled channel exits within the deadline without a closing
+  frame.
+
+**Implementation record (2026-11-01).**
+
+| Language | Channel | Writer | Entry |
+| --- | --- | --- | --- |
+| csharp | `ObservationChannel.cs`: an unbounded `System.Threading.Channels` queue with counted bounds; implements `IObservationChannel` (`Record` returns false when refused, `Frame` always admits) | one background task writing to standard error | `KernelEntry` creates one channel per process. It drains at process end, and before a direct command's own diagnostics. |
+| node | `observation-channel.mjs`: an array queue with counted bounds | `descriptorWriter(2)`: `fs.write` on the libuv threadpool when standard error is not a terminal | `runKernelEntry` drains at process end. A deadline that expires calls `onUndrained`, and the process ends with `process.exit`. |
+| python | `observation_channel.py`: a deque under one condition | one daemon thread; `os.write(2, …)` when standard error is not a terminal, so no text-stream lock is held | `run_kernel_entry` drains at process end. |
+
+- `DeliveryObservation` counts `records` and `dropped` from the channel's answer and queues the
+  closing frame. The resident loops and the one-shot paths no longer write anything to the channel
+  themselves.
+- The bounds come from the runtime configuration's `observation` object in all three readers (S12).
+- Every queued line counts against the bounds until it has been written, so drops are deterministic
+  under a stalled reader.
+
+Local evidence:
+
+| Suite | Result |
+| --- | --- |
+| csharp: `DeliveryObservationConformanceTests` (7) | Pass. Adds the four channel vectors with a writer that blocks until released, and the bounds parsing. A synchronous write would hang behind the gate and fail the bounded wait. |
+| csharp: full suite | 623 passed, 14 failed, 19 skipped. The 14 failures are the existing `WindowsLauncher*` tests. |
+| node: `delivery-observation.conformance.test.mjs` (7) | Pass. |
+| node: CI lists | 140 of 140 pass, and 558 pass with 1 skipped. |
+| python: `test_delivery_observation.py` (55) | Pass. |
+| python: full suite | 1053 passed, 19 failed, 1 skipped. All 19 failures are the existing `test_windows_launcher.py` cases. |
+
+One run that overlapped the full C# suite also failed one `test_kernel_bootstrap_entry.py` case. It
+did not reproduce alone (30 of 30) or in three parallel runs (30 of 30 each), and the file's timing
+matches the pre-amendment commit (42 s before, 36 s after).

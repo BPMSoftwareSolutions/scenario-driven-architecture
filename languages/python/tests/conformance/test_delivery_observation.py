@@ -1,9 +1,11 @@
 """The shared delivery observation sampling corpus.
 
 conformance/corpus/delivery-observation-sampling/vectors.v1.json: the admission
-decision and the envelope member check (S1, S10), then the frames, record
-counts, result lines and exits of resident deliveries (S2-S8) with a planned
-session and a stub executor. The unsampled telemetry resolution (S3) and the
+decision and the envelope member check (S1, S10); the frames, counts, result
+lines and exits of resident deliveries through the real observation channel
+(S2-S8); and the channel's asynchronous emission with a stalled writer:
+execution and results never wait, a full queue drops and counts, the drain
+deadline holds (S11, S12). The unsampled telemetry resolution (S3) and the
 one-shot envelope path run through the real entry with their seams replaced.
 """
 
@@ -11,6 +13,7 @@ from __future__ import annotations
 
 import io
 import json
+import threading
 from collections import deque
 from datetime import datetime
 from pathlib import Path
@@ -27,6 +30,12 @@ from scenario_kernel.kernel.bootstrap.delivery_observation import (
     DeliveryObservation,
     well_formed_delivery_observation,
 )
+from scenario_kernel.kernel.bootstrap.observation_channel import (
+    ObservationBounds,
+    ObservationChannel,
+    ObservationSinks,
+    observation_bounds,
+)
 from scenario_kernel.kernel.bootstrap.resident_session import ResidentSessionFatal
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
@@ -36,6 +45,9 @@ CORPUS = json.loads(
 OPERATIONS = json.loads(
     (REPOSITORY_ROOT / "conformance/corpus/kernel/cli-invocation-contract.v1.json").read_text(encoding="utf-8")
 )["authorities"]["operations"]
+
+
+TAKE_EVERYTHING = ObservationSinks(record=lambda value: True, frame=lambda value: None)
 
 
 def _envelope(subject: str, vector: dict[str, Any]) -> dict[str, Any]:
@@ -56,8 +68,8 @@ def test_admission_vectors_decide_the_delivery_its_sink_and_its_frames(vector: d
     decision = DeliveryObservation.admit(
         envelope,
         process_observation=vector["processObservation"],
-        process_sink=lambda value: None,
-        channel=lambda value: None,
+        process_sink=lambda value: True,
+        channel=TAKE_EVERYTHING,
     )
     expect = vector["expect"]
     assert decision.sampled is expect["sampled"]
@@ -83,7 +95,8 @@ def _token(line: dict[str, Any]) -> str:
     if line.get("observationType") == OPENED_FRAME:
         return "opened" + reference
     if line.get("observationType") == CLOSED_FRAME:
-        return f"closed:{line['records']}{reference}"
+        dropped = f";dropped:{line['dropped']}" if line["dropped"] > 0 else ""
+        return f"closed:{line['records']}{dropped}{reference}"
     return "record"
 
 
@@ -93,11 +106,12 @@ def _assert_frame(frame: dict[str, Any]) -> None:
     kind = frame.get("observationType")
     if kind not in (OPENED_FRAME, CLOSED_FRAME):
         return
-    allowed = {"observationType", "ref", "observedAt"} | ({"records"} if kind == CLOSED_FRAME else set())
+    allowed = {"observationType", "ref", "observedAt"} | ({"records", "dropped"} if kind == CLOSED_FRAME else set())
     assert set(frame) <= allowed
     datetime.fromisoformat(frame["observedAt"].replace("Z", "+00:00"))
     if kind == CLOSED_FRAME:
         assert isinstance(frame["records"], int) and frame["records"] >= 0
+        assert isinstance(frame["dropped"], int) and frame["dropped"] >= 0
     if "ref" in frame:
         assert isinstance(frame["ref"], str)
 
@@ -147,40 +161,110 @@ def _planned_executor(steps: list[dict[str, Any]]) -> Any:
     return execute
 
 
-@pytest.mark.parametrize("vector", CORPUS["deliveries"], ids=lambda vector: vector["vectorId"])
-def test_delivery_vectors_frame_count_and_close_each_sampled_delivery(
-    vector: dict[str, Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
+class _GatedWriter:
+    """A channel writer that blocks every write until it is released."""
+
+    def __init__(self, *, open_: bool = False) -> None:
+        self._open = threading.Event()
+        if open_:
+            self._open.set()
+        self._written: list[str] = []
+
+    def write(self, line: str) -> None:
+        self._open.wait()
+        self._written.append(line)
+
+    def release(self) -> None:
+        self._open.set()
+
+    def channel(self) -> list[dict[str, Any]]:
+        return [json.loads(line[len("SFX_OBSERVATION "):]) for line in "".join(self._written).splitlines() if line]
+
+
+def _run_deliveries(
+    vector: dict[str, Any], channel: ObservationChannel, process_observation: bool, monkeypatch: pytest.MonkeyPatch
+) -> tuple[int, list[str]]:
     steps = vector["envelopes"]
     monkeypatch.setattr(bootstrap_entry, "_execute_kernel_command_in_session", _planned_executor(steps))
-    channel: list[dict[str, Any]] = []
+
+    def machine_line(value: Any) -> str:
+        return "SFX_OBSERVATION " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+    sinks = ObservationSinks(
+        record=lambda value: channel.record(machine_line(value)),
+        frame=lambda value: channel.frame(machine_line(value)),
+    )
     stdout = io.StringIO()
     lines = "".join(
         json.dumps(_envelope(step.get("subject", f"delivery-{index}"), step)) + "\n"
         for index, step in enumerate(steps)
     )
-
     exit_code = bootstrap_entry.run_resident_envelopes(
         boot_configuration=None,  # type: ignore[arg-type]
         timeout_ms=5000,
         stdin=io.StringIO(lines),
         stdout=stdout,
-        on_observation=channel.append,
-        process_observation=vector["processObservation"],
-        observation_channel=channel.append,
+        on_observation=sinks.record,
+        process_observation=process_observation,
+        observation_channel=sinks,
         session=_PlannedSession(steps),  # type: ignore[arg-type]
     )
+    return exit_code, stdout.getvalue().splitlines()
 
-    for line in channel:
+
+def _line_kinds(lines: list[str]) -> list[str]:
+    return ["failed" if json.loads(line).get("disposition") == "failed" else "result" for line in lines]
+
+
+@pytest.mark.parametrize("vector", CORPUS["deliveries"], ids=lambda vector: vector["vectorId"])
+def test_delivery_vectors_frame_count_and_close_each_sampled_delivery(
+    vector: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    writer = _GatedWriter(open_=True)
+    channel = ObservationChannel(writer.write)
+
+    exit_code, written = _run_deliveries(vector, channel, vector["processObservation"], monkeypatch)
+
+    assert channel.drain() is True
+    stream = writer.channel()
+    for line in stream:
         _assert_frame(line)
     expect = vector["expect"]
-    assert [_token(line) for line in channel] == expect["channel"]
-    written = stdout.getvalue().splitlines()
-    assert ["failed" if json.loads(line).get("disposition") == "failed" else "result" for line in written] \
-        == expect["lines"]
+    assert [_token(line) for line in stream] == expect["channel"]
+    assert _line_kinds(written) == expect["lines"]
     if "equalLines" in expect:
         assert written[expect["equalLines"][0]] == written[expect["equalLines"][1]]
     assert exit_code == expect["exit"]
+
+
+@pytest.mark.parametrize("vector", CORPUS["channel"], ids=lambda vector: vector["vectorId"])
+def test_channel_vectors_never_wait_on_a_stalled_writer(
+    vector: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    writer = _GatedWriter()
+    declared = vector["bounds"]
+    channel = ObservationChannel(writer.write, ObservationBounds(
+        queue_events=declared["queueEvents"],
+        queue_bytes=declared["queueBytes"],
+        drain_deadline_ms=declared["drainDeadlineMs"],
+    ))
+    expect = vector["expect"]
+    try:
+        # Every delivery finishes and writes its result while the writer cannot
+        # write a single line.
+        exit_code, written = _run_deliveries(vector, channel, False, monkeypatch)
+        assert _line_kinds(written) == expect["linesWhileStalled"]
+        assert exit_code == expect["exit"]
+        if vector.get("neverReleased") is not True:
+            writer.release()
+        assert channel.drain() is expect["drained"]
+        if "channel" in expect:
+            stream = writer.channel()
+            for line in stream:
+                _assert_frame(line)
+            assert [_token(line) for line in stream] == expect["channel"]
+    finally:
+        writer.release()
 
 
 def test_only_a_sampled_delivery_resolves_the_telemetry_authority(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -205,8 +289,8 @@ def test_only_a_sampled_delivery_resolves_the_telemetry_authority(monkeypatch: p
         decision = DeliveryObservation.admit(
             {**envelope, "observation": observation},
             process_observation=process_observation,
-            process_sink=lambda value: None,
-            channel=lambda value: None,
+            process_sink=lambda value: True,
+            channel=TAKE_EVERYTHING,
         )
         bootstrap_entry._execute_kernel_command_in_session(
             envelope,
@@ -251,3 +335,14 @@ def test_a_one_shot_delivery_closes_its_stream_before_its_result_or_failure_line
     delivered = json.loads(stdout.getvalue())
     assert (delivered.get("disposition") == "failed") is fails
     assert (exit_code != 0) is fails
+
+
+def test_the_channel_bounds_are_host_configuration_with_declared_ranges() -> None:
+    assert observation_bounds({"queueEvents": 64, "queueBytes": 2048, "drainDeadlineMs": 100}) == ObservationBounds(
+        queue_events=64, queue_bytes=2048, drain_deadline_ms=100
+    )
+    assert observation_bounds({"queueEvents": 7}) == ObservationBounds(queue_events=7)
+    for refused in ({"queueEvents": 0}, {"queueBytes": 63}, {"drainDeadlineMs": 60001}, {"queueEvents": "64"},
+                    {"queueEvents": 1.5}, {"queueEvents": True}, {"queue": 64}, [], None):
+        with pytest.raises(ValueError, match="^RUNTIME_CONFIGURATION_REJECTED$"):
+            observation_bounds(refused)

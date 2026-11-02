@@ -19,6 +19,7 @@ import { runProject } from './project.mjs';
 import { createResidentReadSession } from './resident-read-session.mjs';
 import { runResidentDelivery } from './resident-delivery.mjs';
 import { admitDeliveryObservation } from './delivery-observation.mjs';
+import { createObservationChannel, descriptorWriter } from './observation-channel.mjs';
 
 // The CLI invocation vocabulary and identity expressions are declared authority
 // (cli-invocation-contract.v1); the entry holds none of them.
@@ -454,9 +455,10 @@ async function runResidentEntry({ values, bootConfiguration, observation, timeou
     teardown: () => session.close() });
 }
 
-export async function runKernelEntry(argv, { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin } = {}) {
+export async function runKernelEntry(argv, { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin,
+  onUndrained } = {}) {
   const json = argv.includes('--json');
-  let timeline, commandSpan, delivery;
+  let timeline, commandSpan, delivery, observationChannel;
   try {
     // The bootstrap installer commands are resolver (0), not declared
     // operations: they are dispatched before the capability carrier, exactly
@@ -501,13 +503,21 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     // The observation channel is the SFX_OBSERVATION stream. An envelope
     // delivery decides per envelope whether it writes there
     // (delivery-observation.v1); the process default decides for an envelope
-    // that does not say and for a direct command.
+    // that does not say and for a direct command. The channel is one bounded
+    // queue drained by its own writer, so recording never waits on the reader
+    // (S11).
     const processObservation = process.env.SIDEFX_OBSERVE === '1';
-    const channel = value => stderr.write('SFX_OBSERVATION ' + JSON.stringify(value) + '\n');
+    if (processObservation || values['stdin-envelope'] === true || values['resident-envelopes'] === true) {
+      observationChannel = createObservationChannel({ bounds: bootConfiguration?.observation,
+        write: stderr === process.stderr && !process.stderr.isTTY ? descriptorWriter(2) : async line => { stderr.write(line); } });
+    }
+    const machineLine = value => 'SFX_OBSERVATION ' + JSON.stringify(value) + '\n';
+    const channel = { record: value => observationChannel.record(machineLine(value)),
+      frame: value => observationChannel.frame(machineLine(value)) };
     let observe;
     if (processObservation) {
       if (json) {
-        observe = channel;
+        observe = channel.record;
       } else {
         // The declared display entry owns the streamed bytes; the terminal
         // renders the glyph, time and framing. --json keeps the machine stream
@@ -515,7 +525,7 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
         const clock = createStreamClock();
         observe = value => {
           const line = observationLine(value, clock.gap(value));
-          if (line) stderr.write(line + '\n');
+          return line ? observationChannel.record(line + '\n') : true;
         };
       }
     }
@@ -577,20 +587,28 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     if (error.code === 'EPIPE') return 0;
     const errorCode = error.code ?? /^[A-Z][A-Z0-9_]+(?=:|$)/.exec(error.message)?.[0] ?? 'SIDEFX_FAILURE';
     const errorRecord = { ...record(error), code: errorCode };
-    // A one-shot delivery's stream closes before its own failure line; a
-    // timeout abandons the delivery and leaves the stream open (S7).
+    // A one-shot delivery queues its closing frame with its own failure line
+    // and the line does not wait for it; a timeout abandons the delivery and
+    // leaves the stream open (S5, S7).
     if (errorCode !== 'DELIVERY_TIMEOUT') delivery?.close();
     // The closed envelope is the CLI wire protocol: its failure is a closed
     // result envelope on standard output, exactly as its success is. A direct
-    // argv invocation reads diagnostics on standard error instead.
+    // argv invocation reads diagnostics on standard error instead, after its
+    // observations: the process-end drain comes first there.
     if (argv.includes('--stdin-envelope') || argv.includes('--resident-envelopes')) {
       stdout.write(`${JSON.stringify({ disposition: 'failed', errorCode, error: errorRecord })}\n`);
     } else {
+      if (observationChannel && !(await observationChannel.drain())) onUndrained?.();
       stderr.write(json ? `${JSON.stringify({ error: errorRecord })}\n`
         : `${errorRecord.code}: ${errorRecord.message}${errorRecord.details ? `\n${JSON.stringify(errorRecord.details, null, 2)}` : ''}\n`);
     }
     return error.exitCode ?? 4;
-  } finally { commandSpan?.close(); }
+  } finally {
+    // Process end: the writer drains for at most the drain deadline; a stream
+    // left without its closing frame reads as incomplete (S7, S11).
+    if (observationChannel && !(await observationChannel.drain())) onUndrained?.();
+    commandSpan?.close();
+  }
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
@@ -603,5 +621,11 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.reso
   };
   process.once('SIGINT', interrupt);
   process.once('SIGTERM', interrupt);
-  runKernelEntry(process.argv.slice(2), {}).then(code => { process.exitCode = code; }, () => { process.exitCode = 4; });
+  // A channel that could not drain within its deadline holds a pending write;
+  // the process ends anyway, and that stream reads as incomplete (S7).
+  let undrained = false;
+  runKernelEntry(process.argv.slice(2), { onUndrained: () => { undrained = true; } }).then(code => {
+    if (undrained) process.exit(code);
+    process.exitCode = code;
+  }, () => { process.exitCode = 4; });
 }

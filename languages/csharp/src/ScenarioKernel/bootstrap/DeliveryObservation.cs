@@ -5,13 +5,14 @@ using System.Text.RegularExpressions;
 namespace ScenarioKernel.Bootstrap;
 
 /// <summary>
-/// One delivery's declared observation (delivery-observation.v1; rules S1-S10 of
+/// One delivery's declared observation (delivery-observation.v1; rules S1-S12 of
 /// kernel/semantic-authority/execution/delivery-observation-sampling.semantic-authority.json).
 /// It is decided once, at admission: a well-formed envelope member decides, and
 /// an absent or malformed member leaves the process default (envelope
 /// validation refuses a malformed one). An unsampled delivery has no sink. An
 /// explicit <c>sample: true</c> frames the delivery's stream on the channel:
-/// one opening frame, its records, and one closing frame that counts them.
+/// one opening frame, its records, and one closing frame that counts the
+/// records queued and the records the full queue refused.
 /// </summary>
 public sealed class DeliveryObservation
 {
@@ -21,23 +22,23 @@ public sealed class DeliveryObservation
 
     private static readonly Regex StreamReference = new(@"^[A-Za-z0-9._:/-]{1,256}\z", RegexOptions.CultureInvariant);
 
-    private readonly Action<JsonObject>? channel;
+    private readonly IObservationChannel? channel;
     private int records;
+    private int dropped;
     private bool opened;
     private bool closed;
 
-    private DeliveryObservation(
-        bool sampled, bool framed, string? reference, Action<JsonObject>? sink, Action<JsonObject>? channel)
+    private DeliveryObservation(bool sampled, bool framed, string? reference, IObservationChannel? channel)
     {
         Sampled = sampled;
         Framed = framed;
         Reference = reference;
         this.channel = channel;
-        if (sink is not null)
+        if (sampled && channel is not null)
             Observe = value =>
             {
-                sink(value);
-                Interlocked.Increment(ref records);
+                if (channel.Record(value)) Interlocked.Increment(ref records);
+                else Interlocked.Increment(ref dropped);
             };
     }
 
@@ -47,7 +48,8 @@ public sealed class DeliveryObservation
 
     /// <summary>
     /// The delivery's one observation sink, shared by every execution root it
-    /// produces, nested children included; null when it is not sampled.
+    /// produces, nested children included; null when it is not sampled. It
+    /// queues the record and returns: it never waits on the channel.
     /// </summary>
     public Action<JsonObject>? Observe { get; }
 
@@ -62,26 +64,21 @@ public sealed class DeliveryObservation
             && StreamReference.IsMatch(reference.GetValue<string>()));
 
     /// <summary>
-    /// The admission decision. <paramref name="processSink"/> carries the
-    /// process default's records; <paramref name="channel"/> is the observation
-    /// channel an explicitly sampled delivery writes its frames and records to.
+    /// The admission decision. A sampled delivery records through
+    /// <paramref name="channel"/>, whether the process default or its own
+    /// member sampled it; only the member frames it.
     /// </summary>
-    public static DeliveryObservation Admit(
-        JsonObject envelope,
-        bool processObservation,
-        Action<JsonObject>? processSink,
-        Action<JsonObject>? channel)
+    public static DeliveryObservation Admit(JsonObject envelope, bool processObservation, IObservationChannel? channel)
     {
         var declared = envelope.TryGetPropertyValue(Member, out var member) && IsWellFormed(member);
         var sample = declared && member!["sample"]!.GetValue<bool>();
         var sampled = declared ? sample : processObservation;
         var framed = declared && sample;
         var reference = framed ? member!["ref"]?.GetValue<string>() : null;
-        return new DeliveryObservation(sampled, framed, reference,
-            !sampled ? null : framed ? channel : processSink, channel);
+        return new DeliveryObservation(sampled, framed, reference, channel);
     }
 
-    /// <summary>Writes the opening frame of an explicitly sampled delivery.</summary>
+    /// <summary>Queues the opening frame of an explicitly sampled delivery.</summary>
     public void Open()
     {
         if (!Framed || opened) return;
@@ -90,8 +87,9 @@ public sealed class DeliveryObservation
     }
 
     /// <summary>
-    /// Writes the closing frame with the count of records written since the
-    /// opening one. A delivery abandoned by a fatal exit is never closed.
+    /// Queues the closing frame with the records queued since the opening one and
+    /// the records the full queue refused. A delivery abandoned by a fatal exit
+    /// is never closed.
     /// </summary>
     public void Close()
     {
@@ -99,6 +97,7 @@ public sealed class DeliveryObservation
         closed = true;
         var frame = Frame(ClosedFrame);
         frame["records"] = Volatile.Read(ref records);
+        frame["dropped"] = Volatile.Read(ref dropped);
         Write(frame);
     }
 
@@ -112,7 +111,7 @@ public sealed class DeliveryObservation
 
     private void Write(JsonObject frame)
     {
-        try { channel?.Invoke(frame); }
+        try { channel?.Frame(frame); }
         catch { /* Observation is not execution authority. */ }
     }
 }

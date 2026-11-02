@@ -30,6 +30,7 @@ from .delivery_observation import DeliveryObservation
 from .display_output import StreamClock, emit_display, observation_line
 from .invocation_boot import counting_query
 from .observation import create_observation_filter
+from .observation_channel import ObservationChannel, ObservationSinks, descriptor_writer
 from .process_isolation import restrict_memory_process
 from .resident_session import ResidentReadSession, ResidentSessionFatal
 from .runtime_configuration import (
@@ -690,6 +691,16 @@ class _ResidentLineReader:
                 return stripped
 
 
+def _text_writer(stream: TextIO) -> Callable[[str], None]:
+    """The observation channel's writer on a text stream (a terminal or a host's own stream)."""
+
+    def write(line: str) -> None:
+        stream.write(line)
+        stream.flush()
+
+    return write
+
+
 def _resident_envelope(line: str) -> dict[str, Any]:
     try:
         envelope = json.loads(line)
@@ -718,7 +729,7 @@ def run_resident_envelopes(
     output_context: Mapping[str, Any] | None = None,
     session: ResidentReadSession | None = None,
     process_observation: bool = False,
-    observation_channel: Callable[[Mapping[str, Any]], None] | None = None,
+    observation_channel: ObservationSinks | None = None,
 ) -> int:
     """Serve envelopes from one long-lived process, one line in and out.
 
@@ -815,6 +826,7 @@ def run_kernel_entry(
     command_operations: dict[str, Any] | None = None
     timeline = command_span = None
     delivery: DeliveryObservation | None = None
+    observation_channel: ObservationChannel | None = None
     try:
         # The bootstrap installer commands are resolver (0), not declared
         # operations: they are dispatched before the capability carrier,
@@ -861,24 +873,35 @@ def run_kernel_entry(
         # The observation channel is the SFX_OBSERVATION stream. An envelope
         # delivery decides per envelope whether it writes there
         # (delivery-observation.v1); the process default decides for an
-        # envelope that does not say and for a direct command.
+        # envelope that does not say and for a direct command. The channel is
+        # one bounded queue drained by its own writer, so recording never waits
+        # on the reader (S11).
         process_observation = os.environ.get("SIDEFX_OBSERVE") == "1"
+        if process_observation or preflight.envelope or preflight.resident:
+            observation_channel = ObservationChannel(
+                descriptor_writer(2) if err is sys.stderr and not err.isatty() else _text_writer(err),
+                boot_configuration.observation,
+            )
 
-        def channel(value: Mapping[str, Any]) -> None:
-            err.write("SFX_OBSERVATION " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n")
+        def machine_line(value: Mapping[str, Any]) -> str:
+            return "SFX_OBSERVATION " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n"
 
-        observe: Callable[[Mapping[str, Any]], None] | None = None
+        channel = ObservationSinks(
+            record=lambda value: observation_channel.record(machine_line(value)),
+            frame=lambda value: observation_channel.frame(machine_line(value)),
+        )
+        observe: Callable[[Mapping[str, Any]], bool] | None = None
         if process_observation:
             if json_output:
-                observe = channel
+                observe = channel.record
             else:
                 # The declared display entry owns the streamed bytes; the
                 # terminal renders the glyph, time and framing. --json keeps the
                 # machine stream exactly as the estate reports it.
                 clock = StreamClock()
 
-                def observe_human(value: Mapping[str, Any]) -> None:
-                    err.write(observation_line(value, clock.gap(value)) + "\n")
+                def observe_human(value: Mapping[str, Any]) -> bool:
+                    return observation_channel.record(observation_line(value, clock.gap(value)) + "\n")
 
                 observe = observe_human
         timeout_ms = _DEFAULT_TIMEOUT_MS if values.get("timeout") is None else int(values["timeout"])
@@ -984,11 +1007,17 @@ def run_kernel_entry(
             return 4
         error_code = _error_code(error)
         error_record = _error_record(error)
-        # A one-shot delivery's stream closes before its own failure line; a
-        # timeout abandons the delivery and leaves the stream open (S7).
+        # A one-shot delivery queues its closing frame with its own failure line
+        # and the line does not wait for it; a timeout abandons the delivery and
+        # leaves the stream open (S5, S7).
         if delivery is not None and error_code != "DELIVERY_TIMEOUT":
             delivery.close()
-        if "--stdin-envelope" in argv or "--resident-envelopes" in argv:
+        envelope_delivery = "--stdin-envelope" in argv or "--resident-envelopes" in argv
+        # A direct command's diagnostics follow its observations on the same
+        # stream, so the process-end drain comes first there.
+        if not envelope_delivery and observation_channel is not None:
+            observation_channel.drain()
+        if envelope_delivery:
             out.write(json.dumps({"disposition": "failed", "errorCode": error_code, "error": error_record},
                                  ensure_ascii=False, separators=(",", ":")) + "\n")
         elif json_output:
@@ -1001,6 +1030,10 @@ def run_kernel_entry(
             err.write(stderr_text + "\n")
         return error.exit_code if isinstance(error, KernelCarrierError) else 4
     finally:
+        # Process end: the writer drains for at most the drain deadline; a
+        # stream left without its closing frame reads as incomplete (S7, S11).
+        if observation_channel is not None:
+            observation_channel.drain()
         if command_span:
             command_span.close()
 

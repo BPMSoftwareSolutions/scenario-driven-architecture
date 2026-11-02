@@ -31,8 +31,8 @@ public sealed class ResidentDeliveryRequest
     public IResidentSession? Session { get; init; }
     public ResidentEnvelopeExecutor? Executor { get; init; }
     public JsonObject? CommandOperations { get; init; }
-    /// <summary>The observation channel writer.</summary>
-    public Action<JsonObject>? OnObservation { get; init; }
+    /// <summary>The kernel process's observation channel.</summary>
+    public IObservationChannel? Observation { get; init; }
     /// <summary>The process default: observation turned on when the kernel started.</summary>
     public bool ProcessObservation { get; init; }
     public Action<JsonObject>? OnPresentation { get; init; }
@@ -81,10 +81,10 @@ public static class ResidentDelivery
         CancellationToken cancellationToken)
     {
         // The delivery's observation is decided once, at admission, before the
-        // session begins (S1, S2). Its stream closes before every result or
-        // failure line the loop continues past; an exit leaves it open (S7).
-        var observation = DeliveryObservation.Admit(
-            envelope, request.ProcessObservation, request.OnObservation, request.OnObservation);
+        // session begins (S1, S2). Its closing frame is queued for every result
+        // or failure line the loop continues past, and the line never waits for
+        // the channel (S5, S11); an exit leaves the stream open (S7).
+        var observation = DeliveryObservation.Admit(envelope, request.ProcessObservation, request.Observation);
         observation.Open();
         ResidentEnvelopeLease lease;
         try { lease = await session.BeginEnvelopeAsync(cancellationToken); }

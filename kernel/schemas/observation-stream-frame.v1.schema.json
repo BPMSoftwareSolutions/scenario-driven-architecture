@@ -2,27 +2,56 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/kernel/observation-stream-frame.v1.schema.json",
   "title": "SDA Observation Stream Frame v1",
-  "description": "The two frames that bound one sampled delivery's records on the observation channel. Frames are stream structure, not execution facts. The rules are kernel/semantic-authority/execution/delivery-observation-sampling.semantic-authority.json.",
+  "description": "The two frames that bound one sampled delivery's records on the observation channel. Frames are stream structure, not execution facts. The closing frame counts the records written between the frames and the records the full queue refused. The rules are kernel/semantic-authority/execution/delivery-observation-sampling.semantic-authority.json.",
   "oneOf": [
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["observationType", "observedAt"],
+      "required": [
+        "observationType",
+        "observedAt"
+      ],
       "properties": {
-        "observationType": { "const": "observation-stream-opened.v1" },
-        "ref": { "type": "string" },
-        "observedAt": { "type": "string", "format": "date-time" }
+        "observationType": {
+          "const": "observation-stream-opened.v1"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       }
     },
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["observationType", "observedAt", "records"],
+      "required": [
+        "observationType",
+        "observedAt",
+        "records",
+        "dropped"
+      ],
       "properties": {
-        "observationType": { "const": "observation-stream-closed.v1" },
-        "ref": { "type": "string" },
-        "observedAt": { "type": "string", "format": "date-time" },
-        "records": { "type": "integer", "minimum": 0 }
+        "observationType": {
+          "const": "observation-stream-closed.v1"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "records": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dropped": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     }
   ]

@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .boot_credential import CredentialVaultConfiguration
+from .observation_channel import ObservationBounds, observation_bounds
 
 # languages/python/src/scenario_kernel/kernel/bootstrap/runtime_configuration.py
 #   bootstrap -> kernel -> scenario_kernel -> src -> python -> languages -> repo
@@ -44,6 +45,9 @@ class KernelBootConfiguration:
     # (execute and roll back); an operator opts a host into durable installs.
     declared_change_mode: str = "preflight"
     provider_authority_path: Path | None = None
+    # The observation channel's queue bounds (rule S12); None keeps the
+    # declared defaults.
+    observation: ObservationBounds | None = None
 
 
 def _credential_vault(declared: dict[str, object]) -> CredentialVaultConfiguration:
@@ -125,4 +129,5 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
             if isinstance(declared.get("providerAuthorityPath"), str) and declared["providerAuthorityPath"]
             else config.provider_authority_path
         ),
+        observation=observation_bounds(declared["observation"]) if "observation" in declared else None,
     )
