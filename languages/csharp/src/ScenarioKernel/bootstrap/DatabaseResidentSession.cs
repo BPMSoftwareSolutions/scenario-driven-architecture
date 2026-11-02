@@ -100,23 +100,28 @@ public sealed class DatabaseResidentSession : IResidentSession
     private readonly int queryRowLimit;
     private readonly int requestTimeoutMs;
     private readonly DeclarationCache declarations;
+    private readonly PortMechanic? declaredRead;
     private GroundCache? cache;
     private bool connected;
 
     private sealed record GroundCache(JsonNode? ReuseKey, JsonObject Authority, string ViewDefinitionDigest);
 
+    /// <param name="declaredRead">The provider the host binds to the declared-read port; it serves every envelope's declared reads (D1).</param>
     public DatabaseResidentSession(
-        IResidentSessionGround ground, int queryRowLimit, int requestTimeoutMs, DeclarationCache? declarations = null)
+        IResidentSessionGround ground, int queryRowLimit, int requestTimeoutMs, DeclarationCache? declarations = null,
+        PortMechanic? declaredRead = null)
     {
         this.ground = ground;
         this.queryRowLimit = queryRowLimit;
         this.requestTimeoutMs = requestTimeoutMs;
         this.declarations = declarations ?? DeclarationCache.Process;
+        this.declaredRead = declaredRead;
     }
 
     public static DatabaseResidentSession Create(KernelBootConfiguration bootConfiguration) =>
         new(SqlResidentSessionGround.Create(bootConfiguration),
-            bootConfiguration.QueryRowLimit, bootConfiguration.RequestTimeoutMs);
+            bootConfiguration.QueryRowLimit, bootConfiguration.RequestTimeoutMs,
+            declaredRead: DeclaredReadPort.Resolve(bootConfiguration));
 
     public async Task<ResidentEnvelopeLease> BeginEnvelopeAsync(CancellationToken cancellationToken)
     {
@@ -174,7 +179,8 @@ public sealed class DatabaseResidentSession : IResidentSession
             evidence.ReaderSwitches = 1;
             evidence.Reused = reused;
             evidence.SetupMs = Elapsed(started);
-            var dataAccess = await DataAccess.CreateAsync(CarrierQuery(envelope, evidence, cancellationToken), authority);
+            var dataAccess = await DataAccess.CreateAsync(CarrierQuery(envelope, evidence, cancellationToken), authority,
+                declaredRead: declaredRead);
             dataAccess.Declarations = declarations.Begin(DeclarationGeneration(reuseRow, envelope.Pinned));
             var capturedEnvelope = envelope;
             byte[] capturedCookie = cookie;

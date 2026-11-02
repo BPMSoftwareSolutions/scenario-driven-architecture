@@ -28,9 +28,10 @@ mechanics, fewer rediscoveries, more deterministic coverage.
 ## Evidence law
 
 The live database is the source of truth for the consumer's authority. A host's
-own authority is evidence when it is a host authority bundle pinned by digest:
-every delivery it serves names the bundle digest, and the host can produce the
-bytes for that digest ([ADR-0020](docs/decisions/0020-host-authority-is-pinned-data-the-kernel-loads.md)).
+own authority is evidence when the host's declared-read provider serves it from
+a bundle pinned by digest: every delivery it serves reports the pin in its
+authority identity, and the host can produce the bytes for that digest
+([ADR-0020](docs/decisions/0020-host-authority-is-served-by-a-host-selected-provider.md)).
 Code and markdown are hypotheses to be tested with rows or against a pinned
 bundle; a claim that is visible in neither is not evidence. Read base tables
 and the `sys.*` catalog; decode retained text with

@@ -12,6 +12,7 @@ import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
 import { trustedInvocationRefusal, trustedInvocationRequestDigest, verificationFromEnvironment, verifyTrustedInvocation } from './trusted-invocation-authority.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
+import { bindDeclaredReadProvider, resolveDeclaredReadPort } from './declared-read-port.mjs';
 import { executionGraphCapturedRecord } from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
 import { createSynchronousSchemaAdmission } from '../../../runtimes/node/schema-contract-admission-provider.mjs';
 
@@ -377,8 +378,12 @@ export async function invokeDeclaredCapability({ request, onObservation, bootCon
     connectionName: connectionCredentialReference, requestTimeoutMs });
   const processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
   const setupTime = performance.now();
+  // The provider the host binds to the declared-read port serves the
+  // invocation's declared reads (D1).
+  const declaredRead = await resolveDeclaredReadPort(config);
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
     async (readQuery, sessionEvidence) => {
+      bindDeclaredReadProvider(readQuery, declaredRead);
       const invoked = await invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, bootConfiguration: config });
       if (invoked.outcome?.evidence) invoked.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
       return invoked;

@@ -551,7 +551,8 @@ public static class InvocationBoot
                 DataAccessQuery query = (statement, input, options) =>
                     CountedQueryAsync(session, evidence, statement, input, options, cancellationToken);
                 var dataAccess = await DataAccess.CreateAsync(
-                    query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query));
+                    query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query),
+                    DeclaredReadPort.Resolve(bootConfiguration));
                 capturedAccess = dataAccess;
                 return await InvokeDeclaredCapabilityInSessionAsync(
                     request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken,

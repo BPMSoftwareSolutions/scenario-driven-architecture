@@ -861,7 +861,14 @@ def invoke_declared_capability(
         request_timeout_ms=boot_configuration.request_timeout_ms,
     ) as (session, session_evidence):
         read_query = counting_query(session, session_evidence)
-        data_access = create_data_access(query=read_query, authority=session.authority)
+        # The provider the host binds to the declared-read port serves the
+        # invocation's declared reads (D1).
+        from .declared_read_port import resolve_declared_read_port
+
+        data_access = create_data_access(
+            query=read_query, authority=session.authority,
+            declared_read=resolve_declared_read_port(boot_configuration),
+        )
         from .declared_change_runner import create_declared_change_runner
 
         result = invoke_declared_capability_in_session(

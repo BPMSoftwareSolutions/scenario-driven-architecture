@@ -1,0 +1,63 @@
+{
+  "semanticAuthorityId": "execution.declared-read-port.v1",
+  "title": "Declared Read Port",
+  "kernelSpecification": "scenario-kernel.v1",
+  "appliesTo": {
+    "contracts": [
+      "declared-read-request.v1",
+      "declared-read-result.v1"
+    ],
+    "port": "sda-kernel-declared-read-port.v1",
+    "records": "Every declared read the kernel makes for a delivery: the operation vocabulary, the CLI invocation contract where it is a read, the execution delivery, a capability's authority, closure and mechanics, a sampled delivery's telemetry authority, and every capability those deliveries compose.",
+    "producers": [
+      "csharp",
+      "node",
+      "python"
+    ]
+  },
+  "law": "ADR-0019 sections 1, 3 and 7; ADR-0020: the kernel's declared reads are one generic operation on a host-selected provider.",
+  "rule": {
+    "binding": "The host binds sda-kernel-declared-read-port.v1 in its provider authority with an eventPorts entry: platformCapabilityId, kind direct, invocation configuration, providerModule, providerExport, and providerAssembly, providerModuleRoot or credentialPointers as for any port. No built-in registry binds it.",
+    "operation": "One invocation per declared read through the generic port signature (configuration, input, context): configuration {}, input a declared-read-request.v1 {readId, input?, options?} whose options carry only rowLimit and retainObjects, context none. The provider returns a declared-read-result.v1.",
+    "rules": [
+      {
+        "ruleId": "D1.binding",
+        "statement": "When the host's provider authority binds the port, the kernel resolves the provider through the generic resolver, and that provider serves every declared read of every delivery the process carries. When nothing binds it, the built-in reads serve them (KV-001)."
+      },
+      {
+        "ruleId": "D2.operation",
+        "statement": "Each declared read is one invocation with the request of the operation rule. The kernel adds no statement, source kind, engine or session to it."
+      },
+      {
+        "ruleId": "D3.result",
+        "statement": "A result that is not an object with a recordsets array is refused with DECLARED_READ_RESULT_INVALID:<readId>. Where the boot data-access authority declares the read's result mapping, the mapping is still checked."
+      },
+      {
+        "ruleId": "D4.failure",
+        "statement": "A provider failure fails that read, and its delivery, through the same failure mapping as any port."
+      },
+      {
+        "ruleId": "D5.no-kernel-routing",
+        "statement": "The kernel passes every declared read to the bound provider and chooses no source. Pinned documents, the estate, a mix of them or a recording are the provider's choice."
+      },
+      {
+        "ruleId": "D6.evidence",
+        "statement": "The result's identity fields (snapshotId, projectionDigest, viewDefinitionDigest) become the identity of the capability authority the kernel assembles from them; a delivery that runs the capability reports that identity in outcome.evidence, and a compile-only stop reports no evidence. A provider that answers from a pinned bundle names the pin there."
+      },
+      {
+        "ruleId": "D7.scope",
+        "statement": "The kernel's own estate session, its graph statement reads and its declared changes are unchanged; they remain KV-001 debt."
+      },
+      {
+        "ruleId": "D8.parity",
+        "statement": "D1-D7 hold in csharp, node and python."
+      }
+    ]
+  },
+  "rationale": "A host's own behaviour is declared (1) authority whose home ADR-0019 section 6 names as estate/API/host data. Which source holds it, how it is pinned, and how it is routed against the consumer's estate are provider semantics. The kernel already resolves every declaration through declared reads, and already resolves any port through the generic resolver; making the reads one operation on a host-bound port keeps the kernel to resolver work and leaves every source decision with the host.",
+  "enforcement": {
+    "structural": "kernel/schemas/declared-read-request.v1.schema.json and kernel/schemas/declared-read-result.v1.schema.json are the operation's contracts.",
+    "semantic": "Each producer's declared-read-port conformance tests bind a provider through a host provider authority and prove D1-D6; with nothing bound they prove the built-in reads serve unchanged."
+  },
+  "status": "admitted 2026-11-02 (docs/request-host-selected-declared-read-provider.md, ADR-0020)"
+}

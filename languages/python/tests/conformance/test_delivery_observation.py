@@ -294,7 +294,7 @@ def test_only_a_sampled_delivery_resolves_the_telemetry_authority(monkeypatch: p
         )
         bootstrap_entry._execute_kernel_command_in_session(
             envelope,
-            boot_configuration=SimpleNamespace(sda_root=str(REPOSITORY_ROOT)),  # type: ignore[arg-type]
+            boot_configuration=SimpleNamespace(sda_root=REPOSITORY_ROOT, provider_authority_path=None),  # type: ignore[arg-type]
             session=SimpleNamespace(authority={}, declarations=None),  # type: ignore[arg-type]
             session_evidence=bootstrap_entry.ReadSessionEvidence(),
             on_observation=decision.observe,

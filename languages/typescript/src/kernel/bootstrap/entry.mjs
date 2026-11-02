@@ -21,6 +21,7 @@ import { runResidentDelivery } from './resident-delivery.mjs';
 import { admitDeliveryObservation } from './delivery-observation.mjs';
 import { createObservationChannel, descriptorWriter } from './observation-channel.mjs';
 import { processCredentials } from './released-credentials.mjs';
+import { bindDeclaredReadProvider, resolveDeclaredReadPort } from './declared-read-port.mjs';
 
 // The CLI invocation vocabulary and identity expressions are declared authority
 // (cli-invocation-contract.v1); the entry holds none of them.
@@ -121,8 +122,12 @@ async function loadCommandOperationsForEntry(configPath) {
   const connect = createDatabaseConnectBoundary({ sql,
     connectionString: await connectionString(config),
     connectionName: connectionCredentialReference, requestTimeoutMs });
+  const declaredRead = await resolveDeclaredReadPort(config);
   return await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    readQuery => loadCommandOperations({ readQuery }));
+    readQuery => {
+      bindDeclaredReadProvider(readQuery, declaredRead);
+      return loadCommandOperations({ readQuery });
+    });
   });
 }
 
@@ -344,9 +349,13 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
   let processEvidence;
   let projectionRequest;
   let cliContract = cliInvocationContract;
+  // The provider the host binds to the declared-read port serves the
+  // delivery's declared reads (D1).
+  const declaredRead = await resolveDeclaredReadPort(config);
   const setupTime = performance.now() - started;
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
     async (readQuery, sessionEvidence) => {
+      bindDeclaredReadProvider(readQuery, declaredRead);
       if (prepareEnvelope) {
         await timed('command-vocabulary', async () => {
           commandOperations = await loadCommandOperations({ readQuery });
@@ -412,7 +421,9 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
   const config = bootConfiguration ?? readKernelBootConfiguration();
   const { sdaRoot, credentialVault } = config;
   const started = performance.now();
+  const declaredRead = await resolveDeclaredReadPort(config);
   const result = await session.run(async (readQuery, sessionEvidence) => {
+    bindDeclaredReadProvider(readQuery, declaredRead);
     const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
     let observationSink = typeof onObservation === 'function'
       ? observation => onObservation(processCredentials.redact(observation)) : onObservation;

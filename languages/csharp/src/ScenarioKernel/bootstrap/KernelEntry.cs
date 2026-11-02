@@ -505,7 +505,8 @@ public static class KernelEntry
                 DataAccessQuery query = (statement, input, options) =>
                     CountedQueryAsync(session, evidence, statement, input, options, cancellationToken);
                 var dataAccess = await DataAccess.CreateAsync(
-                    query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query));
+                    query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query),
+                    DeclaredReadPort.Resolve(bootConfiguration));
                 return await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken);
             },
             cancellationToken);
@@ -565,7 +566,8 @@ public static class KernelEntry
                 DataAccessQuery query = (statement, input, options) =>
                     CountedQueryAsync(session, evidence, statement, input, options, cancellationToken);
                 var dataAccess = await DataAccess.CreateAsync(
-                    query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query));
+                    query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query),
+                    DeclaredReadPort.Resolve(bootConfiguration));
                 capturedAccess = dataAccess;
                 var executed = await ExecuteKernelCommandInSessionAsync(
                     envelope, bootConfiguration, session, dataAccess, evidence, commandOperations,

@@ -67,12 +67,15 @@ public sealed class DataAccess
     private readonly Dictionary<string, JsonObject> reads = new(StringComparer.Ordinal);
     private readonly DataAccessQuery query;
     private readonly DataAccessSourceRegistry sources;
+    private readonly PortMechanic? declaredRead;
 
-    private DataAccess(JsonObject authority, DataAccessQuery query, DataAccessSourceRegistry? sources = null)
+    private DataAccess(JsonObject authority, DataAccessQuery query, DataAccessSourceRegistry? sources = null,
+        PortMechanic? declaredRead = null)
     {
         Authority = authority;
         this.query = query;
         this.sources = sources ?? DataAccessSourceRegistry.Default(query);
+        this.declaredRead = declaredRead;
         if (authority["reads"] is not JsonArray declared) throw new InvalidOperationException("DATA_ACCESS_READS_NOT_DECLARED");
         foreach (var node in declared)
         {
@@ -122,15 +125,26 @@ public sealed class DataAccess
         return authority;
     }
 
+    /// <param name="declaredRead">
+    /// The provider the host binds to the declared-read port (<see cref="DeclaredReadPort"/>);
+    /// when present it serves every read and the built-in sources serve none (D1).
+    /// </param>
     public static async Task<DataAccess> CreateAsync(
         DataAccessQuery query,
         JsonObject? authority = null,
-        DataAccessSourceRegistry? sources = null) =>
-        new(authority ?? await LoadAuthorityAsync(query), query, sources);
+        DataAccessSourceRegistry? sources = null,
+        PortMechanic? declaredRead = null) =>
+        new(authority ?? await LoadAuthorityAsync(query), query, sources, declaredRead);
 
     public async Task<JsonObject> ReadAsync(string readId, JsonNode? input, JsonObject? options = null)
     {
         using var timing = CommandTimeline.Begin("declared-read:" + readId);
+        if (declaredRead is not null)
+        {
+            var answered = await DeclaredReadPort.ReadAsync(declaredRead, readId, input, options);
+            if (reads.TryGetValue(readId, out var declaredEntry)) CheckResultMapping(declaredEntry, answered, readId);
+            return answered;
+        }
         if (!reads.TryGetValue(readId, out var entry))
             throw new InvalidOperationException("DATA_ACCESS_READ_NOT_DECLARED:" + readId);
         var sourceKind = entry["sourceKind"]?.GetValue<string>();
@@ -142,18 +156,21 @@ public sealed class DataAccess
         effective["input"] = input?.DeepClone();
         var result = await resolver(entry, input, effective, Authority);
         if (result is not JsonObject objectResult) throw new InvalidOperationException("DATA_ACCESS_RESULT_INVALID:" + readId);
-        if (entry["resultMapping"]?["recordsets"] is JsonArray declaredRecordsets && declaredRecordsets.Count > 0)
-        {
-            if (objectResult["recordsets"] is not JsonArray recordsets)
-                throw new InvalidOperationException("DATA_ACCESS_RESULT_RECORDSETS_MISSING:" + readId);
-            foreach (var recordset in declaredRecordsets)
-            {
-                var index = recordset?["index"]?.GetValue<int>()
-                    ?? throw new InvalidOperationException("DATA_ACCESS_RESULT_MAPPING_MISMATCH:" + readId);
-                if (index < 0 || index >= recordsets.Count)
-                    throw new InvalidOperationException($"DATA_ACCESS_RESULT_MAPPING_MISMATCH:{readId}:{index}");
-            }
-        }
+        CheckResultMapping(entry, objectResult, readId);
         return objectResult;
+    }
+
+    private static void CheckResultMapping(JsonObject entry, JsonObject result, string readId)
+    {
+        if (entry["resultMapping"]?["recordsets"] is not JsonArray declaredRecordsets || declaredRecordsets.Count == 0) return;
+        if (result["recordsets"] is not JsonArray recordsets)
+            throw new InvalidOperationException("DATA_ACCESS_RESULT_RECORDSETS_MISSING:" + readId);
+        foreach (var recordset in declaredRecordsets)
+        {
+            var index = recordset?["index"]?.GetValue<int>()
+                ?? throw new InvalidOperationException("DATA_ACCESS_RESULT_MAPPING_MISMATCH:" + readId);
+            if (index < 0 || index >= recordsets.Count)
+                throw new InvalidOperationException($"DATA_ACCESS_RESULT_MAPPING_MISMATCH:{readId}:{index}");
+        }
     }
 }

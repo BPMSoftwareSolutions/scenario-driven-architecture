@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .declaration_cache import DeclarationEnvelope, uncached_declarations
+from .declared_read_port import read_through_declared_read_port
 
 DATA_ACCESS_AUTHORITY_ID = "sda-kernel-boot-data-access.v1"
 DATA_ACCESS_AUTHORITY_GROUND_READ = """SELECT co.byte_length,
@@ -125,7 +126,11 @@ def create_data_access(
     query: QueryRunner,
     authority: Mapping[str, Any] | None = None,
     declarations: DeclarationEnvelope | None = None,
+    declared_read: Callable[..., object] | None = None,
 ) -> DataAccess:
+    """``declared_read`` is the provider the host binds to the declared-read port;
+    when present it serves every read and the built-in sources serve none (D1)."""
+
     resolved = authority if authority is not None else read_ground_authority(query)
     reads: dict[str, Mapping[str, Any]] = {}
     for entry in resolved.get("reads") or []:
@@ -138,6 +143,10 @@ def create_data_access(
 
     def read(read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None) -> object:
         with span("declared-read:" + read_id):
+            if declared_read is not None:
+                answered = read_through_declared_read_port(declared_read, read_id, input_value, options)
+                declared_entry = reads.get(read_id)
+                return answered if declared_entry is None else map_declared_recordsets(declared_entry, answered)
             entry = reads.get(read_id)
             if entry is None:
                 raise RuntimeError("DATA_ACCESS_READ_NOT_DECLARED:" + read_id)

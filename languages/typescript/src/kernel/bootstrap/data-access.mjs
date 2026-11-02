@@ -1,6 +1,7 @@
 import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
 import { createHash } from 'node:crypto';
 import { prepareDeclaredChange, executePreparedChange } from './declared-change.mjs';
+import { declaredReadProviderFor, readThroughDeclaredReadPort } from './declared-read-port.mjs';
 
 // The kernel boot's irreducible ground: one fixed statement that fetches the
 // declared data-access authority itself. Declarations are rows; if this read
@@ -110,7 +111,15 @@ export async function createDataAccess(context = {}) {
     reads.set(entry.readId, entry);
   }
   const resolvers = new Map([...sourceResolvers, ...Object.entries(context.sources ?? {})]);
+  // The provider the host binds to the declared-read port serves every read,
+  // and the built-in sources serve none (D1).
+  const declaredRead = context.declaredRead ?? declaredReadProviderFor(context.query);
   const read = async (readId, input, options = {}) => timed("declared-read:" + readId, async () => {
+    if (typeof declaredRead === 'function') {
+      const answered = await readThroughDeclaredReadPort(declaredRead, readId, input, options);
+      const declaredEntry = reads.get(readId);
+      return declaredEntry ? mapDeclaredRecordsets(declaredEntry, answered) : answered;
+    }
     const entry = reads.get(readId);
     if (!entry) throw new Error('DATA_ACCESS_READ_NOT_DECLARED:' + readId);
     const resolver = resolvers.get(entry.sourceKind);

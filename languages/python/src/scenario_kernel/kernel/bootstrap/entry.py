@@ -24,6 +24,7 @@ from typing import Any, TextIO
 
 from .command_carrier import execute_database_command, read_command_operations
 from .data_access import create_data_access
+from .declared_read_port import resolve_declared_read_port
 from .database_connect_boundary import connection_string, create_database_connect_boundary
 from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
 from .delivery_observation import DeliveryObservation
@@ -446,7 +447,8 @@ def load_command_operations_for_entry(boot_configuration: KernelBootConfiguratio
         request_timeout_ms=boot_configuration.request_timeout_ms,
     ) as (session, session_evidence):
         data_access = create_data_access(
-            query=counting_query(session, session_evidence), authority=session.authority
+            query=counting_query(session, session_evidence), authority=session.authority,
+            declared_read=resolve_declared_read_port(boot_configuration),
         )
         return read_command_operations(data_access)
 
@@ -514,8 +516,11 @@ def _execute_kernel_command_in_session(
     """
 
     read_query = counting_query(session, session_evidence)
+    # The provider the host binds to the declared-read port serves the
+    # delivery's declared reads (D1).
     data_access = create_data_access(
-        query=read_query, authority=session.authority, declarations=session.declarations
+        query=read_query, authority=session.authority, declarations=session.declarations,
+        declared_read=resolve_declared_read_port(boot_configuration),
     )
     if prepare_envelope is not None:
         # Resolve grammar and delivery under this same authority/model pin.

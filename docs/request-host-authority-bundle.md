@@ -5,8 +5,13 @@ checked once at boot and held for the process's life. The kernel serves the host
 that bundle with no estate reads and no estate session. The host keeps no meaning in code, and it
 doesn't depend on the estate it serves.
 
-Date: 2026-11-02. Status: approved 2026-11-02; the decisions in section 9 are decided as written.
-Implementation follows the credential-redaction request for issue #2. No database changes.
+Date: 2026-11-02. Status: **superseded.** Implemented in `cd4fcf5` and reverted in `2f0b9b4`: the design
+put a host authority provider inside the kernel (its own configuration member, a kernel-chosen source
+per read, and the bundle's admission and recording as kernel code), which crosses the profile schema
+boundary (ADR-0019 §§4, 7). Its replacement is
+[request-host-selected-declared-read-provider.md](request-host-selected-declared-read-provider.md);
+decisions 1 and 2 in section 9 stand as rewritten in AGENTS.md and ADR-0020. Kept as the record of the
+superseded design.
 
 Owners:
 - SDA language maintainers. csharp is the live kernel; node and python complete parity.
