@@ -17,11 +17,9 @@ the connection can never return to the boot login.
 
 from __future__ import annotations
 
-import contextlib
 import re
-import threading
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from .command_timeline import span
@@ -206,48 +204,6 @@ class ResidentReadSession:
     ) -> dict[str, Any]:
         """One envelope under the boot's own connection and one pinned transaction."""
 
-        with self._envelope() as (session, evidence):
-            return execute(session, evidence)
-
-    def run_deferred(
-        self,
-        envelope: Mapping[str, Any],
-        *,
-        execute: Callable[[Any, ReadSessionEvidence], dict[str, Any]],
-    ) -> dict[str, Any]:
-        """A served delivery's envelope (ADR-0020).
-
-        The host bundle answers every declared read, and the estate envelope
-        (transaction, pin, impersonation) begins only when a data query first
-        needs it. A delivery that queries no data never opens one; one that
-        does is rolled back at its end, as any envelope is.
-        """
-
-        evidence = ReadSessionEvidence()
-        begun: list[tuple[ReadQuerySession, ReadSessionEvidence]] = []
-        lock = threading.Lock()
-        try:
-            with contextlib.ExitStack() as stack:
-
-                def begin() -> ReadQuerySession:
-                    with lock:
-                        if not begun:
-                            begun.append(stack.enter_context(self._envelope()))
-                    return begun[0][0]
-
-                return execute(DeferredReadSession(begin), evidence)
-        finally:
-            if begun:
-                estate = begun[0][1]
-                evidence.connections = estate.connections
-                evidence.pins = estate.pins
-                evidence.reader_switches = estate.reader_switches
-                evidence.queries += estate.queries
-                evidence.setup_ms = estate.setup_ms
-                evidence.total_ms = estate.total_ms
-
-    @contextlib.contextmanager
-    def _envelope(self) -> Iterator[tuple[ReadQuerySession, ReadSessionEvidence]]:
         evidence = ReadSessionEvidence()
         started = time.perf_counter()
         opening = self._connection is None
@@ -288,7 +244,7 @@ class ResidentReadSession:
                     )
                 evidence.reader_switches = 1
                 evidence.setup_ms = (time.perf_counter() - started) * 1000.0
-            yield session, evidence
+            return execute(session, evidence)
         finally:
             with span("session-rollback-and-close"):
                 try:
@@ -306,16 +262,3 @@ class ResidentReadSession:
                     except BaseException:  # noqa: BLE001 - teardown cannot change the disposition
                         pass
                     evidence.total_ms = (time.perf_counter() - started) * 1000.0
-
-
-class DeferredReadSession:
-    """A served delivery's query runner: the estate envelope begins at its first data query."""
-
-    authority = None
-    declarations = None
-
-    def __init__(self, begin: Callable[[], ReadQuerySession]) -> None:
-        self._begin = begin
-
-    def __call__(self, statement: str, options: Mapping[str, object] | None = None) -> dict[str, object]:
-        return self._begin()(statement, options)

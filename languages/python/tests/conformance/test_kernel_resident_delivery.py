@@ -325,61 +325,6 @@ def test_resident_session_fails_closed_when_the_declared_impersonation_has_no_co
     assert database.events == ["rollback"]
 
 
-def test_a_deferred_envelope_that_queries_no_data_never_connects() -> None:
-    database = _FakeDatabase(_authority())
-    session = ResidentReadSession(
-        connect=database.connect, query_row_limit=1000, request_timeout_ms=600000
-    )
-
-    def execute(session_state: Any, evidence: Any) -> dict[str, Any]:
-        assert session_state.authority is None
-        return {"disposition": "terminated", "outcome": {"evidence": evidence.as_dict()}}
-
-    result = session.run_deferred(ENVELOPE, execute=execute)
-    session.close()
-
-    assert database.connect_calls == 0
-    assert database.events == []
-    assert result["outcome"]["evidence"]["connections"] == 0
-    assert result["outcome"]["evidence"]["pins"] == 0
-
-
-def test_a_deferred_envelope_begins_the_estate_once_at_its_first_data_query_and_rolls_it_back() -> None:
-    database = _FakeDatabase(_authority())
-    session = ResidentReadSession(
-        connect=database.connect, query_row_limit=1000, request_timeout_ms=600000
-    )
-    observed: dict[str, Any] = {}
-
-    def execute(session_state: Any, evidence: Any) -> dict[str, Any]:
-        assert database.connect_calls == 0
-        session_state("SELECT value FROM consumer.data", {"rowLimit": 10})
-        session_state("SELECT value FROM consumer.data", {"rowLimit": 10})
-        observed["evidence"] = evidence
-        return {"disposition": "terminated"}
-
-    session.run_deferred(ENVELOPE, execute=execute)
-    session.close()
-
-    assert database.connect_calls == 1
-    assert database.statements.count("BEGIN TRANSACTION") == 1
-    assert database.events[:2] == ["revert", "rollback"]
-    assert observed["evidence"].connections == 1
-    assert observed["evidence"].pins == 1
-    assert observed["evidence"].reader_switches == 1
-
-
-def test_a_deferred_envelope_whose_estate_cannot_begin_fails_the_query_that_needed_it() -> None:
-    def refuse() -> None:
-        raise RuntimeError("DATABASE_CONNECTION_FAILED:08001")
-
-    session = ResidentReadSession(connect=refuse, query_row_limit=1000, request_timeout_ms=600000)
-    with pytest.raises(ResidentSessionFatal) as refusal:
-        session.run_deferred(ENVELOPE, execute=lambda session_state, evidence: session_state("SELECT 1", None))
-
-    assert refusal.value.code == "DATABASE_CONNECTION_FAILED"
-
-
 class _FakeResidentSession:
     def __init__(self) -> None:
         self.envelopes: list[dict[str, Any]] = []

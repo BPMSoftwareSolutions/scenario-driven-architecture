@@ -1,7 +1,6 @@
 import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
 import { createHash } from 'node:crypto';
 import { prepareDeclaredChange, executePreparedChange } from './declared-change.mjs';
-import { hostAuthorityAnswer, hostAuthorityFor } from './host-authority-bundle.mjs';
 
 // The kernel boot's irreducible ground: one fixed statement that fetches the
 // declared data-access authority itself. Declarations are rows; if this read
@@ -103,12 +102,7 @@ export async function loadDataAccessAuthority({ query, authority } = {}) {
 }
 
 export async function createDataAccess(context = {}) {
-  // A served delivery's runner (ADR-0020) answers every declared read from the
-  // pinned host bundle, and refuses one it does not hold; a recorded runner
-  // keeps every read it serves.
-  const hosted = hostAuthorityFor(context.query);
-  const authority = hosted?.bundle !== undefined ? hosted.bundle.dataAccessAuthority : await loadDataAccessAuthority(context);
-  hosted?.recorder?.recordAuthority(authority);
+  const authority = await loadDataAccessAuthority(context);
   const reads = new Map();
   for (const entry of authority.reads ?? []) {
     if (typeof entry?.readId !== 'string' || entry.readId.length === 0) throw new Error('DATA_ACCESS_READ_ID_REQUIRED');
@@ -117,14 +111,11 @@ export async function createDataAccess(context = {}) {
   }
   const resolvers = new Map([...sourceResolvers, ...Object.entries(context.sources ?? {})]);
   const read = async (readId, input, options = {}) => timed("declared-read:" + readId, async () => {
-    if (hosted?.bundle !== undefined) return hostAuthorityAnswer(hosted, readId, input);
     const entry = reads.get(readId);
     if (!entry) throw new Error('DATA_ACCESS_READ_NOT_DECLARED:' + readId);
     const resolver = resolvers.get(entry.sourceKind);
     if (typeof resolver !== 'function') throw new Error('DATA_ACCESS_SOURCE_KIND_NOT_RESOLVED:' + entry.sourceKind + ':' + readId);
-    const result = mapDeclaredRecordsets(entry, await resolver(entry, input, { ...context, ...options }));
-    hosted?.recorder?.record(readId, input, result);
-    return result;
+    return mapDeclaredRecordsets(entry, await resolver(entry, input, { ...context, ...options }));
   });
   const prepareChange = change => prepareDeclaredChange(authority, change);
   const admitChange = async change => {

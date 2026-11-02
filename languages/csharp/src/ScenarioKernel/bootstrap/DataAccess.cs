@@ -67,23 +67,6 @@ public sealed class DataAccess
     private readonly Dictionary<string, JsonObject> reads = new(StringComparer.Ordinal);
     private readonly DataAccessQuery query;
     private readonly DataAccessSourceRegistry sources;
-    private readonly HostAuthorityBundle? hostAuthority;
-    private readonly HostAuthorityRecorder? recorder;
-    private readonly List<JsonObject> hostResolutions = [];
-
-    // A served delivery's view (ADR-0020): every declared read is answered by
-    // the pinned host bundle, and one it does not hold is refused, never read
-    // from the estate. A recording view keeps every read it serves.
-    private DataAccess(DataAccess source, HostAuthorityBundle? hostAuthority, HostAuthorityRecorder? recorder)
-    {
-        Authority = source.Authority;
-        query = source.query;
-        sources = source.sources;
-        reads = source.reads;
-        this.hostAuthority = hostAuthority;
-        this.recorder = recorder;
-        Declarations = hostAuthority is null ? source.Declarations : DeclarationEnvelope.Uncached();
-    }
 
     private DataAccess(JsonObject authority, DataAccessQuery query, DataAccessSourceRegistry? sources = null)
     {
@@ -145,48 +128,9 @@ public sealed class DataAccess
         DataAccessSourceRegistry? sources = null) =>
         new(authority ?? await LoadAuthorityAsync(query), query, sources);
 
-    /// <summary>
-    /// A served delivery's data access with no estate behind it: the pinned read
-    /// declarations, every read answered by the bundle (H3, H5).
-    /// </summary>
-    public static DataAccess ForHostAuthority(HostAuthorityBundle bundle) =>
-        new DataAccess(bundle.DataAccessAuthority,
-                (_, _, _) => throw new InvalidOperationException("HOST_AUTHORITY_ESTATE_READ_NOT_PERMITTED"))
-            .WithHostAuthority(bundle);
-
-    public DataAccess WithHostAuthority(HostAuthorityBundle bundle) => new(this, bundle, null);
-
-    public DataAccess WithRecording(HostAuthorityRecorder hostRecorder)
-    {
-        hostRecorder.RecordAuthority(Authority);
-        return new DataAccess(this, null, hostRecorder);
-    }
-
-    /// <summary>The bundle and every document a served delivery used (H8); null for any other delivery.</summary>
-    public JsonObject? HostAuthorityEvidence()
-    {
-        if (hostAuthority is null) return null;
-        lock (hostResolutions)
-            return new JsonObject
-            {
-                ["bundleId"] = hostAuthority.BundleId,
-                ["bundleDigest"] = hostAuthority.BundleDigest,
-                ["resolutions"] = new JsonArray(hostResolutions.Select(item => (JsonNode?)item.DeepClone()).ToArray())
-            };
-    }
-
     public async Task<JsonObject> ReadAsync(string readId, JsonNode? input, JsonObject? options = null)
     {
         using var timing = CommandTimeline.Begin("declared-read:" + readId);
-        if (hostAuthority is not null)
-        {
-            var answer = hostAuthority.Find(readId, input)
-                ?? throw new InvalidOperationException("HOST_AUTHORITY_READ_NOT_DECLARED:" + readId);
-            lock (hostResolutions)
-                if (!hostResolutions.Any(item => item["digest"]?.GetValue<string>() == answer.Digest))
-                    hostResolutions.Add(new JsonObject { ["read"] = readId, ["digest"] = answer.Digest });
-            return (JsonObject)answer.Result.DeepClone();
-        }
         if (!reads.TryGetValue(readId, out var entry))
             throw new InvalidOperationException("DATA_ACCESS_READ_NOT_DECLARED:" + readId);
         var sourceKind = entry["sourceKind"]?.GetValue<string>();
@@ -210,7 +154,6 @@ public sealed class DataAccess
                     throw new InvalidOperationException($"DATA_ACCESS_RESULT_MAPPING_MISMATCH:{readId}:{index}");
             }
         }
-        recorder?.Record(readId, input, objectResult);
         return objectResult;
     }
 }

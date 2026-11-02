@@ -4,7 +4,6 @@
 - Date: 2026-11-02
 - Refines: ADR-0019 §6 (declared (1) lives in "estate/API/host data")
 - Request: [docs/request-host-authority-bundle.md](../request-host-authority-bundle.md)
-- Amended: 2026-11-02 at implementation, decisions 2 and 3 (the request's section 9, decision 3)
 
 ## Context
 
@@ -28,13 +27,11 @@ refused on mismatch.
    (`host-authority-bundle.v1`) that pins every member document by SHA-256, and it is itself pinned
    by digest in the kernel's runtime configuration.
 2. **The kernel admits the bundle at boot and holds it for the process's life.** It checks every
-   digest and shape before serving anything, and refuses to start on any failure. A read the bundle
-   does not hold is refused, never read from the estate.
-3. **The bundle owns request subjects.** A delivery whose request subject the bundle serves resolves
-   every declared read from the bundle, by read id and exact input; every other delivery resolves
-   from the estate. A served delivery begins an estate envelope only when a data query needs one, so
-   one that queries no data reads nothing from the estate and opens no estate session. The subject is
-   on the envelope before any read; a capability's namespace is not.
+   digest and schema and compiles every capability before serving anything, and refuses to start on
+   any failure. Nothing the bundle declares falls back to the estate.
+3. **The bundle owns namespaces.** A selection in an owned namespace resolves only from the bundle;
+   every other selection resolves from the estate. An envelope served wholly from the bundle reads
+   nothing from the estate and opens no estate session.
 4. **A bundle is declared (1), never a third state.** It carries the same authority shapes the estate
    carries, interpreted by the same resolver (0): compiler, scheduler, providers and SEJ engine. It
    adds no executable surface, and it may carry credential references, never secrets.
@@ -46,9 +43,8 @@ refused on mismatch.
 
 - **efe0e18's move into rows still governs consumer and provider authority.** It does not govern a
   host's own authority. Consumer authority (sessions, run store, scopes, declared changes) stays in
-  the estate. A served delivery's whole declaration closure resolves from the bundle, composed
-  capabilities included; its data queries and declared changes still run against the estate, whose
-  envelope begins at the delivery's first data query.
+  the estate. A host reaches it by composition: a bundle capability may invoke an estate capability,
+  and the estate session then begins at the envelope's first estate read.
 - **Host code may not interpret meaning.** A behaviour the host needs is a bundle declaration, or a
   host provider module named by a declared binding (`providerAuthorityPath`), as ADR-0016 to ADR-0019
   require.

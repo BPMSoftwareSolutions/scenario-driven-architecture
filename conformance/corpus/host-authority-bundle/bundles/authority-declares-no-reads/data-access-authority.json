@@ -1,1 +1,0 @@
-{"reads":[{"readId":"capability-authority","sourceKind":"tsql","statement":"SELECT capability-authority"},{"readId":"execution-delivery","sourceKind":"tsql","statement":"SELECT execution-delivery"}]}

@@ -118,9 +118,6 @@ class DataAccess:
     # that reports the envelope's generation (the resident session) supplies
     # one that caches; every other data access reads every resolution.
     declarations: DeclarationEnvelope = field(default_factory=uncached_declarations)
-    # A served delivery's host authority view (ADR-0020): the bundle answers
-    # every read and records every document it used.
-    host_authority: Any = None
 
 
 def create_data_access(

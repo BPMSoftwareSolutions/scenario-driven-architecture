@@ -21,8 +21,6 @@ import { runResidentDelivery } from './resident-delivery.mjs';
 import { admitDeliveryObservation } from './delivery-observation.mjs';
 import { createObservationChannel, descriptorWriter } from './observation-channel.mjs';
 import { processCredentials } from './released-credentials.mjs';
-import { admitHostAuthorityBundle, bindHostAuthority, createHostAuthorityRecorder, hostAuthorityEvidence }
-  from './host-authority-bundle.mjs';
 
 // The CLI invocation vocabulary and identity expressions are declared authority
 // (cli-invocation-contract.v1); the entry holds none of them.
@@ -328,26 +326,12 @@ export async function readObservationTelemetry(context) {
   return createObservationFilter(telemetry?.outcome?.result?.outcome ?? telemetry?.outcome?.result);
 }
 
-// Whether the host bundle serves this delivery, or it is being recorded into one.
-function hostingOf(envelope, hostAuthority, hostRecorder) {
-  if (hostAuthority?.servesEnvelope(envelope)) return { bundle: hostAuthority };
-  if (hostRecorder?.recordsEnvelope(envelope)) return { recorder: hostRecorder };
-  return undefined;
-}
-
-// A delivery the host bundle served names the bundle and every document it used (H8).
-function withHostAuthorityEvidence(evidence, readQuery) {
-  const hosted = hostAuthorityEvidence(readQuery);
-  if (hosted !== undefined) evidence.hostAuthority = hosted;
-}
-
 // One command envelope on the kernel ground: the boot configuration's single
 // vault credential reference, one pinned read session, the kernel's declared
 // reads and its declared-graph carrier. The observation channel is the
 // declared telemetry allowlist (read-observation-telemetry-authority); the
 // projection lifecycle command is routed here too. No meaning is selected.
-export async function executeKernelCommand(envelope, { bootConfiguration, onObservation, declaredTelemetry, commandOperations, cliInvocationContract, prepareEnvelope, outputContext,
-  hostAuthority, hostRecorder }) {
+export async function executeKernelCommand(envelope, { bootConfiguration, onObservation, declaredTelemetry, commandOperations, cliInvocationContract, prepareEnvelope, outputContext }) {
   if (envelope.operation === 'project') {
     return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
   }
@@ -361,12 +345,8 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
   let projectionRequest;
   let cliContract = cliInvocationContract;
   const setupTime = performance.now() - started;
-  // A one-shot delivery the host bundle serves resolves its declarations from
-  // the bundle; its session opens eagerly.
-  const hosting = hostingOf(envelope, hostAuthority, hostRecorder);
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
     async (readQuery, sessionEvidence) => {
-      if (hosting !== undefined) bindHostAuthority(readQuery, hosting);
       if (prepareEnvelope) {
         await timed('command-vocabulary', async () => {
           commandOperations = await loadCommandOperations({ readQuery });
@@ -397,7 +377,6 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
       if (commandResult.outcome?.evidence) {
         commandResult.outcome.evidence.readSession = sessionEvidence;
         commandResult.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
-        withHostAuthorityEvidence(commandResult.outcome.evidence, readQuery);
       }
       return commandResult;
     });
@@ -418,9 +397,6 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
     evidence.timings.processTotal = performance.now() - started;
     evidence.process = processEvidence;
   }
-  // A recorded delivery carries the bundle recorded so far in its evidence;
-  // the host persists it and pins its manifest digest (H9).
-  hosting?.recorder?.attachTo(result);
   return result;
 }
 
@@ -429,19 +405,14 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
 // runs; the session owns the connection, applock, pin, impersonation cookie and
 // rollback.
 export async function executeResidentEnvelope(envelope, { session, bootConfiguration, onObservation, declaredTelemetry,
-  processEvidence, setupTime, outputContext, readTelemetry = readObservationTelemetry, hostAuthority, hostRecorder }) {
+  processEvidence, setupTime, outputContext, readTelemetry = readObservationTelemetry }) {
   if (envelope.operation === 'project') {
     return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
   }
   const config = bootConfiguration ?? readKernelBootConfiguration();
   const { sdaRoot, credentialVault } = config;
   const started = performance.now();
-  // A delivery the host bundle serves resolves every declaration from it and
-  // begins the estate envelope only at its first data query (H5).
-  const hosting = hostingOf(envelope, hostAuthority, hostRecorder);
-  const run = hosting?.bundle !== undefined ? session.runDeferred : session.run;
-  const result = await run(async (readQuery, sessionEvidence) => {
-    if (hosting !== undefined) bindHostAuthority(readQuery, hosting);
+  const result = await session.run(async (readQuery, sessionEvidence) => {
     const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
     let observationSink = typeof onObservation === 'function'
       ? observation => onObservation(processCredentials.redact(observation)) : onObservation;
@@ -456,7 +427,6 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
     if (commandResult.outcome?.evidence) {
       commandResult.outcome.evidence.readSession = sessionEvidence;
       commandResult.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
-      withHostAuthorityEvidence(commandResult.outcome.evidence, readQuery);
     }
     return commandResult;
   });
@@ -468,13 +438,10 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
     evidence.timings.processTotal = performance.now() - started;
     evidence.process = processEvidence;
   }
-  // A recorded delivery carries the bundle recorded so far in its evidence;
-  // the host persists it and pins its manifest digest (H9).
-  hosting?.recorder?.attachTo(result);
   return result;
 }
 
-async function runResidentEntry({ values, bootConfiguration, observation, timeoutMs, stdin, stdout, hostAuthority, hostRecorder }) {
+async function runResidentEntry({ values, bootConfiguration, observation, timeoutMs, stdin, stdout }) {
   const config = bootConfiguration ?? readKernelBootConfiguration();
   const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot, credentialVault } = config;
   const connect = createDatabaseConnectBoundary({ sql,
@@ -489,7 +456,7 @@ async function runResidentEntry({ values, bootConfiguration, observation, timeou
     environment: process.env.SIDEFX_OBSERVE === '1' };
   const executeEnvelope = (envelope, delivery) => executeResidentEnvelope(envelope,
     { session, bootConfiguration, onObservation: delivery.observe, declaredTelemetry: delivery.sampled,
-      processEvidence, setupTime, outputContext, hostAuthority, hostRecorder });
+      processEvidence, setupTime, outputContext });
   return await runResidentDelivery({ stdin, stdout, timeoutMs, executeEnvelope, observation,
     teardown: () => session.close() });
 }
@@ -539,13 +506,6 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     const { values } = options;
     if (values.timeout !== undefined) validateTimeout(values.timeout);
     const bootConfiguration = values.config === undefined ? undefined : await readRuntimeConfiguration(path.resolve(values.config));
-    // A host's own authority is admitted before anything is served; a bundle
-    // that does not admit refuses the process (H1).
-    const declaredHost = bootConfiguration?.hostAuthority;
-    const hostAuthority = declaredHost?.manifestPath === undefined ? undefined
-      : admitHostAuthorityBundle(declaredHost.manifestPath, declaredHost.manifestDigest);
-    const hostRecorder = declaredHost?.serves === undefined ? undefined
-      : createHostAuthorityRecorder({ bundleId: declaredHost.bundleId, serves: declaredHost.serves });
     // The observation channel is the SFX_OBSERVATION stream. An envelope
     // delivery decides per envelope whether it writes there
     // (delivery-observation.v1); the process default decides for an envelope
@@ -589,7 +549,7 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     const timeoutMs = values.timeout === undefined ? DEFAULT_TIMEOUT_MS : Number(values.timeout);
     if (values['resident-envelopes'] === true) {
       await parseCarrier(argv, loadCommandOperationsForEntry, options);
-      return await runResidentEntry({ values, bootConfiguration, timeoutMs, stdin, stdout, hostAuthority, hostRecorder,
+      return await runResidentEntry({ values, bootConfiguration, timeoutMs, stdin, stdout,
         observation: { processObservation, processSink: observe, channel } });
     }
     const prepareEnvelope = async (operations, cliInvocationContract) => {
@@ -620,8 +580,7 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
         ...(values['stdin-envelope'] ? {} : { prepareEnvelope }),
         outputContext: { json, envelope: values['stdin-envelope'] === true, trace: values.trace === true,
           profile: process.env.SFX_OUTPUT_PROFILE ?? null, setting: process.env.SFX_TIMING ?? null,
-          environment: process.env.SIDEFX_OBSERVE === '1' },
-        hostAuthority, hostRecorder })));
+          environment: process.env.SIDEFX_OBSERVE === '1' } })));
     delivery?.close();
     // The closed envelope is the CLI wire protocol: its full disposition/outcome
     // result is the delivery. A direct argv invocation reads the declared

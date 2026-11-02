@@ -37,10 +37,6 @@ public sealed class ResidentDeliveryRequest
     public bool ProcessObservation { get; init; }
     public Action<JsonObject>? OnPresentation { get; init; }
     public JsonObject? OutputContext { get; init; }
-    /// <summary>The admitted host authority bundle the deliveries it serves resolve from (ADR-0020).</summary>
-    public HostAuthorityBundle? HostAuthority { get; init; }
-    /// <summary>A host authority bundle being recorded from the estate.</summary>
-    public HostAuthorityRecorder? HostRecorder { get; init; }
 }
 
 public static class ResidentDelivery
@@ -91,28 +87,21 @@ public static class ResidentDelivery
         var observation = DeliveryObservation.Admit(envelope, request.ProcessObservation, request.Observation);
         observation.Open();
         ResidentEnvelopeLease lease;
-        // A delivery the host bundle serves resolves every declaration from it
-        // and begins the estate envelope only at its first data query (H5).
-        if (request.HostAuthority is { } hostAuthority && hostAuthority.ServesEnvelope(envelope))
-            lease = HostedLease(session, hostAuthority, cancellationToken);
-        else
+        try { lease = await session.BeginEnvelopeAsync(cancellationToken); }
+        catch (ResidentSessionFatal fatal)
         {
-            try { lease = await session.BeginEnvelopeAsync(cancellationToken); }
-            catch (ResidentSessionFatal fatal)
-            {
-                WriteFailure(request.Output, fatal.Code, fatal.Message);
-                return fatal.ExitCode;
-            }
-            catch (Exception error)
-            {
-                // An envelope that cannot begin, such as a lock timeout while the
-                // estate is written, fails alone: the session rolled it back and
-                // serves the next envelope, as the Node and Python loops do.
-                observation.Close();
-                var failure = KernelEntry.FailureOf(error);
-                WriteFailure(request.Output, failure.Code, failure.Record);
-                return null;
-            }
+            WriteFailure(request.Output, fatal.Code, fatal.Message);
+            return fatal.ExitCode;
+        }
+        catch (Exception error)
+        {
+            // An envelope that cannot begin, such as a lock timeout while the
+            // estate is written, fails alone: the session rolled it back and
+            // serves the next envelope, as the Node and Python loops do.
+            observation.Close();
+            var failure = KernelEntry.FailureOf(error);
+            WriteFailure(request.Output, failure.Code, failure.Record);
+            return null;
         }
         var executor = request.Executor ?? DefaultExecutor(request);
         using var envelopeCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -148,59 +137,9 @@ public static class ResidentDelivery
             return null;
         }
         observation.Close();
-        // A recorded delivery carries the bundle recorded so far in its evidence;
-        // the host persists it and pins its manifest digest (H9).
-        if (request.HostRecorder is { } recorder && recorder.RecordsEnvelope(envelope)) recorder.AttachTo(result);
         request.Output.Write(result.ToJsonString(CompactOptions) + "\n");
         request.Output.Flush();
         return null;
-    }
-
-    /// <summary>
-    /// A served delivery's lease: the bundle answers every declared read, and the
-    /// estate envelope (transaction, pin, impersonation) begins only when a data
-    /// query first needs it. A delivery that queries no data never opens one.
-    /// </summary>
-    private static ResidentEnvelopeLease HostedLease(
-        IResidentSession session, HostAuthorityBundle bundle, CancellationToken cancellationToken)
-    {
-        var estate = new Lazy<Task<ResidentEnvelopeLease>>(
-            () => session.BeginEnvelopeAsync(cancellationToken), LazyThreadSafetyMode.ExecutionAndPublication);
-        var evidence = new ReadSessionEvidence();
-        return new ResidentEnvelopeLease
-        {
-            Query = new DeferredReadSession(async () => (await estate.Value).Query),
-            Evidence = evidence,
-            DataAccess = DataAccess.ForHostAuthority(bundle),
-            SetupMs = 0,
-            CompleteAsync = async token =>
-            {
-                if (!estate.IsValueCreated) return;
-                var begun = estate.Value;
-                try { await begun; }
-                catch { return; /* the failed begin already failed the query that needed it */ }
-                var lease = begun.Result;
-                try { await lease.CompleteAsync(token); }
-                finally
-                {
-                    evidence.Connections = lease.Evidence.Connections;
-                    evidence.Pins = lease.Evidence.Pins;
-                    evidence.ReaderSwitches = lease.Evidence.ReaderSwitches;
-                    evidence.Queries += lease.Evidence.Queries;
-                    evidence.SetupMs = lease.Evidence.SetupMs;
-                    evidence.TotalMs = lease.Evidence.TotalMs;
-                    evidence.Reused = lease.Evidence.Reused;
-                }
-            }
-        };
-    }
-
-    private sealed class DeferredReadSession(Func<Task<IReadSession>> begin) : IReadSession
-    {
-        public JsonObject? Authority => null;
-
-        public async Task<JsonObject> QueryAsync(string statement, JsonObject? options, CancellationToken cancellationToken = default) =>
-            await (await begin()).QueryAsync(statement, options, cancellationToken);
     }
 
     private static async Task<JsonObject> ProcessEnvelopeAsync(
@@ -233,11 +172,8 @@ public static class ResidentDelivery
     private static ResidentEnvelopeExecutor DefaultExecutor(ResidentDeliveryRequest request) =>
         async (envelope, lease, observation, cancellationToken) =>
         {
-            var dataAccess = request.HostRecorder is { } recorder && recorder.RecordsEnvelope(envelope)
-                ? lease.DataAccess.WithRecording(recorder)
-                : lease.DataAccess;
             var executed = await KernelEntry.ExecuteKernelCommandInSessionAsync(
-                envelope, request.BootConfiguration, lease.Query, dataAccess, lease.Evidence,
+                envelope, request.BootConfiguration, lease.Query, lease.DataAccess, lease.Evidence,
                 request.CommandOperations, observation.Observe, cancellationToken,
                 prepareEnvelope: null, outputContext: request.OutputContext,
                 onPresentation: request.OnPresentation, declaredTelemetry: observation.Sampled);

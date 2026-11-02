@@ -208,46 +208,6 @@ export function createResidentReadSession({ connect, sql, pinModel, normalizeSql
     return result;
   };
 
-  // A served delivery's envelope (ADR-0020): the host bundle answers every
-  // declared read, and the estate envelope (transaction, pin, impersonation)
-  // begins only when a data query first needs it. A delivery that queries no
-  // data never opens one; one that does is rolled back at its end, as any
-  // envelope is.
-  const runDeferred = async invoke => {
-    const evidence = { connections: 0, pins: 0, readerSwitches: 0, queries: 0 };
-    let estate;
-    const begin = () => {
-      let release, provide, refuse;
-      const held = new Promise(resolve => { release = resolve; });
-      const ready = new Promise((resolve, reject) => { provide = resolve; refuse = reject; });
-      const finished = run(async (readQuery, sessionEvidence) => {
-        provide({ readQuery, sessionEvidence });
-        await held;
-      });
-      finished.catch(refuse);
-      return { ready, release, finished };
-    };
-    const readQuery = async (statement, options) => {
-      estate ??= begin();
-      return (await estate.ready).readQuery(statement, options);
-    };
-    let result, failure;
-    try { result = await invoke(readQuery, evidence); }
-    catch (error) { failure = error; }
-    if (estate !== undefined) {
-      estate.release();
-      try { await estate.finished; }
-      catch (error) {
-        if (error?.fatal === true) throw error;
-        failure ??= error;
-      }
-      const begun = await estate.ready.catch(() => undefined);
-      if (begun !== undefined) Object.assign(evidence, begun.sessionEvidence);
-    }
-    if (failure) throw failure;
-    return result;
-  };
-
   const close = async () => {
     if (pool === null) return;
     const closing = pool;
@@ -258,5 +218,5 @@ export function createResidentReadSession({ connect, sql, pinModel, normalizeSql
     await closing.close();
   };
 
-  return { run, runDeferred, close };
+  return { run, close };
 }
