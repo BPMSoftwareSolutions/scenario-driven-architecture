@@ -48,6 +48,46 @@ class KernelBootConfiguration:
     # The observation channel's queue bounds (rule S12); None keeps the
     # declared defaults.
     observation: ObservationBounds | None = None
+    # The host's own authority (ADR-0020): a pinned bundle to serve, or one to
+    # record from the estate.
+    host_authority: "HostAuthorityConfiguration | None" = None
+
+
+@dataclass(frozen=True)
+class HostAuthorityConfiguration:
+    """The runtime configuration's ``hostAuthority``; the manifest path resolves against the configuration file."""
+
+    manifest_path: Path | None = None
+    manifest_digest: str | None = None
+    bundle_id: str | None = None
+    serves: tuple[str, ...] | None = None
+
+
+def _host_authority(declared: object, root: Path) -> HostAuthorityConfiguration:
+    """A bundle to serve names its manifest and pin; one to record, ``record: {bundleId, serves}``, its identity and subjects."""
+
+    def text(value: object) -> bool:
+        return isinstance(value, str) and len(value) > 0
+
+    if not isinstance(declared, dict):
+        raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
+    if "record" in declared:
+        record = declared["record"]
+        serves = record.get("serves") if isinstance(record, dict) else None
+        if (
+            len(declared) != 1
+            or not isinstance(record, dict)
+            or any(key not in ("bundleId", "serves") for key in record)
+            or not text(record.get("bundleId"))
+            or not isinstance(serves, list)
+            or not serves
+            or not all(text(item) for item in serves)
+        ):
+            raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
+        return HostAuthorityConfiguration(bundle_id=record["bundleId"], serves=tuple(serves))
+    if not text(declared.get("path")) or not text(declared.get("digest")) or any(key not in ("path", "digest") for key in declared):
+        raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
+    return HostAuthorityConfiguration(manifest_path=(root / declared["path"]).resolve(), manifest_digest=declared["digest"])
 
 
 def _credential_vault(declared: dict[str, object]) -> CredentialVaultConfiguration:
@@ -130,4 +170,5 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
             else config.provider_authority_path
         ),
         observation=observation_bounds(declared["observation"]) if "observation" in declared else None,
+        host_authority=_host_authority(declared["hostAuthority"], config_file.parent) if "hostAuthority" in declared else None,
     )

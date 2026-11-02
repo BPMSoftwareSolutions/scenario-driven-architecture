@@ -30,7 +30,20 @@ public sealed record KernelBootConfiguration(
     string? JsonDataSourceRoot = null,
     string? DataAccessAuthorityPath = null,
     string? ProviderAuthorityPath = null,
-    ObservationBounds? Observation = null);
+    ObservationBounds? Observation = null,
+    HostAuthorityConfiguration? HostAuthority = null);
+
+/// <summary>
+/// The runtime configuration's <c>hostAuthority</c> (ADR-0020): either a pinned
+/// bundle to serve (<c>path</c>, <c>digest</c>; the path resolves against the
+/// configuration file) or a bundle to record from the estate
+/// (<c>record: {bundleId, serves}</c>).
+/// </summary>
+public sealed record HostAuthorityConfiguration(
+    string? ManifestPath,
+    string? ManifestDigest,
+    string? BundleId,
+    IReadOnlyList<string>? Serves);
 
 public static class RuntimeConfiguration
 {
@@ -113,7 +126,36 @@ public static class RuntimeConfiguration
             ProviderAuthorityPath: declared["providerAuthorityPath"]?.GetValue<string>() is { } providerAuthorityPath
                 ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, providerAuthorityPath))
                 : null,
-            Observation: ReadObservationBounds(declared["observation"]));
+            Observation: ReadObservationBounds(declared["observation"]),
+            HostAuthority: ReadHostAuthority(declared["hostAuthority"], Path.GetDirectoryName(configFile)!));
+    }
+
+    /// <summary>
+    /// A host authority to serve names its manifest and the manifest's pinned
+    /// digest; one to record names the bundle identity and the subjects it
+    /// serves. Any other shape rejects the configuration.
+    /// </summary>
+    private static HostAuthorityConfiguration? ReadHostAuthority(JsonNode? declared, string root)
+    {
+        if (declared is null) return null;
+        static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) && text.Length > 0 ? text : null;
+        if (declared is not JsonObject host) throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
+        if (host.ContainsKey("record"))
+        {
+            if (host.Count != 1 || host["record"] is not JsonObject record
+                || record.Any(item => item.Key is not ("bundleId" or "serves")))
+                throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
+            var bundleId = Text(record["bundleId"]);
+            var serves = (record["serves"] as JsonArray)?.Select(Text).ToList();
+            if (bundleId is null || serves is not { Count: > 0 } || serves.Any(item => item is null))
+                throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
+            return new HostAuthorityConfiguration(null, null, bundleId, serves.Select(item => item!).ToList());
+        }
+        var path = Text(host["path"]);
+        var digest = Text(host["digest"]);
+        if (path is null || digest is null || host.Any(item => item.Key is not ("path" or "digest")))
+            throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
+        return new HostAuthorityConfiguration(Path.GetFullPath(Path.Combine(root, path)), digest, null, null);
     }
 
     /// <summary>

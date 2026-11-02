@@ -8,6 +8,7 @@ import {
 } from '../../src/kernel/bootstrap/resident-read-session.mjs';
 
 const REUSE_STATEMENT = 'SELECT reuse_key FROM source.reuse_generation';
+const DATA_STATEMENT = 'SELECT value FROM consumer.data';
 const DEFINITIONS_STATEMENT = 'SELECT define_id FROM model.semantic_object_definition';
 const IMPERSONATION_STATEMENT = "DECLARE @cookie varbinary(8000); EXECUTE AS USER='sidefx_reader' WITH COOKIE INTO @cookie; SET LOCK_TIMEOUT 30000; SELECT @cookie AS cookie;";
 
@@ -72,6 +73,7 @@ function createFakeDatabase({ authority, reuseKey = 'generation-1', cookie = Buf
         return { recordsets: [definitions], recordset: definitions };
       }
       if (statement === REVERT_IMPERSONATION_STATEMENT) return { recordsets: [] };
+      if (statement === DATA_STATEMENT) return { recordsets: [[{ value: 1 }]] };
       throw new Error(`UNEXPECTED_STATEMENT:${statement}`);
     }
     async batch(statement) {
@@ -173,6 +175,49 @@ test('a declared impersonation that returns no cookie fails closed with no rever
   await assert.rejects(session.run(async () => null),
     error => error.code === 'SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE' && error.fatal === true);
   assert.equal(fake.countStatement(REVERT_IMPERSONATION_STATEMENT), 0);
+  assert.equal(fake.count(event => event.kind === 'rollback'), 1);
+  await session.close();
+});
+
+test('a deferred envelope that queries no data never connects, begins or pins', async () => {
+  const fake = createFakeDatabase({ authority: authorityDocument() });
+  const session = openSession(fake);
+  const evidence = await session.runDeferred(async (readQuery, envelopeEvidence) => envelopeEvidence);
+  assert.equal(fake.state.connects, 0);
+  assert.equal(fake.count(event => event.kind === 'begin'), 0);
+  assert.deepEqual(evidence, { connections: 0, pins: 0, readerSwitches: 0, queries: 0 });
+  await session.close();
+});
+
+test('a deferred envelope begins the estate envelope once, at its first data query, and rolls it back', async () => {
+  const fake = createFakeDatabase({ authority: authorityDocument() });
+  const session = openSession(fake);
+  const evidence = await session.runDeferred(async (readQuery, envelopeEvidence) => {
+    assert.equal(fake.state.connects, 0);
+    const first = await readQuery(DATA_STATEMENT);
+    const second = await readQuery(DATA_STATEMENT);
+    assert.deepEqual(first.recordsets, [[{ value: 1 }]]);
+    assert.deepEqual(second.recordsets, [[{ value: 1 }]]);
+    return envelopeEvidence;
+  });
+  assert.equal(fake.state.connects, 1);
+  assert.equal(fake.count(event => event.kind === 'begin'), 1);
+  assert.equal(fake.count(event => event.kind === 'rollback'), 1);
+  assert.equal(fake.countStatement(REVERT_IMPERSONATION_STATEMENT), 1);
+  assert.equal(evidence.connections, 1);
+  assert.equal(evidence.pins, 1);
+  // The envelope's evidence is the estate envelope's own: its ground and
+  // reuse reads, then the two data queries.
+  assert.equal(fake.countStatement(DATA_STATEMENT), 2);
+  assert.equal(evidence.queries, 2 + fake.countStatement(DATA_ACCESS_AUTHORITY_GROUND_READ) + fake.countStatement(REUSE_STATEMENT));
+  await session.close();
+});
+
+test('a deferred envelope whose estate cannot begin fails the query that needed it', async () => {
+  const fake = createFakeDatabase({ authority: authorityDocument(), cookie: null });
+  const session = openSession(fake);
+  await assert.rejects(session.runDeferred(async readQuery => readQuery(DATA_STATEMENT)),
+    error => error.code === 'SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE' && error.fatal === true);
   assert.equal(fake.count(event => event.kind === 'rollback'), 1);
   await session.close();
 });

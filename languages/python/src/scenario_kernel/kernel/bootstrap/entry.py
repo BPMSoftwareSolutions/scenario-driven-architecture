@@ -24,6 +24,12 @@ from typing import Any, TextIO
 
 from .command_carrier import execute_database_command, read_command_operations
 from .data_access import create_data_access
+from .host_authority_bundle import (
+    HostAuthorityBundle,
+    HostAuthorityRecorder,
+    host_authority_evidence,
+    served_data_access,
+)
 from .database_connect_boundary import connection_string, create_database_connect_boundary
 from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
 from .delivery_observation import DeliveryObservation
@@ -506,17 +512,26 @@ def _execute_kernel_command_in_session(
     setup_time: float = 0.0,
     started: float | None = None,
     declared_telemetry: bool | None = None,
+    host_authority: HostAuthorityBundle | None = None,
+    host_recorder: HostAuthorityRecorder | None = None,
 ) -> dict[str, Any]:
     """One command envelope on an already-pinned read session.
 
     The one-shot carrier and the resident carrier both drive this exact path;
-    only who owns the session differs.
+    only who owns the session differs. A delivery the host bundle serves
+    resolves every declaration from the bundle (ADR-0020); one being recorded
+    keeps every declared read it makes.
     """
 
     read_query = counting_query(session, session_evidence)
-    data_access = create_data_access(
-        query=read_query, authority=session.authority, declarations=session.declarations
-    )
+    if host_authority is not None and host_authority.serves_envelope(envelope):
+        data_access = served_data_access(host_authority)
+    else:
+        data_access = create_data_access(
+            query=read_query, authority=session.authority, declarations=session.declarations
+        )
+        if host_recorder is not None and host_recorder.records_envelope(envelope):
+            data_access = host_recorder.recording(data_access)
     if prepare_envelope is not None:
         # Resolve grammar and delivery under this same authority/model pin.
         with span("command-vocabulary"):
@@ -556,6 +571,11 @@ def _execute_kernel_command_in_session(
         if isinstance(evidence, dict):
             evidence["readSession"] = session_evidence.as_dict()
             evidence["declarations"] = data_access.declarations.as_dict()
+            # A delivery the host bundle served names the bundle and every
+            # document it used (H8).
+            hosted = host_authority_evidence(data_access)
+            if hosted is not None:
+                evidence["hostAuthority"] = hosted
             timings = evidence.get("timings")
             if not isinstance(timings, dict):
                 timings = {"unit": "milliseconds", "queries": {}}
@@ -565,6 +585,10 @@ def _execute_kernel_command_in_session(
                 (time.perf_counter() - (started if started is not None else time.perf_counter())) * 1000.0
             )
             evidence["process"] = dict(_PROCESS_EVIDENCE) if _PROCESS_EVIDENCE is not None else {"childCalls": []}
+    # A recorded delivery carries the bundle recorded so far in its evidence;
+    # the host persists it and pins its manifest digest (H9).
+    if host_recorder is not None and host_recorder.records_envelope(envelope):
+        host_recorder.attach_to(result)
     return result
 
 
@@ -578,8 +602,14 @@ def execute_kernel_command(
     prepare_envelope: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None,
     output_context: Mapping[str, Any] | None = None,
     declared_telemetry: bool | None = None,
+    host_authority: HostAuthorityBundle | None = None,
+    host_recorder: HostAuthorityRecorder | None = None,
 ) -> dict[str, Any]:
-    """One command envelope on the kernel ground: one pinned read session."""
+    """One command envelope on the kernel ground: one pinned read session.
+
+    A one-shot delivery the host bundle serves resolves its declarations from
+    the bundle; its session opens eagerly.
+    """
 
     started = time.perf_counter()
     connect = _connect_boundary(boot_configuration)
@@ -601,6 +631,8 @@ def execute_kernel_command(
             setup_time=setup_time,
             started=started,
             declared_telemetry=declared_telemetry,
+            host_authority=host_authority,
+            host_recorder=host_recorder,
         )
 
 
@@ -736,6 +768,9 @@ def run_resident_envelopes(
     session: ResidentReadSession | None = None,
     process_observation: bool = False,
     observation_channel: ObservationSinks | None = None,
+    host_authority: HostAuthorityBundle | None = None,
+    host_recorder: HostAuthorityRecorder | None = None,
+    stderr: TextIO | None = None,
 ) -> int:
     """Serve envelopes from one long-lived process, one line in and out.
 
@@ -788,12 +823,21 @@ def run_resident_envelopes(
                     setup_time=session_evidence.setup_ms,
                     started=envelope_started,
                     declared_telemetry=delivery.sampled,
+                    host_authority=host_authority,
+                    host_recorder=host_recorder,
                 )
 
+            # A delivery the host bundle serves resolves every declaration from
+            # it and begins the estate envelope only at its first data query (H5).
+            run = (
+                active_session.run_deferred
+                if host_authority is not None and host_authority.serves_envelope(envelope)
+                else active_session.run_envelope
+            )
             try:
                 result = _with_timeout(
                     timeout_ms,
-                    lambda: active_session.run_envelope(envelope, execute=deliver),
+                    lambda: run(envelope, execute=deliver),
                 )
             except KernelCarrierError as error:
                 _write_delivery_failure(stdout, error)
@@ -876,6 +920,15 @@ def run_kernel_entry(
         boot_configuration = boot
         if values.get("config") is not None:
             boot_configuration = read_runtime_configuration(Path(str(values["config"])))
+        # A host's own authority is admitted before anything is served; a
+        # bundle that does not admit refuses the process (H1).
+        host_authority: HostAuthorityBundle | None = None
+        host_recorder: HostAuthorityRecorder | None = None
+        declared_host = boot_configuration.host_authority
+        if declared_host is not None and declared_host.serves is not None:
+            host_recorder = HostAuthorityRecorder(str(declared_host.bundle_id), declared_host.serves)
+        elif declared_host is not None:
+            host_authority = HostAuthorityBundle.admit(str(declared_host.manifest_path), str(declared_host.manifest_digest))
         # The observation channel is the SFX_OBSERVATION stream. An envelope
         # delivery decides per envelope whether it writes there
         # (delivery-observation.v1); the process default decides for an
@@ -936,6 +989,9 @@ def run_kernel_entry(
                 on_observation=observe,
                 process_observation=process_observation,
                 observation_channel=channel,
+                host_authority=host_authority,
+                host_recorder=host_recorder,
+                stderr=err,
                 output_context={
                     "json": json_output,
                     "envelope": True,
@@ -996,6 +1052,8 @@ def run_kernel_entry(
                                 "profile": os.environ.get("SFX_OUTPUT_PROFILE"),
                                 "setting": os.environ.get("SFX_TIMING"),
                                 "environment": os.environ.get("SIDEFX_OBSERVE") == "1"},
+                host_authority=host_authority,
+                host_recorder=host_recorder,
             ),
         )
         if delivery is not None:

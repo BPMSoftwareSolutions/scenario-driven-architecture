@@ -542,7 +542,9 @@ public static class KernelEntry
         Func<JsonObject, JsonObject>? prepareEnvelope = null,
         JsonObject? outputContext = null,
         Action<JsonObject>? onPresentation = null,
-        bool? declaredTelemetry = null)
+        bool? declaredTelemetry = null,
+        HostAuthorityBundle? hostAuthority = null,
+        HostAuthorityRecorder? hostRecorder = null)
     {
         var started = Stopwatch.GetTimestamp();
         // The admitted consumer projector is the frozen TypeScript artifact
@@ -566,6 +568,10 @@ public static class KernelEntry
                     CountedQueryAsync(session, evidence, statement, input, options, cancellationToken);
                 var dataAccess = await DataAccess.CreateAsync(
                     query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query));
+                // A one-shot delivery the host bundle serves resolves its
+                // declarations from the bundle; its session opens eagerly.
+                if (hostAuthority?.ServesEnvelope(envelope) == true) dataAccess = dataAccess.WithHostAuthority(hostAuthority);
+                else if (hostRecorder?.RecordsEnvelope(envelope) == true) dataAccess = dataAccess.WithRecording(hostRecorder);
                 capturedAccess = dataAccess;
                 var executed = await ExecuteKernelCommandInSessionAsync(
                     envelope, bootConfiguration, session, dataAccess, evidence, commandOperations,
@@ -655,6 +661,10 @@ public static class KernelEntry
             onPresentation: onPresentation, vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings,
             executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration),
             providerAuthorityPath: bootConfiguration.ProviderAuthorityPath);
+        // A delivery the host bundle served names the bundle and every document
+        // it used (H8).
+        if (dataAccess.HostAuthorityEvidence() is { } hosted && result["outcome"]?["evidence"] is JsonObject outcomeEvidence)
+            outcomeEvidence["hostAuthority"] = hosted;
         return new SessionCommandExecution(result, observationSink);
     }
 
@@ -757,6 +767,17 @@ public static class KernelEntry
             var processObservation = Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1";
             if (processObservation || preflight.Envelope || preflight.Resident)
                 channel = new ObservationChannel(errorWriter, bootConfiguration.Observation);
+            // A host's own authority is admitted before anything is served; a
+            // bundle that does not admit refuses the process (H1).
+            HostAuthorityBundle? hostAuthority = null;
+            HostAuthorityRecorder? hostRecorder = null;
+            if (bootConfiguration.HostAuthority is { } declaredHost)
+            {
+                if (declaredHost.Serves is { } serves)
+                    hostRecorder = new HostAuthorityRecorder(declaredHost.BundleId!, serves.ToHashSet(StringComparer.Ordinal));
+                else
+                    hostAuthority = HostAuthorityBundle.Admit(declaredHost.ManifestPath!, declaredHost.ManifestDigest!);
+            }
             Action<JsonObject>? observe = processObservation ? value => channel!.Record(value) : null;
             var timeoutMs = preflight.Values.TryGetValue("timeout", out var timeout)
                 ? int.Parse(timeout!.GetValue<string>())
@@ -783,6 +804,8 @@ public static class KernelEntry
                     TimeoutMs = timeoutMs,
                     Observation = channel,
                     ProcessObservation = processObservation,
+                    HostAuthority = hostAuthority,
+                    HostRecorder = hostRecorder,
                     OutputContext = new JsonObject
                     {
                         ["json"] = jsonOutput, ["envelope"] = true,
@@ -820,9 +843,10 @@ public static class KernelEntry
                 };
             }
             JsonObject result;
+            JsonObject envelope;
             using (CommandTimeline.Begin("command-delivery"))
             {
-                var envelope = preflight.Envelope ? ReadEnvelope(inputReader) : new JsonObject();
+                envelope = preflight.Envelope ? ReadEnvelope(inputReader) : new JsonObject();
                 if (preflight.Envelope)
                 {
                     delivery = DeliveryObservation.Admit(envelope, processObservation, channel);
@@ -842,7 +866,9 @@ public static class KernelEntry
                         ["developerEvidence"] = developerEvidence,
                         ["displayExplicit"] = displayExplicit,
                         ["compactOutput"] = compactOutput
-                    });
+                    },
+                    hostAuthority: hostAuthority,
+                    hostRecorder: hostRecorder);
                 var completed = await Task.WhenAny(work, Task.Delay(timeoutMs));
                 if (completed != work)
                     throw new CarrierError("DELIVERY_TIMEOUT",
@@ -850,6 +876,9 @@ public static class KernelEntry
                 result = await work;
                 delivery?.Close();
             }
+            // A recorded delivery carries the bundle recorded so far in its
+            // evidence; the host persists it and pins its manifest digest (H9).
+            if (hostRecorder is not null && hostRecorder.RecordsEnvelope(envelope)) hostRecorder.AttachTo(result);
             if (timeline is not null && result["outcome"]?["evidence"] is JsonObject timingEvidence)
                 timingEvidence["commandSpansBeforeOutput"] = timeline.Snapshot();
             using (CommandTimeline.Begin("render-and-write-output"))

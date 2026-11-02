@@ -85,5 +85,28 @@ export async function readRuntimeConfiguration(configurationFile) {
     config.declaredChangeMode = declared.declaredChangeMode;
   }
   if (declared.observation !== undefined) config.observation = observationBounds(declared.observation);
+  if (declared.hostAuthority !== undefined) config.hostAuthority = hostAuthorityConfiguration(declared.hostAuthority, path.dirname(configFile));
   return config;
+}
+
+// The runtime configuration's `hostAuthority` (ADR-0020): a pinned bundle to
+// serve names its manifest (resolved against the configuration file) and the
+// manifest's digest; one to record, `record: {bundleId, serves}`, names the
+// bundle identity and the subjects it serves. Any other shape rejects the
+// configuration.
+function hostAuthorityConfiguration(declared, root) {
+  const text = value => typeof value === 'string' && value.length > 0;
+  if (declared === null || typeof declared !== 'object' || Array.isArray(declared)) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
+  const members = Object.keys(declared);
+  if (Object.hasOwn(declared, 'record')) {
+    const record = declared.record;
+    if (members.length !== 1 || record === null || typeof record !== 'object' || Array.isArray(record)
+      || Object.keys(record).some(key => !['bundleId', 'serves'].includes(key))
+      || !text(record.bundleId) || !Array.isArray(record.serves) || record.serves.length === 0 || !record.serves.every(text))
+      throw new Error('RUNTIME_CONFIGURATION_REJECTED');
+    return { bundleId: record.bundleId, serves: [...record.serves] };
+  }
+  if (!text(declared.path) || !text(declared.digest) || members.some(key => !['path', 'digest'].includes(key)))
+    throw new Error('RUNTIME_CONFIGURATION_REJECTED');
+  return { manifestPath: path.resolve(root, declared.path), manifestDigest: declared.digest };
 }

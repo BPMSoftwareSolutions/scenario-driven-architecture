@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/host-authority-bundle.v1.schema.json",
+  "title": "SDA Host Authority Bundle v1",
+  "description": "The manifest of a host's own authority, pinned by the SHA-256 of its exact bytes in the runtime configuration's hostAuthority (ADR-0020). It names the request subjects the bundle serves and, for every declared read those deliveries make, the read id, its exact input and the document holding exactly what the read returns. Paths are relative to the manifest and may not leave its directory. The rules are kernel/semantic-authority/execution/host-authority-bundle.semantic-authority.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bundleType", "bundleId", "serves", "dataAccessAuthority", "documents"],
+  "properties": {
+    "bundleType": { "const": "host-authority-bundle.v1" },
+    "bundleId": { "type": "string", "minLength": 1 },
+    "serves": {
+      "description": "The request subjects whose deliveries resolve every declaration from this bundle.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "dataAccessAuthority": {
+      "description": "The boot's read declarations (sda-kernel-boot-data-access.v1) as the bundle pins them.",
+      "$ref": "#/$defs/document"
+    },
+    "documents": {
+      "description": "One declared read result per read id and exact input; no two documents answer the same read and input.",
+      "type": "array",
+      "items": {
+        "allOf": [
+          { "$ref": "#/$defs/document" },
+          {
+            "type": "object",
+            "required": ["read", "input"],
+            "properties": {
+              "read": { "type": "string", "minLength": 1 },
+              "input": { "description": "The read's exact input; member order is not identity. null when the read takes none." }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "document": {
+      "type": "object",
+      "required": ["path", "digest"],
+      "properties": {
+        "read": true,
+        "input": true,
+        "path": { "type": "string", "minLength": 1 },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

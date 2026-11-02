@@ -5,8 +5,9 @@ checked once at boot and held for the process's life. The kernel serves the host
 that bundle with no estate reads and no estate session. The host keeps no meaning in code, and it
 doesn't depend on the estate it serves.
 
-Date: 2026-11-02. Status: approved 2026-11-02; the decisions in section 9 are decided as written.
-Implementation follows the credential-redaction request for issue #2. No database changes.
+Date: 2026-11-02. Status: approved 2026-11-02 and implemented (section 12). Decision 3 in section 9
+was amended at implementation; the contracts in section 3 and the rules in section 4 are as built.
+No database changes.
 
 Owners:
 - SDA language maintainers. csharp is the live kernel; node and python complete parity.
@@ -21,7 +22,7 @@ Source citations are at SDA revision `aa32214`.
 | --- | --- | --- |
 | The host's own behaviour: its operations, the capabilities behind them, their SEJ, delivery and observation telemetry | The host, as a pinned bundle | declared (1). ADR-0019 §6 already names "estate/API/host data" as its home. |
 | Admitting the bundle: digests, schemas, compilation, refusal | Kernel | resolver (0) |
-| Resolving the kernel's declared reads from the bundle for the host's own namespaces | Kernel | resolver (0) |
+| Resolving the kernel's declared reads from the bundle for the host's own request subjects | Kernel | resolver (0) |
 | The consumer's authority: sessions, run store, scopes, declared changes | The estate | declared (1), unchanged |
 | Authoring, compiling and pinning the bundle; deploying it with the host | Host | host/consumer |
 
@@ -87,102 +88,121 @@ Host authority therefore has a declared home in the boundary ADR, but no standin
 {
   "bundleType": "host-authority-bundle.v1",
   "bundleId": "<host bundle identity>",
-  "namespaces": ["<namespace the host owns>"],
+  "serves": ["<request subject the host owns>"],
+  "dataAccessAuthority": { "path": "data-access-authority.json", "digest": "sha256:<hex>" },
   "documents": [
-    { "role": "command-operations", "path": "command-operations.json", "digest": "sha256:<hex>" },
-    { "role": "execution-delivery", "path": "execution-delivery.json", "digest": "sha256:<hex>" },
-    { "role": "observation-telemetry", "path": "observation-telemetry.json", "digest": "sha256:<hex>" },
-    { "role": "capability", "path": "capabilities/<id>.json", "digest": "sha256:<hex>" }
+    { "read": "<declared read id>", "input": { "...": "the read's exact input" },
+      "path": "reads/<hex>.json", "digest": "sha256:<hex>" }
   ]
 }
 ```
 
-- `namespaces`: the namespaces this bundle owns. Every selection in an owned namespace resolves from
-  the bundle.
-- `documents`: every member, by path relative to the manifest, with the SHA-256 of its exact bytes.
-  `role` says which kernel resolution the document answers.
-  - `command-operations` uses the `sda-kernel-command-operations.v1` schema, and holds the operation
-    rows of the host's own verbs.
-  - `execution-delivery` holds the delivery declaration that read returns: delivery capability,
-    request and result expressions, default target.
-  - `observation-telemetry` holds the telemetry authority a sampled delivery applies. It is
-    optional; without it, a sampled host delivery reads the estate's.
-  - `capability` holds one capability's authority (3.2).
+- `serves`: the request subjects the bundle owns. A delivery envelope whose `request.subject` is
+  listed resolves every declaration from the bundle.
+- `dataAccessAuthority`: the boot's read declarations (`sda-kernel-boot-data-access.v1`) as the
+  bundle pins them.
+- `documents`: one per declared read and exact input, holding exactly what that read returns. Member
+  order in `input` is not identity; `input` is `null` for a read that takes none. Paths are relative
+  to the manifest and may not leave its directory.
 
-### 3.2 A capability document
+A document is a recorded declared read, not a role-typed document. Every resolution the kernel makes
+already goes through one seam, a declared read with an input: the operation vocabulary, the CLI
+invocation contract where it is a read, the execution delivery, the capability's authority, closure
+and mechanics, and a sampled delivery's telemetry authority. Pinning the answers to those reads covers
+every role, including the capabilities a host capability composes, with no new document schema and no
+change to any resolver. The role-typed documents of the approved draft would have needed a resolver
+per role in every language.
 
-`kernel/schemas/host-capability-authority.v1.schema.json`. It carries what `AuthorityRead`
-assembles, in declared form rather than as read rows:
+### 3.2 Runtime configuration
 
-```json
-{
-  "authorityType": "host-capability-authority.v1",
-  "capabilityId": "<id>",
-  "namespaceId": "<owned namespace>",
-  "rootScenarioId": "<scenario>",
-  "graphSource": { "...": "the capability's declared graph source" },
-  "closure": [{ "downstreamScenarioId": "<scenario>", "owningCapabilityId": "<id>" }],
-  "mechanics": [{ "...": "the mechanic definitions its graph uses" }]
-}
-```
-
-### 3.3 Runtime configuration
-
-The kernel's runtime configuration (`sfx-database-memory-runtime.v1`) gains an optional member:
+The runtime configuration (`sfx-database-memory-runtime.v1`) gains an optional member, in one of two
+shapes. To serve a pinned bundle:
 
 ```json
 { "hostAuthority": { "path": "host-authority/manifest.json", "digest": "sha256:<hex of the manifest bytes>" } }
 ```
 
-The pin is host data. A host that deploys a new bundle deploys a new pin.
+To record a bundle from the estate:
 
-### 3.4 Evidence on every delivery
+```json
+{ "hostAuthority": { "record": { "bundleId": "<id>", "serves": ["<subject>"] } } }
+```
 
-A delivery that resolved anything from the bundle carries, in `outcome.evidence`:
+The manifest path resolves against the configuration file. Any other shape is
+`RUNTIME_CONFIGURATION_REJECTED`. The pin is host data: a host that deploys a new bundle deploys a new
+pin.
+
+### 3.3 Evidence on every served delivery
 
 ```json
 {
   "hostAuthority": {
     "bundleId": "<id>",
     "bundleDigest": "sha256:<manifest digest>",
-    "resolutions": [
-      { "role": "capability", "capabilityId": "<id>", "digest": "sha256:<document digest>" }
-    ]
+    "resolutions": [{ "read": "<read id>", "digest": "sha256:<document digest>" }]
   }
 }
 ```
 
+in `outcome.evidence`, beside `readSession` and `declarations`.
+
+### 3.4 Recording
+
+A kernel configured to record serves the named subjects from the estate as usual and keeps every
+declared read they make. The kernel writes no file; filesystem output is a host concern (ADR-0016).
+Every recorded delivery that succeeds carries the bundle recorded so far in `outcome.evidence`:
+
+```json
+{
+  "hostAuthorityRecording": {
+    "bundleId": "<id>",
+    "manifestDigest": "sha256:<manifest digest>",
+    "files": [{ "path": "manifest.json", "digest": "sha256:<hex>", "base64": "<exact bytes>" }]
+  }
+}
+```
+
+`files` holds the manifest first, then `reads/<sha256>.json` for every document. The host writes each
+file's bytes at its path and pins `manifestDigest`. A recording that cannot produce a bundle carries
+`{ "refused": "<code>", "message": "..." }` instead. The estate is used as a compiler once; the
+recorded bundle has no runtime dependency on it.
+
 ## 4. Rules
 
-The rules are declared in `kernel/semantic-authority/execution/host-authority-bundle.semantic-authority.json`.
+The rules are declared in
+`kernel/semantic-authority/execution/host-authority-bundle.semantic-authority.json`.
 
 | Rule | Statement |
 | --- | --- |
-| H1 admission | When the runtime configuration names `hostAuthority`, the kernel admits the bundle before it serves anything. It checks the manifest's digest, then every document's digest and schema, then compiles every declared capability. Any failure refuses to start the process with a named code (section 4.1). Nothing the bundle declares falls back to the estate. |
-| H2 lifetime | The admitted bundle is read once and held for the life of the process. Every envelope the process serves sees the same bytes. |
-| H3 ownership | A selection in an owned namespace resolves only from the bundle. One the bundle does not declare is refused with `HOST_AUTHORITY_CAPABILITY_NOT_DECLARED`, and the estate is never consulted. A selection in any other namespace resolves from the estate as today. |
-| H4 vocabulary | An envelope whose operation the bundle's `command-operations` declares is served with that vocabulary. A bundle-served envelope reads no kernel authority from the estate: the CLI invocation contract comes from the kernel's own copy in every language. |
-| H5 estate independence | An envelope whose operation, delivery and capability closure all resolve from the bundle performs no estate read and opens no estate session. It is served when the estate is unreachable. |
-| H6 composition | A bundle capability may invoke a capability outside the owned namespaces, through its closure or a request-named nested invocation. The estate session then begins at the envelope's first estate read, with today's policy: transaction, pin, impersonation and rollback. |
-| H7 same execution | A capability served from the bundle executes through the same compiler, scheduler, providers, testimony, observation and digests as one served from the estate. Equal authority yields an equal `canonicalGraphDigest` and an equal outcome. |
-| H8 evidence | Every delivery that resolved anything from the bundle names the bundle and each document it used (3.4). |
-| H9 no secrets | A bundle document that carries a secret value is malformed. The bundle may carry credential references and policy data (ADR-0019 §7). |
-| H10 parity | H1–H9 hold in csharp, node and python. |
+| H1 admission | When the runtime configuration names a bundle to serve, the kernel admits it before it serves anything: the manifest's bytes against the pin, then every document's path, digest and shape. A failure refuses the process with a named code and exit 4 (4.1). |
+| H2 lifetime | The admitted bundle is read once and held for the process's life. A change on disk after admission changes nothing served. |
+| H3 routing | A delivery envelope whose request subject the bundle serves resolves every declared read from the bundle, by read id and exact input. A read the bundle does not hold fails that delivery with `HOST_AUTHORITY_READ_NOT_DECLARED` and is never read from the estate. Any other delivery resolves from the estate as today. |
+| H4 closure | A served delivery's whole declaration closure resolves from the bundle, composed capabilities and a sampled delivery's telemetry authority included. |
+| H5 estate independence | A resident kernel begins a served delivery's estate envelope (transaction, pin, impersonation) only when a data query first needs it, and rolls it back at the delivery's end. A served delivery that queries no data never connects, and is served with the estate unreachable. |
+| H6 data stays the estate's | A served delivery's data queries and declared changes still run against the estate; the bundle pins declarations, never the consumer's data. A one-shot served delivery opens its session eagerly. |
+| H7 same execution | A served delivery runs through the same compiler, scheduler, providers, testimony and digests as the same delivery served from the estate. Equal declarations give an equal outcome. |
+| H8 evidence | Every served delivery names the bundle, its manifest digest and each document it used (3.3). |
+| H9 recording | Recording keeps every declared read with its exact input and result, and every recorded delivery that succeeds carries the bundle recorded so far as data (3.4); the kernel writes no file. A read recorded twice with different results is incoherent, and the delivery carries the refusal instead. The bundle carries declared read results only: credential references, never secrets (ADR-0019 §7). Released credentials come from the vault boundary, never from a declared read. |
+| H10 parity | H1–H9 hold in csharp, node and python, and a bundle any producer records is admitted by every producer. |
+
+Admission does not compile: a served delivery compiles its graph exactly as an estate delivery does
+(H7), so a declaration that does not compile fails the same way from either source.
 
 ### 4.1 Refusals
 
-| Code | When |
-| --- | --- |
-| `HOST_AUTHORITY_NOT_FOUND` | The manifest or a document is missing. |
-| `HOST_AUTHORITY_DIGEST_MISMATCH` | The manifest's bytes do not match the pinned digest. |
-| `HOST_AUTHORITY_DOCUMENT_DIGEST_MISMATCH` | A document's bytes do not match its declared digest. |
-| `HOST_AUTHORITY_MALFORMED` | The manifest or a document fails its schema, or a path leaves the manifest's directory. |
-| `HOST_AUTHORITY_CAPABILITY_NOT_COMPILED` | A declared capability does not compile. |
-| `HOST_AUTHORITY_NAMESPACE_CONFLICT` | Two bundles, or a bundle and a kernel-owned namespace, claim the same namespace. |
-| `HOST_AUTHORITY_CAPABILITY_NOT_DECLARED` | At run time, a selection in an owned namespace that the bundle does not declare. |
+| Code | When | Effect |
+| --- | --- | --- |
+| `HOST_AUTHORITY_NOT_FOUND` | The manifest or a document is missing. | Process refused, exit 4 |
+| `HOST_AUTHORITY_DIGEST_MISMATCH` | The manifest's bytes do not match the pin. | Process refused, exit 4 |
+| `HOST_AUTHORITY_DOCUMENT_DIGEST_MISMATCH` | A document's bytes do not match its digest. | Process refused, exit 4 |
+| `HOST_AUTHORITY_MALFORMED` | The manifest or a document fails its shape, a path leaves the manifest's directory, a served subject repeats, or two documents answer the same read and input. | Process refused, exit 4 |
+| `HOST_AUTHORITY_READ_NOT_DECLARED` | A served delivery makes a read the bundle does not hold. | That delivery fails |
+| `HOST_AUTHORITY_RECORDING_INCOHERENT` | A read was recorded twice with different results. | No bundle; the refusal is in `hostAuthorityRecording` |
+| `HOST_AUTHORITY_RECORDING_EMPTY` | Nothing served was recorded. | No bundle |
 
-The admission refusals end the process before it reads its first envelope, with exit 4 (the kernel's
-integrity exit). The last code fails only its envelope.
+The draft's `HOST_AUTHORITY_CAPABILITY_NOT_COMPILED`, `HOST_AUTHORITY_NAMESPACE_CONFLICT` and
+`HOST_AUTHORITY_CAPABILITY_NOT_DECLARED` are retired with the amendment: admission does not compile,
+there are no namespaces to conflict, and `HOST_AUTHORITY_READ_NOT_DECLARED` names the exact read.
 
 ## 5. What the kernel already provides and keeps
 
@@ -195,44 +215,57 @@ integrity exit). The last code fails only its envelope.
 
 ## 6. Host binding
 
-1. **Author the bundle:** the host's operation rows, its delivery, its capabilities and, optionally,
-   its observation telemetry. Then pin each document's digest in the manifest.
-2. **Pin the manifest** in the runtime configuration's `hostAuthority`, and deploy the bundle with
-   the host.
-3. **Send envelopes as today.** An envelope for a host operation is served from the bundle. One for
-   a consumer operation is served from the estate.
-4. **Keep in the estate** what is the consumer's: sessions, the run store, scopes and declared
-   changes. Host capabilities reach them through composition (H6).
+1. **Record.** Run the kernel with `hostAuthority.record` naming the host's own subjects, and deliver
+   each host operation once, sampled the way it will be served, so the telemetry authority read is
+   recorded too. Write the files of the last delivery's `hostAuthorityRecording` and keep its
+   `manifestDigest`.
+2. **Pin.** Set `hostAuthority {path, digest}` to the recorded manifest and its digest, and deploy the
+   bundle with the host.
+3. **Serve.** Send envelopes as today. A host subject is served from the bundle; any other subject is
+   served from the estate.
+4. **Re-record** when the host's declarations change. A new bundle is a new pin.
 
-How the host authors the documents is its own choice. One immediate path is to export the graph
-sources the estate already compiles for its current declarations and pin them. That uses the estate as
-a compiler once, not as a runtime dependency.
+Keep in the estate what is the consumer's: sessions, the run store, scopes and declared changes. Host
+capabilities still reach them as data (H6).
+
+A read whose input carries a per-request value is not a declaration. A served delivery that makes one
+fails with `HOST_AUTHORITY_READ_NOT_DECLARED:<read id>`, naming the read, so the host can see it.
 
 ## 7. Per-language implementation
 
 | Mechanic | csharp | node | python |
 | --- | --- | --- | --- |
-| Configuration member (3.3) | `RuntimeConfiguration` | `runtime-configuration.mjs` | `runtime_configuration.py` |
-| Admission (H1, H2) | new `HostAuthorityBundle.cs`, run at kernel entry before the first envelope | new `host-authority-bundle.mjs` | new `host_authority_bundle.py` |
-| Resolution from the bundle (H3, H4) | `CommandCarrier.ReadOperationsAsync`, `DeliveryRead`, `AuthorityRead.ReadAuthorityAsync` consult the admitted bundle first for owned selections | `command-carrier.mjs`, `delivery-read.mjs`, `authority-read.mjs`, `cli-invocation-contract.mjs` | `command_carrier.py`, `delivery_read.py`, `authority_read.py` |
-| Lazy estate session (H5, H6) | `ResidentDelivery`, `DatabaseResidentSession`: begin the envelope at its first estate read | `resident-read-session.mjs` | `resident_session.py` |
-| Evidence (H8) | `KernelEntry.ApplyProcessEvidence` | `entry.mjs` | `entry.py` |
+| Configuration member (3.2) | `RuntimeConfiguration.ReadHostAuthority` | `runtime-configuration.mjs` | `runtime_configuration.py` |
+| Admission and recording (H1, H2, H9) | `HostAuthorityBundle.cs` | `host-authority-bundle.mjs` | `host_authority_bundle.py` |
+| Resolution from the bundle (H3, H4) | `DataAccess.ReadAsync` (served and recording views) | `createDataAccess`, bound to the delivery's query runner | `served_data_access`, `HostAuthorityRecorder.recording` |
+| Lazy estate envelope (H5, H6) | `ResidentDelivery.HostedLease` | `createResidentReadSession().runDeferred` | `ResidentReadSession.run_deferred` |
+| Admission at boot, routing and evidence (H1, H8) | `KernelEntry` | `entry.mjs` | `entry.py` |
+
+Every resolver keeps its one read path. The bundle answers at the data-access seam the resolvers
+already call, so `CommandCarrier`, `DeliveryRead`, `AuthorityRead` and their node and python
+counterparts are unchanged.
 
 ## 8. Conformance evidence
 
-Shared vectors in `conformance/corpus/host-authority-bundle/vectors.v1.json`, each run in all three
-languages:
-
-- **Admission refusals:** each code in section 4.1 refuses to start, and nothing is served.
-- **Estate independence:** a resident kernel whose estate connection always fails serves a
-  bundle-only envelope, never attempts the connection, and writes the 3.4 evidence.
-- **Same execution:** one capability served from a bundle and from an estate fixture gives an equal
-  `canonicalGraphDigest`, equal testimony digests and an equal outcome.
-- **Ownership:** a selection in an owned namespace that the bundle doesn't declare is refused
-  without any estate read. A selection outside the owned namespaces reads the estate.
-- **Composition:** a bundle capability that nests an estate capability begins the estate session
-  exactly once, at the nested read, and rolls it back at the envelope's end.
-- **Lifetime:** changing a document on disk after admission changes nothing the process serves.
+- **Shared vectors:** `conformance/corpus/host-authority-bundle/vectors.v1.json` and its fixture
+  bundles (pinned by exact bytes in `.gitattributes`). The vectors cover 15 admissions (one admitted
+  bundle and each refusal in 4.1), 5 resolutions (exact input, member order, null input, a different
+  input, an undeclared read) and 3 routings. Every producer runs every vector.
+- **End to end, per language** (`HostAuthorityBundleConformanceTests.cs`,
+  `host-authority-bundle.conformance.test.mjs`, `test_host_authority_bundle.py`):
+  - a bundle recorded from a stub estate serves the same delivery with an equal outcome, begins no
+    estate envelope and names the bundle digest and the documents it used;
+  - a subject the bundle does not serve goes to the estate;
+  - a served read the bundle does not hold is refused without the estate, and the next envelope is
+    served;
+  - the recorded delivery carries every file with its bytes and digest, and the host's copy admits;
+  - an empty or incoherent recording produces no bundle;
+  - the runtime configuration's two shapes are read and every other shape is rejected.
+- **Lazy estate envelope** (`resident-read-session.conformance.test.mjs`,
+  `test_kernel_resident_delivery.py`):
+  - a deferred envelope that queries no data never connects;
+  - one that queries begins once, at its first data query, and reverts and rolls back at its end;
+  - one whose estate cannot begin fails the query that needed it.
 
 ## 9. Decisions (decided 2026-11-02)
 
@@ -246,7 +279,11 @@ languages:
 2. **ADR-0020: host authority is pinned data the kernel loads.** It refines ADR-0019 §6, where
    declared (1) lives in "estate/API/host data", by defining how host data is admitted. It also
    records that efe0e18's move into rows governs consumer and provider authority, not a host's own.
-3. **Ownership by namespace** (H3) as the routing rule, rather than per-capability flags.
+3. **Ownership by served subject** (H3) as the routing rule, rather than per-capability flags.
+   *Amended at implementation, 2026-11-02:* the approved text said ownership by namespace. A
+   capability's namespace is known only from its `capability-authority` read (`namespace_id` on the
+   root row), so routing by namespace would read the estate before deciding not to read it, which
+   breaks H5. The request subject is on the envelope before any read.
 4. **Fail closed at boot** (H1): a bundle that doesn't admit stops the process. It never serves
    estate-only.
 
@@ -260,9 +297,20 @@ languages:
 
 ## 11. Exit criteria
 
-- [x] Section 9 decided (2026-11-02).
+- [x] Section 9 decided (2026-11-02); decision 3 amended at implementation.
 - [x] The AGENTS.md amendment and ADR-0020 written (2026-11-02).
-- [ ] Schemas, semantic authority and vectors admitted.
-- [ ] The vectors pass in all three languages; CI green.
-- [ ] A resident csharp kernel serves a host bundle envelope with its estate unreachable, and the
-      delivery's evidence names the bundle digest.
+- [x] Schema, semantic authority and vectors admitted.
+- [x] The vectors and the end-to-end tests pass in all three languages locally; CI pending.
+- [x] A resident kernel serves a bundle envelope with no estate envelope and names the bundle digest in
+      its evidence: proven in conformance in csharp and python with a session that counts begins,
+      and in node with an estate connection that always fails.
+- [ ] The host records, pins and serves its own bundle on an installed csharp kernel (host work,
+      section 6).
+
+## 12. Implementation record
+
+- Admission, recording, resolution, the lazy estate envelope and evidence are implemented in csharp,
+  node and python as in section 7.
+- The draft's role-typed documents and namespace routing are replaced by recorded declared reads and
+  served subjects (3.1, decision 3). The rules in section 4 are the rules as built.
+- No database changes and no resolver changes.
