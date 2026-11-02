@@ -18,7 +18,7 @@
   "law": "ADR-0019 sections 1, 3 and 7; ADR-0020: the kernel's declared reads are one generic operation on a host-selected provider.",
   "rule": {
     "binding": "The host binds sda-kernel-declared-read-port.v1 in its provider authority with an eventPorts entry: platformCapabilityId, kind direct, invocation configuration, providerModule, providerExport, and providerAssembly, providerModuleRoot or credentialPointers as for any port. No built-in registry binds it.",
-    "operation": "One invocation per declared read through the generic port signature (configuration, input, context): configuration {}, input a declared-read-request.v1 {readId, input?, options?} whose options carry only rowLimit and retainObjects, context none. The provider returns a declared-read-result.v1.",
+    "operation": "One invocation per declared read through the generic port signature (configuration, input, context): configuration {}, input a declared-read-request.v1 {readId, input?, options?} whose options carry only rowLimit and retainObjects, and context carrying builtInRead (D9): the context object's builtInRead member in node and python, a parameter of type BuiltInDeclaredRead in csharp. The provider returns a declared-read-result.v1.",
     "rules": [
       {
         "ruleId": "D1.binding",
@@ -50,7 +50,11 @@
       },
       {
         "ruleId": "D8.parity",
-        "statement": "D1-D7 hold in csharp, node and python."
+        "statement": "D1-D7 and D9 hold in csharp, node and python."
+      },
+      {
+        "ruleId": "D9.pass-through",
+        "statement": "The provider's context carries builtInRead: the same request, answered by the kernel's built-in reads on the delivery's own session, pin and impersonation. Calling it is how a provider sends a read to the estate; the kernel still chooses no source. It serves only reads the boot data-access authority declares (DATA_ACCESS_READ_NOT_DECLARED:<readId> otherwise)."
       }
     ]
   },
@@ -59,5 +63,5 @@
     "structural": "kernel/schemas/declared-read-request.v1.schema.json and kernel/schemas/declared-read-result.v1.schema.json are the operation's contracts.",
     "semantic": "Each producer's declared-read-port conformance tests bind a provider through a host provider authority and prove D1-D6; with nothing bound they prove the built-in reads serve unchanged."
   },
-  "status": "admitted 2026-11-02 (docs/request-host-selected-declared-read-provider.md, ADR-0020)"
+  "status": "admitted 2026-11-02 (docs/request-host-selected-declared-read-provider.md, ADR-0020); D9 admitted 2026-11-02"
 }

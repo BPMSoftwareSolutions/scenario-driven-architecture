@@ -1,7 +1,7 @@
 """The kernel's declared reads as one generic operation on a host-selected provider.
 
 ADR-0020; rules D1-D8 of
-kernel/semantic-authority/execution/declared-read-port.semantic-authority.json.
+kernel/semantic-authority/execution/declared-read-port.semantic-authority.json (D1-D9).
 The provider the host binds to the declared-read port resolves through the
 generic resolver; each read is sent as declared-read-request.v1 and its
 declared-read-result.v1 is mapped back. The kernel chooses no source: which
@@ -39,9 +39,16 @@ def resolve_declared_read_port(boot_configuration: KernelBootConfiguration) -> C
 
 
 def read_through_declared_read_port(
-    provider: Callable[..., object], read_id: str, input_value: object, options: Mapping[str, Any] | None
+    provider: Callable[..., object],
+    read_id: str,
+    input_value: object,
+    options: Mapping[str, Any] | None,
+    built_in_read: Callable[[Mapping[str, Any]], object],
 ) -> dict[str, Any]:
-    """One declared read through the bound provider (D2-D4)."""
+    """One declared read through the bound provider (D2-D4).
+
+    The provider's context carries ``builtInRead``, the delivery's own session (D9).
+    """
 
     request: dict[str, Any] = {"readId": read_id}
     if input_value is not None:
@@ -50,7 +57,7 @@ def read_through_declared_read_port(
               if options is not None and options.get(member) is not None}
     if bounds:
         request["options"] = bounds
-    result = provider({}, request, None)
+    result = provider({}, request, {"builtInRead": built_in_read})
     if not isinstance(result, dict) or not isinstance(result.get("recordsets"), list):
         raise RuntimeError("DECLARED_READ_RESULT_INVALID:" + read_id)
     return result

@@ -67,10 +67,10 @@ public sealed class DataAccess
     private readonly Dictionary<string, JsonObject> reads = new(StringComparer.Ordinal);
     private readonly DataAccessQuery query;
     private readonly DataAccessSourceRegistry sources;
-    private readonly PortMechanic? declaredRead;
+    private readonly DeclaredReadProvider? declaredRead;
 
     private DataAccess(JsonObject authority, DataAccessQuery query, DataAccessSourceRegistry? sources = null,
-        PortMechanic? declaredRead = null)
+        DeclaredReadProvider? declaredRead = null)
     {
         Authority = authority;
         this.query = query;
@@ -133,7 +133,7 @@ public sealed class DataAccess
         DataAccessQuery query,
         JsonObject? authority = null,
         DataAccessSourceRegistry? sources = null,
-        PortMechanic? declaredRead = null) =>
+        DeclaredReadProvider? declaredRead = null) =>
         new(authority ?? await LoadAuthorityAsync(query), query, sources, declaredRead);
 
     public async Task<JsonObject> ReadAsync(string readId, JsonNode? input, JsonObject? options = null)
@@ -141,10 +141,26 @@ public sealed class DataAccess
         using var timing = CommandTimeline.Begin("declared-read:" + readId);
         if (declaredRead is not null)
         {
-            var answered = await DeclaredReadPort.ReadAsync(declaredRead, readId, input, options);
+            var answered = await declaredRead.ReadAsync(readId, input, options, BuiltInReadAsync);
             if (reads.TryGetValue(readId, out var declaredEntry)) CheckResultMapping(declaredEntry, answered, readId);
             return answered;
         }
+        return await ReadBuiltInAsync(readId, input, options);
+    }
+
+    /// <summary>
+    /// The port's pass-through (D9): a declared-read-request.v1 answered by the
+    /// built-in reads on this data access's own session.
+    /// </summary>
+    private Task<JsonObject> BuiltInReadAsync(JsonObject request)
+    {
+        if (request["readId"] is not JsonValue readValue || !readValue.TryGetValue<string>(out var readId) || readId.Length == 0)
+            throw new InvalidOperationException("DECLARED_READ_REQUEST_INVALID");
+        return ReadBuiltInAsync(readId, request["input"]?.DeepClone(), request["options"]?.DeepClone() as JsonObject);
+    }
+
+    private async Task<JsonObject> ReadBuiltInAsync(string readId, JsonNode? input, JsonObject? options)
+    {
         if (!reads.TryGetValue(readId, out var entry))
             throw new InvalidOperationException("DATA_ACCESS_READ_NOT_DECLARED:" + readId);
         var sourceKind = entry["sourceKind"]?.GetValue<string>();

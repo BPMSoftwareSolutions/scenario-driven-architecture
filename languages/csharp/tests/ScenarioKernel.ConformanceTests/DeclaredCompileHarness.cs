@@ -120,7 +120,8 @@ internal static class DeclaredCompileHarness
     // returns the fixture's sources as graph_source, and the run-declared-graph
     // row binds the compile port to the real compilation provider. The reads
     // are stubs; the compiler and the mechanic resolution are the kernel's own.
-    internal static async Task<DataAccess> DeclaredDataAccessAsync(JsonObject fixtureSources, JsonObject runDeclaredGraphSource)
+    internal static async Task<DataAccess> DeclaredDataAccessAsync(JsonObject fixtureSources, JsonObject runDeclaredGraphSource,
+        DeclaredReadProvider? declaredRead = null, Action? onBuiltInRead = null)
     {
         var authority = new JsonObject
         {
@@ -131,8 +132,11 @@ internal static class DeclaredCompileHarness
                 ReadDeclaration("mechanic-definitions", MechanicStatement))
         };
         var query = new DataAccessQuery((statement, input, _) =>
-            Task.FromResult<JsonNode?>(StubRead(statement, input, fixtureSources, runDeclaredGraphSource)));
-        return await DataAccess.CreateAsync(query, authority);
+        {
+            onBuiltInRead?.Invoke();
+            return Task.FromResult<JsonNode?>(StubRead(statement, input, fixtureSources, runDeclaredGraphSource));
+        });
+        return await DataAccess.CreateAsync(query, authority, declaredRead: declaredRead);
     }
 
     private static JsonObject ReadDeclaration(string readId, string statement) => new()

@@ -100,7 +100,7 @@ public sealed class DatabaseResidentSession : IResidentSession
     private readonly int queryRowLimit;
     private readonly int requestTimeoutMs;
     private readonly DeclarationCache declarations;
-    private readonly PortMechanic? declaredRead;
+    private readonly DeclaredReadProvider? declaredRead;
     private GroundCache? cache;
     private bool connected;
 
@@ -109,7 +109,7 @@ public sealed class DatabaseResidentSession : IResidentSession
     /// <param name="declaredRead">The provider the host binds to the declared-read port; it serves every envelope's declared reads (D1).</param>
     public DatabaseResidentSession(
         IResidentSessionGround ground, int queryRowLimit, int requestTimeoutMs, DeclarationCache? declarations = null,
-        PortMechanic? declaredRead = null)
+        DeclaredReadProvider? declaredRead = null)
     {
         this.ground = ground;
         this.queryRowLimit = queryRowLimit;

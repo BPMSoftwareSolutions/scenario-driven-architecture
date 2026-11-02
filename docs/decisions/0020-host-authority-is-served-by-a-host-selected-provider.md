@@ -35,7 +35,8 @@ routing rule also broke every host request that invokes a consumer capability.
 3. **A host's own authority lives in the host's provider.** The bundle, its format, its pin, its
    startup check, its recording, and the routing between the host's declarations and the
    consumer's estate are all provider semantics. None of them is kernel code or kernel
-   configuration.
+   configuration. The provider sends a read to the estate by calling `builtInRead`, which answers it
+   on the delivery's own session, so one delivery keeps one session and one pin.
 4. **A bundle is declared (1), never a third state.** It carries the same authority shapes the estate
    carries, interpreted by the same resolver (0): compiler, scheduler, providers and SEJ engine. It
    may carry credential references, never secrets.

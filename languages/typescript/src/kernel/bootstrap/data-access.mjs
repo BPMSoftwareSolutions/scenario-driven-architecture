@@ -114,17 +114,26 @@ export async function createDataAccess(context = {}) {
   // The provider the host binds to the declared-read port serves every read,
   // and the built-in sources serve none (D1).
   const declaredRead = context.declaredRead ?? declaredReadProviderFor(context.query);
-  const read = async (readId, input, options = {}) => timed("declared-read:" + readId, async () => {
-    if (typeof declaredRead === 'function') {
-      const answered = await readThroughDeclaredReadPort(declaredRead, readId, input, options);
-      const declaredEntry = reads.get(readId);
-      return declaredEntry ? mapDeclaredRecordsets(declaredEntry, answered) : answered;
-    }
+  const readBuiltIn = async (readId, input, options = {}) => {
     const entry = reads.get(readId);
     if (!entry) throw new Error('DATA_ACCESS_READ_NOT_DECLARED:' + readId);
     const resolver = resolvers.get(entry.sourceKind);
     if (typeof resolver !== 'function') throw new Error('DATA_ACCESS_SOURCE_KIND_NOT_RESOLVED:' + entry.sourceKind + ':' + readId);
     return mapDeclaredRecordsets(entry, await resolver(entry, input, { ...context, ...options }));
+  };
+  // The port's pass-through (D9): a declared-read-request.v1 answered by the
+  // built-in reads on this data access's own session.
+  const builtInRead = async request => {
+    if (typeof request?.readId !== 'string' || request.readId.length === 0) throw new Error('DECLARED_READ_REQUEST_INVALID');
+    return readBuiltIn(request.readId, request.input, request.options ?? {});
+  };
+  const read = async (readId, input, options = {}) => timed("declared-read:" + readId, async () => {
+    if (typeof declaredRead === 'function') {
+      const answered = await readThroughDeclaredReadPort(declaredRead, readId, input, options, builtInRead);
+      const declaredEntry = reads.get(readId);
+      return declaredEntry ? mapDeclaredRecordsets(declaredEntry, answered) : answered;
+    }
+    return readBuiltIn(readId, input, options);
   });
   const prepareChange = change => prepareDeclaredChange(authority, change);
   const admitChange = async change => {

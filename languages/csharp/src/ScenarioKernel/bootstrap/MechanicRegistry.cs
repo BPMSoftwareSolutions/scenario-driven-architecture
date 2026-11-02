@@ -284,6 +284,7 @@ public static class MechanicRegistry
         || parameterType == typeof(GraphExecutionContext)
         || parameterType == typeof(GovernedEffectContext)
         || parameterType == typeof(CarrierContext)
+        || parameterType == typeof(BuiltInDeclaredRead)
         || parameterType == typeof(CancellationToken);
 
     private static object?[] MethodArguments(
@@ -336,6 +337,8 @@ public static class MechanicRegistry
                 arguments[index] = bindings?.ReadQuery;
             else if (parameterType == typeof(Action<JsonObject>))
                 arguments[index] = bindings?.ObservationSink;
+            else if (parameterType == typeof(BuiltInDeclaredRead))
+                arguments[index] = bindings?.BuiltInDeclaredRead;
             else if (parameterType == typeof(Func<string, JsonObject, JsonNode?, JsonObject?, JsonNode?>))
                 arguments[index] = bindings?.InvokePlatformEffect is null
                     ? null

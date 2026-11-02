@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Graph;
 using ScenarioKernel.Bootstrap;
 using Xunit;
 
@@ -11,10 +12,10 @@ namespace ScenarioKernel.ConformanceTests;
 /// </summary>
 public static class DeclaredReadPortFixtureProvider
 {
-    public static Func<JsonObject, JsonObject>? Answer { get; set; }
+    public static Func<JsonObject, BuiltInDeclaredRead, Task<JsonObject>>? Answer { get; set; }
 
-    public static JsonObject Read(JsonObject input) =>
-        (Answer ?? throw new InvalidOperationException("DECLARED_READ_FIXTURE_NOT_INSTALLED"))(input);
+    public static Task<JsonObject> Read(JsonObject input, BuiltInDeclaredRead builtInRead) =>
+        (Answer ?? throw new InvalidOperationException("DECLARED_READ_FIXTURE_NOT_INSTALLED"))(input, builtInRead);
 }
 
 /// <summary>
@@ -124,14 +125,14 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
         // declarations the built-in harness reads, under the host's pin.
         var source = await BuiltInAsync();
         var requests = new List<JsonObject>();
-        DeclaredReadPortFixtureProvider.Answer = request =>
+        DeclaredReadPortFixtureProvider.Answer = (request, _) =>
         {
             requests.Add((JsonObject)request.DeepClone());
             var answered = source.ReadAsync(request["readId"]!.GetValue<string>(), request["input"]?.DeepClone(),
                 request["options"]?.DeepClone() as JsonObject).GetAwaiter().GetResult();
             answered["snapshotId"] = Pin;
             answered["projectionDigest"] = Pin;
-            return answered;
+            return Task.FromResult(answered);
         };
         var boot = Boot(bound: true);
         var provider = DeclaredReadPort.Resolve(boot);
@@ -164,13 +165,13 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
         // assembled authority's (D6); a provider answering from a pinned bundle
         // names its pin there.
         var source = await BuiltInAsync();
-        DeclaredReadPortFixtureProvider.Answer = request =>
+        DeclaredReadPortFixtureProvider.Answer = (request, _) =>
         {
             var answered = source.ReadAsync(request["readId"]!.GetValue<string>(), request["input"]?.DeepClone(),
                 request["options"]?.DeepClone() as JsonObject).GetAwaiter().GetResult();
             answered["snapshotId"] = Pin;
             answered["projectionDigest"] = Pin;
-            return answered;
+            return Task.FromResult(answered);
         };
         var served = await DataAccess.CreateAsync((_, _, _) => throw new InvalidOperationException("BUILT_IN_SOURCE_REACHED"),
             source.Authority, declaredRead: DeclaredReadPort.Resolve(Boot(bound: true)));
@@ -179,6 +180,72 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
 
         Assert.Equal(Pin, bundle.Authority["snapshotId"]!.GetValue<string>());
         Assert.Equal(Pin, bundle.Authority["projectionDigest"]!.GetValue<string>());
+    }
+
+    private static async Task<DataAccess> HarnessAsync(DeclaredReadProvider? declaredRead, Action? onBuiltInRead)
+    {
+        var fixture = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(
+            RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json")))!;
+        return await DeclaredCompileHarness.DeclaredDataAccessAsync(
+            fixture["sources"]!.AsObject(), DeclaredCompileHarness.RunDeclaredGraphSource(), declaredRead, onBuiltInRead);
+    }
+
+    [Fact]
+    public async Task A_provider_that_passes_every_read_through_serves_the_delivery_from_its_own_session()
+    {
+        // D9: every read the provider sends on is answered by the built-in reads
+        // of the delivery's own data access, so the delivery keeps one session.
+        var passed = 0;
+        DeclaredReadPortFixtureProvider.Answer = (request, builtInRead) =>
+        {
+            passed++;
+            return builtInRead(request);
+        };
+        var builtInReads = 0;
+        var boot = Boot(bound: true);
+        var served = await HarnessAsync(DeclaredReadPort.Resolve(boot), () => builtInReads++);
+
+        var line = await DeliverAsync(boot, served);
+        var builtIn = await DeliverAsync(Boot(bound: false), await BuiltInAsync());
+
+        Assert.Equal("terminated", line["disposition"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(WithoutEvidence(builtIn), WithoutEvidence(line)));
+        Assert.True(passed > 0);
+        Assert.Equal(passed, builtInReads);
+    }
+
+    [Fact]
+    public async Task A_provider_routes_each_read_to_its_bundle_or_through_the_delivery_session()
+    {
+        var source = await BuiltInAsync();
+        DeclaredReadPortFixtureProvider.Answer = async (request, builtInRead) =>
+        {
+            if (request["readId"]!.GetValue<string>() == "execution-delivery") return await builtInRead(request);
+            var answered = await source.ReadAsync(request["readId"]!.GetValue<string>(), request["input"]?.DeepClone(),
+                request["options"]?.DeepClone() as JsonObject);
+            answered["snapshotId"] = Pin;
+            answered["projectionDigest"] = Pin;
+            return answered;
+        };
+        var builtInReads = 0;
+        var served = await HarnessAsync(DeclaredReadPort.Resolve(Boot(bound: true)), () => builtInReads++);
+
+        var delivery = await served.ReadAsync("execution-delivery", null);
+        var bundle = await AuthorityRead.ReadAuthorityAsync(served, new JsonObject { ["capabilityId"] = "port-served" });
+
+        Assert.NotEqual(Pin, delivery["snapshotId"]!.GetValue<string>());
+        Assert.Equal(1, builtInReads);
+        Assert.Equal(Pin, bundle.Authority["snapshotId"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task The_pass_through_serves_only_reads_the_delivery_declares()
+    {
+        DeclaredReadPortFixtureProvider.Answer = (request, builtInRead) => builtInRead(new JsonObject { ["readId"] = "undeclared-read" });
+        var served = await HarnessAsync(DeclaredReadPort.Resolve(Boot(bound: true)), null);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => served.ReadAsync("execution-delivery", null));
+        Assert.Equal("DATA_ACCESS_READ_NOT_DECLARED:undeclared-read", refused.Message);
     }
 
     [Fact]
@@ -191,7 +258,7 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
     public async Task A_result_without_recordsets_is_refused()
     {
         var source = await BuiltInAsync();
-        DeclaredReadPortFixtureProvider.Answer = _ => new JsonObject { ["snapshotId"] = Pin };
+        DeclaredReadPortFixtureProvider.Answer = (_, _) => Task.FromResult(new JsonObject { ["snapshotId"] = Pin });
         var served = await DataAccess.CreateAsync((_, _, _) => throw new InvalidOperationException("BUILT_IN_SOURCE_REACHED"),
             source.Authority, declaredRead: DeclaredReadPort.Resolve(Boot(bound: true)));
 
@@ -203,7 +270,7 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
     public async Task A_provider_failure_fails_the_read()
     {
         var source = await BuiltInAsync();
-        DeclaredReadPortFixtureProvider.Answer = _ => throw new InvalidOperationException("HOST_READ_FAILED");
+        DeclaredReadPortFixtureProvider.Answer = (_, _) => throw new InvalidOperationException("HOST_READ_FAILED");
         var served = await DataAccess.CreateAsync((_, _, _) => throw new InvalidOperationException("BUILT_IN_SOURCE_REACHED"),
             source.Authority, declaredRead: DeclaredReadPort.Resolve(Boot(bound: true)));
 

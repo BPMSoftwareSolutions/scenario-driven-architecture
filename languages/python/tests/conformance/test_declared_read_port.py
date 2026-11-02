@@ -147,7 +147,7 @@ def bound(tmp_path: Path) -> KernelBootConfiguration:
     module = tmp_path / "declared_read_fixture_provider.py"
     module.write_text(
         "import builtins\n\n\ndef read(configuration, request, context):\n"
-        "    return builtins.__sda_declared_read_fixture__(request)\n",
+        "    return builtins.__sda_declared_read_fixture__(request, (context or {}).get('builtInRead'))\n",
         encoding="utf-8",
     )
     authority = tmp_path / "provider-authority.json"
@@ -165,7 +165,7 @@ def _pinned_source(requests: list[dict[str, Any]] | None = None) -> None:
 
     source = create_data_access(query=_Estate(), authority=_GROUND)
 
-    def answer(request: dict[str, Any]) -> dict[str, Any]:
+    def answer(request: dict[str, Any], built_in_read: object = None) -> dict[str, Any]:
         if requests is not None:
             requests.append(copy.deepcopy(request))
         answered = dict(source.read(request["readId"], request.get("input"), request.get("options")))  # type: ignore[arg-type]
@@ -226,12 +226,77 @@ def test_the_provider_identity_is_the_capability_authority_identity(bound: Kerne
     assert bundle.authority["projectionDigest"] == _PIN
 
 
+class _CountedEstate(_Estate):
+    """A built-in source that counts what reaches it: the delivery's own session."""
+
+    def __init__(self) -> None:
+        self.reads = 0
+
+    def __call__(self, statement: str, options: Mapping[str, object] | None = None) -> dict[str, Any]:
+        self.reads += 1
+        return _estate_read(statement, options)
+
+
+def test_a_provider_that_passes_every_read_through_serves_the_delivery_from_its_own_session(
+    bound: KernelBootConfiguration,
+) -> None:
+    passed: list[str] = []
+
+    def pass_through(request: dict[str, Any], built_in_read: Callable[[Mapping[str, Any]], object]) -> object:
+        passed.append(request["readId"])
+        return built_in_read(request)
+
+    builtins.__sda_declared_read_fixture__ = pass_through  # type: ignore[attr-defined]
+    session = _CountedEstate()
+
+    served = _deliver(bound, session)
+    built_in = _deliver(read_kernel_boot_configuration(), _Estate())
+
+    assert served["disposition"] == "terminated"
+    assert _without_evidence(served) == _without_evidence(built_in)
+    assert passed
+    assert session.reads == len(passed)
+
+
+def test_a_provider_routes_each_read_to_its_bundle_or_through_the_delivery_session(
+    bound: KernelBootConfiguration,
+) -> None:
+    source = create_data_access(query=_Estate(), authority=_GROUND)
+
+    def route(request: dict[str, Any], built_in_read: Callable[[Mapping[str, Any]], object]) -> object:
+        if request["readId"] == "execution-delivery":
+            return built_in_read(request)
+        answered = dict(source.read(request["readId"], request.get("input"), request.get("options")))  # type: ignore[arg-type]
+        return {**answered, "snapshotId": _PIN, "projectionDigest": _PIN}
+
+    builtins.__sda_declared_read_fixture__ = route  # type: ignore[attr-defined]
+    session = _CountedEstate()
+    served = create_data_access(query=session, authority=_GROUND, declared_read=resolve_declared_read_port(bound))
+
+    delivery = served.read("execution-delivery", None, None)
+    bundle = read_authority(served, {"capabilityId": _CAPABILITY_ID})
+
+    assert delivery["snapshotId"] == _ESTATE_PIN["snapshotId"]  # type: ignore[index]
+    assert session.reads == 1
+    assert bundle.authority["snapshotId"] == _PIN
+
+
+def test_the_pass_through_serves_only_reads_the_delivery_declares(bound: KernelBootConfiguration) -> None:
+    builtins.__sda_declared_read_fixture__ = (  # type: ignore[attr-defined]
+        lambda request, built_in_read: built_in_read({"readId": "undeclared-read"})
+    )
+    served = create_data_access(query=_CountedEstate(), authority=_GROUND, declared_read=resolve_declared_read_port(bound))
+
+    with pytest.raises(RuntimeError, match="^DATA_ACCESS_READ_NOT_DECLARED:undeclared-read$"):
+        served.read("execution-delivery", None, None)
+
+
 def test_nothing_bound_resolves_no_provider() -> None:
     assert resolve_declared_read_port(read_kernel_boot_configuration()) is None
 
 
 def test_a_result_without_recordsets_is_refused(bound: KernelBootConfiguration) -> None:
-    builtins.__sda_declared_read_fixture__ = lambda request: {"snapshotId": _PIN}  # type: ignore[attr-defined]
+    builtins.__sda_declared_read_fixture__ = lambda request, built_in_read: {"snapshotId": _PIN}  # type: ignore[attr-defined]
     served = create_data_access(query=_BuiltInUnreachable(), authority=_GROUND,
                                 declared_read=resolve_declared_read_port(bound))
 
@@ -240,7 +305,7 @@ def test_a_result_without_recordsets_is_refused(bound: KernelBootConfiguration) 
 
 
 def test_a_provider_failure_fails_the_read(bound: KernelBootConfiguration) -> None:
-    def fail(request: dict[str, Any]) -> dict[str, Any]:
+    def fail(request: dict[str, Any], built_in_read: object = None) -> dict[str, Any]:
         raise RuntimeError("HOST_READ_FAILED")
 
     builtins.__sda_declared_read_fixture__ = fail  # type: ignore[attr-defined]

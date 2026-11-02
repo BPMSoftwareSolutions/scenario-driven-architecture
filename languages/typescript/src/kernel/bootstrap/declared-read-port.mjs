@@ -1,7 +1,7 @@
 import { resolvePlatformMechanic } from './mechanic-registry.mjs';
 
 // The kernel's declared reads as one generic operation on the provider the host
-// binds to the declared-read port (ADR-0020; rules D1-D8 of
+// binds to the declared-read port (ADR-0020; rules D1-D9 of
 // kernel/semantic-authority/execution/declared-read-port.semantic-authority.json).
 // The binding resolves through the generic resolver; each read is sent as
 // declared-read-request.v1 and its declared-read-result.v1 is mapped back. The
@@ -17,14 +17,15 @@ export function resolveDeclaredReadPort({ sdaRoot, providerAuthorityPath } = {})
     { sdaRoot, ...(providerAuthorityPath ? { providerAuthorityPath } : {}) });
 }
 
-// One declared read through the bound provider (D2-D4).
-export async function readThroughDeclaredReadPort(provider, readId, input, options = {}) {
+// One declared read through the bound provider (D2-D4). The provider's context
+// carries `builtInRead`, the delivery's own session (D9).
+export async function readThroughDeclaredReadPort(provider, readId, input, options = {}, builtInRead) {
   const request = { readId };
   if (input !== undefined && input !== null) request.input = structuredClone(input);
   const bounds = {};
   for (const member of ['rowLimit', 'retainObjects']) if (options?.[member] !== undefined) bounds[member] = options[member];
   if (Object.keys(bounds).length > 0) request.options = bounds;
-  const result = await provider({}, request, undefined);
+  const result = await provider({}, request, { builtInRead });
   if (result === null || typeof result !== 'object' || Array.isArray(result) || !Array.isArray(result.recordsets))
     throw new Error('DECLARED_READ_RESULT_INVALID:' + readId);
   return result;

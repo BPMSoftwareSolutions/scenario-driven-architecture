@@ -141,22 +141,34 @@ def create_data_access(
             raise RuntimeError("DATA_ACCESS_READ_ID_DUPLICATED:" + read_id)
         reads[read_id] = entry
 
+    def read_built_in(read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None) -> object:
+        entry = reads.get(read_id)
+        if entry is None:
+            raise RuntimeError("DATA_ACCESS_READ_NOT_DECLARED:" + read_id)
+        source_kind = entry.get("sourceKind")
+        resolver = _SOURCE_RESOLVERS.get(str(source_kind))
+        if resolver is None:
+            raise RuntimeError(f"DATA_ACCESS_SOURCE_KIND_NOT_RESOLVED:{source_kind}:{read_id}")
+        effective = dict(options or {})
+        context: dict[str, Any] = {"query": query, "authority": resolved, **effective}
+        return map_declared_recordsets(entry, resolver(entry, input_value, context))
+
+    def built_in_read(request: Mapping[str, Any]) -> object:
+        """The port's pass-through (D9): a declared-read-request.v1 answered by the
+        built-in reads on this data access's own session."""
+
+        read_id = request.get("readId") if isinstance(request, Mapping) else None
+        if not isinstance(read_id, str) or not read_id:
+            raise RuntimeError("DECLARED_READ_REQUEST_INVALID")
+        return read_built_in(read_id, request.get("input"), request.get("options"))
+
     def read(read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None) -> object:
         with span("declared-read:" + read_id):
             if declared_read is not None:
-                answered = read_through_declared_read_port(declared_read, read_id, input_value, options)
+                answered = read_through_declared_read_port(declared_read, read_id, input_value, options, built_in_read)
                 declared_entry = reads.get(read_id)
                 return answered if declared_entry is None else map_declared_recordsets(declared_entry, answered)
-            entry = reads.get(read_id)
-            if entry is None:
-                raise RuntimeError("DATA_ACCESS_READ_NOT_DECLARED:" + read_id)
-            source_kind = entry.get("sourceKind")
-            resolver = _SOURCE_RESOLVERS.get(str(source_kind))
-            if resolver is None:
-                raise RuntimeError(f"DATA_ACCESS_SOURCE_KIND_NOT_RESOLVED:{source_kind}:{read_id}")
-            effective = dict(options or {})
-            context: dict[str, Any] = {"query": query, "authority": resolved, **effective}
-            return map_declared_recordsets(entry, resolver(entry, input_value, context))
+            return read_built_in(read_id, input_value, options)
 
     return DataAccess(
         authority=resolved,

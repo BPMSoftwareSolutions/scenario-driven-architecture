@@ -68,7 +68,8 @@ function estateQuery() {
 // whatever the test installs.
 function hostProviderAuthority(directory) {
   const module = path.join(directory, 'declared-read-fixture-provider.mjs');
-  fs.writeFileSync(module, 'export function read(configuration, input) { return globalThis.__sdaDeclaredReadFixture(input); }\n');
+  fs.writeFileSync(module,
+    'export function read(configuration, input, context) { return globalThis.__sdaDeclaredReadFixture(input, context?.builtInRead); }\n');
   const authority = path.join(directory, 'provider-authority.json');
   fs.writeFileSync(authority, JSON.stringify({ eventPorts: [{ platformCapabilityId: DECLARED_READ_PORT_ID, kind: 'direct',
     invocation: 'configuration', providerModule: module, providerExport: 'read' }] }));
@@ -144,6 +145,73 @@ test('the provider identity is the capability authority identity', async () => {
 
     assert.equal(bundle.authority.snapshotId, PIN);
     assert.equal(bundle.authority.projectionDigest, PIN);
+  } finally {
+    delete globalThis.__sdaDeclaredReadFixture;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+// A built-in source that counts what reaches it: the delivery's own session.
+function countedEstate() {
+  const query = estateQuery();
+  const counted = async (statement, options) => { counted.reads++; return query(statement, options); };
+  counted.reads = 0;
+  primeDataAccessAuthority(counted, GROUND);
+  return counted;
+}
+
+test('a provider that passes every read through serves the delivery from its own session', async () => {
+  const directory = temporaryDirectory();
+  try {
+    let passed = 0;
+    globalThis.__sdaDeclaredReadFixture = (request, builtInRead) => { passed++; return builtInRead(request); };
+    const bound = { ...readKernelBootConfiguration(), sdaRoot: REPOSITORY_ROOT, providerAuthorityPath: hostProviderAuthority(directory) };
+    const session = countedEstate();
+
+    const served = await deliver(bound, session);
+    const builtIn = await deliver({ ...readKernelBootConfiguration(), sdaRoot: REPOSITORY_ROOT }, estateQuery());
+
+    assert.equal(served.disposition, 'terminated');
+    assert.deepEqual(withoutEvidence(served), withoutEvidence(builtIn));
+    assert.ok(passed > 0);
+    assert.equal(session.reads, passed);
+  } finally {
+    delete globalThis.__sdaDeclaredReadFixture;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('a provider routes each read to its bundle or through the delivery session', async () => {
+  const directory = temporaryDirectory();
+  try {
+    const source = await createDataAccess({ query: estateQuery() });
+    globalThis.__sdaDeclaredReadFixture = async (request, builtInRead) => request.readId === 'execution-delivery'
+      ? builtInRead(request)
+      : { ...(await source.read(request.readId, request.input, request.options ?? {})), snapshotId: PIN, projectionDigest: PIN };
+    const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT, providerAuthorityPath: hostProviderAuthority(directory) });
+    const session = countedEstate();
+    bindDeclaredReadProvider(session, provider);
+    const served = await createDataAccess({ query: session });
+
+    const delivery = await served.read('execution-delivery');
+    const bundle = await readAuthority({ capabilityId: CAPABILITY_ID }, { query: session });
+
+    assert.equal(delivery.snapshotId, ESTATE_PIN.snapshotId);
+    assert.equal(session.reads, 1);
+    assert.equal(bundle.authority.snapshotId, PIN);
+  } finally {
+    delete globalThis.__sdaDeclaredReadFixture;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('the pass-through serves only reads the delivery declares', async () => {
+  const directory = temporaryDirectory();
+  try {
+    globalThis.__sdaDeclaredReadFixture = (request, builtInRead) => builtInRead({ readId: 'undeclared-read' });
+    const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT, providerAuthorityPath: hostProviderAuthority(directory) });
+    const served = await createDataAccess({ query: countedEstate(), declaredRead: provider });
+    await assert.rejects(served.read('execution-delivery'), error => error.message === 'DATA_ACCESS_READ_NOT_DECLARED:undeclared-read');
   } finally {
     delete globalThis.__sdaDeclaredReadFixture;
     fs.rmSync(directory, { recursive: true, force: true });

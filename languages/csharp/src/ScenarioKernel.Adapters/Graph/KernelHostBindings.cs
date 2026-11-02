@@ -10,6 +10,13 @@ namespace ScenarioKernel.Adapters.Graph;
 public delegate ValueTask<JsonObject?> DeclaredChangeExecution(JsonObject change, CancellationToken cancellationToken);
 
 /// <summary>
+/// The declared-read port's pass-through (rule D9): the same
+/// declared-read-request.v1 answered by the kernel's built-in reads on the
+/// delivery's own session, pin and impersonation.
+/// </summary>
+public delegate Task<JsonObject> BuiltInDeclaredRead(JsonObject request);
+
+/// <summary>
 /// The typed host bindings the kernel bootstrap hands to provider factories
 /// and port mechanics. The declared authority is JSON data; the host's own
 /// delegates (the pinned read runner, the governed effect dispatcher and the
@@ -28,6 +35,9 @@ public sealed class KernelHostBindings
     public Func<JsonObject, JsonNode?, string?>? ResolveProviderCredential { get; init; }
 
     public Action<JsonObject>? ObservationSink { get; init; }
+
+    /// <summary>The declared-read port's pass-through for the read being served (D9).</summary>
+    public BuiltInDeclaredRead? BuiltInDeclaredRead { get; init; }
 
     /// <summary>
     /// The declared-application reference seam: resolve a projected
