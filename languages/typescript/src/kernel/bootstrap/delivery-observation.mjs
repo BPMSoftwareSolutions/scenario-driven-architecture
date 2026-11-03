@@ -6,7 +6,9 @@
 // explicit sample: true frames the delivery's stream on the channel: one
 // opening frame, its records, and one closing frame that counts the records
 // queued and the records the full queue refused.
-export const DELIVERY_OBSERVATION_MEMBER = 'observation';
+import { OBSERVATION_MEMBER } from './delivery-transport.mjs';
+
+export const DELIVERY_OBSERVATION_MEMBER = OBSERVATION_MEMBER;
 export const OPENED_FRAME = 'observation-stream-opened.v1';
 export const CLOSED_FRAME = 'observation-stream-closed.v1';
 

@@ -28,6 +28,7 @@ from .cli_invocation_contract import (
     is_declared_delivery,
     is_format_style,
     read_cli_invocation_contract,
+    request_refusal,
     resolve_operation,
 )
 from .delivery_observation import DELIVERY_OBSERVATION_MEMBER
@@ -177,10 +178,6 @@ def _read_declared_operations(data_access: DataAccess) -> dict[str, Any]:
     }
 
 
-def _present(value: object) -> bool:
-    return isinstance(value, str) and len(value) > 0
-
-
 def validate_database_command(envelope: object, command_operations: Mapping[str, Any],
                               cli_invocation_contract: Mapping[str, Any]) -> dict[str, Any]:
     operations = command_operations.get("operations")
@@ -209,63 +206,12 @@ def validate_database_command(envelope: object, command_operations: Mapping[str,
     # member set, types and closed-object rule are data, never a carrier table.
     if not admits_request(request, contract):
         raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
-    if bool(spec.get("subject")) != ("subject" in request) or (spec.get("subject") and not _present(request.get("subject"))):
-        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
-    if not spec.get("subject") and request.get("subject") is not None:
-        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
-    if bool(spec.get("query")) != ("query" in request) or (spec.get("query") and not _present(request.get("query"))):
-        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
-    # An option the declared operation does not offer is not applicable; only a
-    # malformed value for an offered option is an envelope rejection. A declared
-    # `formats: true` admits any named format the carrier offers (the
-    # observation's circuit view), exactly as a declared format list restricts it.
-    if "namespace" in request and not _present(request.get("namespace")):
-        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
-    if "scenario" in request:
-        if not spec.get("scenario"):
-            raise DatabaseCommandRejected("OPTION_NOT_APPLICABLE")
-        if not _present(request.get("scenario")):
-            raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
-    if "as" in request:
-        if not spec.get("views"):
-            raise DatabaseCommandRejected("OPTION_NOT_APPLICABLE")
-        if not _present(request.get("as")):
-            raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
-    if "display" in request and spec.get("display") is not True:
-        raise DatabaseCommandRejected("OPTION_NOT_APPLICABLE")
-    if "inputType" in request and spec.get("inputType") is not True:
-        raise DatabaseCommandRejected("OPTION_NOT_APPLICABLE")
-    if "observationAltitudes" in request and spec.get("observationAltitudes") is not True:
-        raise DatabaseCommandRejected("OPTION_NOT_APPLICABLE")
-    if "format" in request:
-        if not spec.get("formats"):
-            raise DatabaseCommandRejected("OPTION_NOT_APPLICABLE")
-        if not _present(request.get("format")):
-            raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
-    views = spec.get("views")
-    if isinstance(views, list) and "as" in request and request.get("as") not in views:
-        raise DatabaseCommandRejected("CAPABILITY_VIEW_NOT_OFFERED")
-    formats = spec.get("formats")
-    if isinstance(formats, list) and "format" in request and request.get("format") not in formats:
-        raise DatabaseCommandRejected("CAPABILITY_FORMAT_NOT_OFFERED")
-    # `formats: true` admits the declared document's rendering styles and the
-    # named presentations the operation vocabulary offers (an operation that
-    # declares a reader); any other name is refused with the declared format
-    # code rather than rendering another document.
-    if spec.get("formats") is True and "format" in request:
-        if (not is_format_style(request.get("format"), contract)
-                and _named_presentation_operation(command_operations, request.get("format")) is None):
-            raise DatabaseCommandRejected("CAPABILITY_FORMAT_NOT_OFFERED")
-    # Only the narrated view is formatted. A retained circuit is delivered as the
-    # publication retains it, so a format there is refused rather than ignored.
-    if isinstance(formats, list) and "format" in request and (request.get("as") or command_operations.get("defaultView")) != "meaning":
-        raise DatabaseCommandRejected("CAPABILITY_FORMAT_NOT_OFFERED")
-    if spec.get("input") == "required" and "input" not in request:
-        raise DatabaseCommandRejected("CAPABILITY_INPUT_REQUIRED")
-    if spec.get("input") == "rejected" and "input" in request:
-        raise DatabaseCommandRejected(
-            "PREPARATION_INPUT_NOT_OFFERED" if operation == "prepare" else "OPERATION_INPUT_NOT_OFFERED"
-        )
+    # The option rules are the contract's declared admission: which members the
+    # operation offers, the views, formats and input types it admits, and the
+    # refusal each breach carries.
+    refusal = request_refusal(envelope, request, spec, command_operations, contract)
+    if refusal is not None:
+        raise DatabaseCommandRejected(refusal)
     return dict(request)
 
 
@@ -383,7 +329,8 @@ def _apply_observation_presentation(
         raise RuntimeError("OBSERVATION_OUTCOME_NOT_RESOLVED")
     observation_result = outcome.get("result") if isinstance(outcome.get("result"), Mapping) else None
     presentation_request: dict[str, Any] = {
-        "object": spec.get("object") if isinstance(spec.get("object"), str) else "capability",
+        # The presentation is the declared operation's own object and verb.
+        "object": spec["object"],
         "verb": spec.get("verb") if isinstance(spec.get("verb"), str) else named,
         "subject": copy.deepcopy(request.get("subject")),
     }

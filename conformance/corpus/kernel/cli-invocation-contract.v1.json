@@ -1,7 +1,7 @@
 {
   "conformanceType": "kernel-cli-invocation-contract-conformance.v1",
   "corpusId": "cli-invocation-contract.v1",
-  "status": "TARGET - authored 2026-09-25 with the C1-C5 contract turn. The vector is the specification; Node satisfies it. C# and Python must satisfy the same vectors.",
+  "status": "TARGET - authored 2026-09-25 with the C1-C5 contract turn. The vector is the specification; C#, Node and Python satisfy it.",
   "meaning": "The declared CLI invocation contract: the delivery envelope member set, the request shape carried as the contract's own JSON Schema, the declared vocabularies (input types, observation altitudes, format styles, identity expressions), and per-operation option applicability declared by the selected sda-kernel-command-operations.v1 row. The same authority document, inputs and expected refusals hold in every target.",
   "authority": [
     "docs/deterministic-execution-boundary-walk-plan-2026-09-25.md section 10 (C1-C5)",
@@ -12,7 +12,7 @@
   "rules": [
     "The contract document is the authority: the delivery member set, the request shape, the vocabularies and the identity expressions come from it, never from language code.",
     "The request shape is the contract's admitted JSON Schema. A request outside the admitted shape is refused with DATABASE_COMMAND_REJECTED. This includes an undeclared member, a non-boolean display, an empty, duplicate or non-string observation altitude, and an empty string where a non-empty string is required.",
-    "Per-operation option applicability comes from the selected operation row: subject required or refused, query required or refused, scenario, views, formats, display, inputType, observationAltitudes, and input required or rejected.",
+    "Per-operation option applicability is the contract's declared admission (resolution.admitRequest) over the selected operation row: subject required or refused, query required or refused, scenario, views, formats, display, inputType, observationAltitudes, a declared input type, and input required or rejected. It yields the refusal code of the first rule the request breaks.",
     "A vocabulary value the contract does not declare is refused by the entry: an input type outside inputTypes, an altitude outside observationAltitudes, and a subject that does not match the declared identity expression for its object.",
     "A named format is admitted when the contract declares the style or the operation vocabulary declares a named presentation (a row with its own reader); any other name is refused with CAPABILITY_FORMAT_NOT_OFFERED.",
     "Every target resolves the same contract document and the same operation rows. Vectors compare the admission result or the exact refusal code."
@@ -35,7 +35,8 @@
           "readers": { "meaning": "read-capability-meaning", "circuit": "read-retained-publication" }
         },
         "find": { "object": "capability", "query": true, "input": "optional" },
-        "list": { "object": "capability", "subject": false, "input": "rejected", "reader": "list-capabilities" }
+        "list": { "object": "capability", "subject": false, "input": "rejected", "reader": "list-capabilities" },
+        "prepare": { "object": "capability", "subject": true, "input": "rejected", "reader": "prepare-capability" }
       },
       "defaultView": "meaning",
       "defaultFormat": "text"
@@ -187,6 +188,54 @@
       "vectorId": "refuse-delivery-observation-unknown-member",
       "envelope": { "deliveryType": "sfx-command-delivery.v1", "operation": "observe", "request": { "object": "capability", "verb": "observe", "subject": "say-hello-world", "input": {}, "observationAltitudes": ["scenario"] }, "observation": { "sample": true, "stream": "x" } },
       "expect": { "refusal": "DELIVERY_PROTOCOL_REJECTED" }
+    },
+    {
+      "vectorId": "refuse-input-type-undeclared",
+      "operation": "observe",
+      "request": { "object": "capability", "verb": "observe", "subject": "say-hello-world", "input": {}, "inputType": "yaml", "observationAltitudes": ["scenario"] },
+      "expect": { "refusal": "CAPABILITY_INPUT_TYPE_NOT_OFFERED" }
+    },
+    {
+      "vectorId": "refuse-prepare-input",
+      "operation": "prepare",
+      "request": { "object": "capability", "verb": "prepare", "subject": "say-hello-world", "input": {} },
+      "expect": { "refusal": "PREPARATION_INPUT_NOT_OFFERED" }
+    },
+    {
+      "vectorId": "refuse-format-on-retained-view",
+      "operation": "reveal",
+      "request": { "object": "capability", "verb": "reveal", "subject": "say-hello-world", "as": "circuit", "format": "text" },
+      "expect": { "refusal": "CAPABILITY_FORMAT_NOT_OFFERED" }
+    },
+    {
+      "vectorId": "refuse-option-not-applicable-scenario",
+      "operation": "find",
+      "request": { "object": "capability", "verb": "find", "query": "hello", "scenario": "say-hello-world:root" },
+      "expect": { "refusal": "OPTION_NOT_APPLICABLE" }
+    },
+    {
+      "vectorId": "refuse-option-not-applicable-view",
+      "operation": "observe",
+      "request": { "object": "capability", "verb": "observe", "subject": "say-hello-world", "input": {}, "as": "meaning", "observationAltitudes": ["scenario"] },
+      "expect": { "refusal": "OPTION_NOT_APPLICABLE" }
+    },
+    {
+      "vectorId": "refuse-option-not-applicable-input-type",
+      "operation": "reveal",
+      "request": { "object": "capability", "verb": "reveal", "subject": "say-hello-world", "inputType": "json" },
+      "expect": { "refusal": "OPTION_NOT_APPLICABLE" }
+    },
+    {
+      "vectorId": "refuse-option-not-applicable-altitudes",
+      "operation": "reveal",
+      "request": { "object": "capability", "verb": "reveal", "subject": "say-hello-world", "observationAltitudes": ["scenario"] },
+      "expect": { "refusal": "OPTION_NOT_APPLICABLE" }
+    },
+    {
+      "vectorId": "admit-reveal-scenario",
+      "operation": "reveal",
+      "request": { "object": "capability", "verb": "reveal", "subject": "say-hello-world", "scenario": "say-hello-world:root" },
+      "expect": { "admission": "ADMITTED" }
     }
   ],
   "vocabularyVectors": [

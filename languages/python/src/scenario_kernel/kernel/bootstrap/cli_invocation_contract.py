@@ -52,9 +52,19 @@ def contract_document(authority: object) -> dict[str, Any]:
     for member in ("requestSchema", "operationSchema", "identityPatterns"):
         if not isinstance(authority.get(member), Mapping) or not authority[member]:
             raise RuntimeError("CLI_INVOCATION_CONTRACT_MALFORMED:" + member)
+    transport = authority.get("transport")
+    if (not isinstance(transport, Mapping) or not isinstance(transport.get("envelopeIdSchema"), Mapping)
+            or not all(isinstance(transport.get(member), str)
+                       for member in ("deliveryType", "observationMember", "envelopeIdMember"))):
+        raise RuntimeError("CLI_INVOCATION_CONTRACT_MALFORMED:transport")
     resolution = authority.get("resolution")
-    if not isinstance(resolution, Mapping) or not isinstance(resolution.get("resolveOperation"), Mapping):
+    if (not isinstance(resolution, Mapping) or not isinstance(resolution.get("resolveOperation"), Mapping)
+            or not isinstance(resolution.get("admitRequest"), Mapping)):
         raise RuntimeError("CLI_INVOCATION_CONTRACT_MALFORMED:resolution")
+    telemetry = authority.get("observationTelemetry")
+    if (not isinstance(telemetry, Mapping) or not isinstance(telemetry.get("operation"), str)
+            or not isinstance(telemetry.get("request"), Mapping)):
+        raise RuntimeError("CLI_INVOCATION_CONTRACT_MALFORMED:observationTelemetry")
     return dict(authority)
 
 
@@ -141,6 +151,33 @@ def resolve_operation(command_operations: Mapping[str, Any], request: object,
         "request": copy.deepcopy(request) if isinstance(request, Mapping) else None,
     })
     return found if isinstance(found, dict) else None
+
+
+def request_refusal(envelope: Mapping[str, Any], request: Mapping[str, Any], spec: Mapping[str, Any],
+                    command_operations: Mapping[str, Any], contract: Mapping[str, Any]) -> str | None:
+    """The declared request admission: the contract's expression yields the
+    refusal code of the first rule the request breaks, or None. The rules are
+    data; the transformation engine is the only interpreter."""
+
+    operation = envelope.get("operation")
+    refusal = evaluate(dict(contract["resolution"]["admitRequest"]), {
+        "request": copy.deepcopy(dict(request)),
+        "spec": copy.deepcopy(dict(spec)),
+        "vocabulary": copy.deepcopy(dict(command_operations)),
+        "contract": copy.deepcopy(dict(contract)),
+        "operation": operation if isinstance(operation, str) else None,
+    })
+    return refusal if isinstance(refusal, str) else None
+
+
+def telemetry_envelope(contract: Mapping[str, Any]) -> dict[str, Any]:
+    """The delivery the carrier sends to resolve the declared observation telemetry."""
+
+    return {
+        "deliveryType": contract["deliveryType"],
+        "operation": contract["observationTelemetry"]["operation"],
+        "request": copy.deepcopy(dict(contract["observationTelemetry"]["request"])),
+    }
 
 
 def input_type_offered(value: object, contract: Mapping[str, Any]) -> bool:

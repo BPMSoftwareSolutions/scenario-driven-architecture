@@ -417,9 +417,9 @@ public static class KernelEntry
             throw new CarrierError("DELIVERY_PROTOCOL_REJECTED", $"Envelope must be valid JSON: {error.Message}", 2);
         }
         if (envelope is not JsonObject closed
-            || closed["deliveryType"]?.GetValue<string>() != "sfx-command-delivery.v1")
+            || closed["deliveryType"]?.GetValue<string>() != DeliveryTransport.DeliveryType)
             throw new CarrierError("DELIVERY_PROTOCOL_REJECTED",
-                "Expected a closed sfx-command-delivery.v1 envelope.", 2);
+                $"Expected a closed {DeliveryTransport.DeliveryType} envelope.", 2);
         return closed;
     }
 
@@ -570,19 +570,9 @@ public static class KernelEntry
             // (read-observation-telemetry-authority), read once through the
             // same declared-invocation path; the seam applies it. A delivery
             // that is not sampled has no sink and resolves nothing.
+            cliInvocationContract ??= await CliInvocationContract.ReadAsync(dataAccess);
             var telemetry = await CommandCarrier.ExecuteDatabaseCommandAsync(
-                new JsonObject
-                {
-                    ["deliveryType"] = "sfx-command-delivery.v1",
-                    ["operation"] = "invoke",
-                    ["request"] = new JsonObject
-                    {
-                        ["object"] = "capability",
-                        ["verb"] = "invoke",
-                        ["subject"] = "read-observation-telemetry-authority",
-                        ["input"] = new JsonObject { ["contractId"] = "observation-telemetry-request.v1" }
-                    }
-                },
+                CliInvocationContract.TelemetryEnvelope(cliInvocationContract),
                 bootConfiguration.SdaRoot, dataAccess, evidence, session, commandOperations,
                 cancellationToken: cancellationToken,
                 credentialStoreRealizationId: bootConfiguration.CredentialVault.RealizationId,

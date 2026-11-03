@@ -64,18 +64,6 @@ public static class CommandCarrier
         };
     }
 
-    private static bool Present(JsonNode? value) => value is JsonValue text
-        && text.TryGetValue<string>(out var content) && content.Length > 0;
-
-    private static bool IsTrue(JsonNode? value) => value is JsonValue flag
-        && flag.TryGetValue<bool>(out var content) && content;
-
-    // A declared format may be a list (the reading restricts the presentation) or
-    // `true` (any named format the carrier offers is admitted). The declared
-    // authority uses the boolean form for the observation's circuit view; a
-    // carrier that only honors the list form collapses a declared command.
-    private static bool OffersAnyFormat(JsonObject spec) => spec["formats"] is JsonArray || IsTrue(spec["formats"]);
-
     /// <summary>
     /// The declared spec for a request: the contract's resolution expression
     /// selects it by the pair (object, verb).
@@ -166,72 +154,11 @@ public static class CommandCarrier
         // The request shape is the contract's own admitted schema; the declared
         // member set, types and closed-object rule are data, never a carrier table.
         CliInvocationContract.AdmitRequest(request, contract);
-        var subject = spec["subject"]?.GetValue<bool>() == true;
-        if (subject != request.ContainsKey("subject") || (subject && !Present(request["subject"])))
-            throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
-        if (!subject && request["subject"] is not null)
-            throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
-        var needsQuery = spec["query"]?.GetValue<bool>() == true;
-        if (needsQuery != request.ContainsKey("query") || (needsQuery && !Present(request["query"])))
-            throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
-        if (request.ContainsKey("namespace") && !Present(request["namespace"]))
-            throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
-        // An option the declared operation does not offer is exactly that: not
-        // applicable. Only a malformed value for an offered option is an
-        // envelope rejection.
-        if (request.ContainsKey("scenario"))
-        {
-            if (spec["scenario"]?.GetValue<bool>() != true)
-                throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
-            if (!Present(request["scenario"]))
-                throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
-        }
-        if (request.ContainsKey("as"))
-        {
-            if (spec["views"] is not JsonArray)
-                throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
-            if (!Present(request["as"]))
-                throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
-        }
-        if (request.ContainsKey("display") && spec["display"]?.GetValue<bool>() != true)
-            throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
-        if (request.ContainsKey("inputType") && spec["inputType"]?.GetValue<bool>() != true)
-            throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
-        if (request.ContainsKey("observationAltitudes") && spec["observationAltitudes"]?.GetValue<bool>() != true)
-            throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
-        if (request.ContainsKey("format"))
-        {
-            if (!OffersAnyFormat(spec))
-                throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
-            if (!Present(request["format"]))
-                throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
-        }
-        if (spec["views"] is JsonArray views && request["as"] is not null
-            && !views.Any(view => view?.GetValue<string>() == request["as"]!.GetValue<string>()))
-            throw new DatabaseCommandRejectedException("CAPABILITY_VIEW_NOT_OFFERED");
-        if (spec["formats"] is JsonArray formats && request["format"] is not null
-            && !formats.Any(format => format?.GetValue<string>() == request["format"]!.GetValue<string>()))
-            throw new DatabaseCommandRejectedException("CAPABILITY_FORMAT_NOT_OFFERED");
-        // A declared `formats: true` admits the declared document's rendering
-        // styles and any presentation the declared operation vocabulary offers
-        // (an operation that declares a reader). Any other name is refused with
-        // the declared format code rather than rendering another document.
-        if (IsTrue(spec["formats"]) && request["format"] is not null)
-        {
-            var named = request["format"]!.GetValue<string>();
-            if (!CliInvocationContract.IsFormatStyle(named, contract) && ResolveNamedPresentationOperation(commandOperations, named) is null)
-                throw new DatabaseCommandRejectedException("CAPABILITY_FORMAT_NOT_OFFERED");
-        }
-        // Only the narrated view is formatted. A retained circuit is delivered as
-        // the publication retains it, so a format there is refused rather than ignored.
-        if (spec["formats"] is JsonArray && request["format"] is not null
-            && (request["as"]?.GetValue<string>() ?? commandOperations["defaultView"]?.GetValue<string>()) != "meaning")
-            throw new DatabaseCommandRejectedException("CAPABILITY_FORMAT_NOT_OFFERED");
-        if (spec["input"]?.GetValue<string>() == "required" && !request.ContainsKey("input"))
-            throw new DatabaseCommandRejectedException("CAPABILITY_INPUT_REQUIRED");
-        if (spec["input"]?.GetValue<string>() == "rejected" && request.ContainsKey("input"))
-            throw new DatabaseCommandRejectedException(
-                operation == "prepare" ? "PREPARATION_INPUT_NOT_OFFERED" : "OPERATION_INPUT_NOT_OFFERED");
+        // The option rules are the contract's declared admission: which members
+        // the operation offers, the views, formats and input types it admits, and
+        // the refusal each breach carries.
+        if (CliInvocationContract.RequestRefusal(closed, request, spec, commandOperations, contract) is { } refusal)
+            throw new DatabaseCommandRejectedException(refusal);
         return (JsonObject)request.DeepClone();
     }
 
@@ -333,10 +260,12 @@ public static class CommandCarrier
         if (result["outcome"] is not JsonObject observation)
             throw new InvalidOperationException("OBSERVATION_OUTCOME_NOT_RESOLVED");
         var observationResult = observation["result"] as JsonObject;
+        // The presentation is the declared operation's own object and verb.
+        var presentation = (JsonObject)authority["operations"]![named]!;
         var presentationRequest = new JsonObject
         {
-            ["object"] = "capability",
-            ["verb"] = named,
+            ["object"] = presentation["object"]!.DeepClone(),
+            ["verb"] = presentation["verb"]?.DeepClone() ?? named,
             ["subject"] = request["subject"]?.DeepClone()
         };
         if (request["namespace"] is not null)

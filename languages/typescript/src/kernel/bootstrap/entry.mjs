@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
+import { DELIVERY_TYPE } from './delivery-transport.mjs';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
@@ -12,7 +13,8 @@ import { declarationsFor } from './declaration-cache.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { executeDatabaseCommand, createObservationFilter, declaredOperation, loadCommandOperations } from './command-carrier.mjs';
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
-import { declaredIdentity, declaredInputTypeOffered, declaredObservationAltitudesOffered, loadCliInvocationContract }
+import { declaredIdentity, declaredInputTypeOffered, declaredObservationAltitudesOffered, declaredTelemetryEnvelope,
+  loadCliInvocationContract }
   from './cli-invocation-contract.mjs';
 import { emitDisplay, observationLine, createStreamClock } from './display-output.mjs';
 import { runProject } from './project.mjs';
@@ -298,8 +300,8 @@ async function readEnvelope(stdin) {
   try { envelope = JSON.parse(text.replace(/^\uFEFF/, '')); }
   catch (error) { throw new KernelCarrierError('DELIVERY_PROTOCOL_REJECTED', `Envelope must be valid JSON: ${error.message}`, 2); }
   if (envelope === null || typeof envelope !== 'object' || Array.isArray(envelope)
-    || envelope.deliveryType !== 'sfx-command-delivery.v1') {
-    throw new KernelCarrierError('DELIVERY_PROTOCOL_REJECTED', 'Expected a closed sfx-command-delivery.v1 envelope.', 2);
+    || envelope.deliveryType !== DELIVERY_TYPE) {
+    throw new KernelCarrierError('DELIVERY_PROTOCOL_REJECTED', `Expected a closed ${DELIVERY_TYPE} envelope.`, 2);
   }
   return envelope;
 }
@@ -309,9 +311,9 @@ async function readEnvelope(stdin) {
 // sampled delivery through the same declared-invocation path; the seam applies
 // it. A delivery that is not sampled has no sink and resolves nothing.
 export async function readObservationTelemetry(context) {
-  const telemetry = await executeDatabaseCommand({ deliveryType: 'sfx-command-delivery.v1', operation: 'invoke',
-    request: { object: 'capability', verb: 'invoke', subject: 'read-observation-telemetry-authority',
-      input: { contractId: 'observation-telemetry-request.v1' } } }, context);
+  const cliInvocationContract = await loadCliInvocationContract(context);
+  const telemetry = await executeDatabaseCommand(declaredTelemetryEnvelope(cliInvocationContract),
+    { ...context, cliInvocationContract });
   return createObservationFilter(telemetry?.outcome?.result?.outcome ?? telemetry?.outcome?.result);
 }
 
@@ -550,7 +552,7 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
         // carries the canonical result and asks only what was requested.
         else if (!json && request.display === undefined && declaredSpec?.display === true) request.display = true;
       }
-      return { deliveryType: 'sfx-command-delivery.v1', operation: parsed.verb, request };
+      return { deliveryType: cliInvocationContract.deliveryType, operation: parsed.verb, request };
     };
     let envelope = {};
     if (values['stdin-envelope']) {

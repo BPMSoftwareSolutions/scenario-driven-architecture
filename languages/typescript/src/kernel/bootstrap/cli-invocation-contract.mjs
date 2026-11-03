@@ -35,8 +35,14 @@ function contractDocument(authority) {
     throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:requestSchema');
   if (!object(authority.operationSchema) || Object.keys(authority.operationSchema).length === 0)
     throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:operationSchema');
-  if (!object(authority.resolution?.resolveOperation))
+  if (!object(authority.transport) || !object(authority.transport.envelopeIdSchema)
+    || ['deliveryType', 'observationMember', 'envelopeIdMember'].some(member => typeof authority.transport[member] !== 'string'))
+    throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:transport');
+  if (!object(authority.resolution?.resolveOperation) || !object(authority.resolution?.admitRequest))
     throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:resolution');
+  if (!object(authority.observationTelemetry) || typeof authority.observationTelemetry.operation !== 'string'
+    || !object(authority.observationTelemetry.request))
+    throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:observationTelemetry');
   if (!object(authority.identityPatterns) || Object.keys(authority.identityPatterns).length === 0)
     throw new Error('CLI_INVOCATION_CONTRACT_MALFORMED:identityPatterns');
   return Object.freeze({ ...authority });
@@ -129,6 +135,23 @@ export function resolveDeclaredOperation(commandOperations, request, cliInvocati
   const found = evaluateExpression(cliInvocationContract.resolution.resolveOperation,
     { operations: commandOperations?.operations ?? {}, request: object(request) ? request : null });
   return object(found) ? found : undefined;
+}
+
+// The declared request admission: the contract's expression yields the refusal
+// code of the first rule the request breaks, or null. The rules are data; the
+// shared transformation engine is the only interpreter.
+export function declaredRequestRefusal(envelope, request, spec, commandOperations, cliInvocationContract) {
+  const refusal = evaluateExpression(cliInvocationContract.resolution.admitRequest, {
+    request, spec, vocabulary: commandOperations, contract: cliInvocationContract,
+    operation: typeof envelope?.operation === 'string' ? envelope.operation : null
+  });
+  return typeof refusal === 'string' ? refusal : null;
+}
+
+// The delivery the carrier sends to resolve the declared observation telemetry.
+export function declaredTelemetryEnvelope(cliInvocationContract) {
+  return { deliveryType: cliInvocationContract.deliveryType, operation: cliInvocationContract.observationTelemetry.operation,
+    request: structuredClone(cliInvocationContract.observationTelemetry.request) };
 }
 
 // The declared vocabularies the entry applies. Values are compared against the

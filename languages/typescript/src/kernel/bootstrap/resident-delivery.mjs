@@ -5,6 +5,7 @@
 // timeout and the failure envelope are resolver-floor mechanics; a failure
 // writes the same closed result the process delivery writes and terminates
 // the process, and the host respawns it.
+import { DELIVERY_TYPE } from './delivery-transport.mjs';
 import { admitDeliveryObservation } from './delivery-observation.mjs';
 
 export const MAXIMUM_RESIDENT_LINE_BYTES = 8 * 1024 * 1024;
@@ -34,8 +35,8 @@ export function parseResidentEnvelope(text) {
   try { envelope = JSON.parse(text.replace(/^\uFEFF/, '')); }
   catch (error) { throw new ResidentDeliveryError('DELIVERY_PROTOCOL_REJECTED', `Envelope must be valid JSON: ${error.message}`); }
   if (envelope === null || typeof envelope !== 'object' || Array.isArray(envelope)
-    || envelope.deliveryType !== 'sfx-command-delivery.v1')
-    throw new ResidentDeliveryError('DELIVERY_PROTOCOL_REJECTED', 'Expected a closed sfx-command-delivery.v1 envelope.');
+    || envelope.deliveryType !== DELIVERY_TYPE)
+    throw new ResidentDeliveryError('DELIVERY_PROTOCOL_REJECTED', `Expected a closed ${DELIVERY_TYPE} envelope.`);
   return envelope;
 }
 

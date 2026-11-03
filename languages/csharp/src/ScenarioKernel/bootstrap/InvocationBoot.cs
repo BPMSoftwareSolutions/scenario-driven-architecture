@@ -17,8 +17,6 @@ namespace ScenarioKernel.Bootstrap;
 /// </summary>
 public static class InvocationBoot
 {
-    private static readonly string[] InputTypes = ["json", "text", "number", "boolean"];
-
     public static async Task<JsonObject> InvokeDeclaredCapabilityInSessionAsync(
         JsonObject request,
         IReadSession readQuery,

@@ -16,7 +16,7 @@ namespace ScenarioKernel.Bootstrap;
 /// </summary>
 public sealed class DeliveryObservation
 {
-    public const string Member = "observation";
+    public const string Member = DeliveryTransport.ObservationMember;
     public const string OpenedFrame = "observation-stream-opened.v1";
     public const string ClosedFrame = "observation-stream-closed.v1";
 

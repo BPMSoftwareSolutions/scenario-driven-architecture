@@ -42,7 +42,6 @@ from .trusted_invocation_authority import (
     verify_trusted_invocation,
 )
 
-_INPUT_TYPES = ("json", "text", "number", "boolean")
 
 # The declared read that resolves a projected application reference
 # (`{ref, digest}`) to the selected AUTHORITY's document bytes. The ref stays
@@ -157,9 +156,13 @@ def _set_input_path(target: dict[str, Any], path: str, value: object) -> dict[st
 def _build_canonical_input(declared: object, input_type: str, raw: object) -> dict[str, Any]:
     if not isinstance(declared, Mapping) or not isinstance(declared.get("contract"), str) or not isinstance(declared.get("path"), str):
         raise CapabilityInputError("CAPABILITY_INPUT_NOT_DECLARED")
-    if input_type not in _INPUT_TYPES or input_type == "json":
+    # The declared input types are the contract's, admitted with the request; a
+    # typed scalar is coerced by its native primitive, and a type no primitive
+    # coerces is refused.
+    coerce = {"number": float, "boolean": lambda text: text is True or text == "true", "text": str}.get(input_type)
+    if coerce is None:
         raise CapabilityInputError("CAPABILITY_INPUT_TYPE_NOT_OFFERED")
-    value: object = float(raw) if input_type == "number" else (raw is True or raw == "true") if input_type == "boolean" else str(raw)
+    value: object = coerce(raw)
     canonical = _set_input_path({"contractId": declared["contract"]}, declared["path"], value)
     fields = declared.get("fields")
     if isinstance(fields, Mapping):

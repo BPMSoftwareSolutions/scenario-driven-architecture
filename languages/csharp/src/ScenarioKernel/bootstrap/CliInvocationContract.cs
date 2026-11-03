@@ -72,8 +72,16 @@ public static class CliInvocationContract
         foreach (var member in new[] { "requestSchema", "operationSchema", "identityPatterns" })
             if (contract[member] is not JsonObject { Count: > 0 })
                 throw new InvalidOperationException("CLI_INVOCATION_CONTRACT_MALFORMED:" + member);
-        if (contract["resolution"]?["resolveOperation"] is not JsonObject)
+        if (contract["transport"] is not JsonObject transport || transport["envelopeIdSchema"] is not JsonObject
+            || new[] { "deliveryType", "observationMember", "envelopeIdMember" }.Any(member =>
+                transport[member] is not JsonValue value || !value.TryGetValue<string>(out _)))
+            throw new InvalidOperationException("CLI_INVOCATION_CONTRACT_MALFORMED:transport");
+        if (contract["resolution"]?["resolveOperation"] is not JsonObject || contract["resolution"]?["admitRequest"] is not JsonObject)
             throw new InvalidOperationException("CLI_INVOCATION_CONTRACT_MALFORMED:resolution");
+        if (contract["observationTelemetry"] is not JsonObject telemetry
+            || telemetry["operation"] is not JsonValue operation || !operation.TryGetValue<string>(out _)
+            || telemetry["request"] is not JsonObject)
+            throw new InvalidOperationException("CLI_INVOCATION_CONTRACT_MALFORMED:observationTelemetry");
         return contract;
     }
 
@@ -143,6 +151,34 @@ public static class CliInvocationContract
         return new System.Text.RegularExpressions.Regex(pattern?.GetValue<string>()
             ?? throw new InvalidOperationException("CLI_INVOCATION_CONTRACT_MALFORMED:identityPatterns"));
     }
+
+    /// <summary>
+    /// The declared request admission: the contract's expression yields the
+    /// refusal code of the first rule the request breaks, or null. The rules are
+    /// data; the transformation engine is the only interpreter.
+    /// </summary>
+    public static string? RequestRefusal(JsonObject envelope, JsonObject request, JsonObject spec, JsonObject commandOperations, JsonObject contract)
+    {
+        var refusal = new SemanticTransformationEngine().TransformInScope(contract["resolution"]!["admitRequest"]!.AsObject(),
+            new Dictionary<string, JsonNode?>
+            {
+                ["request"] = request.DeepClone(),
+                ["spec"] = spec.DeepClone(),
+                ["vocabulary"] = commandOperations.DeepClone(),
+                ["contract"] = contract.DeepClone(),
+                ["operation"] = envelope["operation"] is JsonValue operation && operation.TryGetValue<string>(out var name)
+                    ? JsonValue.Create(name) : null
+            });
+        return refusal is JsonValue code && code.TryGetValue<string>(out var text) ? text : null;
+    }
+
+    /// <summary>The delivery the carrier sends to resolve the declared observation telemetry.</summary>
+    public static JsonObject TelemetryEnvelope(JsonObject contract) => new()
+    {
+        ["deliveryType"] = contract["deliveryType"]!.DeepClone(),
+        ["operation"] = contract["observationTelemetry"]!["operation"]!.DeepClone(),
+        ["request"] = contract["observationTelemetry"]!["request"]!.DeepClone()
+    };
 
     /// <summary>The contract's document rendering styles.</summary>
     public static bool IsFormatStyle(string format, JsonObject contract) => Contains(contract["formatStyles"], format);

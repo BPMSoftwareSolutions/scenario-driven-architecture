@@ -17,9 +17,10 @@ import threading
 from typing import Any, Callable, Mapping
 
 from .observation import observation_timestamp
+from .delivery_transport import OBSERVATION_MEMBER
 from .observation_channel import ObservationSinks
 
-DELIVERY_OBSERVATION_MEMBER = "observation"
+DELIVERY_OBSERVATION_MEMBER = OBSERVATION_MEMBER
 OPENED_FRAME = "observation-stream-opened.v1"
 CLOSED_FRAME = "observation-stream-closed.v1"
 

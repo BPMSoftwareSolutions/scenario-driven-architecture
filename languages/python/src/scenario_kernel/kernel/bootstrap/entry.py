@@ -29,8 +29,10 @@ from .cli_invocation_contract import (
     observation_altitudes_offered,
     read_cli_invocation_contract,
     resolve_operation,
+    telemetry_envelope,
 )
 from .command_carrier import execute_database_command, read_command_operations
+from .delivery_transport import DELIVERY_TYPE
 from .data_access import create_data_access
 from .declared_read_port import resolve_declared_read_port
 from .database_connect_boundary import connection_string, create_database_connect_boundary
@@ -386,9 +388,9 @@ def _read_envelope(stdin: TextIO) -> dict[str, Any]:
         raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", f"Envelope must be valid JSON: {error}", 2) from error
     if (
         not isinstance(envelope, dict)
-        or envelope.get("deliveryType") != "sfx-command-delivery.v1"
+        or envelope.get("deliveryType") != DELIVERY_TYPE
     ):
-        raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", "Expected a closed sfx-command-delivery.v1 envelope.", 2)
+        raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", f"Expected a closed {DELIVERY_TYPE} envelope.", 2)
     return envelope
 
 
@@ -465,23 +467,15 @@ def _read_observation_telemetry(
     resolves nothing.
     """
 
+    contract = cli_invocation_contract if cli_invocation_contract is not None else read_cli_invocation_contract(data_access)
     telemetry = execute_database_command(
-        {
-            "deliveryType": "sfx-command-delivery.v1",
-            "operation": "invoke",
-            "request": {
-                "object": "capability",
-                "verb": "invoke",
-                "subject": "read-observation-telemetry-authority",
-                "input": {"contractId": "observation-telemetry-request.v1"},
-            },
-        },
+        telemetry_envelope(contract),
         sda_root=boot_configuration.sda_root,
         data_access=data_access,
         session_evidence=session_evidence,
         read_query=read_query,
         command_operations=command_operations,
-        cli_invocation_contract=cli_invocation_contract,
+        cli_invocation_contract=contract,
     )
     telemetry_result = (telemetry.get("outcome") or {}).get("result")
     authority_document = (
@@ -696,8 +690,8 @@ def _resident_envelope(line: str) -> dict[str, Any]:
         envelope = json.loads(line)
     except ValueError as error:
         raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", f"Envelope must be valid JSON: {error}", 2) from error
-    if not isinstance(envelope, dict) or envelope.get("deliveryType") != "sfx-command-delivery.v1":
-        raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", "Expected a closed sfx-command-delivery.v1 envelope.", 2)
+    if not isinstance(envelope, dict) or envelope.get("deliveryType") != DELIVERY_TYPE:
+        raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", f"Expected a closed {DELIVERY_TYPE} envelope.", 2)
     return envelope
 
 

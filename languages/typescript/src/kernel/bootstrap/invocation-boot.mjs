@@ -58,8 +58,6 @@ export async function loadExpressionEvaluator(sdaRoot) {
   return expressionEvaluators.get(url.href);
 }
 
-const INPUT_TYPES = new Set(['json', 'text', 'number', 'boolean']);
-
 function setInputPath(target, path, value) {
   const segments = path.split('.');
   let current = target;
@@ -73,8 +71,12 @@ function setInputPath(target, path, value) {
 // declared field defaults the capability states for its CLI surface.
 function buildCanonicalInput(declared, type, raw) {
   if (!declared || typeof declared.contract !== 'string' || typeof declared.path !== 'string') throw new Error('CAPABILITY_INPUT_NOT_DECLARED');
-  if (!INPUT_TYPES.has(type) || type === 'json') throw new Error('CAPABILITY_INPUT_TYPE_NOT_OFFERED');
-  const value = type === 'number' ? Number(raw) : type === 'boolean' ? raw === true || raw === 'true' : String(raw);
+  // The declared input types are the contract's, admitted with the request; a
+  // typed scalar is coerced by its native primitive, and a type no primitive
+  // coerces is refused.
+  const value = type === 'number' ? Number(raw) : type === 'boolean' ? raw === true || raw === 'true'
+    : type === 'text' ? String(raw) : undefined;
+  if (value === undefined) throw new Error('CAPABILITY_INPUT_TYPE_NOT_OFFERED');
   const input = setInputPath({ contractId: declared.contract }, declared.path, value);
   for (const [path, defaultValue] of Object.entries(declared.fields ?? {})) setInputPath(input, path, defaultValue);
   return input;

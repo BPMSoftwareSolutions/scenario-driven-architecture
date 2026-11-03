@@ -13,7 +13,7 @@ import { assembledAuthorityCount, authoritiesSince } from './authority-read.mjs'
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE, executionGraphCapturedRecord }
   from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
-import { admitCliDeliveryObservation, admitCliInvocationRequest, admitCommandOperations, loadCliInvocationContract,
+import { admitCliDeliveryObservation, admitCliInvocationRequest, admitCommandOperations, declaredRequestRefusal, loadCliInvocationContract,
   resolveDeclaredOperation } from './cli-invocation-contract.mjs';
 import { DELIVERY_OBSERVATION_MEMBER } from './delivery-observation.mjs';
 
@@ -146,52 +146,14 @@ export function validateDatabaseCommand(envelope, commandOperations, cliInvocati
   const spec = resolved?.value ?? (Object.hasOwn(operations, envelope.operation) ? operations[envelope.operation] : undefined);
   const declaredVerb = spec?.verb ?? envelope.operation;
   if (!spec || !object(request) || request.object !== spec.object || request.verb !== declaredVerb) throw new Error('DATABASE_OPERATION_NOT_OFFERED');
-  const present = value => typeof value === 'string' && value.length > 0;
   // The request shape is the contract's own admitted schema; the declared
   // member set, types and closed-object rule are data, never a carrier table.
   admitCliInvocationRequest(request, cliInvocationContract);
-  if ((spec.subject ? !present(request.subject) : request.subject !== undefined)
-    || (spec.query ? !present(request.query) : request.query !== undefined)) throw new Error('DATABASE_COMMAND_REJECTED');
-  // An option the declared operation does not offer is not applicable; only a
-  // malformed value for an offered option is an envelope rejection. A declared
-  // `formats: true` admits any named format the carrier offers (the
-  // observation's circuit view), exactly as a declared format list restricts it.
-  if (request.namespace !== undefined && !present(request.namespace)) throw new Error('DATABASE_COMMAND_REJECTED');
-  if (request.scenario !== undefined) {
-    if (!spec.scenario) throw new Error('OPTION_NOT_APPLICABLE');
-    if (!present(request.scenario)) throw new Error('DATABASE_COMMAND_REJECTED');
-  }
-  if (request.as !== undefined) {
-    if (!spec.views) throw new Error('OPTION_NOT_APPLICABLE');
-    if (!present(request.as)) throw new Error('DATABASE_COMMAND_REJECTED');
-  }
-  if (request.display !== undefined && spec.display !== true) throw new Error('OPTION_NOT_APPLICABLE');
-  if (request.inputType !== undefined && spec.inputType !== true) throw new Error('OPTION_NOT_APPLICABLE');
-  if (request.observationAltitudes !== undefined && spec.observationAltitudes !== true) throw new Error('OPTION_NOT_APPLICABLE');
-  if (request.format !== undefined) {
-    if (!spec.formats) throw new Error('OPTION_NOT_APPLICABLE');
-    if (!present(request.format)) throw new Error('DATABASE_COMMAND_REJECTED');
-  }
-  if (spec.observationAltitudes === true && request.observationAltitudes !== undefined
-    && (!Array.isArray(request.observationAltitudes) || request.observationAltitudes.length === 0
-      || !request.observationAltitudes.every(altitude => typeof altitude === 'string' && altitude.length > 0)
-      || new Set(request.observationAltitudes).size !== request.observationAltitudes.length))
-    throw new Error('CAPABILITY_OBSERVATION_ALTITUDE_NOT_OFFERED');
-  if (spec.views && request.as !== undefined && !spec.views.includes(request.as)) throw new Error('CAPABILITY_VIEW_NOT_OFFERED');
-  // A declared format list restricts the reading; `true` admits the declared
-  // document's rendering styles and the named presentations the operation
-  // vocabulary offers (an operation that declares a reader), and refuses any
-  // other name with the declared format code rather than rendering another
-  // document.
-  if (Array.isArray(spec.formats) && request.format !== undefined && !spec.formats.includes(request.format)) throw new Error('CAPABILITY_FORMAT_NOT_OFFERED');
-  if (spec.formats === true && request.format !== undefined
-    && !cliInvocationContract.formatStyles.includes(request.format) && namedPresentationOperation(commandOperations, request.format) === undefined)
-    throw new Error('CAPABILITY_FORMAT_NOT_OFFERED');
-  // Only the narrated view is formatted. A retained circuit is delivered as the
-  // publication retains it, so a format there is refused rather than ignored.
-  if (Array.isArray(spec.formats) && request.format !== undefined && (request.as ?? commandOperations.defaultView) !== 'meaning') throw new Error('CAPABILITY_FORMAT_NOT_OFFERED');
-  if (spec.input === 'required' && !Object.hasOwn(request, 'input')) throw new Error('CAPABILITY_INPUT_REQUIRED');
-  if (spec.input === 'rejected' && Object.hasOwn(request, 'input')) throw new Error(envelope.operation === 'prepare' ? 'PREPARATION_INPUT_NOT_OFFERED' : 'OPERATION_INPUT_NOT_OFFERED');
+  // The option rules are the contract's declared admission: which members the
+  // operation offers, the views, formats and input types it admits, and the
+  // refusal each breach carries.
+  const refusal = declaredRequestRefusal(envelope, request, spec, commandOperations, cliInvocationContract);
+  if (refusal !== null) throw new Error(refusal);
   return request;
 }
 

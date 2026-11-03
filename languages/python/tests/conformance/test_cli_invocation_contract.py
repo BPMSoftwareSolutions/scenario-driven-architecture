@@ -17,6 +17,8 @@ from scenario_kernel.kernel.bootstrap.cli_invocation_contract import (
     input_type_offered,
     observation_altitudes_offered,
 )
+from scenario_kernel.adapters.core import _matches_schema
+from scenario_kernel.kernel.bootstrap import delivery_transport
 from scenario_kernel.kernel.bootstrap.command_carrier import validate_database_command
 
 from .repository_paths import REPOSITORY_ROOT
@@ -47,6 +49,19 @@ def test_the_corpus_and_the_admitted_contract_agree() -> None:
     assert _CONTRACT["contractType"] == "cli-invocation-contract.v1"
     assert _CONTRACT["requestSchemaId"] == _read("kernel/schemas/cli-invocation-request.v1.schema.json")["$id"]
     assert _CONTRACT["requestFields"] == list(_CONTRACT["requestSchema"]["properties"])
+    # The contract is admitted by its own schema.
+    assert _matches_schema(_read("kernel/schemas/cli-invocation-contract.v1.schema.json"), _CONTRACT)
+
+
+def test_the_transport_ground_is_the_declared_contract_s() -> None:
+    # What the transport reads before any declared read is the contract's
+    # transport member, value for value.
+    transport = _CONTRACT["transport"]
+    assert delivery_transport.DELIVERY_TYPE == _CONTRACT["deliveryType"] == transport["deliveryType"]
+    assert delivery_transport.OBSERVATION_MEMBER == transport["observationMember"]
+    assert delivery_transport.ENVELOPE_ID_MEMBER == transport["envelopeIdMember"]
+    assert delivery_transport.ENVELOPE_ID_PATTERN == transport["envelopeIdSchema"]["pattern"]
+    assert {delivery_transport.OBSERVATION_MEMBER, delivery_transport.ENVELOPE_ID_MEMBER} <= set(_CONTRACT["deliveryMembers"])
 
 
 def test_carrier_admission_vectors() -> None:

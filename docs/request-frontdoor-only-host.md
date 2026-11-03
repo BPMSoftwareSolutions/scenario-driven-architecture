@@ -31,3 +31,61 @@ under concurrent envelopes.
 Conformance, in each kernel's declared-read port suite: one host provider module resolved twice
 through the generic resolver keeps its count across the resolutions. The test fails on the python
 kernel at `24ce0c2`.
+
+## 3. Decided: the carrier's rules are the contract's
+
+Every kernel hand-coded the carrier's option rules: which request members an operation offers, the
+views, formats and input types it admits, and the refusal each breach carries, including the
+literal `"meaning"` view and `operation == "prepare"`. Every kernel also built the telemetry read's
+envelope in code, naming the capability `read-observation-telemetry-authority` and the contract
+`observation-telemetry-request.v1`. One revision of `sda-kernel-cli-invocation-contract.v1`
+declares them:
+
+- **`resolution.admitRequest`:** an expression over `request`, `spec`, `vocabulary`, `contract` and
+  `operation` that yields the refusal code of the first rule the request breaks, or null. Each
+  kernel's transformation engine evaluates it; the carrier throws the code it yields. The rules and
+  their order are those every kernel coded, and the shared corpus
+  (`conformance/corpus/kernel/cli-invocation-contract.v1.json`) now covers each refusal code,
+  `PREPARATION_INPUT_NOT_OFFERED`, `CAPABILITY_INPUT_TYPE_NOT_OFFERED` and the retained-view
+  format rule among them.
+- **`observationTelemetry`:** the operation and request of the telemetry read. The carrier sends
+  `{deliveryType, operation, request}` from it.
+- **Input types:** the invocation boots no longer carry their own list. The request's input type is
+  admitted against `inputTypes`; the boot's coercion of a typed scalar (`text`, `number`,
+  `boolean`) is the native primitive, and a type no primitive coerces is refused.
+- **Presentation:** an observation's named presentation is requested with the presentation
+  operation's declared object and verb, not a literal `capability`.
+- **`transport` and `envelopeId`:** see section 4.
+
+The contract's own schema (`kernel/schemas/cli-invocation-contract.v1.schema.json`) admits the new
+members, and every kernel now proves the contract is admitted by it.
+
+## 4. The transport's ground
+
+A transport reads some members before any declared read, so before this contract is resolved: the
+delivery's type, the member that decides its observation (S1 and S2 decide sampling before the
+session begins), and, for concurrent envelopes, the member that names an envelope. Like the boot's
+one fixed ground read, these cannot come from the authority they lead to. They are declared in the
+contract's `transport` member and kept in one module per kernel (`DeliveryTransport.cs`,
+`delivery-transport.mjs`, `delivery_transport.py`), and every kernel proves those constants equal
+the declared values. Everything after the transport is the contract's.
+
+Still hand-coded, recorded for the next turn:
+
+- the observation stream's frame identities (`observation-stream-opened.v1`,
+  `observation-stream-closed.v1`), which the transport writes and the delivery-observation
+  authority declares;
+- the installers' carrier identity (`KernelInstallContract.CarrierContract`, `CARRIER_CONTRACT`);
+- node's `project` verb, served by the delivery outside the declared vocabulary.
+
+## 5. The estate step
+
+The kernels require the revised contract: a kernel built from this change refuses the estate's
+current copy with `CLI_INVOCATION_CONTRACT_MALFORMED`. The estate is redeclared first, through its
+mandatory flight process (`sfx-embody/AGENTS.md`):
+`sfx-embody/sql/migrations/redeclare-kernel-cli-invocation-contract-admission.sql` (preflight,
+`ROLLBACK`) and its `.commit.sql` twin re-declare the authority with the exact bytes of
+`kernel/contracts/cli/cli-invocation-contract.v1.json`, as
+`redeclare-kernel-cli-invocation-contract.sql` did before. Until the flight lands, the tests that
+run against the live estate (`@requires_connection` in the python suite) refuse the old copy; CI
+does not run them.

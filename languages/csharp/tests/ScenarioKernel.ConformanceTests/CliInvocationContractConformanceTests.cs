@@ -1,5 +1,8 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Schema;
 using ScenarioKernel.Bootstrap;
+using ScenarioKernel.Contracts;
 using Xunit;
 
 namespace ScenarioKernel.ConformanceTests;
@@ -32,6 +35,28 @@ public sealed class CliInvocationContractConformanceTests
             contract["requestSchemaId"]!.GetValue<string>());
         Assert.Equal(contract["requestSchema"]!["properties"]!.AsObject().Select(member => member.Key),
             contract["requestFields"]!.AsArray().Select(field => field!.GetValue<string>()));
+        // The contract is admitted by its own schema.
+        using var schema = JsonDocument.Parse(File.ReadAllText(Path.Combine(
+            RepositoryPaths.RepositoryRoot, "kernel", "schemas", "cli-invocation-contract.v1.schema.json")));
+        new JsonSchemaContractValidator(new KernelSchemaRegistry([KeyValuePair.Create("contract", schema)]))
+            .AdmitAsync(new ContractReference("contract"), JsonSerializer.SerializeToElement(contract)).AsTask().GetAwaiter().GetResult();
+    }
+
+    [Fact]
+    public void The_transport_ground_is_the_declared_contract_s()
+    {
+        // What the transport reads before any declared read is the contract's
+        // transport member, value for value.
+        var contract = Contract();
+        var transport = contract["transport"]!.AsObject();
+        Assert.Equal(contract["deliveryType"]!.GetValue<string>(), DeliveryTransport.DeliveryType);
+        Assert.Equal(transport["deliveryType"]!.GetValue<string>(), DeliveryTransport.DeliveryType);
+        Assert.Equal(transport["observationMember"]!.GetValue<string>(), DeliveryTransport.ObservationMember);
+        Assert.Equal(transport["envelopeIdMember"]!.GetValue<string>(), DeliveryTransport.EnvelopeIdMember);
+        Assert.Equal(transport["envelopeIdSchema"]!["pattern"]!.GetValue<string>(), DeliveryTransport.EnvelopeIdPattern);
+        var members = contract["deliveryMembers"]!.AsArray().Select(member => member!.GetValue<string>()).ToList();
+        Assert.Contains(DeliveryTransport.ObservationMember, members);
+        Assert.Contains(DeliveryTransport.EnvelopeIdMember, members);
     }
 
     [Fact]

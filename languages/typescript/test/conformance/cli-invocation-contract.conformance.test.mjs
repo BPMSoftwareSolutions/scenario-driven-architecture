@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { validateDatabaseCommand } from '../../src/kernel/bootstrap/command-carrier.mjs';
+import { DELIVERY_TYPE, ENVELOPE_ID_MEMBER, ENVELOPE_ID_PATTERN, OBSERVATION_MEMBER } from '../../src/kernel/bootstrap/delivery-transport.mjs';
 import { declaredIdentity, declaredInputTypeOffered, declaredObservationAltitudesOffered }
   from '../../src/kernel/bootstrap/cli-invocation-contract.mjs';
 
@@ -26,6 +28,21 @@ test('CLI invocation contract: the corpus and the admitted contract agree', () =
   assert.equal(contract.contractType, 'cli-invocation-contract.v1');
   assert.equal(contract.requestSchemaId, readJson('kernel/schemas/cli-invocation-request.v1.schema.json').$id);
   assert.deepEqual(contract.requestFields, Object.keys(contract.requestSchema.properties));
+  // The contract is admitted by its own schema.
+  const admits = new Ajv2020({ strict: false, allErrors: true }).compile(readJson('kernel/schemas/cli-invocation-contract.v1.schema.json'));
+  assert.equal(admits(contract), true, JSON.stringify(admits.errors));
+});
+
+test('CLI invocation contract: the transport ground is the declared contract\'s', () => {
+  // What the transport reads before any declared read is the contract's
+  // transport member, value for value.
+  assert.equal(DELIVERY_TYPE, contract.deliveryType);
+  assert.equal(DELIVERY_TYPE, contract.transport.deliveryType);
+  assert.equal(OBSERVATION_MEMBER, contract.transport.observationMember);
+  assert.equal(ENVELOPE_ID_MEMBER, contract.transport.envelopeIdMember);
+  assert.equal(ENVELOPE_ID_PATTERN, contract.transport.envelopeIdSchema.pattern);
+  assert.ok(contract.deliveryMembers.includes(OBSERVATION_MEMBER));
+  assert.ok(contract.deliveryMembers.includes(ENVELOPE_ID_MEMBER));
 });
 
 test('CLI invocation contract: carrier admission vectors', () => {

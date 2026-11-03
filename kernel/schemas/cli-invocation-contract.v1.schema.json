@@ -22,7 +22,9 @@
     "defaultObservationAltitudes",
     "traceObservationAltitudes",
     "formatStyles",
-    "identityPatterns"
+    "identityPatterns",
+    "transport",
+    "observationTelemetry"
   ],
   "properties": {
     "contractType": { "const": "cli-invocation-contract.v1" },
@@ -34,6 +36,19 @@
       "uniqueItems": true,
       "items": { "type": "string", "minLength": 1 }
     },
+    "transport": {
+      "description": "What the delivery transport reads before any declared read: the delivery's type, the member that decides its observation and the member that names an envelope among concurrent ones.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deliveryType", "observationMember", "envelopeIdMember", "envelopeIdSchema"],
+      "properties": {
+        "description": { "type": "string" },
+        "deliveryType": { "type": "string", "minLength": 1 },
+        "observationMember": { "type": "string", "minLength": 1 },
+        "envelopeIdMember": { "type": "string", "minLength": 1 },
+        "envelopeIdSchema": { "type": "object", "minProperties": 1 }
+      }
+    },
     "requestSchemaId": { "type": "string", "minLength": 1 },
     "requestSchema": { "type": "object", "minProperties": 1 },
     "deliveryObservationSchemaId": { "type": "string", "minLength": 1 },
@@ -43,9 +58,14 @@
     "resolution": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["resolveOperation"],
+      "required": ["resolveOperation", "admitRequest"],
       "properties": {
-        "resolveOperation": { "type": "object", "minProperties": 1 }
+        "resolveOperation": { "type": "object", "minProperties": 1 },
+        "admitRequest": {
+          "description": "The declared request admission: an expression over request, spec, vocabulary, contract and operation that yields the refusal code of the first rule the request breaks, or null.",
+          "type": "object",
+          "minProperties": 1
+        }
       }
     },
     "operationsAuthorityId": { "const": "sda-kernel-command-operations.v1" },
@@ -89,6 +109,17 @@
       "type": "object",
       "minProperties": 1,
       "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "observationTelemetry": {
+      "description": "The delivery the carrier sends to resolve the declared observation telemetry allowlist.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "request"],
+      "properties": {
+        "description": { "type": "string" },
+        "operation": { "type": "string", "minLength": 1 },
+        "request": { "type": "object", "minProperties": 1 }
+      }
     }
   }
 }

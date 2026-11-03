@@ -6,8 +6,19 @@
     "deliveryType",
     "operation",
     "request",
-    "observation"
+    "observation",
+    "envelopeId"
   ],
+  "transport": {
+    "description": "What the delivery transport reads before any declared read, and so before this contract is resolved: the delivery's type, the member that decides its observation (delivery-observation sampling S1, S2), and the member that names an envelope among concurrent ones (resident delivery). Each kernel's transport constants are proven equal to these values; the in-session admission is this contract's.",
+    "deliveryType": "sfx-command-delivery.v1",
+    "observationMember": "observation",
+    "envelopeIdMember": "envelopeId",
+    "envelopeIdSchema": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    }
+  },
   "requestSchemaId": "https://schemas.scenario-driven.dev/kernel/cli-invocation-request.v1.schema.json",
   "requestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -326,6 +337,627 @@
           ]
         }
       }
+    },
+    "admitRequest": {
+      "op": "let",
+      "bindings": {
+        "members": {
+          "op": "map",
+          "from": {
+            "op": "object-entries",
+            "value": {
+              "op": "path",
+              "from": "request"
+            }
+          },
+          "as": "member",
+          "value": {
+            "op": "path",
+            "from": "member",
+            "path": "key"
+          }
+        }
+      },
+      "value": {
+        "op": "if",
+        "when": {
+          "op": "if",
+          "when": {
+            "op": "path",
+            "from": "spec",
+            "path": "subject"
+          },
+          "then": {
+            "op": "if",
+            "when": {
+              "op": "includes",
+              "in": {
+                "op": "path",
+                "from": "members"
+              },
+              "value": "subject"
+            },
+            "then": false,
+            "else": true
+          },
+          "else": {
+            "op": "includes",
+            "in": {
+              "op": "path",
+              "from": "members"
+            },
+            "value": "subject"
+          }
+        },
+        "then": "DATABASE_COMMAND_REJECTED",
+        "else": {
+          "op": "if",
+          "when": {
+            "op": "if",
+            "when": {
+              "op": "path",
+              "from": "spec",
+              "path": "query"
+            },
+            "then": {
+              "op": "if",
+              "when": {
+                "op": "includes",
+                "in": {
+                  "op": "path",
+                  "from": "members"
+                },
+                "value": "query"
+              },
+              "then": false,
+              "else": true
+            },
+            "else": {
+              "op": "includes",
+              "in": {
+                "op": "path",
+                "from": "members"
+              },
+              "value": "query"
+            }
+          },
+          "then": "DATABASE_COMMAND_REJECTED",
+          "else": {
+            "op": "if",
+            "when": {
+              "op": "if",
+              "when": {
+                "op": "includes",
+                "in": {
+                  "op": "path",
+                  "from": "members"
+                },
+                "value": "scenario"
+              },
+              "then": {
+                "op": "if",
+                "when": {
+                  "op": "path",
+                  "from": "spec",
+                  "path": "scenario"
+                },
+                "then": false,
+                "else": true
+              },
+              "else": false
+            },
+            "then": "OPTION_NOT_APPLICABLE",
+            "else": {
+              "op": "if",
+              "when": {
+                "op": "if",
+                "when": {
+                  "op": "includes",
+                  "in": {
+                    "op": "path",
+                    "from": "members"
+                  },
+                  "value": "as"
+                },
+                "then": {
+                  "op": "if",
+                  "when": {
+                    "op": "path",
+                    "from": "spec",
+                    "path": "views"
+                  },
+                  "then": false,
+                  "else": true
+                },
+                "else": false
+              },
+              "then": "OPTION_NOT_APPLICABLE",
+              "else": {
+                "op": "if",
+                "when": {
+                  "op": "if",
+                  "when": {
+                    "op": "includes",
+                    "in": {
+                      "op": "path",
+                      "from": "members"
+                    },
+                    "value": "display"
+                  },
+                  "then": {
+                    "op": "if",
+                    "when": {
+                      "op": "equals",
+                      "left": {
+                        "op": "path",
+                        "from": "spec",
+                        "path": "display"
+                      },
+                      "right": true
+                    },
+                    "then": false,
+                    "else": true
+                  },
+                  "else": false
+                },
+                "then": "OPTION_NOT_APPLICABLE",
+                "else": {
+                  "op": "if",
+                  "when": {
+                    "op": "if",
+                    "when": {
+                      "op": "includes",
+                      "in": {
+                        "op": "path",
+                        "from": "members"
+                      },
+                      "value": "inputType"
+                    },
+                    "then": {
+                      "op": "if",
+                      "when": {
+                        "op": "equals",
+                        "left": {
+                          "op": "path",
+                          "from": "spec",
+                          "path": "inputType"
+                        },
+                        "right": true
+                      },
+                      "then": false,
+                      "else": true
+                    },
+                    "else": false
+                  },
+                  "then": "OPTION_NOT_APPLICABLE",
+                  "else": {
+                    "op": "if",
+                    "when": {
+                      "op": "if",
+                      "when": {
+                        "op": "includes",
+                        "in": {
+                          "op": "path",
+                          "from": "members"
+                        },
+                        "value": "observationAltitudes"
+                      },
+                      "then": {
+                        "op": "if",
+                        "when": {
+                          "op": "equals",
+                          "left": {
+                            "op": "path",
+                            "from": "spec",
+                            "path": "observationAltitudes"
+                          },
+                          "right": true
+                        },
+                        "then": false,
+                        "else": true
+                      },
+                      "else": false
+                    },
+                    "then": "OPTION_NOT_APPLICABLE",
+                    "else": {
+                      "op": "if",
+                      "when": {
+                        "op": "if",
+                        "when": {
+                          "op": "includes",
+                          "in": {
+                            "op": "path",
+                            "from": "members"
+                          },
+                          "value": "format"
+                        },
+                        "then": {
+                          "op": "if",
+                          "when": {
+                            "op": "path",
+                            "from": "spec",
+                            "path": "formats"
+                          },
+                          "then": false,
+                          "else": true
+                        },
+                        "else": false
+                      },
+                      "then": "OPTION_NOT_APPLICABLE",
+                      "else": {
+                        "op": "if",
+                        "when": {
+                          "op": "if",
+                          "when": {
+                            "op": "includes",
+                            "in": {
+                              "op": "path",
+                              "from": "members"
+                            },
+                            "value": "inputType"
+                          },
+                          "then": {
+                            "op": "if",
+                            "when": {
+                              "op": "includes",
+                              "in": {
+                                "op": "path",
+                                "from": "contract",
+                                "path": "inputTypes"
+                              },
+                              "value": {
+                                "op": "path",
+                                "from": "request",
+                                "path": "inputType"
+                              }
+                            },
+                            "then": false,
+                            "else": true
+                          },
+                          "else": false
+                        },
+                        "then": "CAPABILITY_INPUT_TYPE_NOT_OFFERED",
+                        "else": {
+                          "op": "if",
+                          "when": {
+                            "op": "if",
+                            "when": {
+                              "op": "includes",
+                              "in": {
+                                "op": "path",
+                                "from": "members"
+                              },
+                              "value": "as"
+                            },
+                            "then": {
+                              "op": "if",
+                              "when": {
+                                "op": "equals",
+                                "left": {
+                                  "op": "type",
+                                  "value": {
+                                    "op": "path",
+                                    "from": "spec",
+                                    "path": "views"
+                                  }
+                                },
+                                "right": "array"
+                              },
+                              "then": {
+                                "op": "if",
+                                "when": {
+                                  "op": "includes",
+                                  "in": {
+                                    "op": "path",
+                                    "from": "spec",
+                                    "path": "views"
+                                  },
+                                  "value": {
+                                    "op": "path",
+                                    "from": "request",
+                                    "path": "as"
+                                  }
+                                },
+                                "then": false,
+                                "else": true
+                              },
+                              "else": false
+                            },
+                            "else": false
+                          },
+                          "then": "CAPABILITY_VIEW_NOT_OFFERED",
+                          "else": {
+                            "op": "if",
+                            "when": {
+                              "op": "if",
+                              "when": {
+                                "op": "includes",
+                                "in": {
+                                  "op": "path",
+                                  "from": "members"
+                                },
+                                "value": "format"
+                              },
+                              "then": {
+                                "op": "if",
+                                "when": {
+                                  "op": "equals",
+                                  "left": {
+                                    "op": "type",
+                                    "value": {
+                                      "op": "path",
+                                      "from": "spec",
+                                      "path": "formats"
+                                    }
+                                  },
+                                  "right": "array"
+                                },
+                                "then": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "includes",
+                                    "in": {
+                                      "op": "path",
+                                      "from": "spec",
+                                      "path": "formats"
+                                    },
+                                    "value": {
+                                      "op": "path",
+                                      "from": "request",
+                                      "path": "format"
+                                    }
+                                  },
+                                  "then": false,
+                                  "else": true
+                                },
+                                "else": false
+                              },
+                              "else": false
+                            },
+                            "then": "CAPABILITY_FORMAT_NOT_OFFERED",
+                            "else": {
+                              "op": "if",
+                              "when": {
+                                "op": "if",
+                                "when": {
+                                  "op": "includes",
+                                  "in": {
+                                    "op": "path",
+                                    "from": "members"
+                                  },
+                                  "value": "format"
+                                },
+                                "then": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "equals",
+                                    "left": {
+                                      "op": "type",
+                                      "value": {
+                                        "op": "path",
+                                        "from": "spec",
+                                        "path": "formats"
+                                      }
+                                    },
+                                    "right": "boolean"
+                                  },
+                                  "then": {
+                                    "op": "if",
+                                    "when": {
+                                      "op": "path",
+                                      "from": "spec",
+                                      "path": "formats"
+                                    },
+                                    "then": {
+                                      "op": "if",
+                                      "when": {
+                                        "op": "if",
+                                        "when": {
+                                          "op": "includes",
+                                          "in": {
+                                            "op": "path",
+                                            "from": "contract",
+                                            "path": "formatStyles"
+                                          },
+                                          "value": {
+                                            "op": "path",
+                                            "from": "request",
+                                            "path": "format"
+                                          }
+                                        },
+                                        "then": false,
+                                        "else": true
+                                      },
+                                      "then": {
+                                        "op": "if",
+                                        "when": {
+                                          "op": "some",
+                                          "from": {
+                                            "op": "object-entries",
+                                            "value": {
+                                              "op": "path",
+                                              "from": "vocabulary",
+                                              "path": "operations"
+                                            }
+                                          },
+                                          "as": "entry",
+                                          "where": {
+                                            "op": "if",
+                                            "when": {
+                                              "op": "equals",
+                                              "left": {
+                                                "op": "path",
+                                                "from": "entry",
+                                                "path": "key"
+                                              },
+                                              "right": {
+                                                "op": "path",
+                                                "from": "request",
+                                                "path": "format"
+                                              }
+                                            },
+                                            "then": {
+                                              "op": "path",
+                                              "from": "entry",
+                                              "path": "value.reader"
+                                            },
+                                            "else": false
+                                          }
+                                        },
+                                        "then": false,
+                                        "else": true
+                                      },
+                                      "else": false
+                                    },
+                                    "else": false
+                                  },
+                                  "else": false
+                                },
+                                "else": false
+                              },
+                              "then": "CAPABILITY_FORMAT_NOT_OFFERED",
+                              "else": {
+                                "op": "if",
+                                "when": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "includes",
+                                    "in": {
+                                      "op": "path",
+                                      "from": "members"
+                                    },
+                                    "value": "format"
+                                  },
+                                  "then": {
+                                    "op": "if",
+                                    "when": {
+                                      "op": "equals",
+                                      "left": {
+                                        "op": "type",
+                                        "value": {
+                                          "op": "path",
+                                          "from": "spec",
+                                          "path": "formats"
+                                        }
+                                      },
+                                      "right": "array"
+                                    },
+                                    "then": {
+                                      "op": "if",
+                                      "when": {
+                                        "op": "equals",
+                                        "left": {
+                                          "op": "if",
+                                          "when": {
+                                            "op": "includes",
+                                            "in": {
+                                              "op": "path",
+                                              "from": "members"
+                                            },
+                                            "value": "as"
+                                          },
+                                          "then": {
+                                            "op": "path",
+                                            "from": "request",
+                                            "path": "as"
+                                          },
+                                          "else": {
+                                            "op": "path",
+                                            "from": "vocabulary",
+                                            "path": "defaultView"
+                                          }
+                                        },
+                                        "right": "meaning"
+                                      },
+                                      "then": false,
+                                      "else": true
+                                    },
+                                    "else": false
+                                  },
+                                  "else": false
+                                },
+                                "then": "CAPABILITY_FORMAT_NOT_OFFERED",
+                                "else": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "if",
+                                    "when": {
+                                      "op": "equals",
+                                      "left": {
+                                        "op": "path",
+                                        "from": "spec",
+                                        "path": "input"
+                                      },
+                                      "right": "required"
+                                    },
+                                    "then": {
+                                      "op": "if",
+                                      "when": {
+                                        "op": "includes",
+                                        "in": {
+                                          "op": "path",
+                                          "from": "members"
+                                        },
+                                        "value": "input"
+                                      },
+                                      "then": false,
+                                      "else": true
+                                    },
+                                    "else": false
+                                  },
+                                  "then": "CAPABILITY_INPUT_REQUIRED",
+                                  "else": {
+                                    "op": "if",
+                                    "when": {
+                                      "op": "if",
+                                      "when": {
+                                        "op": "equals",
+                                        "left": {
+                                          "op": "path",
+                                          "from": "spec",
+                                          "path": "input"
+                                        },
+                                        "right": "rejected"
+                                      },
+                                      "then": {
+                                        "op": "includes",
+                                        "in": {
+                                          "op": "path",
+                                          "from": "members"
+                                        },
+                                        "value": "input"
+                                      },
+                                      "else": false
+                                    },
+                                    "then": {
+                                      "op": "if",
+                                      "when": {
+                                        "op": "equals",
+                                        "left": {
+                                          "op": "path",
+                                          "from": "operation"
+                                        },
+                                        "right": "prepare"
+                                      },
+                                      "then": "PREPARATION_INPUT_NOT_OFFERED",
+                                      "else": "OPERATION_INPUT_NOT_OFFERED"
+                                    },
+                                    "else": null
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "operationsAuthorityId": "sda-kernel-command-operations.v1",
@@ -373,5 +1005,17 @@
     "capability": "^[a-z][a-z0-9.-]*$",
     "media": "^[a-f0-9]{64}$",
     "provider": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"
+  },
+  "observationTelemetry": {
+    "description": "The delivery the carrier sends, in a sampled delivery's own session, to resolve the declared telemetry allowlist the observation channel applies.",
+    "operation": "invoke",
+    "request": {
+      "object": "capability",
+      "verb": "invoke",
+      "subject": "read-observation-telemetry-authority",
+      "input": {
+        "contractId": "observation-telemetry-request.v1"
+      }
+    }
   }
 }
