@@ -78,17 +78,16 @@ Still hand-coded, recorded for the next turn:
 - the installers' carrier identity (`KernelInstallContract.CarrierContract`, `CARRIER_CONTRACT`);
 - node's `project` verb, served by the delivery outside the declared vocabulary.
 
-## 5. The estate step
+## 5. The authority the kernels require
 
-The kernels require the revised contract: a kernel built from this change refuses the estate's
-current copy with `CLI_INVOCATION_CONTRACT_MALFORMED`. The estate is redeclared first, through its
-mandatory flight process (`sfx-embody/AGENTS.md`):
-`sfx-embody/sql/migrations/redeclare-kernel-cli-invocation-contract-admission.sql` (preflight,
-`ROLLBACK`) and its `.commit.sql` twin re-declare the authority with the exact bytes of
-`kernel/contracts/cli/cli-invocation-contract.v1.json`, as
-`redeclare-kernel-cli-invocation-contract.sql` did before. Until the flight lands, the tests that
-run against the live estate (`@requires_connection` in the python suite) refuse the old copy; CI
-does not run them.
+A kernel built from this change requires `sda-kernel-cli-invocation-contract.v1` with the bytes of
+`kernel/contracts/cli/cli-invocation-contract.v1.json` at `5c3a066` (`sha256:b28645c7…`, 36,151
+bytes). It refuses an estate that holds an older copy with `CLI_INVOCATION_CONTRACT_MALFORMED`.
+Holding the authority is the consumer's. For the sfx estate, its redeclaration is authored in
+`sfx-embody/sql/migrations/redeclare-kernel-cli-invocation-contract-admission.{sql,commit.sql}`,
+as `redeclare-kernel-cli-invocation-contract.sql` was before. The python suite's tests that run
+against a live estate (`@requires_connection`) refuse an estate that holds an older copy; CI does
+not run them.
 
 ## 6. Decided: concurrent envelopes (R2)
 
@@ -156,7 +155,6 @@ concurrent one.
 - [x] R1: provider modules live as long as the process, in all three kernels (`235ce5f`).
 - [x] The carrier's rules, the telemetry read and the transport ground are the contract's (`5c3a066`).
 - [x] R2: concurrent tagged envelopes, in all three kernels (`3a5c33e`).
-- [ ] The estate holds the revised contract: the flight of
-      `sfx-embody/sql/migrations/redeclare-kernel-cli-invocation-contract-admission.sql`.
-- [ ] The live-estate tests pass against it, and the commits after `235ce5f` are pushed.
+- [ ] The commits after `235ce5f` are pushed.
+- [ ] The live-estate tests pass against an estate that holds the contract of section 5.
 - [ ] R3 and R4, in all three kernels.
