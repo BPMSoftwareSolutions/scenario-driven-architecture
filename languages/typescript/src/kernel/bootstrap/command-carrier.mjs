@@ -8,6 +8,7 @@ import { canonicalInputValue, deriveReading, invokeDeclaredCapabilityInSession, 
 import { trustedInvocationRefusal, trustedInvocationRequestDigest, verificationFromEnvironment, verifyTrustedInvocation } from './trusted-invocation-authority.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { contentBytes, createDataAccess } from './data-access.mjs';
+import { assembledAuthorityCount, authoritiesSince } from './authority-read.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE, executionGraphCapturedRecord }
   from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
@@ -391,6 +392,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   readAuthority: suppliedAuthorityReader, readQuery, sessionEvidence, rootExecutionId, signal, collectProviderExecution, effectContextOverrides,
   evaluateExpression: suppliedEvaluateExpression, resolveMechanic, dataAccess: suppliedDataAccess, commandOperations: suppliedCommandOperations,
   cliInvocationContract: suppliedCliInvocationContract, declaredChangeRunner }) {
+  const authoritiesFrom = assembledAuthorityCount(readQuery);
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
   // Every fact the delivery emits rides the observation channel with the
@@ -405,17 +407,16 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   };
   // Reuse declarations only within this invocation. No retained body or
   // declaration cache is consulted, and callers receive independent values.
+  // Coherence is each capability's own (D10): a capability of this command may
+  // come from another source than the one before it.
   const declarations = new Map();
-  let authorityIdentity, mechanics;
+  let mechanics;
   const declarationKey = (selection, options = {}) => JSON.stringify([selection,
     options.documents ?? true, options.resolution ?? 'closure', options.retainObjects ?? true]);
   const readSelectedAuthority = async (selection, options) => {
     const key = declarationKey(selection, options);
     if (declarations.has(key)) return structuredClone(declarations.get(key));
     const bundle = await suppliedAuthorityReader(selection, { ...options, mechanics });
-    authorityIdentity ??= bundle.authority;
-    if (bundle.authority.truncated || ['snapshotId', 'projectionDigest', 'viewDefinitionDigest'].some(
-      field => bundle.authority[field] !== authorityIdentity[field])) throw new Error('DATABASE_AUTHORITY_NOT_COHERENT');
     mechanics ??= bundle.mechanics;
     declarations.set(key, bundle);
     declarations.set(declarationKey(bundle.selection, options), bundle);
@@ -484,7 +485,6 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   let delivery;
   if (execution === 'invocation' || object(requestSpec.request)) {
     delivery = await measure('readExecutionDelivery', () => readExecutionDelivery(config));
-    authorityIdentity = delivery;
     selection.target = delivery.defaultTarget;
     config.deliveryTarget = delivery.defaultTarget;
   }
@@ -520,7 +520,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
       trustedContext: request.trustedContext,
       framing: { namespace: selected.namespace_id, capabilityId: request.subject,
         scenarioId: selected.scenario_id, operation: request.verb },
-      authority: { generation: authorityIdentity.snapshotId, requestDigest: trustedInvocationRequestDigest(request) },
+      authority: { generation: bundle.authority.snapshotId, requestDigest: trustedInvocationRequestDigest(request) },
       verification: verificationFromEnvironment()
     });
     if (decision.disposition !== 'allow') throw trustedInvocationRefusal(decision);
@@ -867,6 +867,6 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
       ...(observedPathDigest !== undefined ? { observedPathDigest } : {}),
       evidence: { timings, authoritySource: 'DATABASE', bodyStorage: 'NOT_REQUESTED', managedAdmission: 'NOT_REQUESTED',
         outputExperience, snapshotId: bundle.authority.snapshotId, projectionDigest: bundle.authority.projectionDigest,
-        viewDefinitionDigest: bundle.authority.viewDefinitionDigest,
+        viewDefinitionDigest: bundle.authority.viewDefinitionDigest, authorities: authoritiesSince(readQuery, authoritiesFrom),
         ...(observedPathDigest !== undefined ? { observedPathDigest } : {}) } } };
 }

@@ -386,6 +386,7 @@ public static class CommandCarrier
         DeclaredChangeExecution? executeDeclaredChange = null,
         string? providerAuthorityPath = null)
     {
+        var authoritiesFrom = dataAccess.AssembledAuthorities.Count;
         var verb = request["verb"]!.GetValue<string>();
         var spec = DeclaredOperation(authority, request)
             ?? throw new InvalidOperationException("DATABASE_OPERATION_NOT_OFFERED");
@@ -573,6 +574,7 @@ public static class CommandCarrier
             ["snapshotId"] = bundle.Authority["snapshotId"]?.DeepClone(),
             ["projectionDigest"] = bundle.Authority["projectionDigest"]?.DeepClone(),
             ["viewDefinitionDigest"] = bundle.Authority["viewDefinitionDigest"]?.DeepClone(),
+            ["authorities"] = AuthorityRead.AuthoritiesSince(dataAccess, authoritiesFrom),
             ["readSession"] = sessionEvidence.ToJson()
         };
         var providerObject = spec["object"]?.GetValue<string>() == "provider";

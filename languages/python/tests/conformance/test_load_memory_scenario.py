@@ -84,7 +84,7 @@ def test_load_memory_scenario_requires_the_admitted_dependency_to_be_installed()
     plan = _plan()
     files = plan["files"]
     assert isinstance(files, list)
-    files.append(_file(BODY + "/pyproject.toml", '[project]\ndependencies = ["jsonschema"]\n'))
-    plan["admittedExternalDependencies"] = [{"name": "jsonschema"}]
-    with pytest.raises(RuntimeError, match="MEMORY_EXTERNAL_DEPENDENCY_VERSION_MISMATCH:jsonschema"):
+    files.append(_file(BODY + "/pyproject.toml", '[project]\ndependencies = ["sda-conformance-not-installed"]\n'))
+    plan["admittedExternalDependencies"] = [{"name": "sda-conformance-not-installed"}]
+    with pytest.raises(RuntimeError, match="MEMORY_EXTERNAL_DEPENDENCY_VERSION_MISMATCH:sda-conformance-not-installed"):
         asyncio.run(load_memory_scenario(plan))

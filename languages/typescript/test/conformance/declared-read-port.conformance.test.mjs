@@ -5,13 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { executeResidentEnvelope } from '../../src/kernel/bootstrap/entry.mjs';
-import { readAuthority } from '../../src/kernel/bootstrap/authority-read.mjs';
+import { authoritiesSince, readAuthority } from '../../src/kernel/bootstrap/authority-read.mjs';
 import { createDataAccess, DATA_ACCESS_AUTHORITY_GROUND_READ, primeDataAccessAuthority } from '../../src/kernel/bootstrap/data-access.mjs';
 import { bindDeclaredReadProvider, DECLARED_READ_PORT_ID, resolveDeclaredReadPort } from '../../src/kernel/bootstrap/declared-read-port.mjs';
 import { readKernelBootConfiguration } from '../../src/kernel/bootstrap/runtime-configuration.mjs';
+import { invokeRequestNamedCapability } from '../../runtimes/node/request-named-capability-invocation-provider.mjs';
 
 // The kernel's declared reads as one generic operation on a host-selected
-// provider (ADR-0020; rules D1-D8): a provider bound through a host provider
+// provider (ADR-0020; rules D1-D11): a provider bound through a host provider
 // authority resolves through the generic resolver, serves every declared read of
 // a delivery as declared-read-request.v1, and its result's identity is the
 // capability authority's identity. The kernel adds no statement and chooses no
@@ -44,13 +45,17 @@ const graphSources = {
       platformCapabilityId: 'sda-semantic-execution-graph-compilation-port.v1', configuration: {} }] } }
 };
 
+// The request-named provider's declared configuration.
+const REQUEST_NAMED_CONFIGURATION = { capabilityIdPath: 'capabilityId', requestPath: 'input', namespacePath: 'namespace',
+  scenarioPath: 'scenario', resultPath: 'result', authoritySource: 'DATABASE', lineageMode: 'retain-nested-execution' };
+
 // The estate the built-in reads serve: every declared read the compile delivery makes.
-function estateQuery() {
+function estateQuery(providerAuthorities = PROVIDER_AUTHORITIES) {
   return async (statement, options = {}) => {
     const input = options.input;
     if (statement === DATA_ACCESS_AUTHORITY_GROUND_READ) return { recordsets: [[{ content_bytes: content(GROUND) }]] };
     if (statement === 'SELECT provider-authority')
-      return { ...ESTATE_PIN, recordsets: [[{ content_bytes: content(PROVIDER_AUTHORITIES[input.authorityId]) }]] };
+      return { ...ESTATE_PIN, recordsets: [[{ content_bytes: content(providerAuthorities[input.authorityId]) }]] };
     if (statement === 'SELECT execution-delivery')
       return { ...ESTATE_PIN, recordsets: [[{ configuration: JSON.stringify({ capabilityId: RUN_DECLARED_GRAPH_ID,
         requestExpression: 'request', resultExpression: 'result' }), provider_id: 'conformance-provider' }],
@@ -96,6 +101,12 @@ const builtInUnreachable = () => {
 
 const envelope = { deliveryType: 'sfx-command-delivery.v1', operation: 'capability compile',
   request: { object: 'capability', verb: 'compile', subject: CAPABILITY_ID } };
+
+// The compile operation without its declared stop: the delivery runs
+// run-declared-graph to the end and reports its evidence.
+const RUN_AUTHORITIES = { ...PROVIDER_AUTHORITIES, 'sda-kernel-command-operations.v1': {
+  ...PROVIDER_AUTHORITIES['sda-kernel-command-operations.v1'], operations: { compile: Object.fromEntries(Object.entries(
+    PROVIDER_AUTHORITIES['sda-kernel-command-operations.v1'].operations.compile).filter(([key]) => key !== 'stopWhen')) } } };
 
 const deliver = (bootConfiguration, query) => executeResidentEnvelope(structuredClone(envelope), {
   session: { run: async invoke => invoke(query, { connections: 0, pins: 1, readerSwitches: 1, queries: 0 }) },
@@ -152,8 +163,8 @@ test('the provider identity is the capability authority identity', async () => {
 });
 
 // A built-in source that counts what reaches it: the delivery's own session.
-function countedEstate() {
-  const query = estateQuery();
+function countedEstate(providerAuthorities) {
+  const query = estateQuery(providerAuthorities);
   const counted = async (statement, options) => { counted.reads++; return query(statement, options); };
   counted.reads = 0;
   primeDataAccessAuthority(counted, GROUND);
@@ -242,6 +253,99 @@ test('a provider failure fails the read', async () => {
     const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT, providerAuthorityPath: hostProviderAuthority(directory) });
     const served = await createDataAccess({ query: builtInUnreachable(), declaredRead: provider });
     await assert.rejects(served.read('capability-authority', { capabilityId: CAPABILITY_ID }), error => error.message === 'HOST_READ_FAILED');
+  } finally {
+    delete globalThis.__sdaDeclaredReadFixture;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+// The host's routing (request section 6): one capability answered from its
+// pinned source, every other read through the delivery's own session.
+async function pinOwned(owned, reads) {
+  const source = await createDataAccess({ query: estateQuery() });
+  globalThis.__sdaDeclaredReadFixture = async (request, builtInRead) => {
+    reads?.push(`${request.readId}:${request.input?.capabilityId}`);
+    return request.input?.capabilityId === owned
+      ? { ...(await source.read(request.readId, request.input, request.options ?? {})), snapshotId: PIN, projectionDigest: PIN }
+      : builtInRead(request);
+  };
+}
+
+test('one delivery runs capabilities from two sources', async () => {
+  // D10: the delivered capability comes from the pinned source and
+  // run-declared-graph through the delivery's own session. Each is coherent
+  // with its own reads, and the evidence names each one's source.
+  const directory = temporaryDirectory();
+  try {
+    await pinOwned(CAPABILITY_ID);
+    const bound = { ...readKernelBootConfiguration(), sdaRoot: REPOSITORY_ROOT, providerAuthorityPath: hostProviderAuthority(directory) };
+
+    const served = await deliver(bound, countedEstate(RUN_AUTHORITIES));
+    const builtIn = await deliver({ ...readKernelBootConfiguration(), sdaRoot: REPOSITORY_ROOT }, estateQuery(RUN_AUTHORITIES));
+
+    assert.equal(served.disposition, 'terminated');
+    assert.deepEqual(withoutEvidence(served), withoutEvidence(builtIn));
+    assert.equal(served.outcome.evidence.snapshotId, PIN);
+    const authorities = served.outcome.evidence.authorities;
+    assert.deepEqual(authorities.map(identity => identity.capabilityId), [CAPABILITY_ID, RUN_DECLARED_GRAPH_ID]);
+    assert.equal(authorities[0].snapshotId, PIN);
+    assert.equal(authorities[1].snapshotId, ESTATE_PIN.snapshotId);
+  } finally {
+    delete globalThis.__sdaDeclaredReadFixture;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('mechanics stand in only for a capability of the same source', async () => {
+  // D10: a capability reads its own mechanics unless the carried ones share its
+  // authority identity; same-source mechanics still save the read.
+  const directory = temporaryDirectory();
+  try {
+    const reads = [];
+    await pinOwned(CAPABILITY_ID, reads);
+    const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT, providerAuthorityPath: hostProviderAuthority(directory) });
+    const session = countedEstate();
+    bindDeclaredReadProvider(session, provider);
+    const pinned = await readAuthority({ capabilityId: CAPABILITY_ID }, { query: session });
+
+    reads.length = 0;
+    const runner = await readAuthority({ capabilityId: RUN_DECLARED_GRAPH_ID }, { query: session, mechanics: pinned.mechanics });
+    assert.ok(reads.includes(`mechanic-definitions:${RUN_DECLARED_GRAPH_ID}`));
+    assert.equal(runner.mechanics.snapshotId, ESTATE_PIN.snapshotId);
+
+    reads.length = 0;
+    const again = await readAuthority({ capabilityId: CAPABILITY_ID }, { query: session, mechanics: pinned.mechanics });
+    assert.ok(!reads.includes(`mechanic-definitions:${CAPABILITY_ID}`));
+    assert.equal(again.mechanics, pinned.mechanics);
+  } finally {
+    delete globalThis.__sdaDeclaredReadFixture;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('a request-named dispatch assembles its capability from its own source', async () => {
+  // D10: a carrier holding the pinned source's mechanics dispatches a
+  // capability the delivery's session serves. The declared-operations route
+  // reads through the carrier's authority reader; the dispatched capability is
+  // assembled from its own reads and runs.
+  const directory = temporaryDirectory();
+  try {
+    await pinOwned(CAPABILITY_ID);
+    const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT, providerAuthorityPath: hostProviderAuthority(directory) });
+    const session = countedEstate();
+    bindDeclaredReadProvider(session, provider);
+    const pinned = await readAuthority({ capabilityId: CAPABILITY_ID }, { query: session, retainObjects: false, documents: false });
+    const carrier = { sdaRoot: REPOSITORY_ROOT, invocationChain: [CAPABILITY_ID],
+      readAuthority: (selection, options) => readAuthority(selection, { ...options, query: session, mechanics: pinned.mechanics }) };
+
+    const envelope = await invokeRequestNamedCapability(REQUEST_NAMED_CONFIGURATION,
+      { capabilityId: RUN_DECLARED_GRAPH_ID, input: structuredClone(pinned.graphSource) }, carrier);
+
+    assert.equal(envelope.disposition, 'terminated');
+    assert.notEqual(envelope.result?.canonicalGraph, undefined);
+    const dispatched = authoritiesSince(session, 0).filter(identity => identity.capabilityId === RUN_DECLARED_GRAPH_ID);
+    assert.equal(dispatched.length, 1);
+    assert.equal(dispatched[0].snapshotId, ESTATE_PIN.snapshotId);
   } finally {
     delete globalThis.__sdaDeclaredReadFixture;
     fs.rmSync(directory, { recursive: true, force: true });

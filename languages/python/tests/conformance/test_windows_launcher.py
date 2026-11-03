@@ -60,9 +60,12 @@ sys.exit(int(os.environ.get("FIXTURE_EXIT", "0")))
         if observability is not None:
             config["observability"] = observability
         (tmp_path / "sfx.config.json").write_text(json.dumps(config))
-        environment = {k: v for k, v in os.environ.items() if k not in (
+        environment = {k: v for k, v in os.environ.items() if k.upper() not in (
             "SFX_TIMING", "SFX_OUTPUT_PROFILE", "SFX_TIMING_CAPTURE", "SIDEFX_OBSERVE",
-            "SFX_CLI_START_TIME", "SFX_CMD_INPUT_QUOTES", "SFX_DEVELOPER_COMPACT")}
+            "SFX_CLI_START_TIME", "SFX_CMD_INPUT_QUOTES", "SFX_DEVELOPER_COMPACT",
+            # The carrier runs sfx-utf8.cmd by name from its cwd, which needs
+            # cmd's default current-directory search.
+            "NODEFAULTCURRENTDIRECTORYINEXEPATH")}
         environment["SFX_TIMING_DIRECTORY"] = str(tmp_path / "traces")
         environment.update(env or {})
         carrier = tmp_path / "sfx.ps1"

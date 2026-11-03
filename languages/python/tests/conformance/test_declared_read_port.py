@@ -1,6 +1,6 @@
 """The kernel's declared reads as one generic operation on a host-selected provider.
 
-ADR-0020; rules D1-D8. A provider bound through a host provider authority
+ADR-0020; rules D1-D10. A provider bound through a host provider authority
 resolves through the generic resolver, serves every declared read of a delivery
 as declared-read-request.v1, and its result's identity is the capability
 authority's identity. The kernel adds no statement and chooses no source. The
@@ -26,11 +26,12 @@ from scenario_kernel.adapters.semantic_execution_graph_compilation_provider impo
 )
 from scenario_kernel.kernel.bootstrap import declared_operation_carrier
 from scenario_kernel.kernel.bootstrap import entry as bootstrap_entry
-from scenario_kernel.kernel.bootstrap.authority_read import read_authority
+from scenario_kernel.kernel.bootstrap.authority_read import authorities_since, read_authority
 from scenario_kernel.kernel.bootstrap.data_access import create_data_access
 from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
 from scenario_kernel.kernel.bootstrap.declared_read_port import DECLARED_READ_PORT_ID, resolve_declared_read_port
 from scenario_kernel.kernel.bootstrap.runtime_configuration import KernelBootConfiguration, read_kernel_boot_configuration
+from scenario_kernel.platform.request_named_capability_invocation_provider import invoke_request_named_capability
 
 from .repository_paths import REPOSITORY_ROOT
 
@@ -79,12 +80,27 @@ _GRAPH_SOURCES: dict[str, Any] = {
 }
 
 
-def _estate_read(statement: str, options: Mapping[str, object] | None = None) -> dict[str, Any]:
+# The request-named provider's declared configuration.
+_REQUEST_NAMED_CONFIGURATION = {
+    "capabilityIdPath": "capabilityId", "requestPath": "input", "namespacePath": "namespace",
+    "scenarioPath": "scenario", "resultPath": "result", "authoritySource": "DATABASE",
+    "lineageMode": "retain-nested-execution",
+}
+
+# The compile operation without its declared stop: the delivery runs
+# run-declared-graph to the end and reports its evidence.
+_RUN_OPERATIONS = {**_OPERATIONS, "operations": {"compile": {
+    key: value for key, value in _OPERATIONS["operations"]["compile"].items() if key != "stopWhen"}}}
+
+
+def _estate_read(
+    statement: str, options: Mapping[str, object] | None = None, operations: Mapping[str, Any] = _OPERATIONS
+) -> dict[str, Any]:
     """The estate the built-in reads serve: every declared read the compile delivery makes."""
 
     input_value = (options or {}).get("input")
     if statement == "SELECT provider-authority":
-        encoded = base64.b64encode(json.dumps(_OPERATIONS).encode("utf-8")).decode("ascii")
+        encoded = base64.b64encode(json.dumps(operations).encode("utf-8")).decode("ascii")
         return {"recordsets": [[{"content_bytes": {"base64": encoded}}]], **_ESTATE_PIN}
     if statement == "SELECT execution-delivery":
         return {
@@ -111,6 +127,11 @@ class _Estate:
 
     def __call__(self, statement: str, options: Mapping[str, object] | None = None) -> dict[str, Any]:
         return _estate_read(statement, options)
+
+
+class _RunEstate(_Estate):
+    def __call__(self, statement: str, options: Mapping[str, object] | None = None) -> dict[str, Any]:
+        return _estate_read(statement, options, _RUN_OPERATIONS)
 
 
 class _BuiltInUnreachable:
@@ -314,3 +335,82 @@ def test_a_provider_failure_fails_the_read(bound: KernelBootConfiguration) -> No
 
     with pytest.raises(RuntimeError, match="^HOST_READ_FAILED$"):
         served.read("capability-authority", {"capabilityId": _CAPABILITY_ID}, None)
+
+
+def _pin_owned(owned: str, reads: list[str] | None = None) -> None:
+    """The host's routing (request section 6): one capability answered from its
+    pinned source, every other read through the delivery's own session."""
+
+    source = create_data_access(query=_Estate(), authority=_GROUND)
+
+    def answer(request: dict[str, Any], built_in_read: Callable[[Mapping[str, Any]], object]) -> object:
+        input_value = request.get("input")
+        capability_id = input_value.get("capabilityId") if isinstance(input_value, Mapping) else None
+        if reads is not None:
+            reads.append(f"{request['readId']}:{capability_id}")
+        if capability_id != owned:
+            return built_in_read(request)
+        answered = dict(source.read(request["readId"], input_value, request.get("options")))  # type: ignore[arg-type]
+        return {**answered, "snapshotId": _PIN, "projectionDigest": _PIN}
+
+    builtins.__sda_declared_read_fixture__ = answer  # type: ignore[attr-defined]
+
+
+def test_one_delivery_runs_capabilities_from_two_sources(bound: KernelBootConfiguration) -> None:
+    # D10: the delivered capability comes from the pinned source and
+    # run-declared-graph through the delivery's own session. Each is coherent
+    # with its own reads, and the evidence names each one's source.
+    _pin_owned(_CAPABILITY_ID)
+
+    served = _deliver(bound, _RunEstate())
+    built_in = _deliver(read_kernel_boot_configuration(), _RunEstate())
+
+    assert served["disposition"] == "terminated"
+    assert _without_evidence(served) == _without_evidence(built_in)
+    evidence = served["outcome"]["evidence"]
+    assert evidence["snapshotId"] == _PIN
+    authorities = evidence["authorities"]
+    assert [identity["capabilityId"] for identity in authorities] == [_CAPABILITY_ID, _DELIVERY_ID]
+    assert authorities[0]["snapshotId"] == _PIN
+    assert authorities[1]["snapshotId"] == _ESTATE_PIN["snapshotId"]
+
+
+def test_mechanics_stand_in_only_for_a_capability_of_the_same_source(bound: KernelBootConfiguration) -> None:
+    # D10: a capability reads its own mechanics unless the carried ones share
+    # its authority identity; same-source mechanics still save the read.
+    reads: list[str] = []
+    _pin_owned(_CAPABILITY_ID, reads)
+    served = create_data_access(query=_CountedEstate(), authority=_GROUND, declared_read=resolve_declared_read_port(bound))
+    pinned = read_authority(served, {"capabilityId": _CAPABILITY_ID})
+
+    reads.clear()
+    runner = read_authority(served, {"capabilityId": _DELIVERY_ID}, mechanics=pinned.mechanics)
+    assert f"mechanic-definitions:{_DELIVERY_ID}" in reads
+    assert runner.mechanics["snapshotId"] == _ESTATE_PIN["snapshotId"]
+
+    reads.clear()
+    again = read_authority(served, {"capabilityId": _CAPABILITY_ID}, mechanics=pinned.mechanics)
+    assert f"mechanic-definitions:{_CAPABILITY_ID}" not in reads
+    assert again.mechanics is pinned.mechanics
+
+
+def test_a_request_named_dispatch_assembles_its_capability_from_its_own_source(bound: KernelBootConfiguration) -> None:
+    # D10: a carrier whose capability came from the pinned source dispatches a
+    # capability the delivery's session serves. The dispatched capability is
+    # assembled from its own reads and runs.
+    _pin_owned(_CAPABILITY_ID)
+    served = create_data_access(query=_CountedEstate(), authority=_GROUND, declared_read=resolve_declared_read_port(bound))
+    pinned = read_authority(served, {"capabilityId": _CAPABILITY_ID}, retain_objects=False, documents=False)
+    carrier = {"sdaRoot": REPOSITORY_ROOT, "dataAccess": served, "invocationChain": [_CAPABILITY_ID]}
+
+    envelope = invoke_request_named_capability(
+        _REQUEST_NAMED_CONFIGURATION,
+        {"capabilityId": _DELIVERY_ID, "input": copy.deepcopy(dict(pinned.graph_source))},
+        carrier,
+    )
+
+    assert envelope["disposition"] == "terminated"
+    assert envelope["result"].get("canonicalGraph") is not None
+    dispatched = [identity for identity in authorities_since(served, 0) if identity["capabilityId"] == _DELIVERY_ID]
+    assert len(dispatched) == 1
+    assert dispatched[0]["snapshotId"] == _ESTATE_PIN["snapshotId"]

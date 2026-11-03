@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { readKernelBootConfiguration } from './runtime-configuration.mjs';
 import { createDatabaseConnectBoundary, connectionString, sql } from './database-connect-boundary.mjs';
 import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
-import { readAuthority } from './authority-read.mjs';
+import { assembledAuthorityCount, authoritiesSince, readAuthority } from './authority-read.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { declarationsFor } from './declaration-cache.mjs';
 import { outcomeReturnedFact, stampExecutionFact } from './execution-fact-envelope.mjs';
@@ -202,6 +202,7 @@ export function rootAdmissionFacts(canonicalGraph, { rootExecutionId, trustedDec
 // never a process root - marks itself with `nestedInvocation`, so the process
 // admission capture stays with the root that owns the surface.
 export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, effectContextOverrides, invocationChain, declaredChangeRunner, bootConfiguration, rootExecutionId, nestedInvocation }) {
+  const authoritiesFrom = assembledAuthorityCount(readQuery);
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
   // Every fact this invocation emits rides the observation channel with the
@@ -229,21 +230,19 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   // Reuse declarations within this invocation; callers receive independent
   // values. Across envelopes only the resolver's declaration cache, keyed by
   // the declared generation, serves an authority read (declaration-cache.mjs).
+  // Coherence is each capability's own (D10): a capability of this invocation
+  // may come from another source than the one before it.
   const declarations = new Map();
-  let authorityIdentity, mechanics;
+  let mechanics;
   const readSelectedAuthority = async (selection, options = {}) => {
     const key = JSON.stringify([selection]);
     if (declarations.has(key)) return structuredClone(declarations.get(key));
     const bundle = await readAuthority(selection, { ...options, query: readQuery, mechanics });
-    authorityIdentity ??= bundle.authority;
-    if (bundle.authority.truncated || ['snapshotId', 'projectionDigest', 'viewDefinitionDigest'].some(
-      field => bundle.authority[field] !== authorityIdentity[field])) throw new Error('DATABASE_AUTHORITY_NOT_COHERENT');
     mechanics ??= bundle.mechanics;
     declarations.set(key, bundle);
     return structuredClone(bundle);
   };
   const delivery = await measure('readExecutionDelivery', () => readExecutionDelivery({ readQuery }));
-  authorityIdentity = delivery;
   const requestScenarioId = request.scenarioId ?? request.scenario;
   const selection = { capabilityId: request.subject,
     ...(requestScenarioId === undefined ? {} : { scenarioId: requestScenarioId }),
@@ -319,7 +318,7 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
       trustedContext: request.trustedContext,
       framing: { namespace: selected.namespace_id, capabilityId: request.subject,
         scenarioId: selected.scenario_id, operation: request.verb },
-      authority: { generation: authorityIdentity.snapshotId, requestDigest: trustedInvocationRequestDigest(request) },
+      authority: { generation: bundle.authority.snapshotId, requestDigest: trustedInvocationRequestDigest(request) },
       verification: verificationFromEnvironment()
     });
     if (decision.disposition !== 'allow') throw trustedInvocationRefusal(decision);
@@ -362,7 +361,8 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
       ...(displayProjection ? { display: displayProjection } : display ? { display } : {}),
       evidence: { timings, authoritySource: 'DATABASE', bodyStorage: 'NOT_REQUESTED', managedAdmission: 'NOT_REQUESTED',
         snapshotId: bundle.authority.snapshotId, projectionDigest: bundle.authority.projectionDigest,
-        viewDefinitionDigest: bundle.authority.viewDefinitionDigest, readSession: sessionEvidence } } };
+        viewDefinitionDigest: bundle.authority.viewDefinitionDigest, authorities: authoritiesSince(readQuery, authoritiesFrom),
+        readSession: sessionEvidence } } };
 }
 
 // The Node bootstrap entry: one end-to-end invocation of a declared capability.

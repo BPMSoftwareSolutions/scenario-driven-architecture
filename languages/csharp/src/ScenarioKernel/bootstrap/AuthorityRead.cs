@@ -23,8 +23,10 @@ public static class AuthorityRead
     /// Resolves through the envelope's declaration cache: a selection already
     /// resolved under the same generation and pin is served without a read.
     /// The selection and the read options form the key, so a different
-    /// selection or option is a different read. Supplied mechanics are returned
-    /// as supplied, exactly as an uncached read returns them.
+    /// selection or option is a different read. Supplied mechanics stand in for
+    /// the mechanics read only when they share this capability's authority
+    /// identity; a capability from another source reads its own (D10). Every
+    /// assembled authority's identity is recorded on the data access.
     /// </summary>
     public static async Task<AuthorityBundle> ReadAuthorityAsync(
         DataAccess dataAccess,
@@ -49,8 +51,36 @@ public static class AuthorityRead
             entry,
             () => ReadDeclaredAuthorityAsync(dataAccess, selection, retainObjects, resolution, documents, mechanics, timings),
             Copy);
-        return mechanics is null ? bundle : bundle with { Mechanics = mechanics };
+        if (mechanics is not null && SameSource(mechanics, bundle.Authority)) bundle = bundle with { Mechanics = mechanics };
+        dataAccess.AssembledAuthorities.Add(new JsonObject
+        {
+            ["capabilityId"] = bundle.Selection["capabilityId"]?.DeepClone(),
+            ["scenarioId"] = bundle.Selection["scenarioId"]?.DeepClone(),
+            ["snapshotId"] = bundle.Authority["snapshotId"]?.DeepClone(),
+            ["projectionDigest"] = bundle.Authority["projectionDigest"]?.DeepClone(),
+            ["viewDefinitionDigest"] = bundle.Authority["viewDefinitionDigest"]?.DeepClone()
+        });
+        return bundle;
     }
+
+    /// <summary>
+    /// The distinct capability authorities assembled through the data access
+    /// from record <paramref name="from"/> on, in read order: a delivery's own
+    /// and those of every capability it composed (D10).
+    /// </summary>
+    public static JsonArray AuthoritiesSince(DataAccess dataAccess, int from)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var authorities = new JsonArray();
+        foreach (var identity in dataAccess.AssembledAuthorities.Skip(from))
+            if (seen.Add(identity.ToJsonString())) authorities.Add(identity.DeepClone());
+        return authorities;
+    }
+
+    private static bool SameSource(JsonObject result, JsonObject authority) =>
+        result["snapshotId"]?.GetValue<string>() == authority["snapshotId"]?.GetValue<string>()
+        && result["projectionDigest"]?.GetValue<string>() == authority["projectionDigest"]?.GetValue<string>()
+        && result["viewDefinitionDigest"]?.GetValue<string>() == authority["viewDefinitionDigest"]?.GetValue<string>();
 
     private static AuthorityBundle Copy(AuthorityBundle bundle) => new(
         (JsonObject)bundle.Selection.DeepClone(),
@@ -106,14 +136,17 @@ public static class AuthorityRead
         var resolutions = resolution == "requirements"
             ? await ReadAsync("scenario-resolver-map", "scenario-resolver-map", effective, 100000)
             : null;
-        var selectedMechanics = mechanics ?? await ReadAsync("mechanic-definitions", "mechanic-definitions", effective, 100000);
+        var selectedMechanics = mechanics is not null && SameSource(mechanics, authority)
+            ? mechanics
+            : await ReadAsync("mechanic-definitions", "mechanic-definitions", effective, 100000);
+        // Coherence is one capability's own reads (D10): every read that
+        // assembles it describes the same snapshot, projection and view
+        // definitions. Another capability of the delivery may come from
+        // another source.
         foreach (var result in new[] { authority, closure, resolutions, selectedMechanics })
         {
             if (result is null) continue;
-            if (result["truncated"]?.GetValue<bool>() == true
-                || result["snapshotId"]?.GetValue<string>() != authority["snapshotId"]?.GetValue<string>()
-                || result["projectionDigest"]?.GetValue<string>() != authority["projectionDigest"]?.GetValue<string>()
-                || result["viewDefinitionDigest"]?.GetValue<string>() != authority["viewDefinitionDigest"]?.GetValue<string>())
+            if (result["truncated"]?.GetValue<bool>() == true || !SameSource(result, authority))
                 throw new InvalidOperationException("DATABASE_AUTHORITY_NOT_COHERENT");
         }
         var graphSourceText = root["graph_source"]?.GetValue<string>()

@@ -50,18 +50,26 @@
       },
       {
         "ruleId": "D8.parity",
-        "statement": "D1-D7 and D9 hold in csharp, node and python."
+        "statement": "D1-D7 and D9-D11 hold in csharp, node and python."
       },
       {
         "ruleId": "D9.pass-through",
         "statement": "The provider's context carries builtInRead: the same request, answered by the kernel's built-in reads on the delivery's own session, pin and impersonation. Calling it is how a provider sends a read to the estate; the kernel still chooses no source. It serves only reads the boot data-access authority declares (DATA_ACCESS_READ_NOT_DECLARED:<readId> otherwise)."
+      },
+      {
+        "ruleId": "D10.coherence-per-capability",
+        "statement": "The reads that assemble one capability (authority, closure, resolver map, mechanics) share one set of identity fields, or the kernel refuses with DATABASE_AUTHORITY_NOT_COHERENT. One delivery may read capabilities whose identities differ. Mechanics carried from one capability stand in for another's mechanics read only when they share its identity; otherwise that capability reads its own. A delivery that runs reports outcome.evidence.authorities: the identity (capabilityId, scenarioId, snapshotId, projectionDigest, viewDefinitionDigest) of every capability authority it read, its own first, once each in read order, including those of the capabilities it composed."
+      },
+      {
+        "ruleId": "D11.cache",
+        "statement": "The declaration cache that spans a resident kernel's deliveries is keyed by the estate's declared generation and the envelope's pin, and serves a bound provider's earlier answers under that key. A provider answers the same request the same way while the kernel process runs and that key is unchanged; a host that changes what its provider serves restarts the kernels it serves."
       }
     ]
   },
   "rationale": "A host's own behaviour is declared (1) authority whose home ADR-0019 section 6 names as estate/API/host data. Which source holds it, how it is pinned, and how it is routed against the consumer's estate are provider semantics. The kernel already resolves every declaration through declared reads, and already resolves any port through the generic resolver; making the reads one operation on a host-bound port keeps the kernel to resolver work and leaves every source decision with the host.",
   "enforcement": {
     "structural": "kernel/schemas/declared-read-request.v1.schema.json and kernel/schemas/declared-read-result.v1.schema.json are the operation's contracts.",
-    "semantic": "Each producer's declared-read-port conformance tests bind a provider through a host provider authority and prove D1-D6; with nothing bound they prove the built-in reads serve unchanged."
+    "semantic": "Each producer's declared-read-port conformance tests bind a provider through a host provider authority and prove D1-D6, D9 and D10, including one delivery whose capabilities come from two sources; with nothing bound they prove the built-in reads serve unchanged."
   },
-  "status": "admitted 2026-11-02 (docs/request-host-selected-declared-read-provider.md, ADR-0020); D9 admitted 2026-11-02"
+  "status": "admitted 2026-11-02 (docs/request-host-selected-declared-read-provider.md, ADR-0020); D9 admitted 2026-11-02; D10 and D11 admitted 2026-11-03 (request section 11)"
 }

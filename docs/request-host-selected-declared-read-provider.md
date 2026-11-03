@@ -98,8 +98,10 @@ The rules are declared in
 | D5 no kernel routing | The kernel passes every declared read to the bound provider and chooses no source. Pinned documents, the estate, a mix or a recording are the provider's choice. |
 | D6 evidence | The result's identity fields become the identity of the capability authority the kernel assembles from them. A delivery that runs the capability reports that identity (`outcome.evidence.snapshotId`, `projectionDigest`, `viewDefinitionDigest`); a compile-only stop reports no evidence. A provider that answers from a pinned bundle names the pin there. |
 | D7 scope | The kernel's own estate session, its graph statement reads and its declared changes are unchanged. They remain KV-001 debt and leave the kernel at the boot conversion. |
-| D8 parity | D1–D7 and D9 hold in csharp, node and python. |
+| D8 parity | D1–D7 and D9–D11 hold in csharp, node and python. |
 | D9 pass-through | The provider's context carries `builtInRead`: the same request, answered by the kernel's built-in reads on the delivery's own session, pin and impersonation. Calling it is how a provider sends a read to the estate; the kernel still chooses no source. It serves only reads the boot data-access authority declares (`DATA_ACCESS_READ_NOT_DECLARED:<readId>` otherwise). |
+| D10 coherence per capability | The reads that assemble one capability (authority, closure, resolver map, mechanics) share one set of identity fields, or the kernel refuses with `DATABASE_AUTHORITY_NOT_COHERENT`. One delivery may read capabilities whose identities differ. Mechanics carried from one capability stand in for another's mechanics read only when they share its identity; otherwise that capability reads its own. A delivery that runs reports `outcome.evidence.authorities`: the identity of every capability authority it read, its own first, once each in read order, including those of the capabilities it composed. |
+| D11 cache | The declaration cache that spans a resident kernel's deliveries is keyed by the estate's declared generation and the envelope's pin, and serves a bound provider's earlier answers under that key. A provider answers the same request the same way while the kernel process runs and that key is unchanged; a host that changes what its provider serves restarts the kernels it serves. |
 
 ## 5. What the kernel already provides and keeps
 
@@ -121,7 +123,8 @@ The host owns all of this:
      `provider-authority`, which are SDA's boot authority and are never pinned.
 
    It answers all reads for one capability from one place, so they share one set of identity fields;
-   otherwise the kernel refuses with `DATABASE_AUTHORITY_NOT_COHERENT`.
+   otherwise the kernel refuses with `DATABASE_AUTHORITY_NOT_COHERENT`. One delivery may read
+   capabilities from both places (D10).
 2. **Pin the bundle** in the provider's own configuration, and report the pin as `snapshotId` /
    `projectionDigest` for the reads it serves from the bundle.
 3. **Check the bundle at startup**, before the host listens. That is the provider's own admission.
@@ -141,6 +144,8 @@ run on another connection, outside the delivery's pin and impersonation.
 | Resolve the port, build the request, map the result (D1–D4) | new `DeclaredReadPort.cs` | new `declared-read-port.mjs` | new `declared_read_port.py` |
 | Serve the delivery's declared reads through the bound provider | `DataAccess.ReadAsync`, bound where the delivery's data access is created | `createDataAccess`, bound to the delivery's query runner | `create_data_access`, bound where the delivery's data access is created |
 | Pass-through (D9) | `BuiltInDeclaredRead` in `KernelHostBindings`, bound by `MechanicRegistry` | context `builtInRead` | context `builtInRead` |
+| Coherence per capability; mechanics stand in only from the same source (D10) | `AuthorityRead.ReadAuthorityAsync` | `readAuthority`; the per-delivery identity check in `invocation-boot.mjs` and `command-carrier.mjs` is removed | `read_authority` |
+| `evidence.authorities` (D10) | `DataAccess.AssembledAuthorities`, `AuthorityRead.AuthoritiesSince`, reported by `InvocationBoot` and `CommandCarrier` | recorded per query runner in `authority-read.mjs`, reported by `invocation-boot.mjs` and `command-carrier.mjs` | `DataAccess.assembled_authorities`, `authorities_since`, reported by `invocation_boot.py` and `command_carrier.py` |
 
 ## 8. Conformance evidence
 
@@ -159,13 +164,21 @@ Per language, with a provider bound through a host provider authority:
 - a provider that routes `execution-delivery` through `builtInRead` and a capability to its bundle
   gets the session's identity for the first and the bundle's pin for the second;
 - `builtInRead` refuses a read the boot authority does not declare;
-- with nothing bound, the built-in reads serve, unchanged.
+- with nothing bound, the built-in reads serve, unchanged;
+- one delivery whose capability comes from a pinned source and whose `run-declared-graph` comes
+  through `builtInRead` runs to the end, its outcome equals the same delivery served by the built-in
+  reads, and `evidence.authorities` names each capability with its own source's identity (D10);
+- mechanics from another source never stand in for a capability's own; mechanics from the same
+  source still save the read (D10);
+- a request-named dispatch from a carrier whose capability came from the pinned source assembles the
+  dispatched capability from its own reads, and it runs (D10).
 
 ## 9. Exit criteria
 
 - [x] Semantic authority admitted and the section 8 conformance passing in all three languages;
       CI green (`93a7a56`).
 - [x] Section 10 decided (D9) and implemented in all three languages.
+- [x] Section 11 decided (D10, D11) and implemented in all three languages.
 - [ ] The host binds its provider and serves a host operation from its pinned bundle (host work,
       section 6).
 
@@ -184,3 +197,40 @@ built-in reads on the delivery's own session. Then:
 
 **Later.** KV-001 moves the session itself to the host. `builtInRead` then goes with it, and the host
 owns the session, the pin and every read.
+
+## 11. Decided: one delivery, capabilities from two sources
+
+**Evidence.** sfx-api's request (`sfx-api/docs/request-sda-one-delivery-two-sources.md`, 2026-11-03)
+found that every kernel held one identity across all the capabilities of a delivery, while section 6
+promised coherence per capability. A delivery whose capability came from a pinned source and whose
+`run-declared-graph` came through `builtInRead` was refused in all three kernels:
+- **csharp and python:** the delivered capability's mechanics were carried into the
+  `run-declared-graph` read and checked against its identity (`AuthorityRead.cs`,
+  `authority_read.py`). Run at `bcbdbec`, the csharp delivery returned
+  `{"disposition":"failed","errorCode":"DATABASE_AUTHORITY_NOT_COHERENT"}`.
+- **node:** the invocation fixed its identity to the `execution-delivery` read's own
+  (`invocation-boot.mjs`, `command-carrier.mjs`), so the delivered capability itself was refused.
+  That check existed in no other kernel. Node also took the trusted context's generation from that
+  read; csharp and python take it from the delivered capability, and node now does too.
+
+The section 8 tests missed it: each delivery test served every capability from one source.
+
+**Rule D10.** Coherence is per capability. One delivery may read capabilities from different
+sources. Carried mechanics are an optimisation, not authority: they stand in for a capability's own
+mechanics read only when they share its identity. The delivery's evidence names every capability
+authority it read, with that capability's identity.
+
+**Rule D11.** The declaration cache keys on the estate's generation and the envelope's pin. It cannot
+know a provider's source before reading it, so a provider's answers must not change while a kernel
+process runs under one key. That is part of the port's contract.
+
+**A nested request-named invocation.** The session route reads the dispatched capability's
+authority afresh in all three kernels (`InvokeDeclaredCapabilityInSessionAsync`,
+`invokeDeclaredCapabilityInSession`, `invoke_declared_capability_in_session`). The
+declared-operations route reads it through the carrier's carried mechanics in csharp and node, so
+D10 applies there; python builds that nested context without them.
+
+**Unchanged.** A trusted context names one authority generation, the delivered capability's
+`snapshotId`. A nested invocation under a narrowed context presents its own capability's
+`snapshotId`, so a child from another source is refused as `AUTHORITY_STALE`. Changing that is a
+trusted-invocation request, not part of D10.

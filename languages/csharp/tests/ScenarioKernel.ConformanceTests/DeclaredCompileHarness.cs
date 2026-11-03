@@ -20,7 +20,7 @@ internal static class DeclaredCompileHarness
     private const string AuthorityStatement = "SELECT u3-conformance-capability-authority";
     private const string ClosureStatement = "SELECT u3-conformance-capability-closure";
     private const string MechanicStatement = "SELECT u3-conformance-mechanic-definitions";
-    private const string SessionSnapshotId = "snapshot:canonical-graph-host-invariance";
+    internal const string SessionSnapshotId = "snapshot:canonical-graph-host-invariance";
     private const string SessionProjectionDigest =
         "sha256:0000000000000000000000000000000000000000000000000000000000000000";
     private const string SessionViewDefinitionDigest =

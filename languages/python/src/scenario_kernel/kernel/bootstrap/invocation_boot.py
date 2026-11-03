@@ -25,7 +25,7 @@ from scenario_kernel.platform.execution_graph_captured import execution_graph_ca
 from scenario_kernel.platform.governed_effect_ports import create_governed_effect_context
 from .mechanic_registry import resolve_effect_ports
 
-from .authority_read import AuthorityBundle, read_authority
+from .authority_read import AuthorityBundle, authorities_since, read_authority
 from .credential_realization import create_platform_credential_store_realization
 from .data_access import DataAccess, content_bytes, create_data_access
 from .database_connect_boundary import connection_string, create_database_connect_boundary
@@ -402,6 +402,7 @@ def invoke_declared_capability_in_session(
 ) -> dict[str, Any]:
     """One invocation after the ground has opened its pinned read session."""
 
+    authorities_from = len(data_access.assembled_authorities)
     timings: dict[str, Any] = {"unit": "milliseconds", "queries": {}}
 
     def observe(value: Mapping[str, Any]) -> None:
@@ -753,6 +754,7 @@ def invoke_declared_capability_in_session(
         "snapshotId": bundle.authority.get("snapshotId"),
         "projectionDigest": bundle.authority.get("projectionDigest"),
         "viewDefinitionDigest": bundle.authority.get("viewDefinitionDigest"),
+        "authorities": authorities_since(data_access, authorities_from),
         "readSession": session_evidence.as_dict(),
     }
     graph_identity = _graph_identity(plan, captured.get("execution_configuration"))

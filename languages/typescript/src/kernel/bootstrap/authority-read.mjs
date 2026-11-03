@@ -25,8 +25,10 @@ import { declarationsFor } from './declaration-cache.mjs';
 // The read resolves through the envelope's declaration cache: a selection
 // already resolved under the same generation and pin is served without a read.
 // The selection and the read options form the key, so a different selection or
-// option is a different read. Supplied mechanics are returned as supplied,
-// exactly as an uncached read returns them.
+// option is a different read. Supplied mechanics stand in for the mechanics
+// read only when they share this capability's authority identity; a capability
+// from another source reads its own (D10). Every assembled authority's identity
+// is recorded on the query runner (or data access) it was read through.
 export async function readAuthority(selection, options = {}, legacyOptions) {
   // Lifecycle callers still pass an ignored first argument before the selection;
   // their rebase is a later unit. Invocation passes the selection first.
@@ -36,7 +38,38 @@ export async function readAuthority(selection, options = {}, legacyOptions) {
   const bundle = await declarationsFor(query ?? dataAccess).resolve(
     { read: 'capability-authority', selection, retainObjects, resolution, documents, mechanicsSupplied },
     () => readDeclaredAuthority(selection, options));
-  return mechanicsSupplied ? { ...bundle, mechanics } : bundle;
+  const resolved = mechanicsSupplied && sameSource(mechanics, bundle.authority) ? { ...bundle, mechanics } : bundle;
+  const source = query ?? dataAccess;
+  if (source) {
+    if (!assembled.has(source)) assembled.set(source, []);
+    assembled.get(source).push({ capabilityId: resolved.selection.capabilityId ?? null,
+      scenarioId: resolved.selection.scenarioId ?? null, snapshotId: resolved.authority.snapshotId ?? null,
+      projectionDigest: resolved.authority.projectionDigest ?? null,
+      viewDefinitionDigest: resolved.authority.viewDefinitionDigest ?? null });
+  }
+  return resolved;
+}
+
+const sameSource = (result, authority) => ['snapshotId', 'projectionDigest', 'viewDefinitionDigest']
+  .every(field => result[field] === authority[field]);
+
+// The identity of every capability authority assembled through one query
+// runner or data access, in read order (D10); a delivery reports the ones it read.
+const assembled = new WeakMap();
+
+export const assembledAuthorityCount = source => (source ? assembled.get(source)?.length ?? 0 : 0);
+
+// The distinct capability authorities assembled through the source from record
+// `from` on, in read order: a delivery's own and those of every capability it
+// composed (D10).
+export function authoritiesSince(source, from) {
+  const seen = new Set();
+  const authorities = [];
+  for (const identity of (source ? assembled.get(source) ?? [] : []).slice(from)) {
+    const key = JSON.stringify(identity);
+    if (!seen.has(key)) { seen.add(key); authorities.push({ ...identity }); }
+  }
+  return authorities;
 }
 
 async function readDeclaredAuthority(selection, options) {
@@ -58,13 +91,14 @@ async function readDeclaredAuthority(selection, options) {
   selection = { ...selection, scenarioId, ...(root.namespace_id === undefined ? {} : { namespaceId: root.namespace_id }) };
   const closure = await read('capability-closure', 'capability-closure', selection);
   const resolutions = resolution === 'requirements' ? await read('scenario-resolver-map', 'scenario-resolver-map', selection) : null;
-  const mechanics = suppliedMechanics ?? await read('mechanic-definitions', 'mechanic-definitions', selection);
-  // Every retained read must describe the same snapshot, projection and view
-  // definitions. A skipped resolver read is simply not among them.
+  const mechanics = suppliedMechanics !== undefined && suppliedMechanics !== null && sameSource(suppliedMechanics, authority)
+    ? suppliedMechanics : await read('mechanic-definitions', 'mechanic-definitions', selection);
+  // Coherence is one capability's own reads (D10): every retained read
+  // describes the same snapshot, projection and view definitions. A skipped
+  // resolver read is simply not among them, and another capability of the
+  // delivery may come from another source.
   for (const result of [authority, closure, resolutions, mechanics].filter(Boolean)) {
-    if (result.truncated || result.snapshotId !== authority.snapshotId || result.projectionDigest !== authority.projectionDigest
-      || result.viewDefinitionDigest !== authority.viewDefinitionDigest)
-      throw new Error('DATABASE_AUTHORITY_NOT_COHERENT');
+    if (result.truncated || !sameSource(result, authority)) throw new Error('DATABASE_AUTHORITY_NOT_COHERENT');
   }
   const graphSource = JSON.parse(root.graph_source);
   return { selection, authority, closure, resolutions, mechanics, graphSource };

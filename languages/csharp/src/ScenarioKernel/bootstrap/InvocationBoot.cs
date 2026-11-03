@@ -40,6 +40,8 @@ public static class InvocationBoot
         string? rootExecutionId = null,
         string? providerAuthorityPath = null)
     {
+        var authoritiesFrom = dataAccess.AssembledAuthorities.Count;
+
         void Observe(JsonObject value)
         {
             try { onObservation?.Invoke(value); } catch { /* Observation is not execution authority. */ }
@@ -474,6 +476,7 @@ public static class InvocationBoot
             ["snapshotId"] = bundle.Authority["snapshotId"]?.DeepClone(),
             ["projectionDigest"] = bundle.Authority["projectionDigest"]?.DeepClone(),
             ["viewDefinitionDigest"] = bundle.Authority["viewDefinitionDigest"]?.DeepClone(),
+            ["authorities"] = AuthorityRead.AuthoritiesSince(dataAccess, authoritiesFrom),
             ["readSession"] = sessionEvidence.ToJson()
         };
         var observedPathDigest = observing ? outcome?["observedPathDigest"]?.GetValue<string>() : null;

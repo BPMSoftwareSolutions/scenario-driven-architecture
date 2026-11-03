@@ -90,6 +90,12 @@ public sealed class DataAccess
     public JsonObject Authority { get; }
 
     /// <summary>
+    /// The identity of every capability authority assembled through this data
+    /// access, in read order (D10); a delivery reports the ones it read.
+    /// </summary>
+    public List<JsonObject> AssembledAuthorities { get; } = [];
+
+    /// <summary>
     /// The envelope's view of the resolver's declaration cache, set by the
     /// source that reports the envelope's generation (the resident session).
     /// Every other data access reads every resolution, as before.

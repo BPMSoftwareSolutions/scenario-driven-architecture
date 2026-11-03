@@ -20,7 +20,7 @@ public static class DeclaredReadPortFixtureProvider
 
 /// <summary>
 /// The kernel's declared reads as one generic operation on a host-selected
-/// provider (ADR-0020; rules D1-D8): a provider bound through a host provider
+/// provider (ADR-0020; rules D1-D11): a provider bound through a host provider
 /// authority resolves through the generic resolver, serves every declared read of
 /// a delivery as declared-read-request.v1, and its result's identity is the
 /// capability authority's identity. The kernel adds no statement and chooses no
@@ -77,7 +77,8 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
             fixture["sources"]!.AsObject(), DeclaredCompileHarness.RunDeclaredGraphSource());
     }
 
-    private static async Task<JsonObject> DeliverAsync(KernelBootConfiguration boot, DataAccess dataAccess)
+    private static async Task<JsonObject> DeliverAsync(KernelBootConfiguration boot, DataAccess dataAccess,
+        JsonObject? commandOperations = null)
     {
         var output = new StringWriter();
         var exit = await ResidentDelivery.RunAsync(new ResidentDeliveryRequest
@@ -100,7 +101,7 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
                 SetupMs = 0,
                 CompleteAsync = _ => Task.CompletedTask
             }),
-            CommandOperations = DeclaredCompileHarness.CompileVocabulary(),
+            CommandOperations = commandOperations ?? DeclaredCompileHarness.CompileVocabulary(),
             OutputContext = new JsonObject
             {
                 ["json"] = false, ["envelope"] = true, ["developerEvidence"] = true,
@@ -277,5 +278,115 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
         var failed = await Assert.ThrowsAsync<InvalidOperationException>(
             () => served.ReadAsync("capability-authority", new JsonObject { ["capabilityId"] = "port-served" }));
         Assert.Equal("HOST_READ_FAILED", failed.Message);
+    }
+
+    // The host's routing (request section 6): one capability answered from its
+    // pinned source, every other read through the delivery's own session.
+    private static Func<JsonObject, BuiltInDeclaredRead, Task<JsonObject>> PinOwned(DataAccess source, string owned) =>
+        async (request, builtInRead) =>
+        {
+            if (request["input"]?["capabilityId"]?.GetValue<string>() != owned) return await builtInRead(request);
+            var answered = await source.ReadAsync(request["readId"]!.GetValue<string>(), request["input"]?.DeepClone(),
+                request["options"]?.DeepClone() as JsonObject);
+            answered["snapshotId"] = Pin;
+            answered["projectionDigest"] = Pin;
+            return answered;
+        };
+
+    // The compile operation without its declared stop: the delivery runs
+    // run-declared-graph to the end and reports its evidence.
+    private static JsonObject RunVocabulary()
+    {
+        var vocabulary = DeclaredCompileHarness.CompileVocabulary();
+        vocabulary["operations"]!["compile"]!.AsObject().Remove("stopWhen");
+        return vocabulary;
+    }
+
+    [Fact]
+    public async Task One_delivery_runs_capabilities_from_two_sources()
+    {
+        // D10: the delivered capability comes from the pinned source and
+        // run-declared-graph through the delivery's own session. Each is
+        // coherent with its own reads, and the evidence names each one's source.
+        DeclaredReadPortFixtureProvider.Answer = PinOwned(await BuiltInAsync(), "port-served");
+        var boot = Boot(bound: true);
+        var served = await HarnessAsync(DeclaredReadPort.Resolve(boot), null);
+
+        var line = await DeliverAsync(boot, served, RunVocabulary());
+        var builtIn = await DeliverAsync(Boot(bound: false), await BuiltInAsync(), RunVocabulary());
+
+        Assert.Equal("terminated", line["disposition"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(WithoutEvidence(builtIn), WithoutEvidence(line)));
+        var evidence = line["outcome"]!["evidence"]!;
+        Assert.Equal(Pin, evidence["snapshotId"]!.GetValue<string>());
+        var authorities = evidence["authorities"]!.AsArray();
+        Assert.Equal(new[] { "port-served", "run-declared-graph" },
+            authorities.Select(identity => identity!["capabilityId"]!.GetValue<string>()));
+        Assert.Equal(Pin, authorities[0]!["snapshotId"]!.GetValue<string>());
+        Assert.Equal(DeclaredCompileHarness.SessionSnapshotId, authorities[1]!["snapshotId"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Mechanics_stand_in_only_for_a_capability_of_the_same_source()
+    {
+        // D10: a capability reads its own mechanics unless the carried ones
+        // share its authority identity; same-source mechanics still save the read.
+        var routed = PinOwned(await BuiltInAsync(), "port-served");
+        var reads = new List<string>();
+        DeclaredReadPortFixtureProvider.Answer = (request, builtInRead) =>
+        {
+            reads.Add(request["readId"]!.GetValue<string>() + ":" + request["input"]?["capabilityId"]?.GetValue<string>());
+            return routed(request, builtInRead);
+        };
+        var served = await HarnessAsync(DeclaredReadPort.Resolve(Boot(bound: true)), null);
+        var pinned = await AuthorityRead.ReadAuthorityAsync(served, new JsonObject { ["capabilityId"] = "port-served" });
+
+        reads.Clear();
+        var runner = await AuthorityRead.ReadAuthorityAsync(
+            served, new JsonObject { ["capabilityId"] = "run-declared-graph" }, mechanics: pinned.Mechanics);
+        Assert.Contains("mechanic-definitions:run-declared-graph", reads);
+        Assert.Equal(DeclaredCompileHarness.SessionSnapshotId, runner.Mechanics["snapshotId"]!.GetValue<string>());
+
+        reads.Clear();
+        var again = await AuthorityRead.ReadAuthorityAsync(
+            served, new JsonObject { ["capabilityId"] = "port-served" }, mechanics: pinned.Mechanics);
+        Assert.DoesNotContain("mechanic-definitions:port-served", reads);
+        Assert.Same(pinned.Mechanics, again.Mechanics);
+    }
+
+    [Fact]
+    public async Task A_request_named_dispatch_assembles_its_capability_from_its_own_source()
+    {
+        // D10: a carrier holding the pinned source's mechanics dispatches a
+        // capability the delivery's session serves. The declared-operations
+        // route carries the mechanics; the dispatched capability is assembled
+        // from its own reads and runs.
+        DeclaredReadPortFixtureProvider.Answer = PinOwned(await BuiltInAsync(), "port-served");
+        var served = await HarnessAsync(DeclaredReadPort.Resolve(Boot(bound: true)), null);
+        var pinned = await AuthorityRead.ReadAuthorityAsync(
+            served, new JsonObject { ["capabilityId"] = "port-served" }, retainObjects: false, documents: false);
+        var carrier = new CarrierContext
+        {
+            SdaRoot = RepositoryPaths.RepositoryRoot,
+            DataAccess = served,
+            Mechanics = pinned.Mechanics,
+            InvocationChain = ["port-served"]
+        };
+
+        var envelope = await RequestNamedCapabilityInvocationProvider.InvokeRequestNamedCapability(
+            new JsonObject
+            {
+                ["capabilityIdPath"] = "capabilityId", ["requestPath"] = "input", ["namespacePath"] = "namespace",
+                ["scenarioPath"] = "scenario", ["resultPath"] = "result",
+                ["authoritySource"] = "DATABASE", ["lineageMode"] = "retain-nested-execution"
+            },
+            new JsonObject { ["capabilityId"] = "run-declared-graph", ["input"] = pinned.GraphSource.DeepClone() },
+            null, carrier, CancellationToken.None);
+
+        Assert.Equal("terminated", envelope!["disposition"]!.GetValue<string>());
+        Assert.NotNull(envelope["result"]?["canonicalGraph"]);
+        var dispatched = AuthorityRead.AuthoritiesSince(served, 0)
+            .Single(identity => identity!["capabilityId"]!.GetValue<string>() == "run-declared-graph")!;
+        Assert.Equal(DeclaredCompileHarness.SessionSnapshotId, dispatched["snapshotId"]!.GetValue<string>());
     }
 }

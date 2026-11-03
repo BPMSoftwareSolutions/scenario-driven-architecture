@@ -43,6 +43,9 @@ routing rule also broke every host request that invokes a consumer capability.
 5. **Digest-pinned host authority is evidence.** The provider reports its pin in each result's
    identity fields. Every delivery reports those fields for the capability authority it ran, and the
    host can produce the bytes for the pin. AGENTS.md's evidence law says so.
+6. **Coherence is per capability.** One delivery may run capabilities from the host's bundle and from
+   the estate. The reads that assemble one capability share one identity; the delivery's evidence
+   names every capability authority it read, with its own identity.
 
 ## Consequences
 

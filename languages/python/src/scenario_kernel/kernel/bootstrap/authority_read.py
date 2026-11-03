@@ -36,11 +36,15 @@ def _recordsets(result: object) -> list[Any]:
     return recordsets if isinstance(recordsets, list) else []
 
 
-def _coherent(result: Mapping[str, Any], authority: Mapping[str, Any]) -> bool:
-    return not result.get("truncated") and all(
+def _same_source(result: Mapping[str, Any], authority: Mapping[str, Any]) -> bool:
+    return all(
         result.get(field) == authority.get(field)
         for field in ("snapshotId", "projectionDigest", "viewDefinitionDigest")
     )
+
+
+def _coherent(result: Mapping[str, Any], authority: Mapping[str, Any]) -> bool:
+    return not result.get("truncated") and _same_source(result, authority)
 
 
 def read_authority(
@@ -62,8 +66,10 @@ def read_authority(
     The read resolves through the envelope's declaration cache: a selection
     already resolved under the same generation and pin is served without a
     read. The selection and the read options form the key, so a different
-    selection or option is a different read. Supplied mechanics are returned as
-    supplied, exactly as an uncached read returns them.
+    selection or option is a different read. Supplied mechanics stand in for
+    the mechanics read only when they share this capability's authority
+    identity; a capability from another source reads its own (D10). Every
+    assembled authority's identity is recorded on the data access.
     """
 
     entry = {
@@ -86,7 +92,31 @@ def read_authority(
             timings=timings,
         ),
     )
-    return bundle if mechanics is None else replace(bundle, mechanics=mechanics)
+    if mechanics is not None and _same_source(mechanics, bundle.authority):
+        bundle = replace(bundle, mechanics=mechanics)
+    data_access.assembled_authorities.append({
+        "capabilityId": bundle.selection.get("capabilityId"),
+        "scenarioId": bundle.selection.get("scenarioId"),
+        "snapshotId": bundle.authority.get("snapshotId"),
+        "projectionDigest": bundle.authority.get("projectionDigest"),
+        "viewDefinitionDigest": bundle.authority.get("viewDefinitionDigest"),
+    })
+    return bundle
+
+
+def authorities_since(data_access: DataAccess, start: int) -> list[dict[str, Any]]:
+    """The distinct capability authorities assembled through the data access
+    from record ``start`` on, in read order: a delivery's own and those of every
+    capability it composed (D10)."""
+
+    seen: set[str] = set()
+    authorities: list[dict[str, Any]] = []
+    for identity in data_access.assembled_authorities[start:]:
+        key = json.dumps(identity, sort_keys=True, separators=(",", ":"))
+        if key not in seen:
+            seen.add(key)
+            authorities.append(dict(identity))
+    return authorities
 
 
 def _read_declared_authority(
@@ -135,9 +165,12 @@ def _read_declared_authority(
         effective["namespaceId"] = root["namespace_id"]
     closure = read("capability-closure", "capability-closure", effective)
     resolutions = read("scenario-resolver-map", "scenario-resolver-map", effective) if resolution == "requirements" else None
-    selected_mechanics = mechanics if mechanics is not None else read(
+    selected_mechanics = mechanics if mechanics is not None and _same_source(mechanics, authority) else read(
         "mechanic-definitions", "mechanic-definitions", effective
     )
+    # Coherence is one capability's own reads (D10): every read that assembles
+    # it describes the same snapshot, projection and view definitions. Another
+    # capability of the delivery may come from another source.
     for result in (authority, closure, resolutions, selected_mechanics):
         if result is not None and not _coherent(result, authority):
             raise RuntimeError("DATABASE_AUTHORITY_NOT_COHERENT")

@@ -16,7 +16,7 @@ from typing import Any
 
 from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
 
-from .authority_read import read_authority
+from .authority_read import authorities_since, read_authority
 from .data_access import DataAccess, content_bytes
 from .database_read_session import ReadSessionEvidence
 from .declared_operation_carrier import CarrierContext, execute_declared_capability
@@ -414,6 +414,7 @@ def _serve_reader_operation(
     testimony: Mapping[str, Any] | None = None,
     plan: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
+    authorities_from = len(data_access.assembled_authorities)
     spec = _declared_operation(authority, request)
     if not isinstance(spec, Mapping):
         raise RuntimeError("DATABASE_OPERATION_NOT_OFFERED")
@@ -573,6 +574,7 @@ def _serve_reader_operation(
         "snapshotId": bundle.authority.get("snapshotId"),
         "projectionDigest": bundle.authority.get("projectionDigest"),
         "viewDefinitionDigest": bundle.authority.get("viewDefinitionDigest"),
+        "authorities": authorities_since(data_access, authorities_from),
         "readSession": session_evidence.as_dict(),
     }
     provider_object = spec.get("object") == "provider"

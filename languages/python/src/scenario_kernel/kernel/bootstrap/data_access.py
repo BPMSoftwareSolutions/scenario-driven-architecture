@@ -119,6 +119,9 @@ class DataAccess:
     # that reports the envelope's generation (the resident session) supplies
     # one that caches; every other data access reads every resolution.
     declarations: DeclarationEnvelope = field(default_factory=uncached_declarations)
+    # The identity of every capability authority assembled through this data
+    # access, in read order (D10); a delivery reports the ones it read.
+    assembled_authorities: list[Mapping[str, Any]] = field(default_factory=list)
 
 
 def create_data_access(

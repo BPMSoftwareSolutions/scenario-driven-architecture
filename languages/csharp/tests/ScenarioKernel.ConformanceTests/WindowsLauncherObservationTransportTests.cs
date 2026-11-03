@@ -309,6 +309,9 @@ public sealed class WindowsLauncherObservationTransportTests
                 start.ArgumentList.Add(argument);
             start.Environment.Remove("SFX_TIMING_CAPTURE");
             start.Environment.Remove("SIDEFX_OBSERVE");
+            // The delivery runs child.cmd by name from its declared cwd, which
+            // needs cmd's default current-directory search.
+            start.Environment.Remove("NoDefaultCurrentDirectoryInExePath");
             start.Environment["SFX_TIMING_DIRECTORY"] = traces;
             using var process = Process.Start(start) ?? throw new InvalidOperationException("the launcher carrier did not start");
             var output = new MemoryStream();
