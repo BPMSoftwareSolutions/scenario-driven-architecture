@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.Graph;
 
@@ -5,7 +6,7 @@ namespace ScenarioKernel.Bootstrap;
 
 /// <summary>
 /// The kernel's declared reads as one generic operation on the provider the host
-/// binds to <see cref="PlatformCapabilityId"/> (ADR-0020; rules D1-D9 of
+/// binds to <see cref="PlatformCapabilityId"/> (ADR-0020; rules D1-D14 of
 /// kernel/semantic-authority/execution/declared-read-port.semantic-authority.json).
 /// The binding resolves through the generic resolver; each read is sent as
 /// declared-read-request.v1 and its declared-read-result.v1 is mapped back. The
@@ -18,16 +19,18 @@ public static class DeclaredReadPort
 
     /// <summary>The provider the host's provider authority binds to the port, or null when nothing binds it (D1).</summary>
     public static DeclaredReadProvider? Resolve(KernelBootConfiguration configuration) =>
-        Mechanic(configuration.SdaRoot, configuration.ProviderAuthorityPath, null) is null
+        Binding(configuration.SdaRoot, configuration.ProviderAuthorityPath, null) is null
             ? null
             : new DeclaredReadProvider(configuration.SdaRoot, configuration.ProviderAuthorityPath);
 
-    internal static PortMechanic? Mechanic(string sdaRoot, string? providerAuthorityPath, BuiltInDeclaredRead? builtInRead) =>
-        MechanicRegistry.ResolvePlatformMechanic(
+    internal static (PortMechanic Mechanic, JsonObject Entry)? Binding(
+        string sdaRoot, string? providerAuthorityPath, CarrierContext? carrier) =>
+        MechanicRegistry.ResolvePlatformBinding(
             new JsonObject { ["platformCapabilityId"] = PlatformCapabilityId },
             sdaRoot,
             new Dictionary<string, GraphProvider>(),
-            host: new KernelHostBindings { BuiltInDeclaredRead = builtInRead },
+            host: carrier?.Host,
+            carrier: carrier,
             providerAuthorityPath: providerAuthorityPath);
 }
 
@@ -36,6 +39,7 @@ public sealed class DeclaredReadProvider
 {
     private readonly string sdaRoot;
     private readonly string? providerAuthorityPath;
+    private readonly ConditionalWeakTable<DataAccess, CarrierContext> carriers = new();
 
     internal DeclaredReadProvider(string sdaRoot, string? providerAuthorityPath)
     {
@@ -45,10 +49,13 @@ public sealed class DeclaredReadProvider
 
     /// <summary>
     /// One declared read through the bound provider (D2-D4). The provider
-    /// receives <paramref name="builtInRead"/> for the delivery's own session (D9);
-    /// each read is bound with its own, as an effect dispatch is.
+    /// receives the configuration its binding declares (D12) and a carrier on
+    /// <paramref name="withoutPort"/>, the delivery's data access without the
+    /// port, whose host bindings carry builtInRead (D9, D13). A provider that
+    /// runs a declared capability therefore reads through the delivery's own
+    /// session and never through the port.
     /// </summary>
-    public async Task<JsonObject> ReadAsync(string readId, JsonNode? input, JsonObject? options, BuiltInDeclaredRead builtInRead)
+    public async Task<JsonObject> ReadAsync(string readId, JsonNode? input, JsonObject? options, DataAccess withoutPort)
     {
         var request = new JsonObject { ["readId"] = readId };
         if (input is not null) request["input"] = input.DeepClone();
@@ -56,9 +63,21 @@ public sealed class DeclaredReadProvider
         foreach (var member in new[] { "rowLimit", "retainObjects" })
             if (options?[member] is { } bound) bounds[member] = bound.DeepClone();
         if (bounds.Count > 0) request["options"] = bounds;
-        var provider = DeclaredReadPort.Mechanic(sdaRoot, providerAuthorityPath, builtInRead)
+        var carrier = carriers.GetValue(withoutPort, data => new CarrierContext
+        {
+            SdaRoot = sdaRoot,
+            DataAccess = data,
+            Host = new KernelHostBindings
+            {
+                Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
+                BuiltInDeclaredRead = data.BuiltInReadAsync
+            },
+            ProviderAuthorityPath = providerAuthorityPath
+        });
+        var (provider, entry) = DeclaredReadPort.Binding(sdaRoot, providerAuthorityPath, carrier)
             ?? throw new InvalidOperationException("DECLARED_READ_PORT_NOT_BOUND");
-        var result = await provider(new JsonObject(), request, null);
+        var configuration = entry["configuration"] as JsonObject ?? new JsonObject();
+        var result = await provider((JsonObject)configuration.DeepClone(), request, null);
         return result is JsonObject answered && answered["recordsets"] is JsonArray
             ? answered
             : throw new InvalidOperationException("DECLARED_READ_RESULT_INVALID:" + readId);

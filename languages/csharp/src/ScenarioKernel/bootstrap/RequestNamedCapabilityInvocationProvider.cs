@@ -37,6 +37,29 @@ public static class RequestNamedCapabilityInvocationProvider
         InvokeAsync(configuration, input, carrier, cancellationToken);
 
     /// <summary>
+    /// The configured-target form (declared-read port rule D13): the binding's
+    /// configuration carries the target capability's graph source as data, and
+    /// the target runs with the input as its own through the delivery's declared
+    /// graph runner, read on the carrier's data access. Bound at the
+    /// declared-read port, that data access is the delivery's without the port,
+    /// so none of the target's own reads reach the port. The value is the
+    /// target's scenario output.
+    /// </summary>
+    public static async ValueTask<JsonNode?> InvokeConfiguredCapability(
+        JsonObject configuration, JsonNode? input, CarrierContext carrier, CancellationToken cancellationToken)
+    {
+        if (DeclaredConfiguration(configuration)["graphSource"] is not JsonObject declared)
+            throw new InvalidOperationException("CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED");
+        var delivery = await DeliveryRead.ReadExecutionDeliveryAsync(carrier.DataAccess, cancellationToken);
+        carrier.DeliveryTarget ??= delivery["defaultTarget"]?.GetValue<string>();
+        var graphSource = (JsonObject)declared.DeepClone();
+        graphSource["input"] = input?.DeepClone();
+        var outcome = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
+            delivery["capabilityId"]!.GetValue<string>(), graphSource, carrier, cancellationToken: cancellationToken);
+        return KernelEntry.ScenarioOutput(new JsonObject { ["result"] = outcome?.DeepClone() });
+    }
+
+    /// <summary>
     /// The nested session invocation seam: the live branch runs the named
     /// target through the same entry path a direct invocation uses. Tests bind
     /// this delegate to observe the host binding and child identity the nested

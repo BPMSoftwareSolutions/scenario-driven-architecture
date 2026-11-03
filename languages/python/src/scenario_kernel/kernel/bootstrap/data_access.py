@@ -165,10 +165,18 @@ def create_data_access(
             raise RuntimeError("DECLARED_READ_REQUEST_INVALID")
         return read_built_in(read_id, request.get("input"), request.get("options"))
 
+    # This data access without the port: the built-in reads on the same session.
+    # The port's provider runs on it, so the provider's own reads never reach
+    # the port (D9, D13).
+    port_context: dict[str, Any] = {}
+
     def read(read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None) -> object:
         with span("declared-read:" + read_id):
             if declared_read is not None:
-                answered = read_through_declared_read_port(declared_read, read_id, input_value, options, built_in_read)
+                if not port_context:
+                    port_context.update(builtInRead=built_in_read,
+                                        dataAccess=create_data_access(query=query, authority=resolved))
+                answered = read_through_declared_read_port(declared_read, read_id, input_value, options, port_context)
                 declared_entry = reads.get(read_id)
                 return answered if declared_entry is None else map_declared_recordsets(declared_entry, answered)
             return read_built_in(read_id, input_value, options)

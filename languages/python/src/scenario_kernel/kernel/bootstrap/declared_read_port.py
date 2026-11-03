@@ -1,7 +1,7 @@
 """The kernel's declared reads as one generic operation on a host-selected provider.
 
-ADR-0020; rules D1-D8 of
-kernel/semantic-authority/execution/declared-read-port.semantic-authority.json (D1-D9).
+ADR-0020; rules D1-D14 of
+kernel/semantic-authority/execution/declared-read-port.semantic-authority.json.
 The provider the host binds to the declared-read port resolves through the
 generic resolver; each read is sent as declared-read-request.v1 and its
 declared-read-result.v1 is mapped back. The kernel chooses no source: which
@@ -14,7 +14,7 @@ import copy
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from .mechanic_registry import resolve_platform_mechanic
+from .mechanic_registry import resolve_platform_binding
 from .runtime_configuration import KernelBootConfiguration
 
 # The kernel's boot contract identity for its declared reads.
@@ -26,16 +26,39 @@ _RESOLVED: dict[str, Callable[..., object] | None] = {}
 
 
 def resolve_declared_read_port(boot_configuration: KernelBootConfiguration) -> Callable[..., object] | None:
-    """The provider the host's provider authority binds to the port, or None when nothing binds it (D1)."""
+    """The provider the host's provider authority binds to the port, or None when nothing binds it (D1).
+
+    It receives the configuration its binding declares (D12) and a context on the
+    delivery's data access without the port, whose ``builtInRead`` is the
+    delivery's own session (D9, D13): a provider that runs a declared capability
+    reads through that session and never through the port.
+    """
 
     key = str(boot_configuration.sda_root) + "\0" + str(boot_configuration.provider_authority_path or "")
     if key not in _RESOLVED:
-        _RESOLVED[key] = resolve_platform_mechanic(
+        resolved = resolve_platform_binding(
             {"platformCapabilityId": DECLARED_READ_PORT_ID},
             boot_configuration.sda_root,
             provider_authority_path=boot_configuration.provider_authority_path,
         )
+        _RESOLVED[key] = None if resolved is None else _bound_provider(
+            resolved[0], resolved[1], boot_configuration.sda_root, boot_configuration.provider_authority_path
+        )
     return _RESOLVED[key]
+
+
+def _bound_provider(
+    mechanic: Callable[..., object], entry: Mapping[str, Any], sda_root: object, provider_authority_path: object
+) -> Callable[..., object]:
+    configuration = entry.get("configuration") if isinstance(entry.get("configuration"), Mapping) else {}
+
+    def provide(request: Mapping[str, Any], context: dict[str, Any]) -> object:
+        context.setdefault("sdaRoot", sda_root)
+        if provider_authority_path is not None:
+            context.setdefault("providerAuthorityPath", provider_authority_path)
+        return mechanic(copy.deepcopy(dict(configuration)), request, context)
+
+    return provide
 
 
 def read_through_declared_read_port(
@@ -43,11 +66,12 @@ def read_through_declared_read_port(
     read_id: str,
     input_value: object,
     options: Mapping[str, Any] | None,
-    built_in_read: Callable[[Mapping[str, Any]], object],
+    context: dict[str, Any],
 ) -> dict[str, Any]:
     """One declared read through the bound provider (D2-D4).
 
-    The provider's context carries ``builtInRead``, the delivery's own session (D9).
+    ``context`` carries ``builtInRead`` and ``dataAccess``, the delivery's data
+    access without the port (D9, D13).
     """
 
     request: dict[str, Any] = {"readId": read_id}
@@ -57,7 +81,7 @@ def read_through_declared_read_port(
               if options is not None and options.get(member) is not None}
     if bounds:
         request["options"] = bounds
-    result = provider({}, request, {"builtInRead": built_in_read})
+    result = provider(request, context)
     if not isinstance(result, dict) or not isinstance(result.get("recordsets"), list):
         raise RuntimeError("DECLARED_READ_RESULT_INVALID:" + read_id)
     return result

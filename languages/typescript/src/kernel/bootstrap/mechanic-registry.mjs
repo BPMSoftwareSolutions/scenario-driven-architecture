@@ -52,6 +52,13 @@ export async function readNodeMechanicRegistry(sdaRoot, providerAuthorityPath = 
 }
 
 export async function resolvePlatformMechanic(binding, context) {
+  return (await resolvePlatformBinding(binding, context))?.mechanic ?? null;
+}
+
+// The resolved mechanic with the registry entry that binds it. A kernel boot
+// port has no binding of its own, so it takes the configuration the entry
+// declares (declared-read port rule D12).
+export async function resolvePlatformBinding(binding, context) {
   const platformCapabilityId = binding?.platformCapabilityId;
   if (typeof platformCapabilityId !== 'string' || platformCapabilityId.length === 0
     || typeof context?.sdaRoot !== 'string' || context.sdaRoot.length === 0) return null;
@@ -82,12 +89,13 @@ export async function resolvePlatformMechanic(binding, context) {
   // credentials at those pointers; they are registered before the result
   // reaches any cell, so no observation can carry them (C1).
   const pointers = Array.isArray(entry.credentialPointers) ? entry.credentialPointers.filter(item => typeof item === 'string') : [];
-  if (mechanic === null || pointers.length === 0) return mechanic;
-  return async (...args) => {
+  if (mechanic === null) return null;
+  if (pointers.length === 0) return { mechanic, entry };
+  return { mechanic: async (...args) => {
     const result = await mechanic(...args);
     processCredentials.registerAt(result, pointers);
     return result;
-  };
+  }, entry };
 }
 
 // The target's admitted scheduler provider profiles: every profile the graph

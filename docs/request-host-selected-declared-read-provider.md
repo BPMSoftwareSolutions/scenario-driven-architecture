@@ -72,14 +72,15 @@ the runtime configuration's `providerAuthorityPath`).
 One invocation per declared read, through the generic port signature
 `(configuration, input, context)`:
 
-- `configuration`: `{}`.
+- `configuration`: the binding's declared `configuration`, or `{}` when it declares none (D12).
 - `input`: `declared-read-request.v1`, `{ "readId", "input"?, "options"? }`. `input` is the read's
   own input object and is absent when the read takes none. `options` carries only `rowLimit` and
   `retainObjects`, when the kernel has them.
 - `context`: `builtInRead` (D9), which answers a `declared-read-request.v1` with the kernel's built-in
-  reads on the delivery's own session. Node and python pass it as the context object's `builtInRead`
-  member. csharp binds it to a parameter of type `BuiltInDeclaredRead`, as it binds every typed host
-  delegate.
+  reads on the delivery's own session, and the delivery's data access without the port (D13). Node
+  and python pass them as the context object's `builtInRead` and `dataAccess` members. csharp binds
+  `builtInRead` to a parameter of type `BuiltInDeclaredRead` and the data access to a
+  `CarrierContext` parameter, as it binds every typed host binding.
 
 The provider returns `declared-read-result.v1`: `recordsets`, plus the identity fields `snapshotId`,
 `projectionDigest` and `viewDefinitionDigest`, and `truncated` if it applies.
@@ -98,10 +99,13 @@ The rules are declared in
 | D5 no kernel routing | The kernel passes every declared read to the bound provider and chooses no source. Pinned documents, the estate, a mix or a recording are the provider's choice. |
 | D6 evidence | The result's identity fields become the identity of the capability authority the kernel assembles from them. A delivery that runs the capability reports that identity (`outcome.evidence.snapshotId`, `projectionDigest`, `viewDefinitionDigest`); a compile-only stop reports no evidence. A provider that answers from a pinned bundle names the pin there. |
 | D7 scope | The kernel's own estate session, its graph statement reads and its declared changes are unchanged. They remain KV-001 debt and leave the kernel at the boot conversion. |
-| D8 parity | D1–D7 and D9–D11 hold in csharp, node and python. |
+| D8 parity | D1–D7 and D9–D14 hold in csharp, node and python. |
 | D9 pass-through | The provider's context carries `builtInRead`: the same request, answered by the kernel's built-in reads on the delivery's own session, pin and impersonation. Calling it is how a provider sends a read to the estate; the kernel still chooses no source. It serves only reads the boot data-access authority declares (`DATA_ACCESS_READ_NOT_DECLARED:<readId>` otherwise). |
 | D10 coherence per capability | The reads that assemble one capability (authority, closure, resolver map, mechanics) share one set of identity fields, or the kernel refuses with `DATABASE_AUTHORITY_NOT_COHERENT`. One delivery may read capabilities whose identities differ. Mechanics carried from one capability stand in for another's mechanics read only when they share its identity; otherwise that capability reads its own. A delivery that runs reports `outcome.evidence.authorities`: the identity of every capability authority it read, its own first, once each in read order, including those of the capabilities it composed. |
 | D11 cache | The declaration cache that spans a resident kernel's deliveries is keyed by the estate's declared generation and the envelope's pin, and serves a bound provider's earlier answers under that key. A provider answers the same request the same way while the kernel process runs and that key is unchanged; a host that changes what its provider serves restarts the kernels it serves. |
+| D12 binding configuration | The port's binding entry may declare a `configuration`; the kernel passes it to the provider unchanged, and `{}` when it declares none. |
+| D13 provider on the delivery's session | The port's provider runs on the delivery's data access without the port: its context carries that data access and `builtInRead`, so none of its own reads reach the port. The generic capability-invocation provider's configured form takes the target capability's graph source in its configuration and runs it, with the read request as its input, through the delivery's run capability (the `execution-delivery` read names it). Its scenario output is the result; a configuration without a graph source is refused with `CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED`. The kernel reads no document and checks no digest. |
+| D14 built-in read step | The scheduler provider profile `sda-kernel-built-in-read.v1` sends a cell's input, a `declared-read-request.v1`, to `builtInRead`. It is bound only while a graph runs as the port's provider; anywhere else it refuses with `BUILT_IN_READ_NOT_BOUND`. It is KV-001 debt with `builtInRead`. |
 
 ## 5. What the kernel already provides and keeps
 
@@ -145,6 +149,10 @@ run on another connection, outside the delivery's pin and impersonation.
 | Serve the delivery's declared reads through the bound provider | `DataAccess.ReadAsync`, bound where the delivery's data access is created | `createDataAccess`, bound to the delivery's query runner | `create_data_access`, bound where the delivery's data access is created |
 | Pass-through (D9) | `BuiltInDeclaredRead` in `KernelHostBindings`, bound by `MechanicRegistry` | context `builtInRead` | context `builtInRead` |
 | Coherence per capability; mechanics stand in only from the same source (D10) | `AuthorityRead.ReadAuthorityAsync` | `readAuthority`; the per-delivery identity check in `invocation-boot.mjs` and `command-carrier.mjs` is removed | `read_authority` |
+| Binding configuration (D12) | `MechanicRegistry.ResolvePlatformBinding`, passed by `DeclaredReadProvider.ReadAsync` | `resolvePlatformBinding`, passed by `resolveDeclaredReadPort` | `resolve_platform_binding`, passed by `resolve_declared_read_port` |
+| Provider on the data access without the port (D13) | `DataAccess.WithoutPort`, one `CarrierContext` per data access | `createDataAccess({ declaredRead: null })`, one carrier per data access | `create_data_access` without `declared_read`, one port context per data access |
+| Configured capability (D13) | `RequestNamedCapabilityInvocationProvider.InvokeConfiguredCapability` | `invokeConfiguredCapability` | `invoke_configured_capability` |
+| Built-in read step (D14) | `bootstrap/BuiltInReadProvider.cs` | `runtimes/node/built-in-read-provider.mjs` | `platform/built_in_read_provider.py` |
 | `evidence.authorities` (D10) | `DataAccess.AssembledAuthorities`, `AuthorityRead.AuthoritiesSince`, reported by `InvocationBoot` and `CommandCarrier` | recorded per query runner in `authority-read.mjs`, reported by `invocation-boot.mjs` and `command-carrier.mjs` | `DataAccess.assembled_authorities`, `authorities_since`, reported by `invocation_boot.py` and `command_carrier.py` |
 
 ## 8. Conformance evidence
@@ -171,7 +179,13 @@ Per language, with a provider bound through a host provider authority:
 - mechanics from another source never stand in for a capability's own; mechanics from the same
   source still save the read (D10);
 - a request-named dispatch from a carrier whose capability came from the pinned source assembles the
-  dispatched capability from its own reads, and it runs (D10).
+  dispatched capability from its own reads, and it runs (D10);
+- the binding's declared configuration reaches the provider unchanged (D12);
+- a declared capability bound at the port, whose one cell is the built-in read step, answers every
+  read exactly as the built-in reads do, and its own reads, the run capability's authority among
+  them, are served by the delivery's session (D13, D14);
+- the built-in read step refuses outside the port's provider (D14);
+- a configured capability without a graph source is refused (D13).
 
 ## 9. Exit criteria
 
@@ -179,6 +193,7 @@ Per language, with a provider bound through a host provider authority:
       CI green (`93a7a56`).
 - [x] Section 10 decided (D9) and implemented in all three languages.
 - [x] Section 11 decided (D10, D11) and implemented in all three languages.
+- [x] Section 12 decided (D12–D14) and implemented in all three languages.
 - [ ] The host binds its provider and serves a host operation from its pinned bundle (host work,
       section 6).
 
@@ -234,3 +249,47 @@ D10 applies there; python builds that nested context without them.
 `snapshotId`. A nested invocation under a narrowed context presents its own capability's
 `snapshotId`, so a child from another source is refused as `AUTHORITY_STALE`. Changing that is a
 trusted-invocation request, not part of D10.
+
+## 12. Decided: a declared capability at the port
+
+**Evidence.** sfx-api's request (`sfx-api/docs/request-sda-declared-provider-at-the-port.md`,
+2026-11-03) found that the port could bind only a module. ADR-0017 and ADR-0019 already let a
+capability back a provider, through a generic capability-invocation provider whose configuration
+names the target. That route could not reach this port:
+- the kernel invoked the provider with configuration `{}` (D2 as first shipped), so a binding could
+  name no capability;
+- a capability that serves the port runs through the delivery's declared reads, which go to the port,
+  which is the capability itself;
+- `builtInRead` was only in a provider's context, so a graph had no step that could call it.
+
+**Not adopted.** The request asked the kernel to load the capability's graph source from a document
+named in the binding and check it against a SHA-256 digest. That is the kernel loading and admitting
+a host document, the design reverted in `2f0b9b4`. Reading host files is a filesystem provider
+family, and checking the pin is the host's own admission.
+
+**Rules D12–D14.** The binding declares its configuration (D12). The port's provider runs on the
+delivery's data access without the port, and the generic capability-invocation provider's configured
+form runs a graph source carried in that configuration (D13). A graph reaches the delivery's session
+through the built-in read step (D14).
+
+**The host's binding**, in the host's provider authority, for the kernel's language (§4a):
+
+```json
+{
+  "platformCapabilityId": "sda-kernel-declared-read-port.v1",
+  "kind": "direct",
+  "invocation": "configuration",
+  "providerModule": "<the generic module, as the language's built-in registry names it>",
+  "providerExport": "<the configured-capability export>",
+  "configuration": { "graphSource": { "...": "the host capability's graph source" } }
+}
+```
+
+| Language | `providerModule` | `providerExport` |
+| --- | --- | --- |
+| csharp | `bootstrap/RequestNamedCapabilityInvocationProvider.cs` | `InvokeConfiguredCapability` |
+| node | `request-named-capability-invocation-provider.mjs` | `invokeConfiguredCapability` |
+| python | `platform/request_named_capability_invocation_provider.py` | `invoke_configured_capability` |
+
+The capability binds its reading cells to `sda-kernel-built-in-read.v1` to reach the delivery's
+session. Reading the bundle's own files needs a provider module bound by the host; SDA ships none.

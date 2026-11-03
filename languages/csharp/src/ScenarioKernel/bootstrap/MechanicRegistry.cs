@@ -155,6 +155,25 @@ public static class MechanicRegistry
         GovernedEffectContext? effects = null,
         CancellationToken cancellationToken = default,
         CarrierContext? carrier = null,
+        string? providerAuthorityPath = null) =>
+        ResolvePlatformBinding(binding, sdaRoot, providers, host, invocation, execution, effects,
+            cancellationToken, carrier, providerAuthorityPath)?.Mechanic;
+
+    /// <summary>
+    /// The resolved mechanic with the registry entry that binds it. A kernel
+    /// boot port has no binding of its own, so it takes the configuration the
+    /// entry declares (declared-read port rule D12).
+    /// </summary>
+    public static (PortMechanic Mechanic, JsonObject Entry)? ResolvePlatformBinding(
+        JsonObject binding,
+        string sdaRoot,
+        IReadOnlyDictionary<string, GraphProvider> providers,
+        KernelHostBindings? host = null,
+        string invocation = "configuration",
+        GraphExecutionContext? execution = null,
+        GovernedEffectContext? effects = null,
+        CancellationToken cancellationToken = default,
+        CarrierContext? carrier = null,
         string? providerAuthorityPath = null)
     {
         if (invocation is not ("configuration" or "effects")) return null;
@@ -185,13 +204,13 @@ public static class MechanicRegistry
                 // result reaches any cell, so no observation can carry them (C1).
                 var pointers = (entry["credentialPointers"] as JsonArray)?
                     .Select(item => item?.GetValue<string>()).Where(item => item is not null).Select(item => item!).ToArray();
-                if (pointers is not { Length: > 0 }) return mechanic;
-                return async (configuration, input, context) =>
+                if (pointers is not { Length: > 0 }) return (mechanic, entry);
+                return (async (configuration, input, context) =>
                 {
                     var result = await mechanic(configuration, input, context);
                     ReleasedCredentials.Process.RegisterAt(result, pointers);
                     return result;
-                };
+                }, entry);
             }
         }
         return null;

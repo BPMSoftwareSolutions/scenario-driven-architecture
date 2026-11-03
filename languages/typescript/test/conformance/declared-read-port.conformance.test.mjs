@@ -9,10 +9,12 @@ import { authoritiesSince, readAuthority } from '../../src/kernel/bootstrap/auth
 import { createDataAccess, DATA_ACCESS_AUTHORITY_GROUND_READ, primeDataAccessAuthority } from '../../src/kernel/bootstrap/data-access.mjs';
 import { bindDeclaredReadProvider, DECLARED_READ_PORT_ID, resolveDeclaredReadPort } from '../../src/kernel/bootstrap/declared-read-port.mjs';
 import { readKernelBootConfiguration } from '../../src/kernel/bootstrap/runtime-configuration.mjs';
+import { resolveSchedulerProviders } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
+import { randomUUID } from 'node:crypto';
 import { invokeRequestNamedCapability } from '../../runtimes/node/request-named-capability-invocation-provider.mjs';
 
 // The kernel's declared reads as one generic operation on a host-selected
-// provider (ADR-0020; rules D1-D11): a provider bound through a host provider
+// provider (ADR-0020; rules D1-D14): a provider bound through a host provider
 // authority resolves through the generic resolver, serves every declared read of
 // a delivery as declared-read-request.v1, and its result's identity is the
 // capability authority's identity. The kernel adds no statement and chooses no
@@ -49,8 +51,10 @@ const graphSources = {
 const REQUEST_NAMED_CONFIGURATION = { capabilityIdPath: 'capabilityId', requestPath: 'input', namespacePath: 'namespace',
   scenarioPath: 'scenario', resultPath: 'result', authoritySource: 'DATABASE', lineageMode: 'retain-nested-execution' };
 
-// The estate the built-in reads serve: every declared read the compile delivery makes.
-function estateQuery(providerAuthorities = PROVIDER_AUTHORITIES) {
+// The estate the built-in reads serve: every declared read the compile delivery
+// makes. A test may serve another run capability and record which capability
+// authorities the estate served.
+function estateQuery(providerAuthorities = PROVIDER_AUTHORITIES, { runDeclaredGraph, authorityReads } = {}) {
   return async (statement, options = {}) => {
     const input = options.input;
     if (statement === DATA_ACCESS_AUTHORITY_GROUND_READ) return { recordsets: [[{ content_bytes: content(GROUND) }]] };
@@ -60,8 +64,10 @@ function estateQuery(providerAuthorities = PROVIDER_AUTHORITIES) {
       return { ...ESTATE_PIN, recordsets: [[{ configuration: JSON.stringify({ capabilityId: RUN_DECLARED_GRAPH_ID,
         requestExpression: 'request', resultExpression: 'result' }), provider_id: 'conformance-provider' }],
       [{ default_target: 'conformance-target' }]] };
-    const sources = graphSources[input?.capabilityId];
+    const sources = input?.capabilityId === RUN_DECLARED_GRAPH_ID && runDeclaredGraph !== undefined
+      ? runDeclaredGraph : graphSources[input?.capabilityId];
     if (sources === undefined) throw new Error('CAPABILITY_NOT_FOUND');
+    if (statement === 'SELECT capability-authority') authorityReads?.push(input.capabilityId);
     if (statement === 'SELECT capability-authority')
       return { ...ESTATE_PIN, recordsets: [[{ scenario_id: sources.rootScenarioId ?? sources.capability?.rootScenarioId,
         graph_source: JSON.stringify(sources) }]] };
@@ -71,13 +77,15 @@ function estateQuery(providerAuthorities = PROVIDER_AUTHORITIES) {
 
 // The conformance host's declared-read provider module: it answers with
 // whatever the test installs.
-function hostProviderAuthority(directory) {
+function hostProviderAuthority(directory, { configuration, providerModule, providerExport = 'read' } = {}) {
   const module = path.join(directory, 'declared-read-fixture-provider.mjs');
-  fs.writeFileSync(module,
-    'export function read(configuration, input, context) { return globalThis.__sdaDeclaredReadFixture(input, context?.builtInRead); }\n');
-  const authority = path.join(directory, 'provider-authority.json');
+  fs.writeFileSync(module, 'export function read(configuration, input, context) {\n'
+    + '  globalThis.__sdaDeclaredReadConfiguration = configuration;\n'
+    + '  return globalThis.__sdaDeclaredReadFixture(input, context?.builtInRead);\n}\n');
+  const authority = path.join(directory, `provider-authority-${randomUUID()}.json`);
   fs.writeFileSync(authority, JSON.stringify({ eventPorts: [{ platformCapabilityId: DECLARED_READ_PORT_ID, kind: 'direct',
-    invocation: 'configuration', providerModule: module, providerExport: 'read' }] }));
+    invocation: 'configuration', providerModule: providerModule ?? module, providerExport,
+    ...(configuration === undefined ? {} : { configuration }) }] }));
   return authority;
 }
 
@@ -163,8 +171,8 @@ test('the provider identity is the capability authority identity', async () => {
 });
 
 // A built-in source that counts what reaches it: the delivery's own session.
-function countedEstate(providerAuthorities) {
-  const query = estateQuery(providerAuthorities);
+function countedEstate(providerAuthorities, options) {
+  const query = estateQuery(providerAuthorities, options);
   const counted = async (statement, options) => { counted.reads++; return query(statement, options); };
   counted.reads = 0;
   primeDataAccessAuthority(counted, GROUND);
@@ -348,6 +356,92 @@ test('a request-named dispatch assembles its capability from its own source', as
     assert.equal(dispatched[0].snapshotId, ESTATE_PIN.snapshotId);
   } finally {
     delete globalThis.__sdaDeclaredReadFixture;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('the binding configuration reaches the provider', async () => {
+  // D12: the port's binding declares its configuration, and the kernel passes
+  // it to the provider unchanged.
+  const directory = temporaryDirectory();
+  try {
+    globalThis.__sdaDeclaredReadFixture = (request, builtInRead) => builtInRead(request);
+    const configuration = { declared: { by: 'the host binding' } };
+    const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT,
+      providerAuthorityPath: hostProviderAuthority(directory, { configuration }) });
+    const served = await createDataAccess({ query: countedEstate(), declaredRead: provider });
+
+    await served.read('execution-delivery');
+
+    assert.deepEqual(globalThis.__sdaDeclaredReadConfiguration, configuration);
+  } finally {
+    delete globalThis.__sdaDeclaredReadFixture;
+    delete globalThis.__sdaDeclaredReadConfiguration;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+// The declared graph runner that executes a compiled plan: the delivery's run
+// capability for a capability bound at the port.
+const EXECUTING_RUN_DECLARED_GRAPH = { capabilityId: RUN_DECLARED_GRAPH_ID, rootScenarioId: RUN_DECLARED_GRAPH_ID,
+  executionAuthorities: [{ owningScenarioId: RUN_DECLARED_GRAPH_ID, operations: [{ kind: 'invoke-port', portId: 'execute' }] }],
+  interfaceAuthority: { portBindings: [{ portId: 'execute',
+    platformCapabilityId: 'sda-semantic-execution-graph-execution-port.v1', configuration: {} }] } };
+
+// A declared capability whose one cell sends its input to the built-in read
+// step (D14): every read it serves passes through to the session.
+function passThroughCapability() {
+  const plan = readJson('conformance/execution-graph/fixtures/graph-host-effect.plan.v3.json').plan;
+  delete plan.contractCatalog;
+  for (const binding of plan.realizationOverlay.providerBindings) binding.providerProfileId = 'sda-kernel-built-in-read.v1';
+  return { graphSource: { plan } };
+}
+
+const GENERIC_INVOCATION = { providerModule: 'request-named-capability-invocation-provider.mjs', providerExport: 'invokeConfiguredCapability' };
+
+test('a declared capability bound at the port answers every read', async () => {
+  // D13: the port binds the generic capability-invocation provider with the
+  // capability's graph source as configuration. Its answers equal the built-in
+  // reads, and its own reads, the run capability's authority among them, are
+  // served by the delivery's session, never the port.
+  const directory = temporaryDirectory();
+  try {
+    const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT,
+      providerAuthorityPath: hostProviderAuthority(directory, { configuration: passThroughCapability(), ...GENERIC_INVOCATION }) });
+    const authorityReads = [];
+    const served = await createDataAccess({ query: countedEstate(undefined,
+      { runDeclaredGraph: EXECUTING_RUN_DECLARED_GRAPH, authorityReads }), declaredRead: provider });
+    const builtIn = await createDataAccess({ query: countedEstate(undefined, { runDeclaredGraph: EXECUTING_RUN_DECLARED_GRAPH }) });
+
+    assert.deepEqual(await served.read('execution-delivery'), await builtIn.read('execution-delivery'));
+    const selection = { capabilityId: CAPABILITY_ID };
+    assert.deepEqual(await served.read('capability-authority', selection), await builtIn.read('capability-authority', selection));
+    assert.ok(authorityReads.includes(RUN_DECLARED_GRAPH_ID));
+    assert.ok(authorityReads.includes(CAPABILITY_ID));
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('the built-in read step refuses outside the port provider', async () => {
+  // D14: a graph that is not the declared-read port's provider has no
+  // builtInRead, so the step refuses.
+  const step = (await resolveSchedulerProviders(REPOSITORY_ROOT, {}))['sda-kernel-built-in-read.v1'];
+
+  await assert.rejects(step({ readId: 'execution-delivery' }, {}), error => error.message === 'BUILT_IN_READ_NOT_BOUND');
+});
+
+test('a configured capability without a graph source is refused', async () => {
+  const directory = temporaryDirectory();
+  try {
+    const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT,
+      providerAuthorityPath: hostProviderAuthority(directory, { configuration: {}, ...GENERIC_INVOCATION }) });
+    const served = await createDataAccess({ query: countedEstate(undefined, { runDeclaredGraph: EXECUTING_RUN_DECLARED_GRAPH }),
+      declaredRead: provider });
+
+    await assert.rejects(served.read('execution-delivery'),
+      error => error.message === 'CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED');
+  } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });

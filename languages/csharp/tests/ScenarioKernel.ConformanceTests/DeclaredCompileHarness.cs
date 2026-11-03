@@ -121,7 +121,7 @@ internal static class DeclaredCompileHarness
     // row binds the compile port to the real compilation provider. The reads
     // are stubs; the compiler and the mechanic resolution are the kernel's own.
     internal static async Task<DataAccess> DeclaredDataAccessAsync(JsonObject fixtureSources, JsonObject runDeclaredGraphSource,
-        DeclaredReadProvider? declaredRead = null, Action? onBuiltInRead = null)
+        DeclaredReadProvider? declaredRead = null, Action? onBuiltInRead = null, List<string>? authorityReads = null)
     {
         var authority = new JsonObject
         {
@@ -134,6 +134,7 @@ internal static class DeclaredCompileHarness
         var query = new DataAccessQuery((statement, input, _) =>
         {
             onBuiltInRead?.Invoke();
+            if (statement == AuthorityStatement) authorityReads?.Add(input?["capabilityId"]?.GetValue<string>() ?? string.Empty);
             return Task.FromResult<JsonNode?>(StubRead(statement, input, fixtureSources, runDeclaredGraphSource));
         });
         return await DataAccess.CreateAsync(query, authority, declaredRead: declaredRead);

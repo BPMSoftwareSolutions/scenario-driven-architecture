@@ -112,8 +112,9 @@ export async function createDataAccess(context = {}) {
   }
   const resolvers = new Map([...sourceResolvers, ...Object.entries(context.sources ?? {})]);
   // The provider the host binds to the declared-read port serves every read,
-  // and the built-in sources serve none (D1).
-  const declaredRead = context.declaredRead ?? declaredReadProviderFor(context.query);
+  // and the built-in sources serve none (D1). An explicit null is a data
+  // access without the port.
+  const declaredRead = context.declaredRead === null ? null : context.declaredRead ?? declaredReadProviderFor(context.query);
   const readBuiltIn = async (readId, input, options = {}) => {
     const entry = reads.get(readId);
     if (!entry) throw new Error('DATA_ACCESS_READ_NOT_DECLARED:' + readId);
@@ -127,9 +128,14 @@ export async function createDataAccess(context = {}) {
     if (typeof request?.readId !== 'string' || request.readId.length === 0) throw new Error('DECLARED_READ_REQUEST_INVALID');
     return readBuiltIn(request.readId, request.input, request.options ?? {});
   };
+  // This data access without the port: the built-in reads on the same session.
+  // The port's provider runs on it, so the provider's own reads never reach the
+  // port (D9, D13).
+  let withoutPort;
   const read = async (readId, input, options = {}) => timed("declared-read:" + readId, async () => {
     if (typeof declaredRead === 'function') {
-      const answered = await readThroughDeclaredReadPort(declaredRead, readId, input, options, builtInRead);
+      withoutPort ??= createDataAccess({ ...context, authority, declaredRead: null });
+      const answered = await readThroughDeclaredReadPort(declaredRead, readId, input, options, builtInRead, await withoutPort);
       const declaredEntry = reads.get(readId);
       return declaredEntry ? mapDeclaredRecordsets(declaredEntry, answered) : answered;
     }

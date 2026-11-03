@@ -108,6 +108,23 @@ def resolve_platform_mechanic(
     invocation: str = "configuration",
     provider_authority_path: object = None,
 ) -> Callable[..., object] | None:
+    resolved = resolve_platform_binding(
+        binding, sda_root, invocation=invocation, provider_authority_path=provider_authority_path
+    )
+    return None if resolved is None else resolved[0]
+
+
+def resolve_platform_binding(
+    binding: Mapping[str, Any],
+    sda_root: Path,
+    *,
+    invocation: str = "configuration",
+    provider_authority_path: object = None,
+) -> tuple[Callable[..., object], Mapping[str, Any]] | None:
+    """The resolved mechanic with the registry entry that binds it. A kernel boot
+    port has no binding of its own, so it takes the configuration the entry
+    declares (declared-read port rule D12)."""
+
     if invocation not in ("configuration", "effects"):
         return None
     platform_capability_id = binding.get("platformCapabilityId")
@@ -133,7 +150,7 @@ def resolve_platform_mechanic(
                 entry.get("providerModuleRoot", registry.get("providerModuleRoot")),
             )
             if callable(export):
-                return _releasing(export, entry.get("credentialPointers"))
+                return _releasing(export, entry.get("credentialPointers")), entry
     return None
 
 

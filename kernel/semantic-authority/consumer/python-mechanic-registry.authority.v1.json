@@ -106,6 +106,13 @@
       "providerModule": "platform/request_named_capability_invocation_provider.py",
       "providerExport": "create_request_named_capability_invocation_provider",
       "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-built-in-read.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/built_in_read_provider.py",
+      "providerExport": "create_built_in_read_provider",
+      "factory": true
     }
   ],
   "executionPatterns": [

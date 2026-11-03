@@ -135,6 +135,13 @@
       "providerModule": "request-named-capability-invocation-provider.mjs",
       "providerExport": "createRequestNamedCapabilityInvocationProvider",
       "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-built-in-read.v1",
+      "effectClassification": "effect",
+      "providerModule": "built-in-read-provider.mjs",
+      "providerExport": "createBuiltInReadProvider",
+      "factory": true
     }
   ],
   "executionPatterns": [

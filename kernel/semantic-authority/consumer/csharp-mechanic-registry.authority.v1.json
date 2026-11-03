@@ -126,6 +126,13 @@
       "providerModule": "Consumer/ProcessArgumentsProvider.cs",
       "providerExport": "CreateProcessArgumentsProvider",
       "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-built-in-read.v1",
+      "effectClassification": "effect",
+      "providerModule": "bootstrap/BuiltInReadProvider.cs",
+      "providerExport": "CreateBuiltInReadProvider",
+      "factory": true
     }
   ],
   "executionPatterns": [

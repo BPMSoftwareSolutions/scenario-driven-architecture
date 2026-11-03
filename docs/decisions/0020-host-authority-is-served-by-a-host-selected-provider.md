@@ -46,6 +46,11 @@ routing rule also broke every host request that invokes a consumer capability.
 6. **Coherence is per capability.** One delivery may run capabilities from the host's bundle and from
    the estate. The reads that assemble one capability share one identity; the delivery's evidence
    names every capability authority it read, with its own identity.
+7. **The host's provider may be a declared capability.** The host binds the port to the generic
+   capability-invocation provider with the capability's graph source in the binding's configuration,
+   ADR-0017's recursion. That provider runs on the delivery's data access without the port, and a
+   graph reaches the delivery's session through the built-in read step. The kernel loads no host
+   document and checks no pin.
 
 ## Consequences
 

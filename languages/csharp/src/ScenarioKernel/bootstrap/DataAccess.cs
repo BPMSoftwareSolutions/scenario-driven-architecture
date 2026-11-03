@@ -142,12 +142,21 @@ public sealed class DataAccess
         DeclaredReadProvider? declaredRead = null) =>
         new(authority ?? await LoadAuthorityAsync(query), query, sources, declaredRead);
 
+    /// <summary>
+    /// This data access without the declared-read port: the built-in reads on
+    /// the same session. The port's provider runs on it, so the provider's own
+    /// reads never reach the port (D9, D13).
+    /// </summary>
+    internal DataAccess WithoutPort => withoutPort ??= declaredRead is null ? this : new DataAccess(Authority, query, sources);
+
+    private DataAccess? withoutPort;
+
     public async Task<JsonObject> ReadAsync(string readId, JsonNode? input, JsonObject? options = null)
     {
         using var timing = CommandTimeline.Begin("declared-read:" + readId);
         if (declaredRead is not null)
         {
-            var answered = await declaredRead.ReadAsync(readId, input, options, BuiltInReadAsync);
+            var answered = await declaredRead.ReadAsync(readId, input, options, WithoutPort);
             if (reads.TryGetValue(readId, out var declaredEntry)) CheckResultMapping(declaredEntry, answered, readId);
             return answered;
         }
@@ -158,7 +167,7 @@ public sealed class DataAccess
     /// The port's pass-through (D9): a declared-read-request.v1 answered by the
     /// built-in reads on this data access's own session.
     /// </summary>
-    private Task<JsonObject> BuiltInReadAsync(JsonObject request)
+    internal Task<JsonObject> BuiltInReadAsync(JsonObject request)
     {
         if (request["readId"] is not JsonValue readValue || !readValue.TryGetValue<string>(out var readId) || readId.Length == 0)
             throw new InvalidOperationException("DECLARED_READ_REQUEST_INVALID");

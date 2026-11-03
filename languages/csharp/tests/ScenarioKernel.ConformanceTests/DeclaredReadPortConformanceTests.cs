@@ -14,13 +14,18 @@ public static class DeclaredReadPortFixtureProvider
 {
     public static Func<JsonObject, BuiltInDeclaredRead, Task<JsonObject>>? Answer { get; set; }
 
-    public static Task<JsonObject> Read(JsonObject input, BuiltInDeclaredRead builtInRead) =>
-        (Answer ?? throw new InvalidOperationException("DECLARED_READ_FIXTURE_NOT_INSTALLED"))(input, builtInRead);
+    public static JsonObject? LastConfiguration { get; private set; }
+
+    public static Task<JsonObject> Read(JsonObject configuration, JsonObject input, BuiltInDeclaredRead builtInRead)
+    {
+        LastConfiguration = (JsonObject)configuration.DeepClone();
+        return (Answer ?? throw new InvalidOperationException("DECLARED_READ_FIXTURE_NOT_INSTALLED"))(input, builtInRead);
+    }
 }
 
 /// <summary>
 /// The kernel's declared reads as one generic operation on a host-selected
-/// provider (ADR-0020; rules D1-D11): a provider bound through a host provider
+/// provider (ADR-0020; rules D1-D14): a provider bound through a host provider
 /// authority resolves through the generic resolver, serves every declared read of
 /// a delivery as declared-read-request.v1, and its result's identity is the
 /// capability authority's identity. The kernel adds no statement and chooses no
@@ -39,23 +44,23 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
         Directory.Delete(directory, true);
     }
 
-    private KernelBootConfiguration Boot(bool bound)
+    private KernelBootConfiguration Boot(bool bound, JsonObject? configuration = null,
+        string providerModule = "DeclaredReadPortFixtureProvider.cs", string providerExport = "Read")
     {
         string? providerAuthority = null;
         if (bound)
         {
-            providerAuthority = Path.Combine(directory, "provider-authority.json");
-            File.WriteAllText(providerAuthority, new JsonObject
+            providerAuthority = Path.Combine(directory, "provider-authority-" + Guid.NewGuid().ToString("N") + ".json");
+            var entry = new JsonObject
             {
-                ["eventPorts"] = new JsonArray(new JsonObject
-                {
-                    ["platformCapabilityId"] = DeclaredReadPort.PlatformCapabilityId,
-                    ["kind"] = "direct",
-                    ["invocation"] = "configuration",
-                    ["providerModule"] = "DeclaredReadPortFixtureProvider.cs",
-                    ["providerExport"] = "Read"
-                })
-            }.ToJsonString());
+                ["platformCapabilityId"] = DeclaredReadPort.PlatformCapabilityId,
+                ["kind"] = "direct",
+                ["invocation"] = "configuration",
+                ["providerModule"] = providerModule,
+                ["providerExport"] = providerExport
+            };
+            if (configuration is not null) entry["configuration"] = configuration.DeepClone();
+            File.WriteAllText(providerAuthority, new JsonObject { ["eventPorts"] = new JsonArray(entry) }.ToJsonString());
         }
         return new KernelBootConfiguration(
             RepositoryPaths.RepositoryRoot, "DB_CONNECTION_STRING",
@@ -183,12 +188,14 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
         Assert.Equal(Pin, bundle.Authority["projectionDigest"]!.GetValue<string>());
     }
 
-    private static async Task<DataAccess> HarnessAsync(DeclaredReadProvider? declaredRead, Action? onBuiltInRead)
+    private static async Task<DataAccess> HarnessAsync(DeclaredReadProvider? declaredRead, Action? onBuiltInRead,
+        JsonObject? runDeclaredGraphSource = null, List<string>? authorityReads = null)
     {
         var fixture = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(
             RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json")))!;
         return await DeclaredCompileHarness.DeclaredDataAccessAsync(
-            fixture["sources"]!.AsObject(), DeclaredCompileHarness.RunDeclaredGraphSource(), declaredRead, onBuiltInRead);
+            fixture["sources"]!.AsObject(), runDeclaredGraphSource ?? DeclaredCompileHarness.RunDeclaredGraphSource(),
+            declaredRead, onBuiltInRead, authorityReads);
     }
 
     [Fact]
@@ -388,5 +395,99 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
         var dispatched = AuthorityRead.AuthoritiesSince(served, 0)
             .Single(identity => identity!["capabilityId"]!.GetValue<string>() == "run-declared-graph")!;
         Assert.Equal(DeclaredCompileHarness.SessionSnapshotId, dispatched["snapshotId"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task The_binding_configuration_reaches_the_provider()
+    {
+        // D12: the port's binding declares its configuration, and the kernel
+        // passes it to the provider unchanged.
+        DeclaredReadPortFixtureProvider.Answer = (request, builtInRead) => builtInRead(request);
+        var configuration = new JsonObject { ["declared"] = new JsonObject { ["by"] = "the host binding" } };
+        var served = await HarnessAsync(DeclaredReadPort.Resolve(Boot(bound: true, configuration)), null);
+
+        await served.ReadAsync("execution-delivery", null);
+
+        Assert.True(JsonNode.DeepEquals(configuration, DeclaredReadPortFixtureProvider.LastConfiguration));
+    }
+
+    // The declared graph runner that executes a compiled plan: the delivery's
+    // run capability for a capability bound at the port.
+    private static JsonObject ExecutingRunDeclaredGraphSource() => new()
+    {
+        ["capabilityId"] = "run-declared-graph",
+        ["rootScenarioId"] = "run-declared-graph",
+        ["executionAuthorities"] = new JsonArray(new JsonObject
+        {
+            ["owningScenarioId"] = "run-declared-graph",
+            ["operations"] = new JsonArray(new JsonObject { ["kind"] = "invoke-port", ["portId"] = "execute" })
+        }),
+        ["interfaceAuthority"] = new JsonObject
+        {
+            ["portBindings"] = new JsonArray(new JsonObject
+            {
+                ["portId"] = "execute",
+                ["platformCapabilityId"] = "sda-semantic-execution-graph-execution-port.v1",
+                ["configuration"] = new JsonObject()
+            })
+        }
+    };
+
+    // A declared capability whose one cell sends its input to the built-in
+    // read step (D14): every read it serves passes through to the session.
+    private static JsonObject PassThroughCapability()
+    {
+        var plan = JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.RepositoryRoot,
+            "conformance", "execution-graph", "fixtures", "graph-host-effect.plan.v3.json")))!["plan"]!.AsObject();
+        plan.Remove("contractCatalog");
+        foreach (var binding in plan["realizationOverlay"]!["providerBindings"]!.AsArray().OfType<JsonObject>())
+            binding["providerProfileId"] = "sda-kernel-built-in-read.v1";
+        return new JsonObject { ["graphSource"] = new JsonObject { ["plan"] = plan.DeepClone() } };
+    }
+
+    [Fact]
+    public async Task A_declared_capability_bound_at_the_port_answers_every_read()
+    {
+        // D13: the port binds the generic capability-invocation provider with the
+        // capability's graph source as configuration. Its answers equal the
+        // built-in reads, and its own reads, the run capability's authority
+        // among them, are served by the delivery's session, never the port.
+        var boot = Boot(bound: true, PassThroughCapability(),
+            providerModule: "bootstrap/RequestNamedCapabilityInvocationProvider.cs", providerExport: "InvokeConfiguredCapability");
+        var authorityReads = new List<string>();
+        var served = await HarnessAsync(DeclaredReadPort.Resolve(boot), null, ExecutingRunDeclaredGraphSource(), authorityReads);
+        var builtIn = await HarnessAsync(null, null, ExecutingRunDeclaredGraphSource());
+
+        Assert.True(JsonNode.DeepEquals(
+            await builtIn.ReadAsync("execution-delivery", null), await served.ReadAsync("execution-delivery", null)));
+        var selection = new JsonObject { ["capabilityId"] = "port-served" };
+        Assert.True(JsonNode.DeepEquals(
+            await builtIn.ReadAsync("capability-authority", selection), await served.ReadAsync("capability-authority", selection)));
+        Assert.Contains("run-declared-graph", authorityReads);
+        Assert.Contains("port-served", authorityReads);
+    }
+
+    [Fact]
+    public async Task The_built_in_read_step_refuses_outside_the_port_provider()
+    {
+        // D14: a graph that is not the declared-read port's provider has no
+        // builtInRead, so the step refuses.
+        var carrier = new CarrierContext { SdaRoot = RepositoryPaths.RepositoryRoot, DataAccess = await BuiltInAsync() };
+        var step = MechanicRegistry.ResolveSchedulerProviders(RepositoryPaths.RepositoryRoot, carrier.Host, carrier)["sda-kernel-built-in-read.v1"];
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await step(new JsonObject { ["readId"] = "execution-delivery" }, null!, CancellationToken.None));
+        Assert.Equal("BUILT_IN_READ_NOT_BOUND", refused.Message);
+    }
+
+    [Fact]
+    public async Task A_configured_capability_without_a_graph_source_is_refused()
+    {
+        var boot = Boot(bound: true, new JsonObject(),
+            providerModule: "bootstrap/RequestNamedCapabilityInvocationProvider.cs", providerExport: "InvokeConfiguredCapability");
+        var served = await HarnessAsync(DeclaredReadPort.Resolve(boot), null, ExecutingRunDeclaredGraphSource());
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => served.ReadAsync("execution-delivery", null));
+        Assert.Equal("CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED", refused.Message);
     }
 }
