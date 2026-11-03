@@ -250,11 +250,11 @@ public sealed class SemanticExecutionGraphCompiler
                 {
                     var root = Obj(transformation["expression"], "TRANSFORMATION_EXPRESSION");
                     var fragment = transformationCompiler.Compile(Text(transformation, "id", "TRANSFORMATION_ID"), root, operationCellId, GraphCanonical.Sha256(transformation), 10000, operationId);
-                    cells.AddRange(((JsonArray)fragment["cells"]!).Select(node => (JsonObject)node!.DeepClone()));
-                    edges.AddRange(((JsonArray)fragment["edges"]!).Select(node => (JsonObject)node!.DeepClone()));
-                    edgeGroups.AddRange(((JsonArray)fragment["edgeGroups"]!).Select(node => (JsonObject)node!.DeepClone()));
-                    recurrenceAuthorities.AddRange(((JsonArray)fragment["recurrenceAuthorities"]!).Select(node => (JsonObject)node!.DeepClone()));
-                    requiredProviderSlots.AddRange(((JsonArray)fragment["requiredProviderSlots"]!).Select(node => (JsonObject)node!.DeepClone()));
+                    cells.AddRange(SemanticTransformationGraphCompiler.Take((JsonArray)fragment["cells"]!).Select(node => (JsonObject)node!));
+                    edges.AddRange(SemanticTransformationGraphCompiler.Take((JsonArray)fragment["edges"]!).Select(node => (JsonObject)node!));
+                    edgeGroups.AddRange(SemanticTransformationGraphCompiler.Take((JsonArray)fragment["edgeGroups"]!).Select(node => (JsonObject)node!));
+                    recurrenceAuthorities.AddRange(SemanticTransformationGraphCompiler.Take((JsonArray)fragment["recurrenceAuthorities"]!).Select(node => (JsonObject)node!));
+                    requiredProviderSlots.AddRange(SemanticTransformationGraphCompiler.Take((JsonArray)fragment["requiredProviderSlots"]!).Select(node => (JsonObject)node!));
                     var exitCellIds = (JsonArray)fragment["exitCellIds"]!;
                     for (var index = 0; index < exitCellIds.Count; index++)
                     {
@@ -504,18 +504,20 @@ public sealed class SemanticExecutionGraphCompiler
                 ["sourceRefs"] = new JsonArray(((sources["sourceRefs"] as JsonArray) ?? new JsonArray("capability.authority.json"))
                     .Select(node => JsonValue.Create(node!.GetValue<string>())).ToArray())
             },
-            ["cells"] = new JsonArray(cells.Select(cell => (JsonNode)cell.DeepClone()).ToArray()),
-            ["edges"] = new JsonArray(edges.Select(edge => (JsonNode)edge.DeepClone()).ToArray()),
-            ["decompositions"] = new JsonArray(decompositions.Select(item => (JsonNode)item.DeepClone()).ToArray()),
-            ["edgeGroups"] = new JsonArray(edgeGroups.Select(item => (JsonNode)item.DeepClone()).ToArray()),
-            ["recurrenceAuthorities"] = new JsonArray(recurrenceAuthorities.Select(item => (JsonNode)item.DeepClone()).ToArray()),
-            ["requiredProviderSlots"] = new JsonArray(requiredProviderSlots.Select(item => (JsonNode)item.DeepClone()).ToArray())
+            // Normalize builds the graph's own copy; this object only carries
+            // the compiled nodes to it.
+            ["cells"] = new JsonArray(cells.Select(cell => (JsonNode)cell).ToArray()),
+            ["edges"] = new JsonArray(edges.Select(edge => (JsonNode)edge).ToArray()),
+            ["decompositions"] = new JsonArray(decompositions.Select(item => (JsonNode)item).ToArray()),
+            ["edgeGroups"] = new JsonArray(edgeGroups.Select(item => (JsonNode)item).ToArray()),
+            ["recurrenceAuthorities"] = new JsonArray(recurrenceAuthorities.Select(item => (JsonNode)item).ToArray()),
+            ["requiredProviderSlots"] = new JsonArray(requiredProviderSlots.Select(item => (JsonNode)item).ToArray())
         };
         if (graphV2)
             foreach (var key in new[] { "requiredExecutionFeatures", "readyArbitration", "executionBudget", "dispatchAuthorities" })
                 if (sources[key] is not null) graphObject[key] = sources[key]!.DeepClone();
         var graph = GraphCanonical.Normalize(graphObject);
-        var admission = validator.Validate(graph);
+        var admission = validator.Validate(graph, normalized: true);
         if (admission["disposition"]!.GetValue<string>() != "ADMITTED")
             throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_REJECTED: {admission["findings"]!.ToJsonString()}");
         return new JsonObject { ["graph"] = graph, ["sourceMap"] = sourceMap };
@@ -608,17 +610,7 @@ internal sealed class SemanticTransformationGraphCompiler
     {
         var digest = authorityDigest ?? GraphCanonical.Sha256(root);
         var scope = scopeId ?? transformationId;
-        var compiled = CompileNode(transformationId, root, parentCellId, "expression", digest, maximumCollectionIterations, scope);
-        return new JsonObject
-        {
-            ["entryCellIds"] = compiled["entryCellIds"]!.DeepClone(),
-            ["exitCellIds"] = compiled["exitCellIds"]!.DeepClone(),
-            ["cells"] = compiled["cells"]!.DeepClone(),
-            ["edges"] = compiled["edges"]!.DeepClone(),
-            ["edgeGroups"] = compiled["edgeGroups"]!.DeepClone(),
-            ["recurrenceAuthorities"] = compiled["recurrenceAuthorities"]!.DeepClone(),
-            ["requiredProviderSlots"] = compiled["requiredProviderSlots"]!.DeepClone()
-        };
+        return CompileNode(transformationId, root, parentCellId, "expression", digest, maximumCollectionIterations, scope);
     }
 
     private static JsonObject Empty() => new()
@@ -632,13 +624,23 @@ internal sealed class SemanticTransformationGraphCompiler
         ["requiredProviderSlots"] = new JsonArray()
     };
 
+    // A child fragment is consumed by the merge: its nodes move into the
+    // target, never copied, so each compiled node is built once.
     private static void Merge(JsonObject target, JsonObject source)
     {
         foreach (var key in new[] { "cells", "edges", "edgeGroups", "recurrenceAuthorities", "requiredProviderSlots" })
         {
             var list = (JsonArray)target[key]!;
-            foreach (var item in (JsonArray)source[key]!) list.Add(item!.DeepClone());
+            foreach (var item in Take((JsonArray)source[key]!)) list.Add(item);
         }
+    }
+
+    // The nodes of an array, detached from it so another parent can hold them.
+    internal static JsonNode?[] Take(JsonArray source)
+    {
+        var items = source.ToArray();
+        source.Clear();
+        return items;
     }
 
     private static JsonObject? Expression(JsonNode? value) =>
@@ -865,7 +867,11 @@ internal sealed class SemanticTransformationGraphCompiler
 
 internal sealed class SemanticExecutionGraphValidator
 {
-    public JsonObject Validate(JsonObject graph, JsonObject? overlay = null)
+    /// <param name="normalized">
+    /// The graph is the normalizer's own output, so one more normalization
+    /// proves idempotence; otherwise two are compared.
+    /// </param>
+    public JsonObject Validate(JsonObject graph, JsonObject? overlay = null, bool normalized = false)
     {
         var findings = new List<JsonObject>();
         var cellById = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
@@ -877,6 +883,34 @@ internal sealed class SemanticExecutionGraphValidator
         var recurrenceById = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
         foreach (var item in (JsonArray)graph["recurrenceAuthorities"]!) recurrenceById[item!["recurrenceAuthorityId"]!.GetValue<string>()] = (JsonObject)item;
         var edges = (JsonArray)graph["edges"]!;
+        // Each edge's endpoints and kind, read once; every check below looks
+        // them up instead of scanning the edges again.
+        var edgeFacts = edges.Select(item => (JsonObject)item!).Select(edge => (
+            Edge: edge,
+            Kind: edge["kind"]!.GetValue<string>(),
+            From: edge["from"]!["cellId"]!.GetValue<string>(),
+            To: edge["to"]!["cellId"]!.GetValue<string>())).ToList();
+        var executableSources = edgeFacts.Where(fact => fact.Kind is not "return" and not "testimony")
+            .Select(fact => fact.From).ToHashSet(StringComparer.Ordinal);
+        var cancellationSources = edgeFacts.Where(fact => fact.Kind == "cancellation")
+            .Select(fact => fact.From).ToHashSet(StringComparer.Ordinal);
+        var returnPaths = edgeFacts.Where(fact => fact.Kind == "return")
+            .Select(fact => (fact.From, fact.To)).ToHashSet();
+        var successors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var fact in edgeFacts)
+        {
+            if (!successors.TryGetValue(fact.From, out var targets)) successors[fact.From] = targets = new List<string>();
+            targets.Add(fact.To);
+        }
+        var recurrenceEdgesByAuthority = new Dictionary<string, List<JsonObject>>(StringComparer.Ordinal);
+        foreach (var fact in edgeFacts.Where(fact => fact.Kind == "recurrence"))
+        {
+            var authorityId = OptionalText(fact.Edge["recurrenceAuthorityId"]);
+            if (authorityId is null) continue;
+            if (!recurrenceEdgesByAuthority.TryGetValue(authorityId, out var members))
+                recurrenceEdgesByAuthority[authorityId] = members = new List<JsonObject>();
+            members.Add(fact.Edge);
+        }
         foreach (var duplicate in Duplicates(((JsonArray)graph["cells"]!).Select(item => item!["cellId"]!.GetValue<string>())))
             findings.Add(Finding("DUPLICATE_CELL_ID", duplicate, "Cell identity is not unique."));
         foreach (var duplicate in Duplicates(((JsonArray)graph["edges"]!).Select(item => item!["edgeId"]!.GetValue<string>())))
@@ -905,7 +939,7 @@ internal sealed class SemanticExecutionGraphValidator
             if (OptionalText(cellObject["altitude"]) == "physical" && cellObject["primitiveProfileId"] is null && execution["primitiveProfileId"] is null)
                 findings.Add(Finding("MISSING_PHYSICAL_PRIMITIVE_PROFILE", cellId, "Physical cells require a primitive profile."));
             if (cellObject["terminal"] is JsonValue terminal && terminal.GetValue<bool>()
-                && edges.Any(edge => edge!["from"]!["cellId"]!.GetValue<string>() == cellId && edge["kind"]!.GetValue<string>() is not "return" and not "testimony"))
+                && executableSources.Contains(cellId))
                 findings.Add(Finding("TERMINAL_CELL_HAS_OUTGOING_EDGE", cellId, "Terminal cells cannot continue executable topology."));
         }
         foreach (var edgeNode in edges)
@@ -956,8 +990,7 @@ internal sealed class SemanticExecutionGraphValidator
                 findings.Add(Finding("RECURRENCE_BUDGET_VALUE_PATH_REQUIRED", recurrenceAuthorityId, "An input-bound recurrence budget requires budgetValuePath."));
             if (authority["budgetValuePath"] is not null && authority["budgetContractId"] is null)
                 findings.Add(Finding("RECURRENCE_BUDGET_CONTRACT_REQUIRED", recurrenceAuthorityId, "budgetValuePath requires budgetContractId."));
-            var recurrenceEdges = edges.Where(edge => edge!["kind"]!.GetValue<string>() == "recurrence"
-                && OptionalText(edge["recurrenceAuthorityId"]) == recurrenceAuthorityId).ToList();
+            var recurrenceEdges = recurrenceEdgesByAuthority.GetValueOrDefault(recurrenceAuthorityId) ?? new List<JsonObject>();
             var sourceVariants = new HashSet<string>(StringComparer.Ordinal);
             foreach (var edge in recurrenceEdges)
                 foreach (var variant in (cellById[edge!["from"]!["cellId"]!.GetValue<string>()]["outcome"]!["variants"] as JsonArray) ?? new JsonArray())
@@ -967,7 +1000,7 @@ internal sealed class SemanticExecutionGraphValidator
             if (OptionalText(authority["cancellationPolicy"]) == "route-cancelled")
             {
                 foreach (var destination in recurrenceEdges.Select(edge => edge!["to"]!["cellId"]!.GetValue<string>()).Distinct(StringComparer.Ordinal))
-                    if (!edges.Any(edge => edge!["from"]!["cellId"]!.GetValue<string>() == destination && edge["kind"]!.GetValue<string>() == "cancellation"))
+                    if (!cancellationSources.Contains(destination))
                         findings.Add(Finding("RECURRENCE_CANCELLATION_ROUTE_MISSING", destination, $"Recurrence '{recurrenceAuthorityId}' requires a cancellation edge at its iteration boundary."));
             }
         }
@@ -1006,10 +1039,17 @@ internal sealed class SemanticExecutionGraphValidator
                         findings.Add(Finding("JOIN_INPUT_UNSATISFIED", groupId, $"Required join slot '{slotId!.GetValue<string>()}' has no producer."));
             }
         }
-        foreach (var edge in UndeclaredCycleEdges(graph))
+        foreach (var edge in UndeclaredCycleEdges(edgeFacts))
             findings.Add(Finding("UNDECLARED_RECURRENCE", edge["edgeId"]!.GetValue<string>(), "Cycle is reachable without traversing an admitted recurrence edge."));
         if (cellById.ContainsKey(rootCellId))
         {
+            var entriesByParent = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (var decomposition in ((JsonArray)graph["decompositions"]!).OfType<JsonObject>())
+            {
+                var parentCellId = decomposition["parentCellId"]!.GetValue<string>();
+                if (!entriesByParent.TryGetValue(parentCellId, out var entries)) entriesByParent[parentCellId] = entries = new List<string>();
+                foreach (var entry in (JsonArray)decomposition["entryCellIds"]!) entries.Add(entry!.GetValue<string>());
+            }
             var reached = new HashSet<string>(StringComparer.Ordinal);
             var pending = new Queue<string>();
             pending.Enqueue(rootCellId);
@@ -1017,12 +1057,8 @@ internal sealed class SemanticExecutionGraphValidator
             {
                 var current = pending.Dequeue();
                 if (!reached.Add(current)) continue;
-                foreach (var edge in edges.Where(edge => edge!["from"]!["cellId"]!.GetValue<string>() == current))
-                    pending.Enqueue(edge!["to"]!["cellId"]!.GetValue<string>());
-                foreach (var decomposition in (JsonArray)graph["decompositions"]!)
-                    if (decomposition!["parentCellId"]!.GetValue<string>() == current)
-                        foreach (var entry in (JsonArray)decomposition["entryCellIds"]!)
-                            pending.Enqueue(entry!.GetValue<string>());
+                foreach (var next in successors.GetValueOrDefault(current) ?? new List<string>()) pending.Enqueue(next);
+                foreach (var entry in entriesByParent.GetValueOrDefault(current) ?? new List<string>()) pending.Enqueue(entry);
             }
             foreach (var cell in (JsonArray)graph["cells"]!)
                 if (!reached.Contains(cell!["cellId"]!.GetValue<string>()))
@@ -1038,9 +1074,7 @@ internal sealed class SemanticExecutionGraphValidator
                 if (!cellById.ContainsKey(identity!.GetValue<string>()))
                     findings.Add(Finding("MISSING_DECOMPOSITION_CELL", identity!.GetValue<string>(), "Decomposition entry or exit does not exist."));
             foreach (var exitId in (JsonArray)decomposition["exitCellIds"]!)
-                if (!edges.Any(edge => edge!["kind"]!.GetValue<string>() == "return"
-                    && edge["from"]!["cellId"]!.GetValue<string>() == exitId!.GetValue<string>()
-                    && edge["to"]!["cellId"]!.GetValue<string>() == parentCellId))
+                if (!returnPaths.Contains((exitId!.GetValue<string>(), parentCellId)))
                     findings.Add(Finding("MISSING_RETURN_PATH", exitId!.GetValue<string>(), "Every decomposition exit requires an explicit return edge."));
         }
         foreach (var slotNode in (JsonArray)graph["requiredProviderSlots"]!)
@@ -1092,7 +1126,7 @@ internal sealed class SemanticExecutionGraphValidator
                     findings.Add(Finding("GRAPH_DISPATCH_AUTHORITY_NOT_DECLARED", groupId, "Every graph-v2 broadcast group requires a declared dispatch authority."));
             }
         }
-        var normalizedOnce = GraphCanonical.Normalize(graph);
+        var normalizedOnce = normalized ? graph : GraphCanonical.Normalize(graph);
         var normalizedTwice = GraphCanonical.Normalize(normalizedOnce);
         if (!JsonNode.DeepEquals(normalizedOnce, normalizedTwice))
             findings.Add(Finding("NON_DETERMINISTIC_GRAPH_NORMALIZATION", graph["graphId"]!.GetValue<string>(), "Graph normalization is not idempotent."));
@@ -1105,34 +1139,81 @@ internal sealed class SemanticExecutionGraphValidator
         };
     }
 
-    private static IEnumerable<JsonObject> UndeclaredCycleEdges(JsonObject graph)
+    // An edge outside recurrence, return and testimony lies on a cycle exactly
+    // when its target reaches its source over those edges, which is when both
+    // endpoints share a strongly connected component (a self-edge always does).
+    private static IEnumerable<JsonObject> UndeclaredCycleEdges(
+        IReadOnlyList<(JsonObject Edge, string Kind, string From, string To)> edgeFacts)
     {
+        var topology = edgeFacts.Where(fact => fact.Kind is not "return" and not "testimony" and not "recurrence").ToList();
         var outgoing = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var edge in (JsonArray)graph["edges"]!)
+        foreach (var fact in topology)
         {
-            var kind = edge!["kind"]!.GetValue<string>();
-            if (kind is "return" or "testimony" or "recurrence") continue;
-            var from = edge["from"]!["cellId"]!.GetValue<string>();
-            if (!outgoing.TryGetValue(from, out var values)) outgoing[from] = values = new List<string>();
-            values.Add(edge["to"]!["cellId"]!.GetValue<string>());
+            if (!outgoing.TryGetValue(fact.From, out var targets)) outgoing[fact.From] = targets = new List<string>();
+            targets.Add(fact.To);
         }
-        bool Reaches(string start, string target)
+        var component = StronglyConnectedComponents(outgoing, topology.SelectMany(fact => new[] { fact.From, fact.To }));
+        return topology.Where(fact => component[fact.From] == component[fact.To]).Select(fact => fact.Edge);
+    }
+
+    // Tarjan's algorithm, iterative so a deep graph cannot exhaust the stack.
+    private static Dictionary<string, int> StronglyConnectedComponents(
+        Dictionary<string, List<string>> outgoing, IEnumerable<string> vertices)
+    {
+        var index = new Dictionary<string, int>(StringComparer.Ordinal);
+        var low = new Dictionary<string, int>(StringComparer.Ordinal);
+        var component = new Dictionary<string, int>(StringComparer.Ordinal);
+        var onStack = new HashSet<string>(StringComparer.Ordinal);
+        var stack = new Stack<string>();
+        var none = new List<string>();
+        var next = 0;
+        var components = 0;
+        foreach (var root in vertices)
         {
-            var pending = new Queue<string>();
-            pending.Enqueue(start);
-            var visited = new HashSet<string>(StringComparer.Ordinal);
-            while (pending.Count > 0)
+            if (index.ContainsKey(root)) continue;
+            var work = new Stack<(string Vertex, int Successor)>();
+            index[root] = low[root] = next++;
+            stack.Push(root);
+            onStack.Add(root);
+            work.Push((root, 0));
+            while (work.Count > 0)
             {
-                var current = pending.Dequeue();
-                if (current == target) return true;
-                if (!visited.Add(current)) continue;
-                foreach (var next in outgoing.GetValueOrDefault(current, new List<string>())) pending.Enqueue(next);
+                var (vertex, successor) = work.Pop();
+                var targets = outgoing.GetValueOrDefault(vertex) ?? none;
+                if (successor < targets.Count)
+                {
+                    work.Push((vertex, successor + 1));
+                    var target = targets[successor];
+                    if (!index.ContainsKey(target))
+                    {
+                        index[target] = low[target] = next++;
+                        stack.Push(target);
+                        onStack.Add(target);
+                        work.Push((target, 0));
+                    }
+                    else if (onStack.Contains(target))
+                        low[vertex] = Math.Min(low[vertex], index[target]);
+                    continue;
+                }
+                if (low[vertex] == index[vertex])
+                {
+                    string member;
+                    do
+                    {
+                        member = stack.Pop();
+                        onStack.Remove(member);
+                        component[member] = components;
+                    } while (member != vertex);
+                    components++;
+                }
+                if (work.Count > 0)
+                {
+                    var parent = work.Peek().Vertex;
+                    low[parent] = Math.Min(low[parent], low[vertex]);
+                }
             }
-            return false;
         }
-        return ((JsonArray)graph["edges"]!).Cast<JsonObject>()
-            .Where(edge => edge["kind"]!.GetValue<string>() is not "recurrence" and not "return" and not "testimony"
-                && Reaches(edge["to"]!["cellId"]!.GetValue<string>(), edge["from"]!["cellId"]!.GetValue<string>()));
+        return component;
     }
 
     private static IEnumerable<string> Duplicates(IEnumerable<string> values)
@@ -1203,8 +1284,7 @@ internal static class GraphCanonical
         return result;
     }
 
-    public static string Sha256(JsonNode value) =>
-        $"sha256:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Canonicalize(value).ToJsonString(Serializer)))).ToLowerInvariant()}";
+    public static string Sha256(JsonNode value) => CanonicalJsonDigest.Sha256(value);
 
     // Node's normalizeGraph sorts entity arrays (cells, edges, decompositions,
     // groups, recurrences, slots) with String.prototype.localeCompare but sorts

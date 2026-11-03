@@ -1,0 +1,44 @@
+{
+  "semanticAuthorityId": "execution.compiled-plan-cache.v1",
+  "title": "Compiled Plan Cache",
+  "kernelSpecification": "scenario-kernel.v1",
+  "appliesTo": {
+    "port": "sda-semantic-execution-graph-compilation-port.v1",
+    "records": "Every compile the compilation port performs in a kernel process: the declared graph runner's compile of each delivered capability, and of every capability it composes.",
+    "producers": [
+      "csharp",
+      "node",
+      "python"
+    ]
+  },
+  "law": "U12 (the compilers hash the declared sources only, so a compiled plan does not depend on the invocation input); the declaration cache (docs/request-declaration-generation-cache.md) is the precedent for a resident kernel resolving a declaration once.",
+  "rule": {
+    "rules": [
+      {
+        "ruleId": "P1.sources",
+        "statement": "A compiled plan is a function of the declared sources the compilation port reads and nothing else. A kernel process compiles each distinct declared source once and serves every later compile of the same sources from its cache, with the envelope's own input."
+      },
+      {
+        "ruleId": "P2.key",
+        "statement": "The cache key is the SHA-256 of the declared sources as the compilation port reads them. Any difference in them is another plan; no generation, pin, session or capability identity is part of the key."
+      },
+      {
+        "ruleId": "P3.budget",
+        "statement": "The plans held are bounded by a byte budget over their serialized compiler output, 32 MiB per process. A new plan evicts the least recently used until the held plans fit; a plan larger than the budget is compiled and never held. Eviction only causes a later compile."
+      },
+      {
+        "ruleId": "P4.identity",
+        "statement": "A plan served from the cache equals a fresh compile of the same sources with the same input: the same graph, source map and canonical graph digest. The caller owns what it receives; nothing it does reaches the held plan."
+      },
+      {
+        "ruleId": "P5.parity",
+        "statement": "P1-P4 hold in csharp, node and python."
+      }
+    ]
+  },
+  "rationale": "The compilation port compiled every capability's sources again on every envelope, although U12 makes the plan depend on the declared sources alone. A content-addressed cache needs no knowledge of where the sources came from, so it serves estate and host-bundle capabilities alike and cannot serve a stale plan: a changed declaration hashes to another key.",
+  "enforcement": {
+    "semantic": "Each producer's compiled-plan-cache conformance tests prove a served plan equals a fresh compile with the envelope's own input, that changed sources are another plan, that the held plans stay within the budget with the least recently used evicted, and that a plan larger than the budget is never held."
+  },
+  "status": "admitted 2026-11-03 (docs/request-compiled-plan-cache.md)"
+}

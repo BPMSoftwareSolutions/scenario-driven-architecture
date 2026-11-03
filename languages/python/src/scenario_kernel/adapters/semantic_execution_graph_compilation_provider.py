@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, cast
 
+from .compiled_plan_cache import COMPILED_PLAN_CACHE, CompiledPlanCache
 from .semantic_execution_graph_compiler import SemanticExecutionGraphCompiler, canonical_graph_digest
 
 _COMPILER = SemanticExecutionGraphCompiler()
@@ -80,7 +81,20 @@ def compilation_sources(input_value: object) -> Mapping[str, Any]:
 
 
 def compile_semantic_execution_graph(_configuration: object, input_value: object, _context: object = None) -> dict[str, Any]:
-    compiled = _COMPILER.compile(compilation_sources(input_value))
+    return compile_through(COMPILED_PLAN_CACHE, input_value)
+
+
+def compile_through(plans: CompiledPlanCache, input_value: object) -> dict[str, Any]:
+    """One compile of the declared sources through ``plans``: a held plan, or the
+    compiler's (compiled-plan cache rules P1-P4)."""
+
+    sources = compilation_sources(input_value)
+
+    def fresh() -> tuple[dict[str, Any], str]:
+        built = _COMPILER.compile(sources)
+        return built, canonical_graph_digest(built["graph"])
+
+    compiled, digest = plans.resolve(sources, fresh)
     # The realization overlay must carry the canonical graph digest, so the
     # compile boundary returns the digest the data side binds into the overlay.
     # It also names the graph ``canonicalGraph`` and passes the invocation input
@@ -88,7 +102,7 @@ def compile_semantic_execution_graph(_configuration: object, input_value: object
     result: dict[str, Any] = {
         **compiled,
         "canonicalGraph": compiled["graph"],
-        "canonicalGraphDigest": canonical_graph_digest(compiled["graph"]),
+        "canonicalGraphDigest": digest,
     }
     if isinstance(input_value, Mapping) and "input" in input_value:
         result["input"] = input_value["input"]

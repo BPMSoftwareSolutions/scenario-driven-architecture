@@ -72,15 +72,27 @@ public static class SemanticExecutionGraphCompilationProvider
         return sources;
     }
 
-    public static JsonObject CompileSemanticExecutionGraph(object? configuration, JsonObject input)
+    public static JsonObject CompileSemanticExecutionGraph(object? configuration, JsonObject input) =>
+        CompileThrough(CompiledPlanCache.Process, input);
+
+    /// <summary>
+    /// One compile of the declared sources through <paramref name="plans"/>: a
+    /// held plan, or the compiler's (compiled-plan cache rules P1-P4).
+    /// </summary>
+    public static JsonObject CompileThrough(CompiledPlanCache plans, JsonObject input)
     {
-        var compiled = Compiler.Compile(CompilationSources(input));
+        var sources = CompilationSources(input);
+        var (compiled, digest) = plans.Resolve(sources, () =>
+        {
+            var fresh = Compiler.Compile(sources);
+            return (fresh, SemanticExecutionGraphCompiler.CanonicalGraphDigest(fresh["graph"]!.AsObject()));
+        });
         // The realization overlay must carry the canonical graph digest, so the
         // compile boundary returns the digest the data side binds into the overlay.
         // It also names the graph `canonicalGraph` and passes the invocation input
         // through, so a read -> compile -> execute chain threads one carrier value.
         compiled["canonicalGraph"] = compiled["graph"]!.DeepClone();
-        compiled["canonicalGraphDigest"] = SemanticExecutionGraphCompiler.CanonicalGraphDigest(compiled["graph"]!.AsObject());
+        compiled["canonicalGraphDigest"] = digest;
         if (input["input"] is not null) compiled["input"] = input["input"]!.DeepClone();
         return compiled;
     }

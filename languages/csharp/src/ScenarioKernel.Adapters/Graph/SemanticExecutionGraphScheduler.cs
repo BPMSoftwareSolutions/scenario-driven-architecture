@@ -1885,26 +1885,7 @@ public sealed class SemanticExecutionGraphScheduler
 
     private static string Text(JsonObject source, string property) => source[property]?.GetValue<string>() ?? string.Empty;
 
-    internal static string Digest(JsonNode? value)
-    {
-        // A JSON null has no JsonNode: it digests as the canonical text "null",
-        // the same bytes the Node resolver hashes (canonical-json sha256(null)).
-        var text = value is null
-            ? "null"
-            : Canonical(value).ToJsonString(new JsonSerializerOptions
-            {
-                WriteIndented = false,
-                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-            });
-        return $"sha256:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant()}";
-    }
-
-    private static JsonNode Canonical(JsonNode? value)
-    {
-        if (value is JsonArray array) return new JsonArray(array.Select(item => item is null ? null : Canonical(item)).ToArray());
-        if (value is not JsonObject source) return value?.DeepClone() ?? JsonValue.Create((string?)null)!;
-        var result = new JsonObject();
-        foreach (var item in source.OrderBy(item => item.Key, StringComparer.Ordinal)) result[item.Key] = item.Value is null ? null : Canonical(item.Value);
-        return result;
-    }
+    // A JSON null has no JsonNode: it digests as the canonical text "null", the
+    // same bytes the Node resolver hashes (canonical-json sha256(null)).
+    internal static string Digest(JsonNode? value) => CanonicalJsonDigest.Sha256(value);
 }

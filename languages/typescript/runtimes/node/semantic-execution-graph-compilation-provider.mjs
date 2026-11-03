@@ -1,4 +1,5 @@
 import { SemanticExecutionGraphCompiler, canonicalGraphDigest } from "@sda/semantic-execution-graph-resolver";
+import { compiledPlanCache } from "./compiled-plan-cache.mjs";
 
 const compiler = new SemanticExecutionGraphCompiler();
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -62,7 +63,17 @@ export function compilationSources(input) {
 }
 
 export async function compileSemanticExecutionGraph(_configuration, input) {
-  const compiled = compiler.compile(compilationSources(input));
+  return compileThrough(compiledPlanCache, input);
+}
+
+// One compile of the declared sources through `plans`: a held plan, or the
+// compiler's (compiled-plan cache rules P1-P4).
+export function compileThrough(plans, input) {
+  const sources = compilationSources(input);
+  const { compiled, digest } = plans.resolve(sources, () => {
+    const fresh = compiler.compile(sources);
+    return { compiled: fresh, digest: canonicalGraphDigest(fresh.graph) };
+  });
   // The realization overlay must carry the canonical graph digest, so the
   // compile boundary returns the digest the data side binds into the overlay.
   // It also names the graph `canonicalGraph` and passes the invocation input
@@ -70,7 +81,7 @@ export async function compileSemanticExecutionGraph(_configuration, input) {
   return {
     ...compiled,
     canonicalGraph: compiled.graph,
-    canonicalGraphDigest: canonicalGraphDigest(compiled.graph),
+    canonicalGraphDigest: digest,
     ...(isObject(input) && Object.hasOwn(input, "input") ? { input: input.input } : {})
   };
 }
