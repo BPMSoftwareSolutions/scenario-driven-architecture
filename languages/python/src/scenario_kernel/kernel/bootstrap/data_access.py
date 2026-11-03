@@ -167,15 +167,18 @@ def create_data_access(
 
     # This data access without the port: the built-in reads on the same session.
     # The port's provider runs on it, so the provider's own reads never reach
-    # the port (D9, D13).
+    # the port (D9, D13). Its declarations are this delivery's envelope under
+    # the built-in scope.
     port_context: dict[str, Any] = {}
+    envelope = declarations if declarations is not None else uncached_declarations()
 
     def read(read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None) -> object:
         with span("declared-read:" + read_id):
             if declared_read is not None:
                 if not port_context:
                     port_context.update(builtInRead=built_in_read,
-                                        dataAccess=create_data_access(query=query, authority=resolved))
+                                        dataAccess=create_data_access(query=query, authority=resolved,
+                                                                      declarations=envelope.scoped("built-in")))
                 answered = read_through_declared_read_port(declared_read, read_id, input_value, options, port_context)
                 declared_entry = reads.get(read_id)
                 return answered if declared_entry is None else map_declared_recordsets(declared_entry, answered)
@@ -184,5 +187,5 @@ def create_data_access(
     return DataAccess(
         authority=resolved,
         read=read,
-        declarations=declarations if declarations is not None else uncached_declarations(),
+        declarations=envelope,
     )

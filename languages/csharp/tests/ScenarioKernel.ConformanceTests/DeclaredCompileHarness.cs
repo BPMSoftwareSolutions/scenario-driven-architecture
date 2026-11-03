@@ -20,6 +20,7 @@ internal static class DeclaredCompileHarness
     private const string AuthorityStatement = "SELECT u3-conformance-capability-authority";
     private const string ClosureStatement = "SELECT u3-conformance-capability-closure";
     private const string MechanicStatement = "SELECT u3-conformance-mechanic-definitions";
+    private const string ProviderAuthorityStatement = "SELECT u3-conformance-provider-authority";
     internal const string SessionSnapshotId = "snapshot:canonical-graph-host-invariance";
     private const string SessionProjectionDigest =
         "sha256:0000000000000000000000000000000000000000000000000000000000000000";
@@ -130,7 +131,8 @@ internal static class DeclaredCompileHarness
                 ReadDeclaration("execution-delivery", DeliveryStatement),
                 ReadDeclaration("capability-authority", AuthorityStatement),
                 ReadDeclaration("capability-closure", ClosureStatement),
-                ReadDeclaration("mechanic-definitions", MechanicStatement))
+                ReadDeclaration("mechanic-definitions", MechanicStatement),
+                ReadDeclaration("provider-authority", ProviderAuthorityStatement))
         };
         var query = new DataAccessQuery((statement, input, _) =>
         {
@@ -191,6 +193,15 @@ internal static class DeclaredCompileHarness
             case ClosureStatement:
             case MechanicStatement:
                 result["recordsets"] = new JsonArray(new JsonArray());
+                return result;
+            case ProviderAuthorityStatement:
+                // The command vocabulary, as the estate retains it.
+                if (input?["authorityId"]?.GetValue<string>() != "sda-kernel-command-operations.v1")
+                    throw new InvalidOperationException("PROVIDER_AUTHORITY_NOT_DECLARED");
+                result["recordsets"] = new JsonArray(new JsonArray(new JsonObject
+                {
+                    ["content_bytes"] = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(CompileVocabulary().ToJsonString()))
+                }));
                 return result;
             default:
                 throw new InvalidOperationException("CANONICAL_GRAPH_HOST_INVARIANCE_READ_NOT_DECLARED:" + statement);

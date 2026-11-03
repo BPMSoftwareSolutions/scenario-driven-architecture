@@ -82,6 +82,8 @@ public sealed class DeclarationEnvelope
     private readonly DeclarationCache? cache;
     private readonly string? generation;
     private readonly bool? generationReused;
+    private readonly string? scope;
+    private readonly DeclarationEnvelope counts;
     private int resolved;
     private int reused;
     private int read;
@@ -92,9 +94,27 @@ public sealed class DeclarationEnvelope
         this.cache = cache;
         this.generation = generation;
         this.generationReused = generationReused;
+        counts = this;
+    }
+
+    private DeclarationEnvelope(DeclarationEnvelope envelope, string scope)
+    {
+        cache = envelope.cache;
+        generation = envelope.generation;
+        generationReused = envelope.generationReused;
+        this.scope = (envelope.scope is null ? string.Empty : envelope.scope + "/") + scope;
+        counts = envelope.counts;
     }
 
     public static DeclarationEnvelope Uncached() => new(null, null, null);
+
+    /// <summary>
+    /// This envelope's view for another source of the same declarations, such
+    /// as the delivery's data access without the declared-read port: the same
+    /// generation and pin, its own keys, so an answer from one source is never
+    /// served for the other, and the same evidence counts.
+    /// </summary>
+    public DeclarationEnvelope Scoped(string scope) => new(this, scope);
 
     /// <summary>
     /// Resolves one declaration. A hit serves a copy, so a caller's change
@@ -103,24 +123,24 @@ public sealed class DeclarationEnvelope
     /// </summary>
     public async Task<T> ResolveAsync<T>(JsonNode entry, Func<Task<T>> readAsync, Func<T, T> copy) where T : class
     {
-        var key = Stable(entry);
+        var key = scope is null ? Stable(entry) : scope + ":" + Stable(entry);
         var started = Stopwatch.GetTimestamp();
         try
         {
             if (cache is not null && cache.TryGet(generation!, key, out var cached))
             {
-                Interlocked.Increment(ref reused);
+                Interlocked.Increment(ref counts.reused);
                 return copy((T)cached!);
             }
-            Interlocked.Increment(ref read);
+            Interlocked.Increment(ref counts.read);
             var value = await readAsync();
             cache?.Store(generation!, key, copy(value));
             return value;
         }
         finally
         {
-            Interlocked.Increment(ref resolved);
-            Interlocked.Add(ref resolveTicks, Stopwatch.GetTimestamp() - started);
+            Interlocked.Increment(ref counts.resolved);
+            Interlocked.Add(ref counts.resolveTicks, Stopwatch.GetTimestamp() - started);
         }
     }
 

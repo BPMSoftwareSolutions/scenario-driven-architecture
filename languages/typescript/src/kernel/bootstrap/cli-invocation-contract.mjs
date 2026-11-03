@@ -1,5 +1,6 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 import { contentBytes, createDataAccess } from './data-access.mjs';
+import { declarationsFor } from './declaration-cache.mjs';
 import { evaluateExpression } from '../../../runtimes/node/semantic-transformation-evaluator.mjs';
 
 // The CLI invocation contract is declared authority, resolved from its retained
@@ -41,8 +42,6 @@ function contractDocument(authority) {
   return Object.freeze({ ...authority });
 }
 
-const contractReads = new WeakMap();
-
 async function readCliInvocationContract(dataAccess) {
   const result = await dataAccess.read(CLI_INVOCATION_CONTRACT_READ_ID,
     { authorityId: CLI_INVOCATION_CONTRACT_AUTHORITY_ID }, { retainObjects: false, rowLimit: 10 });
@@ -61,16 +60,14 @@ async function readCliInvocationContract(dataAccess) {
 // that session.
 export async function loadCliInvocationContract(context = {}) {
   if (context.cliInvocationContract !== undefined) return contractDocument(context.cliInvocationContract);
-  if (context.dataAccess && typeof context.dataAccess.read === 'function') return readCliInvocationContract(context.dataAccess);
-  if (typeof context.readQuery === 'function') {
-    let pending = contractReads.get(context.readQuery);
-    if (pending === undefined) {
-      pending = createDataAccess({ query: context.readQuery }).then(readCliInvocationContract);
-      contractReads.set(context.readQuery, pending);
-    }
-    return pending;
-  }
-  throw new Error('CLI_INVOCATION_CONTRACT_NOT_DECLARED:' + CLI_INVOCATION_CONTRACT_AUTHORITY_ID);
+  const dataAccess = context.dataAccess && typeof context.dataAccess.read === 'function' ? context.dataAccess : undefined;
+  if (dataAccess === undefined && typeof context.readQuery !== 'function')
+    throw new Error('CLI_INVOCATION_CONTRACT_NOT_DECLARED:' + CLI_INVOCATION_CONTRACT_AUTHORITY_ID);
+  // A declaration like the vocabulary: once per generation and pin.
+  return declarationsFor(context.readQuery ?? dataAccess).resolve(
+    { read: 'cli-invocation-contract', authorityId: CLI_INVOCATION_CONTRACT_AUTHORITY_ID },
+    async () => readCliInvocationContract(dataAccess ?? await createDataAccess({ query: context.readQuery })),
+    contract => contractDocument(structuredClone(contract)));
 }
 
 // The request shape is the contract's own admitted JSON Schema: the schema

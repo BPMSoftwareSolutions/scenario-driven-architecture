@@ -1,6 +1,6 @@
 """The kernel's declared reads as one generic operation on a host-selected provider.
 
-ADR-0020; rules D1-D15 of
+ADR-0020; rules D1-D16 of
 kernel/semantic-authority/execution/declared-read-port.semantic-authority.json.
 The provider the host binds to the declared-read port resolves through the
 generic resolver; each read is sent as declared-read-request.v1 and its

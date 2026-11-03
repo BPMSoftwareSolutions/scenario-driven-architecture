@@ -40,7 +40,7 @@ public static class HostRequestFixtureProvider
 
 /// <summary>
 /// The kernel's declared reads as one generic operation on a host-selected
-/// provider (ADR-0020; rules D1-D15): a provider bound through a host provider
+/// provider (ADR-0020; rules D1-D16): a provider bound through a host provider
 /// authority resolves through the generic resolver, serves every declared read of
 /// a delivery as declared-read-request.v1, and its result's identity is the
 /// capability authority's identity. The kernel adds no statement and chooses no
@@ -485,6 +485,172 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
         Assert.Equal(2, HostRequestFixtureProvider.Calls);
         Assert.Contains("run-declared-graph", authorityReads);
         Assert.Contains("port-served", authorityReads);
+    }
+
+    // ---- A warm envelope pays no extra round trips for a provider at the port. ----
+
+    // A resident session's envelopes: each one a fresh data access on the same
+    // stub session, under the declaration generation and pin the test holds,
+    // counting the queries the session serves.
+    private sealed class CountingSession(Func<Action, Task<DataAccess>> create, DeclarationCache cache) : IResidentSession
+    {
+        public List<int> Queries { get; } = [];
+
+        public JsonObject Generation { get; set; } = new() { ["declarationGeneration"] = "g1", ["snapshotId"] = Pin };
+
+        public async Task<ResidentEnvelopeLease> BeginEnvelopeAsync(CancellationToken cancellationToken)
+        {
+            var envelope = Queries.Count;
+            Queries.Add(0);
+            var dataAccess = await create(() => Queries[envelope]++);
+            dataAccess.Declarations = cache.Begin((JsonObject)Generation.DeepClone());
+            return new ResidentEnvelopeLease
+            {
+                Query = new ReadQuerySession(null!, null!, new JsonObject(), 1000),
+                Evidence = new ReadSessionEvidence(),
+                DataAccess = dataAccess,
+                SetupMs = 0,
+                CompleteAsync = _ => Task.CompletedTask
+            };
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private static async Task<List<JsonObject>> DeliverEnvelopesAsync(KernelBootConfiguration boot, IResidentSession session, int envelopes)
+    {
+        var line = new JsonObject
+        {
+            ["deliveryType"] = "sfx-command-delivery.v1",
+            ["operation"] = "capability compile",
+            ["request"] = new JsonObject { ["object"] = "capability", ["verb"] = "compile", ["subject"] = "port-served" }
+        }.ToJsonString() + "\n";
+        var output = new StringWriter();
+        // No vocabulary is supplied: the resident loop reads it, as the host's does.
+        var exit = await ResidentDelivery.RunAsync(new ResidentDeliveryRequest
+        {
+            BootConfiguration = boot,
+            Input = new StringReader(string.Concat(Enumerable.Repeat(line, envelopes))),
+            Output = output,
+            Error = new StringWriter(),
+            TimeoutMs = 60000,
+            Session = session,
+            OutputContext = new JsonObject
+            {
+                ["json"] = false, ["envelope"] = true, ["developerEvidence"] = true,
+                ["displayExplicit"] = false, ["compactOutput"] = true
+            }
+        });
+        Assert.Equal(0, exit);
+        return output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(text => JsonNode.Parse(text)!.AsObject()).ToList();
+    }
+
+    private async Task<(CountingSession Session, List<JsonObject> Lines)> WarmDeliveryAsync(bool bound, int envelopes = 3)
+    {
+        var fixture = AtThePort();
+        var runner = fixture["runDeclaredGraph"]!.AsObject();
+        var delivery = fixture["executionDelivery"]!.AsObject();
+        var sources = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(
+            RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json")))!["sources"]!.AsObject();
+        var boot = bound ? HostBoot(fixture, fixture["hostCapability"]!.AsObject()) : Boot(bound: false);
+        var declaredRead = bound ? DeclaredReadPort.Resolve(boot) : null;
+        var session = new CountingSession(onQuery => DeclaredCompileHarness.DeclaredDataAccessAsync(
+            sources, runner, declaredRead, onQuery, executionDelivery: delivery), new DeclarationCache());
+        return (session, await DeliverEnvelopesAsync(boot, session, envelopes));
+    }
+
+    [Fact]
+    public async Task A_warm_envelope_makes_the_same_queries_bound_or_unbound()
+    {
+        // A warm envelope makes no read the declaration cache could serve, with
+        // or without a provider at the port: the command vocabulary, and the
+        // configured capability's execution delivery and runner, resolve once
+        // per generation and pin. Its answer is the cold envelope's.
+        var (unbound, unboundLines) = await WarmDeliveryAsync(bound: false);
+        HostRequestFixtureProvider.Calls = 0;
+        var (bound, boundLines) = await WarmDeliveryAsync(bound: true);
+
+        Assert.True(unbound.Queries[0] > 0);
+        Assert.Equal([0, 0], unbound.Queries.Skip(1));
+        Assert.Equal(unbound.Queries.Skip(1), bound.Queries.Skip(1));
+        foreach (var line in unboundLines.Concat(boundLines))
+            Assert.True(JsonNode.DeepEquals(WithoutEvidence(unboundLines[0]), WithoutEvidence(line)));
+        foreach (var line in boundLines.Skip(1))
+            Assert.Equal(0, line["outcome"]!["evidence"]!["declarations"]!["read"]!.GetValue<int>());
+        Assert.True(HostRequestFixtureProvider.Calls > 0);
+    }
+
+    [Fact]
+    public async Task A_changed_generation_reads_the_vocabulary_again()
+    {
+        // Once per generation, not once per process: a new pin reads again.
+        var fixture = AtThePort();
+        var sources = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(
+            RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json")))!["sources"]!.AsObject();
+        var cache = new DeclarationCache();
+        var vocabularyReads = 0;
+        async Task<int> EnvelopeAsync(string pin)
+        {
+            var dataAccess = await DeclaredCompileHarness.DeclaredDataAccessAsync(sources, fixture["runDeclaredGraph"]!.AsObject());
+            dataAccess.Declarations = cache.Begin(new JsonObject { ["declarationGeneration"] = "g1", ["snapshotId"] = pin });
+            await CommandCarrier.ReadOperationsAsync(dataAccess);
+            var read = dataAccess.Declarations.ToJson()["read"]!.GetValue<int>();
+            vocabularyReads += read;
+            return read;
+        }
+
+        Assert.Equal(1, await EnvelopeAsync(Pin));
+        Assert.Equal(0, await EnvelopeAsync(Pin));
+        Assert.Equal(1, await EnvelopeAsync("sha256:" + new string('3', 64)));
+        Assert.Equal(2, vocabularyReads);
+    }
+
+    [Fact]
+    public async Task A_port_read_on_a_warm_envelope_queries_only_what_it_answers()
+    {
+        // The configured capability's own declarations resolve once per
+        // generation in the built-in scope: a warm read through the port makes
+        // the one query its built-in read step answers, as the built-in read does.
+        var fixture = AtThePort();
+        var runner = fixture["runDeclaredGraph"]!.AsObject();
+        var delivery = fixture["executionDelivery"]!.AsObject();
+        var declaredRead = DeclaredReadPort.Resolve(HostBoot(fixture, fixture["hostCapability"]!.AsObject()));
+        var cache = new DeclarationCache();
+        async Task<int> RawReadAsync(DeclaredReadProvider? provider)
+        {
+            var queries = 0;
+            var dataAccess = await HarnessAsync(provider, () => queries++, runner, executionDelivery: delivery);
+            dataAccess.Declarations = cache.Begin(new JsonObject { ["declarationGeneration"] = "g1", ["snapshotId"] = Pin });
+            await dataAccess.ReadAsync("capability-authority", new JsonObject { ["capabilityId"] = "port-served" });
+            return queries;
+        }
+
+        var cold = await RawReadAsync(declaredRead);
+        Assert.True(cold > 1);
+        Assert.Equal(await RawReadAsync(null), await RawReadAsync(declaredRead));
+        Assert.Equal(1, await RawReadAsync(declaredRead));
+    }
+
+    [Fact]
+    public async Task A_built_in_answer_is_never_served_for_the_port()
+    {
+        // The configured capability's resolutions are keyed in their own scope:
+        // the execution delivery it resolved on the session is never the
+        // delivery's answer, which only the port gives.
+        var fixture = AtThePort();
+        var declaredRead = DeclaredReadPort.Resolve(HostBoot(fixture, fixture["hostCapability"]!.AsObject()));
+        var dataAccess = await HarnessAsync(declaredRead, null, fixture["runDeclaredGraph"]!.AsObject(),
+            executionDelivery: fixture["executionDelivery"]!.AsObject());
+        dataAccess.Declarations = new DeclarationCache().Begin(new JsonObject { ["declarationGeneration"] = "g1", ["snapshotId"] = Pin });
+        HostRequestFixtureProvider.Calls = 0;
+
+        await dataAccess.ReadAsync("capability-authority", new JsonObject { ["capabilityId"] = "port-served" });
+        var afterRaw = HostRequestFixtureProvider.Calls;
+        await DeliveryRead.ReadExecutionDeliveryAsync(dataAccess);
+        Assert.Equal(afterRaw + 1, HostRequestFixtureProvider.Calls);
+        await DeliveryRead.ReadExecutionDeliveryAsync(dataAccess);
+        Assert.Equal(afterRaw + 1, HostRequestFixtureProvider.Calls);
     }
 
     [Fact]

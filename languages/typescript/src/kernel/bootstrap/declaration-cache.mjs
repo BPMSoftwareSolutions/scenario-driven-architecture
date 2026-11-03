@@ -27,27 +27,42 @@ export function stableDeclarationKey(value) {
 // selections resolved for the first time under it. A hit serves a copy, so a
 // caller's change cannot reach the cache.
 function declarationEnvelope(cache, generation, generationReused) {
-  let resolved = 0, reused = 0, read = 0, resolveMilliseconds = 0;
+  return envelopeView(cache, generation, generationReused, null,
+    { resolved: 0, reused: 0, read: 0, resolveMilliseconds: 0 });
+}
+
+// A scoped view serves another source of the same declarations, such as the
+// delivery's data access without the declared-read port: the same generation
+// and pin, its own keys, so an answer from one source is never served for the
+// other, and the envelope's evidence counts.
+function envelopeView(cache, generation, generationReused, scope, counts) {
+  const views = new Map();
   return {
     async resolve(entry, readDeclaration, copy = structuredClone) {
-      const key = stableDeclarationKey(entry);
+      const key = scope === null ? stableDeclarationKey(entry) : scope + ':' + stableDeclarationKey(entry);
       const started = performance.now();
       try {
         const cached = cache?.get(generation, key);
-        if (cached !== undefined) { reused++; return copy(cached); }
-        read++;
+        if (cached !== undefined) { counts.reused++; return copy(cached); }
+        counts.read++;
         const value = await readDeclaration();
         cache?.store(generation, key, copy(value));
         return value;
       } finally {
-        resolved++;
-        resolveMilliseconds += performance.now() - started;
+        counts.resolved++;
+        counts.resolveMilliseconds += performance.now() - started;
       }
+    },
+    scoped(name) {
+      const path = scope === null ? name : scope + '/' + name;
+      if (!views.has(path)) views.set(path, envelopeView(cache, generation, generationReused, path, counts));
+      return views.get(path);
     },
     evidence() {
       return {
         generationDigest: generation === null ? null : 'sha256:' + createHash('sha256').update(generation).digest('hex'),
-        generationReused, resolved, reused, read, resolveMilliseconds
+        generationReused, resolved: counts.resolved, reused: counts.reused, read: counts.read,
+        resolveMilliseconds: counts.resolveMilliseconds
       };
     }
   };
@@ -88,14 +103,23 @@ export const processDeclarationCache = createDeclarationCache();
 // resolved ground authority does (`primeDataAccessAuthority`). A runner the
 // resident session never bound reads every resolution.
 const envelopes = new WeakMap();
+const scopes = new WeakMap();
 
 export function bindDeclarations(owner, declarations) {
   envelopes.set(owner, declarations);
   return declarations;
 }
 
+// An owner that resolves through another owner's envelope under a scope: its
+// declarations are always that owner's current envelope, scoped.
+export function bindScopedDeclarations(owner, parent, scope) {
+  scopes.set(owner, { parent, scope });
+}
+
 export function declarationsFor(owner) {
   if (owner === null || (typeof owner !== 'object' && typeof owner !== 'function')) return uncachedDeclarations();
+  const scoped = scopes.get(owner);
+  if (scoped !== undefined) return declarationsFor(scoped.parent).scoped(scoped.scope);
   let declarations = envelopes.get(owner);
   if (declarations === undefined) declarations = bindDeclarations(owner, uncachedDeclarations());
   return declarations;

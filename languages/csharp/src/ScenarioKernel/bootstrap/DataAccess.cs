@@ -100,7 +100,17 @@ public sealed class DataAccess
     /// source that reports the envelope's generation (the resident session).
     /// Every other data access reads every resolution, as before.
     /// </summary>
-    public DeclarationEnvelope Declarations { get; set; } = DeclarationEnvelope.Uncached();
+    public DeclarationEnvelope Declarations
+    {
+        get => declarations;
+        set
+        {
+            declarations = value;
+            if (withoutPort is not null && !ReferenceEquals(withoutPort, this)) withoutPort.Declarations = value.Scoped("built-in");
+        }
+    }
+
+    private DeclarationEnvelope declarations = DeclarationEnvelope.Uncached();
 
     public static async Task<JsonObject> LoadAuthorityAsync(DataAccessQuery query)
     {
@@ -145,9 +155,12 @@ public sealed class DataAccess
     /// <summary>
     /// This data access without the declared-read port: the built-in reads on
     /// the same session. The port's provider runs on it, so the provider's own
-    /// reads never reach the port (D9, D13).
+    /// reads never reach the port (D9, D13). Its declarations are this
+    /// delivery's envelope under the built-in scope.
     /// </summary>
-    internal DataAccess WithoutPort => withoutPort ??= declaredRead is null ? this : new DataAccess(Authority, query, sources);
+    internal DataAccess WithoutPort => withoutPort ??= declaredRead is null
+        ? this
+        : new DataAccess(Authority, query, sources) { Declarations = Declarations.Scoped("built-in") };
 
     private DataAccess? withoutPort;
 

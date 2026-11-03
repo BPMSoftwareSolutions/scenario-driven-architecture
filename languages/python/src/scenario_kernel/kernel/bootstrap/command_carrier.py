@@ -156,6 +156,16 @@ class DatabaseCommandRejected(RuntimeError):
 
 
 def read_command_operations(data_access: DataAccess) -> dict[str, Any]:
+    """The vocabulary is a declaration like any other: a resident kernel reads it
+    once per generation and pin, through the envelope's declaration cache."""
+
+    return data_access.declarations.resolve(
+        {"read": "command-operations", "authorityId": COMMAND_OPERATIONS_AUTHORITY_ID},
+        lambda: _read_declared_operations(data_access),
+    )
+
+
+def _read_declared_operations(data_access: DataAccess) -> dict[str, Any]:
     result = data_access.read(
         COMMAND_OPERATIONS_READ_ID,
         {"authorityId": COMMAND_OPERATIONS_AUTHORITY_ID},

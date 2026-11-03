@@ -360,3 +360,49 @@ closed: node reported no `evidence.graph`, and python's testimony records lacked
 schemas require (`graphId`, `canonicalGraphDigest`, `realizedGraphDigest`, and the input, authority
 and outcome digests). Each kernel now validates its testimony against those schemas, as csharp
 already did.
+
+## 14. Decided: a warm envelope pays no extra round trips for the port
+
+**Evidence.** sfx-api's request (`sfx-api/docs/request-sda-warm-envelope-round-trips.md`,
+2026-11-03) measured one resident kernel built from `05ff751` on WSL. A warm envelope made 2
+queries with the port unbound and 6 with sfx-api's provider authority bound, each 77 to 85 ms from
+WSL, while `evidence.declarations` reported 0 reads in both. The source confirmed both causes in
+every kernel:
+
+- **The command vocabulary.** The resident loop supplies no vocabulary, so every envelope read
+  `sda-kernel-command-operations.v1` directly (`CommandCarrier.ReadOperationsAsync`,
+  `loadCommandOperations` keyed by the envelope's query runner, `read_command_operations`). It did
+  not go through the declaration cache, and with a provider bound it went through the port. Node
+  read its CLI invocation contract the same way.
+- **The port's data access.** The configured capability runs on the delivery's data access
+  without the port (D13). That data access had no declaration envelope, so each read through the
+  port re-read the execution delivery and the runner's authority, closure and mechanics.
+
+**Rule.** D16: the data access without the port resolves through the delivery's declaration
+envelope under its own scope, `built-in`. It shares the envelope's generation, pin and evidence
+counts, and has its own keys, so a built-in answer is never served for the port. The command
+vocabulary resolves through the envelope's declarations.
+
+| Mechanic | csharp | node | python |
+| --- | --- | --- | --- |
+| Scoped view | `DeclarationEnvelope.Scoped` | `scoped`, `bindScopedDeclarations` | `DeclarationEnvelope.scoped` |
+| The port's data access | `DataAccess.WithoutPort` | `createDataAccess` (`withoutPort`) | `create_data_access` (`port_context`) |
+| Vocabulary | `CommandCarrier.ReadOperationsAsync` | `loadCommandOperations`, `loadCliInvocationContract` | `read_command_operations` |
+
+**Conformance.** The same four tests run in each kernel's declared-read port suite, on the estate
+shape of section 13:
+
+- a warm resident envelope, with no vocabulary supplied, makes the same queries bound and
+  unbound (none), answers as the cold one does, and reports 0 reads;
+- a changed pin reads the vocabulary again;
+- a warm read through the port makes the one query its built-in read step answers, the same
+  number as the built-in read;
+- after the configured capability has resolved the execution delivery on the session, the
+  delivery's own resolution of it still goes to the port.
+
+The first three fail on the `9926177` kernels. The fourth passes there, because nothing on the
+port's side was cached, and fails against a cache that drops the scope.
+
+**Not done here.** Each Node envelope still resolves the port's binding from the host's provider
+authority file (`resolveDeclaredReadPort` in `executeResidentEnvelope`). That is process-local
+work, not a round trip to the database.

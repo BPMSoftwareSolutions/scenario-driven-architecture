@@ -1,6 +1,6 @@
 """The kernel's declared reads as one generic operation on a host-selected provider.
 
-ADR-0020; rules D1-D15. A provider bound through a host provider authority
+ADR-0020; rules D1-D16. A provider bound through a host provider authority
 resolves through the generic resolver, serves every declared read of a delivery
 as declared-read-request.v1, and its result's identity is the capability
 authority's identity. The kernel adds no statement and chooses no source. The
@@ -28,9 +28,12 @@ from scenario_kernel.adapters.semantic_execution_graph_compilation_provider impo
 from scenario_kernel.kernel.bootstrap import declared_operation_carrier
 from scenario_kernel.kernel.bootstrap import entry as bootstrap_entry
 from scenario_kernel.kernel.bootstrap.authority_read import authorities_since, read_authority
+from scenario_kernel.kernel.bootstrap.command_carrier import read_command_operations
 from scenario_kernel.kernel.bootstrap.data_access import create_data_access
+from scenario_kernel.kernel.bootstrap.declaration_cache import DeclarationCache, DeclarationEnvelope
 from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
 from scenario_kernel.kernel.bootstrap.declared_read_port import DECLARED_READ_PORT_ID, resolve_declared_read_port
+from scenario_kernel.kernel.bootstrap.delivery_read import read_execution_delivery
 from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_scheduler_providers
 from scenario_kernel.kernel.bootstrap.runtime_configuration import KernelBootConfiguration, read_kernel_boot_configuration
 from scenario_kernel.platform.request_named_capability_invocation_provider import invoke_request_named_capability
@@ -592,3 +595,143 @@ def test_a_configured_capability_without_a_graph_source_is_refused(tmp_path: Pat
 
     with pytest.raises(RuntimeError, match="^CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED$"):
         served.read("execution-delivery", None, None)
+
+
+# ---- A warm envelope pays no extra round trips for a provider at the port. ----
+
+_WARM = {"declarationGeneration": "g1", "snapshotId": _PIN}
+
+
+class _CountingEnvelope(_Estate):
+    """One envelope of a resident session on the stub estate: the declaration
+    generation and pin the test holds, counting the queries it serves."""
+
+    def __init__(self, fixture: Mapping[str, Any], declarations: DeclarationEnvelope) -> None:
+        self.fixture = fixture
+        self.declarations = declarations
+        self.reads = 0
+
+    def __call__(self, statement: str, options: Mapping[str, object] | None = None) -> dict[str, Any]:
+        self.reads += 1
+        return _estate_read(statement, options, run_declared_graph=self.fixture["runDeclaredGraph"],
+                            execution_delivery=self.fixture["executionDelivery"])
+
+
+class _CountingSession:
+    """A resident session's envelopes: each one a fresh envelope on the same stub estate."""
+
+    def __init__(self, fixture: Mapping[str, Any], cache: DeclarationCache) -> None:
+        self.fixture = fixture
+        self.cache = cache
+        self.envelopes: list[_CountingEnvelope] = []
+
+    def run_envelope(self, envelope: Mapping[str, Any], *, execute: Callable[..., dict[str, Any]]) -> dict[str, Any]:
+        state = _CountingEnvelope(self.fixture, self.cache.begin(copy.deepcopy(_WARM)))
+        self.envelopes.append(state)
+        return execute(state, ReadSessionEvidence())
+
+    def close(self) -> None:
+        pass
+
+
+def _warm_delivery(tmp_path: Path, bound: bool, envelopes: int = 3) -> tuple[list[int], list[dict[str, Any]]]:
+    fixture = _at_the_port()
+    boot = _host_boot(tmp_path, fixture, fixture["hostCapability"]) if bound else read_kernel_boot_configuration()
+    session = _CountingSession(fixture, DeclarationCache())
+    line = json.dumps({
+        "deliveryType": "sfx-command-delivery.v1",
+        "operation": "capability compile",
+        "request": {"object": "capability", "verb": "compile", "subject": _CAPABILITY_ID},
+    }) + "\n"
+    stdout = io.StringIO()
+    # No vocabulary is supplied: the resident loop reads it, as the host's does.
+    exit_code = bootstrap_entry.run_resident_envelopes(
+        boot_configuration=boot,
+        timeout_ms=60000,
+        stdin=io.StringIO(line * envelopes),
+        stdout=stdout,
+        session=session,  # type: ignore[arg-type]
+        output_context={"json": False, "envelope": True, "developerEvidence": True},
+    )
+    assert exit_code == 0
+    return [state.reads for state in session.envelopes], [json.loads(text) for text in stdout.getvalue().splitlines() if text]
+
+
+def test_a_warm_envelope_makes_the_same_queries_bound_or_unbound(tmp_path: Path, bound: KernelBootConfiguration) -> None:
+    # A warm envelope makes no read the declaration cache could serve, with or
+    # without a provider at the port: the command vocabulary, and the configured
+    # capability's execution delivery and runner, resolve once per generation and
+    # pin. Its answer is the cold envelope's.
+    unbound_queries, unbound_lines = _warm_delivery(tmp_path, False)
+    builtins.__sda_host_request_calls__ = 0  # type: ignore[attr-defined]
+    bound_queries, bound_lines = _warm_delivery(tmp_path, True)
+
+    assert unbound_queries[0] > 0
+    assert unbound_queries[1:] == [0, 0]
+    assert bound_queries[1:] == unbound_queries[1:]
+    for line in unbound_lines + bound_lines:
+        assert _without_evidence(line) == _without_evidence(unbound_lines[0])
+    for line in bound_lines[1:]:
+        assert line["outcome"]["evidence"]["declarations"]["read"] == 0
+    assert builtins.__sda_host_request_calls__ > 0  # type: ignore[attr-defined]
+    delattr(builtins, "__sda_host_request_calls__")
+
+
+def test_a_changed_generation_reads_the_vocabulary_again() -> None:
+    # Once per generation, not once per process: a new pin reads again.
+    cache = DeclarationCache()
+    reads: list[int] = []
+
+    def envelope_read(snapshot_id: str) -> int:
+        data_access = create_data_access(query=_Estate(), authority=_GROUND,
+                                         declarations=cache.begin({"declarationGeneration": "g1", "snapshotId": snapshot_id}))
+        read_command_operations(data_access)
+        reads.append(data_access.declarations.as_dict()["read"])
+        return reads[-1]
+
+    assert envelope_read(_PIN) == 1
+    assert envelope_read(_PIN) == 0
+    assert envelope_read("sha256:" + "3" * 64) == 1
+    assert sum(reads) == 2
+
+
+def test_a_port_read_on_a_warm_envelope_queries_only_what_it_answers(tmp_path: Path, bound: KernelBootConfiguration) -> None:
+    # The configured capability's own declarations resolve once per generation
+    # in the built-in scope: a warm read through the port makes the one query its
+    # built-in read step answers, as the built-in read does.
+    fixture = _at_the_port()
+    provider = resolve_declared_read_port(_host_boot(tmp_path, fixture, fixture["hostCapability"]))
+    cache = DeclarationCache()
+
+    def raw_read(declared_read: Callable[..., object] | None) -> int:
+        state = _CountingEnvelope(fixture, cache.begin(copy.deepcopy(_WARM)))
+        data_access = create_data_access(query=state, authority=_GROUND, declarations=state.declarations,
+                                         declared_read=declared_read)
+        data_access.read("capability-authority", {"capabilityId": _CAPABILITY_ID}, None)
+        return state.reads
+
+    assert raw_read(provider) > 1
+    assert raw_read(provider) == raw_read(None)
+    assert raw_read(provider) == 1
+    if hasattr(builtins, "__sda_host_request_calls__"):
+        delattr(builtins, "__sda_host_request_calls__")
+
+
+def test_a_built_in_answer_is_never_served_for_the_port(tmp_path: Path, bound: KernelBootConfiguration) -> None:
+    # The configured capability's resolutions are keyed in their own scope: the
+    # execution delivery it resolved on the session is never the delivery's
+    # answer, which only the port gives.
+    fixture = _at_the_port()
+    provider = resolve_declared_read_port(_host_boot(tmp_path, fixture, fixture["hostCapability"]))
+    state = _CountingEnvelope(fixture, DeclarationCache().begin(copy.deepcopy(_WARM)))
+    data_access = create_data_access(query=state, authority=_GROUND, declarations=state.declarations,
+                                     declared_read=provider)
+    builtins.__sda_host_request_calls__ = 0  # type: ignore[attr-defined]
+
+    data_access.read("capability-authority", {"capabilityId": _CAPABILITY_ID}, None)
+    after_raw = builtins.__sda_host_request_calls__  # type: ignore[attr-defined]
+    read_execution_delivery(data_access)
+    assert builtins.__sda_host_request_calls__ == after_raw + 1  # type: ignore[attr-defined]
+    read_execution_delivery(data_access)
+    assert builtins.__sda_host_request_calls__ == after_raw + 1  # type: ignore[attr-defined]
+    delattr(builtins, "__sda_host_request_calls__")

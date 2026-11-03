@@ -33,7 +33,15 @@ public static class CommandCarrier
         "as", "scenario", "format", "display", "observationAltitudes", "trustedContext"
     ];
 
-    public static async Task<JsonObject> ReadOperationsAsync(DataAccess dataAccess, CancellationToken cancellationToken = default)
+    // The vocabulary is a declaration like any other: a resident kernel reads
+    // it once per generation and pin, through the envelope's declaration cache.
+    public static Task<JsonObject> ReadOperationsAsync(DataAccess dataAccess, CancellationToken cancellationToken = default) =>
+        dataAccess.Declarations.ResolveAsync(
+            new JsonObject { ["read"] = "command-operations", ["authorityId"] = CommandOperationsAuthorityId },
+            () => ReadDeclaredOperationsAsync(dataAccess),
+            operations => (JsonObject)operations.DeepClone());
+
+    private static async Task<JsonObject> ReadDeclaredOperationsAsync(DataAccess dataAccess)
     {
         var result = await dataAccess.ReadAsync(
             CommandOperationsReadId,

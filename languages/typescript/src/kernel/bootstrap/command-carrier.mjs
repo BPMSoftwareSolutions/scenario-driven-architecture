@@ -8,6 +8,7 @@ import { canonicalInputValue, deriveReading, invokeDeclaredCapabilityInSession, 
 import { trustedInvocationRefusal, trustedInvocationRequestDigest, verificationFromEnvironment, verifyTrustedInvocation } from './trusted-invocation-authority.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { contentBytes, createDataAccess } from './data-access.mjs';
+import { declarationsFor } from './declaration-cache.mjs';
 import { assembledAuthorityCount, authoritiesSince } from './authority-read.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE, executionGraphCapturedRecord }
@@ -33,8 +34,6 @@ function commandOperationsDocument(authority) {
     defaultFormat: typeof authority.defaultFormat === 'string' ? authority.defaultFormat : 'text' });
 }
 
-const commandOperationsReads = new WeakMap();
-
 async function readCommandOperations(dataAccess) {
   const result = await dataAccess.read(COMMAND_OPERATIONS_READ_ID, { authorityId: COMMAND_OPERATIONS_AUTHORITY_ID },
     { retainObjects: false, rowLimit: 10 });
@@ -48,20 +47,18 @@ async function readCommandOperations(dataAccess) {
 
 // Resolve the declared operation vocabulary from the database. A caller that
 // owns the pinned read session supplies `readQuery` (or an already created
-// `dataAccess` surface); the result is shared by every command in that session.
-// The preflight and conformance hosts may supply `commandOperations` directly.
+// `dataAccess` surface). The vocabulary is a declaration like any other: it
+// resolves through the envelope's declaration cache, so a resident kernel reads
+// it once per generation and pin. The preflight and conformance hosts may
+// supply `commandOperations` directly.
 export async function loadCommandOperations(context = {}) {
   if (context.commandOperations !== undefined) return context.commandOperations;
-  if (context.dataAccess && typeof context.dataAccess.read === 'function') return readCommandOperations(context.dataAccess);
-  if (typeof context.readQuery === 'function') {
-    let pending = commandOperationsReads.get(context.readQuery);
-    if (pending === undefined) {
-      pending = createDataAccess({ query: context.readQuery }).then(readCommandOperations);
-      commandOperationsReads.set(context.readQuery, pending);
-    }
-    return pending;
-  }
-  throw new Error('COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED');
+  const dataAccess = context.dataAccess && typeof context.dataAccess.read === 'function' ? context.dataAccess : undefined;
+  if (dataAccess === undefined && typeof context.readQuery !== 'function') throw new Error('COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED');
+  return declarationsFor(context.readQuery ?? dataAccess).resolve(
+    { read: 'command-operations', authorityId: COMMAND_OPERATIONS_AUTHORITY_ID },
+    async () => readCommandOperations(dataAccess ?? await createDataAccess({ query: context.readQuery })),
+    operations => commandOperationsDocument(structuredClone(operations)));
 }
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);

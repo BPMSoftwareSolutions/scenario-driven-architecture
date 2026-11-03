@@ -2,6 +2,7 @@ import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-time
 import { createHash } from 'node:crypto';
 import { prepareDeclaredChange, executePreparedChange } from './declared-change.mjs';
 import { declaredReadProviderFor, readThroughDeclaredReadPort } from './declared-read-port.mjs';
+import { bindScopedDeclarations } from './declaration-cache.mjs';
 
 // The kernel boot's irreducible ground: one fixed statement that fetches the
 // declared data-access authority itself. Declarations are rows; if this read
@@ -131,10 +132,14 @@ export async function createDataAccess(context = {}) {
   // This data access without the port: the built-in reads on the same session.
   // The port's provider runs on it, so the provider's own reads never reach the
   // port (D9, D13).
+  // Its declarations are this delivery's envelope under the built-in scope.
   let withoutPort;
   const read = async (readId, input, options = {}) => timed("declared-read:" + readId, async () => {
     if (typeof declaredRead === 'function') {
-      withoutPort ??= createDataAccess({ ...context, authority, declaredRead: null });
+      withoutPort ??= createDataAccess({ ...context, authority, declaredRead: null }).then(access => {
+        bindScopedDeclarations(access, context.query ?? dataAccess, 'built-in');
+        return access;
+      });
       const answered = await readThroughDeclaredReadPort(declaredRead, readId, input, options, builtInRead, await withoutPort);
       const declaredEntry = reads.get(readId);
       return declaredEntry ? mapDeclaredRecordsets(declaredEntry, answered) : answered;
@@ -155,5 +160,6 @@ export async function createDataAccess(context = {}) {
     return plan;
   };
   const executeChange = async change => executePreparedChange(await admitChange(change), context);
-  return { authority, read, prepareChange, admitChange, executeChange };
+  const dataAccess = { authority, read, prepareChange, admitChange, executeChange };
+  return dataAccess;
 }

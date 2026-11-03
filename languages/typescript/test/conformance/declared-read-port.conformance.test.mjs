@@ -12,9 +12,12 @@ import { readKernelBootConfiguration } from '../../src/kernel/bootstrap/runtime-
 import { resolveSchedulerProviders } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
 import { randomUUID } from 'node:crypto';
 import { invokeRequestNamedCapability } from '../../runtimes/node/request-named-capability-invocation-provider.mjs';
+import { bindDeclarations, createDeclarationCache, declarationsFor } from '../../src/kernel/bootstrap/declaration-cache.mjs';
+import { loadCommandOperations } from '../../src/kernel/bootstrap/command-carrier.mjs';
+import { readExecutionDelivery } from '../../src/kernel/bootstrap/delivery-read.mjs';
 
 // The kernel's declared reads as one generic operation on a host-selected
-// provider (ADR-0020; rules D1-D15): a provider bound through a host provider
+// provider (ADR-0020; rules D1-D16): a provider bound through a host provider
 // authority resolves through the generic resolver, serves every declared read of
 // a delivery as declared-read-request.v1, and its result's identity is the
 // capability authority's identity. The kernel adds no statement and chooses no
@@ -495,6 +498,137 @@ test('a configured capability without a graph source is refused', async () => {
     await assert.rejects(served.read('execution-delivery'),
       error => error.message === 'CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED');
   } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+// ---- A warm envelope pays no extra round trips for a provider at the port. ----
+
+const WARM = { declarationGeneration: 'g1', snapshotId: PIN };
+
+// A resident session's envelopes: each one a fresh query runner on the same
+// stub estate, under the declaration generation and pin the test holds,
+// counting the queries the session serves.
+function countingSession(estate, cache) {
+  const runners = [];
+  return {
+    runners,
+    run: async invoke => {
+      const query = countedEstate(undefined, estate);
+      bindDeclarations(query, cache.begin(structuredClone(WARM)));
+      runners.push(query);
+      return invoke(query, { connections: 0, pins: 1, readerSwitches: 1, queries: 0 });
+    }
+  };
+}
+
+async function warmDelivery(directory, bound, envelopes = 3) {
+  const fixture = atThePort();
+  const estate = { runDeclaredGraph: fixture.runDeclaredGraph, executionDelivery: fixture.executionDelivery };
+  const bootConfiguration = { ...readKernelBootConfiguration(), sdaRoot: REPOSITORY_ROOT,
+    ...(bound ? { providerAuthorityPath: hostBoot(directory, fixture, fixture.hostCapability) } : {}) };
+  const session = countingSession(estate, createDeclarationCache());
+  const lines = [];
+  // No vocabulary is supplied: the resident loop reads it, as the host's does.
+  for (let index = 0; index < envelopes; index++)
+    lines.push(await executeResidentEnvelope(structuredClone(envelope), { session, bootConfiguration,
+      processEvidence: { spawnDeclared: undefined }, setupTime: 0,
+      outputContext: { json: false, envelope: true, developerEvidence: true, displayExplicit: false, compactOutput: true } }));
+  return { queries: session.runners.map(runner => runner.reads), lines };
+}
+
+test('a warm envelope makes the same queries bound or unbound', async () => {
+  // A warm envelope makes no read the declaration cache could serve, with or
+  // without a provider at the port: the command vocabulary, and the configured
+  // capability's execution delivery and runner, resolve once per generation and
+  // pin. Its answer is the cold envelope's.
+  const directory = temporaryDirectory();
+  try {
+    const unbound = await warmDelivery(directory, false);
+    globalThis.__sdaHostRequestCalls = 0;
+    const bound = await warmDelivery(directory, true);
+
+    assert.ok(unbound.queries[0] > 0);
+    assert.deepEqual(unbound.queries.slice(1), [0, 0]);
+    assert.deepEqual(bound.queries.slice(1), unbound.queries.slice(1));
+    for (const line of [...unbound.lines, ...bound.lines]) assert.deepEqual(withoutEvidence(line), withoutEvidence(unbound.lines[0]));
+    for (const line of bound.lines.slice(1)) assert.equal(line.outcome.evidence.declarations.read, 0);
+    assert.ok(globalThis.__sdaHostRequestCalls > 0);
+  } finally {
+    delete globalThis.__sdaHostRequestCalls;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('a changed generation reads the vocabulary again', async () => {
+  // Once per generation, not once per process: a new pin reads again.
+  const cache = createDeclarationCache();
+  let vocabularyReads = 0;
+  const envelopeRead = async snapshotId => {
+    const query = countedEstate();
+    bindDeclarations(query, cache.begin({ declarationGeneration: 'g1', snapshotId }));
+    await loadCommandOperations({ readQuery: query });
+    const read = declarationsFor(query).evidence().read;
+    vocabularyReads += read;
+    return read;
+  };
+
+  assert.equal(await envelopeRead(PIN), 1);
+  assert.equal(await envelopeRead(PIN), 0);
+  assert.equal(await envelopeRead(`sha256:${'3'.repeat(64)}`), 1);
+  assert.equal(vocabularyReads, 2);
+});
+
+test('a port read on a warm envelope queries only what it answers', async () => {
+  // The configured capability's own declarations resolve once per generation
+  // in the built-in scope: a warm read through the port makes the one query its
+  // built-in read step answers, as the built-in read does.
+  const directory = temporaryDirectory();
+  try {
+    const fixture = atThePort();
+    const estate = { runDeclaredGraph: fixture.runDeclaredGraph, executionDelivery: fixture.executionDelivery };
+    const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT,
+      providerAuthorityPath: hostBoot(directory, fixture, fixture.hostCapability) });
+    const cache = createDeclarationCache();
+    const rawRead = async declaredRead => {
+      const query = countedEstate(undefined, estate);
+      bindDeclarations(query, cache.begin(structuredClone(WARM)));
+      const access = await createDataAccess({ query, declaredRead: declaredRead ?? null });
+      await access.read('capability-authority', { capabilityId: CAPABILITY_ID });
+      return query.reads;
+    };
+
+    assert.ok(await rawRead(provider) > 1);
+    assert.equal(await rawRead(provider), await rawRead(null));
+    assert.equal(await rawRead(provider), 1);
+  } finally {
+    delete globalThis.__sdaHostRequestCalls;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('a built-in answer is never served for the port', async () => {
+  // The configured capability's resolutions are keyed in their own scope: the
+  // execution delivery it resolved on the session is never the delivery's
+  // answer, which only the port gives.
+  const directory = temporaryDirectory();
+  try {
+    const fixture = atThePort();
+    const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT,
+      providerAuthorityPath: hostBoot(directory, fixture, fixture.hostCapability) });
+    const query = countedEstate(undefined, { runDeclaredGraph: fixture.runDeclaredGraph, executionDelivery: fixture.executionDelivery });
+    bindDeclarations(query, createDeclarationCache().begin(structuredClone(WARM)));
+    const access = await createDataAccess({ query, declaredRead: provider });
+    globalThis.__sdaHostRequestCalls = 0;
+
+    await access.read('capability-authority', { capabilityId: CAPABILITY_ID });
+    const afterRaw = globalThis.__sdaHostRequestCalls;
+    await readExecutionDelivery({ readQuery: query, dataAccess: access });
+    assert.equal(globalThis.__sdaHostRequestCalls, afterRaw + 1);
+    await readExecutionDelivery({ readQuery: query, dataAccess: access });
+    assert.equal(globalThis.__sdaHostRequestCalls, afterRaw + 1);
+  } finally {
+    delete globalThis.__sdaHostRequestCalls;
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });

@@ -23,6 +23,17 @@ from typing import Any, TypeVar
 T = TypeVar("T")
 
 
+class _Counts:
+    """One envelope's evidence counts, shared by its scoped views."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.resolved = 0
+        self.reused = 0
+        self.read = 0
+        self.resolve_milliseconds = 0.0
+
+
 def stable_declaration_key(value: object) -> str:
     """The cache key's canonical form: members sorted, so member order never splits an entry."""
 
@@ -45,48 +56,71 @@ class DeclarationEnvelope:
     cannot reach the cache.
     """
 
-    def __init__(self, cache: DeclarationCache | None, generation: str | None, generation_reused: bool | None) -> None:
+    def __init__(
+        self,
+        cache: DeclarationCache | None,
+        generation: str | None,
+        generation_reused: bool | None,
+        scope: str | None = None,
+        counts: _Counts | None = None,
+    ) -> None:
         self._cache = cache
         self._generation = generation
         self._generation_reused = generation_reused
-        self._lock = threading.Lock()
-        self._resolved = 0
-        self._reused = 0
-        self._read = 0
-        self._resolve_milliseconds = 0.0
+        self._scope = scope
+        self._counts = counts if counts is not None else _Counts()
+        self._views: dict[str, DeclarationEnvelope] = {}
+
+    def scoped(self, scope: str) -> DeclarationEnvelope:
+        """This envelope's view for another source of the same declarations, such
+        as the delivery's data access without the declared-read port: the same
+        generation and pin, its own keys, so an answer from one source is never
+        served for the other, and the same evidence counts."""
+
+        path = scope if self._scope is None else self._scope + "/" + scope
+        with self._counts.lock:
+            view = self._views.get(path)
+            if view is None:
+                view = DeclarationEnvelope(self._cache, self._generation, self._generation_reused, path, self._counts)
+                self._views[path] = view
+            return view
 
     def resolve(self, entry: object, read: Callable[[], T], copy: Callable[[T], T] = copying.deepcopy) -> T:
         key = stable_declaration_key(entry)
+        if self._scope is not None:
+            key = self._scope + ":" + key
+        counts = self._counts
         started = time.perf_counter()
         try:
             if self._cache is not None:
                 found, cached = self._cache._get(self._generation, key)
                 if found:
-                    with self._lock:
-                        self._reused += 1
+                    with counts.lock:
+                        counts.reused += 1
                     return copy(cached)
-            with self._lock:
-                self._read += 1
+            with counts.lock:
+                counts.read += 1
             value = read()
             if self._cache is not None:
                 self._cache._store(self._generation, key, copy(value))
             return value
         finally:
-            with self._lock:
-                self._resolved += 1
-                self._resolve_milliseconds += (time.perf_counter() - started) * 1000.0
+            with counts.lock:
+                counts.resolved += 1
+                counts.resolve_milliseconds += (time.perf_counter() - started) * 1000.0
 
     def as_dict(self) -> dict[str, Any]:
-        with self._lock:
+        counts = self._counts
+        with counts.lock:
             return {
                 "generationDigest": None
                 if self._generation is None
                 else "sha256:" + hashlib.sha256(self._generation.encode("utf-8")).hexdigest(),
                 "generationReused": self._generation_reused,
-                "resolved": self._resolved,
-                "reused": self._reused,
-                "read": self._read,
-                "resolveMilliseconds": self._resolve_milliseconds,
+                "resolved": counts.resolved,
+                "reused": counts.reused,
+                "read": counts.read,
+                "resolveMilliseconds": counts.resolve_milliseconds,
             }
 
 
