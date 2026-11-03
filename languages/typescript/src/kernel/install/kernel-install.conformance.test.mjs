@@ -229,11 +229,10 @@ test('installers resolve only declared tools from outside their home, never a pa
       .map(name => path.join(installHome, 'csharp', 'src', 'ScenarioKernel', 'Install', name))
   ];
   // The only tools an installer may resolve outside its own home, each named
-  // and reported: git for source provenance, the .NET SDK (dotnet) that
-  // publishes the self-contained C# kernel, and the tracked Node lifecycle seam
-  // in provider add. Any other bare command -- above all a package manager --
-  // fails this guard.
-  const declared = new Set(['git', 'dotnet', 'node']);
+  // and reported: git for source provenance and the .NET SDK (dotnet) that
+  // publishes the self-contained C# kernel. Any other bare command -- above all
+  // a package manager -- fails this guard.
+  const declared = new Set(['git', 'dotnet']);
   const extractors = [
     /\b(?:exec|execFile|execFileSync|execSync|spawn|spawnSync)\(\s*['"]([^'"]+)['"]/g,
     /\bProcessStartInfo\(\s*"([^"]+)"/g,

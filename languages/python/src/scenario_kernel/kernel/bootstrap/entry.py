@@ -609,28 +609,6 @@ def execute_kernel_command(
         )
 
 
-# The positionals `provider add` after any delivery options. Options that take
-# a value are known here only to keep their values out of the scan; the command
-# itself parses them again.
-_VALUE_OPTIONS_WITHOUT_POSITIONALS = ("--config", "--input", "--estate", "--sda-root", "--workspace", "--timeout")
-
-
-def _find_provider_add(argv: Sequence[str]) -> int:
-    index = 0
-    while index < len(argv):
-        token = argv[index]
-        if token.startswith("--"):
-            if token in _VALUE_OPTIONS_WITHOUT_POSITIONALS and index + 1 < len(argv):
-                index += 2
-                continue
-            index += 1
-            continue
-        if token == "provider" and index + 1 < len(argv) and argv[index + 1] == "add":
-            return index
-        index += 1
-    return -1
-
-
 def _error_code(error: BaseException) -> str:
     code = getattr(error, "code", None)
     if isinstance(code, str) and code:
@@ -846,15 +824,6 @@ def run_kernel_entry(
             from ..install.kernel_install import main as run_install_cli
 
             return run_install_cli(list(argv))
-        # `provider add` is resolver (0), not a declared operation: it drives the
-        # declared provider change and the declared lifecycle and is dispatched
-        # before the capability carrier, exactly as the C# entry dispatches it.
-        provider_add = _find_provider_add(argv)
-        if provider_add >= 0:
-            from ..install.provider_add import run_cli as run_provider_add_cli
-
-            rest = [token for index, token in enumerate(argv) if index not in (provider_add, provider_add + 1)]
-            return run_provider_add_cli(rest, stdout=out, stderr=err, stdin=source)
         preflight = preflight_carrier(argv)
         if enabled(preflight.positionals, preflight.values.get("trace") is True,
                    os.environ.get("SIDEFX_OBSERVE") == "1", preflight.help):

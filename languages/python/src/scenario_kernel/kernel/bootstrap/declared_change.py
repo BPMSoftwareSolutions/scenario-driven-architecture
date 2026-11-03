@@ -1,9 +1,7 @@
 """Declared-change admission and execution for the Python resolver home.
 
-The Python twin of ``languages/typescript/src/kernel/bootstrap/declared-change.mjs``
-and the declared-change half of
-``languages/csharp/src/ScenarioKernel/Install/ProviderAddCommand.cs``. Admission
-is completed before any guard is suspended: the envelope selects one admitted
+The Python twin of ``languages/typescript/src/kernel/bootstrap/declared-change.mjs``.
+Admission is completed before any guard is suspended: the envelope selects one admitted
 kind, the kind's payload and admission contracts validate the document, the
 installer and guard scopes are checked against the kind's separate admission,
 and the effect operation must be an admitted serializable-procedure change with

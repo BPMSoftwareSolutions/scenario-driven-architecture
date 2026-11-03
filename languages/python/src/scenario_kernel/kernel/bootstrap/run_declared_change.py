@@ -1,8 +1,7 @@
 """Run one declared change through the Python lifecycle.
 
 The Python twin of
-``languages/typescript/src/kernel/bootstrap/run-declared-change.mjs`` and the
-declared-change half of the C# ``provider add`` route. Modes:
+``languages/typescript/src/kernel/bootstrap/run-declared-change.mjs``. Modes:
 
     prepare   admit the request on the pinned authority and report the digests
     dry-run   execute uncommitted; guards restored; the transaction rolls back

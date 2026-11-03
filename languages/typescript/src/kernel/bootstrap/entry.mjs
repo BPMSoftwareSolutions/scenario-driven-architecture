@@ -304,22 +304,6 @@ async function readEnvelope(stdin) {
   return envelope;
 }
 
-// The positionals `provider add` after any delivery options. Options that take
-// a value are known here only to keep their values out of the scan; the command
-// itself parses them again.
-const PROVIDER_ADD_VALUE_OPTIONS = new Set(['--config', '--input', '--estate', '--sda-root', '--workspace', '--timeout']);
-
-export function findProviderAdd(argv) {
-  for (let index = 0; index < argv.length; index++) {
-    if (argv[index].startsWith('--')) {
-      if (PROVIDER_ADD_VALUE_OPTIONS.has(argv[index]) && index + 1 < argv.length) index++;
-      continue;
-    }
-    if (argv[index] === 'provider' && index + 1 < argv.length && argv[index + 1] === 'add') return index;
-  }
-  return -1;
-}
-
 // Only declared telemetry leaves the observation channel. The allowlist is
 // declared authority (read-observation-telemetry-authority), read once per
 // sampled delivery through the same declared-invocation path; the seam applies
@@ -483,15 +467,6 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     if (argv.length > 0 && ['install', 'verify', 'switch', 'provision', 'accept'].includes(argv[0])) {
       const { runCli } = await import('../install/kernel-install.mjs');
       return await runCli(argv, { stdout, stderr });
-    }
-    // `provider add` is resolver (0), not a declared operation: it drives the
-    // declared provider change and the declared lifecycle and is dispatched
-    // before the capability carrier, exactly as the C# entry dispatches it.
-    const providerAdd = findProviderAdd(argv);
-    if (providerAdd >= 0) {
-      const rest = argv.filter((_, index) => index !== providerAdd && index !== providerAdd + 1);
-      const { runProviderAddCli } = await import('../install/provider-add.mjs');
-      return await runProviderAddCli(rest, { stdout, stderr, stdin });
     }
     const options = parseCarrierOptions(argv);
     if (timingEnabled(options.positionals, options.values.trace === true,

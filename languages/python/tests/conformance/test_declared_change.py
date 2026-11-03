@@ -1,9 +1,8 @@
 """Declared-change admission, execution and guard restoration on the Python ground.
 
-The Node twin is ``languages/typescript/src/kernel/bootstrap/declared-change.mjs``;
-the C# parity target is the ``provider add`` route
-(``ProviderAddCommand.cs``) and its stage contract. These cases prove the
-admission refusals and the execution/restoration laws without a live estate.
+The Node twin is ``languages/typescript/src/kernel/bootstrap/declared-change.mjs``.
+These cases prove the admission refusals and the execution/restoration laws
+without a live estate.
 """
 
 from __future__ import annotations
