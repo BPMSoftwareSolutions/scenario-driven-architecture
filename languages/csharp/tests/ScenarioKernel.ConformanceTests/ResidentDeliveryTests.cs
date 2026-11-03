@@ -264,4 +264,62 @@ public sealed class ResidentDeliveryTests
         Assert.Equal(1, session.Begins);
         Assert.True(session.Disposed);
     }
+
+    [Fact]
+    public async Task Concurrent_tagged_envelopes_through_the_carrier_answer_as_served_alone()
+    {
+        // R2 through the real carrier: four tagged envelopes in flight at once,
+        // each on its own session, answer exactly as each does served alone.
+        var subjects = new[] { "resident-a", "resident-b", "resident-c", "resident-d" };
+        async Task<Dictionary<string, JsonNode?>> RunAsync(bool tagged)
+        {
+            var sessions = new Queue<StubResidentSession>();
+            JsonObject? vocabulary = null;
+            foreach (var _ in subjects)
+            {
+                var (session, declared) = await CompileSessionAsync();
+                sessions.Enqueue(session);
+                vocabulary = declared;
+            }
+            var input = string.Concat(subjects.Select(subject =>
+            {
+                var envelope = JsonNode.Parse(Envelope(subject))!.AsObject();
+                if (tagged) envelope[DeliveryTransport.EnvelopeIdMember] = subject;
+                return envelope.ToJsonString() + "\n";
+            }));
+            var output = new StringWriter();
+            var request = Request(new StringReader(input), output, sessions.Dequeue(), vocabulary!);
+            var exit = await ResidentDelivery.RunAsync(new ResidentDeliveryRequest
+            {
+                BootConfiguration = request.BootConfiguration,
+                Input = request.Input,
+                Output = output,
+                Error = request.Error,
+                TimeoutMs = request.TimeoutMs,
+                Session = request.Session,
+                CommandOperations = request.CommandOperations,
+                OutputContext = request.OutputContext,
+                ConcurrentEnvelopes = subjects.Length,
+                SessionFactory = () => { lock (sessions) return sessions.Dequeue(); }
+            });
+            Assert.Equal(0, exit);
+            var answers = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+            foreach (var line in output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var answer = JsonNode.Parse(line)!.AsObject();
+                Assert.Equal("terminated", answer["disposition"]!.GetValue<string>());
+                var outcome = (JsonObject)answer["outcome"]!.DeepClone();
+                outcome.Remove("evidence");
+                answers[outcome["capabilityId"]!.GetValue<string>()] = outcome;
+                if (tagged) Assert.Equal(outcome["capabilityId"]!.GetValue<string>(), answer[DeliveryTransport.EnvelopeIdMember]!.GetValue<string>());
+            }
+            return answers;
+        }
+
+        var alone = await RunAsync(tagged: false);
+        var concurrent = await RunAsync(tagged: true);
+
+        Assert.Equal(subjects.Order(), concurrent.Keys.Order());
+        foreach (var subject in subjects) Assert.True(JsonNode.DeepEquals(alone[subject], concurrent[subject]), subject);
+    }
 }

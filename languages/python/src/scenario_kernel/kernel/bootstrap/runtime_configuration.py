@@ -48,6 +48,37 @@ class KernelBootConfiguration:
     # The observation channel's queue bounds (rule S12); None keeps the
     # declared defaults.
     observation: ObservationBounds | None = None
+    # The resident delivery's bounds (resident delivery R2); None keeps the
+    # declared defaults.
+    resident: ResidentBounds | None = None
+
+
+@dataclass(frozen=True)
+class ResidentBounds:
+    """How many tagged envelopes a resident kernel serves at once (R2)."""
+
+    concurrent_envelopes: int = 1
+
+
+_RESIDENT_BOUND_RANGES = {"concurrentEnvelopes": ("concurrent_envelopes", 1, 64)}
+
+
+def resident_bounds(declared: object) -> ResidentBounds:
+    """The ``resident`` object of the runtime configuration is host data: an absent
+    member keeps its default; an unknown member, or one that is not an integer
+    within its range, rejects the configuration."""
+
+    if not isinstance(declared, dict) or not all(key in _RESIDENT_BOUND_RANGES for key in declared):
+        raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
+    values: dict[str, int] = {}
+    for key, (field_name, minimum, maximum) in _RESIDENT_BOUND_RANGES.items():
+        if key not in declared:
+            continue
+        value = declared[key]
+        if not isinstance(value, int) or isinstance(value, bool) or not minimum <= value <= maximum:
+            raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
+        values[field_name] = value
+    return ResidentBounds(**values)
 
 
 def _credential_vault(declared: dict[str, object]) -> CredentialVaultConfiguration:
@@ -130,4 +161,5 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
             else config.provider_authority_path
         ),
         observation=observation_bounds(declared["observation"]) if "observation" in declared else None,
+        resident=resident_bounds(declared["resident"]) if "resident" in declared else None,
     )

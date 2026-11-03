@@ -4,7 +4,7 @@
   "kernelSpecification": "scenario-kernel.v1",
   "appliesTo": {
     "port": "the resident delivery (--resident-envelopes) and the generic provider resolver it serves envelopes through",
-    "records": "Every envelope a resident kernel serves, and every provider module the generic resolver loads for them.",
+    "records": "Every envelope a resident kernel serves, tagged or not, the sessions it serves them on, and every provider module the generic resolver loads for them.",
     "producers": [
       "csharp",
       "node",
@@ -17,13 +17,17 @@
       {
         "ruleId": "R1.provider-module-lifetime",
         "statement": "The generic resolver loads a provider module once per kernel process, identified by its resolved module path or name, and never executes a loaded module again. A module's own state therefore lives as long as the process and is shared by every envelope it serves, concurrent ones included. A factory export is still called per resolution; what it closes over is the provider's. A provider that keeps state is responsible for that state's consistency under concurrent envelopes."
+      },
+      {
+        "ruleId": "R2.concurrent-envelopes",
+        "statement": "An envelope that carries the transport's envelope id member (transport.envelopeIdMember of the CLI invocation contract, of its envelopeIdSchema shape) is tagged. A resident kernel serves tagged envelopes at once, up to resident.concurrentEnvelopes of its runtime configuration (an integer from 1 to 64; absent, 1; anything else RUNTIME_CONFIGURATION_REJECTED), each on its own session with its own transaction and coherence pin; one pin per envelope is unchanged. Each answer or failure line of a tagged envelope carries its id as its first member, and lines are written whole, in the order the envelopes finish. An untagged envelope is served alone, after every envelope in flight has answered. An id outside the shape, or one still in flight, is a protocol rejection (exit 2) once the envelopes in flight have answered. A tagged envelope's timeout fails it alone: its session is abandoned and its slot is served by a new session; an untagged envelope's timeout ends the process, as before. A fatal session condition stops intake, lets the envelopes in flight answer, and ends the process. Concurrent envelopes share the process's provider modules (R1), declaration cache and compiled plan cache."
       }
     ]
   },
-  "rationale": "A host that keeps state of its own between envelopes (an event log, a run queue) declares it as a provider; it needs to know the instance's lifetime. C# types' statics and Node's module cache already gave every provider process lifetime, and python re-executed a file module on each resolution, so the same provider kept its state in two kernels and lost it in the third.",
+  "rationale": "A host that keeps state of its own between envelopes (an event log, a run queue) declares it as a provider; it needs to know the instance's lifetime. C# types' statics and Node's module cache already gave every provider process lifetime, and python re-executed a file module on each resolution, so the same provider kept its state in two kernels and lost it in the third. A host whose streams and runs hold a kernel for minutes needs envelopes in flight at once; docs/request-resident-kernel-delivery.md deferred them until that need.",
   "enforcement": {
     "structural": "none: the rule is about the resolver's loading, not a document's shape.",
-    "semantic": "Each producer's declared-read port conformance tests resolve one host provider module twice through the generic resolver and prove the second resolution sees the state the first left."
+    "semantic": "Each producer's declared-read port conformance tests resolve one host provider module twice through the generic resolver and prove the second resolution sees the state the first left. Each producer replays conformance/corpus/resident-delivery/concurrent-envelopes.v1.json, proves the bound's declared range, and proves four tagged envelopes in flight at once through the real carrier answer as each does served alone."
   },
-  "status": "R1 admitted 2026-11-03 (docs/request-frontdoor-only-host.md section 2)"
+  "status": "R1 admitted 2026-11-03 (docs/request-frontdoor-only-host.md section 2); R2 admitted 2026-11-03 (section 6)"
 }

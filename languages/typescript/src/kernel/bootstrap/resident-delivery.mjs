@@ -1,11 +1,14 @@
 // The resident delivery's transport: one closed sfx-command-delivery.v1
 // envelope per UTF-8 line on standard input, one compact result line on
-// standard output per envelope, in order. The pipe is the boundary: no
-// listener, no token, no parallel envelopes. Line framing, the per-envelope
-// timeout and the failure envelope are resolver-floor mechanics; a failure
+// standard output per envelope. The pipe is the boundary: no listener, no
+// token. An envelope that carries the transport's envelope id is tagged:
+// tagged envelopes run at once up to the declared bound, each on its own
+// session, and each answer carries its id (resident delivery R2); an untagged
+// envelope is served alone, in order. Line framing, the per-envelope timeout
+// and the failure envelope are resolver-floor mechanics; a fatal failure
 // writes the same closed result the process delivery writes and terminates
 // the process, and the host respawns it.
-import { DELIVERY_TYPE } from './delivery-transport.mjs';
+import { DELIVERY_TYPE, ENVELOPE_ID_MEMBER, ENVELOPE_ID_PATTERN } from './delivery-transport.mjs';
 import { admitDeliveryObservation } from './delivery-observation.mjs';
 
 export const MAXIMUM_RESIDENT_LINE_BYTES = 8 * 1024 * 1024;
@@ -80,43 +83,115 @@ function withResidentTimeout(timeoutMs, work) {
   })]).finally(() => clearTimeout(timer));
 }
 
+// The transport's envelope id: absent for an untagged envelope; a value that is
+// not the transport's id shape is a protocol rejection.
+const envelopeIdShape = new RegExp(ENVELOPE_ID_PATTERN);
+function envelopeIdOf(envelope) {
+  if (!Object.hasOwn(envelope, ENVELOPE_ID_MEMBER)) return undefined;
+  const id = envelope[ENVELOPE_ID_MEMBER];
+  if (typeof id === 'string' && envelopeIdShape.test(id)) return id;
+  throw new ResidentDeliveryError('DELIVERY_PROTOCOL_REJECTED', "The envelope id is not the transport's envelope id.");
+}
+
+// A tagged answer carries its envelope id first.
+function tagged(envelopeId, line) {
+  if (envelopeId === undefined) return line;
+  const { [ENVELOPE_ID_MEMBER]: _ignored, ...answer } = JSON.parse(line);
+  return JSON.stringify({ [ENVELOPE_ID_MEMBER]: envelopeId, ...answer });
+}
+
 // observation: { processObservation, processSink, channel } of the process.
 // Each envelope's observation is decided once, at admission, before its
 // session begins (S1, S2). Its stream closes before every result or failure
-// line the loop continues past; an exit leaves it open (S7).
-export async function runResidentDelivery({ stdin, stdout, executeEnvelope, timeoutMs, teardown, observation = {} }) {
-  let exitCode = 0;
+// line the loop continues past; an exit leaves it open (S7). openSession
+// creates one session per envelope in flight; executeEnvelope receives it.
+export async function runResidentDelivery({ stdin, stdout, executeEnvelope, timeoutMs, teardown, observation = {},
+  concurrentEnvelopes = 1, openSession }) {
+  const bound = Math.max(1, concurrentEnvelopes);
+  const idle = [];
+  const open = new Set();
+  const rent = () => {
+    if (idle.length > 0) return idle.pop();
+    const session = openSession ? openSession() : undefined;
+    if (session !== undefined) open.add(session);
+    return session;
+  };
+  const giveBack = session => { if (session !== undefined) idle.push(session); };
+  // An abandoned session is closed and never served again; its teardown waits
+  // for nothing the loop still needs.
+  const discard = session => {
+    if (session === undefined) return;
+    open.delete(session);
+    Promise.resolve().then(() => session.close?.()).catch(() => {});
+  };
+  const write = line => stdout.write(`${line}\n`);
+  const inFlight = new Map();
+  let exitCode;
+
+  const serve = async (envelope, envelopeId) => {
+    let delivery;
+    const session = rent();
+    try {
+      delivery = admitDeliveryObservation(envelope, observation);
+      delivery.open();
+      const result = await withResidentTimeout(timeoutMs, () => executeEnvelope(envelope, delivery, session));
+      delivery.close();
+      giveBack(session);
+      write(tagged(envelopeId, JSON.stringify(result)));
+      return undefined;
+    } catch (error) {
+      if (error?.code === 'EPIPE') return 0;
+      const fatal = error instanceof ResidentDeliveryError || error?.fatal === true;
+      if (!fatal) delivery?.close();
+      if (fatal) discard(session); else giveBack(session);
+      write(tagged(envelopeId, failureEnvelopeLine(error)));
+      // A tagged envelope's timeout fails it alone: its session is abandoned and
+      // its slot serves the next envelope.
+      if (error?.code === 'DELIVERY_TIMEOUT' && envelopeId !== undefined) return undefined;
+      return fatal ? error.exitCode ?? 4 : undefined;
+    }
+  };
+  const drain = async () => { await Promise.allSettled([...inFlight.values()]); return exitCode; };
+
   try {
     for await (const line of readResidentLines(stdin)) {
+      if (exitCode !== undefined) break;
       if (line.trim().length === 0) continue;
-      let result;
-      let delivery;
+      let envelope;
+      let envelopeId;
       try {
-        const envelope = parseResidentEnvelope(line);
-        delivery = admitDeliveryObservation(envelope, observation);
-        delivery.open();
-        result = await withResidentTimeout(timeoutMs, () => executeEnvelope(envelope, delivery));
+        envelope = parseResidentEnvelope(line);
+        envelopeId = envelopeIdOf(envelope);
+        if (envelopeId !== undefined && inFlight.has(envelopeId))
+          throw new ResidentDeliveryError('DELIVERY_PROTOCOL_REJECTED', 'The envelope id names an envelope still in flight.');
       } catch (error) {
-        if (error?.code === 'EPIPE') return 0;
-        const fatal = error instanceof ResidentDeliveryError || error?.fatal === true;
-        if (!fatal) delivery?.close();
-        stdout.write(`${failureEnvelopeLine(error)}\n`);
-        if (fatal) {
-          exitCode = error.exitCode ?? 4;
-          break;
-        }
+        await drain();
+        write(failureEnvelopeLine(error));
+        exitCode ??= error.exitCode ?? 2;
+        break;
+      }
+      if (envelopeId === undefined) {
+        if (await drain() !== undefined) break;
+        exitCode ??= await serve(envelope, undefined);
         continue;
       }
-      delivery.close();
-      stdout.write(`${JSON.stringify(result)}\n`);
+      while (inFlight.size >= bound && exitCode === undefined) await Promise.race(inFlight.values());
+      if (exitCode !== undefined) break;
+      const id = envelopeId;
+      inFlight.set(id, serve(envelope, id)
+        .catch(error => { write(tagged(id, failureEnvelopeLine(error))); return 4; })
+        .then(exit => { inFlight.delete(id); exitCode ??= exit; }));
     }
+    await drain();
   } catch (error) {
+    await drain();
     if (error?.code === 'EPIPE') return 0;
-    stdout.write(`${failureEnvelopeLine(error)}\n`);
-    exitCode = error.exitCode ?? 4;
+    write(failureEnvelopeLine(error));
+    exitCode ??= error.exitCode ?? 4;
   } finally {
+    for (const session of open) discard(session);
     try { await teardown?.(); }
-    catch (error) { if (exitCode === 0) exitCode = error.exitCode ?? 4; }
+    catch (error) { if ((exitCode ?? 0) === 0) exitCode = error.exitCode ?? 4; }
   }
-  return exitCode;
+  return exitCode ?? 0;
 }

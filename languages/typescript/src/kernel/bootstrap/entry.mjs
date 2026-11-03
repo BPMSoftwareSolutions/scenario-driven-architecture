@@ -444,18 +444,19 @@ async function runResidentEntry({ values, bootConfiguration, observation, timeou
   const connect = createDatabaseConnectBoundary({ sql,
     connectionString: await connectionString(config),
     connectionName: connectionCredentialReference, requestTimeoutMs });
-  const session = createResidentReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit });
+  // One session per envelope in flight (resident delivery R2).
+  const openSession = () => createResidentReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit });
   const restrictionStarted = performance.now();
   const processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
   const setupTime = performance.now() - restrictionStarted;
   const outputContext = { json: values.json === true, envelope: true, trace: values.trace === true,
     profile: process.env.SFX_OUTPUT_PROFILE ?? null, setting: process.env.SFX_TIMING ?? null,
     environment: process.env.SIDEFX_OBSERVE === '1' };
-  const executeEnvelope = (envelope, delivery) => executeResidentEnvelope(envelope,
+  const executeEnvelope = (envelope, delivery, session) => executeResidentEnvelope(envelope,
     { session, bootConfiguration, onObservation: delivery.observe, declaredTelemetry: delivery.sampled,
       processEvidence, setupTime, outputContext });
-  return await runResidentDelivery({ stdin, stdout, timeoutMs, executeEnvelope, observation,
-    teardown: () => session.close() });
+  return await runResidentDelivery({ stdin, stdout, timeoutMs, executeEnvelope, observation, openSession,
+    concurrentEnvelopes: config.resident?.concurrentEnvelopes });
 }
 
 export async function runKernelEntry(argv, { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin,

@@ -89,3 +89,34 @@ mandatory flight process (`sfx-embody/AGENTS.md`):
 `redeclare-kernel-cli-invocation-contract.sql` did before. Until the flight lands, the tests that
 run against the live estate (`@requires_connection` in the python suite) refuse the old copy; CI
 does not run them.
+
+## 6. Decided: concurrent envelopes (R2)
+
+An envelope that carries `envelopeId` (the contract's `transport.envelopeIdMember`) is tagged.
+Tagged envelopes run at once, up to the host's `resident.concurrentEnvelopes` (runtime configuration,
+an integer from 1 to 64; absent, 1), each on its own session with its own transaction and pin. Each
+answer and failure line of a tagged envelope carries its id first; lines are written whole, in the
+order envelopes finish. An untagged envelope is served alone after the envelopes in flight have
+answered, exactly as before. An id outside the declared shape, or one still in flight, is a protocol
+rejection. A tagged envelope's timeout fails it alone and its slot gets a new session; an untagged
+envelope's timeout still ends the process.
+
+| Mechanic | csharp | node | python |
+| --- | --- | --- | --- |
+| Loop | `ResidentDelivery.RunAsync` | `runResidentDelivery` | `run_resident_envelopes` |
+| Sessions in flight | `ResidentSessionPool` | `openSession` | `_ResidentSessionPool` |
+| Whole lines | `ResidentOutput` | one `write` per line | `_ResidentOutput` |
+| Bound | `ResidentBounds` | `residentBounds` | `resident_bounds` |
+
+Making envelopes concurrent found one unsafe shared table: the C# mechanic registry cache was a
+plain dictionary written without a lock, and handed out parsed documents whose members .NET builds
+lazily. It is now a concurrent table of fully built documents.
+
+Conformance, in all three kernels: `conformance/corpus/resident-delivery/concurrent-envelopes.v1.json`
+(two envelopes in flight answer independently; a bound of one serves in order; an untagged envelope
+waits; an id in flight or out of shape is refused; a tagged timeout fails alone), the bound's
+declared range, and four tagged envelopes through the real carrier answering as each does alone.
+
+**For the host:** set `resident.concurrentEnvelopes` in `kernel-host.json`, give each envelope an
+`envelopeId`, and match each answer line to its envelope by that id. The member is admitted only
+once the estate holds the contract of section 5.

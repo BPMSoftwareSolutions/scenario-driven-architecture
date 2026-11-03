@@ -16,28 +16,41 @@ public static class MechanicRegistry
 {
     public const string RegistryRef = "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json";
 
-    private static readonly Dictionary<string, JsonObject> Registries = new(StringComparer.Ordinal);
+    // Shared by concurrent envelopes (resident delivery R2): each document is
+    // materialized before it is published, so concurrent readers never race the
+    // lazy construction of a parsed node.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, JsonObject> Registries =
+        new(StringComparer.Ordinal);
 
-    public static JsonObject Read(string sdaRoot, string? providerAuthorityPath = null)
+    public static JsonObject Read(string sdaRoot, string? providerAuthorityPath = null) =>
+        Registries.GetOrAdd(sdaRoot + "\0" + (providerAuthorityPath ?? string.Empty),
+            _ => Materialized(ReadRegistry(sdaRoot, providerAuthorityPath)));
+
+    private static JsonObject Materialized(JsonObject document)
     {
-        var cacheKey = sdaRoot + "\0" + (providerAuthorityPath ?? string.Empty);
-        if (!Registries.TryGetValue(cacheKey, out var document))
+        static void Walk(JsonNode? node)
         {
-            var path = Path.Combine(sdaRoot, RegistryRef.Replace('/', Path.DirectorySeparatorChar));
-            var builtIn = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
-                ?? throw new InvalidOperationException("MECHANIC_REGISTRY_INVALID");
-            document = builtIn;
-            if (!string.IsNullOrEmpty(providerAuthorityPath))
+            switch (node)
             {
-                if (!File.Exists(providerAuthorityPath))
-                    throw new InvalidOperationException("PROVIDER_AUTHORITY_NOT_FOUND:" + providerAuthorityPath);
-                var host = JsonNode.Parse(File.ReadAllText(providerAuthorityPath)) as JsonObject
-                    ?? throw new InvalidOperationException("PROVIDER_AUTHORITY_INVALID:" + providerAuthorityPath);
-                document = Merge(builtIn, host);
+                case JsonObject members: foreach (var member in members) Walk(member.Value); break;
+                case JsonArray items: foreach (var item in items) Walk(item); break;
             }
-            Registries[cacheKey] = document;
         }
+        Walk(document);
         return document;
+    }
+
+    private static JsonObject ReadRegistry(string sdaRoot, string? providerAuthorityPath)
+    {
+        var path = Path.Combine(sdaRoot, RegistryRef.Replace('/', Path.DirectorySeparatorChar));
+        var builtIn = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+            ?? throw new InvalidOperationException("MECHANIC_REGISTRY_INVALID");
+        if (string.IsNullOrEmpty(providerAuthorityPath)) return builtIn;
+        if (!File.Exists(providerAuthorityPath))
+            throw new InvalidOperationException("PROVIDER_AUTHORITY_NOT_FOUND:" + providerAuthorityPath);
+        var host = JsonNode.Parse(File.ReadAllText(providerAuthorityPath)) as JsonObject
+            ?? throw new InvalidOperationException("PROVIDER_AUTHORITY_INVALID:" + providerAuthorityPath);
+        return Merge(builtIn, host);
     }
 
     /// <summary>

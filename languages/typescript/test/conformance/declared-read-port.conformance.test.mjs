@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Readable } from 'node:stream';
 import { executeResidentEnvelope } from '../../src/kernel/bootstrap/entry.mjs';
+import { runResidentDelivery } from '../../src/kernel/bootstrap/resident-delivery.mjs';
 import { authoritiesSince, readAuthority } from '../../src/kernel/bootstrap/authority-read.mjs';
 import { createDataAccess, DATA_ACCESS_AUTHORITY_GROUND_READ, primeDataAccessAuthority } from '../../src/kernel/bootstrap/data-access.mjs';
 import { bindDeclaredReadProvider, DECLARED_READ_PORT_ID, resolveDeclaredReadPort } from '../../src/kernel/bootstrap/declared-read-port.mjs';
@@ -652,4 +654,39 @@ test('a built-in answer is never served for the port', async () => {
     delete globalThis.__sdaHostRequestCalls;
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+
+test('concurrent tagged envelopes through the carrier answer as served alone', async () => {
+  // Resident delivery R2 through the real carrier: four tagged envelopes in
+  // flight at once, each on its own session, answer exactly as each does
+  // served alone.
+  const bootConfiguration = { ...readKernelBootConfiguration(), sdaRoot: REPOSITORY_ROOT };
+  const run = async tagged => {
+    const lines = [0, 1, 2, 3].map(index => JSON.stringify({ ...structuredClone(envelope),
+      ...(tagged ? { envelopeId: `envelope-${index}` } : {}) }) + '\n').join('');
+    const written = [];
+    const exit = await runResidentDelivery({
+      stdin: Readable.from([lines]),
+      stdout: { write: text => { written.push(text); return true; } },
+      timeoutMs: 60000,
+      concurrentEnvelopes: 4,
+      openSession: () => ({ run: async invoke => invoke(countedEstate(), { connections: 0, pins: 1, readerSwitches: 1, queries: 0 }),
+        close: async () => {} }),
+      executeEnvelope: (delivered, delivery, session) => executeResidentEnvelope(delivered, {
+        session, bootConfiguration, processEvidence: { spawnDeclared: undefined }, setupTime: 0,
+        outputContext: { json: false, envelope: true, developerEvidence: true, displayExplicit: false, compactOutput: true } })
+    });
+    assert.equal(exit, 0);
+    const answers = written.join('').split('\n').filter(Boolean).map(text => JSON.parse(text));
+    for (const answer of answers) assert.equal(answer.disposition, 'terminated');
+    if (tagged) assert.deepEqual(answers.map(answer => answer.envelopeId).sort(), ['envelope-0', 'envelope-1', 'envelope-2', 'envelope-3']);
+    return answers.map(withoutEvidence);
+  };
+
+  const alone = await run(false);
+  const concurrent = await run(true);
+
+  assert.equal(concurrent.length, 4);
+  for (const answer of [...alone, ...concurrent]) assert.deepEqual(answer, alone[0]);
 });

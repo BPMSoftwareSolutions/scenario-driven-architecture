@@ -762,3 +762,37 @@ def test_a_built_in_answer_is_never_served_for_the_port(tmp_path: Path, bound: K
     read_execution_delivery(data_access)
     assert builtins.__sda_host_request_calls__ == after_raw + 1  # type: ignore[attr-defined]
     delattr(builtins, "__sda_host_request_calls__")
+
+
+def test_concurrent_tagged_envelopes_through_the_carrier_answer_as_served_alone() -> None:
+    # Resident delivery R2 through the real carrier: four tagged envelopes in
+    # flight at once, each on its own session, answer exactly as each does
+    # served alone.
+    def run(tagged: bool) -> list[dict[str, Any]]:
+        lines = "".join(json.dumps({
+            "deliveryType": "sfx-command-delivery.v1", "operation": "capability compile",
+            "request": {"object": "capability", "verb": "compile", "subject": _CAPABILITY_ID},
+            **({"envelopeId": f"envelope-{index}"} if tagged else {}),
+        }) + "\n" for index in range(4))
+        stdout = io.StringIO()
+        exit_code = bootstrap_entry.run_resident_envelopes(
+            boot_configuration=read_kernel_boot_configuration(),
+            timeout_ms=60000,
+            stdin=io.StringIO(lines),
+            stdout=stdout,
+            output_context={"json": False, "envelope": True},
+            concurrent_envelopes=4,
+            session_factory=lambda: _Session(_Estate()),
+        )
+        assert exit_code == 0
+        answers = [json.loads(text) for text in stdout.getvalue().splitlines() if text]
+        assert all(answer["disposition"] == "terminated" for answer in answers)
+        if tagged:
+            assert sorted(answer["envelopeId"] for answer in answers) == [f"envelope-{index}" for index in range(4)]
+        return [_without_evidence(answer) for answer in answers]
+
+    alone = run(False)
+    concurrent = run(True)
+
+    assert len(concurrent) == 4
+    assert all(answer == alone[0] for answer in alone + concurrent)

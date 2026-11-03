@@ -1,0 +1,189 @@
+{
+  "conformanceType": "kernel-resident-delivery-conformance.v1",
+  "corpusId": "resident-delivery-concurrent-envelopes.v1",
+  "status": "admitted 2026-11-03 with resident delivery R2; C#, Node and Python satisfy it.",
+  "meaning": "Tagged envelopes on one resident kernel: each vector feeds the listed envelopes in order to a resident delivery whose carrier is replaced by a test executor. An envelope with an id carries the transport's envelope id member; one without is untagged. A hold makes the executor wait: until the answer line of another envelope has been written, or for a number of milliseconds. The expected lines are the answer lines in the order the kernel writes them.",
+  "authority": [
+    "kernel/semantic-authority/execution/resident-delivery.semantic-authority.json R2",
+    "kernel/contracts/cli/cli-invocation-contract.v1.json transport"
+  ],
+  "vectors": [
+    {
+      "vectorId": "two-in-flight-answer-independently",
+      "bound": 2,
+      "timeoutMs": 60000,
+      "envelopes": [
+        {
+          "name": "a",
+          "id": "a",
+          "hold": {
+            "until": "b"
+          }
+        },
+        {
+          "name": "b",
+          "id": "b"
+        }
+      ],
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "b",
+            "disposition": "terminated"
+          },
+          {
+            "envelopeId": "a",
+            "disposition": "terminated"
+          }
+        ],
+        "sessionsInFlight": 2
+      }
+    },
+    {
+      "vectorId": "a-bound-of-one-serves-tagged-envelopes-in-order",
+      "bound": 1,
+      "timeoutMs": 60000,
+      "envelopes": [
+        {
+          "name": "a",
+          "id": "a",
+          "hold": {
+            "ms": 100
+          }
+        },
+        {
+          "name": "b",
+          "id": "b"
+        }
+      ],
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "a",
+            "disposition": "terminated"
+          },
+          {
+            "envelopeId": "b",
+            "disposition": "terminated"
+          }
+        ],
+        "sessionsInFlight": 1
+      }
+    },
+    {
+      "vectorId": "an-untagged-envelope-waits-for-every-envelope-in-flight",
+      "bound": 2,
+      "timeoutMs": 60000,
+      "envelopes": [
+        {
+          "name": "a",
+          "id": "a",
+          "hold": {
+            "ms": 150
+          }
+        },
+        {
+          "name": "u"
+        }
+      ],
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "a",
+            "disposition": "terminated"
+          },
+          {
+            "envelopeId": null,
+            "disposition": "terminated"
+          }
+        ],
+        "sessionsInFlight": 1
+      }
+    },
+    {
+      "vectorId": "an-id-still-in-flight-is-a-protocol-rejection",
+      "bound": 2,
+      "timeoutMs": 60000,
+      "envelopes": [
+        {
+          "name": "a",
+          "id": "a",
+          "hold": {
+            "ms": 150
+          }
+        },
+        {
+          "name": "again",
+          "id": "a"
+        }
+      ],
+      "expect": {
+        "exit": 2,
+        "lines": [
+          {
+            "envelopeId": "a",
+            "disposition": "terminated"
+          },
+          {
+            "envelopeId": null,
+            "errorCode": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        ]
+      }
+    },
+    {
+      "vectorId": "an-id-outside-the-transport-shape-is-a-protocol-rejection",
+      "bound": 2,
+      "timeoutMs": 60000,
+      "envelopes": [
+        {
+          "name": "a",
+          "id": "not an id"
+        }
+      ],
+      "expect": {
+        "exit": 2,
+        "lines": [
+          {
+            "envelopeId": null,
+            "errorCode": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        ]
+      }
+    },
+    {
+      "vectorId": "a-tagged-timeout-fails-alone",
+      "bound": 2,
+      "timeoutMs": 200,
+      "envelopes": [
+        {
+          "name": "a",
+          "id": "a",
+          "hold": {
+            "ms": 20000
+          }
+        },
+        {
+          "name": "b",
+          "id": "b"
+        }
+      ],
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "b",
+            "disposition": "terminated"
+          },
+          {
+            "envelopeId": "a",
+            "errorCode": "DELIVERY_TIMEOUT"
+          }
+        ]
+      }
+    }
+  ]
+}

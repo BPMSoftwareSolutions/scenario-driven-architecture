@@ -30,7 +30,17 @@ public sealed record KernelBootConfiguration(
     string? JsonDataSourceRoot = null,
     string? DataAccessAuthorityPath = null,
     string? ProviderAuthorityPath = null,
-    ObservationBounds? Observation = null);
+    ObservationBounds? Observation = null,
+    ResidentBounds? Resident = null);
+
+/// <summary>
+/// The resident delivery's bounds are host data (resident delivery R2): how many
+/// tagged envelopes a resident kernel serves at once.
+/// </summary>
+public sealed record ResidentBounds(int ConcurrentEnvelopes = 1)
+{
+    public static ResidentBounds Default { get; } = new();
+}
 
 public static class RuntimeConfiguration
 {
@@ -113,7 +123,21 @@ public static class RuntimeConfiguration
             ProviderAuthorityPath: declared["providerAuthorityPath"]?.GetValue<string>() is { } providerAuthorityPath
                 ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, providerAuthorityPath))
                 : null,
-            Observation: ReadObservationBounds(declared["observation"]));
+            Observation: ReadObservationBounds(declared["observation"]),
+            Resident: ReadResidentBounds(declared["resident"]));
+    }
+
+    /// <summary>
+    /// The resident delivery's bounds are host data (R2): an absent member keeps
+    /// its default; an unknown member, or one that is not an integer within its
+    /// range, rejects the configuration.
+    /// </summary>
+    private static ResidentBounds? ReadResidentBounds(JsonNode? declared)
+    {
+        if (declared is null) return null;
+        if (declared is not JsonObject bounds || bounds.Any(item => item.Key is not "concurrentEnvelopes"))
+            throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
+        return new ResidentBounds((int)Bound(bounds["concurrentEnvelopes"], ResidentBounds.Default.ConcurrentEnvelopes, 1, 64));
     }
 
     /// <summary>

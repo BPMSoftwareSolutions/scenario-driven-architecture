@@ -32,7 +32,7 @@ from .cli_invocation_contract import (
     telemetry_envelope,
 )
 from .command_carrier import execute_database_command, read_command_operations
-from .delivery_transport import DELIVERY_TYPE
+from .delivery_transport import DELIVERY_TYPE, ENVELOPE_ID_MEMBER, ENVELOPE_ID_PATTERN
 from .data_access import create_data_access
 from .declared_read_port import resolve_declared_read_port
 from .database_connect_boundary import connection_string, create_database_connect_boundary
@@ -703,6 +703,74 @@ def _resident_session(*, boot_configuration: KernelBootConfiguration) -> Residen
     )
 
 
+class _ResidentOutput:
+    """One compact line per answer, written whole and flushed, whichever envelope
+    in flight finishes first. A tagged answer carries its envelope id first (R2)."""
+
+    def __init__(self, stream: TextIO) -> None:
+        self._stream = stream
+        self._lock = threading.Lock()
+
+    def write(self, envelope_id: str | None, line: Mapping[str, Any]) -> None:
+        tagged = dict(line) if envelope_id is None else {
+            ENVELOPE_ID_MEMBER: envelope_id, **{key: value for key, value in line.items() if key != ENVELOPE_ID_MEMBER}}
+        text = json.dumps(tagged, ensure_ascii=False, separators=(",", ":")) + "\n"
+        with self._lock:
+            self._stream.write(text)
+            self._stream.flush()
+
+    def failure(self, envelope_id: str | None, error: BaseException) -> None:
+        self.write(envelope_id, {"disposition": "failed", "errorCode": _error_code(error), "error": _error_record(error)})
+
+
+class _ResidentSessionPool:
+    """One pinned session per envelope in flight (R2). The first session is the
+    caller's own, as before; the rest come from the session factory. A session an
+    envelope abandoned (its worker still owns the connection) is never served
+    again and never closed here; only process exit tears it down."""
+
+    def __init__(self, first: Any, create: Callable[[], Any]) -> None:
+        self._create = create
+        self._lock = threading.Lock()
+        self._idle: list[Any] = [first]
+        self._open: list[Any] = [first]
+
+    def rent(self) -> Any:
+        with self._lock:
+            if self._idle:
+                return self._idle.pop()
+            session = self._create()
+            self._open.append(session)
+            return session
+
+    def give_back(self, session: Any) -> None:
+        with self._lock:
+            self._idle.append(session)
+
+    def abandon(self, session: Any) -> None:
+        with self._lock:
+            if session in self._open:
+                self._open.remove(session)
+
+    def close(self) -> None:
+        with self._lock:
+            sessions, self._open, self._idle = list(self._open), [], []
+        for session in sessions:
+            session.close()
+
+
+def _envelope_id(envelope: Mapping[str, Any]) -> str | None:
+    """The transport's envelope id: absent for an untagged envelope; a value that
+    is not the transport's id shape is a protocol rejection."""
+
+    if ENVELOPE_ID_MEMBER not in envelope:
+        return None
+    value = envelope[ENVELOPE_ID_MEMBER]
+    if isinstance(value, str) and re.fullmatch(ENVELOPE_ID_PATTERN, value):
+        return value
+    raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", "The envelope id is not the transport's envelope id.", 2)
+
+
 def run_resident_envelopes(
     *,
     boot_configuration: KernelBootConfiguration,
@@ -714,15 +782,24 @@ def run_resident_envelopes(
     session: ResidentReadSession | None = None,
     process_observation: bool = False,
     observation_channel: ObservationSinks | None = None,
+    concurrent_envelopes: int | None = None,
+    session_factory: Callable[[], Any] | None = None,
 ) -> int:
     """Serve envelopes from one long-lived process, one line in and out.
 
-    The process connects once and owns one private connection. EOF exits 0; a
-    protocol rejection or an oversized line writes the failure line and exits
-    2; a per-envelope timeout writes the failure line, abandons the
-    still-working connection and exits 4. An envelope whose execution fails
-    writes the one-shot failure line and the resident process keeps serving the
-    stream; a session condition that cannot be reverted is fatal.
+    The process connects once per session and owns each session's private
+    connection. EOF exits 0; a protocol rejection or an oversized line writes the
+    failure line and exits 2; an untagged envelope's timeout writes the failure
+    line, abandons the still-working connection and exits 4. An envelope whose
+    execution fails writes the one-shot failure line and the resident process
+    keeps serving the stream; a session condition that cannot be reverted is
+    fatal.
+
+    An envelope that carries the transport's envelope id is tagged: tagged
+    envelopes run at once up to the declared bound, each on its own session,
+    and each answer carries its id; a tagged envelope's timeout fails it alone
+    (resident delivery R2). An untagged envelope is served alone, after every
+    envelope in flight has answered.
 
     Each envelope's observation is decided once, at admission, before its
     session begins (S1, S2): ``on_observation`` is the process default's sink
@@ -731,69 +808,119 @@ def run_resident_envelopes(
     continues past; an exit leaves it open (S7).
     """
 
-    active_session = session if session is not None else _resident_session(boot_configuration=boot_configuration)
-    abandoned = False
+    resident = getattr(boot_configuration, "resident", None)
+    bound = max(1, concurrent_envelopes if concurrent_envelopes is not None else (
+        resident.concurrent_envelopes if resident is not None else 1))
+    sessions = _ResidentSessionPool(
+        session if session is not None else (session_factory() if session_factory is not None
+                                             else _resident_session(boot_configuration=boot_configuration)),
+        session_factory if session_factory is not None else (lambda: _resident_session(boot_configuration=boot_configuration)),
+    )
+    output = _ResidentOutput(stdout)
+    in_flight: dict[str, threading.Thread] = {}
+    settled = threading.Condition()
+    exits: list[int] = []
+
+    def serve(envelope: Mapping[str, Any], envelope_id: str | None) -> int | None:
+        envelope_started = time.perf_counter()
+        delivery = DeliveryObservation.admit(
+            envelope,
+            process_observation=process_observation,
+            process_sink=on_observation,
+            channel=observation_channel,
+        )
+        delivery.open()
+        active_session = sessions.rent()
+
+        def deliver(
+            session_state: ReadQuerySession,
+            session_evidence: ReadSessionEvidence,
+        ) -> dict[str, Any]:
+            return _execute_kernel_command_in_session(
+                envelope,
+                boot_configuration=boot_configuration,
+                session=session_state,
+                session_evidence=session_evidence,
+                on_observation=delivery.observe,
+                output_context=output_context,
+                setup_time=session_evidence.setup_ms,
+                started=envelope_started,
+                declared_telemetry=delivery.sampled,
+            )
+
+        try:
+            result = _with_timeout(timeout_ms, lambda: active_session.run_envelope(envelope, execute=deliver))
+        except KernelCarrierError as error:
+            output.failure(envelope_id, error)
+            if error.code == "DELIVERY_TIMEOUT":
+                # The worker thread still owns the connection; only process
+                # exit can tear it down, so it is not closed here. A tagged
+                # envelope's slot serves the next envelope.
+                sessions.abandon(active_session)
+                return None if envelope_id is not None else error.exit_code
+            return error.exit_code
+        except ResidentSessionFatal as error:
+            output.failure(envelope_id, error)
+            return error.exit_code
+        except BaseException as error:  # noqa: BLE001 - the envelope's own failure is one line
+            delivery.close()
+            output.failure(envelope_id, error)
+            sessions.give_back(active_session)
+            return None
+        delivery.close()
+        sessions.give_back(active_session)
+        output.write(envelope_id, result)
+        return None
+
+    def run_tagged(envelope: Mapping[str, Any], envelope_id: str) -> None:
+        try:
+            exit_code = serve(envelope, envelope_id)
+        except BaseException as error:  # noqa: BLE001 - an unexpected transport failure ends the process
+            output.failure(envelope_id, error)
+            exit_code = 4
+        with settled:
+            in_flight.pop(envelope_id, None)
+            if exit_code is not None:
+                exits.append(exit_code)
+            settled.notify_all()
+
+    def drain() -> int | None:
+        with settled:
+            settled.wait_for(lambda: not in_flight)
+            return exits[0] if exits else None
+
     try:
         for line in _ResidentLineReader(stdin, _MAXIMUM_STANDARD_INPUT_BYTES):
             try:
                 envelope = _resident_envelope(line)
+                envelope_id = _envelope_id(envelope)
+                with settled:
+                    if envelope_id is not None and envelope_id in in_flight:
+                        raise KernelCarrierError(
+                            "DELIVERY_PROTOCOL_REJECTED", "The envelope id names an envelope still in flight.", 2)
             except KernelCarrierError as error:
-                _write_delivery_failure(stdout, error)
-                return error.exit_code
-            envelope_started = time.perf_counter()
-            delivery = DeliveryObservation.admit(
-                envelope,
-                process_observation=process_observation,
-                process_sink=on_observation,
-                channel=observation_channel,
-            )
-            delivery.open()
-
-            def deliver(
-                session_state: ReadQuerySession,
-                session_evidence: ReadSessionEvidence,
-                envelope: Mapping[str, Any] = envelope,
-                envelope_started: float = envelope_started,
-                delivery: DeliveryObservation = delivery,
-            ) -> dict[str, Any]:
-                return _execute_kernel_command_in_session(
-                    envelope,
-                    boot_configuration=boot_configuration,
-                    session=session_state,
-                    session_evidence=session_evidence,
-                    on_observation=delivery.observe,
-                    output_context=output_context,
-                    setup_time=session_evidence.setup_ms,
-                    started=envelope_started,
-                    declared_telemetry=delivery.sampled,
-                )
-
-            try:
-                result = _with_timeout(
-                    timeout_ms,
-                    lambda: active_session.run_envelope(envelope, execute=deliver),
-                )
-            except KernelCarrierError as error:
-                _write_delivery_failure(stdout, error)
-                if error.code == "DELIVERY_TIMEOUT":
-                    # The worker thread still owns the connection; only process
-                    # exit can tear it down, so it is not closed here.
-                    abandoned = True
-                return error.exit_code
-            except ResidentSessionFatal as error:
-                _write_delivery_failure(stdout, error)
-                return error.exit_code
-            except BaseException as error:  # noqa: BLE001 - the envelope's own failure is one line
-                delivery.close()
-                _write_delivery_failure(stdout, error)
+                drain()
+                output.failure(None, error)
+                return exits[0] if exits else error.exit_code
+            if envelope_id is None:
+                drained = drain()
+                if drained is not None:
+                    return drained
+                exit_code = serve(envelope, None)
+                if exit_code is not None:
+                    return exit_code
                 continue
-            delivery.close()
-            stdout.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")
-            stdout.flush()
-        return 0
+            with settled:
+                settled.wait_for(lambda: len(in_flight) < bound or bool(exits))
+                if exits:
+                    break
+                worker = threading.Thread(target=copy_context().run, args=(run_tagged, envelope, envelope_id), daemon=True)
+                in_flight[envelope_id] = worker
+            worker.start()
+        drained = drain()
+        return drained if drained is not None else 0
     finally:
-        if not abandoned:
-            active_session.close()
+        sessions.close()
 
 
 def run_kernel_entry(

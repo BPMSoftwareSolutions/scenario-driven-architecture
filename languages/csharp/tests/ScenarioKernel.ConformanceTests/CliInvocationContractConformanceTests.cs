@@ -49,11 +49,11 @@ public sealed class CliInvocationContractConformanceTests
         // transport member, value for value.
         var contract = Contract();
         var transport = contract["transport"]!.AsObject();
-        Assert.Equal(contract["deliveryType"]!.GetValue<string>(), DeliveryTransport.DeliveryType);
-        Assert.Equal(transport["deliveryType"]!.GetValue<string>(), DeliveryTransport.DeliveryType);
-        Assert.Equal(transport["observationMember"]!.GetValue<string>(), DeliveryTransport.ObservationMember);
-        Assert.Equal(transport["envelopeIdMember"]!.GetValue<string>(), DeliveryTransport.EnvelopeIdMember);
-        Assert.Equal(transport["envelopeIdSchema"]!["pattern"]!.GetValue<string>(), DeliveryTransport.EnvelopeIdPattern);
+        Assert.Equal(DeliveryTransport.DeliveryType, contract["deliveryType"]!.GetValue<string>());
+        Assert.Equal(DeliveryTransport.DeliveryType, transport["deliveryType"]!.GetValue<string>());
+        Assert.Equal(DeliveryTransport.ObservationMember, transport["observationMember"]!.GetValue<string>());
+        Assert.Equal(DeliveryTransport.EnvelopeIdMember, transport["envelopeIdMember"]!.GetValue<string>());
+        Assert.Equal(DeliveryTransport.EnvelopeIdPattern, transport["envelopeIdSchema"]!["pattern"]!.GetValue<string>());
         var members = contract["deliveryMembers"]!.AsArray().Select(member => member!.GetValue<string>()).ToList();
         Assert.Contains(DeliveryTransport.ObservationMember, members);
         Assert.Contains(DeliveryTransport.EnvelopeIdMember, members);

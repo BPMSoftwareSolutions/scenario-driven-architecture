@@ -85,5 +85,26 @@ export async function readRuntimeConfiguration(configurationFile) {
     config.declaredChangeMode = declared.declaredChangeMode;
   }
   if (declared.observation !== undefined) config.observation = observationBounds(declared.observation);
+  if (declared.resident !== undefined) config.resident = residentBounds(declared.resident);
   return config;
+}
+
+// The resident delivery's bounds are host data (resident delivery R2): an absent
+// member keeps its default; an unknown member, or one that is not an integer
+// within its range, rejects the configuration.
+const RESIDENT_BOUND_RANGES = Object.freeze({ concurrentEnvelopes: [1, 64] });
+export const DEFAULT_RESIDENT_BOUNDS = Object.freeze({ concurrentEnvelopes: 1 });
+
+export function residentBounds(declared) {
+  if (declared === null || typeof declared !== 'object' || Array.isArray(declared)
+    || !Object.keys(declared).every(key => Object.hasOwn(RESIDENT_BOUND_RANGES, key)))
+    throw new Error('RUNTIME_CONFIGURATION_REJECTED');
+  const bounds = { ...DEFAULT_RESIDENT_BOUNDS };
+  for (const [key, [minimum, maximum]] of Object.entries(RESIDENT_BOUND_RANGES)) {
+    if (declared[key] === undefined) continue;
+    if (!Number.isInteger(declared[key]) || declared[key] < minimum || declared[key] > maximum)
+      throw new Error('RUNTIME_CONFIGURATION_REJECTED');
+    bounds[key] = declared[key];
+  }
+  return Object.freeze(bounds);
 }
