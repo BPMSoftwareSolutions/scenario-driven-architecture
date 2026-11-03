@@ -9,7 +9,7 @@ import { authoritiesSince, readAuthority } from '../../src/kernel/bootstrap/auth
 import { createDataAccess, DATA_ACCESS_AUTHORITY_GROUND_READ, primeDataAccessAuthority } from '../../src/kernel/bootstrap/data-access.mjs';
 import { bindDeclaredReadProvider, DECLARED_READ_PORT_ID, resolveDeclaredReadPort } from '../../src/kernel/bootstrap/declared-read-port.mjs';
 import { readKernelBootConfiguration } from '../../src/kernel/bootstrap/runtime-configuration.mjs';
-import { resolveSchedulerProviders } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
+import { resolvePlatformBinding, resolveSchedulerProviders } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
 import { randomUUID } from 'node:crypto';
 import { invokeRequestNamedCapability } from '../../runtimes/node/request-named-capability-invocation-provider.mjs';
 import { bindDeclarations, createDeclarationCache, declarationsFor } from '../../src/kernel/bootstrap/declaration-cache.mjs';
@@ -380,6 +380,27 @@ test('the binding configuration reaches the provider', async () => {
   } finally {
     delete globalThis.__sdaDeclaredReadFixture;
     delete globalThis.__sdaDeclaredReadConfiguration;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("a provider module's state lives as long as the process", async () => {
+  // Resident delivery R1: the resolver loads a provider module once per
+  // process, so a later resolution sees the state an earlier one left.
+  const directory = temporaryDirectory();
+  try {
+    const module = path.join(directory, 'process-state-fixture-provider.mjs');
+    fs.writeFileSync(module, 'let calls = 0;\nexport function read(configuration, request, context) {\n'
+      + '  calls += 1;\n  globalThis.__sdaProcessStateCalls = calls;\n  return context.builtInRead(request);\n}\n');
+    const providerAuthorityPath = hostProviderAuthority(directory, { providerModule: module });
+    for (const expected of [1, 2]) {
+      const resolved = await resolvePlatformBinding({ platformCapabilityId: DECLARED_READ_PORT_ID },
+        { sdaRoot: REPOSITORY_ROOT, providerAuthorityPath });
+      await resolved.mechanic({}, { readId: 'execution-delivery' }, { builtInRead: async () => ({ recordsets: [] }) });
+      assert.equal(globalThis.__sdaProcessStateCalls, expected);
+    }
+  } finally {
+    delete globalThis.__sdaProcessStateCalls;
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });

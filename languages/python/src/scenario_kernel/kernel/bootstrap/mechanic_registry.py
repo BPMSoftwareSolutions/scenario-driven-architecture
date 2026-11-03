@@ -8,15 +8,14 @@ registry. The registry is declared authority; this loader only reads it.
 from __future__ import annotations
 
 import importlib
-import importlib.util
 import inspect
 import json
-import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .released_credentials import PROCESS_CREDENTIALS
+from scenario_kernel.adapters.provider_modules import load_module_file
 
 if TYPE_CHECKING:
     from scenario_kernel.platform.execution_graph import Provider
@@ -91,14 +90,9 @@ def _load_export(
     if provider_module_root and not candidate.is_absolute():
         candidate = Path(str(provider_module_root)) / candidate
     if candidate.is_absolute() and candidate.suffix == ".py":
-        module_name = f"sda_host_provider_{abs(hash(str(candidate)))}"
-        spec = importlib.util.spec_from_file_location(module_name, candidate)
-        if spec is None or spec.loader is None:
-            return None
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[module_name] = module
-        spec.loader.exec_module(module)
-        return getattr(module, provider_export, None)
+        # Loaded once per process: the module's state is the process's (R1).
+        module = load_module_file(candidate)
+        return None if module is None else getattr(module, provider_export, None)
     module = importlib.import_module(_module_name(provider_module))
     return getattr(module, provider_export, None)
 

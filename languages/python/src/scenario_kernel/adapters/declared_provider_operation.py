@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import copy
 import importlib
-import importlib.util
 import inspect
 import json
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
+
+from scenario_kernel.adapters.provider_modules import load_module_file
 
 
 def _select(value: Any, path_text: str) -> Any:
@@ -59,12 +60,10 @@ def _load_export(entry: Mapping[str, Any], sda_root: str | None) -> Callable[...
     candidate = Path(sda_root) / module_ref if sda_root else Path(module_ref)
     module: Any
     if candidate.is_file():
-        spec = importlib.util.spec_from_file_location(
-            f"_sda_declared_provider_{abs(hash((str(candidate), export_name)))}", candidate)
-        if spec is None or spec.loader is None:
+        # Loaded once per process: the module's state is the process's (R1).
+        module = load_module_file(candidate)
+        if module is None:
             raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_PROVIDER_MODULE_MISSING:" + module_ref)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
     else:
         dotted = module_ref[:-3].replace("/", ".") if module_ref.endswith(".py") else module_ref
         module = importlib.import_module(dotted)

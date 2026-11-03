@@ -24,6 +24,23 @@ public static class DeclaredReadPortFixtureProvider
 }
 
 /// <summary>
+/// A host provider that keeps state of its own: it counts the reads it serves
+/// and passes each one through to the delivery's session.
+/// </summary>
+public static class ProcessStateFixtureProvider
+{
+    private static int calls;
+
+    public static int Calls => Volatile.Read(ref calls);
+
+    public static Task<JsonObject> Read(JsonObject configuration, JsonObject input, BuiltInDeclaredRead builtInRead)
+    {
+        Interlocked.Increment(ref calls);
+        return builtInRead(input);
+    }
+}
+
+/// <summary>
 /// The host-declared provider the conformance host binds through its provider
 /// authority's declaredProviders: it returns its input and counts its calls.
 /// </summary>
@@ -427,6 +444,29 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
         await served.ReadAsync("execution-delivery", null);
 
         Assert.True(JsonNode.DeepEquals(configuration, DeclaredReadPortFixtureProvider.LastConfiguration));
+    }
+
+    [Fact]
+    public async Task A_provider_module_s_state_lives_as_long_as_the_process()
+    {
+        // Resident delivery R1: the resolver loads a provider module once per
+        // process, so a later resolution sees the state an earlier one left.
+        var boot = Boot(bound: true, providerModule: "ProcessStateFixtureProvider.cs");
+        var before = ProcessStateFixtureProvider.Calls;
+        var host = new KernelHostBindings
+        {
+            Metadata = new JsonObject { ["sdaRoot"] = RepositoryPaths.RepositoryRoot },
+            BuiltInDeclaredRead = _ => Task.FromResult(new JsonObject { ["recordsets"] = new JsonArray() })
+        };
+        foreach (var expected in new[] { 1, 2 })
+        {
+            var (mechanic, _) = MechanicRegistry.ResolvePlatformBinding(
+                new JsonObject { ["platformCapabilityId"] = DeclaredReadPort.PlatformCapabilityId },
+                RepositoryPaths.RepositoryRoot, new Dictionary<string, GraphProvider>(), host: host,
+                providerAuthorityPath: boot.ProviderAuthorityPath) ?? throw new InvalidOperationException("NOT_BOUND");
+            await mechanic(new JsonObject(), new JsonObject { ["readId"] = "execution-delivery" }, null);
+            Assert.Equal(before + expected, ProcessStateFixtureProvider.Calls);
+        }
     }
 
     // The estate's shape (conformance/declared-read-port/declared-capability-at-the-port.v1.json):

@@ -1,0 +1,29 @@
+{
+  "semanticAuthorityId": "execution.resident-delivery.v1",
+  "title": "Resident Delivery",
+  "kernelSpecification": "scenario-kernel.v1",
+  "appliesTo": {
+    "port": "the resident delivery (--resident-envelopes) and the generic provider resolver it serves envelopes through",
+    "records": "Every envelope a resident kernel serves, and every provider module the generic resolver loads for them.",
+    "producers": [
+      "csharp",
+      "node",
+      "python"
+    ]
+  },
+  "law": "ADR-0016 (the profile and the generic resolver are the boundary); docs/request-resident-kernel-delivery.md (the resident delivery and its deferrals); the delivery's one coherence pin per envelope, which this authority does not change.",
+  "rule": {
+    "rules": [
+      {
+        "ruleId": "R1.provider-module-lifetime",
+        "statement": "The generic resolver loads a provider module once per kernel process, identified by its resolved module path or name, and never executes a loaded module again. A module's own state therefore lives as long as the process and is shared by every envelope it serves, concurrent ones included. A factory export is still called per resolution; what it closes over is the provider's. A provider that keeps state is responsible for that state's consistency under concurrent envelopes."
+      }
+    ]
+  },
+  "rationale": "A host that keeps state of its own between envelopes (an event log, a run queue) declares it as a provider; it needs to know the instance's lifetime. C# types' statics and Node's module cache already gave every provider process lifetime, and python re-executed a file module on each resolution, so the same provider kept its state in two kernels and lost it in the third.",
+  "enforcement": {
+    "structural": "none: the rule is about the resolver's loading, not a document's shape.",
+    "semantic": "Each producer's declared-read port conformance tests resolve one host provider module twice through the generic resolver and prove the second resolution sees the state the first left."
+  },
+  "status": "R1 admitted 2026-11-03 (docs/request-frontdoor-only-host.md section 2)"
+}

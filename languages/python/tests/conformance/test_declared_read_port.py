@@ -34,7 +34,7 @@ from scenario_kernel.kernel.bootstrap.declaration_cache import DeclarationCache,
 from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
 from scenario_kernel.kernel.bootstrap.declared_read_port import DECLARED_READ_PORT_ID, resolve_declared_read_port
 from scenario_kernel.kernel.bootstrap.delivery_read import read_execution_delivery
-from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_scheduler_providers
+from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_platform_binding, resolve_scheduler_providers
 from scenario_kernel.kernel.bootstrap.runtime_configuration import KernelBootConfiguration, read_kernel_boot_configuration
 from scenario_kernel.platform.request_named_capability_invocation_provider import invoke_request_named_capability
 
@@ -485,6 +485,29 @@ def test_the_binding_configuration_reaches_the_provider(tmp_path: Path, bound: K
     served.read("execution-delivery", None, None)
 
     assert builtins.__sda_declared_read_configuration__ == configuration  # type: ignore[attr-defined]
+
+
+def test_a_provider_module_s_state_lives_as_long_as_the_process(tmp_path: Path) -> None:
+    # Resident delivery R1: the resolver loads a provider module once per
+    # process, so a later resolution sees the state an earlier one left.
+    module = tmp_path / "process_state_fixture_provider.py"
+    module.write_text(
+        "import builtins\n\ncalls = 0\n\n\ndef read(configuration, request, context):\n"
+        "    global calls\n    calls += 1\n    builtins.__sda_process_state_calls__ = calls\n"
+        "    return context['builtInRead'](request)\n",
+        encoding="utf-8",
+    )
+    boot = _bind(tmp_path, provider_module=str(module))
+    try:
+        for expected in (1, 2):
+            resolved = resolve_platform_binding({"platformCapabilityId": DECLARED_READ_PORT_ID}, REPOSITORY_ROOT,
+                                                provider_authority_path=boot.provider_authority_path)
+            assert resolved is not None
+            resolved[0]({}, {"readId": "execution-delivery"}, {"builtInRead": lambda request: {"recordsets": []}})
+            assert builtins.__sda_process_state_calls__ == expected  # type: ignore[attr-defined]
+    finally:
+        if hasattr(builtins, "__sda_process_state_calls__"):
+            delattr(builtins, "__sda_process_state_calls__")
 
 
 _GENERIC_INVOCATION = {"provider_module": "platform/request_named_capability_invocation_provider.py",
