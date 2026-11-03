@@ -1,7 +1,7 @@
 import { resolvePlatformBinding } from './mechanic-registry.mjs';
 
 // The kernel's declared reads as one generic operation on the provider the host
-// binds to the declared-read port (ADR-0020; rules D1-D14 of
+// binds to the declared-read port (ADR-0020; rules D1-D15 of
 // kernel/semantic-authority/execution/declared-read-port.semantic-authority.json).
 // The binding resolves through the generic resolver; each read is sent as
 // declared-read-request.v1 and its declared-read-result.v1 is mapped back. The

@@ -23,14 +23,15 @@ from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
 from scenario_kernel.platform.execution_graph import realized_graph_digest
 from scenario_kernel.platform.execution_graph_captured import execution_graph_captured_record
 from scenario_kernel.platform.governed_effect_ports import create_governed_effect_context
-from .mechanic_registry import resolve_effect_ports
+from scenario_kernel.adapters.semantic_execution_graph_execution_provider import realize_overlay
+from .mechanic_registry import read_python_mechanic_registry, resolve_effect_ports
 
 from .authority_read import AuthorityBundle, authorities_since, read_authority
 from .credential_realization import create_platform_credential_store_realization
 from .data_access import DataAccess, content_bytes, create_data_access
 from .database_connect_boundary import connection_string, create_database_connect_boundary
 from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
-from .declared_operation_carrier import CarrierContext, execute_declared_capability
+from .declared_operation_carrier import DECLARED_GRAPH_RUNNER, CarrierContext, execute_declared_capability
 from .delivery_read import read_execution_delivery
 from .observation import create_testimony_sink, observation_timestamp, stamp_execution_fact
 from .runtime_configuration import KernelBootConfiguration
@@ -646,7 +647,7 @@ def invoke_declared_capability_in_session(
     )
     outcome = measure(
         "executeDeclaredGraph",
-        lambda: execute_declared_capability("run-declared-graph", graph_source, context),
+        lambda: execute_declared_capability(DECLARED_GRAPH_RUNNER, graph_source, context),
     )
     if stop_when_state_member is not None:
         # The output is the compiled circuit itself. A plan that did not compile
@@ -712,7 +713,7 @@ def invoke_declared_capability_in_session(
                 mechanics=projection_bundle.mechanics,
                 provider_authority_path=provider_authority_path,
             )
-            projection = execute_declared_capability("run-declared-graph", projection_source, projection_context)
+            projection = execute_declared_capability(DECLARED_GRAPH_RUNNER, projection_source, projection_context)
             if isinstance(projection, Mapping) and (
                 projection.get("disposition") == "failed" or projection.get("code") == "CELL_EXECUTION_FAILED"
             ):
@@ -757,7 +758,8 @@ def invoke_declared_capability_in_session(
         "authorities": authorities_since(data_access, authorities_from),
         "readSession": session_evidence.as_dict(),
     }
-    graph_identity = _graph_identity(plan, captured.get("execution_configuration"))
+    graph_identity = _graph_identity(plan, captured.get("execution_configuration"),
+                                     read_python_mechanic_registry(sda_root, provider_authority_path))
     if graph_identity is not None:
         evidence["graph"] = graph_identity
     observed_path_digest = (
@@ -811,7 +813,10 @@ def _outcome_failure_message(outcome: Mapping[str, Any]) -> str | None:
     return None
 
 
-def _graph_identity(plan: object, execution_configuration: object) -> dict[str, Any] | None:
+def _graph_identity(plan: object, execution_configuration: object, registry: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The evidence names the plan the graph runner realized: the same rules,
+    the runner's and the registry's, through the same realization."""
+
     if not isinstance(plan, Mapping) or not isinstance(plan.get("canonicalGraph"), Mapping):
         return None
     canonical = plan.get("canonicalGraphDigest")
@@ -822,24 +827,12 @@ def _graph_identity(plan: object, execution_configuration: object) -> dict[str, 
     identity: dict[str, Any] = {"graphId": graph_id, "canonicalGraphDigest": canonical}
     overlay = plan.get("realizationOverlay")
     if not isinstance(overlay, Mapping) and isinstance(execution_configuration, Mapping):
-        overlay = _build_overlay(graph, canonical, execution_configuration)
+        rules = registry.get("overlayBindings")
+        overlay = realize_overlay(graph, canonical, execution_configuration,
+                                  {"declaredOverlayBindings": rules} if isinstance(rules, list) else {})
     if isinstance(overlay, Mapping):
         identity["realizedGraphDigest"] = realized_graph_digest(canonical, overlay)
     return identity
-
-
-def _build_overlay(graph: Mapping[str, Any], canonical: str, configuration: Mapping[str, Any]) -> Mapping[str, Any] | None:
-    from scenario_kernel.adapters.semantic_execution_graph_overlay_provider import (
-        build_semantic_execution_graph_overlay,
-    )
-
-    bindings = configuration.get("overlayBindings")
-    if not isinstance(bindings, list):
-        return None
-    return build_semantic_execution_graph_overlay(
-        {"targetId": configuration.get("targetId"), "overlayId": configuration.get("overlayId"), "bindings": bindings},
-        {"canonicalGraph": graph, "canonicalGraphDigest": canonical},
-    )
 
 
 def invoke_declared_capability(

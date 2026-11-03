@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { invokeRequestNamedCapability } from '../../runtimes/node/request-named-capability-invocation-provider.mjs';
 
 // The kernel's declared reads as one generic operation on a host-selected
-// provider (ADR-0020; rules D1-D14): a provider bound through a host provider
+// provider (ADR-0020; rules D1-D15): a provider bound through a host provider
 // authority resolves through the generic resolver, serves every declared read of
 // a delivery as declared-read-request.v1, and its result's identity is the
 // capability authority's identity. The kernel adds no statement and chooses no
@@ -54,14 +54,14 @@ const REQUEST_NAMED_CONFIGURATION = { capabilityIdPath: 'capabilityId', requestP
 // The estate the built-in reads serve: every declared read the compile delivery
 // makes. A test may serve another run capability and record which capability
 // authorities the estate served.
-function estateQuery(providerAuthorities = PROVIDER_AUTHORITIES, { runDeclaredGraph, authorityReads } = {}) {
+function estateQuery(providerAuthorities = PROVIDER_AUTHORITIES, { runDeclaredGraph, authorityReads, executionDelivery } = {}) {
   return async (statement, options = {}) => {
     const input = options.input;
     if (statement === DATA_ACCESS_AUTHORITY_GROUND_READ) return { recordsets: [[{ content_bytes: content(GROUND) }]] };
     if (statement === 'SELECT provider-authority')
       return { ...ESTATE_PIN, recordsets: [[{ content_bytes: content(providerAuthorities[input.authorityId]) }]] };
     if (statement === 'SELECT execution-delivery')
-      return { ...ESTATE_PIN, recordsets: [[{ configuration: JSON.stringify({ capabilityId: RUN_DECLARED_GRAPH_ID,
+      return { ...ESTATE_PIN, recordsets: [[{ configuration: JSON.stringify(executionDelivery ?? { capabilityId: RUN_DECLARED_GRAPH_ID,
         requestExpression: 'request', resultExpression: 'result' }), provider_id: 'conformance-provider' }],
       [{ default_target: 'conformance-target' }]] };
     const sources = input?.capabilityId === RUN_DECLARED_GRAPH_ID && runDeclaredGraph !== undefined
@@ -77,13 +77,13 @@ function estateQuery(providerAuthorities = PROVIDER_AUTHORITIES, { runDeclaredGr
 
 // The conformance host's declared-read provider module: it answers with
 // whatever the test installs.
-function hostProviderAuthority(directory, { configuration, providerModule, providerExport = 'read' } = {}) {
+function hostProviderAuthority(directory, { configuration, providerModule, providerExport = 'read', sections = {} } = {}) {
   const module = path.join(directory, 'declared-read-fixture-provider.mjs');
   fs.writeFileSync(module, 'export function read(configuration, input, context) {\n'
     + '  globalThis.__sdaDeclaredReadConfiguration = configuration;\n'
     + '  return globalThis.__sdaDeclaredReadFixture(input, context?.builtInRead);\n}\n');
   const authority = path.join(directory, `provider-authority-${randomUUID()}.json`);
-  fs.writeFileSync(authority, JSON.stringify({ eventPorts: [{ platformCapabilityId: DECLARED_READ_PORT_ID, kind: 'direct',
+  fs.writeFileSync(authority, JSON.stringify({ ...sections, eventPorts: [{ platformCapabilityId: DECLARED_READ_PORT_ID, kind: 'direct',
     invocation: 'configuration', providerModule: providerModule ?? module, providerExport,
     ...(configuration === undefined ? {} : { configuration }) }] }));
   return authority;
@@ -381,43 +381,95 @@ test('the binding configuration reaches the provider', async () => {
   }
 });
 
-// The declared graph runner that executes a compiled plan: the delivery's run
-// capability for a capability bound at the port.
-const EXECUTING_RUN_DECLARED_GRAPH = { capabilityId: RUN_DECLARED_GRAPH_ID, rootScenarioId: RUN_DECLARED_GRAPH_ID,
-  executionAuthorities: [{ owningScenarioId: RUN_DECLARED_GRAPH_ID, operations: [{ kind: 'invoke-port', portId: 'execute' }] }],
-  interfaceAuthority: { portBindings: [{ portId: 'execute',
-    platformCapabilityId: 'sda-semantic-execution-graph-execution-port.v1', configuration: {} }] } };
-
-// A declared capability whose one cell sends its input to the built-in read
-// step (D14): every read it serves passes through to the session.
-function passThroughCapability() {
-  const plan = readJson('conformance/execution-graph/fixtures/graph-host-effect.plan.v3.json').plan;
-  delete plan.contractCatalog;
-  for (const binding of plan.realizationOverlay.providerBindings) binding.providerProfileId = 'sda-kernel-built-in-read.v1';
-  return { graphSource: { plan } };
-}
+// The estate's shape (conformance/declared-read-port/declared-capability-at-the-port.v1.json):
+// the execution delivery names the delivery wrapper, and the graph runner
+// compiles the capability's sources and executes them from its own overlay
+// rules, which bind neither the host's mechanic nor the built-in read step.
+const atThePort = () => readJson('conformance/declared-read-port/declared-capability-at-the-port.v1.json');
 
 const GENERIC_INVOCATION = { providerModule: 'request-named-capability-invocation-provider.mjs', providerExport: 'invokeConfiguredCapability' };
 
+// The host-declared provider: it returns its input and counts its calls.
+function hostProvider(directory, fixture) {
+  const module = path.join(directory, 'host-request-fixture-provider.mjs');
+  fs.writeFileSync(module, 'export function invoke(input) {\n'
+    + '  globalThis.__sdaHostRequestCalls = (globalThis.__sdaHostRequestCalls ?? 0) + 1;\n'
+    + '  return { outcomeValue: structuredClone(input) };\n}\n');
+  return { providerProfileId: fixture.hostProviderProfileId, module, export: 'invoke' };
+}
+
+// The host's provider authority: the port bound to the generic
+// capability-invocation provider with the host capability's sources, and the
+// host's own overlay rule and provider (D15).
+const hostBoot = (directory, fixture, graphSource) => hostProviderAuthority(directory, {
+  configuration: graphSource === undefined ? {} : { graphSource }, ...GENERIC_INVOCATION,
+  sections: { overlayBindings: fixture.hostOverlayBindings, declaredProviders: [hostProvider(directory, fixture)] } });
+
+const executeConfiguration = runner => runner.interfaceAuthority.portBindings.find(binding => binding.portId === 'execute').configuration;
+
 test('a declared capability bound at the port answers every read', async () => {
-  // D13: the port binds the generic capability-invocation provider with the
-  // capability's graph source as configuration. Its answers equal the built-in
-  // reads, and its own reads, the run capability's authority among them, are
-  // served by the delivery's session, never the port.
+  // D13-D15, as the estate runs it: the bound capability's sources run through
+  // the declared graph runner, never the delivery wrapper the execution delivery
+  // names; its host mechanic is realized from the host's overlay rule and
+  // provider, and its built-in read step from the kernel's own rule. Its answers
+  // equal the built-in reads, and its own reads are served by the delivery's
+  // session, never the port.
   const directory = temporaryDirectory();
   try {
+    const fixture = atThePort();
+    const estate = { runDeclaredGraph: fixture.runDeclaredGraph, executionDelivery: fixture.executionDelivery };
+    globalThis.__sdaHostRequestCalls = 0;
     const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT,
-      providerAuthorityPath: hostProviderAuthority(directory, { configuration: passThroughCapability(), ...GENERIC_INVOCATION }) });
+      providerAuthorityPath: hostBoot(directory, fixture, fixture.hostCapability) });
     const authorityReads = [];
-    const served = await createDataAccess({ query: countedEstate(undefined,
-      { runDeclaredGraph: EXECUTING_RUN_DECLARED_GRAPH, authorityReads }), declaredRead: provider });
-    const builtIn = await createDataAccess({ query: countedEstate(undefined, { runDeclaredGraph: EXECUTING_RUN_DECLARED_GRAPH }) });
+    const served = await createDataAccess({ query: countedEstate(undefined, { ...estate, authorityReads }), declaredRead: provider });
+    const builtIn = await createDataAccess({ query: countedEstate(undefined, estate) });
 
     assert.deepEqual(await served.read('execution-delivery'), await builtIn.read('execution-delivery'));
     const selection = { capabilityId: CAPABILITY_ID };
     assert.deepEqual(await served.read('capability-authority', selection), await builtIn.read('capability-authority', selection));
+    assert.equal(globalThis.__sdaHostRequestCalls, 2);
     assert.ok(authorityReads.includes(RUN_DECLARED_GRAPH_ID));
     assert.ok(authorityReads.includes(CAPABILITY_ID));
+  } finally {
+    delete globalThis.__sdaHostRequestCalls;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('a mechanic the runner and the registry both bind is refused', async () => {
+  // D15: a host rule never overrides the runner's; both binding one mechanic is
+  // a conflict.
+  const directory = temporaryDirectory();
+  try {
+    const fixture = atThePort();
+    executeConfiguration(fixture.runDeclaredGraph).overlayBindings.push(structuredClone(fixture.hostOverlayBindings[0]));
+    const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT,
+      providerAuthorityPath: hostBoot(directory, fixture, fixture.hostCapability) });
+    const served = await createDataAccess({ query: countedEstate(undefined,
+      { runDeclaredGraph: fixture.runDeclaredGraph, executionDelivery: fixture.executionDelivery }), declaredRead: provider });
+
+    await assert.rejects(served.read('execution-delivery'),
+      error => error.message === 'SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_DUPLICATE:conformance-host-request-port.v1');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('a provider the runner and the registry both declare is refused', async () => {
+  // D15: a host provider never replaces the runner's; both declaring one
+  // profile is a conflict.
+  const directory = temporaryDirectory();
+  try {
+    const fixture = atThePort();
+    executeConfiguration(fixture.runDeclaredGraph).providers.push(hostProvider(directory, fixture));
+    const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT,
+      providerAuthorityPath: hostBoot(directory, fixture, fixture.hostCapability) });
+    const served = await createDataAccess({ query: countedEstate(undefined,
+      { runDeclaredGraph: fixture.runDeclaredGraph, executionDelivery: fixture.executionDelivery }), declaredRead: provider });
+
+    await assert.rejects(served.read('execution-delivery'),
+      error => error.message === 'PROVIDER_AUTHORITY_DUPLICATE:conformance-host-request');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -434,10 +486,11 @@ test('the built-in read step refuses outside the port provider', async () => {
 test('a configured capability without a graph source is refused', async () => {
   const directory = temporaryDirectory();
   try {
+    const fixture = atThePort();
     const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT,
-      providerAuthorityPath: hostProviderAuthority(directory, { configuration: {}, ...GENERIC_INVOCATION }) });
-    const served = await createDataAccess({ query: countedEstate(undefined, { runDeclaredGraph: EXECUTING_RUN_DECLARED_GRAPH }),
-      declaredRead: provider });
+      providerAuthorityPath: hostBoot(directory, fixture, undefined) });
+    const served = await createDataAccess({ query: countedEstate(undefined,
+      { runDeclaredGraph: fixture.runDeclaredGraph, executionDelivery: fixture.executionDelivery }), declaredRead: provider });
 
     await assert.rejects(served.read('execution-delivery'),
       error => error.message === 'CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED');

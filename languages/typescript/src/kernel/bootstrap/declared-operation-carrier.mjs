@@ -1,6 +1,11 @@
 import { resolveCredentialStoreRealization, resolveCredentialVaultLocators } from './credential-realization.mjs';
 import { declaredAuthorityPortContext } from '../../../runtimes/node/declared-authority-reader.mjs';
-import { resolvePlatformMechanic, resolveSchedulerProviders } from './mechanic-registry.mjs';
+import { readNodeMechanicRegistry, resolvePlatformMechanic, resolveSchedulerProviders } from './mechanic-registry.mjs';
+
+// The capability that compiles and runs a delivered capability's graph source:
+// every delivery runs through it, and so does a capability bound at the
+// declared-read port (D13).
+export const DECLARED_GRAPH_RUNNER = 'run-declared-graph';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -92,9 +97,24 @@ export async function executeDeclaredCapability({ capabilityId, scenarioId, name
       const resolveMechanic = context.resolveMechanic ?? resolvePlatformMechanic;
       const invokePort = await resolveMechanic(binding, context);
       if (typeof invokePort !== 'function') throw new Error('PLATFORM_MECHANIC_NOT_DECLARED:' + capabilityId + ':' + operation.portId);
-      const portContext = await declaredAuthorityPortContext(binding, await credentialVaultPortContext(binding, context));
+      // The registry's overlay rules and declared providers, the built-in
+      // registry's and the host's provider authority's, reach every port; a
+      // graph runner realizes its plan with them alongside its own
+      // (declared-read port rule D15).
+      // A fixture carrier that declares no repository root has no registry.
+      let registry = {};
+      if (typeof context.sdaRoot === 'string' && context.sdaRoot.length > 0) {
+        try {
+          registry = await readNodeMechanicRegistry(context.sdaRoot, context.providerAuthorityPath ?? null);
+        } catch (error) {
+          if (error?.code !== 'ENOENT') throw error;
+        }
+      }
+      const portContext = { ...(await declaredAuthorityPortContext(binding, await credentialVaultPortContext(binding, context))),
+        ...(Array.isArray(registry.overlayBindings) ? { declaredOverlayBindings: structuredClone(registry.overlayBindings) } : {}),
+        ...(Array.isArray(registry.declaredProviders) ? { declaredProviders: structuredClone(registry.declaredProviders) } : {}) };
       current = await invokePort(resolveCredentialVaultLocators(binding.configuration, context.credentialVault), current, portContext);
-      if (typeof context?.onState === 'function') { try { context.onState(current, operation); } catch { /* State observation is not execution authority. */ } }
+      if (typeof context?.onState === 'function') { try { context.onState(current, operation, binding); } catch { /* State observation is not execution authority. */ } }
       // A stopping point: after a declared operation whose resulting state
       // satisfies it, the carrier returns that state and runs no later
       // operation. The stop is declared by the operation row

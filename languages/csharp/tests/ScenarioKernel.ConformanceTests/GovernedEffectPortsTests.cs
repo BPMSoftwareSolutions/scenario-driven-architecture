@@ -7,6 +7,18 @@ using Xunit;
 
 namespace ScenarioKernel.ConformanceTests;
 
+/// <summary>
+/// The governed exchange's connect bound is wall-clock: its collection runs
+/// alone, after the parallel collections, so the suite's own thread-pool load
+/// cannot stretch the measured exchange past the bound.
+/// </summary>
+[CollectionDefinition(CollectionName, DisableParallelization = true)]
+public sealed class GovernedEffectPortsCollection
+{
+    public const string CollectionName = "governed-effect-ports-wall-clock";
+}
+
+[Collection(GovernedEffectPortsCollection.CollectionName)]
 public sealed class GovernedEffectPortsTests
 {
     // The governed exchange must reach an accepting endpoint address without

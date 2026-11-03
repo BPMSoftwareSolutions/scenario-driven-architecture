@@ -49,7 +49,7 @@ public static class MechanicRegistry
     private static JsonObject Merge(JsonObject builtIn, JsonObject host)
     {
         var merged = (JsonObject)builtIn.DeepClone();
-        foreach (var section in new[] { "graphProviderProfiles", "schedulerProviders", "contractAdmissions", "eventPorts", "stateProjections", "executionPatterns" })
+        foreach (var section in new[] { "graphProviderProfiles", "schedulerProviders", "contractAdmissions", "eventPorts", "stateProjections", "executionPatterns", "overlayBindings", "declaredProviders" })
         {
             if (host[section] is not JsonArray hostEntries) continue;
             var target = merged[section] as JsonArray;
@@ -60,7 +60,8 @@ public static class MechanicRegistry
             }
             var identity = section switch
             {
-                "schedulerProviders" => "providerProfileId",
+                "schedulerProviders" or "declaredProviders" => "providerProfileId",
+                "overlayBindings" => "mechanicId",
                 "graphProviderProfiles" => "profileId",
                 "executionPatterns" => "patternType",
                 _ => "platformCapabilityId"

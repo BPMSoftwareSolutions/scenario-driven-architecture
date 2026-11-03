@@ -291,8 +291,8 @@ def invoke_configured_capability(
     """The configured-target form (declared-read port rule D13).
 
     The binding's configuration carries the target capability's graph source as
-    data, and the target runs with the input as its own through the delivery's
-    declared graph runner, read on the context's data access. Bound at the
+    data, and the target runs with the input as its own through the declared
+    graph runner every delivery runs through, read on the context's data access. Bound at the
     declared-read port, that data access is the delivery's without the port, so
     none of the target's own reads reach the port. The value is the target's
     scenario output.
@@ -301,7 +301,11 @@ def invoke_configured_capability(
     declared = _declared_configuration(configuration).get("graphSource")
     if not isinstance(declared, Mapping):
         raise RuntimeError("CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED")
-    from scenario_kernel.kernel.bootstrap.declared_operation_carrier import CarrierContext, execute_declared_capability
+    from scenario_kernel.kernel.bootstrap.declared_operation_carrier import (
+        DECLARED_GRAPH_RUNNER,
+        CarrierContext,
+        execute_declared_capability,
+    )
     from scenario_kernel.kernel.bootstrap.delivery_read import read_execution_delivery
 
     data_access = context["dataAccess"]
@@ -314,5 +318,5 @@ def invoke_configured_capability(
         provider_authority_path=context.get("providerAuthorityPath"),
     )
     graph_source = {**copy.deepcopy(dict(declared)), "input": copy.deepcopy(input_value)}
-    outcome = execute_declared_capability(str(delivery["capabilityId"]), graph_source, carrier)
+    outcome = execute_declared_capability(DECLARED_GRAPH_RUNNER, graph_source, carrier)
     return scenario_output({"result": outcome})

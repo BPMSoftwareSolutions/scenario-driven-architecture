@@ -105,6 +105,13 @@ public static class DeclaredOperationCarrier
             .FirstOrDefault(record => record["downstream_scenario_id"]?.GetValue<string>() == scenarioId)?
             ["owning_capability_id"]?.GetValue<string>();
 
+    /// <summary>
+    /// The capability that compiles and runs a delivered capability's graph
+    /// source: every delivery runs through it, and so does a capability bound
+    /// at the declared-read port (D13).
+    /// </summary>
+    public const string DeclaredGraphRunner = "run-declared-graph";
+
     public static async Task<JsonNode?> ExecuteDeclaredCapabilityAsync(
         string capabilityId,
         JsonNode? state,
@@ -172,6 +179,13 @@ public static class DeclaredOperationCarrier
                         "PLATFORM_MECHANIC_NOT_DECLARED:" + capabilityId + ":" + operation["portId"]?.GetValue<string>());
                 var portContext = new JsonObject { ["sdaRoot"] = context.SdaRoot };
                 if (context.RootExecutionId is not null) portContext["rootExecutionId"] = context.RootExecutionId;
+                // The registry's overlay rules and declared providers, the
+                // built-in registry's and the host's provider authority's,
+                // reach every port; a graph runner realizes its plan with them
+                // alongside its own (declared-read port rule D15).
+                var registry = MechanicRegistry.Read(context.SdaRoot, context.ProviderAuthorityPath);
+                if (registry["overlayBindings"] is JsonArray registryRules) portContext["declaredOverlayBindings"] = registryRules.DeepClone();
+                if (registry["declaredProviders"] is JsonArray registryProviders) portContext["declaredProviders"] = registryProviders.DeepClone();
                 current = await mechanic(resolvedConfiguration, current, portContext);
                 try { context.OnState?.Invoke(current, operation, binding); } catch { /* observation is not execution authority */ }
                 if (context.StopWhen?.Invoke(current) == true) return current;

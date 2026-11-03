@@ -1,6 +1,6 @@
 """The kernel's declared reads as one generic operation on a host-selected provider.
 
-ADR-0020; rules D1-D14. A provider bound through a host provider authority
+ADR-0020; rules D1-D15. A provider bound through a host provider authority
 resolves through the generic resolver, serves every declared read of a delivery
 as declared-read-request.v1, and its result's identity is the capability
 authority's identity. The kernel adds no statement and chooses no source. The
@@ -101,6 +101,7 @@ def _estate_read(
     operations: Mapping[str, Any] = _OPERATIONS,
     run_declared_graph: Mapping[str, Any] | None = None,
     authority_reads: list[str] | None = None,
+    execution_delivery: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The estate the built-in reads serve: every declared read the compile delivery makes.
 
@@ -115,8 +116,8 @@ def _estate_read(
     if statement == "SELECT execution-delivery":
         return {
             "recordsets": [
-                [{"configuration": json.dumps({"capabilityId": _DELIVERY_ID, "requestExpression": "request",
-                                               "resultExpression": "result"}),
+                [{"configuration": json.dumps(execution_delivery or {"capabilityId": _DELIVERY_ID, "requestExpression": "request",
+                                                                     "resultExpression": "result"}),
                   "provider_id": "conformance-provider"}],
                 [{"default_target": "conformance-target"}],
             ],
@@ -130,7 +131,8 @@ def _estate_read(
             raise RuntimeError("CAPABILITY_NOT_FOUND")
         if authority_reads is not None:
             authority_reads.append(str(capability_id))
-        return {"recordsets": [[{"scenario_id": _ROOT_SCENARIO_ID, "graph_source": json.dumps(sources)}]], **_ESTATE_PIN}
+        scenario_id = sources.get("rootScenarioId") or (sources.get("capability") or {}).get("rootScenarioId")
+        return {"recordsets": [[{"scenario_id": scenario_id, "graph_source": json.dumps(sources)}]], **_ESTATE_PIN}
     return {"recordsets": [[]], **_ESTATE_PIN}
 
 
@@ -151,13 +153,15 @@ class _RecordingEstate(_Estate):
     """The delivery's own session, serving a given run capability and recording
     the capability authorities it serves."""
 
-    def __init__(self, run_declared_graph: Mapping[str, Any], authority_reads: list[str] | None = None) -> None:
+    def __init__(self, run_declared_graph: Mapping[str, Any], authority_reads: list[str] | None = None,
+                 execution_delivery: Mapping[str, Any] | None = None) -> None:
         self.run_declared_graph = run_declared_graph
         self.authority_reads = authority_reads
+        self.execution_delivery = execution_delivery
 
     def __call__(self, statement: str, options: Mapping[str, object] | None = None) -> dict[str, Any]:
         return _estate_read(statement, options, run_declared_graph=self.run_declared_graph,
-                            authority_reads=self.authority_reads)
+                            authority_reads=self.authority_reads, execution_delivery=self.execution_delivery)
 
 
 class _BuiltInUnreachable:
@@ -206,6 +210,7 @@ def _bind(
     configuration: Mapping[str, Any] | None = None,
     provider_module: str | None = None,
     provider_export: str = "read",
+    sections: Mapping[str, Any] | None = None,
 ) -> KernelBootConfiguration:
     """A boot whose host provider authority binds the port, by default to the conformance host's provider."""
 
@@ -223,7 +228,7 @@ def _bind(
     if configuration is not None:
         entry["configuration"] = configuration
     authority = tmp_path / f"provider-authority-{uuid.uuid4().hex}.json"
-    authority.write_text(json.dumps({"eventPorts": [entry]}), encoding="utf-8")
+    authority.write_text(json.dumps({**(sections or {}), "eventPorts": [entry]}), encoding="utf-8")
     return dataclasses.replace(read_kernel_boot_configuration(), provider_authority_path=authority)
 
 
@@ -475,50 +480,99 @@ def test_the_binding_configuration_reaches_the_provider(tmp_path: Path, bound: K
     assert builtins.__sda_declared_read_configuration__ == configuration  # type: ignore[attr-defined]
 
 
-# The declared graph runner that executes a compiled plan: the delivery's run
-# capability for a capability bound at the port.
-_EXECUTING_RUN_DECLARED_GRAPH: dict[str, Any] = {
-    "capabilityId": _DELIVERY_ID,
-    "rootScenarioId": _ROOT_SCENARIO_ID,
-    "executionAuthorities": [{"owningScenarioId": _ROOT_SCENARIO_ID,
-                              "operations": [{"kind": "invoke-port", "portId": "execute"}]}],
-    "interfaceAuthority": {"portBindings": [{"portId": "execute",
-                                             "platformCapabilityId": "sda-semantic-execution-graph-execution-port.v1",
-                                             "configuration": {}}]},
-}
-
 _GENERIC_INVOCATION = {"provider_module": "platform/request_named_capability_invocation_provider.py",
                        "provider_export": "invoke_configured_capability"}
 
 
-def _pass_through_capability() -> dict[str, Any]:
-    """A declared capability whose one cell sends its input to the built-in read
-    step (D14): every read it serves passes through to the session."""
+def _at_the_port() -> dict[str, Any]:
+    """The estate's shape (conformance/declared-read-port/declared-capability-at-the-port.v1.json):
+    the execution delivery names the delivery wrapper, and the graph runner
+    compiles the capability's sources and executes them from its own overlay
+    rules, which bind neither the host's mechanic nor the built-in read step."""
 
-    plan = json.loads((REPOSITORY_ROOT / "conformance" / "execution-graph" / "fixtures"
-                       / "graph-host-effect.plan.v3.json").read_text(encoding="utf-8"))["plan"]
-    plan.pop("contractCatalog", None)
-    for binding in plan["realizationOverlay"]["providerBindings"]:
-        binding["providerProfileId"] = "sda-kernel-built-in-read.v1"
-    return {"graphSource": {"plan": plan}}
+    return json.loads((REPOSITORY_ROOT / "conformance" / "declared-read-port"
+                       / "declared-capability-at-the-port.v1.json").read_text(encoding="utf-8"))
+
+
+def _host_provider(tmp_path: Path, fixture: Mapping[str, Any]) -> dict[str, Any]:
+    """The host-declared provider: it returns its input and counts its calls."""
+
+    module = tmp_path / "host_request_fixture_provider.py"
+    module.write_text(
+        "import builtins\nimport copy\n\n\ndef invoke(input_value, context=None):\n"
+        "    builtins.__sda_host_request_calls__ = getattr(builtins, '__sda_host_request_calls__', 0) + 1\n"
+        "    return {'outcomeValue': copy.deepcopy(input_value)}\n",
+        encoding="utf-8",
+    )
+    return {"providerProfileId": fixture["hostProviderProfileId"], "module": str(module), "export": "invoke"}
+
+
+def _host_boot(tmp_path: Path, fixture: Mapping[str, Any], graph_source: Mapping[str, Any] | None) -> KernelBootConfiguration:
+    """The host's provider authority: the port bound to the generic
+    capability-invocation provider with the host capability's sources, and the
+    host's own overlay rule and provider (D15)."""
+
+    return _bind(tmp_path, {} if graph_source is None else {"graphSource": graph_source}, **_GENERIC_INVOCATION,
+                 sections={"overlayBindings": fixture["hostOverlayBindings"],
+                           "declaredProviders": [_host_provider(tmp_path, fixture)]})
+
+
+def _execute_configuration(runner: Mapping[str, Any]) -> dict[str, Any]:
+    return next(binding for binding in runner["interfaceAuthority"]["portBindings"]
+                if binding["portId"] == "execute")["configuration"]
 
 
 def test_a_declared_capability_bound_at_the_port_answers_every_read(tmp_path: Path, bound: KernelBootConfiguration) -> None:
-    # D13: the port binds the generic capability-invocation provider with the
-    # capability's graph source as configuration. Its answers equal the built-in
-    # reads, and its own reads, the run capability's authority among them, are
-    # served by the delivery's session, never the port.
-    provider = resolve_declared_read_port(_bind(tmp_path, _pass_through_capability(), **_GENERIC_INVOCATION))
+    # D13-D15, as the estate runs it: the bound capability's sources run through
+    # the declared graph runner, never the delivery wrapper the execution
+    # delivery names; its host mechanic is realized from the host's overlay rule
+    # and provider, and its built-in read step from the kernel's own rule. Its
+    # answers equal the built-in reads, and its own reads are served by the
+    # delivery's session, never the port.
+    fixture = _at_the_port()
+    builtins.__sda_host_request_calls__ = 0  # type: ignore[attr-defined]
+    provider = resolve_declared_read_port(_host_boot(tmp_path, fixture, fixture["hostCapability"]))
     authority_reads: list[str] = []
-    served = create_data_access(query=_RecordingEstate(_EXECUTING_RUN_DECLARED_GRAPH, authority_reads),
-                                authority=_GROUND, declared_read=provider)
-    built_in = create_data_access(query=_RecordingEstate(_EXECUTING_RUN_DECLARED_GRAPH), authority=_GROUND)
+    served = create_data_access(
+        query=_RecordingEstate(fixture["runDeclaredGraph"], authority_reads, fixture["executionDelivery"]),
+        authority=_GROUND, declared_read=provider)
+    built_in = create_data_access(query=_RecordingEstate(fixture["runDeclaredGraph"], None, fixture["executionDelivery"]),
+                                  authority=_GROUND)
 
     assert served.read("execution-delivery", None, None) == built_in.read("execution-delivery", None, None)
     selection = {"capabilityId": _CAPABILITY_ID}
     assert served.read("capability-authority", selection, None) == built_in.read("capability-authority", selection, None)
+    assert builtins.__sda_host_request_calls__ == 2  # type: ignore[attr-defined]
     assert _DELIVERY_ID in authority_reads
     assert _CAPABILITY_ID in authority_reads
+    delattr(builtins, "__sda_host_request_calls__")
+
+
+def test_a_mechanic_the_runner_and_the_registry_both_bind_is_refused(tmp_path: Path, bound: KernelBootConfiguration) -> None:
+    # D15: a host rule never overrides the runner's; both binding one mechanic is
+    # a conflict.
+    fixture = _at_the_port()
+    _execute_configuration(fixture["runDeclaredGraph"])["overlayBindings"].append(copy.deepcopy(fixture["hostOverlayBindings"][0]))
+    provider = resolve_declared_read_port(_host_boot(tmp_path, fixture, fixture["hostCapability"]))
+    served = create_data_access(query=_RecordingEstate(fixture["runDeclaredGraph"], None, fixture["executionDelivery"]),
+                                authority=_GROUND, declared_read=provider)
+
+    with pytest.raises(RuntimeError,
+                       match="^SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_DUPLICATE:conformance-host-request-port.v1$"):
+        served.read("execution-delivery", None, None)
+
+
+def test_a_provider_the_runner_and_the_registry_both_declare_is_refused(tmp_path: Path, bound: KernelBootConfiguration) -> None:
+    # D15: a host provider never replaces the runner's; both declaring one
+    # profile is a conflict.
+    fixture = _at_the_port()
+    _execute_configuration(fixture["runDeclaredGraph"])["providers"].append(_host_provider(tmp_path, fixture))
+    provider = resolve_declared_read_port(_host_boot(tmp_path, fixture, fixture["hostCapability"]))
+    served = create_data_access(query=_RecordingEstate(fixture["runDeclaredGraph"], None, fixture["executionDelivery"]),
+                                authority=_GROUND, declared_read=provider)
+
+    with pytest.raises(RuntimeError, match="^PROVIDER_AUTHORITY_DUPLICATE:conformance-host-request$"):
+        served.read("execution-delivery", None, None)
 
 
 def test_the_built_in_read_step_refuses_outside_the_port_provider() -> None:
@@ -531,9 +585,10 @@ def test_the_built_in_read_step_refuses_outside_the_port_provider() -> None:
 
 
 def test_a_configured_capability_without_a_graph_source_is_refused(tmp_path: Path, bound: KernelBootConfiguration) -> None:
-    provider = resolve_declared_read_port(_bind(tmp_path, {}, **_GENERIC_INVOCATION))
-    served = create_data_access(query=_RecordingEstate(_EXECUTING_RUN_DECLARED_GRAPH), authority=_GROUND,
-                                declared_read=provider)
+    fixture = _at_the_port()
+    provider = resolve_declared_read_port(_host_boot(tmp_path, fixture, None))
+    served = create_data_access(query=_RecordingEstate(fixture["runDeclaredGraph"], None, fixture["executionDelivery"]),
+                                authority=_GROUND, declared_read=provider)
 
     with pytest.raises(RuntimeError, match="^CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED$"):
         served.read("execution-delivery", None, None)

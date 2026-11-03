@@ -17,7 +17,12 @@ from typing import Any
 
 from .authority_read import AuthorityBundle, read_authority
 from .data_access import DataAccess
-from .mechanic_registry import resolve_platform_mechanic, resolve_scheduler_providers
+from .mechanic_registry import read_python_mechanic_registry, resolve_platform_mechanic, resolve_scheduler_providers
+
+# The capability that compiles and runs a delivered capability's graph source:
+# every delivery runs through it, and so does a capability bound at the
+# declared-read port (D13).
+DECLARED_GRAPH_RUNNER = "run-declared-graph"
 
 State = object
 PortContext = dict[str, Any]
@@ -176,7 +181,16 @@ def execute_declared_capability(
                 raise RuntimeError(
                     "PLATFORM_MECHANIC_NOT_DECLARED:" + capability_id + ":" + str(operation.get("portId"))
                 )
+            # The registry's overlay rules and declared providers, the built-in
+            # registry's and the host's provider authority's, reach every port; a
+            # graph runner realizes its plan with them alongside its own
+            # (declared-read port rule D15).
+            registry = read_python_mechanic_registry(context.sda_root, context.provider_authority_path)
             port_context: PortContext = {
+                **({"declaredOverlayBindings": json.loads(json.dumps(registry["overlayBindings"]))}
+                   if isinstance(registry.get("overlayBindings"), list) else {}),
+                **({"declaredProviders": json.loads(json.dumps(registry["declaredProviders"]))}
+                   if isinstance(registry.get("declaredProviders"), list) else {}),
                 "sdaRoot": str(context.sda_root),
                 "providers": scheduler_providers,
                 "invocationChain": context.invocation_chain,

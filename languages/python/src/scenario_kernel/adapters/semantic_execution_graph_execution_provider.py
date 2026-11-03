@@ -24,7 +24,61 @@ from .semantic_execution_graph_overlay_provider import build_semantic_execution_
 _NATIVE_CONTRACT_ADMISSION_ID = "sda-schema-contract-admission.v1"
 
 
-def _plan_from(input_value: object, configuration: object) -> Mapping[str, Any]:
+def realize_overlay(
+    graph: Mapping[str, Any], digest: str, configuration: object, context: Mapping[str, Any] | None
+) -> Mapping[str, Any] | None:
+    """The overlay a graph runner realizes for a plan that carries none.
+
+    From its own overlayBindings and the registry's (declared-read port rule
+    D15) in ``context``, or None when neither declares a rule. Every realization
+    of a delivery's plan uses this, so the plan that runs and the plan its
+    evidence names are one.
+    """
+
+    bindings = configuration.get("overlayBindings") if isinstance(configuration, Mapping) else None
+    registry_rules = context.get("declaredOverlayBindings") if isinstance(context, Mapping) else None
+    registry_rules = registry_rules if isinstance(registry_rules, list) else []
+    if not isinstance(bindings, list):
+        if not registry_rules:
+            return None
+        bindings = []
+    # The registry's rules join the runner's; a mechanic both bind is a
+    # conflict, never a silent override (declared-read port rule D15).
+    bindings = list(bindings)
+    ruled = {entry.get("mechanicId") for entry in bindings if isinstance(entry, Mapping)}
+    for entry in registry_rules:
+        mechanic_id = entry.get("mechanicId") if isinstance(entry, Mapping) else None
+        if not isinstance(mechanic_id, str):
+            raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_INVALID")
+        if mechanic_id in ruled:
+            raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_DUPLICATE:" + mechanic_id)
+        ruled.add(mechanic_id)
+        bindings.append(entry)
+    declared_target = configuration.get("targetId") if isinstance(configuration, Mapping) else None
+    declared_overlay_id = configuration.get("overlayId") if isinstance(configuration, Mapping) else None
+    # Contract admission is scheduler-native. Synthesize its binding so a
+    # compiled graph that declares the mechanic does not fail for want of a
+    # provider row.
+    if not any(
+        isinstance(entry, Mapping) and entry.get("mechanicId") == _NATIVE_CONTRACT_ADMISSION_ID
+        for entry in bindings
+    ):
+        bindings = [
+            *bindings,
+            {
+                "mechanicId": _NATIVE_CONTRACT_ADMISSION_ID,
+                "providerProfileId": _NATIVE_CONTRACT_ADMISSION_ID,
+                "providerProfileDigest": "sha256:" + "0" * 64,
+                "implementationRef": "kernel:native-contract-admission",
+            },
+        ]
+    return build_semantic_execution_graph_overlay(
+        {"targetId": declared_target, "overlayId": declared_overlay_id, "bindings": bindings},
+        {"canonicalGraph": graph, "canonicalGraphDigest": digest},
+    )
+
+
+def _plan_from(input_value: object, configuration: object, context: Mapping[str, Any] | None = None) -> Mapping[str, Any]:
     carrier: object = input_value
     if isinstance(input_value, Mapping) and isinstance(input_value.get("plan"), Mapping):
         carrier = input_value.get("plan")
@@ -38,31 +92,9 @@ def _plan_from(input_value: object, configuration: object) -> Mapping[str, Any]:
     digest = digest_value if isinstance(digest_value, str) else canonical_graph_digest(graph)
     overlay = carrier.get("realizationOverlay")
     if not isinstance(overlay, Mapping):
-        bindings = configuration.get("overlayBindings") if isinstance(configuration, Mapping) else None
-        if not isinstance(bindings, list):
+        overlay = realize_overlay(graph, digest, configuration, context)
+        if overlay is None:
             raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING")
-        declared_target = configuration.get("targetId") if isinstance(configuration, Mapping) else None
-        declared_overlay_id = configuration.get("overlayId") if isinstance(configuration, Mapping) else None
-        # Contract admission is scheduler-native. Synthesize its binding so a
-        # compiled graph that declares the mechanic does not fail for want of a
-        # provider row.
-        if not any(
-            isinstance(entry, Mapping) and entry.get("mechanicId") == _NATIVE_CONTRACT_ADMISSION_ID
-            for entry in bindings
-        ):
-            bindings = [
-                *bindings,
-                {
-                    "mechanicId": _NATIVE_CONTRACT_ADMISSION_ID,
-                    "providerProfileId": _NATIVE_CONTRACT_ADMISSION_ID,
-                    "providerProfileDigest": "sha256:" + "0" * 64,
-                    "implementationRef": "kernel:native-contract-admission",
-                },
-            ]
-        overlay = build_semantic_execution_graph_overlay(
-            {"targetId": declared_target, "overlayId": declared_overlay_id, "bindings": bindings},
-            {"canonicalGraph": graph, "canonicalGraphDigest": digest},
-        )
     merged_overlay = {**overlay, "canonicalGraphDigest": overlay.get("canonicalGraphDigest") or digest}
     # The accepted graph/plan pairs are exact: graph-v2 carriers carry plan v4,
     # graph-v1 carriers carry plan v3. A carrier that declares its own plan type
@@ -154,7 +186,14 @@ def _resolve_contract_admission(
 def execute_semantic_execution_graph(
     configuration: object, input_value: object, context: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
-    plan = _plan_from(input_value, configuration)
+    # The registry's declared providers join the runner's own; a profile both
+    # declare is refused as a duplicate by the declared-provider resolver.
+    declared_providers = context.get("declaredProviders") if isinstance(context, Mapping) else None
+    if isinstance(declared_providers, list) and declared_providers:
+        own = configuration.get("providers") if isinstance(configuration, Mapping) else None
+        configuration = {**(configuration if isinstance(configuration, Mapping) else {}),
+                         "providers": [*(own if isinstance(own, list) else []), *declared_providers]}
+    plan = _plan_from(input_value, configuration, context)
     providers = _resolve_providers(plan, configuration, context)
     if isinstance(input_value, Mapping) and "input" in input_value:
         case_input = input_value["input"]

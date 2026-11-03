@@ -99,13 +99,14 @@ The rules are declared in
 | D5 no kernel routing | The kernel passes every declared read to the bound provider and chooses no source. Pinned documents, the estate, a mix or a recording are the provider's choice. |
 | D6 evidence | The result's identity fields become the identity of the capability authority the kernel assembles from them. A delivery that runs the capability reports that identity (`outcome.evidence.snapshotId`, `projectionDigest`, `viewDefinitionDigest`); a compile-only stop reports no evidence. A provider that answers from a pinned bundle names the pin there. |
 | D7 scope | The kernel's own estate session, its graph statement reads and its declared changes are unchanged. They remain KV-001 debt and leave the kernel at the boot conversion. |
-| D8 parity | D1–D7 and D9–D14 hold in csharp, node and python. |
+| D8 parity | D1–D7 and D9–D15 hold in csharp, node and python. |
 | D9 pass-through | The provider's context carries `builtInRead`: the same request, answered by the kernel's built-in reads on the delivery's own session, pin and impersonation. Calling it is how a provider sends a read to the estate; the kernel still chooses no source. It serves only reads the boot data-access authority declares (`DATA_ACCESS_READ_NOT_DECLARED:<readId>` otherwise). |
 | D10 coherence per capability | The reads that assemble one capability (authority, closure, resolver map, mechanics) share one set of identity fields, or the kernel refuses with `DATABASE_AUTHORITY_NOT_COHERENT`. One delivery may read capabilities whose identities differ. Mechanics carried from one capability stand in for another's mechanics read only when they share its identity; otherwise that capability reads its own. A delivery that runs reports `outcome.evidence.authorities`: the identity of every capability authority it read, its own first, once each in read order, including those of the capabilities it composed. |
 | D11 cache | The declaration cache that spans a resident kernel's deliveries is keyed by the estate's declared generation and the envelope's pin, and serves a bound provider's earlier answers under that key. A provider answers the same request the same way while the kernel process runs and that key is unchanged; a host that changes what its provider serves restarts the kernels it serves. |
 | D12 binding configuration | The port's binding entry may declare a `configuration`; the kernel passes it to the provider unchanged, and `{}` when it declares none. |
-| D13 provider on the delivery's session | The port's provider runs on the delivery's data access without the port: its context carries that data access and `builtInRead`, so none of its own reads reach the port. The generic capability-invocation provider's configured form takes the target capability's graph source in its configuration and runs it, with the read request as its input, through the delivery's run capability (the `execution-delivery` read names it). Its scenario output is the result; a configuration without a graph source is refused with `CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED`. The kernel reads no document and checks no digest. |
-| D14 built-in read step | The scheduler provider profile `sda-kernel-built-in-read.v1` sends a cell's input, a `declared-read-request.v1`, to `builtInRead`. It is bound only while a graph runs as the port's provider; anywhere else it refuses with `BUILT_IN_READ_NOT_BOUND`. It is KV-001 debt with `builtInRead`. |
+| D13 provider on the delivery's session | The port's provider runs on the delivery's data access without the port: its context carries that data access and `builtInRead`, so none of its own reads reach the port. The generic capability-invocation provider's configured form takes the target capability's graph source in its configuration and runs it, with the read request as its input, through the declared graph runner every delivery runs through (`run-declared-graph`), never through the capability the `execution-delivery` read names. Its scenario output is the result; a configuration without a graph source is refused with `CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED`. The kernel reads no document and checks no digest. |
+| D14 built-in read step | The scheduler provider profile `sda-kernel-built-in-read.v1` sends a cell's input, a `declared-read-request.v1`, to `builtInRead`. The built-in registry declares its overlay rule, so a graph runner that declares none still realizes it. It is bound only while a graph runs as the port's provider; anywhere else it refuses with `BUILT_IN_READ_NOT_BOUND`. It is KV-001 debt with `builtInRead`. |
+| D15 host provider bindings | The registry, the built-in registry merged with the host's provider authority, may declare `overlayBindings` (mechanic to provider profile, keyed by `mechanicId`) and `declaredProviders` (the graph runner's provider entries, keyed by `providerProfileId`). The carrier hands both to every port, and a graph runner realizes its plan with them alongside its own. A mechanic both bind is refused with `SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_DUPLICATE:<mechanicId>`, a profile both declare with `PROVIDER_AUTHORITY_DUPLICATE:<providerProfileId>`. |
 
 ## 5. What the kernel already provides and keeps
 
@@ -152,6 +153,8 @@ run on another connection, outside the delivery's pin and impersonation.
 | Binding configuration (D12) | `MechanicRegistry.ResolvePlatformBinding`, passed by `DeclaredReadProvider.ReadAsync` | `resolvePlatformBinding`, passed by `resolveDeclaredReadPort` | `resolve_platform_binding`, passed by `resolve_declared_read_port` |
 | Provider on the data access without the port (D13) | `DataAccess.WithoutPort`, one `CarrierContext` per data access | `createDataAccess({ declaredRead: null })`, one carrier per data access | `create_data_access` without `declared_read`, one port context per data access |
 | Configured capability (D13) | `RequestNamedCapabilityInvocationProvider.InvokeConfiguredCapability` | `invokeConfiguredCapability` | `invoke_configured_capability` |
+| Host provider bindings (D15) | `MechanicRegistry` merge; `DeclaredOperationCarrier` port context; `SemanticExecutionGraphExecutionProvider` | `mechanic-registry.mjs` merge; `declared-operation-carrier.mjs`; `semantic-execution-graph-execution-provider.mjs` | `mechanic_registry.py` merge; `declared_operation_carrier.py`; `semantic_execution_graph_execution_provider.py` |
+| One declared graph runner (D13) | `DeclaredOperationCarrier.DeclaredGraphRunner` | `DECLARED_GRAPH_RUNNER` | `DECLARED_GRAPH_RUNNER` |
 | Built-in read step (D14) | `bootstrap/BuiltInReadProvider.cs` | `runtimes/node/built-in-read-provider.mjs` | `platform/built_in_read_provider.py` |
 | `evidence.authorities` (D10) | `DataAccess.AssembledAuthorities`, `AuthorityRead.AuthoritiesSince`, reported by `InvocationBoot` and `CommandCarrier` | recorded per query runner in `authority-read.mjs`, reported by `invocation-boot.mjs` and `command-carrier.mjs` | `DataAccess.assembled_authorities`, `authorities_since`, reported by `invocation_boot.py` and `command_carrier.py` |
 
@@ -181,9 +184,12 @@ Per language, with a provider bound through a host provider authority:
 - a request-named dispatch from a carrier whose capability came from the pinned source assembles the
   dispatched capability from its own reads, and it runs (D10);
 - the binding's declared configuration reaches the provider unchanged (D12);
-- a declared capability bound at the port, whose one cell is the built-in read step, answers every
-  read exactly as the built-in reads do, and its own reads, the run capability's authority among
-  them, are served by the delivery's session (D13, D14);
+- a host capability bound at the port, run the way the estate runs it, answers every read exactly as
+  the built-in reads do: its sources go through the declared graph runner although the execution
+  delivery names the delivery wrapper, its host mechanic is realized from the host's overlay rule and
+  provider, its built-in read step from the kernel's rule, and its own reads are served by the
+  delivery's session (D13–D15);
+- a mechanic the runner and the registry both bind, and a provider both declare, are refused (D15);
 - the built-in read step refuses outside the port's provider (D14);
 - a configured capability without a graph source is refused (D13).
 
@@ -194,6 +200,7 @@ Per language, with a provider bound through a host provider authority:
 - [x] Section 10 decided (D9) and implemented in all three languages.
 - [x] Section 11 decided (D10, D11) and implemented in all three languages.
 - [x] Section 12 decided (D12–D14) and implemented in all three languages.
+- [x] Section 13 decided (D13 and D14 amended, D15) and implemented in all three languages.
 - [ ] The host binds its provider and serves a host operation from its pinned bundle (host work,
       section 6).
 
@@ -292,4 +299,64 @@ through the built-in read step (D14).
 | python | `platform/request_named_capability_invocation_provider.py` | `invoke_configured_capability` |
 
 The capability binds its reading cells to `sda-kernel-built-in-read.v1` to reach the delivery's
-session. Reading the bundle's own files needs a provider module bound by the host; SDA ships none.
+session. Reading the bundle's own files needs a provider the host declares; SDA ships none. The same
+provider authority declares the host's overlay rules and providers (section 13).
+
+## 13. Decided: the graph runner and the host's provider bindings
+
+**Evidence.** sfx-api's request (`sfx-api/docs/request-sda-host-provider-bindings.md`, 2026-11-03)
+ran the kernel built from `1bd400e` against the estate with its provider authority bound. The first
+declared read failed with `PLATFORM_MECHANIC_NOT_DECLARED:execute-declared-capability:read-execution-capability-authority`.
+- **The runner.** D13 as first shipped ran the bound capability through the capability the
+  `execution-delivery` read names. In the estate that is `execute-declared-capability`, the
+  delivery wrapper. Every kernel runs a delivered capability's graph through `run-declared-graph`
+  and reads nothing else from the delivery's identity. D13 was wrong.
+- **The bindings.** The estate's graph runner realizes a compiled plan from its execute port's own
+  `overlayBindings` and `providers`. No rule there names the host's bundle reader or the built-in
+  read step, and the host has no way to add one without declaring its providers into the estate,
+  which ADR-0020's consequences rule out.
+
+**Why section 8 passed.** Its fixtures matched no estate shape: the `execution-delivery` read named
+`run-declared-graph`, the bound capability was a compiled plan carrying its own realization overlay,
+and the runner's execute port had no configuration. The conformance now runs
+`conformance/declared-read-port/declared-capability-at-the-port.v1.json` in every kernel. That fixture
+has the estate's shape: the delivery names the wrapper, the runner compiles the capability's sources
+and executes them from its own rules, and those rules bind neither the host's mechanic nor the
+built-in read step. Each new test fails on the `1bd400e` kernels.
+
+**Rules.** D13 runs the configured capability through `run-declared-graph`, named once per kernel
+and used by every delivery. D14's overlay rule is the built-in registry's. D15 lets the host's
+provider authority declare `overlayBindings` and `declaredProviders`; a graph runner uses them
+alongside its own, and an overlap is refused, never overridden.
+
+**For the host.** The provider authority carries the binding of section 12 and:
+
+```json
+{
+  "overlayBindings": [
+    { "mechanicId": "<the host's mechanic>", "providerProfileId": "<the host's profile>",
+      "providerProfileDigest": "sha256:...", "implementationRef": "..." }
+  ],
+  "declaredProviders": [
+    { "providerProfileId": "<the host's profile>", "...": "the entry, in the form the runner's providers take" }
+  ]
+}
+```
+
+A mechanic or profile the estate's runner already declares cannot be redeclared by the host: it is a
+conflict. A host provider of its own needs an identity the estate's runner does not declare, or the
+estate's copy is retired by an estate change.
+
+**The host's own conformance.** sfx-api wrote `HostProviderBindingsInDeliveryConformanceTests.cs` and
+`conformance/declared-read-port/host-provider-bindings-in-delivery.v1.json`: full deliveries, not
+compile stops, whose capabilities bind host mechanics with host-declared programs, beside the
+estate runner's copy of a shared provider. They found one more divergence: the boot realized the
+plan a second time for the delivery's `evidence.graph`, from the runner's rules alone, so a delivery
+that used the host's rules failed after it ran. Every realization now goes through one function
+(`RealizeOverlay`, `realizeOverlay`, `realize_overlay`), and the evidence names the plan that ran.
+The tests run in all three kernels (`host-provider-bindings-in-delivery.conformance.test.mjs`,
+`test_host_provider_bindings_in_delivery.py`). Porting them showed two more parity gaps, now
+closed: node reported no `evidence.graph`, and python's testimony records lacked members their
+schemas require (`graphId`, `canonicalGraphDigest`, `realizedGraphDigest`, and the input, authority
+and outcome digests). Each kernel now validates its testimony against those schemas, as csharp
+already did.

@@ -505,7 +505,7 @@ public static class CommandCarrier
             VaultLocatorBindings = vaultLocatorBindings
         };
         var outcome = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
-            "run-declared-graph", graphSource, context, cancellationToken: cancellationToken);
+            DeclaredOperationCarrier.DeclaredGraphRunner, graphSource, context, cancellationToken: cancellationToken);
         if (outcome is JsonObject outcomeObject
             && (outcomeObject["disposition"]?.GetValue<string>() == "failed"
                 || outcomeObject["code"]?.GetValue<string>() == "CELL_EXECUTION_FAILED"))

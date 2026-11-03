@@ -2,7 +2,7 @@ import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-time
 import { resolveOutput } from './command-output.mjs';
 import { outcomeReturnedFact, stampExecutionFact } from './execution-fact-envelope.mjs';
 import { createHash } from 'node:crypto';
-import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
+import { DECLARED_GRAPH_RUNNER, executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
 import { canonicalInputValue, deriveReading, invokeDeclaredCapabilityInSession, loadExpressionEvaluator, readCliConfiguration, rootAdmissionFacts } from './invocation-boot.mjs';
 import { trustedInvocationRefusal, trustedInvocationRequestDigest, verificationFromEnvironment, verifyTrustedInvocation } from './trusted-invocation-authority.mjs';
@@ -584,7 +584,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
         config.onState = value => { if (subjectPlanState === null && object(value?.canonicalGraph)) subjectPlanState = value; priorOnState?.(value); };
         try {
           const subjectOutcomeResult = await measure('executeCircuitSubject', () => executeDeclaredCapability(
-            { capabilityId: 'run-declared-graph' }, subjectGraph, config));
+            { capabilityId: DECLARED_GRAPH_RUNNER }, subjectGraph, config));
           subjectPlan = subjectPlanState;
           subjectOutcome = subjectOutcomeResult ?? null;
         } finally { config.onState = priorOnState; }
@@ -713,7 +713,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   } else {
     config.onState = capturePlan;
   }
-  const outcome = await measure('executeDeclaredGraph', () => executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, graphSource,
+  const outcome = await measure('executeDeclaredGraph', () => executeDeclaredCapability({ capabilityId: DECLARED_GRAPH_RUNNER }, graphSource,
     stopWhenStateMember === undefined ? config
       : { ...config, stopWhen: state => object(state) && object(state[stopWhenStateMember]) }));
   // The declared stop (`stopWhen.stateMember` on the operation row): the carrier
@@ -780,7 +780,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
         plan: { canonicalGraph: plan?.canonicalGraph ?? null },
         scenarios: graphSource.scenarios ?? [], executionAuthorities: graphSource.executionAuthorities ?? [],
         cellTestimony: outcome?.cellTestimony ?? [], edgeTestimony: outcome?.edgeTestimony ?? [] } };
-      const projection = await executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, projectionSource,
+      const projection = await executeDeclaredCapability({ capabilityId: DECLARED_GRAPH_RUNNER }, projectionSource,
         { ...config, onTestimony: undefined, onState: undefined });
       if (projection?.disposition === 'failed' || projection?.code === 'CELL_EXECUTION_FAILED')
         throw new Error(projection?.error?.message ?? 'OBSERVATION_PROJECTION_FAILED');
@@ -817,7 +817,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
         request.format, selection, selectedScenarioId);
     }
     const presentationOutcome = await measure('executeObservationPresentation', () => executeDeclaredCapability(
-      { capabilityId: 'run-declared-graph' }, presentationSource, { ...config, onTestimony: undefined, onState: undefined }));
+      { capabilityId: DECLARED_GRAPH_RUNNER }, presentationSource, { ...config, onTestimony: undefined, onState: undefined }));
     if (presentationOutcome?.disposition === 'failed' || presentationOutcome?.code === 'CELL_EXECUTION_FAILED') {
       const serialized = JSON.stringify(presentationOutcome);
       throw new Error(presentationOutcome.error?.message ?? presentationOutcome.message

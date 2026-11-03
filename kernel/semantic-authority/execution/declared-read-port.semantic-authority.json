@@ -50,7 +50,7 @@
       },
       {
         "ruleId": "D8.parity",
-        "statement": "D1-D7 and D9-D14 hold in csharp, node and python."
+        "statement": "D1-D7 and D9-D15 hold in csharp, node and python."
       },
       {
         "ruleId": "D9.pass-through",
@@ -70,18 +70,22 @@
       },
       {
         "ruleId": "D13.provider-on-the-delivery-session",
-        "statement": "The port's provider runs on the delivery's data access without the port: its context carries that data access and builtInRead, so none of its own reads reach the port. The generic capability-invocation provider's configured form takes the target capability's graph source in its configuration and runs it, with the read request as its input, through the delivery's run capability (the execution-delivery read names it); its scenario output is the result, and a configuration without a graph source is refused with CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED. The kernel reads no document and checks no digest: the graph source is the binding's data, and pinning it is the host's."
+        "statement": "The port's provider runs on the delivery's data access without the port: its context carries that data access and builtInRead, so none of its own reads reach the port. The generic capability-invocation provider's configured form takes the target capability's graph source in its configuration and runs it, with the read request as its input, through the declared graph runner every delivery runs through (run-declared-graph), never through the capability the execution-delivery read names; its scenario output is the result, and a configuration without a graph source is refused with CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED. The kernel reads no document and checks no digest: the graph source is the binding's data, and pinning it is the host's."
       },
       {
         "ruleId": "D14.built-in-read-step",
-        "statement": "The scheduler provider profile sda-kernel-built-in-read.v1 sends a cell's input, a declared-read-request.v1, to builtInRead. It is bound only while a graph runs as the port's provider; anywhere else it refuses with BUILT_IN_READ_NOT_BOUND. It is KV-001 debt with builtInRead."
+        "statement": "The scheduler provider profile sda-kernel-built-in-read.v1 sends a cell's input, a declared-read-request.v1, to builtInRead; the built-in registry declares its overlay rule, so a graph runner that declares none still realizes it. It is bound only while a graph runs as the port's provider; anywhere else it refuses with BUILT_IN_READ_NOT_BOUND. It is KV-001 debt with builtInRead."
+      },
+      {
+        "ruleId": "D15.host-provider-bindings",
+        "statement": "The registry, the built-in registry merged with the host's provider authority, may declare overlayBindings (mechanic to provider profile, keyed by mechanicId) and declaredProviders (the graph runner's provider entries, keyed by providerProfileId). The carrier hands both to every port it invokes, and a graph runner realizes its plan with them alongside its own overlayBindings and providers. A mechanic both bind is refused with SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_DUPLICATE:<mechanicId>, and a profile both declare with PROVIDER_AUTHORITY_DUPLICATE:<providerProfileId>: a host declaration never overrides the estate's."
       }
     ]
   },
   "rationale": "A host's own behaviour is declared (1) authority whose home ADR-0019 section 6 names as estate/API/host data. Which source holds it, how it is pinned, and how it is routed against the consumer's estate are provider semantics. The kernel already resolves every declaration through declared reads, and already resolves any port through the generic resolver; making the reads one operation on a host-bound port keeps the kernel to resolver work and leaves every source decision with the host.",
   "enforcement": {
     "structural": "kernel/schemas/declared-read-request.v1.schema.json and kernel/schemas/declared-read-result.v1.schema.json are the operation's contracts.",
-    "semantic": "Each producer's declared-read-port conformance tests bind a provider through a host provider authority and prove D1-D6 and D9-D14, including one delivery whose capabilities come from two sources and a declared capability bound at the port whose answers equal the built-in reads; with nothing bound they prove the built-in reads serve unchanged."
+    "semantic": "Each producer's declared-read-port conformance tests bind a provider through a host provider authority and prove D1-D6 and D9-D15, including one delivery whose capabilities come from two sources, and a host capability bound at the port and run the way the estate runs it (conformance/declared-read-port/declared-capability-at-the-port.v1.json): an execution delivery that names the delivery wrapper, a graph runner that compiles the capability's sources and binds neither the host's mechanic nor the built-in read step. With nothing bound they prove the built-in reads serve unchanged."
   },
-  "status": "admitted 2026-11-02 (docs/request-host-selected-declared-read-provider.md, ADR-0020); D9 admitted 2026-11-02; D10 and D11 admitted 2026-11-03 (request section 11); D12-D14 admitted 2026-11-03 (request section 12)"
+  "status": "admitted 2026-11-02 (docs/request-host-selected-declared-read-provider.md, ADR-0020); D9 admitted 2026-11-02; D10 and D11 admitted 2026-11-03 (request section 11); D12-D14 admitted 2026-11-03 (request section 12); D13 and D14 amended and D15 admitted 2026-11-03 (request section 13)"
 }

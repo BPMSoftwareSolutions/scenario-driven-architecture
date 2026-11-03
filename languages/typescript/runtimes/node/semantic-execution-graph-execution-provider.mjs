@@ -16,30 +16,51 @@ const NATIVE_CONTRACT_ADMISSION_ID = "sda-schema-contract-admission.v1";
 // `configuration.providers` are imported under `context.sdaRoot`.
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
+// The overlay a graph runner realizes for a plan that carries none, from its
+// own overlayBindings and the registry's (declared-read port rule D15) in
+// `context`, or null when neither declares a rule. Every realization of a
+// delivery's plan uses this, so the plan that runs and the plan its evidence
+// names are one.
+export function realizeOverlay(graph, digest, configuration, context) {
+  const registryRules = Array.isArray(context?.declaredOverlayBindings) ? context.declaredOverlayBindings : [];
+  if (!Array.isArray(configuration?.overlayBindings) && registryRules.length === 0) return null;
+  // The registry's rules join the runner's; a mechanic both bind is a
+  // conflict, never a silent override (declared-read port rule D15).
+  const declared = [...(configuration?.overlayBindings ?? [])];
+  const ruled = new Set(declared.map(entry => entry?.mechanicId));
+  for (const entry of registryRules) {
+    if (typeof entry?.mechanicId !== "string") throw new Error("SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_INVALID");
+    if (ruled.has(entry.mechanicId)) throw new Error("SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_DUPLICATE:" + entry.mechanicId);
+    ruled.add(entry.mechanicId);
+    declared.push(entry);
+  }
+  // Contract admission is scheduler-native. Synthesize its binding so a compiled
+  // graph that declares the mechanic does not fail for want of a provider row.
+  const bindings = declared.some(entry => entry?.mechanicId === NATIVE_CONTRACT_ADMISSION_ID)
+    ? declared
+    : [...declared, {
+      mechanicId: NATIVE_CONTRACT_ADMISSION_ID,
+      providerProfileId: NATIVE_CONTRACT_ADMISSION_ID,
+      providerProfileDigest: `sha256:${"0".repeat(64)}`,
+      implementationRef: "kernel:native-contract-admission"
+    }];
+  return buildSemanticExecutionGraphOverlay(
+    { targetId: configuration?.targetId, overlayId: configuration?.overlayId, bindings },
+    { canonicalGraph: graph, canonicalGraphDigest: digest });
+}
+
 // Resolve the plan from the carrier. When the overlay is absent it is built
 // from the declared `configuration.overlayBindings` rule; a missing overlay
 // digest is bound from the canonical graph bytes.
-function resolvePlan(input, configuration) {
+function resolvePlan(input, configuration, context) {
   const carrier = isObject(input?.plan) ? input.plan : input;
   const graph = isObject(carrier) ? (carrier.canonicalGraph ?? carrier.graph) : undefined;
   if (!isObject(graph)) throw new Error("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING");
   const digest = carrier.canonicalGraphDigest ?? canonicalGraphDigest(graph);
   let overlay = carrier.realizationOverlay;
   if (!isObject(overlay)) {
-    if (!Array.isArray(configuration?.overlayBindings)) throw new Error("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING");
-    // Contract admission is scheduler-native. Synthesize its binding so a compiled
-    // graph that declares the mechanic does not fail for want of a provider row.
-    const bindings = configuration.overlayBindings.some(entry => entry?.mechanicId === NATIVE_CONTRACT_ADMISSION_ID)
-      ? configuration.overlayBindings
-      : [...configuration.overlayBindings, {
-        mechanicId: NATIVE_CONTRACT_ADMISSION_ID,
-        providerProfileId: NATIVE_CONTRACT_ADMISSION_ID,
-        providerProfileDigest: `sha256:${"0".repeat(64)}`,
-        implementationRef: "kernel:native-contract-admission"
-      }];
-    overlay = buildSemanticExecutionGraphOverlay(
-      { targetId: configuration.targetId, overlayId: configuration.overlayId, bindings },
-      { canonicalGraph: graph, canonicalGraphDigest: digest });
+    overlay = realizeOverlay(graph, digest, configuration, context);
+    if (overlay === null) throw new Error("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING");
   }
   if (overlay.canonicalGraphDigest === undefined) overlay = { ...overlay, canonicalGraphDigest: digest };
   // The carrier stamps the plan pair: graph-v1 graph bytes ride plan v3,
@@ -110,7 +131,11 @@ function resolveContractAdmission(plan, context) {
 }
 
 export async function executeSemanticExecutionGraph(configuration, input, context = {}) {
-  const plan = resolvePlan(input, configuration);
+  // The registry's declared providers join the runner's own; a profile both
+  // declare is refused as a duplicate by the declared-provider resolver.
+  if (Array.isArray(context?.declaredProviders) && context.declaredProviders.length > 0)
+    configuration = { ...configuration, providers: [...(configuration?.providers ?? []), ...context.declaredProviders] };
+  const plan = resolvePlan(input, configuration, context);
   const providers = await resolveDeclaredProviders(plan, configuration, context);
   const caseInput = Object.hasOwn(input, "input") ? input.input
     : context.rootInput !== undefined ? context.rootInput

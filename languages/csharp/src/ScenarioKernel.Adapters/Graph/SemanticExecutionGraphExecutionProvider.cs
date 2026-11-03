@@ -54,7 +54,8 @@ public static class SemanticExecutionGraphExecutionProvider
         JsonObject? context = null,
         Func<JsonObject, JsonNode?, string?>? resolveCredential = null)
     {
-        var plan = ResolvePlan(input, configuration);
+        configuration = WithDeclaredProviders(configuration, context);
+        var plan = ResolvePlan(input, configuration, context);
         var caseInput = input is JsonObject carrier && carrier.ContainsKey("input") ? carrier["input"]
             : rootInput ?? input;
         var requiredProfiles = new HashSet<string>(StringComparer.Ordinal);
@@ -117,7 +118,75 @@ public static class SemanticExecutionGraphExecutionProvider
     // Resolve the plan from the carrier. When the overlay is absent it is built
     // from the declared `configuration.overlayBindings` rule; a missing overlay
     // digest is bound from the canonical graph bytes.
-    private static JsonObject ResolvePlan(JsonNode? input, JsonObject configuration)
+    // The registry's declared providers join the runner's own; a profile both
+    // declare is refused as a duplicate by the declared-provider resolver.
+    private static JsonObject WithDeclaredProviders(JsonObject configuration, JsonObject? context)
+    {
+        if (context?["declaredProviders"] is not JsonArray declared || declared.Count == 0) return configuration;
+        var merged = (JsonObject)configuration.DeepClone();
+        var providers = merged["providers"] as JsonArray ?? new JsonArray();
+        foreach (var entry in declared) providers.Add(entry?.DeepClone());
+        merged["providers"] = providers;
+        return merged;
+    }
+
+    /// <summary>
+    /// The overlay a graph runner realizes for a plan that carries none, from
+    /// its own overlayBindings and the registry's (declared-read port rule D15)
+    /// in <paramref name="context"/>, or null when neither declares a rule. Every
+    /// realization of a delivery's plan uses this, so the plan that runs and the
+    /// plan its evidence names are one.
+    /// </summary>
+    public static JsonObject? RealizeOverlay(JsonObject graph, string digest, JsonObject configuration, JsonObject? context)
+    {
+        var registryRules = context?["declaredOverlayBindings"] as JsonArray;
+        if (configuration["overlayBindings"] is not JsonArray bindings)
+        {
+            if (registryRules is not { Count: > 0 }) return null;
+            bindings = new JsonArray();
+        }
+        // Contract admission is scheduler-native. Synthesize its binding so a
+        // compiled graph that declares the mechanic does not fail for want of a
+        // provider row.
+        var rule = new JsonArray();
+        var nativeDeclared = false;
+        var ruled = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in bindings)
+        {
+            rule.Add(node?.DeepClone());
+            if (node?["mechanicId"]?.GetValue<string>() is { } mechanicId) ruled.Add(mechanicId);
+            if (node?["mechanicId"]?.GetValue<string>() == NativeContractAdmissionId) nativeDeclared = true;
+        }
+        // The registry's rules join the runner's; a mechanic both bind is a
+        // conflict, never a silent override (declared-read port rule D15).
+        foreach (var node in registryRules ?? new JsonArray())
+        {
+            var mechanicId = node?["mechanicId"]?.GetValue<string>()
+                ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_INVALID");
+            if (!ruled.Add(mechanicId))
+                throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_DUPLICATE:" + mechanicId);
+            rule.Add(node!.DeepClone());
+            if (mechanicId == NativeContractAdmissionId) nativeDeclared = true;
+        }
+        if (!nativeDeclared)
+            rule.Add(new JsonObject
+            {
+                ["mechanicId"] = NativeContractAdmissionId,
+                ["providerProfileId"] = NativeContractAdmissionId,
+                ["providerProfileDigest"] = "sha256:" + new string('0', 64),
+                ["implementationRef"] = "kernel:native-contract-admission"
+            });
+        return SemanticExecutionGraphOverlayProvider.BuildSemanticExecutionGraphOverlay(
+            new JsonObject
+            {
+                ["targetId"] = configuration["targetId"]?.DeepClone(),
+                ["overlayId"] = configuration["overlayId"]?.DeepClone(),
+                ["bindings"] = rule
+            },
+            new JsonObject { ["canonicalGraph"] = graph.DeepClone(), ["canonicalGraphDigest"] = digest });
+    }
+
+    private static JsonObject ResolvePlan(JsonNode? input, JsonObject configuration, JsonObject? context)
     {
         var carrier = input is JsonObject source && source["plan"] is JsonObject plan
             ? (JsonObject)plan.DeepClone() : input as JsonObject;
@@ -126,36 +195,8 @@ public static class SemanticExecutionGraphExecutionProvider
         var digest = carrier!["canonicalGraphDigest"]?.GetValue<string>() ?? GraphCanonical.CanonicalDigest(graph);
         var overlay = carrier["realizationOverlay"] as JsonObject;
         if (overlay is null)
-        {
-            if (configuration["overlayBindings"] is not JsonArray bindings)
-                throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING");
-            // Contract admission is scheduler-native. Synthesize its binding so a
-            // compiled graph that declares the mechanic does not fail for want of a
-            // provider row.
-            var rule = new JsonArray();
-            var nativeDeclared = false;
-            foreach (var node in bindings)
-            {
-                rule.Add(node?.DeepClone());
-                if (node?["mechanicId"]?.GetValue<string>() == NativeContractAdmissionId) nativeDeclared = true;
-            }
-            if (!nativeDeclared)
-                rule.Add(new JsonObject
-                {
-                    ["mechanicId"] = NativeContractAdmissionId,
-                    ["providerProfileId"] = NativeContractAdmissionId,
-                    ["providerProfileDigest"] = "sha256:" + new string('0', 64),
-                    ["implementationRef"] = "kernel:native-contract-admission"
-                });
-            overlay = SemanticExecutionGraphOverlayProvider.BuildSemanticExecutionGraphOverlay(
-                new JsonObject
-                {
-                    ["targetId"] = configuration["targetId"]?.DeepClone(),
-                    ["overlayId"] = configuration["overlayId"]?.DeepClone(),
-                    ["bindings"] = rule
-                },
-                new JsonObject { ["canonicalGraph"] = graph.DeepClone(), ["canonicalGraphDigest"] = digest });
-        }
+            overlay = RealizeOverlay(graph, digest, configuration, context)
+                ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING");
         if (overlay["canonicalGraphDigest"] is null) overlay["canonicalGraphDigest"] = digest;
         var graphV2 = graph["graphType"]?.GetValue<string>() == "sda-semantic-execution-graph.v2";
         var resolvedPlan = new JsonObject

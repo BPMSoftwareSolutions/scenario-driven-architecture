@@ -39,11 +39,11 @@ public static class RequestNamedCapabilityInvocationProvider
     /// <summary>
     /// The configured-target form (declared-read port rule D13): the binding's
     /// configuration carries the target capability's graph source as data, and
-    /// the target runs with the input as its own through the delivery's declared
-    /// graph runner, read on the carrier's data access. Bound at the
-    /// declared-read port, that data access is the delivery's without the port,
-    /// so none of the target's own reads reach the port. The value is the
-    /// target's scenario output.
+    /// the target runs with the input as its own through the declared graph
+    /// runner every delivery runs through, read on the carrier's data access.
+    /// Bound at the declared-read port, that data access is the delivery's
+    /// without the port, so none of the target's own reads reach the port. The
+    /// value is the target's scenario output.
     /// </summary>
     public static async ValueTask<JsonNode?> InvokeConfiguredCapability(
         JsonObject configuration, JsonNode? input, CarrierContext carrier, CancellationToken cancellationToken)
@@ -55,7 +55,7 @@ public static class RequestNamedCapabilityInvocationProvider
         var graphSource = (JsonObject)declared.DeepClone();
         graphSource["input"] = input?.DeepClone();
         var outcome = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
-            delivery["capabilityId"]!.GetValue<string>(), graphSource, carrier, cancellationToken: cancellationToken);
+            DeclaredOperationCarrier.DeclaredGraphRunner, graphSource, carrier, cancellationToken: cancellationToken);
         return KernelEntry.ScenarioOutput(new JsonObject { ["result"] = outcome?.DeepClone() });
     }
 

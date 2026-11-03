@@ -320,7 +320,7 @@ public static class InvocationBoot
         };
         var outcome = await MeasureAsync("executeDeclaredGraph",
             () => DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
-                "run-declared-graph", graphSource, context, cancellationToken: cancellationToken));
+                DeclaredOperationCarrier.DeclaredGraphRunner, graphSource, context, cancellationToken: cancellationToken));
         if (stopWhenStateMember is not null)
         {
             // The output is the compiled circuit itself. A plan that did not compile is a failure,
@@ -399,7 +399,7 @@ public static class InvocationBoot
             foreach (var declaration in context.Declarations)
                 projectionContext.Declarations[declaration.Key] = declaration.Value;
             var projection = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
-                "run-declared-graph", projectionSource, projectionContext, cancellationToken: cancellationToken);
+                DeclaredOperationCarrier.DeclaredGraphRunner, projectionSource, projectionContext, cancellationToken: cancellationToken);
             if (projection is JsonObject projectionObject
                 && (projectionObject["disposition"]?.GetValue<string>() == "failed"
                     || projectionObject["code"]?.GetValue<string>() == "CELL_EXECUTION_FAILED"))
@@ -483,7 +483,8 @@ public static class InvocationBoot
         if (observedPathDigest is not null) evidence["observedPathDigest"] = observedPathDigest;
         var identity = GraphIdentity(
             captured.GetValueOrDefault("plan"),
-            captured.GetValueOrDefault("executionConfiguration"));
+            captured.GetValueOrDefault("executionConfiguration"),
+            MechanicRegistry.Read(sdaRoot, providerAuthorityPath));
         if (identity is not null) evidence["graph"] = identity;
         var outcomeEnvelope = new JsonObject
         {
@@ -924,7 +925,9 @@ public static class InvocationBoot
         current[segments[^1]] = value;
     }
 
-    private static JsonObject? GraphIdentity(JsonNode? plan, JsonNode? executionConfiguration)
+    // The evidence names the plan the graph runner realized: the same rules,
+    // the runner's and the registry's, through the same realization.
+    private static JsonObject? GraphIdentity(JsonNode? plan, JsonNode? executionConfiguration, JsonObject registry)
     {
         if (plan is not JsonObject planObject || planObject["canonicalGraph"] is not JsonObject graph) return null;
         var canonical = planObject["canonicalGraphDigest"]?.GetValue<string>();
@@ -935,17 +938,11 @@ public static class InvocationBoot
             ["canonicalGraphDigest"] = canonical
         };
         var overlay = planObject["realizationOverlay"] as JsonObject;
-        if (overlay is null && executionConfiguration is JsonObject configuration
-            && configuration["overlayBindings"] is JsonArray bindings)
+        if (overlay is null && executionConfiguration is JsonObject configuration)
         {
-            overlay = SemanticExecutionGraphOverlayProvider.BuildSemanticExecutionGraphOverlay(
-                new JsonObject
-                {
-                    ["targetId"] = configuration["targetId"]?.DeepClone(),
-                    ["overlayId"] = configuration["overlayId"]?.DeepClone(),
-                    ["bindings"] = bindings.DeepClone()
-                },
-                new JsonObject { ["canonicalGraph"] = graph.DeepClone(), ["canonicalGraphDigest"] = canonical });
+            var context = new JsonObject();
+            if (registry["overlayBindings"] is JsonArray registryRules) context["declaredOverlayBindings"] = registryRules.DeepClone();
+            overlay = SemanticExecutionGraphExecutionProvider.RealizeOverlay(graph, canonical, configuration, context);
         }
         if (overlay is not null)
             identity["realizedGraphDigest"] = SemanticExecutionGraphScheduler.RealizedGraphDigest(canonical, overlay);

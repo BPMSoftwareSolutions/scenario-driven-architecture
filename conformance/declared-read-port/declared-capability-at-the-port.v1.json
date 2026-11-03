@@ -1,0 +1,91 @@
+{
+  "fixtureType": "sda-declared-read-port-fixture.v1",
+  "fixtureId": "declared-capability-at-the-port",
+  "meaning": "A host capability bound at the declared-read port (rules D13-D15), run the way the estate runs it. The execution-delivery read names the delivery wrapper, not a graph runner; the graph runner compiles the capability's SEJ sources and executes the plan from its own overlay rules, which bind no mechanic of the host's and not the built-in read step. The host's provider authority declares the host's overlay rule and its provider; each kernel's conformance adds its own language's provider entry.",
+  "executionDelivery": {
+    "capabilityId": "execute-declared-capability",
+    "requestExpression": "request",
+    "resultExpression": "result"
+  },
+  "runDeclaredGraph": {
+    "capabilityId": "run-declared-graph",
+    "rootScenarioId": "run-declared-graph",
+    "executionAuthorities": [
+      {
+        "owningScenarioId": "run-declared-graph",
+        "operations": [
+          { "kind": "invoke-port", "portId": "compile" },
+          { "kind": "invoke-port", "portId": "execute" }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "portBindings": [
+        {
+          "portId": "compile",
+          "platformCapabilityId": "sda-semantic-execution-graph-compilation-port.v1",
+          "configuration": {}
+        },
+        {
+          "portId": "execute",
+          "platformCapabilityId": "sda-semantic-execution-graph-execution-port.v1",
+          "configuration": {
+            "overlayBindings": [
+              {
+                "mechanicId": "estate-only-mechanic.v1",
+                "providerProfileId": "estate-only-provider",
+                "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "implementationRef": "estate:estate-only-provider"
+              }
+            ],
+            "providers": []
+          }
+        }
+      ]
+    }
+  },
+  "hostCapability": {
+    "capability": { "capabilityId": "conformance-host-read", "rootScenarioId": "conformance-host-read" },
+    "scenarios": [
+      {
+        "scenarioId": "conformance-host-read",
+        "input": { "inputId": "conformance-host-read-request", "contract": { "contractId": "declared-read-request.v1" } },
+        "event": { "eventId": "conformance-host-read-requested", "executionAuthorityId": "conformance-host-read.v1" },
+        "outcome": {
+          "outcomeId": "conformance-host-read-answered",
+          "contract": { "contractId": "declared-read-result.v1" },
+          "terminal": true
+        }
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "conformance-host-read.v1",
+        "owningScenarioId": "conformance-host-read",
+        "operations": [
+          { "operationId": "conformance-host-read.request", "kind": "invoke-port", "portId": "request" },
+          { "operationId": "conformance-host-read.session", "kind": "invoke-port", "portId": "session" }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+      "interfaces": [],
+      "portBindings": [
+        { "portId": "request", "platformCapabilityId": "conformance-host-request-port.v1", "configuration": {} },
+        { "portId": "session", "platformCapabilityId": "sda-kernel-built-in-read.v1", "configuration": {} }
+      ]
+    }
+  },
+  "hostOverlayBindings": [
+    {
+      "mechanicId": "conformance-host-request-port.v1",
+      "providerProfileId": "conformance-host-request",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "host:conformance-host-request"
+    }
+  ],
+  "hostProviderProfileId": "conformance-host-request"
+}

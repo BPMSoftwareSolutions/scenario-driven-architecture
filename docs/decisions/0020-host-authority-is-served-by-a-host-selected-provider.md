@@ -48,9 +48,11 @@ routing rule also broke every host request that invokes a consumer capability.
    names every capability authority it read, with its own identity.
 7. **The host's provider may be a declared capability.** The host binds the port to the generic
    capability-invocation provider with the capability's graph source in the binding's configuration,
-   ADR-0017's recursion. That provider runs on the delivery's data access without the port, and a
-   graph reaches the delivery's session through the built-in read step. The kernel loads no host
-   document and checks no pin.
+   ADR-0017's recursion. That provider runs it through the same graph runner every delivery uses,
+   on the delivery's data access without the port, and a graph reaches the delivery's session
+   through the built-in read step. The host's provider authority declares the overlay rules and
+   providers its capabilities use; they join the estate's runner's, and an overlap is refused. The
+   kernel loads no host document and checks no pin.
 
 ## Consequences
 

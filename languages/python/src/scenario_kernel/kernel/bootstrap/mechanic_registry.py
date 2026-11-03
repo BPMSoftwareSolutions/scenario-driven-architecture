@@ -28,13 +28,15 @@ _REGISTRIES: dict[str, dict[str, Any]] = {}
 
 def _merge_registry(built_in: Mapping[str, Any], host: Mapping[str, Any]) -> dict[str, Any]:
     merged = json.loads(json.dumps(built_in))
-    for section in ("graphProviderProfiles", "schedulerProviders", "contractAdmissions", "eventPorts", "stateProjections", "executionPatterns"):
+    for section in ("graphProviderProfiles", "schedulerProviders", "contractAdmissions", "eventPorts", "stateProjections", "executionPatterns",
+                    "overlayBindings", "declaredProviders"):
         host_entries = host.get(section)
         if not isinstance(host_entries, list):
             continue
         target = merged.setdefault(section, [])
         identity = (
-            "providerProfileId" if section == "schedulerProviders"
+            "providerProfileId" if section in ("schedulerProviders", "declaredProviders")
+            else "mechanicId" if section == "overlayBindings"
             else "profileId" if section == "graphProviderProfiles"
             else "patternType" if section == "executionPatterns"
             else "platformCapabilityId"

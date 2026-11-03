@@ -1321,3 +1321,28 @@ def test_graph_v1_plans_still_execute_byte_identically_on_the_serial_token_loop(
     assert result["outcome"] == fixture["input"]
     assert result["observedPathDigest"] == fixture["expected"]["observedPathDigest"]
     assert len(result["cellTestimony"]) == 2
+
+
+def test_cell_and_edge_testimony_validate_against_their_declared_schemas() -> None:
+    """Every testimony record the scheduler writes is admitted by its declared
+    schema, as the C# and Node kernels' conformance proves for theirs."""
+
+    from scenario_kernel.adapters.core import _matches_schema
+
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((repository_root / "conformance/execution-graph/fixtures/cross-target-selection.plan.v3.json").read_text())
+    documents: dict[str, Any] = {}
+    for name in ("cell-execution-testimony.schema.json", "edge-execution-testimony.schema.json",
+                 "execution-display-entry.schema.json", "semantic-primitives.schema.json"):
+        schema = json.loads((repository_root / "kernel" / "schemas" / name).read_text(encoding="utf-8"))
+        documents[name] = schema
+        documents[str(schema["$id"])] = schema
+
+    result = SemanticExecutionGraphScheduler(fixture["plan"], _cross_target_providers()).execute(
+        fixture["input"], fixture["rootExecutionId"])
+
+    assert len(result["cellTestimony"]) == 2 and len(result["edgeTestimony"]) == 1
+    for record in result["cellTestimony"]:
+        assert _matches_schema(documents["cell-execution-testimony.schema.json"], record, documents=documents), record
+    for record in result["edgeTestimony"]:
+        assert _matches_schema(documents["edge-execution-testimony.schema.json"], record, documents=documents), record

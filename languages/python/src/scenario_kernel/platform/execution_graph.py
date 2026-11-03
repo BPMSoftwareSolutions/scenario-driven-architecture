@@ -328,6 +328,10 @@ class SemanticExecutionGraphScheduler:
         if self._overlay.get("canonicalGraphDigest") != plan.get("canonicalGraphDigest"):
             raise ValueError("CANONICAL_TOPOLOGY_DIVERGENCE")
         self._plan_type = str(plan_type)
+        # The graph identity every testimony record carries
+        # (cell-execution-testimony and edge-execution-testimony schemas).
+        self._canonical_graph_digest = str(plan["canonicalGraphDigest"])
+        self._realized_graph_digest = realized_graph_digest(self._canonical_graph_digest, self._overlay)
         # Graph-v2 admission is the shared resolver's ruling, computed from
         # host facts before any provider can run. Missing or unadmitted
         # execution features and undeclared broadcast dispatch authorities
@@ -491,6 +495,7 @@ class SemanticExecutionGraphScheduler:
                     semantic_address = str(cell["semanticAddress"])
                     cell_testimony.append({
                         "testimonyType": "cell-execution-testimony.v1",
+                        **self._cell_identity(cell, token["input"], token["input"]),
                         "cellId": cell_id,
                         "cellAltitude": cell.get("altitude"),
                         "cellExecutionId": execution_id,
@@ -575,6 +580,7 @@ class SemanticExecutionGraphScheduler:
             semantic_address = str(cell["semanticAddress"])
             cell_entry: dict[str, Any] = {
                 "testimonyType": "cell-execution-testimony.v1",
+                **self._cell_identity(cell, token["input"], outcome),
                 "cellId": cell_id,
                 "cellAltitude": cell.get("altitude"),
                 "cellExecutionId": execution_id,
@@ -635,6 +641,7 @@ class SemanticExecutionGraphScheduler:
                 target_address = str(self._cells[str(edge["to"]["cellId"])]["semanticAddress"])
                 edge_testimony.append({
                     "testimonyType": "edge-execution-testimony.v1",
+                    **self._edge_identity(edge, outcome),
                     "edgeId": edge["edgeId"],
                     "sourceCellExecutionId": execution_id,
                     "destinationCellId": edge["to"]["cellId"],
@@ -1190,6 +1197,7 @@ class SemanticExecutionGraphScheduler:
         address = str(cell["semanticAddress"])
         cell_entry: dict[str, Any] = {
             "testimonyType": "cell-execution-testimony.v1",
+            **self._cell_identity(cell, token.input, outcome.value),
             "cellId": token.cell_id,
             "cellAltitude": cell.get("altitude"),
             "cellExecutionId": execution_id,
@@ -1246,7 +1254,8 @@ class SemanticExecutionGraphScheduler:
                 if self._project_binding is None:
                     raise RuntimeError(f"UNDECLARED_EDGE_BINDING_MECHANIC: '{binding_authority_id}'")
                 edge_input = self._project_binding(binding_authority_id, edge_input)
-            self._v2_record_edge_testimony(invocation, edge, execution_id, "admitted", edge_iteration_id, edge_started_at, edge_started_mono)
+            self._v2_record_edge_testimony(invocation, edge, execution_id, "admitted", edge_iteration_id, edge_started_at, edge_started_mono,
+                                           outcome.value)
             destination = str(edge["to"]["cellId"])
             destination_cell = self._cells[destination]
             iteration = (
@@ -1371,7 +1380,33 @@ class SemanticExecutionGraphScheduler:
                     iteration_id=token.iteration_id,
                     broadcast_activation_key=token.broadcast_activation_key,
                 ))
-        self._v2_record_edge_testimony(invocation, edge, execution_id, admission, edge_iteration_id, started_at, started_mono)
+        self._v2_record_edge_testimony(invocation, edge, execution_id, admission, edge_iteration_id, started_at, started_mono,
+                                       outcome.value)
+
+    # The members the testimony schemas require beyond a record's own: the
+    # graph identity, and the input, authority and outcome digests, held as
+    # the C# and Node schedulers hold them.
+    def _cell_identity(self, cell: Mapping[str, Any], input_value: object, outcome_value: object) -> dict[str, Any]:
+        execution = cell.get("execution") or {}
+        return {
+            "graphId": self._graph["graphId"],
+            "canonicalGraphDigest": self._canonical_graph_digest,
+            "realizedGraphDigest": self._realized_graph_digest,
+            "inputContractId": (cell.get("input") or {}).get("contractId"),
+            "inputDigest": digest(input_value),
+            "executionAuthorityId": execution.get("authorityId"),
+            "authorityDigest": execution.get("authorityDigest"),
+            "outcomeDigest": digest(outcome_value),
+        }
+
+    def _edge_identity(self, edge: Mapping[str, Any], source_outcome: object) -> dict[str, Any]:
+        return {
+            "graphId": self._graph["graphId"],
+            "canonicalGraphDigest": self._canonical_graph_digest,
+            "edgeAuthorityDigest": edge.get("authorityDigest"),
+            "sourceOutcomeDigest": digest(source_outcome),
+            "destinationPortId": (edge.get("to") or {}).get("portId"),
+        }
 
     def _v2_record_edge_testimony(
         self,
@@ -1382,11 +1417,13 @@ class SemanticExecutionGraphScheduler:
         iteration_id: str | None,
         started_at: str,
         started_mono: float,
+        source_outcome: object = None,
     ) -> None:
         destination = str(edge["to"]["cellId"])
         target_address = str(self._cells[destination]["semanticAddress"])
         entry: dict[str, Any] = {
             "testimonyType": "edge-execution-testimony.v1",
+            **self._edge_identity(edge, source_outcome),
             "edgeId": edge["edgeId"],
             "sourceCellExecutionId": source_execution_id,
             "destinationCellId": destination,

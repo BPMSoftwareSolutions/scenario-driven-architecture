@@ -19,7 +19,7 @@ from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
 from .authority_read import authorities_since, read_authority
 from .data_access import DataAccess, content_bytes
 from .database_read_session import ReadSessionEvidence
-from .declared_operation_carrier import CarrierContext, execute_declared_capability
+from .declared_operation_carrier import DECLARED_GRAPH_RUNNER, CarrierContext, execute_declared_capability
 from .delivery_observation import DELIVERY_OBSERVATION_MEMBER, well_formed_delivery_observation
 from .invocation_boot import (
     derive_reading,
@@ -529,7 +529,7 @@ def _serve_reader_operation(
     graph_source: dict[str, Any] = copy.deepcopy(dict(bundle.graph_source))
     graph_source["input"] = reader_input
     context = CarrierContext(sda_root=sda_root, data_access=data_access, host={"readQuery": read_query})
-    outcome = execute_declared_capability("run-declared-graph", graph_source, context)
+    outcome = execute_declared_capability(DECLARED_GRAPH_RUNNER, graph_source, context)
     if isinstance(outcome, Mapping) and (
         outcome.get("disposition") == "failed" or outcome.get("code") == "CELL_EXECUTION_FAILED"
     ):

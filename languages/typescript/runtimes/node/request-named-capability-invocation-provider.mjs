@@ -1,6 +1,6 @@
 import { bindValueAt, valueAt } from "./native-mechanic-primitives.mjs";
 import { invokeDeclaredCapabilityInSession } from "../../src/kernel/bootstrap/invocation-boot.mjs";
-import { executeDeclaredCapability } from "../../src/kernel/bootstrap/declared-operation-carrier.mjs";
+import { DECLARED_GRAPH_RUNNER, executeDeclaredCapability } from "../../src/kernel/bootstrap/declared-operation-carrier.mjs";
 import { readExecutionDelivery } from "../../src/kernel/bootstrap/delivery-read.mjs";
 import { stampExecutionFact } from "../../src/kernel/bootstrap/execution-fact-envelope.mjs";
 import { narrowTrustedInvocationContext, trustedInvocationRequestDigest }
@@ -222,8 +222,8 @@ export async function invokeRequestNamedCapability(configuration, input, context
 
 // The configured-target form (declared-read port rule D13): the binding's
 // configuration carries the target capability's graph source as data, and the
-// target runs with the input as its own through the delivery's declared graph
-// runner, read on the carrier's data access. Bound at the declared-read port,
+// target runs with the input as its own through the declared graph runner every
+// delivery runs through, read on the carrier's data access. Bound at the declared-read port,
 // that data access is the delivery's without the port, so none of the target's
 // own reads reach the port. The value is the target's scenario output.
 export async function invokeConfiguredCapability(configuration, input, context) {
@@ -232,6 +232,6 @@ export async function invokeConfiguredCapability(configuration, input, context) 
   const delivery = await readExecutionDelivery({ dataAccess: context.dataAccess });
   context.deliveryTarget ??= delivery.defaultTarget;
   const graphSource = { ...structuredClone(declared), input: structuredClone(input) };
-  const outcome = await executeDeclaredCapability({ capabilityId: delivery.capabilityId }, graphSource, context);
+  const outcome = await executeDeclaredCapability({ capabilityId: DECLARED_GRAPH_RUNNER }, graphSource, context);
   return scenarioOutput({ result: outcome });
 }

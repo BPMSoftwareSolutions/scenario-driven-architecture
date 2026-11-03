@@ -12,11 +12,12 @@ const sdaBaseUrl = sdaRoot => pathToFileURL(String(sdaRoot).replace(/\\/g, '/').
 
 function mergeRegistry(builtIn, host) {
   const merged = structuredClone(builtIn);
-  for (const section of ['graphProviderProfiles', 'schedulerProviders', 'contractAdmissions', 'eventPorts', 'stateProjections', 'executionPatterns']) {
+  for (const section of ['graphProviderProfiles', 'schedulerProviders', 'contractAdmissions', 'eventPorts', 'stateProjections', 'executionPatterns', 'overlayBindings', 'declaredProviders']) {
     const hostEntries = host?.[section];
     if (!Array.isArray(hostEntries)) continue;
     const target = Array.isArray(merged[section]) ? merged[section] : (merged[section] = []);
-    const identity = section === 'schedulerProviders' ? 'providerProfileId'
+    const identity = section === 'schedulerProviders' || section === 'declaredProviders' ? 'providerProfileId'
+      : section === 'overlayBindings' ? 'mechanicId'
       : section === 'graphProviderProfiles' ? 'profileId'
         : section === 'executionPatterns' ? 'patternType' : 'platformCapabilityId';
     const present = new Set(target.map(entry => entry?.[identity]));

@@ -121,7 +121,8 @@ internal static class DeclaredCompileHarness
     // row binds the compile port to the real compilation provider. The reads
     // are stubs; the compiler and the mechanic resolution are the kernel's own.
     internal static async Task<DataAccess> DeclaredDataAccessAsync(JsonObject fixtureSources, JsonObject runDeclaredGraphSource,
-        DeclaredReadProvider? declaredRead = null, Action? onBuiltInRead = null, List<string>? authorityReads = null)
+        DeclaredReadProvider? declaredRead = null, Action? onBuiltInRead = null, List<string>? authorityReads = null,
+        JsonObject? executionDelivery = null)
     {
         var authority = new JsonObject
         {
@@ -135,7 +136,7 @@ internal static class DeclaredCompileHarness
         {
             onBuiltInRead?.Invoke();
             if (statement == AuthorityStatement) authorityReads?.Add(input?["capabilityId"]?.GetValue<string>() ?? string.Empty);
-            return Task.FromResult<JsonNode?>(StubRead(statement, input, fixtureSources, runDeclaredGraphSource));
+            return Task.FromResult<JsonNode?>(StubRead(statement, input, fixtureSources, runDeclaredGraphSource, executionDelivery));
         });
         return await DataAccess.CreateAsync(query, authority, declaredRead: declaredRead);
     }
@@ -148,7 +149,8 @@ internal static class DeclaredCompileHarness
     };
 
     private static JsonObject StubRead(
-        string statement, JsonNode? input, JsonObject fixtureSources, JsonObject runDeclaredGraphSource)
+        string statement, JsonNode? input, JsonObject fixtureSources, JsonObject runDeclaredGraphSource,
+        JsonObject? executionDelivery)
     {
         var result = new JsonObject
         {
@@ -162,17 +164,22 @@ internal static class DeclaredCompileHarness
                 result["recordsets"] = new JsonArray(
                     new JsonArray(new JsonObject
                     {
-                        ["configuration"] = new JsonObject
+                        ["configuration"] = (executionDelivery ?? new JsonObject
                         {
                             ["capabilityId"] = RunDeclaredGraphCapabilityId,
                             ["requestExpression"] = "request",
                             ["resultExpression"] = "result"
-                        }.ToJsonString(),
+                        }).ToJsonString(),
                         ["provider_id"] = "u3-conformance-provider"
                     }),
                     new JsonArray(new JsonObject { ["default_target"] = "u3-conformance-target" }));
                 return result;
             case AuthorityStatement:
+                // A declared delivery wrapper is not a graph runner the estate
+                // serves as one.
+                if (executionDelivery?["capabilityId"]?.GetValue<string>() is { } wrapper
+                    && wrapper != RunDeclaredGraphCapabilityId && input?["capabilityId"]?.GetValue<string>() == wrapper)
+                    throw new InvalidOperationException("CAPABILITY_NOT_FOUND:" + wrapper);
                 var graphSource = input?["capabilityId"]?.GetValue<string>() == RunDeclaredGraphCapabilityId
                     ? runDeclaredGraphSource : fixtureSources;
                 result["recordsets"] = new JsonArray(new JsonArray(new JsonObject

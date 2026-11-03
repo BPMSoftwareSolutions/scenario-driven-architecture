@@ -1,0 +1,1200 @@
+{
+  "fixtureType": "sda-declared-read-port-fixture.v1",
+  "fixtureId": "host-provider-bindings-in-delivery",
+  "meaning": "The host's provider bindings (rules D13-D15) in a delivery, run the way the estate runs one. The execution-delivery read names the delivery wrapper; the graph runner compiles SEJ sources and executes the plan from its own overlay rules, which are the estate's SEJ rules and an estate copy of a provider (conformance-shared-port.v1 to conformance-shared), and which bind no mechanic of the host's and not the built-in read step. The host's provider authority declares its overlay rules and its declared providers. Each kernel's conformance adds its own language's declared programs: the host's, which answer hostOutput (conformance-host-pass answers its input), and the runner's estate copy, which answers estateOutput. deliveredHostMechanic, deliveredSharedV2 and deliveredSharedV1 are capabilities a delivery runs. atThePortDeclaredProgram and hostDeclaredRead are capabilities bound at the declared-read port: hostDeclaredRead answers the reads of ownedCapability from its own SEJ under pin and passes every other read to the built-in read step through a selection.",
+  "executionDelivery": {
+    "capabilityId": "execute-declared-capability",
+    "requestExpression": "request",
+    "resultExpression": "result"
+  },
+  "runDeclaredGraph": {
+    "capabilityId": "run-declared-graph",
+    "rootScenarioId": "run-declared-graph",
+    "executionAuthorities": [
+      {
+        "owningScenarioId": "run-declared-graph",
+        "operations": [
+          {
+            "kind": "invoke-port",
+            "portId": "compile"
+          },
+          {
+            "kind": "invoke-port",
+            "portId": "execute"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "portBindings": [
+        {
+          "portId": "compile",
+          "platformCapabilityId": "sda-semantic-execution-graph-compilation-port.v1",
+          "configuration": {}
+        },
+        {
+          "portId": "execute",
+          "platformCapabilityId": "sda-semantic-execution-graph-execution-port.v1",
+          "configuration": {
+            "overlayBindings": [
+              {
+                "mechanicId": "sda-authority-transformation-port.v1",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "object",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "literal",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "format",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "path",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "array",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "let",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "identity",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "base64-decode-utf8",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "equals",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "filter",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "length",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "try-parse-json",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "canonicalize",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "directed-graph-closure",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "escape-html",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "every",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "find",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "flat-map",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "greater-than",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "if",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "includes",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "intersects",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "join",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "json-stringify",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "lower-case",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "map",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "merge",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "object-values",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "parse-json",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "sha256",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "some",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "trim",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "unique",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "add",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "structural-equals",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "subtract",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "multiply",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "divide",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "modulo",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "lookup",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "call",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "refuse",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "matches",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "type",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "object-entries",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "object-from-entries",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "json-canonical",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "document-select",
+                "providerProfileId": "sda-semantic-value-graph-provider.v1",
+                "providerProfileDigest": "sha256:aca6d8863f8ab4557ab31692c6d67cb42a15a98ca2a38fab863db6c14f00d9fd",
+                "implementationRef": "sda-semantic-value-graph-provider.v1"
+              },
+              {
+                "mechanicId": "conformance-shared-port.v1",
+                "providerProfileId": "conformance-shared",
+                "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "implementationRef": "estate:conformance-shared"
+              }
+            ],
+            "providers": []
+          }
+        }
+      ]
+    }
+  },
+  "hostOverlayBindings": [
+    {
+      "mechanicId": "conformance-host-echo-port.v1",
+      "providerProfileId": "conformance-host-echo",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "host:conformance-host-echo"
+    },
+    {
+      "mechanicId": "conformance-shared-port.v2",
+      "providerProfileId": "conformance-shared.v2",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "host:conformance-shared.v2"
+    },
+    {
+      "mechanicId": "conformance-host-pass-port.v1",
+      "providerProfileId": "conformance-host-pass",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "host:conformance-host-pass"
+    }
+  ],
+  "hostRuleForTheEstateCopy": {
+    "mechanicId": "conformance-shared-port.v1",
+    "providerProfileId": "conformance-shared",
+    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "implementationRef": "host:conformance-shared"
+  },
+  "deliveredHostMechanic": {
+    "capability": {
+      "capabilityId": "conformance-host-echo",
+      "rootScenarioId": "conformance-host-echo"
+    },
+    "scenarios": [
+      {
+        "scenarioId": "conformance-host-echo",
+        "input": {
+          "inputId": "conformance-host-echo-request",
+          "contract": {
+            "contractId": "conformance-host-echo-request.v1"
+          }
+        },
+        "event": {
+          "eventId": "conformance-host-echo-requested",
+          "executionAuthorityId": "conformance-host-echo.v1"
+        },
+        "outcome": {
+          "outcomeId": "conformance-host-echo-answered",
+          "contract": {
+            "contractId": "conformance-host-echo-result.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "scenarioOutcomes": [
+      {
+        "scenarioId": "conformance-host-echo",
+        "variants": [
+          {
+            "variantId": "RETURNED",
+            "classification": "success"
+          }
+        ]
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "conformance-host-echo.v1",
+        "owningScenarioId": "conformance-host-echo",
+        "operations": [
+          {
+            "operationId": "conformance-host-echo.answer",
+            "kind": "invoke-port",
+            "portId": "answer"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "answer",
+          "platformCapabilityId": "conformance-host-echo-port.v1",
+          "configuration": {}
+        }
+      ]
+    }
+  },
+  "deliveredSharedV2": {
+    "capability": {
+      "capabilityId": "conformance-shared-v2",
+      "rootScenarioId": "conformance-shared-v2"
+    },
+    "scenarios": [
+      {
+        "scenarioId": "conformance-shared-v2",
+        "input": {
+          "inputId": "conformance-shared-v2-request",
+          "contract": {
+            "contractId": "conformance-shared-v2-request.v1"
+          }
+        },
+        "event": {
+          "eventId": "conformance-shared-v2-requested",
+          "executionAuthorityId": "conformance-shared-v2.v1"
+        },
+        "outcome": {
+          "outcomeId": "conformance-shared-v2-answered",
+          "contract": {
+            "contractId": "conformance-shared-result.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "scenarioOutcomes": [
+      {
+        "scenarioId": "conformance-shared-v2",
+        "variants": [
+          {
+            "variantId": "RETURNED",
+            "classification": "success"
+          }
+        ]
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "conformance-shared-v2.v1",
+        "owningScenarioId": "conformance-shared-v2",
+        "operations": [
+          {
+            "operationId": "conformance-shared-v2.answer",
+            "kind": "invoke-port",
+            "portId": "answer"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "answer",
+          "platformCapabilityId": "conformance-shared-port.v2",
+          "configuration": {}
+        }
+      ]
+    }
+  },
+  "deliveredSharedV1": {
+    "capability": {
+      "capabilityId": "conformance-shared-v1",
+      "rootScenarioId": "conformance-shared-v1"
+    },
+    "scenarios": [
+      {
+        "scenarioId": "conformance-shared-v1",
+        "input": {
+          "inputId": "conformance-shared-v1-request",
+          "contract": {
+            "contractId": "conformance-shared-v1-request.v1"
+          }
+        },
+        "event": {
+          "eventId": "conformance-shared-v1-requested",
+          "executionAuthorityId": "conformance-shared-v1.v1"
+        },
+        "outcome": {
+          "outcomeId": "conformance-shared-v1-answered",
+          "contract": {
+            "contractId": "conformance-shared-result.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "scenarioOutcomes": [
+      {
+        "scenarioId": "conformance-shared-v1",
+        "variants": [
+          {
+            "variantId": "RETURNED",
+            "classification": "success"
+          }
+        ]
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "conformance-shared-v1.v1",
+        "owningScenarioId": "conformance-shared-v1",
+        "operations": [
+          {
+            "operationId": "conformance-shared-v1.answer",
+            "kind": "invoke-port",
+            "portId": "answer"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "answer",
+          "platformCapabilityId": "conformance-shared-port.v1",
+          "configuration": {}
+        }
+      ]
+    }
+  },
+  "atThePortDeclaredProgram": {
+    "capability": {
+      "capabilityId": "conformance-host-pass-read",
+      "rootScenarioId": "conformance-host-pass-read"
+    },
+    "scenarios": [
+      {
+        "scenarioId": "conformance-host-pass-read",
+        "input": {
+          "inputId": "conformance-host-pass-read-request",
+          "contract": {
+            "contractId": "declared-read-request.v1"
+          }
+        },
+        "event": {
+          "eventId": "conformance-host-pass-read-requested",
+          "executionAuthorityId": "conformance-host-pass-read.v1"
+        },
+        "outcome": {
+          "outcomeId": "conformance-host-pass-read-answered",
+          "contract": {
+            "contractId": "declared-read-result.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "scenarioOutcomes": [
+      {
+        "scenarioId": "conformance-host-pass-read",
+        "variants": [
+          {
+            "variantId": "RETURNED",
+            "classification": "success"
+          }
+        ]
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "conformance-host-pass-read.v1",
+        "owningScenarioId": "conformance-host-pass-read",
+        "operations": [
+          {
+            "operationId": "conformance-host-pass-read.request",
+            "kind": "invoke-port",
+            "portId": "request"
+          },
+          {
+            "operationId": "conformance-host-pass-read.session",
+            "kind": "invoke-port",
+            "portId": "session"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "request",
+          "platformCapabilityId": "conformance-host-pass-port.v1",
+          "configuration": {}
+        },
+        {
+          "portId": "session",
+          "platformCapabilityId": "sda-kernel-built-in-read.v1",
+          "configuration": {}
+        }
+      ]
+    }
+  },
+  "ownedCapability": {
+    "capability": {
+      "capabilityId": "conformance-owned",
+      "rootScenarioId": "conformance-owned"
+    },
+    "scenarios": [
+      {
+        "scenarioId": "conformance-owned",
+        "input": {
+          "inputId": "conformance-owned-request",
+          "contract": {
+            "contractId": "conformance-owned-request.v1"
+          }
+        },
+        "event": {
+          "eventId": "conformance-owned-requested",
+          "executionAuthorityId": "conformance-owned.v1"
+        },
+        "outcome": {
+          "outcomeId": "conformance-owned-answered",
+          "contract": {
+            "contractId": "conformance-owned-result.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "scenarioOutcomes": [
+      {
+        "scenarioId": "conformance-owned",
+        "variants": [
+          {
+            "variantId": "RETURNED",
+            "classification": "success"
+          }
+        ]
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "conformance-owned.v1",
+        "owningScenarioId": "conformance-owned",
+        "operations": [
+          {
+            "operationId": "conformance-owned.answer",
+            "kind": "invoke-port",
+            "portId": "answer"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "answer",
+          "platformCapabilityId": "conformance-host-echo-port.v1",
+          "configuration": {}
+        }
+      ]
+    }
+  },
+  "hostDeclaredRead": {
+    "capability": {
+      "capabilityId": "conformance-host-declared-read",
+      "rootScenarioId": "conformance-host-declared-read"
+    },
+    "scenarios": [
+      {
+        "scenarioId": "conformance-host-declared-read",
+        "input": {
+          "inputId": "conformance-host-declared-read-request",
+          "contract": {
+            "contractId": "declared-read-request.v1"
+          }
+        },
+        "event": {
+          "eventId": "conformance-host-declared-read-requested",
+          "executionAuthorityId": "conformance-host-declared-read.v1"
+        },
+        "outcome": {
+          "outcomeId": "conformance-host-declared-read-answered",
+          "contract": {
+            "contractId": "conformance-host-route.v1"
+          },
+          "terminal": false
+        }
+      },
+      {
+        "scenarioId": "conformance-host-declared-read-source",
+        "input": {
+          "inputId": "conformance-host-declared-read-source-request",
+          "contract": {
+            "contractId": "conformance-host-route.v1"
+          }
+        },
+        "event": {
+          "eventId": "conformance-host-declared-read-source-requested",
+          "executionAuthorityId": "conformance-host-declared-read-source.v1"
+        },
+        "outcome": {
+          "outcomeId": "conformance-host-declared-read-source-answered",
+          "contract": {
+            "contractId": "declared-read-result.v1"
+          },
+          "terminal": true
+        }
+      },
+      {
+        "scenarioId": "conformance-host-declared-read-session",
+        "input": {
+          "inputId": "conformance-host-declared-read-session-request",
+          "contract": {
+            "contractId": "conformance-host-route.v1"
+          }
+        },
+        "event": {
+          "eventId": "conformance-host-declared-read-session-requested",
+          "executionAuthorityId": "conformance-host-declared-read-session.v1"
+        },
+        "outcome": {
+          "outcomeId": "conformance-host-declared-read-session-answered",
+          "contract": {
+            "contractId": "declared-read-result.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "scenarioOutcomes": [
+      {
+        "scenarioId": "conformance-host-declared-read",
+        "variants": [
+          {
+            "variantId": "HELD",
+            "classification": "success"
+          },
+          {
+            "variantId": "PASSED",
+            "classification": "success"
+          }
+        ]
+      },
+      {
+        "scenarioId": "conformance-host-declared-read-source",
+        "variants": [
+          {
+            "variantId": "RETURNED",
+            "classification": "success"
+          }
+        ]
+      },
+      {
+        "scenarioId": "conformance-host-declared-read-session",
+        "variants": [
+          {
+            "variantId": "RETURNED",
+            "classification": "success"
+          }
+        ]
+      }
+    ],
+    "transitions": [
+      {
+        "transitionId": "conformance-host-declared-read.held",
+        "from": {
+          "scenarioId": "conformance-host-declared-read",
+          "outcomeId": "conformance-host-declared-read-answered",
+          "contractId": "conformance-host-route.v1"
+        },
+        "to": {
+          "scenarioId": "conformance-host-declared-read-source",
+          "inputId": "conformance-host-declared-read-source-request",
+          "contractId": "conformance-host-route.v1"
+        },
+        "topologyKind": "selection",
+        "selectsVariant": "HELD",
+        "edgeGroupId": "conformance-host-declared-read.route"
+      },
+      {
+        "transitionId": "conformance-host-declared-read.passed",
+        "from": {
+          "scenarioId": "conformance-host-declared-read",
+          "outcomeId": "conformance-host-declared-read-answered",
+          "contractId": "conformance-host-route.v1"
+        },
+        "to": {
+          "scenarioId": "conformance-host-declared-read-session",
+          "inputId": "conformance-host-declared-read-session-request",
+          "contractId": "conformance-host-route.v1"
+        },
+        "topologyKind": "selection",
+        "selectsVariant": "PASSED",
+        "edgeGroupId": "conformance-host-declared-read.route"
+      }
+    ],
+    "edgeGroups": [
+      {
+        "groupId": "conformance-host-declared-read.route",
+        "kind": "selection",
+        "edgeIds": [
+          "edge:conformance-host-declared-read.held",
+          "edge:conformance-host-declared-read.passed"
+        ],
+        "policy": "exactly-one",
+        "exhaustive": true,
+        "exclusive": true
+      }
+    ],
+    "executionAuthorities": [
+      {
+        "id": "conformance-host-declared-read.v1",
+        "owningScenarioId": "conformance-host-declared-read",
+        "operations": [
+          {
+            "operationId": "conformance-host-declared-read.route",
+            "kind": "invoke-port",
+            "portId": "route"
+          }
+        ]
+      },
+      {
+        "id": "conformance-host-declared-read-source.v1",
+        "owningScenarioId": "conformance-host-declared-read-source",
+        "operations": [
+          {
+            "operationId": "conformance-host-declared-read-source.answer",
+            "kind": "invoke-port",
+            "portId": "answer"
+          }
+        ]
+      },
+      {
+        "id": "conformance-host-declared-read-session.v1",
+        "owningScenarioId": "conformance-host-declared-read-session",
+        "operations": [
+          {
+            "operationId": "conformance-host-declared-read-session.request",
+            "kind": "invoke-port",
+            "portId": "request"
+          },
+          {
+            "operationId": "conformance-host-declared-read-session.read",
+            "kind": "invoke-port",
+            "portId": "session"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "route",
+          "platformCapabilityId": "sda-authority-transformation-port.v1",
+          "configuration": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "equals",
+                "left": {
+                  "op": "type",
+                  "value": {
+                    "op": "path",
+                    "path": "input.capabilityId"
+                  }
+                },
+                "right": {
+                  "op": "literal",
+                  "value": "string"
+                }
+              },
+              "then": {
+                "op": "if",
+                "when": {
+                  "op": "equals",
+                  "left": {
+                    "op": "path",
+                    "path": "input.capabilityId"
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": "conformance-owned"
+                  }
+                },
+                "then": {
+                  "op": "object",
+                  "fields": {
+                    "route": {
+                      "op": "literal",
+                      "value": "HELD"
+                    },
+                    "readId": {
+                      "op": "path",
+                      "path": "readId"
+                    }
+                  }
+                },
+                "else": {
+                  "op": "object",
+                  "fields": {
+                    "route": {
+                      "op": "literal",
+                      "value": "PASSED"
+                    },
+                    "request": {
+                      "op": "path",
+                      "path": ""
+                    }
+                  }
+                }
+              },
+              "else": {
+                "op": "object",
+                "fields": {
+                  "route": {
+                    "op": "literal",
+                    "value": "PASSED"
+                  },
+                  "request": {
+                    "op": "path",
+                    "path": ""
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "portId": "answer",
+          "platformCapabilityId": "sda-authority-transformation-port.v1",
+          "configuration": {
+            "expression": {
+              "op": "let",
+              "bindings": {
+                "readId": {
+                  "op": "path",
+                  "path": "readId"
+                }
+              },
+              "value": {
+                "op": "object",
+                "fields": {
+                  "recordsets": {
+                    "op": "if",
+                    "when": {
+                      "op": "equals",
+                      "left": {
+                        "op": "path",
+                        "path": "",
+                        "from": "readId"
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "capability-authority"
+                      }
+                    },
+                    "then": {
+                      "op": "array",
+                      "items": [
+                        {
+                          "op": "array",
+                          "items": [
+                            {
+                              "op": "object",
+                              "fields": {
+                                "capability_id": {
+                                  "op": "literal",
+                                  "value": "conformance-owned"
+                                },
+                                "scenario_id": {
+                                  "op": "literal",
+                                  "value": "conformance-owned"
+                                },
+                                "namespace_id": {
+                                  "op": "literal",
+                                  "value": null
+                                },
+                                "graph_source": {
+                                  "op": "json-stringify",
+                                  "value": {
+                                    "op": "literal",
+                                    "value": {
+                                      "capability": {
+                                        "capabilityId": "conformance-owned",
+                                        "rootScenarioId": "conformance-owned"
+                                      },
+                                      "scenarios": [
+                                        {
+                                          "scenarioId": "conformance-owned",
+                                          "input": {
+                                            "inputId": "conformance-owned-request",
+                                            "contract": {
+                                              "contractId": "conformance-owned-request.v1"
+                                            }
+                                          },
+                                          "event": {
+                                            "eventId": "conformance-owned-requested",
+                                            "executionAuthorityId": "conformance-owned.v1"
+                                          },
+                                          "outcome": {
+                                            "outcomeId": "conformance-owned-answered",
+                                            "contract": {
+                                              "contractId": "conformance-owned-result.v1"
+                                            },
+                                            "terminal": true
+                                          }
+                                        }
+                                      ],
+                                      "scenarioOutcomes": [
+                                        {
+                                          "scenarioId": "conformance-owned",
+                                          "variants": [
+                                            {
+                                              "variantId": "RETURNED",
+                                              "classification": "success"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "transitions": [],
+                                      "executionAuthorities": [
+                                        {
+                                          "id": "conformance-owned.v1",
+                                          "owningScenarioId": "conformance-owned",
+                                          "operations": [
+                                            {
+                                              "operationId": "conformance-owned.answer",
+                                              "kind": "invoke-port",
+                                              "portId": "answer"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "interfaceAuthority": {
+                                        "interfaceAuthorityType": "consumer-interface-authority.v1",
+                                        "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+                                        "interfaces": [],
+                                        "portBindings": [
+                                          {
+                                            "portId": "answer",
+                                            "platformCapabilityId": "conformance-host-echo-port.v1",
+                                            "configuration": {}
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                },
+                                "cli_configuration": {
+                                  "op": "literal",
+                                  "value": null
+                                },
+                                "documents": {
+                                  "op": "literal",
+                                  "value": null
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "else": {
+                      "op": "if",
+                      "when": {
+                        "op": "equals",
+                        "left": {
+                          "op": "path",
+                          "path": "",
+                          "from": "readId"
+                        },
+                        "right": {
+                          "op": "literal",
+                          "value": "capability-closure"
+                        }
+                      },
+                      "then": {
+                        "op": "literal",
+                        "value": [
+                          []
+                        ]
+                      },
+                      "else": {
+                        "op": "if",
+                        "when": {
+                          "op": "equals",
+                          "left": {
+                            "op": "path",
+                            "path": "",
+                            "from": "readId"
+                          },
+                          "right": {
+                            "op": "literal",
+                            "value": "mechanic-definitions"
+                          }
+                        },
+                        "then": {
+                          "op": "literal",
+                          "value": [
+                            []
+                          ]
+                        },
+                        "else": {
+                          "op": "refuse",
+                          "code": "HOST_SOURCE_READ_NOT_HELD"
+                        }
+                      }
+                    }
+                  },
+                  "snapshotId": {
+                    "op": "literal",
+                    "value": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+                  },
+                  "projectionDigest": {
+                    "op": "literal",
+                    "value": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+                  },
+                  "viewDefinitionDigest": {
+                    "op": "literal",
+                    "value": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "portId": "request",
+          "platformCapabilityId": "sda-authority-transformation-port.v1",
+          "configuration": {
+            "expression": {
+              "op": "path",
+              "path": "request"
+            }
+          }
+        },
+        {
+          "portId": "session",
+          "platformCapabilityId": "sda-kernel-built-in-read.v1",
+          "configuration": {}
+        }
+      ]
+    }
+  },
+  "pin": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "hostOutput": {
+    "from": "host"
+  },
+  "estateOutput": {
+    "from": "estate"
+  }
+}

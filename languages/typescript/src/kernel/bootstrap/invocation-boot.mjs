@@ -8,12 +8,15 @@ import { readExecutionDelivery } from './delivery-read.mjs';
 import { declarationsFor } from './declaration-cache.mjs';
 import { outcomeReturnedFact, stampExecutionFact } from './execution-fact-envelope.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
-import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
+import { DECLARED_GRAPH_RUNNER, executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
 import { trustedInvocationRefusal, trustedInvocationRequestDigest, verificationFromEnvironment, verifyTrustedInvocation } from './trusted-invocation-authority.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { bindDeclaredReadProvider, resolveDeclaredReadPort } from './declared-read-port.mjs';
 import { executionGraphCapturedRecord } from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
+import { realizedGraphDigest } from '../../../runtimes/node/semantic-execution-graph/normalizer.js';
+import { realizeOverlay } from '../../../runtimes/node/semantic-execution-graph-execution-provider.mjs';
+import { readNodeMechanicRegistry } from './mechanic-registry.mjs';
 import { createSynchronousSchemaAdmission } from '../../../runtimes/node/schema-contract-admission-provider.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -259,7 +262,10 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   // record cannot be built from is kept and fails the invocation once the
   // carrier returns (the carrier's state seam does not propagate), so it is
   // never dropped silently.
-  const capturePlan = value => {
+  let executionConfiguration = null;
+  const capturePlan = (value, operation, binding) => {
+    if (executionConfiguration === null && Array.isArray(binding?.configuration?.overlayBindings))
+      executionConfiguration = binding.configuration;
     if (plan !== null || !object(value) || !object(value.canonicalGraph)) return;
     plan = value;
     if (instanceRootExecutionId === null) instanceRootExecutionId = 'execution:' + value.canonicalGraph.graphId;
@@ -333,7 +339,7 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   graphSource.input = input;
   const display = graphSource?.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli')?.configuration?.display
     ?? cli.display ?? null;
-  const outcome = await measure('executeDeclaredGraph', () => executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, graphSource, executionContext));
+  const outcome = await measure('executeDeclaredGraph', () => executeDeclaredCapability({ capabilityId: DECLARED_GRAPH_RUNNER }, graphSource, executionContext));
   if (capturedRecordFailure !== null) throw capturedRecordFailure;
   let displayProjection = null;
   if (display?.transformationId && request.display === true) {
@@ -362,7 +368,23 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
       evidence: { timings, authoritySource: 'DATABASE', bodyStorage: 'NOT_REQUESTED', managedAdmission: 'NOT_REQUESTED',
         snapshotId: bundle.authority.snapshotId, projectionDigest: bundle.authority.projectionDigest,
         viewDefinitionDigest: bundle.authority.viewDefinitionDigest, authorities: authoritiesSince(readQuery, authoritiesFrom),
-        readSession: sessionEvidence } } };
+        readSession: sessionEvidence,
+        ...(await graphIdentity(plan, executionConfiguration, sdaRoot, bootConfiguration?.providerAuthorityPath)) } } };
+}
+
+// The evidence names the plan the graph runner realized: the same rules, the
+// runner's and the registry's, through the same realization.
+async function graphIdentity(plan, executionConfiguration, sdaRoot, providerAuthorityPath) {
+  if (!object(plan) || !object(plan.canonicalGraph) || typeof plan.canonicalGraphDigest !== 'string') return {};
+  const graph = { graphId: plan.canonicalGraph.graphId, canonicalGraphDigest: plan.canonicalGraphDigest };
+  let overlay = object(plan.realizationOverlay) ? plan.realizationOverlay : null;
+  if (overlay === null && object(executionConfiguration)) {
+    const registry = await readNodeMechanicRegistry(sdaRoot, providerAuthorityPath ?? null);
+    overlay = realizeOverlay(plan.canonicalGraph, plan.canonicalGraphDigest, executionConfiguration,
+      Array.isArray(registry.overlayBindings) ? { declaredOverlayBindings: registry.overlayBindings } : {});
+  }
+  if (overlay !== null) graph.realizedGraphDigest = realizedGraphDigest(plan.canonicalGraph, overlay);
+  return { graph };
 }
 
 // The Node bootstrap entry: one end-to-end invocation of a declared capability.
