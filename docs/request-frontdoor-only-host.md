@@ -120,3 +120,43 @@ declared range, and four tagged envelopes through the real carrier answering as 
 **For the host:** set `resident.concurrentEnvelopes` in `kernel-host.json`, give each envelope an
 `envelopeId`, and match each answer line to its envelope by that id. The member is admitted only
 once the estate holds the contract of section 5.
+
+## 7. Decided, next: answers in parts and detached deliveries (R3, R4)
+
+One coherence pin per envelope is law, and an envelope holds its pin and the shared model-write
+lock for its whole life. A stream or a run that waits for minutes inside one envelope would hold
+both across every wait, stalling estate writers and reading a frozen snapshot. So nothing holds a
+pin across a wait: a long delivery is a chain of short envelopes, each with its own session and pin.
+Two kernel built-in ports, bound like the built-in read step (D14), give a declared capability what
+it needs:
+
+- **R3, `sda-kernel-delivery-part.v1`:** a cell sends a value, and the kernel writes it at once as a
+  part line of the current delivery, `{envelopeId, sequence, part}`, before the delivery's final
+  answer. Parts are written in the order sent.
+- **R4, `sda-kernel-detached-delivery.v1`:** a cell admits a declared capability and its input, to
+  run after the current envelope ends, optionally after a declared delay with no session held
+  while it waits, as a new envelope with its own session and pin. It continues either:
+  - **the stream:** the current envelope's own answer is withheld, and the continuation's parts and
+    final answer are the stream's, under the same envelope id. A keep-alive or a session recheck
+    is one more continuation;
+  - **nothing:** it runs on its own, and its outcome goes to the declared `then` capability, never to
+    the host.
+
+  The number of detached deliveries pending or running is a host bound (`resident`), and a full
+  bound refuses the admission. At the end of input the kernel starts no new detached delivery, lets
+  the running ones answer, and exits.
+
+The conformance the host asked for follows: a streamed delivery's parts arrive before its final
+answer, in order; a detached delivery completes after its starter answered and its outcome reaches
+the declared capability; a process-scoped provider's state is seen by a later envelope and by a
+concurrent one.
+
+## 8. Exit criteria
+
+- [x] R1: provider modules live as long as the process, in all three kernels (`235ce5f`).
+- [x] The carrier's rules, the telemetry read and the transport ground are the contract's (`5c3a066`).
+- [x] R2: concurrent tagged envelopes, in all three kernels (`3a5c33e`).
+- [ ] The estate holds the revised contract: the flight of
+      `sfx-embody/sql/migrations/redeclare-kernel-cli-invocation-contract-admission.sql`.
+- [ ] The live-estate tests pass against it, and the commits after `235ce5f` are pushed.
+- [ ] R3 and R4, in all three kernels.
