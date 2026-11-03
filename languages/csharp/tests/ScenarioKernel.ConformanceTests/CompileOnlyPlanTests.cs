@@ -40,7 +40,7 @@ public sealed class CompileOnlyPlanTests
     [Fact]
     public void The_declared_compile_verb_is_admitted_with_no_request_member()
     {
-        var validated = CommandCarrier.Validate(CompileEnvelope(), CompileVocabulary());
+        var validated = CommandCarrier.Validate(CompileEnvelope(), CompileVocabulary(), DeclaredCompileHarness.CliInvocationContract());
         Assert.Equal("compile", validated["verb"]!.GetValue<string>());
         Assert.False(validated.ContainsKey("planOnly"));
     }
@@ -51,7 +51,7 @@ public sealed class CompileOnlyPlanTests
         var envelope = CompileEnvelope();
         ((JsonObject)envelope["request"]!)["planOnly"] = true;
         var refusal = Assert.Throws<DatabaseCommandRejectedException>(
-            () => CommandCarrier.Validate(envelope, CompileVocabulary()));
+            () => CommandCarrier.Validate(envelope, CompileVocabulary(), DeclaredCompileHarness.CliInvocationContract()));
         Assert.Equal("DATABASE_COMMAND_REJECTED", refusal.Message);
     }
 

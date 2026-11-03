@@ -27,12 +27,6 @@ public static class CommandCarrier
     public const string CommandOperationsAuthorityId = "sda-kernel-command-operations.v1";
     public const string CommandOperationsReadId = "provider-authority";
 
-    private static readonly string[] RequestFields =
-    [
-        "object", "verb", "subject", "namespace", "input", "inputType", "query",
-        "as", "scenario", "format", "display", "observationAltitudes", "trustedContext"
-    ];
-
     // The vocabulary is a declaration like any other: a resident kernel reads
     // it once per generation and pin, through the envelope's declaration cache.
     public static Task<JsonObject> ReadOperationsAsync(DataAccess dataAccess, CancellationToken cancellationToken = default) =>
@@ -83,33 +77,19 @@ public static class CommandCarrier
     private static bool OffersAnyFormat(JsonObject spec) => spec["formats"] is JsonArray || IsTrue(spec["formats"]);
 
     /// <summary>
-    /// The declared spec for a request, resolved by the pair (object, verb): a
-    /// row may be keyed object-qualified while carrying the entity verb the
-    /// request uses; a row without a verb member is its own verb.
+    /// The declared spec for a request: the contract's resolution expression
+    /// selects it by the pair (object, verb).
     /// </summary>
-    private static JsonObject? DeclaredOperation(JsonObject commandOperations, JsonObject? request)
-    {
-        if (request is null) return null;
-        if (commandOperations["operations"] is not JsonObject operations) return null;
-        var objectName = request["object"]?.GetValue<string>();
-        var verb = request["verb"]?.GetValue<string>();
-        foreach (var member in operations)
-        {
-            if (member.Value is not JsonObject candidate) continue;
-            if (candidate["object"]?.GetValue<string>() != objectName) continue;
-            if ((candidate["verb"]?.GetValue<string>() ?? member.Key) != verb) continue;
-            return candidate;
-        }
-        return null;
-    }
+    private static JsonObject? DeclaredOperation(JsonObject commandOperations, JsonObject? request, JsonObject contract) =>
+        request is null ? null : CliInvocationContract.ResolveOperation(commandOperations, request, contract)?["value"] as JsonObject;
 
     /// <summary>
     /// The declared operation a closed envelope names: the (object, verb) pair
     /// when the request carries it, otherwise the retained capability operation
     /// keyed by its own operation name.
     /// </summary>
-    private static JsonObject? ResolveOperation(JsonObject commandOperations, string? operation, JsonObject? request) =>
-        DeclaredOperation(commandOperations, request)
+    private static JsonObject? ResolveOperation(JsonObject commandOperations, string? operation, JsonObject? request, JsonObject contract) =>
+        DeclaredOperation(commandOperations, request, contract)
         ?? (operation is not null && commandOperations["operations"] is JsonObject operations
             && operations[operation] is JsonObject direct ? direct : null);
 
@@ -161,19 +141,20 @@ public static class CommandCarrier
         return new JsonObject { ["contractId"] = contractId, ["payload"] = payload };
     }
 
-    public static JsonObject Validate(JsonNode? envelope, JsonObject commandOperations)
+    public static JsonObject Validate(JsonNode? envelope, JsonObject commandOperations, JsonObject cliInvocationContract)
     {
-        if (commandOperations["operations"] is not JsonObject operations)
+        if (commandOperations["operations"] is not JsonObject)
             throw new DatabaseCommandRejectedException("COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED");
-        if (envelope is not JsonObject closed
-            || closed["deliveryType"]?.GetValue<string>() != "sfx-command-delivery.v1"
-            || closed.Any(member => member.Key is not ("deliveryType" or "operation" or "request" or DeliveryObservation.Member))
-            || closed.TryGetPropertyValue(DeliveryObservation.Member, out var observation)
-                && !DeliveryObservation.IsWellFormed(observation))
+        var contract = CliInvocationContract.Document(cliInvocationContract);
+        CliInvocationContract.AdmitCommandOperations(commandOperations, contract);
+        if (!CliInvocationContract.IsDeclaredDelivery(envelope, contract))
             throw new DatabaseCommandRejectedException("DELIVERY_PROTOCOL_REJECTED");
+        var closed = (JsonObject)envelope!;
+        if (closed.TryGetPropertyValue(DeliveryObservation.Member, out var observation))
+            CliInvocationContract.AdmitDeliveryObservation(observation, contract);
         var request = closed["request"] as JsonObject;
-        var operation = closed["operation"]?.GetValue<string>();
-        var spec = ResolveOperation(commandOperations, operation, request);
+        var operation = closed["operation"] is JsonValue operationValue && operationValue.TryGetValue<string>(out var operationName) ? operationName : null;
+        var spec = ResolveOperation(commandOperations, operation, request, contract);
         // An operation row declares its verb; a row without a verb member is its
         // own verb (the retained capability operations). The operation key may
         // therefore be object-qualified while the request carries the verb.
@@ -182,8 +163,9 @@ public static class CommandCarrier
             || request["object"]?.GetValue<string>() != spec["object"]?.GetValue<string>()
             || request["verb"]?.GetValue<string>() != declaredVerb)
             throw new DatabaseCommandRejectedException("DATABASE_OPERATION_NOT_OFFERED");
-        if (request.Any(member => !RequestFields.Contains(member.Key)))
-            throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
+        // The request shape is the contract's own admitted schema; the declared
+        // member set, types and closed-object rule are data, never a carrier table.
+        CliInvocationContract.AdmitRequest(request, contract);
         var subject = spec["subject"]?.GetValue<bool>() == true;
         if (subject != request.ContainsKey("subject") || (subject && !Present(request["subject"])))
             throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
@@ -237,7 +219,7 @@ public static class CommandCarrier
         if (IsTrue(spec["formats"]) && request["format"] is not null)
         {
             var named = request["format"]!.GetValue<string>();
-            if (!DisplayOutput.IsDeclaredFormat(named) && ResolveNamedPresentationOperation(commandOperations, named) is null)
+            if (!CliInvocationContract.IsFormatStyle(named, contract) && ResolveNamedPresentationOperation(commandOperations, named) is null)
                 throw new DatabaseCommandRejectedException("CAPABILITY_FORMAT_NOT_OFFERED");
         }
         // Only the narrated view is formatted. A retained circuit is delivered as
@@ -267,11 +249,13 @@ public static class CommandCarrier
         Action<JsonObject>? onPresentation = null,
         IReadOnlyDictionary<string, string>? vaultLocatorBindings = null,
         DeclaredChangeExecution? executeDeclaredChange = null,
-        string? providerAuthorityPath = null)
+        string? providerAuthorityPath = null,
+        JsonObject? cliInvocationContract = null)
     {
         var authority = commandOperations ?? await ReadOperationsAsync(dataAccess, cancellationToken);
-        var request = Validate(envelope, authority);
-        var spec = ResolveOperation(authority, envelope["operation"]?.GetValue<string>(), request)
+        var contract = cliInvocationContract ?? await CliInvocationContract.ReadAsync(dataAccess);
+        var request = Validate(envelope, authority, contract);
+        var spec = ResolveOperation(authority, envelope["operation"]?.GetValue<string>(), request, contract)
             ?? throw new DatabaseCommandRejectedException("DATABASE_OPERATION_NOT_OFFERED");
         // The operation's declared execution class selects the carrier mechanism:
         // an invocation executes the selected capability, a declared read serves
@@ -303,12 +287,12 @@ public static class CommandCarrier
                 executeDeclaredChange: executeDeclaredChange, providerAuthorityPath: providerAuthorityPath);
             if (capturesPlan && request["format"] is not null)
                 return await ApplyObservationPresentationAsync(
-                    request, authority, result, observedPlan, sdaRoot, dataAccess, sessionEvidence, readQuery,
+                    request, authority, contract, result, observedPlan, sdaRoot, dataAccess, sessionEvidence, readQuery,
                     cancellationToken, credentialStoreRealizationId, vaultLocatorBindings, executeDeclaredChange,
                     providerAuthorityPath);
             return result;
         }
-        return await ServeReaderOperationAsync(request, authority, sdaRoot, dataAccess, sessionEvidence, readQuery,
+        return await ServeReaderOperationAsync(request, authority, contract, sdaRoot, dataAccess, sessionEvidence, readQuery,
             cancellationToken, credentialStoreRealizationId, circuitTestimony: null, circuitPlan: null,
             vaultLocatorBindings: vaultLocatorBindings, executeDeclaredChange: executeDeclaredChange,
             providerAuthorityPath: providerAuthorityPath);
@@ -327,6 +311,7 @@ public static class CommandCarrier
     private static async Task<JsonObject> ApplyObservationPresentationAsync(
         JsonObject request,
         JsonObject authority,
+        JsonObject contract,
         JsonObject result,
         JsonObject? observedPlan,
         string sdaRoot,
@@ -342,7 +327,7 @@ public static class CommandCarrier
         var named = request["format"]!.GetValue<string>();
         if (ResolveNamedPresentationOperation(authority, named) is null)
         {
-            if (DisplayOutput.IsDeclaredFormat(named)) return result;
+            if (CliInvocationContract.IsFormatStyle(named, contract)) return result;
             throw new DatabaseCommandRejectedException("CAPABILITY_FORMAT_NOT_OFFERED");
         }
         if (result["outcome"] is not JsonObject observation)
@@ -356,7 +341,7 @@ public static class CommandCarrier
         };
         if (request["namespace"] is not null)
             presentationRequest["namespace"] = request["namespace"]!.DeepClone();
-        var served = await ServeReaderOperationAsync(presentationRequest, authority, sdaRoot, dataAccess,
+        var served = await ServeReaderOperationAsync(presentationRequest, authority, contract, sdaRoot, dataAccess,
             sessionEvidence, readQuery, cancellationToken, credentialStoreRealizationId,
             circuitTestimony: observationResult, circuitPlan: observedPlan, vaultLocatorBindings: vaultLocatorBindings,
             executeDeclaredChange: executeDeclaredChange, providerAuthorityPath: providerAuthorityPath);
@@ -382,6 +367,7 @@ public static class CommandCarrier
     private static async Task<JsonObject> ServeReaderOperationAsync(
         JsonObject request,
         JsonObject authority,
+        JsonObject contract,
         string sdaRoot,
         DataAccess dataAccess,
         ReadSessionEvidence sessionEvidence,
@@ -396,7 +382,7 @@ public static class CommandCarrier
     {
         var authoritiesFrom = dataAccess.AssembledAuthorities.Count;
         var verb = request["verb"]!.GetValue<string>();
-        var spec = DeclaredOperation(authority, request)
+        var spec = DeclaredOperation(authority, request, contract)
             ?? throw new InvalidOperationException("DATABASE_OPERATION_NOT_OFFERED");
         var selectedScenarioId = request["scenario"]?.GetValue<string>();
         if (selectedScenarioId is null && request["input"] is JsonObject input)

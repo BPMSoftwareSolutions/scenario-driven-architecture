@@ -98,7 +98,7 @@ public sealed class DeliveryObservationConformanceTests
         foreach (var vector in Vectors("admission"))
         {
             var id = vector["vectorId"]!.GetValue<string>();
-            var refused = Record.Exception(() => CommandCarrier.Validate(CompileEnvelope("admission", vector), vocabulary));
+            var refused = Record.Exception(() => CommandCarrier.Validate(CompileEnvelope("admission", vector), vocabulary, DeclaredCompileHarness.CliInvocationContract()));
             if (vector["expect"]!["wellFormed"] is JsonValue wellFormed && !wellFormed.GetValue<bool>())
                 Assert.True(refused is DatabaseCommandRejectedException { Message: "DELIVERY_PROTOCOL_REJECTED" }, id);
             else

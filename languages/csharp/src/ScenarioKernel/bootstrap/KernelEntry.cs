@@ -12,17 +12,6 @@ namespace ScenarioKernel.Bootstrap;
 /// </summary>
 public static class KernelEntry
 {
-    public static readonly string[] ObservationAltitudes = ["scenario", "mechanic", "provider", "physical"];
-
-    private static readonly string[] InputTypes = ["json", "text", "number", "boolean"];
-    private static readonly System.Text.RegularExpressions.Regex CapabilityIdentity =
-        new("^[a-z][a-z0-9.-]*$", System.Text.RegularExpressions.RegexOptions.Compiled);
-    private static readonly System.Text.RegularExpressions.Regex MediaIdentity =
-        new("^[a-f0-9]{64}$", System.Text.RegularExpressions.RegexOptions.Compiled);
-    // A declared provider identity (for example rapidapi/yahoo-finance166): the
-    // entity name is the provider's own declared id, never a kernel table.
-    private static readonly System.Text.RegularExpressions.Regex ProviderIdentity =
-        new("^[A-Za-z0-9][A-Za-z0-9._/-]*$", System.Text.RegularExpressions.RegexOptions.Compiled);
     private static readonly System.Text.RegularExpressions.Regex ErrorCodePattern =
         new(@"\b[A-Z][A-Z0-9_]{2,}\b", System.Text.RegularExpressions.RegexOptions.Compiled);
     // The default delivery bound is the boot's request bound
@@ -275,50 +264,34 @@ public static class KernelEntry
         return parsed;
     }
 
-    private static Parsed ParseCarrier(string[] argv, JsonObject commandOperations)
+    private static Parsed ParseCarrier(string[] argv, JsonObject commandOperations, JsonObject cliInvocationContract)
     {
         var parsed = PreflightCarrier(argv);
         if (parsed.HelpRequested || parsed.Envelope) return parsed;
         if (commandOperations["operations"] is not JsonObject)
             throw new CarrierError("COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED",
                 "The declared operation vocabulary is absent.", 2);
+        var contract = CliInvocationContract.Document(cliInvocationContract);
         if (parsed.Values.TryGetValue("timeout", out var timeoutValue)) ValidateTimeout(timeoutValue!.GetValue<string>());
         var inputType = parsed.Values.TryGetValue("input-type", out var typeNode) ? typeNode!.GetValue<string>() : null;
-        if (inputType is not null && !InputTypes.Contains(inputType))
-            throw new CarrierError("USAGE_ERROR", "--input-type must be json, text, number or boolean.", 2);
+        if (inputType is not null && !CliInvocationContract.InputTypeOffered(inputType, contract))
+            throw new CarrierError("USAGE_ERROR", $"--input-type must be {Alternatives(Declared(contract["inputTypes"]))}.", 2);
         var objectName = parsed.Positionals[0];
         var verb = parsed.Positionals.Count > 1 ? parsed.Positionals[1] : null;
         var operands = parsed.Positionals.Skip(2).ToList();
-        // The entity and operation are resolved against the declared vocabulary:
-        // an operation row names its object and its verb (the key when no verb
-        // member is declared), so a new entity is a row, not a grammar branch.
-        var operations = (JsonObject)commandOperations["operations"]!;
-        JsonObject? spec = null;
-        string? operation = null;
-        if (verb is not null)
-        {
-            foreach (var member in operations)
-            {
-                if (member.Value is not JsonObject candidate) continue;
-                if (candidate["object"]?.GetValue<string>() != objectName) continue;
-                var declaredVerb = candidate["verb"]?.GetValue<string>() ?? member.Key;
-                if (declaredVerb != verb) continue;
-                spec = (JsonObject)candidate.DeepClone();
-                operation = member.Key;
-                break;
-            }
-        }
+        // The entity and operation are resolved by the contract's declared
+        // selection over the operation vocabulary: a new entity is a row, not a
+        // grammar branch.
+        var declared = verb is null ? null : CliInvocationContract.ResolveOperation(
+            commandOperations, new JsonObject { ["object"] = objectName, ["verb"] = verb }, contract);
+        var spec = declared?["value"] as JsonObject;
+        var operation = declared?["key"] is JsonValue key && key.TryGetValue<string>(out var keyText) ? keyText : null;
         if (spec is null || operation is null)
             throw new CarrierError("COMMAND_REJECTED", $"Unknown operation {objectName} {verb}. Run --help.", 2);
         var request = new JsonObject { ["object"] = objectName, ["verb"] = spec["verb"]?.GetValue<string>() ?? operation };
         if (spec["subject"]?.GetValue<bool>() == true)
         {
-            var identity = spec["object"]?.GetValue<string>() switch
-            {
-                "provider" => ProviderIdentity,
-                "media" => MediaIdentity,
-                _ => CapabilityIdentity
-            };
+            var identity = CliInvocationContract.Identity(contract, spec["object"]?.GetValue<string>());
             if (operands.Count != 1 || !identity.IsMatch(operands[0]))
                 throw new CarrierError("USAGE_ERROR",
                     $"Supply one {spec["object"]?.GetValue<string>()} identity for {objectName} {verb}.", 2);
@@ -355,15 +328,16 @@ public static class KernelEntry
         if (altitudes is not null && !isObservation)
             throw new CarrierError("OPTION_NOT_APPLICABLE",
                 "--observation-altitude applies only to observation operations.", 2);
-        if (altitudes is not null && !altitudes.All(altitude => ObservationAltitudes.Contains(altitude!.GetValue<string>())))
+        if (altitudes is not null && !CliInvocationContract.ObservationAltitudesOffered(altitudes, contract))
             throw new CarrierError("OPTION_NOT_APPLICABLE",
-                "--observation-altitude names a semantic altitude: scenario, mechanic, provider, physical.", 2);
+                $"--observation-altitude names a semantic altitude: {string.Join(", ", Declared(contract["observationAltitudes"]))}.", 2);
         if (isObservation)
         {
             if (altitudes is null)
             {
                 var selected = new JsonArray();
-                foreach (var altitude in trace ? ObservationAltitudes : ["scenario"]) selected.Add(altitude);
+                foreach (var altitude in Declared(contract[trace ? "traceObservationAltitudes" : "defaultObservationAltitudes"]))
+                    selected.Add(altitude);
                 request["observationAltitudes"] = selected;
             }
             else request["observationAltitudes"] = altitudes.DeepClone();
@@ -372,6 +346,12 @@ public static class KernelEntry
         parsed.Request = request;
         return parsed;
     }
+
+    private static List<string> Declared(JsonNode? values) =>
+        (values as JsonArray ?? []).OfType<JsonValue>().Select(value => value.GetValue<string>()).ToList();
+
+    private static string Alternatives(List<string> values) =>
+        values.Count == 1 ? values[0] : string.Join(", ", values.Take(values.Count - 1)) + " or " + values[^1];
 
     private static void ValidateTimeout(string value)
     {
@@ -501,7 +481,7 @@ public static class KernelEntry
         JsonObject? commandOperations = null,
         Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default,
-        Func<JsonObject, JsonObject>? prepareEnvelope = null,
+        Func<JsonObject, JsonObject, JsonObject>? prepareEnvelope = null,
         JsonObject? outputContext = null,
         Action<JsonObject>? onPresentation = null,
         bool? declaredTelemetry = null)
@@ -561,10 +541,11 @@ public static class KernelEntry
         JsonObject? commandOperations,
         Action<JsonObject>? onObservation,
         CancellationToken cancellationToken,
-        Func<JsonObject, JsonObject>? prepareEnvelope,
+        Func<JsonObject, JsonObject, JsonObject>? prepareEnvelope,
         JsonObject? outputContext,
         Action<JsonObject>? onPresentation,
-        bool? declaredTelemetry = null)
+        bool? declaredTelemetry = null,
+        JsonObject? cliInvocationContract = null)
     {
         if (prepareEnvelope is not null)
         {
@@ -572,7 +553,8 @@ public static class KernelEntry
             // model pin, reader identity, and admitted data-access authority.
             using var vocabularyTiming = CommandTimeline.Begin("command-vocabulary");
             commandOperations = await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken);
-            envelope = prepareEnvelope(commandOperations);
+            cliInvocationContract ??= await CliInvocationContract.ReadAsync(dataAccess);
+            envelope = prepareEnvelope(commandOperations, cliInvocationContract);
         }
         // A released credential never reaches the observation channel: every
         // record is redacted before anything else reads it, the declared
@@ -606,7 +588,8 @@ public static class KernelEntry
                 credentialStoreRealizationId: bootConfiguration.CredentialVault.RealizationId,
                 vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings,
                 executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration),
-                providerAuthorityPath: bootConfiguration.ProviderAuthorityPath);
+                providerAuthorityPath: bootConfiguration.ProviderAuthorityPath,
+                cliInvocationContract: cliInvocationContract);
             var telemetryDocument = telemetry["outcome"]?["result"]?["outcome"] ?? telemetry["outcome"]?["result"];
             var filterObservation = KernelObservation.CreateObservationFilter(telemetryDocument);
             observationSink = value => onObservation(filterObservation(ReleasedCredentials.Process.Redact(value)));
@@ -617,7 +600,8 @@ public static class KernelEntry
             bootConfiguration.CredentialVault.RealizationId, outputContext,
             onPresentation: onPresentation, vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings,
             executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration),
-            providerAuthorityPath: bootConfiguration.ProviderAuthorityPath);
+            providerAuthorityPath: bootConfiguration.ProviderAuthorityPath,
+            cliInvocationContract: cliInvocationContract);
         return new SessionCommandExecution(result, observationSink);
     }
 
@@ -762,10 +746,10 @@ public static class KernelEntry
                 return residentExit;
             }
             var parsed = preflight;
-            JsonObject PrepareEnvelope(JsonObject operations)
+            JsonObject PrepareEnvelope(JsonObject operations, JsonObject contract)
             {
                 commandOperations = operations;
-                parsed = ParseCarrier(argv, commandOperations);
+                parsed = ParseCarrier(argv, commandOperations, contract);
                 var request = parsed.Request ?? throw new CarrierError("USAGE_ERROR", "A command operand is required.", 2);
                 var effective = (JsonObject)request.DeepClone();
                 // Human mode is the declared display reading; a machine reading
@@ -777,7 +761,7 @@ public static class KernelEntry
                 if (input is not null) effective["input"] = input;
                 return new JsonObject
                 {
-                    ["deliveryType"] = "sfx-command-delivery.v1",
+                    ["deliveryType"] = contract["deliveryType"]!.DeepClone(),
                     ["operation"] = parsed.Verb,
                     ["request"] = effective
                 };

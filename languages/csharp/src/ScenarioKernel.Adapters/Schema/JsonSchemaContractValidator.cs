@@ -25,7 +25,7 @@ public sealed class JsonSchemaContractValidator : IContractValidator
         "minLength", "maxLength", "pattern",
         "minimum", "maximum",
         "minItems", "maxItems", "uniqueItems", "items", "contains",
-        "required", "properties", "additionalProperties",
+        "required", "properties", "additionalProperties", "minProperties", "maxProperties",
         "allOf", "anyOf", "oneOf", "not", "if", "then", "else", "$ref"
     };
 
@@ -324,6 +324,11 @@ public sealed class JsonSchemaContractValidator : IContractValidator
         CancellationToken cancellationToken)
     {
         if (instance.ValueKind != JsonValueKind.Object) return;
+        var count = instance.EnumerateObject().Count();
+        if (schema.TryGetProperty("minProperties", out var fewest) && count < fewest.GetInt32())
+            Reject(path, $"object has fewer than {fewest.GetInt32()} properties");
+        if (schema.TryGetProperty("maxProperties", out var most) && count > most.GetInt32())
+            Reject(path, $"object has more than {most.GetInt32()} properties");
         if (schema.TryGetProperty("required", out var required))
         {
             foreach (var name in required.EnumerateArray().Select(item => item.GetString()!))
@@ -349,6 +354,17 @@ public sealed class JsonSchemaContractValidator : IContractValidator
             foreach (var property in instance.EnumerateObject())
             {
                 if (!declared.Contains(property.Name)) Reject(path, $"property '{property.Name}' is not declared");
+            }
+        }
+        else if (schema.TryGetProperty("additionalProperties", out var additionalSchema) &&
+                 additionalSchema.ValueKind == JsonValueKind.Object)
+        {
+            // An undeclared member is admitted only against the declared schema
+            // for additional members.
+            foreach (var property in instance.EnumerateObject())
+            {
+                if (!declared.Contains(property.Name))
+                    Validate(additionalSchema, root, property.Value, $"{path}/{property.Name}", references, cancellationToken);
             }
         }
     }

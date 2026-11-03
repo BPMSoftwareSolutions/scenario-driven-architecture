@@ -33,7 +33,7 @@ from scenario_kernel.kernel.bootstrap.declaration_cache import (
 from scenario_kernel.kernel.bootstrap.delivery_read import read_execution_delivery
 from scenario_kernel.kernel.bootstrap.resident_session import DECLARATION_GENERATION_COLUMN, ResidentReadSession
 
-from .repository_paths import REPOSITORY_ROOT
+from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
 from .test_kernel_resident_delivery import ENVELOPE, _authority, _FakeDatabase, _resultset
 
 _CORPUS = json.loads(
@@ -334,6 +334,7 @@ def _boot(declarations: DeclarationEnvelope) -> tuple[dict[str, Any], dict[str, 
         session_evidence=ReadSessionEvidence(),
         read_query=lambda statement, options=None: {},
         command_operations=_compile_operations(),
+        cli_invocation_contract=declared_cli_invocation_contract(),
     )
     return result, declarations.as_dict()
 

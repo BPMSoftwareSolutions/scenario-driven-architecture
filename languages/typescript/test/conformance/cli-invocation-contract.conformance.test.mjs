@@ -55,3 +55,19 @@ test('CLI invocation contract: declared vocabulary vectors', () => {
     }
   }
 });
+
+test('CLI invocation contract: a vocabulary change is a contract edit, never a language change', () => {
+  // The delivery's members, the request's fields and the entry's input types
+  // follow the declared contract: an edit there is admitted here.
+  const edited = structuredClone(contract);
+  edited.deliveryMembers.push('conformanceFrame');
+  edited.requestSchema.properties.conformanceField = { type: 'string' };
+  edited.inputTypes.push('conformance-type');
+  const envelope = { deliveryType: edited.deliveryType, operation: 'find', conformanceFrame: 'declared',
+    request: { object: 'capability', verb: 'find', query: 'hello', conformanceField: 'declared' } };
+
+  assert.equal(validateDatabaseCommand(structuredClone(envelope), operations, edited).verb, 'find');
+  assert.equal(declaredInputTypeOffered('conformance-type', edited), true);
+  assert.equal(refusal(structuredClone(envelope)), 'DELIVERY_PROTOCOL_REJECTED');
+});
+

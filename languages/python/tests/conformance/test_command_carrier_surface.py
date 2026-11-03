@@ -30,7 +30,7 @@ from scenario_kernel.kernel.bootstrap.data_access import DataAccess
 from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
 from scenario_kernel.kernel.bootstrap.runtime_configuration import read_kernel_boot_configuration
 
-from .repository_paths import REPOSITORY_ROOT
+from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
 
 _DECLARED_OPERATIONS: dict[str, Any] = {
     "operations": {
@@ -64,7 +64,8 @@ def _refusal_code(
     operation: str, request: Mapping[str, Any], operations: Mapping[str, Any] | None = None
 ) -> str:
     with pytest.raises(DatabaseCommandRejected) as error:
-        validate_database_command(_envelope(operation, request), operations or _DECLARED_OPERATIONS)
+        validate_database_command(_envelope(operation, request), operations or _DECLARED_OPERATIONS,
+                                  declared_cli_invocation_contract())
     return str(error.value)
 
 
@@ -97,6 +98,7 @@ def test_declared_boolean_formats_admits_the_named_observation_format() -> None:
             },
         ),
         _DECLARED_OPERATIONS,
+        declared_cli_invocation_contract(),
     )
     assert request["format"] == "circuit"
 
@@ -111,6 +113,7 @@ def test_undeclared_observation_format_is_refused_specifically() -> None:
         _envelope("observe", {"object": "capability", "verb": "observe", "subject": "say-hello-world",
                               "input": {}, "format": "markdown", "observationAltitudes": ["scenario"]}),
         _DECLARED_OPERATIONS,
+        declared_cli_invocation_contract(),
     )
     assert declared_style["format"] == "markdown"
 
@@ -245,6 +248,7 @@ def _run_declared_compile(
         session_evidence=ReadSessionEvidence(),
         read_query=read_query,
         command_operations=_compile_operations(stop_when),
+        cli_invocation_contract=declared_cli_invocation_contract(),
     )
     return result, executed
 
@@ -281,6 +285,7 @@ def test_the_stop_is_declared_on_the_row_never_carried_by_the_request() -> None:
     admitted = validate_database_command(
         _envelope("capability compile", {"object": "capability", "verb": "compile", "subject": "say-hello-world"}),
         _compile_operations("canonicalGraph"),
+        declared_cli_invocation_contract(),
     )
     assert admitted["verb"] == "compile"
     assert "planOnly" not in admitted

@@ -51,7 +51,7 @@ _SUPPORTED_SCHEMA_KEYWORDS = {
     # Validation keywords.
     "type", "const", "enum", "minLength", "maxLength", "pattern",
     "minimum", "maximum", "minItems", "maxItems", "uniqueItems", "items",
-    "contains", "required", "properties", "additionalProperties",
+    "contains", "required", "properties", "additionalProperties", "minProperties", "maxProperties",
     "allOf", "anyOf", "oneOf", "not", "if", "then", "else", "$ref",
 }
 
@@ -221,13 +221,25 @@ def _matches_schema(
         properties = schema.get("properties", {})
         if not isinstance(properties, dict):
             return False
-        if schema.get("additionalProperties") is False and any(key not in properties for key in value):
+        if "minProperties" in schema and len(value) < schema["minProperties"]:
+            return False
+        if "maxProperties" in schema and len(value) > schema["maxProperties"]:
+            return False
+        additional = schema.get("additionalProperties")
+        if additional is False and any(key not in properties for key in value):
             return False
         for key, child_schema in properties.items():
             if key in value and isinstance(child_schema, dict) and not _matches_schema(
                 child_schema, value[key], resolved_root, seen, documents
             ):
                 return False
+        # An undeclared member is admitted only against the declared schema for
+        # additional members.
+        if isinstance(additional, dict) and any(
+            key not in properties and not _matches_schema(additional, item, resolved_root, seen, documents)
+            for key, item in value.items()
+        ):
+            return False
     return True
 
 

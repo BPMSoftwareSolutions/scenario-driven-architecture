@@ -42,6 +42,9 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 CORPUS = json.loads(
     (REPOSITORY_ROOT / "conformance/corpus/delivery-observation-sampling/vectors.v1.json").read_text(encoding="utf-8")
 )
+CLI_INVOCATION_CONTRACT = json.loads(
+    (REPOSITORY_ROOT / "kernel/contracts/cli/cli-invocation-contract.v1.json").read_text(encoding="utf-8")
+)
 OPERATIONS = json.loads(
     (REPOSITORY_ROOT / "conformance/corpus/kernel/cli-invocation-contract.v1.json").read_text(encoding="utf-8")
 )["authorities"]["operations"]
@@ -85,9 +88,9 @@ def test_envelope_validation_refuses_exactly_the_malformed_members(vector: dict[
     envelope = _envelope("say-hello-world", vector)
     if vector["expect"]["wellFormed"] is False:
         with pytest.raises(DatabaseCommandRejected, match="^DELIVERY_PROTOCOL_REJECTED$"):
-            validate_database_command(envelope, OPERATIONS)
+            validate_database_command(envelope, OPERATIONS, CLI_INVOCATION_CONTRACT)
     else:
-        validate_database_command(envelope, OPERATIONS)
+        validate_database_command(envelope, OPERATIONS, CLI_INVOCATION_CONTRACT)
 
 
 def _token(line: dict[str, Any]) -> str:

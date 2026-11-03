@@ -195,18 +195,26 @@ internal static class DeclaredCompileHarness
                 result["recordsets"] = new JsonArray(new JsonArray());
                 return result;
             case ProviderAuthorityStatement:
-                // The command vocabulary, as the estate retains it.
-                if (input?["authorityId"]?.GetValue<string>() != "sda-kernel-command-operations.v1")
-                    throw new InvalidOperationException("PROVIDER_AUTHORITY_NOT_DECLARED");
+                // The command vocabulary and the CLI invocation contract, as the estate retains them.
+                var retained = input?["authorityId"]?.GetValue<string>() switch
+                {
+                    "sda-kernel-command-operations.v1" => CompileVocabulary(),
+                    "sda-kernel-cli-invocation-contract.v1" => CliInvocationContract(),
+                    _ => throw new InvalidOperationException("PROVIDER_AUTHORITY_NOT_DECLARED")
+                };
                 result["recordsets"] = new JsonArray(new JsonArray(new JsonObject
                 {
-                    ["content_bytes"] = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(CompileVocabulary().ToJsonString()))
+                    ["content_bytes"] = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(retained.ToJsonString()))
                 }));
                 return result;
             default:
                 throw new InvalidOperationException("CANONICAL_GRAPH_HOST_INVARIANCE_READ_NOT_DECLARED:" + statement);
         }
     }
+
+    // The declared CLI invocation contract, as the estate retains it.
+    internal static JsonObject CliInvocationContract() => JsonNode.Parse(File.ReadAllText(Path.Combine(
+        RepositoryPaths.RepositoryRoot, "kernel", "contracts", "cli", "cli-invocation-contract.v1.json")))!.AsObject();
 
     internal static JsonObject RunDeclaredGraphSource() => new()
     {

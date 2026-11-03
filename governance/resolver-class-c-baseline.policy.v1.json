@@ -104,6 +104,7 @@
       "boundaryPath": "languages/csharp/src/ScenarioKernel",
       "role": "CLASS_C_HOME",
       "primitiveSurface": [
+        "languages/csharp/src/ScenarioKernel/bootstrap/CliInvocationContract.cs",
         "languages/csharp/src/ScenarioKernel/bootstrap/CredentialRealization.cs",
         "languages/csharp/src/ScenarioKernel/bootstrap/CredentialStore.cs",
         "languages/csharp/src/ScenarioKernel/bootstrap/DataAccess.cs",
@@ -504,6 +505,7 @@
       "primitiveSurface": [
         "languages/python/src/scenario_kernel/kernel/__init__.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/__init__.py",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/cli_invocation_contract.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/credential_realization.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/credential_store.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/data_access.py",

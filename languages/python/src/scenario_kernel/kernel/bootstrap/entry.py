@@ -22,6 +22,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TextIO
 
+from .cli_invocation_contract import (
+    contract_document,
+    declared_identity,
+    input_type_offered,
+    observation_altitudes_offered,
+    read_cli_invocation_contract,
+    resolve_operation,
+)
 from .command_carrier import execute_database_command, read_command_operations
 from .data_access import create_data_access
 from .declared_read_port import resolve_declared_read_port
@@ -44,13 +52,6 @@ from .runtime_configuration import (
 
 _PROCESS_EVIDENCE: dict[str, Any] | None = None
 
-OBSERVATION_ALTITUDES = ("scenario", "mechanic", "provider", "physical")
-_INPUT_TYPES = ("json", "text", "number", "boolean")
-_CAPABILITY_IDENTITY = re.compile(r"^[a-z][a-z0-9.-]*$")
-_MEDIA_IDENTITY = re.compile(r"^[a-f0-9]{64}$")
-# A declared provider identity (for example rapidapi/yahoo-finance166): the
-# entity name is the provider's own declared id, never a carrier table.
-_PROVIDER_IDENTITY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 # The default delivery bound is the boot's request bound: the recorded
 # acceptance's agent-lane invocation is a live governed model exchange and must
 # not be bounded more tightly than the boot's own request timeout.
@@ -234,7 +235,12 @@ def preflight_carrier(argv: Sequence[str]) -> ParsedCarrier:
     return ParsedCarrier(values=values, positionals=positionals)
 
 
-def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any]) -> ParsedCarrier:
+def _alternatives(values: Sequence[str]) -> str:
+    return values[0] if len(values) == 1 else ", ".join(values[:-1]) + " or " + values[-1]
+
+
+def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any],
+                  cli_invocation_contract: Mapping[str, Any]) -> ParsedCarrier:
     if not isinstance(command_operations.get("operations"), Mapping):
         raise KernelCarrierError("COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED", "The declared operation vocabulary is absent.", 2)
     parsed = _parse_argv(argv)
@@ -260,40 +266,26 @@ def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any]) ->
         return ParsedCarrier(values=values, help=True)
     if values.get("timeout") is not None:
         _validate_timeout(str(values["timeout"]))
+    contract = contract_document(cli_invocation_contract)
     input_type = values.get("input-type")
-    if input_type is not None and input_type not in _INPUT_TYPES:
-        raise KernelCarrierError("USAGE_ERROR", "--input-type must be json, text, number or boolean.", 2)
+    if input_type is not None and not input_type_offered(input_type, contract):
+        raise KernelCarrierError("USAGE_ERROR", f"--input-type must be {_alternatives(contract['inputTypes'])}.", 2)
     object_name, verb, *operands = positionals
     operations = command_operations.get("operations")
     if not isinstance(operations, Mapping) or verb is None:
         raise KernelCarrierError("COMMAND_REJECTED", f"Unknown operation {object_name} {verb}. Run --help.", 2)
-    # The entity and operation are resolved against the declared vocabulary: an
-    # operation row names its object and its verb (the key when no verb member is
-    # declared), so a new entity is a row, not a grammar branch. An operation
-    # absent from the declared vocabulary (the projection lifecycle among them)
-    # is refused by that absence, never by a rule here.
-    operation = next(
-        (
-            key
-            for key, candidate in operations.items()
-            if isinstance(candidate, Mapping)
-            and candidate.get("object") == object_name
-            and (candidate.get("verb") or key) == verb
-        ),
-        None,
-    )
-    spec = operations[operation] if operation is not None else None
-    if not isinstance(spec, Mapping) or operation is None:
+    # The entity and operation are resolved by the contract's declared selection
+    # over the operation vocabulary: a new entity is a row, not a grammar branch.
+    # An operation absent from the declared vocabulary (the projection lifecycle
+    # among them) is refused by that absence, never by a rule here.
+    declared = resolve_operation(command_operations, {"object": object_name, "verb": verb}, contract)
+    operation = declared.get("key") if isinstance(declared, Mapping) else None
+    spec = declared.get("value") if isinstance(declared, Mapping) else None
+    if not isinstance(spec, Mapping) or not isinstance(operation, str):
         raise KernelCarrierError("COMMAND_REJECTED", f"Unknown operation {object_name} {verb}. Run --help.", 2)
     request: dict[str, Any] = {"object": object_name, "verb": spec.get("verb") or operation}
     if spec.get("subject"):
-        identity = (
-            _PROVIDER_IDENTITY
-            if spec.get("object") == "provider"
-            else _CAPABILITY_IDENTITY
-            if spec.get("object") == "capability"
-            else _MEDIA_IDENTITY
-        )
+        identity = declared_identity(contract, spec.get("object"))
         if len(operands) != 1 or not identity.match(operands[0]):
             raise KernelCarrierError("USAGE_ERROR", f"Supply one {spec.get('object')} identity for {object_name} {verb}.", 2)
         request["subject"] = operands[0]
@@ -323,15 +315,18 @@ def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any]) ->
     if values.get("observation-altitude") is not None and not is_observation:
         raise KernelCarrierError("OPTION_NOT_APPLICABLE", "--observation-altitude applies only to observation operations.", 2)
     altitudes = values.get("observation-altitude")
-    if altitudes is not None and not all(altitude in OBSERVATION_ALTITUDES for altitude in altitudes):
+    offered = contract["observationAltitudes"]
+    if altitudes is not None and not observation_altitudes_offered(altitudes, contract):
         raise KernelCarrierError(
             "OPTION_NOT_APPLICABLE",
-            "--observation-altitude names a semantic altitude: scenario, mechanic, provider, physical.",
+            "--observation-altitude names a semantic altitude: " + ", ".join(offered) + ".",
             2,
         )
     if is_observation:
         if altitudes is None:
-            request["observationAltitudes"] = list(OBSERVATION_ALTITUDES) if values.get("trace") is True else ["scenario"]
+            request["observationAltitudes"] = list(
+                contract["traceObservationAltitudes"] if values.get("trace") is True
+                else contract["defaultObservationAltitudes"])
         else:
             request["observationAltitudes"] = altitudes
     return ParsedCarrier(values=values, verb=operation, request=request)
@@ -460,6 +455,7 @@ def _read_observation_telemetry(
     session_evidence: ReadSessionEvidence,
     read_query: Any,
     command_operations: Mapping[str, Any] | None,
+    cli_invocation_contract: Mapping[str, Any] | None = None,
 ) -> Callable[[Mapping[str, Any]], Any]:
     """Only declared telemetry leaves the observation channel.
 
@@ -485,6 +481,7 @@ def _read_observation_telemetry(
         session_evidence=session_evidence,
         read_query=read_query,
         command_operations=command_operations,
+        cli_invocation_contract=cli_invocation_contract,
     )
     telemetry_result = (telemetry.get("outcome") or {}).get("result")
     authority_document = (
@@ -503,7 +500,7 @@ def _execute_kernel_command_in_session(
     session_evidence: ReadSessionEvidence,
     command_operations: Mapping[str, Any] | None = None,
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
-    prepare_envelope: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None,
+    prepare_envelope: Callable[[Mapping[str, Any], Mapping[str, Any]], Mapping[str, Any]] | None = None,
     output_context: Mapping[str, Any] | None = None,
     setup_time: float = 0.0,
     started: float | None = None,
@@ -522,11 +519,13 @@ def _execute_kernel_command_in_session(
         query=read_query, authority=session.authority, declarations=session.declarations,
         declared_read=resolve_declared_read_port(boot_configuration),
     )
+    cli_invocation_contract: Mapping[str, Any] | None = None
     if prepare_envelope is not None:
         # Resolve grammar and delivery under this same authority/model pin.
         with span("command-vocabulary"):
             command_operations = read_command_operations(data_access)
-            envelope = prepare_envelope(command_operations)
+            cli_invocation_contract = read_cli_invocation_contract(data_access)
+            envelope = prepare_envelope(command_operations, cli_invocation_contract)
     # A released credential never reaches the observation channel: every record
     # is redacted before anything else reads it, the declared telemetry filter
     # included, so no payload digest covers a credential (C3).
@@ -543,6 +542,7 @@ def _execute_kernel_command_in_session(
             session_evidence=session_evidence,
             read_query=read_query,
             command_operations=command_operations,
+            cli_invocation_contract=cli_invocation_contract,
         )
         observation_sink = lambda value: on_observation(filter_observation(PROCESS_CREDENTIALS.redact(value)))
     result = execute_database_command(
@@ -554,6 +554,7 @@ def _execute_kernel_command_in_session(
         command_operations=command_operations,
         on_observation=observation_sink,
         output_context=output_context,
+        cli_invocation_contract=cli_invocation_contract,
     )
     outcome = result.get("outcome")
     if isinstance(outcome, dict):
@@ -921,10 +922,10 @@ def run_kernel_entry(
             )
         parsed = preflight
 
-        def prepare_envelope(operations):
+        def prepare_envelope(operations, contract):
             nonlocal parsed, command_operations
             command_operations = operations
-            parsed = parse_carrier(argv, command_operations)
+            parsed = parse_carrier(argv, command_operations, contract)
             if parsed.request is None:
                 raise KernelCarrierError("USAGE_ERROR", "A command operand is required.", 2)
             request = dict(parsed.request)
@@ -948,7 +949,7 @@ def run_kernel_entry(
                 request["display"] = True
             if values.get("input") is not None:
                 request["input"] = _canonical_input(values, source)
-            return {"deliveryType": "sfx-command-delivery.v1", "operation": parsed.verb, "request": request}
+            return {"deliveryType": contract["deliveryType"], "operation": parsed.verb, "request": request}
 
         envelope = _read_envelope(source) if preflight.envelope else {}
         if preflight.envelope:

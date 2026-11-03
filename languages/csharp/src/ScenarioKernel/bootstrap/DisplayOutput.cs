@@ -31,14 +31,6 @@ public static class DisplayOutput
     /// </summary>
     public static JsonObject SeedProfile => Seed.Value;
 
-    // The declared display document's rendering styles: the block vocabulary is
-    // one document shape, and these are the platform emitter's character
-    // styles over it. A named format outside this set is a declared
-    // presentation the operation vocabulary must offer.
-    public static readonly string[] DeclaredFormats = ["text", "markdown"];
-
-    public static bool IsDeclaredFormat(string format) => DeclaredFormats.Contains(format, StringComparer.Ordinal);
-
     // A declared profile is complete by contract: every token an emitted
     // document needs must be declared, and a missing token refuses rather than
     // silently reinstating a code default. The refusal code is the output

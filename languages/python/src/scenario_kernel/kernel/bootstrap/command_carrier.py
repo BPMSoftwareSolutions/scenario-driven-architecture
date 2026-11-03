@@ -20,7 +20,17 @@ from .authority_read import authorities_since, read_authority
 from .data_access import DataAccess, content_bytes
 from .database_read_session import ReadSessionEvidence
 from .declared_operation_carrier import DECLARED_GRAPH_RUNNER, CarrierContext, execute_declared_capability
-from .delivery_observation import DELIVERY_OBSERVATION_MEMBER, well_formed_delivery_observation
+from .cli_invocation_contract import (
+    admit_command_operations,
+    admits_delivery_observation,
+    admits_request,
+    contract_document,
+    is_declared_delivery,
+    is_format_style,
+    read_cli_invocation_contract,
+    resolve_operation,
+)
+from .delivery_observation import DELIVERY_OBSERVATION_MEMBER
 from .invocation_boot import (
     derive_reading,
     invoke_declared_capability_in_session,
@@ -35,18 +45,6 @@ from .invocation_boot import (
 COMMAND_OPERATIONS_AUTHORITY_ID = "sda-kernel-command-operations.v1"
 COMMAND_OPERATIONS_READ_ID = "provider-authority"
 
-_REQUEST_FIELDS = (
-    "object", "verb", "subject", "namespace", "input", "inputType", "query",
-    "as", "scenario", "format", "display", "observationAltitudes",
-    "trustedContext",
-)
-
-# The declared display document's rendering styles. A named format outside this
-# set is a declared presentation the operation vocabulary must offer: an
-# operation that declares a reader of its own (the observation's circuit view).
-_DECLARED_FORMAT_STYLES = ("text", "markdown")
-
-
 def _named_presentation_operation(command_operations: Mapping[str, Any], name: object) -> str | None:
     if not isinstance(name, str):
         return None
@@ -56,29 +54,20 @@ def _named_presentation_operation(command_operations: Mapping[str, Any], name: o
     return name if isinstance(reader, str) and reader else None
 
 
-def _declared_operation(command_operations: Mapping[str, Any], request: object) -> Mapping[str, Any] | None:
-    """The declared spec for a request, resolved by the pair (object, verb).
+def _declared_operation(command_operations: Mapping[str, Any], request: object,
+                        contract: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The declared spec for a request: the contract's resolution expression
+    selects it by the pair (object, verb)."""
 
-    A row may be keyed object-qualified while carrying the entity verb the
-    request uses; a row without a verb member is its own verb.
-    """
-
-    operations = command_operations.get("operations") if isinstance(command_operations, Mapping) else None
-    if not isinstance(operations, Mapping) or not isinstance(request, Mapping):
+    if not isinstance(request, Mapping):
         return None
-    for key, candidate in operations.items():
-        if not isinstance(candidate, Mapping):
-            continue
-        if candidate.get("object") != request.get("object"):
-            continue
-        if (candidate.get("verb") or key) != request.get("verb"):
-            continue
-        return candidate
-    return None
+    found = resolve_operation(command_operations, request, contract)
+    value = found.get("value") if isinstance(found, Mapping) else None
+    return value if isinstance(value, Mapping) else None
 
 
 def _resolved_operation(
-    command_operations: Mapping[str, Any], operation: object, request: object
+    command_operations: Mapping[str, Any], operation: object, request: object, contract: Mapping[str, Any]
 ) -> Mapping[str, Any] | None:
     """The declared operation a closed envelope names.
 
@@ -86,7 +75,7 @@ def _resolved_operation(
     keyed by its own operation name.
     """
 
-    paired = _declared_operation(command_operations, request)
+    paired = _declared_operation(command_operations, request, contract)
     if isinstance(paired, Mapping):
         return paired
     operations = command_operations.get("operations") if isinstance(command_operations, Mapping) else None
@@ -192,21 +181,22 @@ def _present(value: object) -> bool:
     return isinstance(value, str) and len(value) > 0
 
 
-def validate_database_command(envelope: object, command_operations: Mapping[str, Any]) -> dict[str, Any]:
+def validate_database_command(envelope: object, command_operations: Mapping[str, Any],
+                              cli_invocation_contract: Mapping[str, Any]) -> dict[str, Any]:
     operations = command_operations.get("operations")
     if not isinstance(operations, Mapping):
         raise DatabaseCommandRejected("COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED")
-    if (
-        not isinstance(envelope, Mapping)
-        or envelope.get("deliveryType") != "sfx-command-delivery.v1"
-        or not all(key in ("deliveryType", "operation", "request", DELIVERY_OBSERVATION_MEMBER) for key in envelope)
-        or DELIVERY_OBSERVATION_MEMBER in envelope
-        and not well_formed_delivery_observation(envelope[DELIVERY_OBSERVATION_MEMBER])
-    ):
+    contract = contract_document(cli_invocation_contract)
+    admit_command_operations(command_operations, contract)
+    if not is_declared_delivery(envelope, contract):
+        raise DatabaseCommandRejected("DELIVERY_PROTOCOL_REJECTED")
+    assert isinstance(envelope, Mapping)
+    if DELIVERY_OBSERVATION_MEMBER in envelope and not admits_delivery_observation(
+            envelope[DELIVERY_OBSERVATION_MEMBER], contract):
         raise DatabaseCommandRejected("DELIVERY_PROTOCOL_REJECTED")
     request = envelope.get("request")
     operation = envelope.get("operation")
-    spec = _resolved_operation(command_operations, operation, request)
+    spec = _resolved_operation(command_operations, operation, request, contract)
     declared_verb = (spec.get("verb") or operation) if isinstance(spec, Mapping) else operation
     if (
         not isinstance(spec, Mapping)
@@ -215,7 +205,9 @@ def validate_database_command(envelope: object, command_operations: Mapping[str,
         or request.get("verb") != declared_verb
     ):
         raise DatabaseCommandRejected("DATABASE_OPERATION_NOT_OFFERED")
-    if not all(key in _REQUEST_FIELDS for key in request):
+    # The request shape is the contract's own admitted schema; the declared
+    # member set, types and closed-object rule are data, never a carrier table.
+    if not admits_request(request, contract):
         raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
     if bool(spec.get("subject")) != ("subject" in request) or (spec.get("subject") and not _present(request.get("subject"))):
         raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
@@ -261,7 +253,7 @@ def validate_database_command(envelope: object, command_operations: Mapping[str,
     # declares a reader); any other name is refused with the declared format
     # code rather than rendering another document.
     if spec.get("formats") is True and "format" in request:
-        if (request.get("format") not in _DECLARED_FORMAT_STYLES
+        if (not is_format_style(request.get("format"), contract)
                 and _named_presentation_operation(command_operations, request.get("format")) is None):
             raise DatabaseCommandRejected("CAPABILITY_FORMAT_NOT_OFFERED")
     # Only the narrated view is formatted. A retained circuit is delivered as the
@@ -287,12 +279,15 @@ def execute_database_command(
     command_operations: Mapping[str, Any] | None = None,
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
     output_context: Mapping[str, Any] | None = None,
+    cli_invocation_contract: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute one closed command envelope through declared reads and the carrier."""
 
     authority = command_operations if command_operations is not None else read_command_operations(data_access)
-    request = validate_database_command(envelope, authority)
-    spec = _resolved_operation(authority, envelope.get("operation"), request)
+    contract = (cli_invocation_contract if cli_invocation_contract is not None
+                else read_cli_invocation_contract(data_access))
+    request = validate_database_command(envelope, authority, contract)
+    spec = _resolved_operation(authority, envelope.get("operation"), request, contract)
     if not isinstance(spec, Mapping):
         raise DatabaseCommandRejected("DATABASE_OPERATION_NOT_OFFERED")
     # The operation's declared execution class selects the carrier mechanism: an
@@ -335,6 +330,7 @@ def execute_database_command(
                 authority,
                 result,
                 observed_plan.get("plan"),
+                contract=contract,
                 sda_root=sda_root,
                 data_access=data_access,
                 session_evidence=session_evidence,
@@ -344,6 +340,7 @@ def execute_database_command(
     return _serve_reader_operation(
         request,
         authority,
+        contract=contract,
         sda_root=sda_root,
         data_access=data_access,
         session_evidence=session_evidence,
@@ -357,6 +354,7 @@ def _apply_observation_presentation(
     result: dict[str, Any],
     plan: Mapping[str, Any] | None,
     *,
+    contract: Mapping[str, Any],
     sda_root: Path,
     data_access: DataAccess,
     session_evidence: ReadSessionEvidence,
@@ -374,7 +372,7 @@ def _apply_observation_presentation(
     named = str(request.get("format"))
     operation = _named_presentation_operation(authority, named)
     if operation is None:
-        if named in _DECLARED_FORMAT_STYLES:
+        if is_format_style(named, contract):
             return result
         raise DatabaseCommandRejected("CAPABILITY_FORMAT_NOT_OFFERED")
     spec = authority["operations"][named]
@@ -394,6 +392,7 @@ def _apply_observation_presentation(
     served = _serve_reader_operation(
         presentation_request,
         authority,
+        contract=contract,
         sda_root=sda_root,
         data_access=data_access,
         session_evidence=session_evidence,
@@ -417,6 +416,7 @@ def _serve_reader_operation(
     request: Mapping[str, Any],
     authority: Mapping[str, Any],
     *,
+    contract: Mapping[str, Any],
     sda_root: Path,
     data_access: DataAccess,
     session_evidence: ReadSessionEvidence,
@@ -425,7 +425,7 @@ def _serve_reader_operation(
     plan: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     authorities_from = len(data_access.assembled_authorities)
-    spec = _declared_operation(authority, request)
+    spec = _declared_operation(authority, request, contract)
     if not isinstance(spec, Mapping):
         raise RuntimeError("DATABASE_OPERATION_NOT_OFFERED")
     verb = str(request.get("verb"))

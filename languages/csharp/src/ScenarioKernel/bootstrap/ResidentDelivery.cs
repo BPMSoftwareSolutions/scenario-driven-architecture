@@ -31,6 +31,8 @@ public sealed class ResidentDeliveryRequest
     public IResidentSession? Session { get; init; }
     public ResidentEnvelopeExecutor? Executor { get; init; }
     public JsonObject? CommandOperations { get; init; }
+    /// <summary>A conformance host may supply the declared CLI invocation contract, as it may the vocabulary.</summary>
+    public JsonObject? CliInvocationContract { get; init; }
     /// <summary>The kernel process's observation channel.</summary>
     public IObservationChannel? Observation { get; init; }
     /// <summary>The process default: observation turned on when the kernel started.</summary>
@@ -176,7 +178,8 @@ public static class ResidentDelivery
                 envelope, request.BootConfiguration, lease.Query, lease.DataAccess, lease.Evidence,
                 request.CommandOperations, observation.Observe, cancellationToken,
                 prepareEnvelope: null, outputContext: request.OutputContext,
-                onPresentation: request.OnPresentation, declaredTelemetry: observation.Sampled);
+                onPresentation: request.OnPresentation, declaredTelemetry: observation.Sampled,
+                cliInvocationContract: request.CliInvocationContract);
             return executed.Result;
         };
 

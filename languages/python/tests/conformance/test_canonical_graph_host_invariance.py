@@ -28,7 +28,7 @@ from scenario_kernel.kernel.bootstrap.command_carrier import execute_database_co
 from scenario_kernel.kernel.bootstrap.data_access import DataAccess
 from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
 
-from .repository_paths import REPOSITORY_ROOT
+from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
 
 _VECTOR_PATH = REPOSITORY_ROOT / "conformance" / "execution-graph" / "canonical-graph-host-invariance.v1.json"
 _VECTOR: dict[str, Any] = json.loads(_VECTOR_PATH.read_text(encoding="utf-8"))
@@ -159,6 +159,7 @@ def _run_declared_compile(
         session_evidence=ReadSessionEvidence(),
         read_query=lambda statement, options=None: {},
         command_operations=_operations(),
+        cli_invocation_contract=declared_cli_invocation_contract(),
     )
     return result, captured
 

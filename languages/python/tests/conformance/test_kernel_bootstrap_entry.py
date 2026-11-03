@@ -16,7 +16,7 @@ from scenario_kernel.kernel.bootstrap.boot_credential import release_boot_creden
 from scenario_kernel.kernel.bootstrap.observation import create_observation_filter, create_testimony_sink
 from scenario_kernel.kernel.bootstrap.runtime_configuration import read_kernel_boot_configuration
 
-from .repository_paths import REPOSITORY_ROOT
+from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
 
 SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST = (
     "sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba"
@@ -227,6 +227,7 @@ def test_carrier_grammar_matches_the_declared_command_vocabulary() -> None:
     parsed = bootstrap_entry.parse_carrier(
         ["capability", "invoke", "say-hello-world", "--input", "{}", "--json"],
         _DECLARED_OPERATIONS,
+        declared_cli_invocation_contract(),
     )
     assert parsed.verb == "invoke"
     assert parsed.request is not None
@@ -240,12 +241,13 @@ def test_carrier_grammar_admits_observe_altitudes_and_rejects_misuse() -> None:
     parsed = bootstrap_entry.parse_carrier(
         ["capability", "observe", "say-hello-world", "--input", "{}", "--trace"],
         _DECLARED_OPERATIONS,
+        declared_cli_invocation_contract(),
     )
     assert parsed.request is not None
-    assert parsed.request["observationAltitudes"] == list(bootstrap_entry.OBSERVATION_ALTITUDES)
+    assert parsed.request["observationAltitudes"] == declared_cli_invocation_contract()["traceObservationAltitudes"]
     with pytest.raises(bootstrap_entry.KernelCarrierError) as error:
         bootstrap_entry.parse_carrier(
-            ["capability", "invoke", "say-hello-world", "--trace"], _DECLARED_OPERATIONS
+            ["capability", "invoke", "say-hello-world", "--trace"], _DECLARED_OPERATIONS, declared_cli_invocation_contract()
         )
     assert error.value.code == "OPTION_NOT_APPLICABLE"
     assert error.value.exit_code == 2
@@ -255,10 +257,10 @@ def test_usage_failures_exit_two_without_a_connection() -> None:
     assert bootstrap_entry.run_kernel_entry(["--help"]) == 0
     assert bootstrap_entry.run_kernel_entry(["--not-an-option"]) == 2
     with pytest.raises(bootstrap_entry.KernelCarrierError) as error:
-        bootstrap_entry.parse_carrier(["capability", "invoke"], _DECLARED_OPERATIONS)
+        bootstrap_entry.parse_carrier(["capability", "invoke"], _DECLARED_OPERATIONS, declared_cli_invocation_contract())
     assert error.value.exit_code == 2
     with pytest.raises(bootstrap_entry.KernelCarrierError) as rejected:
-        bootstrap_entry.parse_carrier(["capability", "fly", "say-hello-world"], _DECLARED_OPERATIONS)
+        bootstrap_entry.parse_carrier(["capability", "fly", "say-hello-world"], _DECLARED_OPERATIONS, declared_cli_invocation_contract())
     assert rejected.value.code == "COMMAND_REJECTED"
 
 
@@ -499,8 +501,9 @@ def test_physical_entry_invokes_say_hello_world_with_node_parity() -> None:
     assert evidence["readSession"]["connections"] == 1
     assert evidence["readSession"]["pins"] == 1
     assert evidence["readSession"]["readerSwitches"] == 1
-    # The vocabulary read now belongs to this same pinned session.
-    assert evidence["readSession"]["queries"] == 8
+    # The vocabulary and the CLI invocation contract are read in this same
+    # pinned session, as the Node kernel reads them.
+    assert evidence["readSession"]["queries"] == 9
 
 
 @requires_connection

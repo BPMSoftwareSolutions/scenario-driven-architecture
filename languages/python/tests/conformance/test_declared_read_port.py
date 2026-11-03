@@ -38,7 +38,7 @@ from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_scheduler
 from scenario_kernel.kernel.bootstrap.runtime_configuration import KernelBootConfiguration, read_kernel_boot_configuration
 from scenario_kernel.platform.request_named_capability_invocation_provider import invoke_request_named_capability
 
-from .repository_paths import REPOSITORY_ROOT
+from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
 
 _SOURCES: dict[str, Any] = json.loads(
     (REPOSITORY_ROOT / "conformance" / "execution-graph" / "fixtures" / "graph-compilation.sources.json").read_text(
@@ -114,7 +114,11 @@ def _estate_read(
 
     input_value = (options or {}).get("input")
     if statement == "SELECT provider-authority":
-        encoded = base64.b64encode(json.dumps(operations).encode("utf-8")).decode("ascii")
+        # The command vocabulary and the CLI invocation contract, as the estate retains them.
+        authority_id = input_value.get("authorityId") if isinstance(input_value, Mapping) else None
+        retained = (declared_cli_invocation_contract() if authority_id == "sda-kernel-cli-invocation-contract.v1"
+                    else operations)
+        encoded = base64.b64encode(json.dumps(retained).encode("utf-8")).decode("ascii")
         return {"recordsets": [[{"content_bytes": {"base64": encoded}}]], **_ESTATE_PIN}
     if statement == "SELECT execution-delivery":
         return {
