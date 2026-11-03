@@ -363,6 +363,11 @@ estate's or the host's; this record first listed it wrongly as an estate follow-
 - **Applying it is not done.** It goes through the estate's mandatory flight process, unless the
   owner tells the agent to take the wheel. Until then, a live node kernel refuses an envelope that
   carries the member (`DELIVERY_PROTOCOL_REJECTED`). csharp and python admit the member from code.
+- **Superseded (2026-11-03).** `redeclare-kernel-cli-invocation-contract-admission.{sql,commit.sql}`
+  re-declares the contract at `5c3a066`, which keeps the observation member and adds the declared
+  admission, telemetry read, transport ground and envelope id (`docs/request-frontdoor-only-host.md`
+  section 5). Only that pair is to fly: this older pair re-declares the older bytes, so flying it
+  after the new one would revert the contract.
 
 **Follow-ups outside SDA.**
 - **Host.** The binding steps of section 5. The declared capability that composes a run's envelope
