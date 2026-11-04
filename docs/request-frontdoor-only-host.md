@@ -85,9 +85,7 @@ A kernel built from this change requires `sda-kernel-cli-invocation-contract.v1`
 bytes). It refuses an estate that holds an older copy with `CLI_INVOCATION_CONTRACT_MALFORMED`.
 Holding the authority is the consumer's. For the sfx estate, its redeclaration is authored in
 `sfx-embody/sql/migrations/redeclare-kernel-cli-invocation-contract-admission.{sql,commit.sql}`,
-as `redeclare-kernel-cli-invocation-contract.sql` was before. The python suite's tests that run
-against a live estate (`@requires_connection`) refuse an estate that holds an older copy; CI does
-not run them.
+as `redeclare-kernel-cli-invocation-contract.sql` was before.
 
 ## 6. Decided: concurrent envelopes (R2)
 
@@ -182,6 +180,8 @@ next one after its delay.
 - [x] R1: provider modules live as long as the process, in all three kernels (`235ce5f`).
 - [x] The carrier's rules, the telemetry read and the transport ground are the contract's (`5c3a066`).
 - [x] R2: concurrent tagged envelopes, in all three kernels (`3a5c33e`).
-- [ ] The commits after `235ce5f` are pushed.
-- [ ] The live-estate tests pass against an estate that holds the contract of section 5.
+- [x] The commits after `235ce5f` are pushed (`0b2167d`).
+- [x] No SDA test reaches a consumer's estate or the host's vault: the python tests that did, and
+      node's opt-in `test:cli-sql`, are removed; help and usage tests run on an unreachable boot
+      configuration.
 - [x] R3 and R4, in all three kernels.

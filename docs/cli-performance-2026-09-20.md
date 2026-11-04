@@ -153,10 +153,9 @@ were not retained. No estate SQL authority was changed in this turn.
   [request-declared-change-execution-class.md](request-declared-change-execution-class.md)
   §4b.
 
-Run Node's live regression route with `SFX_CLI_SQL_TESTS=1` and
-`npm --prefix languages/typescript run test:cli-sql`. It is deliberately skipped
-without that explicit opt-in. C#/Python live cases require the configured boot
-credential vault; those cases ran successfully here.
+The live regression route this record ran (Node's `test:cli-sql`, and the C# and Python cases gated
+on the boot credential vault) was removed on 2026-11-03: SDA's tests never reach a consumer's estate
+or the host's vault.
 
 Accepted artifact:
 `f6fddc7968ce12dea5ab034bc8eec49b581805e1b37932ed15b97ca28bb778d2`.

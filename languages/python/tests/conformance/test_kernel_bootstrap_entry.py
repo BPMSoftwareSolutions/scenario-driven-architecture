@@ -1,4 +1,4 @@
-"""The Python physical entry's carrier contract and live parity."""
+"""The Python physical entry's carrier contract."""
 
 from __future__ import annotations
 
@@ -12,105 +12,9 @@ from pathlib import Path
 import pytest
 
 from scenario_kernel.kernel.bootstrap import entry as bootstrap_entry
-from scenario_kernel.kernel.bootstrap.boot_credential import release_boot_credential
 from scenario_kernel.kernel.bootstrap.observation import create_observation_filter, create_testimony_sink
-from scenario_kernel.kernel.bootstrap.runtime_configuration import read_kernel_boot_configuration
 
 from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
-
-SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST = (
-    "sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba"
-)
-SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST = (
-    "sha256:8b859397e5bf18f8d24580ecfb3859fedc09f4150a69b40f7447273cbb014931"
-)
-SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST = (
-    "sha256:f7655bd9b1897fb19e823a226f0e9538f7ec9f6c85a0374c0f0f866b999a72de"
-)
-
-def _connection_available() -> bool:
-    try:
-        boot = read_kernel_boot_configuration()
-        release_boot_credential(
-            reference_name=boot.connection_credential_reference, vault=boot.credential_vault
-        )
-        return True
-    except Exception:  # noqa: BLE001 - the marker only gates the live tests
-        return False
-
-
-requires_connection = pytest.mark.skipif(
-    not _connection_available(),
-    reason="the declared credential vault does not release the boot credential",
-)
-
-
-@requires_connection
-@pytest.mark.parametrize("profile,json_output,full", [("human", False, False), ("evidence", False, True), ("human", True, True)])
-def test_output_policy_defers_only_unused_projections_and_keeps_testimony(profile, json_output, full):
-    from scenario_kernel.kernel.bootstrap.command_timeline import CommandTimeline
-
-    timeline = CommandTimeline(io.StringIO(), False)
-    with timeline.open("test-command"):
-        delivery = bootstrap_entry.execute_kernel_command(
-            {"deliveryType": "sfx-command-delivery.v1", "operation": "observe",
-             "request": {"object": "capability", "verb": "observe", "subject": "say-hello-world", "input": {}, "display": True}},
-            boot_configuration=read_kernel_boot_configuration(),
-            output_context={"profile": profile, "json": json_output, "trace": True})
-    outcome = delivery["outcome"]
-    assert "hello-world-greeting" in json.dumps(outcome["display"]["document"])
-    assert outcome["result"]["outcome"]["payload"]["message"] == "Hello, World!"
-    assert outcome["result"]["cellTestimony"]
-    assert outcome["result"]["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
-    assert ("overlay" in outcome) == full
-    assert ("story" in outcome) == full
-    assert outcome["evidence"]["outputExperience"]["materialize"]["observationProjection"] == full
-    phases = [row["phase"] for row in timeline.snapshot()]
-    assert ("observation-projection" in phases) == full
-    assert ("observation-projection:deferred" in phases) == (not full)
-    assert "session-rollback-and-close" in phases
-
-
-@requires_connection
-@pytest.mark.parametrize("verb,expected_exit", [("observe", 0), ("unknown-operation", 2)])
-def test_machine_presentation_without_capture_emits_no_timing(verb, expected_exit, monkeypatch):
-    monkeypatch.delenv("SFX_TIMING_CAPTURE", raising=False)
-    output, errors = io.StringIO(), io.StringIO()
-    code = bootstrap_entry.run_kernel_entry(
-        ["capability", verb, "say-hello-world", "--input", "{}", "--json", "--trace"],
-        stdout=output, stderr=errors)
-    assert code == expected_exit, errors.getvalue()
-    assert not any(line.startswith("SFX_TIMING ") for line in errors.getvalue().splitlines())
-    if expected_exit == 0:
-        value = json.loads(output.getvalue())
-        assert value["result"]["outcome"]["payload"]["message"] == "Hello, World!"
-        assert value["result"]["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
-    else:
-        assert "COMMAND_REJECTED" in errors.getvalue()
-
-
-@requires_connection
-@pytest.mark.parametrize("verb,expected_exit", [("observe", 0), ("unknown-operation", 2)])
-def test_human_grammar_and_delivery_hold_one_pin_and_close_it_on_denial(verb, expected_exit, monkeypatch):
-    monkeypatch.setenv("SFX_TIMING_CAPTURE", "1")
-    output, errors = io.StringIO(), io.StringIO()
-    code = bootstrap_entry.run_kernel_entry(
-        ["capability", verb, "say-hello-world", "--input", "{}", "--json", "--trace"],
-        stdout=output, stderr=errors)
-    assert code == expected_exit, errors.getvalue()
-    spans = [json.loads(line[11:]) for line in errors.getvalue().splitlines() if line.startswith("SFX_TIMING ")]
-    completed = [row for row in spans if row["status"] != "started"]
-    for phase in ("database-connect", "session-setup-pin-and-reader", "session-rollback-and-close", "command-vocabulary"):
-        assert sum(row["phase"] == phase for row in completed) == 1
-    session = next(row for row in completed if row["phase"] == "database-session")
-    grammar = next(row for row in completed if row["phase"] == "command-vocabulary")
-    assert grammar["parentSpanId"] == session["spanId"]
-    if expected_exit == 0:
-        value = json.loads(output.getvalue())
-        assert value["result"]["outcome"]["payload"]["message"] == "Hello, World!"
-        assert value["result"]["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
-    else:
-        assert not any(row["phase"] == "executeDeclaredGraph" for row in completed)
 
 
 _DECLARED_OPERATIONS = {
@@ -127,10 +31,6 @@ _DECLARED_OPERATIONS = {
     "defaultView": "meaning",
     "defaultFormat": "text",
 }
-
-
-def _entry_command(*arguments: str) -> list[str]:
-    return [sys.executable, "-m", "scenario_kernel.kernel.bootstrap.entry", *arguments]
 
 
 def _entry_environment(*, observe: bool = False) -> dict[str, str]:
@@ -253,8 +153,21 @@ def test_carrier_grammar_admits_observe_altitudes_and_rejects_misuse() -> None:
     assert error.value.exit_code == 2
 
 
-def test_usage_failures_exit_two_without_a_connection() -> None:
-    assert bootstrap_entry.run_kernel_entry(["--help"]) == 0
+def _unreachable_configuration(tmp_path: Path) -> str:
+    """A boot configuration whose vault is empty: the kernel releases no credential
+    and reaches no estate, so a test never touches the host's vault or database."""
+
+    configuration = tmp_path / "unreachable-runtime.json"
+    configuration.write_text(json.dumps({
+        "configurationType": "sfx-database-memory-runtime.v1",
+        "connectionCredentialReference": "SDA_TEST_UNRELEASED_CREDENTIAL",
+        "credentialVaultStoreLocator": str(tmp_path / "vault"),
+    }), encoding="utf-8")
+    return str(configuration)
+
+
+def test_usage_failures_exit_two_without_a_connection(tmp_path: Path) -> None:
+    assert bootstrap_entry.run_kernel_entry(["--help", "--config", _unreachable_configuration(tmp_path)]) == 0
     assert bootstrap_entry.run_kernel_entry(["--not-an-option"]) == 2
     with pytest.raises(bootstrap_entry.KernelCarrierError) as error:
         bootstrap_entry.parse_carrier(["capability", "invoke"], _DECLARED_OPERATIONS, declared_cli_invocation_contract())
@@ -413,15 +326,16 @@ def test_json_without_a_declared_mapping_passes_verbatim() -> None:
     assert bound == {"name": "Sidney"}
 
 
-def test_help_writes_the_carrier_surface_on_standard_output() -> None:
-    if not _connection_available():
-        pytest.skip("the declared credential vault does not release the boot credential")
+def test_help_writes_the_carrier_surface_on_standard_output(tmp_path: Path) -> None:
+    # With no estate to read the declared vocabulary from, help renders the
+    # carrier's own option surface.
     stdout = io.StringIO()
     stderr = io.StringIO()
-    code = bootstrap_entry.run_kernel_entry(["--help"], stdout=stdout, stderr=stderr)
+    code = bootstrap_entry.run_kernel_entry(["--help", "--config", _unreachable_configuration(tmp_path)],
+                                            stdout=stdout, stderr=stderr)
     assert code == 0
-    assert "capability invoke <identity>" in stdout.getvalue()
-    assert "provider reveal <identity>" in stdout.getvalue()
+    assert "--stdin-envelope" in stdout.getvalue()
+    assert "--resident-envelopes" in stdout.getvalue()
     assert stderr.getvalue() == ""
 
 
@@ -450,134 +364,3 @@ def test_config_rejection_reports_on_stderr_with_json(tmp_path: Path) -> None:
     )
     assert code == 4
     assert "RUNTIME_CONFIGURATION_REJECTED" in stderr.getvalue()
-
-
-@requires_connection
-def test_host_style_json_input_binds_for_hello_world_sql() -> None:
-    for raw in ('{"name":"Sidney"}', '"Sidney"'):
-        completed = subprocess.run(
-            _entry_command("capability", "invoke", "hello-world-sql",
-                           "--input", raw, "--input-type", "json", "--json"),
-            cwd=REPOSITORY_ROOT,
-            env=_entry_environment(),
-            capture_output=True,
-            text=True,
-            timeout=240,
-        )
-        assert completed.returncode == 0, completed.stderr
-        assert "Hello Sidney!" in completed.stdout
-    refused = subprocess.run(
-        _entry_command("capability", "invoke", "hello-world-sql",
-                       "--input", '{"nome":"Sidney"}', "--input-type", "json", "--json"),
-        cwd=REPOSITORY_ROOT,
-        env=_entry_environment(),
-        capture_output=True,
-        text=True,
-        timeout=240,
-    )
-    assert refused.returncode != 0
-    assert "CAPABILITY_INPUT_JSON_REJECTED" in (refused.stderr + refused.stdout)
-
-
-@requires_connection
-def test_physical_entry_invokes_say_hello_world_with_node_parity() -> None:
-    completed = subprocess.run(
-        _entry_command("capability", "invoke", "say-hello-world", "--input", "{}", "--json"),
-        cwd=REPOSITORY_ROOT,
-        env=_entry_environment(),
-        capture_output=True,
-        text=True,
-        timeout=240,
-    )
-    assert completed.returncode == 0, completed.stderr
-    outcome = json.loads(completed.stdout)
-    result = outcome["result"]
-    assert result["outcome"] == {"contractId": "hello-world-greeting.v1", "payload": {"message": "Hello, World!"}}
-    assert result["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
-    evidence = outcome["evidence"]
-    assert evidence["graph"]["canonicalGraphDigest"] == SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST
-    assert evidence["graph"]["realizedGraphDigest"] == SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST
-    assert evidence["authoritySource"] == "DATABASE"
-    assert evidence["readSession"]["connections"] == 1
-    assert evidence["readSession"]["pins"] == 1
-    assert evidence["readSession"]["readerSwitches"] == 1
-    # The vocabulary and the CLI invocation contract are read in this same
-    # pinned session, as the Node kernel reads them.
-    assert evidence["readSession"]["queries"] == 9
-
-
-@requires_connection
-def test_physical_entry_observes_say_hello_world_with_node_parity() -> None:
-    completed = subprocess.run(
-        _entry_command("capability", "observe", "say-hello-world", "--input", "{}", "--trace", "--json"),
-        cwd=REPOSITORY_ROOT,
-        env=_entry_environment(),
-        capture_output=True,
-        text=True,
-        timeout=240,
-    )
-    assert completed.returncode == 0, completed.stderr
-    outcome = json.loads(completed.stdout)
-    result = outcome["result"]
-    assert result["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
-    assert outcome["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
-    assert outcome["overlay"]["canonicalGraphDigest"] == SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST
-    assert outcome["overlay"]["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
-    assert outcome["overlay"]["counts"] == {"plannedCells": 6, "observedCells": 6, "plannedEdges": 5, "observedEdges": 5}
-    assert outcome["story"]["scenario"]["scenarioId"] == "say-hello-world"
-    assert outcome["story"]["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
-    assert outcome["display"]["document"]["documentType"] == "sfx-display-document.v1"
-
-
-@requires_connection
-def test_observation_carrier_streams_declared_altitudes_in_order(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SIDEFX_OBSERVE", "1")
-    stdout = io.StringIO()
-    stderr = io.StringIO()
-    code = bootstrap_entry.run_kernel_entry(
-        ["capability", "observe", "say-hello-world", "--input", "{}", "--trace", "--json"],
-        stdout=stdout,
-        stderr=stderr,
-        stdin=io.StringIO(),
-    )
-    assert code == 0, stderr.getvalue()
-    lines = [
-        json.loads(line.split("SFX_OBSERVATION ", 1)[1])
-        for line in stderr.getvalue().splitlines()
-        if line.startswith("SFX_OBSERVATION ")
-    ]
-    assert [line.get("cellAltitude") for line in lines if line.get("cellId")] == [
-        "mechanic", "mechanic", "mechanic", "mechanic", "mechanic", "scenario",
-    ]
-    assert [line.get("phase") for line in lines if line.get("phase")] == [
-        "readExecutionDelivery", "readExecutionDelivery",
-        "readAuthority", "readAuthority",
-        "executeDeclaredGraph", "executeDeclaredGraph",
-    ]
-    # Only declared telemetry members leave the channel: the raw digests do not.
-    assert all("inputDigest" not in line and "outcomeDigest" not in line for line in lines)
-
-
-@requires_connection
-def test_closed_envelope_delivers_the_same_say_hello_world_digests() -> None:
-    envelope = {
-        "deliveryType": "sfx-command-delivery.v1",
-        "operation": "invoke",
-        "request": {"object": "capability", "verb": "invoke", "subject": "say-hello-world", "input": {}},
-    }
-    completed = subprocess.run(
-        _entry_command("--stdin-envelope"),
-        cwd=REPOSITORY_ROOT,
-        env=_entry_environment(),
-        input=json.dumps(envelope),
-        capture_output=True,
-        text=True,
-        timeout=240,
-    )
-    assert completed.returncode == 0, completed.stderr
-    delivery = json.loads(completed.stdout)
-    assert delivery["disposition"] == "terminated"
-    outcome = delivery["outcome"]
-    assert outcome["result"]["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
-    assert outcome["evidence"]["graph"]["canonicalGraphDigest"] == SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST
-    assert outcome["evidence"]["graph"]["realizedGraphDigest"] == SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST

@@ -269,8 +269,9 @@ constants (declared in each installer and asserted by the schemas):
   (`:231-234`), observe with overlay counts
   `{plannedCells: 6, observedCells: 6, plannedEdges: 5, observedEdges: 5}`
   (`:254`), streamed altitudes in order (`:277-286`), and the closed-envelope
-  digest path (`:290-311`). All four live tests are gated on the vault
-  releasing the boot credential (`requires_connection`, `:31-45`).
+  digest path (`:290-311`). Those tests ran against the live sfx estate, gated on the vault
+  releasing the boot credential; they were removed on 2026-11-03, because SDA's tests never reach a
+  consumer's estate or the host's vault.
 - **Remaining seams**:
   - Projection lifecycle refused; no `project` execution path.
   - Non-Windows keystore is sealed (`VAULT_SEALED`); the manifest records
