@@ -120,35 +120,62 @@ declared range, and four tagged envelopes through the real carrier answering as 
 `envelopeId`, and match each answer line to its envelope by that id. The member is admitted only
 once the estate holds the contract of section 5.
 
-## 7. Decided, next: answers in parts and detached deliveries (R3, R4)
+## 7. Decided: answers in parts and detached deliveries (R3, R4)
 
 One coherence pin per envelope is law, and an envelope holds its pin and the shared model-write
 lock for its whole life. A stream or a run that waits for minutes inside one envelope would hold
 both across every wait, stalling estate writers and reading a frozen snapshot. So nothing holds a
 pin across a wait: a long delivery is a chain of short envelopes, each with its own session and pin.
-Two kernel built-in ports, bound like the built-in read step (D14), give a declared capability what
-it needs:
+Two kernel built-in ports, bound by the built-in registries' overlay rules like the built-in read
+step (D14), give a declared capability what it needs:
 
 - **R3, `sda-kernel-delivery-part.v1`:** a cell sends a value, and the kernel writes it at once as a
-  part line of the current delivery, `{envelopeId, sequence, part}`, before the delivery's final
-  answer. Parts are written in the order sent.
-- **R4, `sda-kernel-detached-delivery.v1`:** a cell admits a declared capability and its input, to
-  run after the current envelope ends, optionally after a declared delay with no session held
-  while it waits, as a new envelope with its own session and pin. It continues either:
-  - **the stream:** the current envelope's own answer is withheld, and the continuation's parts and
-    final answer are the stream's, under the same envelope id. A keep-alive or a session recheck
-    is one more continuation;
-  - **nothing:** it runs on its own, and its outcome goes to the declared `then` capability, never to
-    the host.
+  part line, `{envelopeId, sequence, part}` (`kernel/schemas/delivery-part.v1.schema.json`), before
+  the delivery's final answer. Parts are written in the order sent; the sequence counts the stream's
+  parts across its continuations.
+- **R4, `sda-kernel-detached-delivery.v1`:** a cell sends a `detached-delivery-request.v1`
+  (`kernel/schemas/detached-delivery-request.v1.schema.json`): an operation and request to run as a
+  new envelope, with its own session and pin, after the current envelope ends, optionally after
+  `afterMs` with no session held. It continues either:
+  - **the stream** (`continues: stream`): the current envelope's own answer is withheld, and the
+    continuation runs under the same envelope id, so its parts and final answer are the stream's. A
+    keep-alive or a session recheck is one more continuation;
+  - **nothing:** it starts once the admitting envelope's line is written, its answer is never
+    written to the host, and it becomes the request input of its declared `then` delivery.
 
-  The number of detached deliveries pending or running is a host bound (`resident`), and a full
-  bound refuses the admission. At the end of input the kernel starts no new detached delivery, lets
-  the running ones answer, and exits.
+  The deliveries held are bounded by the host's `resident.detachedDeliveries` (0 to 256; absent,
+  none offered). When the input ends no new delivery is admitted, waiting ones are dropped, and
+  running ones and their `then` deliveries answer before the kernel exits.
 
-The conformance the host asked for follows: a streamed delivery's parts arrive before its final
-answer, in order; a detached delivery completes after its starter answered and its outcome reaches
-the declared capability; a process-scoped provider's state is seen by a later envelope and by a
-concurrent one.
+The resident loop gives each envelope step its delivery scope ambiently (`AsyncLocal`,
+`AsyncLocalStorage`, `contextvars`, as the command timeline carries its spans), so the ports reach
+it without a new parameter through the carrier. Outside a resident delivery both ports refuse.
+
+| Mechanic | csharp | node | python |
+| --- | --- | --- | --- |
+| Scope | `DeliveryScope` | `delivery-scope.mjs` | `delivery_scope.py` |
+| Ports | `DeliveryPortProviders` | `runtimes/node/delivery-port-providers.mjs` | `platform/delivery_port_providers.py` |
+| Steps and streams | `ResidentDelivery.StepAsync`, `DeliveryStream` | `runResidentDelivery` (`step`, `serve`) | `run_resident_envelopes` (`step`, `serve`) |
+| Detached deliveries | `DetachedDeliveries` | `runResidentDelivery` (`detached`) | `_DetachedDeliveries` |
+
+Conformance, in all three kernels: `conformance/corpus/resident-delivery/parts-and-detached.v1.json`
+through each kernel's own providers. It covers:
+
+- a delivery's parts arrive before its final answer, in order, tagged or untagged;
+- a stream continues as new envelopes under one id with one final answer;
+- a detached delivery runs after its starter answered, and its answer, or its failure, reaches its
+  `then` delivery;
+- the refusals: not offered, a full bound, a second continuation, no stream to continue, closed
+  after the input ends, and a malformed request.
+
+Each kernel also proves that both ports refuse outside a resident delivery, that the built-in
+registry binds them, that the detached bound has its declared range, and that two envelopes in
+flight at once share a provider module's state.
+
+**For the host:** declare `resident.detachedDeliveries`. A run is a detached delivery whose `then`
+records its completion. A stream answers its head as a part, then continues as one envelope per
+event or keep-alive, each sending its part. The drawing poll is a detached delivery that admits the
+next one after its delay.
 
 ## 8. Exit criteria
 
@@ -157,4 +184,4 @@ concurrent one.
 - [x] R2: concurrent tagged envelopes, in all three kernels (`3a5c33e`).
 - [ ] The commits after `235ce5f` are pushed.
 - [ ] The live-estate tests pass against an estate that holds the contract of section 5.
-- [ ] R3 and R4, in all three kernels.
+- [x] R3 and R4, in all three kernels.

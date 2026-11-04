@@ -15,7 +15,16 @@ namespace ScenarioKernel.ConformanceTests;
 /// sender owns HTTP. These tests drive the real canonical launcher with a
 /// deterministic child whose stderr exceeds pipe capacity and a controlled
 /// collector in healthy, delayed, refused and accepts-but-never-responds modes.
+/// The bounds are wall-clock: the collection runs alone, after the parallel
+/// collections, so the suite's own load cannot stretch a measured bound.
 /// </summary>
+[CollectionDefinition(CollectionName, DisableParallelization = true)]
+public sealed class WindowsLauncherWallClockCollection
+{
+    public const string CollectionName = "windows-launcher-wall-clock";
+}
+
+[Collection(WindowsLauncherWallClockCollection.CollectionName)]
 public sealed class WindowsLauncherObservationTransportTests
 {
     private static readonly string LauncherRoot = Path.Combine(RepositoryPaths.RepositoryRoot,

@@ -9,6 +9,7 @@ never delegates executable semantics to another runtime.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -32,6 +33,7 @@ from .cli_invocation_contract import (
     telemetry_envelope,
 )
 from .command_carrier import execute_database_command, read_command_operations
+from .delivery_scope import DELIVERY_SCOPE, DeliveryScope, admit_detached_request
 from .delivery_transport import DELIVERY_TYPE, ENVELOPE_ID_MEMBER, ENVELOPE_ID_PATTERN
 from .data_access import create_data_access
 from .declared_read_port import resolve_declared_read_port
@@ -759,6 +761,106 @@ class _ResidentSessionPool:
             session.close()
 
 
+class _DeliveryStream:
+    """A delivery's stream: its parts, numbered from 1 across every envelope the
+    stream continues as (R3)."""
+
+    def __init__(self, envelope_id: str | None, output: _ResidentOutput) -> None:
+        self._envelope_id = envelope_id
+        self._output = output
+        self._lock = threading.Lock()
+        self._sequence = 0
+
+    def write(self, part: object) -> int:
+        with self._lock:
+            self._sequence += 1
+            self._output.write(self._envelope_id, {"sequence": self._sequence, "part": part})
+            return self._sequence
+
+
+def detached_envelope(declared: Mapping[str, Any], envelope_id: str | None) -> dict[str, Any]:
+    """The envelope a detached delivery or a stream continuation runs as: the
+    declared operation and request, with the transport's delivery type, and a
+    stream continuation's envelope id (R4)."""
+
+    envelope: dict[str, Any] = {"deliveryType": DELIVERY_TYPE, "operation": declared["operation"],
+                                "request": copy.deepcopy(declared["request"])}
+    if envelope_id is not None:
+        envelope[ENVELOPE_ID_MEMBER] = envelope_id
+    return envelope
+
+
+class _DetachedDeliveries:
+    """The detached deliveries a resident kernel holds (R4): each runs as its own
+    envelope after the envelope that admitted it ended, optionally after its
+    declared delay with no session held. Its answer is the request input of its
+    then delivery, which runs in its place; it is never written to the host. The
+    host's bound counts the deliveries held, pending or running; with no bound
+    declared none is offered. Once closed, no new delivery is admitted, waiting
+    ones are dropped, and running ones answer."""
+
+    def __init__(self, bound: int, run_step: Callable[..., dict[str, Any]], report_exit: Callable[[int], None]) -> None:
+        self._bound = bound
+        self._run_step = run_step
+        self._report_exit = report_exit
+        self._lock = threading.Lock()
+        self._closing = threading.Event()
+        self._threads: list[threading.Thread] = []
+        self._held = 0
+
+    def admit(self) -> None:
+        with self._lock:
+            if self._bound <= 0:
+                raise RuntimeError("DETACHED_DELIVERY_NOT_OFFERED")
+            if self._closing.is_set():
+                raise RuntimeError("DETACHED_DELIVERY_CLOSED")
+            if self._held >= self._bound:
+                raise RuntimeError("DETACHED_DELIVERY_BOUND_EXCEEDED")
+            self._held += 1
+
+    def start(self, admitted: list[dict[str, Any]]) -> None:
+        for declared in admitted:
+            worker = threading.Thread(target=copy_context().run, args=(self._run, declared), daemon=True)
+            with self._lock:
+                self._threads.append(worker)
+            worker.start()
+
+    def _run(self, declared: dict[str, Any]) -> None:
+        try:
+            after = declared.get("afterMs", 0)
+            if after > 0 and self._closing.wait(after / 1000.0):
+                return
+            envelope, then = declared["envelope"], declared.get("then")
+            while True:
+                outcome = self._run_step(detached_envelope(envelope, None), None, "detached")
+                self.start(outcome["admitted"])
+                if outcome["exit"] is not None:
+                    self._report_exit(outcome["exit"])
+                    return
+                if then is None:
+                    return
+                # The then delivery runs in this one's place, with its answer as input.
+                envelope = {**then, "request": {**copy.deepcopy(then["request"]), "input": outcome["line"]}}
+                then = None
+        except BaseException:  # noqa: BLE001 - a detached delivery's failure is never the host's
+            pass
+        finally:
+            with self._lock:
+                self._held -= 1
+
+    def close(self) -> None:
+        self._closing.set()
+
+    def drain(self) -> None:
+        while True:
+            with self._lock:
+                alive = [worker for worker in self._threads if worker.is_alive()]
+            if not alive:
+                return
+            for worker in alive:
+                worker.join()
+
+
 def _envelope_id(envelope: Mapping[str, Any]) -> str | None:
     """The transport's envelope id: absent for an untagged envelope; a value that
     is not the transport's id shape is a protocol rejection."""
@@ -784,6 +886,8 @@ def run_resident_envelopes(
     observation_channel: ObservationSinks | None = None,
     concurrent_envelopes: int | None = None,
     session_factory: Callable[[], Any] | None = None,
+    detached_deliveries: int | None = None,
+    sda_root: object = None,
 ) -> int:
     """Serve envelopes from one long-lived process, one line in and out.
 
@@ -811,6 +915,9 @@ def run_resident_envelopes(
     resident = getattr(boot_configuration, "resident", None)
     bound = max(1, concurrent_envelopes if concurrent_envelopes is not None else (
         resident.concurrent_envelopes if resident is not None else 1))
+    detached_bound = detached_deliveries if detached_deliveries is not None else (
+        resident.detached_deliveries if resident is not None else 0)
+    root = sda_root if sda_root is not None else getattr(boot_configuration, "sda_root", None)
     sessions = _ResidentSessionPool(
         session if session is not None else (session_factory() if session_factory is not None
                                              else _resident_session(boot_configuration=boot_configuration)),
@@ -821,7 +928,13 @@ def run_resident_envelopes(
     settled = threading.Condition()
     exits: list[int] = []
 
-    def serve(envelope: Mapping[str, Any], envelope_id: str | None) -> int | None:
+    def step(envelope: Mapping[str, Any], stream: _DeliveryStream | None, kind: str) -> dict[str, Any]:
+        """One envelope on its own session, pin and transaction (R3, R4). Its
+        parts go to the stream; a detached delivery has none. An untagged
+        envelope's timeout or protocol rejection ends the process, a tagged
+        one's timeout fails it alone, and a detached one's failures are its
+        answer."""
+
         envelope_started = time.perf_counter()
         delivery = DeliveryObservation.admit(
             envelope,
@@ -830,6 +943,30 @@ def run_resident_envelopes(
             channel=observation_channel,
         )
         delivery.open()
+        admitted: list[dict[str, Any]] = []
+        continued: dict[str, Any] = {}
+        guard = threading.Lock()
+
+        def write_part(value: object) -> int:
+            if stream is None:
+                raise RuntimeError("DELIVERY_PART_NOT_STREAMED")
+            return stream.write(value)
+
+        def detach(declared: dict[str, Any]) -> dict[str, Any]:
+            admit_detached_request(root, declared)
+            if declared.get("continues") == "stream":
+                if stream is None:
+                    raise RuntimeError("DETACHED_STREAM_NOT_OPEN")
+                with guard:
+                    if continued:
+                        raise RuntimeError("DETACHED_STREAM_ALREADY_CONTINUED")
+                    continued["declared"] = declared
+                return {"admitted": True, "continues": "stream"}
+            detached.admit()
+            with guard:
+                admitted.append(declared)
+            return {"admitted": True, "continues": "none"}
+
         active_session = sessions.rent()
 
         def deliver(
@@ -848,29 +985,59 @@ def run_resident_envelopes(
                 declared_telemetry=delivery.sampled,
             )
 
+        def failure(error: BaseException) -> dict[str, Any]:
+            return {"disposition": "failed", "errorCode": _error_code(error), "error": _error_record(error)}
+
+        token = DELIVERY_SCOPE.set(DeliveryScope(write_part=write_part, detach=detach))
         try:
             result = _with_timeout(timeout_ms, lambda: active_session.run_envelope(envelope, execute=deliver))
         except KernelCarrierError as error:
-            output.failure(envelope_id, error)
             if error.code == "DELIVERY_TIMEOUT":
                 # The worker thread still owns the connection; only process
-                # exit can tear it down, so it is not closed here. A tagged
-                # envelope's slot serves the next envelope.
+                # exit can tear it down, so it is not closed here. A tagged or
+                # detached envelope's slot serves the next envelope.
                 sessions.abandon(active_session)
-                return None if envelope_id is not None else error.exit_code
-            return error.exit_code
+                return {"exit": error.exit_code if kind == "untagged" else None, "line": failure(error), "admitted": admitted}
+            return {"exit": None if kind == "detached" else error.exit_code, "line": failure(error), "admitted": admitted}
         except ResidentSessionFatal as error:
-            output.failure(envelope_id, error)
-            return error.exit_code
+            return {"exit": error.exit_code, "line": failure(error), "admitted": admitted}
         except BaseException as error:  # noqa: BLE001 - the envelope's own failure is one line
             delivery.close()
-            output.failure(envelope_id, error)
             sessions.give_back(active_session)
-            return None
+            return {"exit": None, "line": failure(error), "admitted": admitted}
+        finally:
+            DELIVERY_SCOPE.reset(token)
         delivery.close()
         sessions.give_back(active_session)
-        output.write(envelope_id, result)
-        return None
+        return {"exit": None, "line": result, "continuation": continued.get("declared"), "admitted": admitted}
+
+    def serve(envelope: Mapping[str, Any], envelope_id: str | None) -> int | None:
+        """One delivery: its envelope, and every envelope its stream continues as.
+        A step that continues the stream withholds its own answer; the last
+        step's answer is the delivery's. A step's admitted deliveries start once
+        its line is written, so they run after it answered."""
+
+        stream = _DeliveryStream(envelope_id, output)
+        current = envelope
+        while True:
+            outcome = step(current, stream, "untagged" if envelope_id is None else "tagged")
+            line = outcome["line"]
+            continuation = outcome.get("continuation") if line.get("disposition") != "failed" else None
+            if continuation is None:
+                output.write(envelope_id, line)
+            detached.start(outcome["admitted"])
+            if outcome["exit"] is not None or continuation is None:
+                return outcome["exit"]
+            if continuation.get("afterMs", 0) > 0:
+                time.sleep(continuation["afterMs"] / 1000.0)
+            current = detached_envelope(continuation["envelope"], envelope_id)
+
+    def report_exit(exit_code: int) -> None:
+        with settled:
+            exits.append(exit_code)
+            settled.notify_all()
+
+    detached = _DetachedDeliveries(detached_bound, step, report_exit)
 
     def run_tagged(envelope: Mapping[str, Any], envelope_id: str) -> None:
         try:
@@ -920,6 +1087,10 @@ def run_resident_envelopes(
         drained = drain()
         return drained if drained is not None else 0
     finally:
+        # At the end of the input no new detached delivery is admitted; the ones
+        # running answer, and the ones still waiting are dropped (R4).
+        detached.close()
+        detached.drain()
         sessions.close()
 
 

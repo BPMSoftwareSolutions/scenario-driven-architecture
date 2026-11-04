@@ -89,11 +89,13 @@ export async function readRuntimeConfiguration(configurationFile) {
   return config;
 }
 
-// The resident delivery's bounds are host data (resident delivery R2): an absent
+// The resident delivery's bounds are host data: how many tagged envelopes a
+// resident kernel serves at once (R2), and how many detached deliveries it
+// holds, pending or running (R4; none unless the host declares them). An absent
 // member keeps its default; an unknown member, or one that is not an integer
 // within its range, rejects the configuration.
-const RESIDENT_BOUND_RANGES = Object.freeze({ concurrentEnvelopes: [1, 64] });
-export const DEFAULT_RESIDENT_BOUNDS = Object.freeze({ concurrentEnvelopes: 1 });
+const RESIDENT_BOUND_RANGES = Object.freeze({ concurrentEnvelopes: [1, 64], detachedDeliveries: [0, 256] });
+export const DEFAULT_RESIDENT_BOUNDS = Object.freeze({ concurrentEnvelopes: 1, detachedDeliveries: 0 });
 
 export function residentBounds(declared) {
   if (declared === null || typeof declared !== 'object' || Array.isArray(declared)

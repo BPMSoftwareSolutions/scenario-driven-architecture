@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/detached-delivery-request.v1.schema.json",
+  "title": "SDA Detached Delivery Request v1",
+  "description": "What a declared capability sends to sda-kernel-detached-delivery.v1 (resident delivery R4): a delivery to run as its own envelope, with its own session and pin, after the current envelope ends, optionally after a delay during which no session is held. It continues the current envelope's stream, so its parts and final answer are the stream's and the current envelope's answer is withheld; or it continues nothing, and its answer is the input of its declared then delivery.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "envelope"
+  ],
+  "properties": {
+    "envelope": {
+      "$ref": "#/$defs/envelope"
+    },
+    "continues": {
+      "enum": [
+        "stream",
+        "none"
+      ]
+    },
+    "afterMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 86400000
+    },
+    "then": {
+      "$ref": "#/$defs/envelope"
+    }
+  },
+  "if": {
+    "required": [
+      "continues"
+    ],
+    "properties": {
+      "continues": {
+        "const": "stream"
+      }
+    }
+  },
+  "then": {
+    "not": {
+      "required": [
+        "then"
+      ]
+    }
+  },
+  "$defs": {
+    "envelope": {
+      "description": "The delivery's operation and request, as an sfx-command-delivery.v1 envelope carries them. The kernel adds the delivery type, and a stream continuation's envelope id.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "request"
+      ],
+      "properties": {
+        "operation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

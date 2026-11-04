@@ -113,6 +113,20 @@
       "providerModule": "platform/built_in_read_provider.py",
       "providerExport": "create_built_in_read_provider",
       "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-part.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/delivery_port_providers.py",
+      "providerExport": "create_delivery_part_provider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-detached-delivery.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/delivery_port_providers.py",
+      "providerExport": "create_detached_delivery_provider",
+      "factory": true
     }
   ],
   "executionPatterns": [
@@ -276,6 +290,18 @@
       "providerProfileId": "sda-kernel-built-in-read.v1",
       "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "implementationRef": "kernel:built-in-read"
+    },
+    {
+      "mechanicId": "sda-kernel-delivery-part.v1",
+      "providerProfileId": "sda-kernel-delivery-part.v1",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "kernel:delivery-part"
+    },
+    {
+      "mechanicId": "sda-kernel-detached-delivery.v1",
+      "providerProfileId": "sda-kernel-detached-delivery.v1",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "kernel:detached-delivery"
     }
   ]
 }

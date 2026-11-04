@@ -34,10 +34,11 @@ public sealed record KernelBootConfiguration(
     ResidentBounds? Resident = null);
 
 /// <summary>
-/// The resident delivery's bounds are host data (resident delivery R2): how many
-/// tagged envelopes a resident kernel serves at once.
+/// The resident delivery's bounds are host data: how many tagged envelopes a
+/// resident kernel serves at once (R2), and how many detached deliveries it
+/// holds, pending or running (R4; none unless the host declares them).
 /// </summary>
-public sealed record ResidentBounds(int ConcurrentEnvelopes = 1)
+public sealed record ResidentBounds(int ConcurrentEnvelopes = 1, int DetachedDeliveries = 0)
 {
     public static ResidentBounds Default { get; } = new();
 }
@@ -135,9 +136,11 @@ public static class RuntimeConfiguration
     private static ResidentBounds? ReadResidentBounds(JsonNode? declared)
     {
         if (declared is null) return null;
-        if (declared is not JsonObject bounds || bounds.Any(item => item.Key is not "concurrentEnvelopes"))
+        if (declared is not JsonObject bounds || bounds.Any(item => item.Key is not ("concurrentEnvelopes" or "detachedDeliveries")))
             throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
-        return new ResidentBounds((int)Bound(bounds["concurrentEnvelopes"], ResidentBounds.Default.ConcurrentEnvelopes, 1, 64));
+        return new ResidentBounds(
+            (int)Bound(bounds["concurrentEnvelopes"], ResidentBounds.Default.ConcurrentEnvelopes, 1, 64),
+            (int)Bound(bounds["detachedDeliveries"], ResidentBounds.Default.DetachedDeliveries, 0, 256));
     }
 
     /// <summary>

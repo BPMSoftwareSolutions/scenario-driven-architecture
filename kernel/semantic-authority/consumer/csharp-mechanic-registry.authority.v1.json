@@ -133,6 +133,20 @@
       "providerModule": "bootstrap/BuiltInReadProvider.cs",
       "providerExport": "CreateBuiltInReadProvider",
       "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-part.v1",
+      "effectClassification": "effect",
+      "providerModule": "bootstrap/DeliveryPortProviders.cs",
+      "providerExport": "CreateDeliveryPartProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-detached-delivery.v1",
+      "effectClassification": "effect",
+      "providerModule": "bootstrap/DeliveryPortProviders.cs",
+      "providerExport": "CreateDetachedDeliveryProvider",
+      "factory": true
     }
   ],
   "executionPatterns": [
@@ -312,6 +326,18 @@
       "providerProfileId": "sda-kernel-built-in-read.v1",
       "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "implementationRef": "kernel:built-in-read"
+    },
+    {
+      "mechanicId": "sda-kernel-delivery-part.v1",
+      "providerProfileId": "sda-kernel-delivery-part.v1",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "kernel:delivery-part"
+    },
+    {
+      "mechanicId": "sda-kernel-detached-delivery.v1",
+      "providerProfileId": "sda-kernel-detached-delivery.v1",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "kernel:detached-delivery"
     }
   ]
 }

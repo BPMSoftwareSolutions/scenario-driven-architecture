@@ -10,6 +10,7 @@
 // the process, and the host respawns it.
 import { DELIVERY_TYPE, ENVELOPE_ID_MEMBER, ENVELOPE_ID_PATTERN } from './delivery-transport.mjs';
 import { admitDeliveryObservation } from './delivery-observation.mjs';
+import { admitDetachedRequest, deliveryScope } from './delivery-scope.mjs';
 
 export const MAXIMUM_RESIDENT_LINE_BYTES = 8 * 1024 * 1024;
 
@@ -105,8 +106,25 @@ function tagged(envelopeId, line) {
 // session begins (S1, S2). Its stream closes before every result or failure
 // line the loop continues past; an exit leaves it open (S7). openSession
 // creates one session per envelope in flight; executeEnvelope receives it.
+// The envelope a detached delivery or a stream continuation runs as: the
+// declared operation and request, with the transport's delivery type, and a
+// stream continuation's envelope id (R4).
+export function detachedEnvelope(declared, envelopeId) {
+  return { deliveryType: DELIVERY_TYPE, operation: declared.operation, request: structuredClone(declared.request),
+    ...(envelopeId === undefined ? {} : { [ENVELOPE_ID_MEMBER]: envelopeId }) };
+}
+
+// A delay a closing kernel cancels: true when it elapsed, false when cancelled.
+function cancellableDelay(ms, waits) {
+  return new Promise(resolve => {
+    const cancel = () => { clearTimeout(timer); waits.delete(cancel); resolve(false); };
+    const timer = setTimeout(() => { waits.delete(cancel); resolve(true); }, ms);
+    waits.add(cancel);
+  });
+}
+
 export async function runResidentDelivery({ stdin, stdout, executeEnvelope, timeoutMs, teardown, observation = {},
-  concurrentEnvelopes = 1, openSession }) {
+  concurrentEnvelopes = 1, openSession, detachedDeliveries = 0, sdaRoot }) {
   const bound = Math.max(1, concurrentEnvelopes);
   const idle = [];
   const open = new Set();
@@ -128,27 +146,114 @@ export async function runResidentDelivery({ stdin, stdout, executeEnvelope, time
   const inFlight = new Map();
   let exitCode;
 
-  const serve = async (envelope, envelopeId) => {
+  // One envelope on its own session, pin and transaction (R3, R4). Its parts go
+  // to the stream; a detached delivery has none. An untagged envelope's
+  // timeout or protocol rejection ends the process, a tagged one's timeout fails
+  // it alone, and a detached one's failures are its answer.
+  const step = async (envelope, stream, kind) => {
     let delivery;
+    let continuation;
+    const admitted = [];
+    const scope = {
+      writePart: value => {
+        if (stream === undefined) throw new Error('DELIVERY_PART_NOT_STREAMED');
+        return stream.write(value);
+      },
+      detach: declared => {
+        admitDetachedRequest(sdaRoot, declared);
+        if (declared.continues === 'stream') {
+          if (stream === undefined) throw new Error('DETACHED_STREAM_NOT_OPEN');
+          if (continuation !== undefined) throw new Error('DETACHED_STREAM_ALREADY_CONTINUED');
+          continuation = declared;
+          return { admitted: true, continues: 'stream' };
+        }
+        detached.admit();
+        admitted.push(declared);
+        return { admitted: true, continues: 'none' };
+      }
+    };
     const session = rent();
     try {
       delivery = admitDeliveryObservation(envelope, observation);
       delivery.open();
-      const result = await withResidentTimeout(timeoutMs, () => executeEnvelope(envelope, delivery, session));
+      const result = await withResidentTimeout(timeoutMs,
+        () => deliveryScope.run(scope, () => executeEnvelope(envelope, delivery, session)));
       delivery.close();
       giveBack(session);
-      write(tagged(envelopeId, JSON.stringify(result)));
-      return undefined;
+      return { line: result, continuation, admitted };
     } catch (error) {
-      if (error?.code === 'EPIPE') return 0;
+      if (error?.code === 'EPIPE') return { exit: 0, admitted };
       const fatal = error instanceof ResidentDeliveryError || error?.fatal === true;
       if (!fatal) delivery?.close();
       if (fatal) discard(session); else giveBack(session);
-      write(tagged(envelopeId, failureEnvelopeLine(error)));
-      // A tagged envelope's timeout fails it alone: its session is abandoned and
-      // its slot serves the next envelope.
-      if (error?.code === 'DELIVERY_TIMEOUT' && envelopeId !== undefined) return undefined;
-      return fatal ? error.exitCode ?? 4 : undefined;
+      const timedOut = error?.code === 'DELIVERY_TIMEOUT';
+      const ends = timedOut ? kind === 'untagged' : fatal && (kind !== 'detached' || error?.fatal === true);
+      return { line: JSON.parse(failureEnvelopeLine(error)), admitted, exit: ends ? error.exitCode ?? 4 : undefined };
+    }
+  };
+
+  // The detached deliveries held (R4): each runs as its own envelope after the
+  // envelope that admitted it ended, optionally after its declared delay with
+  // no session held. Its answer is the request input of its then delivery,
+  // which runs in its place; it is never written to the host. Once closed, no
+  // new delivery is admitted, waiting ones are dropped, and running ones answer.
+  const detached = (() => {
+    let held = 0;
+    let closed = false;
+    const running = new Set();
+    const waits = new Set();
+    const run = async declared => {
+      try {
+        if (declared.afterMs > 0 && !await cancellableDelay(declared.afterMs, waits)) return;
+        let envelope = declared.envelope;
+        let then = declared.then;
+        while (true) {
+          const outcome = await step(detachedEnvelope(envelope, undefined), undefined, 'detached');
+          start(outcome.admitted);
+          if (outcome.exit !== undefined) { exitCode ??= outcome.exit; return; }
+          if (then === undefined || outcome.line === undefined) return;
+          // The then delivery runs in this one's place, with its answer as input.
+          envelope = { ...then, request: { ...structuredClone(then.request), input: outcome.line } };
+          then = undefined;
+        }
+      } finally { held -= 1; }
+    };
+    const start = admitted => {
+      for (const declared of admitted) {
+        const task = run(declared).catch(() => {}).finally(() => running.delete(task));
+        running.add(task);
+      }
+    };
+    return {
+      admit() {
+        if (detachedDeliveries <= 0) throw new Error('DETACHED_DELIVERY_NOT_OFFERED');
+        if (closed) throw new Error('DETACHED_DELIVERY_CLOSED');
+        if (held >= detachedDeliveries) throw new Error('DETACHED_DELIVERY_BOUND_EXCEEDED');
+        held += 1;
+      },
+      start,
+      close() { closed = true; for (const cancel of [...waits]) cancel(); },
+      async drain() { while (running.size > 0) await Promise.allSettled([...running]); }
+    };
+  })();
+
+  // One delivery: its envelope, and every envelope its stream continues as. A
+  // step that continues the stream withholds its own answer; the last step's
+  // answer is the delivery's. A step's admitted deliveries start once its line
+  // is written, so they run after it answered.
+  const serve = async (envelope, envelopeId) => {
+    let sequence = 0;
+    const stream = { write: value => { sequence += 1; write(tagged(envelopeId, JSON.stringify({ sequence, part: value ?? null }))); return sequence; } };
+    let current = envelope;
+    while (true) {
+      const outcome = await step(current, stream, envelopeId === undefined ? 'untagged' : 'tagged');
+      if (outcome.line === undefined) return outcome.exit;
+      const continuation = outcome.line.disposition !== 'failed' ? outcome.continuation : undefined;
+      if (continuation === undefined) write(tagged(envelopeId, JSON.stringify(outcome.line)));
+      detached.start(outcome.admitted);
+      if (outcome.exit !== undefined || continuation === undefined) return outcome.exit;
+      if (continuation.afterMs > 0) await new Promise(done => setTimeout(done, continuation.afterMs));
+      current = detachedEnvelope(continuation.envelope, envelopeId);
     }
   };
   const drain = async () => { await Promise.allSettled([...inFlight.values()]); return exitCode; };
@@ -189,6 +294,10 @@ export async function runResidentDelivery({ stdin, stdout, executeEnvelope, time
     write(failureEnvelopeLine(error));
     exitCode ??= error.exitCode ?? 4;
   } finally {
+    // At the end of the input no new detached delivery is admitted; the ones
+    // running answer, and the ones still waiting are dropped (R4).
+    detached.close();
+    await detached.drain();
     for (const session of open) discard(session);
     try { await teardown?.(); }
     catch (error) { if ((exitCode ?? 0) === 0) exitCode = error.exitCode ?? 4; }

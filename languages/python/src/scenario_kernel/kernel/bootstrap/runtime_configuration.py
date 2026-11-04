@@ -55,12 +55,18 @@ class KernelBootConfiguration:
 
 @dataclass(frozen=True)
 class ResidentBounds:
-    """How many tagged envelopes a resident kernel serves at once (R2)."""
+    """How many tagged envelopes a resident kernel serves at once (R2), and how
+    many detached deliveries it holds, pending or running (R4; none unless the
+    host declares them)."""
 
     concurrent_envelopes: int = 1
+    detached_deliveries: int = 0
 
 
-_RESIDENT_BOUND_RANGES = {"concurrentEnvelopes": ("concurrent_envelopes", 1, 64)}
+_RESIDENT_BOUND_RANGES = {
+    "concurrentEnvelopes": ("concurrent_envelopes", 1, 64),
+    "detachedDeliveries": ("detached_deliveries", 0, 256),
+}
 
 
 def resident_bounds(declared: object) -> ResidentBounds:

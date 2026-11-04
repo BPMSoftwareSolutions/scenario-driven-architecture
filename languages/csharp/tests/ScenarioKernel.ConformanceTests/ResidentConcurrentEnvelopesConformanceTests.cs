@@ -1,10 +1,23 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Graph;
 using ScenarioKernel.Bootstrap;
 using Xunit;
 
 namespace ScenarioKernel.ConformanceTests;
+
+/// <summary>
+/// A host provider with state of its own, used by one test only: it counts the
+/// reads it serves and answers each with its count.
+/// </summary>
+public static class SharedStateFixtureProvider
+{
+    private static int calls;
+
+    public static Task<JsonObject> Read(JsonObject configuration, JsonObject input, BuiltInDeclaredRead builtInRead) =>
+        Task.FromResult(new JsonObject { ["recordsets"] = new JsonArray(), ["calls"] = Interlocked.Increment(ref calls) });
+}
 
 /// <summary>
 /// Resident delivery R2, as every kernel replays it
@@ -37,6 +50,14 @@ public sealed class ResidentConcurrentEnvelopesConformanceTests
 
         public Task Written(string envelopeId) =>
             written.GetOrAdd(envelopeId, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+
+        private readonly ConcurrentDictionary<string, TaskCompletionSource> began = new(StringComparer.Ordinal);
+
+        public Task Began(string name) =>
+            began.GetOrAdd(name, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+
+        public void Begin(string name) =>
+            began.GetOrAdd(name, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
 
         public override void Write(char value) => Write(value.ToString());
 
@@ -94,8 +115,10 @@ public sealed class ResidentConcurrentEnvelopesConformanceTests
         var executor = new ResidentEnvelopeExecutor(async (envelope, _, _, cancellationToken) =>
         {
             var name = envelope["request"]!["subject"]!.GetValue<string>();
+            output.Begin(name);
             var hold = envelopes.Single(item => item["name"]!.GetValue<string>() == name)["hold"];
             if (hold?["until"] is JsonValue until) await output.Written(until.GetValue<string>()).WaitAsync(cancellationToken);
+            if (hold?["untilStarted"] is JsonValue started) await output.Began(started.GetValue<string>()).WaitAsync(cancellationToken);
             if (hold?["ms"] is JsonValue ms) await Task.Delay(ms.GetValue<int>(), cancellationToken);
             return new JsonObject { ["disposition"] = "terminated", ["outcome"] = new JsonObject { ["envelope"] = name } };
         });
@@ -157,6 +180,74 @@ public sealed class ResidentConcurrentEnvelopesConformanceTests
             foreach (var refused in new[] { "{\"concurrentEnvelopes\":0}", "{\"concurrentEnvelopes\":65}", "{\"other\":1}", "{\"concurrentEnvelopes\":\"2\"}" })
                 Assert.Equal("RUNTIME_CONFIGURATION_REJECTED",
                     Assert.Throws<InvalidOperationException>(() => Read(",\"resident\":" + refused)).Message);
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
+    public async Task A_provider_module_s_state_is_seen_by_concurrent_envelopes()
+    {
+        // R1 under R2: two envelopes in flight at once resolve one host provider
+        // module through the generic resolver, and each sees the other's count.
+        var directory = Path.Combine(Path.GetTempPath(), "sda-shared-state-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var authority = Path.Combine(directory, "provider-authority.json");
+            File.WriteAllText(authority, new JsonObject
+            {
+                ["eventPorts"] = new JsonArray(new JsonObject
+                {
+                    ["platformCapabilityId"] = DeclaredReadPort.PlatformCapabilityId, ["kind"] = "direct",
+                    ["invocation"] = "configuration", ["providerModule"] = "SharedStateFixtureProvider.cs", ["providerExport"] = "Read"
+                })
+            }.ToJsonString());
+            var host = new KernelHostBindings
+            {
+                Metadata = new JsonObject { ["sdaRoot"] = RepositoryPaths.RepositoryRoot },
+                BuiltInDeclaredRead = _ => Task.FromResult(new JsonObject { ["recordsets"] = new JsonArray() })
+            };
+            var fixture = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(
+                RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json")))!;
+            var dataAccess = await DeclaredCompileHarness.DeclaredDataAccessAsync(
+                fixture["sources"]!.AsObject(), DeclaredCompileHarness.RunDeclaredGraphSource());
+            var output = new ObservedOutput();
+            var seen = new ConcurrentDictionary<string, int>(StringComparer.Ordinal);
+            var executor = new ResidentEnvelopeExecutor(async (envelope, _, _, cancellationToken) =>
+            {
+                var name = envelope["request"]!["subject"]!.GetValue<string>();
+                var (mechanic, _) = MechanicRegistry.ResolvePlatformBinding(
+                    new JsonObject { ["platformCapabilityId"] = DeclaredReadPort.PlatformCapabilityId },
+                    RepositoryPaths.RepositoryRoot, new Dictionary<string, GraphProvider>(), host: host,
+                    providerAuthorityPath: authority) ?? throw new InvalidOperationException("NOT_BOUND");
+                var answered = await mechanic(new JsonObject(), new JsonObject { ["readId"] = "execution-delivery" }, null);
+                seen[name] = answered!["calls"]!.GetValue<int>();
+                if (name == "a") await output.Written("b").WaitAsync(cancellationToken);
+                return new JsonObject { ["disposition"] = "terminated", ["outcome"] = new JsonObject { ["envelope"] = name } };
+            });
+
+            var exit = await ResidentDelivery.RunAsync(new ResidentDeliveryRequest
+            {
+                BootConfiguration = new KernelBootConfiguration(RepositoryPaths.RepositoryRoot, "DB_CONNECTION_STRING",
+                    new CredentialVaultConfiguration("%LOCALAPPDATA%\\sfx\\vault", 8192, "dpapi-credential-store-provider"), 1000, 600000),
+                Input = new StringReader(Line(new JsonObject { ["name"] = "a", ["id"] = "a" }) + Line(new JsonObject { ["name"] = "b", ["id"] = "b" })),
+                Output = output,
+                Error = new StringWriter(),
+                TimeoutMs = 60000,
+                ConcurrentEnvelopes = 2,
+                SessionFactory = () => new CountedSession(new ResidentEnvelopeLease
+                {
+                    Query = new ReadQuerySession(null!, null!, new JsonObject(), 1000),
+                    Evidence = new ReadSessionEvidence(),
+                    DataAccess = dataAccess,
+                    SetupMs = 0,
+                    CompleteAsync = _ => Task.CompletedTask
+                }),
+                Executor = executor
+            });
+
+            Assert.Equal(0, exit);
+            Assert.Equal([1, 2], seen.Values.Order());
         }
         finally { Directory.Delete(directory, true); }
     }

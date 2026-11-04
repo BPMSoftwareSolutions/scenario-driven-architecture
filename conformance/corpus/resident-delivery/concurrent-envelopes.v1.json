@@ -2,7 +2,7 @@
   "conformanceType": "kernel-resident-delivery-conformance.v1",
   "corpusId": "resident-delivery-concurrent-envelopes.v1",
   "status": "admitted 2026-11-03 with resident delivery R2; C#, Node and Python satisfy it.",
-  "meaning": "Tagged envelopes on one resident kernel: each vector feeds the listed envelopes in order to a resident delivery whose carrier is replaced by a test executor. An envelope with an id carries the transport's envelope id member; one without is untagged. A hold makes the executor wait: until the answer line of another envelope has been written, or for a number of milliseconds. The expected lines are the answer lines in the order the kernel writes them.",
+  "meaning": "Tagged envelopes on one resident kernel: each vector feeds the listed envelopes in order to a resident delivery whose carrier is replaced by a test executor. An envelope with an id carries the transport's envelope id member; one without is untagged. A hold makes the executor wait: until the answer line of another envelope has been written (until), until another envelope has begun (untilStarted), or for a number of milliseconds (ms). The expected lines are the answer lines in the order the kernel writes them.",
   "authority": [
     "kernel/semantic-authority/execution/resident-delivery.semantic-authority.json R2",
     "kernel/contracts/cli/cli-invocation-contract.v1.json transport"
@@ -22,7 +22,10 @@
         },
         {
           "name": "b",
-          "id": "b"
+          "id": "b",
+          "hold": {
+            "untilStarted": "a"
+          }
         }
       ],
       "expect": {

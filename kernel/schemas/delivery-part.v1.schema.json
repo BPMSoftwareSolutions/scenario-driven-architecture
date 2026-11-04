@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/delivery-part.v1.schema.json",
+  "title": "SDA Delivery Part v1",
+  "description": "One part of a delivery's answer (resident delivery R3), written as a line before the delivery's final answer, in the order the delivery sends its parts. A tagged delivery's part carries its envelope id first; the sequence counts the stream's parts from 1 across its continuations.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sequence",
+    "part"
+  ],
+  "properties": {
+    "envelopeId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "part": {}
+  }
+}

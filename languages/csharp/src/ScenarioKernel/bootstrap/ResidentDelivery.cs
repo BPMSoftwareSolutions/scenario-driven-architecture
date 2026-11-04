@@ -38,6 +38,8 @@ public sealed class ResidentDeliveryRequest
     public Func<IResidentSession>? SessionFactory { get; init; }
     /// <summary>The bound on tagged envelopes in flight; absent, the boot configuration's (R2).</summary>
     public int? ConcurrentEnvelopes { get; init; }
+    /// <summary>The bound on detached deliveries held; absent, the boot configuration's (R4).</summary>
+    public int? DetachedDeliveries { get; init; }
     /// <summary>A conformance host may supply the declared CLI invocation contract, as it may the vocabulary.</summary>
     public JsonObject? CliInvocationContract { get; init; }
     /// <summary>The kernel process's observation channel.</summary>
@@ -69,10 +71,26 @@ public static class ResidentDelivery
             ?? ResidentBounds.Default.ConcurrentEnvelopes;
         await using var sessions = new ResidentSessionPool(request);
         var output = new ResidentOutput(request.Output);
+        var detached = new DetachedDeliveries(request, sessions,
+            request.DetachedDeliveries ?? request.BootConfiguration.Resident?.DetachedDeliveries
+            ?? ResidentBounds.Default.DetachedDeliveries);
+        try { return await ServeAsync(request, sessions, output, detached, bound, cancellationToken); }
+        finally
+        {
+            // At the end of the input no new detached delivery is admitted; the
+            // ones running answer, and the ones still waiting are dropped (R4).
+            detached.Close();
+            await detached.DrainAsync();
+        }
+    }
+
+    private static async Task<int> ServeAsync(ResidentDeliveryRequest request, ResidentSessionPool sessions,
+        ResidentOutput output, DetachedDeliveries detached, int bound, CancellationToken cancellationToken)
+    {
         var input = new EnvelopeLineReader(request.Input);
         var inFlight = new Dictionary<string, Task<int?>>(StringComparer.Ordinal);
         int? exit = null;
-        while (exit is null)
+        while ((exit ??= detached.Fatal) is null)
         {
             string? line;
             try { line = input.ReadLine(MaximumEnvelopeLineBytes); }
@@ -103,7 +121,7 @@ public static class ResidentDelivery
             if (envelopeId is null)
             {
                 exit = await DrainAsync(inFlight)
-                    ?? await ProcessAsync(request, sessions, envelope, null, output, cancellationToken);
+                    ?? await ProcessAsync(request, sessions, envelope, null, output, detached, cancellationToken);
                 continue;
             }
             while (exit is null && inFlight.Count >= Math.Max(1, bound))
@@ -112,10 +130,11 @@ public static class ResidentDelivery
                 exit = Collect(inFlight);
             }
             if (exit is not null) break;
-            inFlight[envelopeId] = Task.Run(() => ProcessTaggedAsync(request, sessions, envelope, envelopeId, output, cancellationToken));
+            inFlight[envelopeId] = Task.Run(() => ProcessTaggedAsync(request, sessions, envelope, envelopeId, output, detached, cancellationToken));
             exit = Collect(inFlight);
         }
-        return await DrainAsync(inFlight) is { } drained && exit is null ? drained : exit ?? 0;
+        var drained = await DrainAsync(inFlight);
+        return exit ?? drained ?? 0;
     }
 
     // The transport's envelope id: absent for an untagged envelope; a value that
@@ -152,9 +171,9 @@ public static class ResidentDelivery
     // not expect ends the process, as an untagged delivery's does.
     private static async Task<int?> ProcessTaggedAsync(
         ResidentDeliveryRequest request, ResidentSessionPool sessions, JsonObject envelope, string envelopeId,
-        ResidentOutput output, CancellationToken cancellationToken)
+        ResidentOutput output, DetachedDeliveries detached, CancellationToken cancellationToken)
     {
-        try { return await ProcessAsync(request, sessions, envelope, envelopeId, output, cancellationToken); }
+        try { return await ProcessAsync(request, sessions, envelope, envelopeId, output, detached, cancellationToken); }
         catch (Exception error)
         {
             var failure = KernelEntry.FailureOf(error);
@@ -163,12 +182,62 @@ public static class ResidentDelivery
         }
     }
 
+    /// <summary>
+    /// One delivery: its envelope, and every envelope its stream continues as
+    /// (R4). A step that continues the stream withholds its own answer; the last
+    /// step's answer is the delivery's. The deliveries a step admits start once
+    /// its line is written, so they run after it answered.
+    /// </summary>
     private static async Task<int?> ProcessAsync(
         ResidentDeliveryRequest request,
         ResidentSessionPool sessions,
         JsonObject envelope,
         string? envelopeId,
         ResidentOutput output,
+        DetachedDeliveries detached,
+        CancellationToken cancellationToken)
+    {
+        var stream = new DeliveryStream(envelopeId, output);
+        var step = envelope;
+        while (true)
+        {
+            var outcome = await StepAsync(request, sessions, step, stream,
+                envelopeId is null ? StepKind.Untagged : StepKind.Tagged, detached, cancellationToken);
+            var continuation = Answered(outcome.Line) ? outcome.Continuation : null;
+            if (continuation is null) output.Line(envelopeId, outcome.Line);
+            detached.Start(outcome.Admitted);
+            if (outcome.Exit is not null || continuation is null) return outcome.Exit;
+            if (continuation.AfterMs > 0) await Task.Delay(continuation.AfterMs, cancellationToken);
+            step = continuation.Envelope(envelopeId);
+        }
+    }
+
+    internal static bool Answered(JsonObject line) => line["disposition"]?.GetValue<string>() != "failed";
+
+    internal enum StepKind { Untagged, Tagged, Detached }
+
+    internal sealed record StepOutcome(int? Exit, JsonObject Line, DeliveryContinuation? Continuation, List<JsonObject> Admitted);
+
+    private static JsonObject Failure(string code, string message, JsonNode? details = null)
+    {
+        var record = new JsonObject { ["code"] = code, ["message"] = message };
+        if (details is not null) record["details"] = details.DeepClone();
+        return FailureLine(code, record);
+    }
+
+    /// <summary>
+    /// One envelope on its own session, pin and transaction. Its parts go to
+    /// <paramref name="stream"/>; a detached delivery has none. An untagged
+    /// envelope's timeout or protocol rejection ends the process, a tagged one's
+    /// timeout fails it alone, and a detached one's failures are its answer.
+    /// </summary>
+    internal static async Task<StepOutcome> StepAsync(
+        ResidentDeliveryRequest request,
+        ResidentSessionPool sessions,
+        JsonObject envelope,
+        DeliveryStream? stream,
+        StepKind kind,
+        DetachedDeliveries detached,
         CancellationToken cancellationToken)
     {
         // The delivery's observation is decided once, at admission, before the
@@ -177,14 +246,38 @@ public static class ResidentDelivery
         // the channel (S5, S11); an exit leaves the stream open (S7).
         var observation = DeliveryObservation.Admit(envelope, request.ProcessObservation, request.Observation);
         observation.Open();
+        var admitted = new List<JsonObject>();
+        DeliveryContinuation? continuation = null;
+        var scope = new DeliveryScope
+        {
+            WritePart = value => stream is null
+                ? throw new InvalidOperationException("DELIVERY_PART_NOT_STREAMED")
+                : stream.WritePart(value),
+            Detach = declared =>
+            {
+                DetachedDeliveryRequest.Admit(request.BootConfiguration.SdaRoot, declared);
+                if (declared["continues"]?.GetValue<string>() == "stream")
+                {
+                    if (stream is null) throw new InvalidOperationException("DETACHED_STREAM_NOT_OPEN");
+                    lock (admitted)
+                    {
+                        if (continuation is not null) throw new InvalidOperationException("DETACHED_STREAM_ALREADY_CONTINUED");
+                        continuation = new DeliveryContinuation(declared);
+                    }
+                    return new JsonObject { ["admitted"] = true, ["continues"] = "stream" };
+                }
+                detached.Admit();
+                lock (admitted) admitted.Add(declared);
+                return new JsonObject { ["admitted"] = true, ["continues"] = "none" };
+            }
+        };
         var session = sessions.Rent();
         ResidentEnvelopeLease lease;
         try { lease = await session.BeginEnvelopeAsync(cancellationToken); }
         catch (ResidentSessionFatal fatal)
         {
-            output.Failure(envelopeId, fatal.Code, fatal.Message);
             await sessions.DiscardAsync(session);
-            return fatal.ExitCode;
+            return new StepOutcome(fatal.ExitCode, Failure(fatal.Code, fatal.Message), null, admitted);
         }
         catch (Exception error)
         {
@@ -193,50 +286,47 @@ public static class ResidentDelivery
             // serves the next envelope, as the Node and Python loops do.
             observation.Close();
             var failure = KernelEntry.FailureOf(error);
-            output.Failure(envelopeId, failure.Code, failure.Record);
             sessions.Return(session);
-            return null;
+            return new StepOutcome(null, FailureLine(failure.Code, failure.Record), null, admitted);
         }
         var executor = request.Executor ?? DefaultExecutor(request);
         using var envelopeCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var work = ProcessEnvelopeAsync(executor, lease, envelope, observation, envelopeCancellation.Token);
+        Task<JsonObject> work;
+        using (DeliveryScope.Enter(scope))
+            work = ProcessEnvelopeAsync(executor, lease, envelope, observation, envelopeCancellation.Token);
         if (await Task.WhenAny(work, Task.Delay(request.TimeoutMs)) != work)
         {
             envelopeCancellation.Cancel();
             await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(5)));
             await sessions.DiscardAsync(session);
-            output.Failure(envelopeId, "DELIVERY_TIMEOUT",
-                $"Delivery exceeded {request.TimeoutMs}ms; external effects may be incomplete.");
-            // A tagged envelope's session is abandoned and its slot serves the
-            // next envelope; an untagged delivery ends the process, as before.
-            return envelopeId is null ? 4 : null;
+            // A tagged or detached envelope's session is abandoned and its slot
+            // serves the next envelope; an untagged delivery ends the process.
+            return new StepOutcome(kind == StepKind.Untagged ? 4 : null, Failure("DELIVERY_TIMEOUT",
+                $"Delivery exceeded {request.TimeoutMs}ms; external effects may be incomplete."), null, admitted);
         }
         JsonObject result;
         try { result = await work; }
         catch (KernelEntry.CarrierError error) when (error.Code == "DELIVERY_PROTOCOL_REJECTED")
         {
-            output.Failure(envelopeId, error.Code, error.Message, error.Details);
             await sessions.DiscardAsync(session);
-            return 2;
+            return new StepOutcome(kind == StepKind.Detached ? null : 2,
+                Failure(error.Code, error.Message, error.Details), null, admitted);
         }
         catch (ResidentSessionFatal fatal)
         {
-            output.Failure(envelopeId, fatal.Code, fatal.Message);
             await sessions.DiscardAsync(session);
-            return fatal.ExitCode;
+            return new StepOutcome(fatal.ExitCode, Failure(fatal.Code, fatal.Message), null, admitted);
         }
         catch (Exception error)
         {
             observation.Close();
             var failure = KernelEntry.FailureOf(error);
-            output.Failure(envelopeId, failure.Code, failure.Record);
             sessions.Return(session);
-            return null;
+            return new StepOutcome(null, FailureLine(failure.Code, failure.Record), null, admitted);
         }
         observation.Close();
         sessions.Return(session);
-        output.Answer(envelopeId, result);
-        return null;
+        return new StepOutcome(null, result, continuation, admitted);
     }
 
     private static async Task<JsonObject> ProcessEnvelopeAsync(
@@ -314,6 +404,12 @@ internal sealed class ResidentOutput(TextWriter output)
     private readonly object gate = new();
 
     public void Answer(string? envelopeId, JsonObject result) => Write(Tagged(envelopeId, result));
+
+    public void Line(string? envelopeId, JsonObject line) => Write(Tagged(envelopeId, line));
+
+    /// <summary>One part of a delivery (delivery-part.v1), written at once.</summary>
+    public void Part(string? envelopeId, int sequence, JsonNode? part) =>
+        Write(Tagged(envelopeId, new JsonObject { ["sequence"] = sequence, ["part"] = part }));
 
     public void Failure(string? envelopeId, string code, string message, JsonNode? details = null)
     {
@@ -463,4 +559,121 @@ internal sealed class EnvelopeLineReader
         : character is >= '\uD800' and <= '\uDBFF' ? 4
         : character is >= '\uDC00' and <= '\uDFFF' ? 0
         : 3;
+}
+
+/// <summary>
+/// A delivery's stream: its parts, numbered from 1 across every envelope the
+/// stream continues as (R3).
+/// </summary>
+internal sealed class DeliveryStream(string? envelopeId, ResidentOutput output)
+{
+    private readonly object gate = new();
+    private int sequence;
+
+    public int WritePart(JsonNode? part)
+    {
+        lock (gate)
+        {
+            sequence++;
+            output.Part(envelopeId, sequence, part);
+            return sequence;
+        }
+    }
+}
+
+/// <summary>The envelope a stream continues as, after its declared delay (R4).</summary>
+internal sealed record DeliveryContinuation(JsonObject Declared)
+{
+    public int AfterMs => Declared["afterMs"]?.GetValue<int>() ?? 0;
+
+    public JsonObject Envelope(string? envelopeId) => DetachedDeliveries.Envelope(Declared["envelope"]!.AsObject(), envelopeId);
+}
+
+/// <summary>
+/// The detached deliveries a resident kernel holds (R4): each runs as its own
+/// envelope after the envelope that admitted it ended, optionally after its
+/// declared delay, with no session held while it waits. Its answer is the
+/// request input of its declared then delivery, which runs in its place; it is
+/// never written to the host. The host's bound counts the deliveries held,
+/// pending or running; with no bound declared none is offered. Once closed, no
+/// new delivery is admitted, waiting ones are dropped, and running ones answer.
+/// </summary>
+internal sealed class DetachedDeliveries(ResidentDeliveryRequest request, ResidentSessionPool sessions, int bound)
+{
+    private readonly object gate = new();
+    private readonly List<Task> running = [];
+    private readonly CancellationTokenSource closing = new();
+    private int held;
+    private bool closed;
+
+    public int? Fatal { get; private set; }
+
+    public void Admit()
+    {
+        lock (gate)
+        {
+            if (bound <= 0) throw new InvalidOperationException("DETACHED_DELIVERY_NOT_OFFERED");
+            if (closed) throw new InvalidOperationException("DETACHED_DELIVERY_CLOSED");
+            if (held >= bound) throw new InvalidOperationException("DETACHED_DELIVERY_BOUND_EXCEEDED");
+            held++;
+        }
+    }
+
+    public void Start(IEnumerable<JsonObject> admitted)
+    {
+        foreach (var declared in admitted)
+            lock (gate) running.Add(Task.Run(() => RunAsync(declared)));
+    }
+
+    public static JsonObject Envelope(JsonObject declared, string? envelopeId)
+    {
+        var envelope = new JsonObject
+        {
+            ["deliveryType"] = DeliveryTransport.DeliveryType,
+            ["operation"] = declared["operation"]!.DeepClone(),
+            ["request"] = declared["request"]!.DeepClone()
+        };
+        if (envelopeId is not null) envelope[DeliveryTransport.EnvelopeIdMember] = envelopeId;
+        return envelope;
+    }
+
+    private async Task RunAsync(JsonObject declared)
+    {
+        try
+        {
+            if (declared["afterMs"]?.GetValue<int>() is > 0 and var after) await Task.Delay(after, closing.Token);
+            var envelope = declared["envelope"]!.AsObject();
+            while (true)
+            {
+                var outcome = await ResidentDelivery.StepAsync(request, sessions, Envelope(envelope, null), null,
+                    ResidentDelivery.StepKind.Detached, this, CancellationToken.None);
+                Start(outcome.Admitted);
+                if (outcome.Exit is not null) lock (gate) Fatal ??= outcome.Exit;
+                if (outcome.Exit is not null || declared["then"] is not JsonObject then) return;
+                // The then delivery runs in this one's place, with its answer as input.
+                envelope = (JsonObject)then.DeepClone();
+                envelope["request"]!["input"] = outcome.Line.DeepClone();
+                declared = new JsonObject();
+            }
+        }
+        catch (OperationCanceledException) { /* a delivery still waiting when the input ended is dropped */ }
+        finally { lock (gate) held--; }
+    }
+
+    public void Close()
+    {
+        lock (gate) closed = true;
+        closing.Cancel();
+    }
+
+    public async Task DrainAsync()
+    {
+        while (true)
+        {
+            Task[] pending;
+            lock (gate) pending = running.Where(task => !task.IsCompleted).ToArray();
+            if (pending.Length == 0) return;
+            await Task.WhenAll(pending);
+        }
+    }
 }

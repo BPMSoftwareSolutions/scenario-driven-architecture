@@ -1,0 +1,452 @@
+{
+  "conformanceType": "kernel-resident-delivery-conformance.v1",
+  "corpusId": "resident-delivery-parts-and-detached.v1",
+  "status": "admitted 2026-11-03 with resident delivery R3 and R4; C#, Node and Python satisfy it.",
+  "meaning": "Each vector feeds its input envelopes to a resident delivery whose carrier is a test executor. The executor performs an envelope's declared actions in order, through the kernel's own sda-kernel-delivery-part.v1 and sda-kernel-detached-delivery.v1 providers: part sends a value; detach admits a delivery named by its subject (the harness builds {operation, request} for each named envelope); hold waits that many milliseconds. It then answers {disposition: terminated, outcome: {envelope: name}}; an action the kernel refuses fails the envelope with the refusal's code. Detached deliveries run through the same executor. lines are the lines the kernel writes, in order; ran is the order the executor began envelopes; startedAfterLine says an envelope began only after the given line was written; inputs are the request inputs a then delivery received, member for member.",
+  "authority": [
+    "kernel/semantic-authority/execution/resident-delivery.semantic-authority.json R3, R4",
+    "kernel/schemas/detached-delivery-request.v1.schema.json",
+    "kernel/schemas/delivery-part.v1.schema.json"
+  ],
+  "vectors": [
+    {
+      "vectorId": "parts-arrive-before-the-final-answer-in-order",
+      "detachedDeliveries": 0,
+      "input": [
+        {
+          "name": "s",
+          "id": "s"
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "part": "head"
+          },
+          {
+            "part": "chunk-1"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "sequence": 1,
+            "part": "head"
+          },
+          {
+            "envelopeId": "s",
+            "sequence": 2,
+            "part": "chunk-1"
+          },
+          {
+            "envelopeId": "s",
+            "disposition": "terminated",
+            "envelope": "s"
+          }
+        ],
+        "ran": [
+          "s"
+        ]
+      }
+    },
+    {
+      "vectorId": "an-untagged-delivery-answers-in-parts",
+      "detachedDeliveries": 0,
+      "input": [
+        {
+          "name": "u"
+        }
+      ],
+      "actions": {
+        "u": [
+          {
+            "part": "head"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": null,
+            "sequence": 1,
+            "part": "head"
+          },
+          {
+            "envelopeId": null,
+            "disposition": "terminated",
+            "envelope": "u"
+          }
+        ],
+        "ran": [
+          "u"
+        ]
+      }
+    },
+    {
+      "vectorId": "a-stream-continues-as-new-envelopes",
+      "detachedDeliveries": 0,
+      "input": [
+        {
+          "name": "s",
+          "id": "s"
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "part": "head"
+          },
+          {
+            "detach": {
+              "envelope": "c1",
+              "continues": "stream",
+              "afterMs": 50
+            }
+          }
+        ],
+        "c1": [
+          {
+            "part": "tick"
+          },
+          {
+            "detach": {
+              "envelope": "c2",
+              "continues": "stream"
+            }
+          }
+        ],
+        "c2": [
+          {
+            "part": "tail"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "sequence": 1,
+            "part": "head"
+          },
+          {
+            "envelopeId": "s",
+            "sequence": 2,
+            "part": "tick"
+          },
+          {
+            "envelopeId": "s",
+            "sequence": 3,
+            "part": "tail"
+          },
+          {
+            "envelopeId": "s",
+            "disposition": "terminated",
+            "envelope": "c2"
+          }
+        ],
+        "ran": [
+          "s",
+          "c1",
+          "c2"
+        ]
+      }
+    },
+    {
+      "vectorId": "a-detached-delivery-runs-after-its-starter-answered-and-its-answer-reaches-then",
+      "detachedDeliveries": 2,
+      "input": [
+        {
+          "name": "r"
+        }
+      ],
+      "actions": {
+        "r": [
+          {
+            "detach": {
+              "envelope": "job",
+              "then": "done"
+            }
+          }
+        ],
+        "job": [
+          {
+            "hold": 50
+          }
+        ],
+        "done": []
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": null,
+            "disposition": "terminated",
+            "envelope": "r"
+          }
+        ],
+        "ran": [
+          "r",
+          "job",
+          "done"
+        ],
+        "startedAfterLine": {
+          "job": 0
+        },
+        "inputs": {
+          "done": {
+            "disposition": "terminated",
+            "outcome": {
+              "envelope": "job"
+            }
+          }
+        }
+      }
+    },
+    {
+      "vectorId": "detached-deliveries-are-not-offered-without-a-bound",
+      "detachedDeliveries": 0,
+      "input": [
+        {
+          "name": "r"
+        }
+      ],
+      "actions": {
+        "r": [
+          {
+            "detach": {
+              "envelope": "job"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": null,
+            "errorCode": "DETACHED_DELIVERY_NOT_OFFERED"
+          }
+        ],
+        "ran": [
+          "r"
+        ]
+      }
+    },
+    {
+      "vectorId": "a-full-bound-refuses-the-admission",
+      "detachedDeliveries": 1,
+      "input": [
+        {
+          "name": "r"
+        }
+      ],
+      "actions": {
+        "r": [
+          {
+            "detach": {
+              "envelope": "job"
+            }
+          },
+          {
+            "detach": {
+              "envelope": "job2"
+            }
+          }
+        ],
+        "job": [
+          {
+            "hold": 100
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": null,
+            "errorCode": "DETACHED_DELIVERY_BOUND_EXCEEDED"
+          }
+        ],
+        "ran": [
+          "r",
+          "job"
+        ]
+      }
+    },
+    {
+      "vectorId": "a-stream-continues-once-per-envelope",
+      "detachedDeliveries": 0,
+      "input": [
+        {
+          "name": "s",
+          "id": "s"
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "detach": {
+              "envelope": "c1",
+              "continues": "stream"
+            }
+          },
+          {
+            "detach": {
+              "envelope": "c2",
+              "continues": "stream"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "errorCode": "DETACHED_STREAM_ALREADY_CONTINUED"
+          }
+        ],
+        "ran": [
+          "s"
+        ]
+      }
+    },
+    {
+      "vectorId": "a-detached-delivery-has-no-stream-to-continue-and-then-receives-its-failure",
+      "detachedDeliveries": 2,
+      "input": [
+        {
+          "name": "r"
+        }
+      ],
+      "actions": {
+        "r": [
+          {
+            "detach": {
+              "envelope": "job",
+              "then": "done"
+            }
+          }
+        ],
+        "job": [
+          {
+            "detach": {
+              "envelope": "c1",
+              "continues": "stream"
+            }
+          }
+        ],
+        "done": []
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": null,
+            "disposition": "terminated",
+            "envelope": "r"
+          }
+        ],
+        "ran": [
+          "r",
+          "job",
+          "done"
+        ],
+        "inputs": {
+          "done": {
+            "disposition": "failed",
+            "errorCode": "DETACHED_STREAM_NOT_OPEN"
+          }
+        }
+      }
+    },
+    {
+      "vectorId": "after-the-input-ends-running-deliveries-answer-and-new-admissions-are-refused",
+      "detachedDeliveries": 2,
+      "input": [
+        {
+          "name": "r"
+        }
+      ],
+      "actions": {
+        "r": [
+          {
+            "detach": {
+              "envelope": "poll",
+              "then": "done"
+            }
+          }
+        ],
+        "poll": [
+          {
+            "hold": 150
+          },
+          {
+            "detach": {
+              "envelope": "poll2"
+            }
+          }
+        ],
+        "done": []
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": null,
+            "disposition": "terminated",
+            "envelope": "r"
+          }
+        ],
+        "ran": [
+          "r",
+          "poll",
+          "done"
+        ],
+        "inputs": {
+          "done": {
+            "disposition": "failed",
+            "errorCode": "DETACHED_DELIVERY_CLOSED"
+          }
+        }
+      }
+    },
+    {
+      "vectorId": "a-malformed-detached-request-is-refused",
+      "detachedDeliveries": 2,
+      "input": [
+        {
+          "name": "r"
+        }
+      ],
+      "actions": {
+        "r": [
+          {
+            "detach": {
+              "envelope": "job",
+              "continues": "stream",
+              "then": "done"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": null,
+            "errorCode": "DETACHED_DELIVERY_REQUEST_INVALID"
+          }
+        ],
+        "ran": [
+          "r"
+        ]
+      }
+    }
+  ]
+}
