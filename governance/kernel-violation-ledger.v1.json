@@ -139,7 +139,14 @@
         "languages/python/src/scenario_kernel/kernel/bootstrap/mysql_data_source_provider.py",
         "languages/csharp/src/ScenarioKernel/bootstrap/RequestNamedCapabilityInvocationProvider.cs",
         "languages/typescript/runtimes/node/request-named-capability-invocation-provider.mjs",
-        "languages/python/src/scenario_kernel/platform/request_named_capability_invocation_provider.py"
+        "languages/python/src/scenario_kernel/platform/request_named_capability_invocation_provider.py",
+        "languages/csharp/src/ScenarioKernel/bootstrap/DeclaredChange.cs",
+        "languages/typescript/src/kernel/bootstrap/declared-change.mjs",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/declared_change.py",
+        "languages/csharp/src/ScenarioKernel/bootstrap/DeclaredChangeRunner.cs",
+        "languages/typescript/src/kernel/bootstrap/declared-change-runner.mjs",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/declared_change_runner.py",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/run_declared_change.py"
       ],
       "lawRefs": [
         "ADR-0016",
@@ -179,6 +186,7 @@
         "languages/cpp/graph/governed_effect_ports.cpp",
         "languages/cpp/graph/governed_effect_ports.hpp",
         "languages/go/platform/governed_effect_ports.go",
+        "languages/java/src/main/java/scenario/kernel/platform/GovernedEffectPorts.java",
         "languages/python/src/scenario_kernel/platform/governed_effect_ports.py",
         "languages/typescript/runtimes/node/governed-http-exchange-provider.mjs",
         "languages/typescript/runtimes/node/external-observation-provider.mjs",
@@ -206,6 +214,7 @@
         "languages/cpp/graph/artifact_store_provider.hpp",
         "languages/go/platform/graph_artifact_store_provider.go",
         "languages/java/src/main/java/scenario/kernel/adapters/AtomicFilesystemArtifactStore.java",
+        "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphArtifactStoreProvider.java",
         "languages/python/src/scenario_kernel/adapters/filesystem_artifact_store_provider.py",
         "languages/typescript/runtimes/node/filesystem-artifact-store-provider.mjs",
         "languages/typescript/runtimes/node/governed-filesystem-output-provider.mjs",
@@ -245,7 +254,11 @@
         "languages/typescript/runtimes/node/windows-credential-store-provider.mjs",
         "languages/python/src/scenario_kernel/kernel/bootstrap/credential_store.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/credential_realization.py",
-        "languages/python/src/scenario_kernel/kernel/bootstrap/boot_credential.py"
+        "languages/python/src/scenario_kernel/kernel/bootstrap/boot_credential.py",
+        "languages/java/src/main/java/scenario/kernel/platform/GovernedEffectPorts.java",
+        "languages/csharp/src/ScenarioKernel/bootstrap/TrustedInvocationAuthority.cs",
+        "languages/typescript/src/kernel/bootstrap/trusted-invocation-authority.mjs",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/trusted_invocation_authority.py"
       ],
       "lawRefs": [
         "ADR-0016",
@@ -293,7 +306,8 @@
         "languages/csharp/src/ScenarioKernel.Adapters/Consumer/DeclarativeConsumerMechanics.cs",
         "languages/csharp/src/ScenarioKernel.Platform/**",
         "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
-        "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs"
+        "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
+        "languages/java/src/main/java/scenario/kernel/platform/AdmittedConsumerPlatform.java"
       ],
       "lawRefs": [
         "ADR-0006",

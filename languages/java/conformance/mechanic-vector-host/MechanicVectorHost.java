@@ -21,8 +21,11 @@ public final class MechanicVectorHost {
             ? (Map<String, Object>) value : Map.of();
         Map<String, Object> result = new LinkedHashMap<>();
         try {
-            Object value = new SemanticTransformationEngine().evaluateExpression(
-                expression, scope.get("input"), scope.get("root"));
+            // The vector's whole scope is the evaluation scope: named carrier
+            // bindings beside input and root are read by `from`.
+            Object value = expression instanceof Map<?, ?> authority
+                ? new SemanticTransformationEngine().transformInScope((Map<String, Object>) authority, scope, null)
+                : new SemanticTransformationEngine().evaluateExpression(expression, scope.get("input"), scope.get("root"));
             result.put("value", value);
         } catch (SemanticTransformationRefusalException refusal) {
             result.put("refused", refusal.getCode());

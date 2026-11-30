@@ -392,6 +392,21 @@
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/GovernedEffectPortsTests.cs"
     },
     {
+      "capabilityId": "sda-external-credential-reference-binding-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.GovernedEffectPorts",
+      "providesMechanics": [
+        "event-port-invocation",
+        "external-credential-reference-binding",
+        "one-use-opaque-credential-handle",
+        "secret-non-disclosure"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/GovernedEffectPorts.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java"
+    },
+    {
       "capabilityId": "sda-governed-http-exchange-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",
@@ -405,6 +420,21 @@
       ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Graph/GovernedEffectPorts.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/GovernedEffectPortsTests.cs"
+    },
+    {
+      "capabilityId": "sda-governed-http-exchange-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.GovernedEffectPorts",
+      "providesMechanics": [
+        "event-port-invocation",
+        "single-governed-http-exchange",
+        "bounded-response-observation",
+        "credential-injection-without-disclosure"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/GovernedEffectPorts.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java"
     },
     {
       "capabilityId": "sda-governed-filesystem-output-port.v1",
@@ -1028,6 +1058,20 @@
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
+      "capabilityId": "sda-json-cli.v1",
+      "kind": "interface-delivery",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.kernel.bootstrap.KernelEntry",
+      "providesMechanics": [
+        "cli-delivery",
+        "json-reading",
+        "json-serialization"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/KernelEntry.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/KernelBootConformanceSuite.java"
+    },
+    {
       "capabilityId": "sda-fixture-contract-validator.v1",
       "kind": "contract-validator",
       "status": "ADMITTED",
@@ -1038,6 +1082,18 @@
       ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
+    },
+    {
+      "capabilityId": "sda-fixture-contract-validator.v1",
+      "kind": "contract-validator",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.SemanticContractCatalogAdmission",
+      "providesMechanics": [
+        "contract-validation"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/SemanticContractCatalogAdmission.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java"
     },
     {
       "capabilityId": "sda-schema-contract-admission.v1",
@@ -1053,6 +1109,19 @@
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
+      "capabilityId": "sda-schema-contract-admission.v1",
+      "kind": "contract-validator",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.SemanticExecutionGraphConsumerHost",
+      "providesMechanics": [
+        "contract-validation",
+        "schema-admission"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphConsumerHost.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java"
+    },
+    {
       "capabilityId": "sda-declarative-value-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",
@@ -1063,6 +1132,18 @@
       ],
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
+    },
+    {
+      "capabilityId": "sda-declarative-value-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.DeclarativeMechanics",
+      "providesMechanics": [
+        "event-port-invocation"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/DeclarativeMechanics.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/DeclarativeMechanicsConformanceSuite.java"
     },
     {
       "capabilityId": "sda-authority-transformation-port.v1",
@@ -1078,6 +1159,19 @@
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
+      "capabilityId": "sda-authority-transformation-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.DeclarativeMechanics",
+      "providesMechanics": [
+        "event-port-invocation",
+        "authority-driven-transformation"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/DeclarativeMechanics.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/DeclarativeMechanicsConformanceSuite.java"
+    },
+    {
       "capabilityId": "sda-declarative-state-projection.v1",
       "kind": "state-projection",
       "status": "ADMITTED",
@@ -1088,6 +1182,18 @@
       ],
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
+    },
+    {
+      "capabilityId": "sda-declarative-state-projection.v1",
+      "kind": "state-projection",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.DeclarativeMechanics",
+      "providesMechanics": [
+        "state-projection"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/DeclarativeMechanics.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/DeclarativeMechanicsConformanceSuite.java"
     },
     {
       "capabilityId": "sda-authority-state-projection.v1",
@@ -1101,6 +1207,19 @@
       ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
+    },
+    {
+      "capabilityId": "sda-authority-state-projection.v1",
+      "kind": "state-projection",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.DeclarativeMechanics",
+      "providesMechanics": [
+        "state-projection",
+        "transition-binding-projection"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/DeclarativeMechanics.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/DeclarativeMechanicsConformanceSuite.java"
     },
     {
       "capabilityId": "sda-python-consumer-runtime.v1",
@@ -1402,6 +1521,22 @@
       "conformanceRef": "languages/python/tests/conformance/test_projected_capability_invocation.py"
     },
     {
+      "capabilityId": "sda-projected-capability-invocation-port.v2",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.ProjectedCapabilityInvocationProvider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "projected-capability-invocation",
+        "parent-carrier-preservation",
+        "nested-execution-lineage",
+        "pinned-capability-binding"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/ProjectedCapabilityInvocationProvider.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ProjectedCapabilityInvocationConformanceSuite.java"
+    },
+    {
       "capabilityId": "sda-semantic-execution-graph-compilation-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",
@@ -1432,6 +1567,22 @@
       ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_compilation_provider.py",
       "conformanceRef": "languages/python/tests/conformance/test_semantic_execution_graph_compilation.py"
+    },
+    {
+      "capabilityId": "sda-semantic-execution-graph-compilation-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.SemanticExecutionGraphCompilationProvider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "authority-driven-transformation",
+        "semantic-execution-graph-compilation",
+        "canonical-topology-normalization",
+        "source-lineage-publication"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphCompilationProvider.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/BootCompileConformanceSuite.java"
     },
     {
       "capabilityId": "sda-semantic-execution-graph-execution-port.v1",
@@ -1473,6 +1624,19 @@
       "conformanceRef": "languages/python/tests/conformance/test_semantic_execution_graph_execution.py"
     },
     {
+      "capabilityId": "sda-semantic-execution-graph-execution-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.SemanticExecutionGraphExecutionProvider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "semantic-execution"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphExecutionProvider.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java"
+    },
+    {
       "capabilityId": "sda-semantic-execution-graph-overlay-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",
@@ -1512,6 +1676,19 @@
       "conformanceRef": "languages/python/tests/conformance/test_semantic_execution_graph_execution.py"
     },
     {
+      "capabilityId": "sda-semantic-execution-graph-overlay-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.SemanticExecutionGraphOverlayProvider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "runtime-projection"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphOverlayProvider.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java"
+    },
+    {
       "capabilityId": "sda-filesystem-artifact-store.v1",
       "kind": "event-port",
       "status": "ADMITTED",
@@ -1523,6 +1700,19 @@
       ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/filesystem_artifact_store_provider.py",
       "conformanceRef": "languages/python/tests/conformance/test_filesystem_artifact_store_provider.py"
+    },
+    {
+      "capabilityId": "sda-filesystem-artifact-store.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.SemanticExecutionGraphArtifactStoreProvider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "durable-artifact-materialization"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphArtifactStoreProvider.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java"
     },
     {
       "capabilityId": "sda-credential-vault-port.v1",
@@ -1617,6 +1807,31 @@
       "conformanceRef": "languages/python/tests/conformance/test_request_named_capability_invocation.py"
     },
     {
+      "capabilityId": "sda-node-consumer-runtime.v1",
+      "kind": "consumer-runtime",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.RequestNamedCapabilityInvocationProvider",
+      "providesMechanics": [
+        "scenario-orchestration",
+        "contract-document-reading",
+        "canonicalization",
+        "schema-admission",
+        "authority-resolution",
+        "semantic-execution",
+        "telemetry-observation",
+        "scenario-invocation",
+        "transition-binding-projection",
+        "interface-delivery",
+        "runtime-projection",
+        "artifact-result-delivery",
+        "authority-driven-transformation",
+        "durable-artifact-materialization"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/RequestNamedCapabilityInvocationProvider.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/RequestNamedCapabilityInvocationConformanceSuite.java"
+    },
+    {
       "capabilityId": "generic-capability-invocation.v1",
       "kind": "event-port",
       "status": "ADMITTED",
@@ -1654,6 +1869,19 @@
       ],
       "implementationRef": "languages/python/src/scenario_kernel/platform/request_named_capability_invocation_provider.py",
       "conformanceRef": "languages/python/tests/conformance/test_request_named_capability_invocation.py"
+    },
+    {
+      "capabilityId": "generic-capability-invocation.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.RequestNamedCapabilityInvocationProvider",
+      "providesMechanics": [
+        "event-port-invocation",
+        "scenario-invocation"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/RequestNamedCapabilityInvocationProvider.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/RequestNamedCapabilityInvocationConformanceSuite.java"
     }
   ]
 }

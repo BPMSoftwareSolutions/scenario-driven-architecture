@@ -4,33 +4,47 @@ Java implementation of the language-neutral Scenario Kernel.
 
 ## Status
 
-The Java kernel binding, transformation engine, graph scheduler, and providers
-are present. Historical execution-vector/mechanic evidence covers those named
-contracts; it does not establish parity with C#'s kernel lifecycle.
+Java is an obligation target beside csharp, node and python
+([docs/request-java-kernel-parity.md](../../docs/request-java-kernel-parity.md),
+waves 1-5 green). It is at parity with the conforming kernel surface, and the
+kernel added for parity carries none of the debt the
+[violation ledger](../../docs/kernel-violation-ledger.md) records: no built-in reads
+or database session, no credential store, no process isolation, no
+filesystem-output provider. The java platform files the ledger already lists
+(`platform/GovernedEffectPorts.java`, the filesystem artifact stores,
+`platform/AdmittedConsumerPlatform.java`, `presentation/javafx`) predate this
+work and leave with their ledger entries.
 
-The bounded SEJ profile and its 120-case acceptance corpus resolve locally in
-Java through `SemanticTransformationProgram`: pinned authority/profile digests,
-closed recursive AST admission, resource bounds, document binding and bounded
-selection, and the shared expected-value/refusal cases. The
-[Java profile obligation](../../governance/sej-migrations/java-sej-profile.v1.json)
-is the first checkpoint in the [five-language parity plan](../../docs/semantic-executable-json-migration-plan-2026-09-19.md),
-and Java also resolves the shared command-envelope declaration. Java still lacks
-the corresponding installer/acceptance host and native effect bindings, so this
-is a pure-profile result, not an installed-kernel certificate.
+- Every declared read goes through the provider the host binds to
+  `sda-kernel-declared-read-port.v1`; with nothing bound the kernel refuses
+  `DECLARED_READ_PORT_NOT_BOUND` (rule D17). The trusted channel's material and the
+  declared-change runner come from providers the host binds to
+  `sda-kernel-trusted-channel-port.v1` and `sda-kernel-declared-change-runner-port.v1`.
+- Running against the live estate therefore needs host-owned java providers for
+  those ports (for example the java entry of `sfx-sqlserver-read-provider.v1`),
+  which live with the host, not here.
+- The kernel boots as a process (`scenario.kernel.kernel.bootstrap.KernelEntry`,
+  one-shot or `--resident-envelopes`), installs, verifies, switches and accepts
+  itself (`install`, `verify`, `switch`, `accept`).
 
 ## Architecture
 
 ```
 src/main/java/scenario/kernel/
-  ├── kernel/              (Core kernel binding)
-  ├── contracts/           (Generated and manual types)
-  ├── execution/           (Execution ports and implementations)
-  ├── adapters/            (Concrete adapter implementations)
-  └── generated/           (Projected types from kernel schemas)
+  ├── kernel/              (kernel binding)
+  │   ├── bootstrap/       (entry, resident delivery, command carrier, invocation boot,
+  │   │                     declared-read port, host-bound ports, observation, declared change)
+  │   └── install/         (installer and acceptance)
+  ├── platform/            (graph compiler, scheduler, providers, execution patterns,
+  │                         nested and projected invocation, declarative mechanics)
+  ├── adapters/            (JSON, canonical record and CE1, SEJ engine, provider modules)
+  ├── execution/           (execution ports)
+  ├── generated/           (projected types from kernel schemas)
+  └── generatedexecution/
 
-src/test/java/scenario/kernel/
-  ├── unit/
-  └── conformance/         (shared conformance corpus)
+src/test/java/scenario/kernel/conformance/
+  KernelConformanceSuite   (every shared-corpus area, run by CI)
+  SejConformanceSuite, ConformanceSuite (legacy consumer graph)
 ```
 
 ## Language Binding
@@ -47,6 +61,18 @@ The old repository-root npm harness has been retired. The native Java SEJ route
 is `scenario.kernel.conformance.SejConformanceSuite`, compiled with `javac` and
 run from the repository root; the verification recipe and the five-language CI
 workflow both invoke it.
+
+The shared-corpus kernel suites run together from the repository root (JDK 17):
+
+```sh
+javac --release 17 -encoding UTF-8 -d languages/java/target/kernel-classes \
+  $(find languages/java/src/main/java languages/java/src/test/java -name '*.java')
+java -ea -cp languages/java/target/kernel-classes scenario.kernel.conformance.KernelConformanceSuite
+```
+
+Each area is also runnable alone (`...conformance.<Area>ConformanceSuite`). The
+shared mechanic vectors run through
+`node conformance/execution-graph/run-mechanic-conformance.mjs conformance/execution-graph/java-mechanic-evaluator-bridge.mjs`.
 
 ## Important
 

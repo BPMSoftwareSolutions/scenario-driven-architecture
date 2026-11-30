@@ -11,7 +11,7 @@
   "properties": {
     "receiptType": { "const": "sfx-kernel-acceptance.v1" },
     "status": { "enum": ["ACCEPTED", "REJECTED"] },
-    "kernelLanguage": { "enum": ["csharp", "node", "python"] },
+    "kernelLanguage": { "enum": ["csharp", "node", "python", "java"] },
     "rid": { "type": ["string", "null"] },
     "installRoot": { "type": "string", "minLength": 1 },
     "manifestPath": { "type": "string", "minLength": 1 },
@@ -37,7 +37,7 @@
       "properties": {
         "scrubbed": { "type": "array", "items": { "type": "string" } },
         "presentBeforeScrub": { "type": "array", "items": { "type": "string" } },
-        "vaultOnly": { "const": true },
+        "vaultOnly": { "type": "boolean" },
         "meaning": { "type": "string", "minLength": 1 }
       }
     },
@@ -64,6 +64,23 @@
     },
     "acceptedAt": { "type": "string", "format": "date-time" }
   },
+  "allOf": [
+    {
+      "if": { "properties": { "kernelLanguage": { "const": "java" } }, "required": ["kernelLanguage"] },
+      "then": {
+        "description": "The java kernel holds no credential store, vault or keychain (KV-005): a credential reaches it only through a provider the host binds, so its receipt carries no vault realization and makes no vault-only claim.",
+        "properties": {
+          "vaultRealization": { "type": "null" },
+          "credentialEnvironment": { "properties": { "vaultOnly": { "const": false } } }
+        }
+      },
+      "else": {
+        "properties": {
+          "credentialEnvironment": { "properties": { "vaultOnly": { "const": true } } }
+        }
+      }
+    }
+  ],
   "$defs": {
     "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
   }

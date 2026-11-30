@@ -31,7 +31,7 @@ public final class SemanticContractCatalogAdmission {
         "deprecated", "readOnly", "writeOnly",
         "type", "const", "enum", "minLength", "maxLength", "pattern",
         "minimum", "maximum", "minItems", "maxItems", "uniqueItems", "items",
-        "contains", "required", "properties", "additionalProperties",
+        "contains", "required", "properties", "additionalProperties", "minProperties", "maxProperties",
         "allOf", "anyOf", "oneOf", "not", "if", "then", "else", "$ref"
     );
 
@@ -75,6 +75,29 @@ public final class SemanticContractCatalogAdmission {
         }
         try {
             return matchesSchema(schemas.get(contractId), value, null, Set.of(), documents);
+        } catch (UnsupportedSchemaMechanicsException unsupported) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether the value is inside one self-contained schema document. Internal
+     * {@code $ref} resolves against the document itself; unsupported schema
+     * mechanics raise {@code MISSING_SDA_PLATFORM_CAPABILITY}.
+     */
+    public static boolean matchesSchema(Map<String, Object> schema, Object value) {
+        if (schema == null) throw new NullPointerException("schema");
+        return matchesSchema(schema, value, null, Set.of(), null);
+    }
+
+    /**
+     * Fail-closed admission against one self-contained schema document: a value
+     * the schema cannot judge with the supported mechanics is not admitted.
+     */
+    public static boolean admitsSchema(Object schema, Object value) {
+        if (!(schema instanceof Map<?, ?> map)) return false;
+        try {
+            return matchesSchema(cast(map), value, null, Set.of(), null);
         } catch (UnsupportedSchemaMechanicsException unsupported) {
             return false;
         }
@@ -268,7 +291,20 @@ public final class SemanticContractCatalogAdmission {
             }
             Object properties = schema.getOrDefault("properties", Map.of());
             if (!(properties instanceof Map<?, ?> propertyMap)) return false;
-            if (Boolean.FALSE.equals(schema.get("additionalProperties"))) {
+            if (schema.containsKey("minProperties")) {
+                Object minimum = schema.get("minProperties");
+                if (!isNumeric(minimum) || BigDecimal.valueOf(object.size()).compareTo(toBigDecimal(minimum)) < 0) {
+                    return false;
+                }
+            }
+            if (schema.containsKey("maxProperties")) {
+                Object maximum = schema.get("maxProperties");
+                if (!isNumeric(maximum) || BigDecimal.valueOf(object.size()).compareTo(toBigDecimal(maximum)) > 0) {
+                    return false;
+                }
+            }
+            Object additional = schema.get("additionalProperties");
+            if (Boolean.FALSE.equals(additional)) {
                 for (Object key : object.keySet()) {
                     if (!propertyMap.containsKey(key)) return false;
                 }
@@ -277,6 +313,16 @@ public final class SemanticContractCatalogAdmission {
                 if (object.containsKey(property.getKey()) && property.getValue() instanceof Map<?, ?> child
                     && !matchesSchema(cast(child), object.get(property.getKey()), resolvedRoot, seen, documents)) {
                     return false;
+                }
+            }
+            // An undeclared member is admitted only against the declared schema
+            // for additional members.
+            if (additional instanceof Map<?, ?> additionalSchema) {
+                for (Map.Entry<?, ?> member : object.entrySet()) {
+                    if (!propertyMap.containsKey(member.getKey())
+                        && !matchesSchema(cast(additionalSchema), member.getValue(), resolvedRoot, seen, documents)) {
+                        return false;
+                    }
                 }
             }
         }

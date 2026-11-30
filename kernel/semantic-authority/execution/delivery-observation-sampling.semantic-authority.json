@@ -16,7 +16,8 @@
     "producers": [
       "csharp",
       "node",
-      "python"
+      "python",
+      "java"
     ]
   },
   "law": "delivery-envelope",

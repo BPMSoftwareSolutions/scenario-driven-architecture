@@ -53,8 +53,12 @@ a local edit:
   [docs/request-sda-embodiment-plan-port-registration.md](docs/request-sda-embodiment-plan-port-registration.md):
   evidence first, declared identity, per-language implementation, registry
   entries, conformance evidence, exit criteria.
-- The three-language obligation (csharp, node, python) applies; parity is
+- The four-language obligation (csharp, node, python, java) applies; parity is
   measured per mechanic, and csharp is the live kernel that unblocks acceptance.
+  Java joined on 2026-11-30 without the ledgered debt
+  ([docs/request-java-kernel-parity.md](docs/request-java-kernel-parity.md)): a
+  new mechanic is not owed to java as a copy of a ledgered surface, and java
+  never gains one.
 - Carry conformance evidence: tests, refusals, digests, reference checks and
   end-to-end acceptance.
 - Never a local hack, and never a specific capability, scenario, contract or

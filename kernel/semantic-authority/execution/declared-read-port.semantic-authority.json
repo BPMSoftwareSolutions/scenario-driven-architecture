@@ -12,7 +12,8 @@
     "producers": [
       "csharp",
       "node",
-      "python"
+      "python",
+      "java"
     ]
   },
   "law": "ADR-0019 sections 1, 3 and 7; ADR-0020: the kernel's declared reads are one generic operation on a host-selected provider.",
@@ -50,7 +51,7 @@
       },
       {
         "ruleId": "D8.parity",
-        "statement": "D1-D7 and D9-D15 hold in csharp, node and python."
+        "statement": "D1-D7 and D9-D15 hold in csharp, node and python. In java, which carries no built-in reads, D1-D4, D11, D12, D15 and D17 hold at the port and resolver; the delivery-level rules follow the java kernel entry (docs/request-java-kernel-parity.md, Waves 3 and 4)."
       },
       {
         "ruleId": "D9.pass-through",
@@ -83,6 +84,10 @@
       {
         "ruleId": "D16.warm-envelope",
         "statement": "The delivery's data access without the port resolves through the delivery's declaration envelope under its own scope, built-in: the same generation and pin, its own keys, and the envelope's evidence counts. A built-in answer is never served for the port, nor a port answer for the built-in read. The command vocabulary resolves through the envelope's declarations like any other declaration. A warm envelope therefore makes no read the declaration cache could serve, and as many queries with a configured capability at the port as with the port unbound."
+      },
+      {
+        "ruleId": "D17.no-built-in-reads",
+        "statement": "A kernel that carries no built-in reads (java, born without KV-001) refuses a declared read with DECLARED_READ_PORT_NOT_BOUND:<readId> when nothing binds the port, and the provider's context carries no builtInRead and no data access: which source answers every read is the bound provider's alone. D9, D13's delivery session, D14 and D16's built-in scope do not apply to such a kernel; when KV-001 closes, every kernel holds this rule."
       }
     ]
   },
@@ -91,5 +96,5 @@
     "structural": "kernel/schemas/declared-read-request.v1.schema.json and kernel/schemas/declared-read-result.v1.schema.json are the operation's contracts.",
     "semantic": "Each producer's declared-read-port conformance tests bind a provider through a host provider authority and prove D1-D6 and D9-D16, including one delivery whose capabilities come from two sources, and a host capability bound at the port and run the way the estate runs it (conformance/declared-read-port/declared-capability-at-the-port.v1.json): an execution delivery that names the delivery wrapper, a graph runner that compiles the capability's sources and binds neither the host's mechanic nor the built-in read step. A warm resident envelope makes the same queries bound or unbound, and a built-in answer is never served for the port. With nothing bound they prove the built-in reads serve unchanged."
   },
-  "status": "admitted 2026-11-02 (docs/request-host-selected-declared-read-provider.md, ADR-0020); D9 admitted 2026-11-02; D10 and D11 admitted 2026-11-03 (request section 11); D12-D14 admitted 2026-11-03 (request section 12); D13 and D14 amended and D15 admitted 2026-11-03 (request section 13); D16 admitted 2026-11-03 (request section 14)"
+  "status": "admitted 2026-11-02 (docs/request-host-selected-declared-read-provider.md, ADR-0020); D9 admitted 2026-11-02; D10 and D11 admitted 2026-11-03 (request section 11); D12-D14 admitted 2026-11-03 (request section 12); D13 and D14 amended and D15 admitted 2026-11-03 (request section 13); D16 admitted 2026-11-03 (request section 14); D17 admitted and java named a producer 2026-11-30 (docs/request-java-kernel-parity.md, Wave 2)"
 }

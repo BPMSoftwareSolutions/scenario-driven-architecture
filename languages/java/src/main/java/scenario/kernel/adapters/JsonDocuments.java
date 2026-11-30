@@ -28,11 +28,18 @@ public final class JsonDocuments {
 
     public static String canonicalize(Object value) {
         StringBuilder output = new StringBuilder();
-        writeCanonical(value, output);
+        writeCanonical(value, output, true);
         return output.toString();
     }
 
-    private static void writeCanonical(Object value, StringBuilder output) {
+    /** Compact JSON with object members in their own order. */
+    public static String compact(Object value) {
+        StringBuilder output = new StringBuilder();
+        writeCanonical(value, output, false);
+        return output.toString();
+    }
+
+    private static void writeCanonical(Object value, StringBuilder output, boolean sorted) {
         if (value == null) {
             output.append("null");
         } else if (value instanceof String text) {
@@ -49,7 +56,7 @@ public final class JsonDocuments {
         } else if (value instanceof Map<?, ?> map) {
             output.append('{');
             List<Map.Entry<?, ?>> entries = new ArrayList<>(map.entrySet());
-            entries.sort(Comparator.comparing(entry -> String.valueOf(entry.getKey())));
+            if (sorted) entries.sort(Comparator.comparing(entry -> String.valueOf(entry.getKey())));
             for (int index = 0; index < entries.size(); index++) {
                 if (index > 0) output.append(',');
                 Map.Entry<?, ?> entry = entries.get(index);
@@ -58,7 +65,7 @@ public final class JsonDocuments {
                 }
                 writeString(key, output);
                 output.append(':');
-                writeCanonical(entry.getValue(), output);
+                writeCanonical(entry.getValue(), output, sorted);
             }
             output.append('}');
         } else if (value instanceof Iterable<?> values) {
@@ -67,7 +74,7 @@ public final class JsonDocuments {
             for (Object item : values) {
                 if (!first) output.append(',');
                 first = false;
-                writeCanonical(item, output);
+                writeCanonical(item, output, sorted);
             }
             output.append(']');
         } else {

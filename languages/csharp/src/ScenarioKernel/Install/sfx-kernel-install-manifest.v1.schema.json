@@ -6,13 +6,12 @@
   "required": [
     "manifestType", "kernelLanguage", "kernelSpecification", "hostOs", "hostArch", "rid",
     "entryPoint", "entryArgs", "carrierContract", "observationChannel", "sdaRevision",
-    "publishCommand", "artifactDigest", "manifestDigest", "vaultRealization", "parity",
-    "conformanceReceipt", "stagedDependencies"
+    "publishCommand", "artifactDigest", "manifestDigest", "stagedDependencies"
   ],
   "additionalProperties": false,
   "properties": {
     "manifestType": { "const": "sfx-kernel-install-manifest.v1" },
-    "kernelLanguage": { "enum": ["csharp", "node", "python"] },
+    "kernelLanguage": { "enum": ["csharp", "node", "python", "java"] },
     "kernelSpecification": { "type": "string", "minLength": 1 },
     "hostOs": { "enum": ["windows", "macos", "linux"] },
     "hostArch": { "enum": ["x64", "arm64"] },
@@ -26,7 +25,6 @@
     },
     "stagedDependencies": {
       "type": "array",
-      "minItems": 1,
       "description": "The runtime dependencies the installer staged into the install root and checked present before admission.",
       "items": {
         "type": "object",
@@ -91,6 +89,20 @@
     "conformanceReceipt": { "type": "string", "minLength": 1 },
     "publishedAt": { "type": "string", "format": "date-time" }
   },
+  "allOf": [
+    {
+      "if": { "properties": { "kernelLanguage": { "const": "java" } }, "required": ["kernelLanguage"] },
+      "then": {
+        "description": "The java kernel holds no credential store, vault or keychain (KV-005) and no third-party runtime dependency: it declares no vault realization and stages nothing beside its own build. No live java run has recorded parity or a conformance receipt, so neither is required.",
+        "not": { "required": ["vaultRealization"] },
+        "properties": { "stagedDependencies": { "maxItems": 0 } }
+      },
+      "else": {
+        "required": ["vaultRealization", "parity", "conformanceReceipt"],
+        "properties": { "stagedDependencies": { "minItems": 1 } }
+      }
+    }
+  ],
   "$defs": {
     "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
   }

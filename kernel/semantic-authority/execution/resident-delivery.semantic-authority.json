@@ -8,7 +8,8 @@
     "producers": [
       "csharp",
       "node",
-      "python"
+      "python",
+      "java"
     ]
   },
   "law": "ADR-0016 (the profile and the generic resolver are the boundary); docs/request-resident-kernel-delivery.md (the resident delivery and its deferrals); the delivery's one coherence pin per envelope, which this authority does not change.",

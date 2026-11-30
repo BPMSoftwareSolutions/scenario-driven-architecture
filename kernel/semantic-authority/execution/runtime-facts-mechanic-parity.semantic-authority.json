@@ -285,8 +285,83 @@
     },
     {
       "language": "java",
-      "mechanics": [],
-      "note": "No runtime-facts producer or suite in this language; the runtime-facts request's per-language obligation stays open."
+      "mechanics": [
+        {
+          "mechanicId": "execution-fact-emitter",
+          "status": "ADMITTED",
+          "providerModule": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/ExecutionFactEnvelope.java",
+          "providerExport": "ExecutionFactEnvelope.stamp",
+          "emissionSeams": [
+            "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/InvocationBoot.java (root admission, graph capture and return facts)",
+            "languages/java/src/main/java/scenario/kernel/platform/RequestNamedCapabilityInvocationProvider.java (nested admission)"
+          ],
+          "evidence": {
+            "suites": [
+              "languages/java/src/test/java/scenario/kernel/conformance/ExecutionFactEnvelopeConformanceSuite.java (16 passed) (KernelConformanceSuite, 35 areas 922 passed, 0 failed, 2026-11-30)",
+              "languages/java/src/test/java/scenario/kernel/conformance/InvocationBootConformanceSuite.java (18 passed)",
+              "languages/java/src/test/java/scenario/kernel/conformance/NestedInvocationConformanceSuite.java (16 passed: nested admission, distinct roots, one return per root)"
+            ],
+            "artifacts": [
+              "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json",
+              "conformance/corpus/runtime-facts/nested-call.v1.json",
+              "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json"
+            ]
+          }
+        },
+        {
+          "mechanicId": "ingress-capture-hook",
+          "status": "ADMITTED",
+          "providerModule": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/InvocationBoot.java",
+          "providerExport": "ExecutionFactEnvelope.ingressCaptureRecord (execution-ingress-capture.v1)",
+          "note": "Root invocations emit the flat process-surface capture as an admission fact before the graph capture; nested children are excluded.",
+          "evidence": {
+            "suites": [
+              "languages/java/src/test/java/scenario/kernel/conformance/InvocationBootConformanceSuite.java (ingress before graph capture; nested exclusion) (KernelConformanceSuite, 35 areas 922 passed, 0 failed, 2026-11-30)"
+            ]
+          }
+        },
+        {
+          "mechanicId": "correlation-capture-hook",
+          "status": "ADMITTED",
+          "providerModule": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/InvocationBoot.java",
+          "providerExport": "ExecutionFactEnvelope.correlationCaptureRecord (execution-correlation-capture.v1)",
+          "note": "Emitted at root admission when the verified trusted context carries a validated session; grouping only. The channel material comes from the provider the host binds to sda-kernel-trusted-channel-port.v1 (host-bound-kernel-ports H2), never from the process environment.",
+          "evidence": {
+            "suites": [
+              "languages/java/src/test/java/scenario/kernel/conformance/TrustedInvocationAuthorityConformanceSuite.java (verified decision feeds the correlation capture; deny captures nothing)",
+              "languages/java/src/test/java/scenario/kernel/conformance/InvocationBootConformanceSuite.java (correlation only under a sealed verified context) (KernelConformanceSuite, 35 areas 922 passed, 0 failed, 2026-11-30)"
+            ]
+          }
+        },
+        {
+          "mechanicId": "request-key-admission-retention",
+          "status": "UNREGISTERED",
+          "note": "Request-key retention is implemented in the admitting host lane, not this producer."
+        },
+        {
+          "mechanicId": "cursor-and-graph-capture-provider",
+          "status": "UNREGISTERED",
+          "note": "Cursors and retention belong to the admitting host lane; the producer emits the graph-captured fact only."
+        },
+        {
+          "mechanicId": "read-path-no-execution-assurance",
+          "status": "UNREGISTERED",
+          "note": "The read-path no-execution probe lives in the host lane; the language lane carries no declared assurance yet."
+        },
+        {
+          "mechanicId": "outcome-evidence-gate",
+          "status": "ADMITTED",
+          "providerModule": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/InvocationBoot.java",
+          "providerExport": "ExecutionFactEnvelope.outcomeReturnedRecord (execution-outcome-returned.v1)",
+          "note": "The declared return fact is emitted exactly when the invocation's outcome is resolved and captured (root and nested); throwing paths and the compile-only stop emit none.",
+          "evidence": {
+            "suites": [
+              "languages/java/src/test/java/scenario/kernel/conformance/InvocationBootConformanceSuite.java (exact members; failure and compile-only emit none)",
+              "languages/java/src/test/java/scenario/kernel/conformance/NestedInvocationConformanceSuite.java (one return per root, the child's first) (KernelConformanceSuite, 35 areas 922 passed, 0 failed, 2026-11-30)"
+            ]
+          }
+        }
+      ]
     }
   ],
   "hostAdmissions": [
@@ -435,6 +510,22 @@
             "languages/python/tests/conformance/test_trusted_invocation_authority.py (18 passed, 0 failed)"
           ],
           "command": "languages/python/.venv/Scripts/python -m pytest languages/python/tests/conformance/test_trusted_invocation_authority.py -q (18 passed, K7 lane re-run; the full python conformance suite is 892 passed after the capture-side lane)"
+        }
+      },
+      {
+        "language": "java",
+        "module": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/TrustedInvocationAuthority.java",
+        "entry": "verifyTrustedInvocation",
+        "status": "IMPLEMENTED_AND_TESTED",
+        "carrierSeams": [
+          "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/InvocationBoot.java (the carried context is verified before any operation)",
+          "languages/java/src/main/java/scenario/kernel/platform/RequestNamedCapabilityInvocationProvider.java (a nested invocation inherits a narrowed wrapper)"
+        ],
+        "evidence": {
+          "suites": [
+            "languages/java/src/test/java/scenario/kernel/conformance/TrustedInvocationAuthorityConformanceSuite.java (19 passed)",
+            "languages/java/src/test/java/scenario/kernel/conformance/NestedInvocationConformanceSuite.java (narrowing, out-of-grant refusal) (KernelConformanceSuite, 35 areas 922 passed, 0 failed, 2026-11-30)"
+          ]
         }
       }
     ],

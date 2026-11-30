@@ -1,0 +1,43 @@
+{
+  "semanticAuthorityId": "execution.host-bound-kernel-ports.v1",
+  "title": "Host-Bound Kernel Ports",
+  "kernelSpecification": "scenario-kernel.v1",
+  "appliesTo": {
+    "ports": [
+      "sda-kernel-trusted-channel-port.v1",
+      "sda-kernel-declared-change-runner-port.v1"
+    ],
+    "records": "The two host concerns a kernel delivery reaches besides its declared reads: the trusted channel's verification material for a carried trusted context, and the runner that executes an admitted declared change inside the host's transaction.",
+    "producers": [
+      "java"
+    ]
+  },
+  "law": "ADR-0016, ADR-0019 sections 1, 3 and 4, ADR-0020: a host concern the kernel reaches is one generic provider operation on a provider the host binds; the kernel owns the port identity and the envelope, never the transport, the credential or the transaction.",
+  "rule": {
+    "binding": "The host binds each port in its provider authority with an eventPorts entry exactly as it binds sda-kernel-declared-read-port.v1: platformCapabilityId, kind direct, invocation configuration, providerModule, providerExport, and providerAssembly, providerModuleRoot or credentialPointers as for any port. No built-in registry binds either port.",
+    "rules": [
+      {
+        "ruleId": "H1.resolution",
+        "statement": "The kernel resolves each port's provider once per process through the generic resolver, with the binding's declared configuration or {} as the configuration, and the delivery's sdaRoot and providerAuthorityPath in the context."
+      },
+      {
+        "ruleId": "H2.trusted-channel",
+        "statement": "sda-kernel-trusted-channel-port.v1 is invoked with the input {} when a delivery carries a trusted context, and answers {channelKey, keyId?}. The channelKey is a released credential: the kernel registers it before any observation (C1) and never retains it in a record. A port with nothing bound, or an answer without a non-empty channelKey, supplies no material, and a carried context fails closed with TRUSTED_CONTEXT_INVALID; a delivery that carries no context is unchanged and does not invoke the port."
+      },
+      {
+        "ruleId": "H3.declared-change-runner",
+        "statement": "sda-kernel-declared-change-runner-port.v1 is invoked with the declared-change envelope the declared-change graph provider builds as its input, and its answer is that provider's receipt. The transaction, its connection, its commit scope and the source kind it realizes are the provider's. A port with nothing bound supplies no runner, and the declared-change graph provider refuses DECLARED_CHANGE_EXECUTOR_MISSING."
+      },
+      {
+        "ruleId": "H4.failure",
+        "statement": "A provider failure fails the operation that invoked the port, through the same failure mapping as any port."
+      },
+      {
+        "ruleId": "H5.parity",
+        "statement": "csharp, node and python read the trusted channel's material from the SDA_TRUSTED_INVOCATION_CHANNEL_KEY and SDA_TRUSTED_INVOCATION_KEY_ID process environment variables, and run declared changes through their own pyodbc/SqlClient/mssql runners. Both are ledgered host concerns (KV-005, KV-001); when those entries close, every kernel holds H1-H4."
+      }
+    ]
+  },
+  "request": "docs/request-java-kernel-parity.md",
+  "status": "draft"
+}

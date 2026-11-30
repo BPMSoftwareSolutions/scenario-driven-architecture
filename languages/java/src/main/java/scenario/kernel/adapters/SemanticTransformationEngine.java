@@ -102,6 +102,7 @@ public final class SemanticTransformationEngine {
             case "lookup" -> lookup(
                 evaluate(require(authority, "value"), scope, execution),
                 evaluate(require(authority, "path"), scope, execution));
+            case "bind-path" -> bindPath(authority, scope, execution);
             case "object-entries" -> objectEntries(evaluate(require(authority, "value"), scope, execution));
             case "object-from-entries" -> objectFromEntries(evaluate(require(authority, "value"), scope, execution));
             case "structural-equals" -> canonicalJson(evaluate(require(authority, "left"), scope, execution))
@@ -1094,6 +1095,37 @@ public final class SemanticTransformationEngine {
             return result;
         }
         return value;
+    }
+
+    /**
+     * bind-path (conformance/execution-graph/mechanics/bind-path.v1): a clone of
+     * the carrier with the value written at the dotted path. Intermediates that
+     * are not objects become objects; the source carrier is never mutated.
+     */
+    private Object bindPath(Map<String, Object> authority, Map<String, Object> scope, ExecutionContext execution) {
+        Object carrier = scope.get(stringOr(authority.get("from"), "input"));
+        if (!(carrier instanceof Map<?, ?>)) throw refuse("OPERAND_NOT_OBJECT");
+        if (!(authority.get("path") instanceof String path)) throw refuse("OPERAND_NOT_TEXT");
+        String[] segments = path.split("\\.", -1);
+        if (path.isEmpty() || java.util.Arrays.stream(segments).anyMatch(String::isEmpty)) throw refuse("PATH_NOT_DECLARED");
+        for (String segment : segments) {
+            if (segment.equals("__proto__") || segment.equals("prototype") || segment.equals("constructor")) {
+                throw refuse("PROTOTYPE_SEGMENT_REJECTED");
+            }
+        }
+        Object value = evaluate(require(authority, "value"), scope, execution);
+        Map<String, Object> result = object(deepClone(carrier));
+        Map<String, Object> current = result;
+        for (int index = 0; index < segments.length - 1; index++) {
+            Object next = current.get(segments[index]);
+            if (!(next instanceof Map<?, ?>)) {
+                next = new LinkedHashMap<String, Object>();
+                current.put(segments[index], next);
+            }
+            current = object(next);
+        }
+        current.put(segments[segments.length - 1], value);
+        return result;
     }
 
     private static SemanticTransformationRefusalException refuse(String code) {

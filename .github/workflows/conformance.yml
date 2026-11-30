@@ -62,7 +62,7 @@ jobs:
         working-directory: languages/go
         run: go test ./platform ./conformance -count=1
 
-      - name: Java native SEJ and consumer graph conformance
+      - name: Java native SEJ, consumer graph and kernel conformance
         run: |
           javac --release 17 -encoding UTF-8 -d languages/java/target/sej-classes \
             languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java \
@@ -80,3 +80,7 @@ jobs:
             languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java
           java -ea -cp "languages/java/target/sej-classes:languages/java/target/sej-test-classes" \
             scenario.kernel.conformance.ConformanceSuite consumer
+          javac --release 17 -encoding UTF-8 -d languages/java/target/kernel-classes \
+            $(find languages/java/src/main/java languages/java/src/test/java -name '*.java')
+          java -ea -cp languages/java/target/kernel-classes \
+            scenario.kernel.conformance.KernelConformanceSuite

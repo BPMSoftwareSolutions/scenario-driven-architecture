@@ -9,16 +9,19 @@ import java.util.Map;
 import java.util.Set;
 import scenario.kernel.adapters.JsonDocuments;
 import scenario.kernel.adapters.SemanticTransformationEngine;
+import scenario.kernel.kernel.bootstrap.MechanicRegistry;
 
 /**
  * Projected-consumer graph host for the Java target ("Runtime A"). It executes a
  * graph-native v3 plan, admits input/output contracts from
  * {@code plan.contractCatalog}, and dispatches declared mechanics.
  *
- * <p>Java cannot import provider modules dynamically. The mechanic registry
- * authority names the admissible capabilities and the host-registered export
- * key for each; the implementation for a key is supplied by the caller. An
- * undispatched declared capability is therefore a missing capability, never a
+ * <p>A declared capability resolves through the mechanic registry: the caller
+ * may supply an implementation under the entry's export name, and otherwise the
+ * entry's module and export resolve through the generic resolver
+ * ({@link MechanicRegistry}, {@link scenario.kernel.adapters.ProviderModules})
+ * and are invoked with the generic envelope (configuration, input, context). A
+ * capability the registry does not declare is a missing capability, never a
  * silent pass-through.</p>
  */
 public final class SemanticExecutionGraphConsumerHost {
@@ -48,6 +51,7 @@ public final class SemanticExecutionGraphConsumerHost {
     private final PlatformEffectDispatcher platformEffectDispatcher;
     private final Map<String, String> declaredEventPorts;
     private final Map<String, String> declaredStateProjections;
+    private final Map<String, Object> registry;
     private final GovernedEffectContext governedEffectContext;
 
     public SemanticExecutionGraphConsumerHost(
@@ -86,6 +90,7 @@ public final class SemanticExecutionGraphConsumerHost {
         this.platformEffectDispatcher = platformEffectDispatcher;
         this.declaredEventPorts = declarations(registry, "eventPorts");
         this.declaredStateProjections = declarations(registry, "stateProjections");
+        this.registry = registry == null ? Map.of() : registry;
         this.governedEffectContext =
             governedEffectContext == null ? GovernedEffectContext.create() : governedEffectContext;
     }
@@ -362,15 +367,19 @@ public final class SemanticExecutionGraphConsumerHost {
         String export = declaredEventPorts.get(platformCapabilityId);
         EventPort port = export == null ? null : eventPorts.get(export);
         if (port != null) return port;
-        GovernedEffectPorts.GovernedEffectPort governed = GovernedEffectPorts.port(platformCapabilityId);
-        if (governed != null) {
-            return (binding, input, context) -> governed.invoke(
-                binding != null && binding.get("configuration") instanceof Map<?, ?> rawConfiguration
-                    ? cast(rawConfiguration) : Map.of(),
+        Map<String, Object> declared = Map.of("platformCapabilityId", platformCapabilityId);
+        MechanicRegistry.Binding direct = MechanicRegistry.resolvePlatformBinding(declared, registry, "configuration", null);
+        if (direct != null) {
+            return (binding, input, context) -> direct.invoke(bindingConfiguration(binding), input, context);
+        }
+        MechanicRegistry.Binding effect = MechanicRegistry.resolvePlatformBinding(declared, registry, "effects", null);
+        if (effect != null) {
+            return (binding, input, context) -> effect.invoke(
+                bindingConfiguration(binding),
                 input,
                 executionContext(context),
-                context != null && context.get("effectContext") instanceof GovernedEffectContext declared
-                    ? declared : governedEffectContext);
+                context != null && context.get("effectContext") instanceof GovernedEffectContext supplied
+                    ? supplied : governedEffectContext);
         }
         throw new IllegalStateException("MISSING_SDA_PLATFORM_CAPABILITY: '" + platformCapabilityId + "'.");
     }
@@ -395,10 +404,18 @@ public final class SemanticExecutionGraphConsumerHost {
         }
         String export = declaredStateProjections.get(platformCapabilityId);
         StateProjection projection = export == null ? null : stateProjections.get(export);
-        if (projection == null) {
-            throw new IllegalStateException("MISSING_SDA_PLATFORM_CAPABILITY: '" + platformCapabilityId + "'.");
+        if (projection != null) return projection;
+        MechanicRegistry.Binding direct = MechanicRegistry.resolvePlatformBinding(
+            Map.of("platformCapabilityId", platformCapabilityId), registry, "configuration", null);
+        if (direct != null) {
+            return (binding, input, context) -> direct.invoke(bindingConfiguration(binding), input, context);
         }
-        return projection;
+        throw new IllegalStateException("MISSING_SDA_PLATFORM_CAPABILITY: '" + platformCapabilityId + "'.");
+    }
+
+    private static Map<String, Object> bindingConfiguration(Map<String, Object> binding) {
+        return binding != null && binding.get("configuration") instanceof Map<?, ?> configuration
+            ? cast(configuration) : Map.of();
     }
 
     private static Map<String, String> declarations(Map<String, Object> registry, String key) {

@@ -134,6 +134,37 @@ and **1 ledger-integrity entry** (KV-012).
   K032 is masking debt. Narrowing K032 is part of the cleanup, not a policy
   expansion.
 
+Added 2026-11-30 by [request-java-kernel-parity.md](request-java-kernel-parity.md),
+which found three java files that carry the same platform behaviour as their
+listed go, cpp and python twins:
+`languages/java/src/main/java/scenario/kernel/platform/GovernedEffectPorts.java`
+(governed HTTP exchange and credential-reference binding: KV-003, KV-005),
+`platform/SemanticExecutionGraphArtifactStoreProvider.java` (filesystem artifact
+store: KV-004) and `platform/AdmittedConsumerPlatform.java` (a per-language
+platform entry: KV-007). The estate tasks of those entries need the same scope
+update.
+
+The same request found the declared-change admission in csharp
+(`bootstrap/DeclaredChange.cs`), node (`bootstrap/declared-change.mjs`) and
+python (`bootstrap/declared_change.py`) requiring `sourceKind == "tsql"`: a
+dialect identity in kernel runtime code. It is added to KV-001. The java port
+names no dialect; it asks the host's transaction whether it realizes the
+declared source kind (`DECLARED_CHANGE_SOURCE_NOT_SUPPORTED:<kind>` otherwise),
+which is the shape the other kernels take when KV-001 closes.
+
+Two more host concerns the same request found in the other kernels' runtime
+code: the trusted invocation authority reads its channel key from the
+`SDA_TRUSTED_INVOCATION_CHANNEL_KEY` / `SDA_TRUSTED_INVOCATION_KEY_ID` process
+environment (csharp `bootstrap/TrustedInvocationAuthority.cs`, node
+`bootstrap/trusted-invocation-authority.mjs`, python
+`bootstrap/trusted_invocation_authority.py`; KV-005), and declared changes run
+through each kernel's own database runner (`bootstrap/DeclaredChangeRunner.cs`,
+`bootstrap/declared-change-runner.mjs`, `bootstrap/declared_change_runner.py`,
+`bootstrap/run_declared_change.py`; KV-001). Java reaches both through
+providers the host binds to `sda-kernel-trusted-channel-port.v1` and
+`sda-kernel-declared-change-runner-port.v1`
+([host-bound-kernel-ports.semantic-authority.json](../kernel/semantic-authority/execution/host-bound-kernel-ports.semantic-authority.json)).
+
 ## Closure rule
 
 A violation is closed only when:
