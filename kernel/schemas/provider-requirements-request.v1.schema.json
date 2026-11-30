@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/provider-requirements-request.v1.schema.json",
+  "title": "SDA Provider Requirements Request v1",
+  "description": "What a declared capability sends to sda-kernel-provider-requirements.v1 (provider requirements Q1): the capability whose plan's provider bindings are to be answered.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "capabilityId"
+  ],
+  "properties": {
+    "capabilityId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "namespaceId": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

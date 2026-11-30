@@ -560,6 +560,11 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     if (values['stdin-envelope']) {
       parsed = await parseCarrier(argv, loadCommandOperationsForEntry, options);
       envelope = await readEnvelope(stdin);
+      // A one-shot delivery has no host to execute a declared crossing (resident
+      // delivery R6): it is refused at entry and never runs in-process.
+      if (envelope?.request !== null && typeof envelope?.request === 'object' && Object.hasOwn(envelope.request, 'crossings'))
+        throw Object.assign(new Error('HOST_INVOCATION_NOT_BOUND: a one-shot delivery cannot execute a declared crossing.'),
+          { code: 'HOST_INVOCATION_NOT_BOUND' });
       delivery = admitDeliveryObservation(envelope, { processObservation, processSink: observe, channel });
       delivery.open();
     }

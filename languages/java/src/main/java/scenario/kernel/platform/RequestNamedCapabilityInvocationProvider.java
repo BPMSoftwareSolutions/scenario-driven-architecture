@@ -11,6 +11,7 @@ import scenario.kernel.kernel.bootstrap.DeclarationCache;
 import scenario.kernel.kernel.bootstrap.DeclaredOperationCarrier;
 import scenario.kernel.kernel.bootstrap.DeclaredReadPort;
 import scenario.kernel.kernel.bootstrap.DeliveryRead;
+import scenario.kernel.kernel.bootstrap.DeliveryScope;
 import scenario.kernel.kernel.bootstrap.ExecutionFactEnvelope;
 import scenario.kernel.kernel.bootstrap.InvocationBoot;
 import scenario.kernel.kernel.bootstrap.KernelObservation;
@@ -143,6 +144,21 @@ public final class RequestNamedCapabilityInvocationProvider {
         if (invocationChain.contains(capabilityId)) throw new IllegalStateException("ESTATE_COMPOSITION_CYCLE:" + capabilityId);
         String namespaceId = declaredString(input, optionalPath(configuration, "namespacePath"));
         String scenarioId = declaredString(input, optionalPath(configuration, "scenarioPath"));
+        Object suppliedRequest = valueAt(input, requestPath);
+        // A capability the current delivery declares a crossing for, in a language
+        // other than this kernel's, is executed by the host on a kernel of that
+        // language (resident delivery R6), never in-process. Its answered outcome
+        // is composed exactly as an in-process nested delivery's, and a crossed
+        // failure is this invocation's failure. It emits no admission fact of its
+        // own: the executing kernel's delivery is its own execution, and the
+        // invocation line is the crossing's record.
+        String crossing = DeliveryScope.declaredCrossing(capabilityId);
+        if (crossing != null && !DeliveryScope.KERNEL_LANGUAGE.equals(crossing)) {
+            Object crossedOutcome = cross(crossing, capabilityId, suppliedRequest, input, namespaceId, scenarioId, host);
+            Map<String, Object> crossedEnvelope = bindEnvelope(new LinkedHashMap<>(), capabilityIdPath, capabilityId);
+            crossedEnvelope.put("disposition", TERMINATED_DISPOSITION);
+            return bindEnvelope(crossedEnvelope, resultPath, crossedOutcome);
+        }
         Consumer<Map<String, Object>> onObservation = observationSink(host.get("onObservation"));
         Consumer<Map<String, Object>> onTestimony = testimonySink(host.get("onTestimony"));
         // The admission observation: the child invocation identity is minted from
@@ -171,7 +187,6 @@ public final class RequestNamedCapabilityInvocationProvider {
                 }
             }
         }
-        Object suppliedRequest = valueAt(input, requestPath);
         List<String> extended = new ArrayList<>(invocationChain);
         extended.add(capabilityId);
         List<String> nestedChain = List.copyOf(extended);
@@ -239,6 +254,58 @@ public final class RequestNamedCapabilityInvocationProvider {
         Map<String, Object> envelope = bindEnvelope(new LinkedHashMap<>(), capabilityIdPath, capabilityId);
         envelope.put("disposition", TERMINATED_DISPOSITION);
         return bindEnvelope(envelope, resultPath, outcome);
+    }
+
+    /**
+     * One declared crossing (R6): the host executes {@code capability invoke} on
+     * a kernel of the crossed language (R5). The crossed request is the nested
+     * request as it would bind in-process, with the delivery's crossings
+     * unchanged, so a capability nested deeper crosses by the same declaration.
+     * Under a verified trusted context it carries the context narrowed to the
+     * crossed framing exactly as an in-process nested request inherits it, its
+     * digest taken over every other member, crossings included; the executing
+     * kernel verifies it again.
+     */
+    private static Object cross(
+        String language, String capabilityId, Object suppliedRequest, Object input, String namespaceId, String scenarioId,
+        Map<String, Object> host
+    ) throws Exception {
+        DeliveryScope.Scope scope = DeliveryScope.current();
+        if (scope == null) throw new IllegalStateException("HOST_INVOCATION_NOT_BOUND");
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("object", "capability");
+        request.put("verb", "invoke");
+        request.put("subject", capabilityId);
+        if (suppliedRequest != null) request.put("input", DeclarationCache.copyJson(suppliedRequest));
+        if (input instanceof Map<?, ?> carrier && carrier.get("inputType") != null) {
+            request.put("inputType", DeclarationCache.copyJson(carrier.get("inputType")));
+        }
+        if (namespaceId != null) request.put("namespace", namespaceId);
+        if (scenarioId != null) request.put("scenario", scenarioId);
+        request.put("crossings", DeclarationCache.copyJson(scope.crossings()));
+        Object trustedContext = host.get("trustedContext");
+        Object trustedDecision = host.get("trustedDecision");
+        if (trustedContext != null && trustedDecision != null) {
+            Map<String, Object> framing = new LinkedHashMap<>();
+            framing.put("namespace", namespaceId);
+            framing.put("capabilityId", capabilityId);
+            framing.put("scenarioId", scenarioId);
+            framing.put("operation", "invoke");
+            Map<String, Object> narrowing = new LinkedHashMap<>();
+            narrowing.put("scope", framing);
+            narrowing.put("requestDigest", TrustedInvocationAuthority.trustedInvocationRequestDigest(request));
+            Map<String, Object> verified = new LinkedHashMap<>();
+            verified.put("decision", trustedDecision);
+            verified.put("context", trustedContext);
+            request.put("trustedContext", TrustedInvocationAuthority.narrowTrustedInvocationContext(verified, narrowing));
+        }
+        Map<String, Object> envelope = new LinkedHashMap<>();
+        envelope.put("operation", "capability invoke");
+        envelope.put("request", request);
+        Map<String, Object> declared = new LinkedHashMap<>();
+        declared.put("language", language);
+        declared.put("envelope", envelope);
+        return scope.invoke(declared);
     }
 
     // ------------------------------------------------------------------ declared configuration

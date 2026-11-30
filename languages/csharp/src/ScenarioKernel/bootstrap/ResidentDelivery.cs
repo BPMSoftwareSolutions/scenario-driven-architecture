@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Channels;
 
 namespace ScenarioKernel.Bootstrap;
 
@@ -71,10 +72,11 @@ public static class ResidentDelivery
             ?? ResidentBounds.Default.ConcurrentEnvelopes;
         await using var sessions = new ResidentSessionPool(request);
         var output = new ResidentOutput(request.Output);
+        var invocations = new HostInvocations();
         var detached = new DetachedDeliveries(request, sessions,
             request.DetachedDeliveries ?? request.BootConfiguration.Resident?.DetachedDeliveries
             ?? ResidentBounds.Default.DetachedDeliveries);
-        try { return await ServeAsync(request, sessions, output, detached, bound, cancellationToken); }
+        try { return await ServeAsync(request, sessions, output, detached, invocations, bound, cancellationToken); }
         finally
         {
             // At the end of the input no new detached delivery is admitted; the
@@ -84,22 +86,29 @@ public static class ResidentDelivery
         }
     }
 
+    // The input is read on a reader of its own, so that an answer to a host
+    // invocation reaches the delivery that waits for it while that delivery runs,
+    // tagged or untagged (R5). Every other line is served here in input order,
+    // exactly as when this loop read it itself.
     private static async Task<int> ServeAsync(ResidentDeliveryRequest request, ResidentSessionPool sessions,
-        ResidentOutput output, DetachedDeliveries detached, int bound, CancellationToken cancellationToken)
+        ResidentOutput output, DetachedDeliveries detached, HostInvocations invocations, int bound,
+        CancellationToken cancellationToken)
     {
-        var input = new EnvelopeLineReader(request.Input);
+        var lines = Channel.CreateUnbounded<InputLine>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+        _ = Task.Factory.StartNew(() => ReadInput(new EnvelopeLineReader(request.Input), lines.Writer, invocations),
+            CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         var inFlight = new Dictionary<string, Task<int?>>(StringComparer.Ordinal);
         int? exit = null;
         while ((exit ??= detached.Fatal) is null)
         {
-            string? line;
-            try { line = input.ReadLine(MaximumEnvelopeLineBytes); }
-            catch (KernelEntry.CarrierError error)
+            var item = await lines.Reader.ReadAsync(CancellationToken.None);
+            if (item.Error is { } inputError)
             {
                 await DrainAsync(inFlight);
-                output.Failure(null, error.Code, error.Message, error.Details);
-                return error.ExitCode;
+                output.Failure(null, inputError.Code, inputError.Message, inputError.Details);
+                return inputError.ExitCode;
             }
+            var line = item.Line;
             if (line is null) break;
             if (string.IsNullOrWhiteSpace(line)) continue;
             JsonObject envelope;
@@ -121,7 +130,7 @@ public static class ResidentDelivery
             if (envelopeId is null)
             {
                 exit = await DrainAsync(inFlight)
-                    ?? await ProcessAsync(request, sessions, envelope, null, output, detached, cancellationToken);
+                    ?? await ProcessAsync(request, sessions, envelope, null, output, detached, invocations, cancellationToken);
                 continue;
             }
             while (exit is null && inFlight.Count >= Math.Max(1, bound))
@@ -130,11 +139,59 @@ public static class ResidentDelivery
                 exit = Collect(inFlight);
             }
             if (exit is not null) break;
-            inFlight[envelopeId] = Task.Run(() => ProcessTaggedAsync(request, sessions, envelope, envelopeId, output, detached, cancellationToken));
+            inFlight[envelopeId] = Task.Run(() => ProcessTaggedAsync(request, sessions, envelope, envelopeId, output, detached, invocations, cancellationToken));
             exit = Collect(inFlight);
         }
         var drained = await DrainAsync(inFlight);
         return exit ?? drained ?? 0;
+    }
+
+    internal sealed record InputLine(string? Line, KernelEntry.CarrierError? Error);
+
+    // The reader: an answer to a host invocation goes to the delivery that waits
+    // for it; any other line is queued for the loop. An answer that names no
+    // invocation that waits or ended abandons the waiting ones and ends the input
+    // as a protocol rejection; at the end of the input every waiting invocation is
+    // abandoned, since no answer can come (R5).
+    private static void ReadInput(EnvelopeLineReader input, ChannelWriter<InputLine> lines, HostInvocations invocations)
+    {
+        try
+        {
+            while (true)
+            {
+                string? line;
+                try { line = input.ReadLine(MaximumEnvelopeLineBytes); }
+                catch (KernelEntry.CarrierError error)
+                {
+                    invocations.Abandon();
+                    lines.TryWrite(new InputLine(null, error));
+                    return;
+                }
+                catch (Exception error)
+                {
+                    invocations.Abandon();
+                    lines.TryWrite(new InputLine(null, new KernelEntry.CarrierError("DELIVERY_PROTOCOL_REJECTED", error.Message, 2)));
+                    return;
+                }
+                if (line is null)
+                {
+                    invocations.Abandon();
+                    lines.TryWrite(new InputLine(null, null));
+                    return;
+                }
+                if (HostInvocations.AnswerOf(line) is { } answer)
+                {
+                    if (answer.Rejection is null && invocations.Answer(answer.Key, answer.Delivery) != HostInvocations.Routing.Unknown)
+                        continue;
+                    invocations.Abandon();
+                    lines.TryWrite(new InputLine(null, new KernelEntry.CarrierError("DELIVERY_PROTOCOL_REJECTED",
+                        answer.Rejection ?? "The answer names no host invocation that waits.", 2)));
+                    return;
+                }
+                lines.TryWrite(new InputLine(line, null));
+            }
+        }
+        finally { lines.TryComplete(); }
     }
 
     // The transport's envelope id: absent for an untagged envelope; a value that
@@ -171,9 +228,9 @@ public static class ResidentDelivery
     // not expect ends the process, as an untagged delivery's does.
     private static async Task<int?> ProcessTaggedAsync(
         ResidentDeliveryRequest request, ResidentSessionPool sessions, JsonObject envelope, string envelopeId,
-        ResidentOutput output, DetachedDeliveries detached, CancellationToken cancellationToken)
+        ResidentOutput output, DetachedDeliveries detached, HostInvocations invocations, CancellationToken cancellationToken)
     {
-        try { return await ProcessAsync(request, sessions, envelope, envelopeId, output, detached, cancellationToken); }
+        try { return await ProcessAsync(request, sessions, envelope, envelopeId, output, detached, invocations, cancellationToken); }
         catch (Exception error)
         {
             var failure = KernelEntry.FailureOf(error);
@@ -195,9 +252,10 @@ public static class ResidentDelivery
         string? envelopeId,
         ResidentOutput output,
         DetachedDeliveries detached,
+        HostInvocations invocations,
         CancellationToken cancellationToken)
     {
-        var stream = new DeliveryStream(envelopeId, output);
+        var stream = new DeliveryStream(envelopeId, output, invocations);
         var step = envelope;
         while (true)
         {
@@ -244,12 +302,40 @@ public static class ResidentDelivery
         // session begins (S1, S2). Its closing frame is queued for every result
         // or failure line the loop continues past, and the line never waits for
         // the channel (S5, S11); an exit leaves the stream open (S7).
+        // A delivery's declared crossings are admitted before any step runs (R6).
+        JsonArray? crossings = null;
+        if (envelope["request"] is JsonObject declaredRequest && declaredRequest.TryGetPropertyValue("crossings", out var declaredCrossings))
+        {
+            try
+            {
+                DeliveryContracts.AdmitCrossings(request.BootConfiguration.SdaRoot, declaredCrossings);
+                var named = declaredCrossings!.AsArray().Select(crossing => crossing!["capabilityId"]!.GetValue<string>()).ToList();
+                if (named.Distinct(StringComparer.Ordinal).Count() != named.Count)
+                    throw new InvalidOperationException("HOST_CROSSINGS_INVALID");
+            }
+            catch (InvalidOperationException refusal)
+            {
+                return new StepOutcome(null, Failure(refusal.Message,
+                    "The delivery's crossings are not delivery-crossings.v1, or name one capability more than once."), null, []);
+            }
+            crossings = (JsonArray)declaredCrossings!.DeepClone();
+        }
         var observation = DeliveryObservation.Admit(envelope, request.ProcessObservation, request.Observation);
         observation.Open();
         var admitted = new List<JsonObject>();
         DeliveryContinuation? continuation = null;
+        using var envelopeCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var scope = new DeliveryScope
         {
+            Crossings = crossings,
+            Invoke = (declared, providerCancellation) =>
+            {
+                DeliveryContracts.AdmitHostInvocationRequest(request.BootConfiguration.SdaRoot, declared);
+                if (stream is null) throw new InvalidOperationException("HOST_INVOCATION_NOT_STREAMED");
+                var invocation = HostInvocations.Envelope(declared["envelope"]!.AsObject(), envelope["observation"]);
+                return stream.InvokeAsync(declared["language"]!.GetValue<string>(), invocation,
+                    providerCancellation, envelopeCancellation.Token);
+            },
             WritePart = value => stream is null
                 ? throw new InvalidOperationException("DELIVERY_PART_NOT_STREAMED")
                 : stream.WritePart(value),
@@ -290,7 +376,6 @@ public static class ResidentDelivery
             return new StepOutcome(null, FailureLine(failure.Code, failure.Record), null, admitted);
         }
         var executor = request.Executor ?? DefaultExecutor(request);
-        using var envelopeCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task<JsonObject> work;
         using (DeliveryScope.Enter(scope))
             work = ProcessEnvelopeAsync(executor, lease, envelope, observation, envelopeCancellation.Token);
@@ -306,7 +391,7 @@ public static class ResidentDelivery
         }
         JsonObject result;
         try { result = await work; }
-        catch (KernelEntry.CarrierError error) when (error.Code == "DELIVERY_PROTOCOL_REJECTED")
+        catch (KernelEntry.CarrierError error) when (error.Code == "DELIVERY_PROTOCOL_REJECTED" && error.ExitCode == 2)
         {
             await sessions.DiscardAsync(session);
             return new StepOutcome(kind == StepKind.Detached ? null : 2,
@@ -410,6 +495,13 @@ internal sealed class ResidentOutput(TextWriter output)
     /// <summary>One part of a delivery (delivery-part.v1), written at once.</summary>
     public void Part(string? envelopeId, int sequence, JsonNode? part) =>
         Write(Tagged(envelopeId, new JsonObject { ["sequence"] = sequence, ["part"] = part }));
+
+    /// <summary>One invocation the host is to execute (host-invocation.v1), written at once (R5).</summary>
+    public void Invocation(string? envelopeId, int sequence, string language, JsonObject envelope) =>
+        Write(Tagged(envelopeId, new JsonObject
+        {
+            ["invocation"] = new JsonObject { ["sequence"] = sequence, ["language"] = language, ["envelope"] = envelope }
+        }));
 
     public void Failure(string? envelopeId, string code, string message, JsonNode? details = null)
     {
@@ -562,13 +654,46 @@ internal sealed class EnvelopeLineReader
 }
 
 /// <summary>
-/// A delivery's stream: its parts, numbered from 1 across every envelope the
-/// stream continues as (R3).
+/// A delivery's stream: its parts (R3) and its host invocations (R5), each
+/// numbered from 1 across every envelope the stream continues as.
 /// </summary>
-internal sealed class DeliveryStream(string? envelopeId, ResidentOutput output)
+internal sealed class DeliveryStream(string? envelopeId, ResidentOutput output, HostInvocations invocations)
 {
     private readonly object gate = new();
     private int sequence;
+    private int invocationSequence;
+
+    /// <summary>
+    /// Writes one invocation for the host and waits for its answer, which is
+    /// registered before the line is written. The invocation ends with its
+    /// delivery; an answer that comes after is dropped (R5).
+    /// </summary>
+    public async Task<JsonNode?> InvokeAsync(string language, JsonObject envelope,
+        CancellationToken providerCancellation, CancellationToken envelopeCancellation)
+    {
+        int number;
+        Task<JsonNode?> answered;
+        HostInvocations.Key key;
+        lock (gate)
+        {
+            // Once the input ended or was rejected, no answer can come: the
+            // invocation fails at once and writes no line.
+            if (invocations.Abandoned) throw new InvalidOperationException("HOST_INVOCATION_ABANDONED");
+            number = ++invocationSequence;
+            key = new HostInvocations.Key(envelopeId ?? string.Empty, number);
+            answered = invocations.Wait(key);
+            output.Invocation(envelopeId, number, language, envelope);
+        }
+        using var ending = CancellationTokenSource.CreateLinkedTokenSource(providerCancellation, envelopeCancellation);
+        JsonNode? delivery;
+        try { delivery = await answered.WaitAsync(ending.Token); }
+        catch (OperationCanceledException)
+        {
+            invocations.End(key);
+            throw;
+        }
+        return HostInvocations.Answered(delivery);
+    }
 
     public int WritePart(JsonNode? part)
     {
@@ -675,5 +800,135 @@ internal sealed class DetachedDeliveries(ResidentDeliveryRequest request, Reside
             if (pending.Length == 0) return;
             await Task.WhenAll(pending);
         }
+    }
+}
+
+/// <summary>
+/// The host invocations a resident kernel waits on (R5), keyed by the envelope
+/// id of the delivery that waits (empty for an untagged one) and the
+/// invocation's sequence. An answer routes to the invocation that waits; one for
+/// an invocation that ended with its delivery is dropped; any other is a
+/// protocol rejection. Abandoning fails every invocation that waits, and every
+/// one asked for after it.
+/// </summary>
+internal sealed class HostInvocations
+{
+    public readonly record struct Key(string EnvelopeId, int Sequence);
+
+    public enum Routing { Routed, Dropped, Unknown }
+
+    public sealed record ParsedAnswer(Key Key, JsonNode? Delivery, string? Rejection);
+
+    private readonly object gate = new();
+    private readonly Dictionary<Key, TaskCompletionSource<JsonNode?>> waiting = [];
+    private readonly HashSet<Key> ended = [];
+    private bool abandoned;
+
+    public bool Abandoned { get { lock (gate) return abandoned; } }
+
+    public Task<JsonNode?> Wait(Key key)
+    {
+        lock (gate)
+        {
+            if (abandoned) return Task.FromException<JsonNode?>(new InvalidOperationException("HOST_INVOCATION_ABANDONED"));
+            ended.Remove(key);
+            var answer = new TaskCompletionSource<JsonNode?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            waiting[key] = answer;
+            return answer.Task;
+        }
+    }
+
+    public Routing Answer(Key key, JsonNode? delivery)
+    {
+        lock (gate)
+        {
+            if (waiting.Remove(key, out var answer))
+            {
+                ended.Add(key);
+                answer.TrySetResult(delivery);
+                return Routing.Routed;
+            }
+            return ended.Contains(key) ? Routing.Dropped : Routing.Unknown;
+        }
+    }
+
+    public void End(Key key)
+    {
+        lock (gate)
+            if (waiting.Remove(key, out var answer))
+            {
+                ended.Add(key);
+                answer.TrySetCanceled();
+            }
+    }
+
+    public void Abandon()
+    {
+        lock (gate)
+        {
+            abandoned = true;
+            foreach (var answer in waiting.Values)
+                answer.TrySetException(new InvalidOperationException("HOST_INVOCATION_ABANDONED"));
+            waiting.Clear();
+        }
+    }
+
+    /// <summary>
+    /// The answer a line carries (host-invocation-answer.v1), or null for a line
+    /// that is not one. A line that names invocationAnswer but is not its shape
+    /// is a rejection.
+    /// </summary>
+    public static ParsedAnswer? AnswerOf(string line)
+    {
+        if (!line.Contains("\"invocationAnswer\"", StringComparison.Ordinal)) return null;
+        JsonObject? parsed;
+        try { parsed = JsonNode.Parse(line) as JsonObject; }
+        catch (JsonException) { return null; }
+        if (parsed is null || !parsed.TryGetPropertyValue("invocationAnswer", out var member)) return null;
+        string envelopeId = string.Empty;
+        if (parsed.TryGetPropertyValue(DeliveryTransport.EnvelopeIdMember, out var id))
+        {
+            if (id is not JsonValue idValue || !idValue.TryGetValue<string>(out var text))
+                return new ParsedAnswer(default, null, "The answer's envelope id is not a string.");
+            envelopeId = text;
+        }
+        if (member is not JsonObject body || body["sequence"] is not JsonValue sequenceValue
+            || !sequenceValue.TryGetValue<int>(out var sequence) || sequence < 1 || !body.ContainsKey("delivery")
+            || parsed.Count > (parsed.ContainsKey(DeliveryTransport.EnvelopeIdMember) ? 2 : 1) || body.Count != 2)
+            return new ParsedAnswer(default, null, "The answer is not host-invocation-answer.v1.");
+        return new ParsedAnswer(new Key(envelopeId, sequence), body["delivery"]?.DeepClone(), null);
+    }
+
+    /// <summary>
+    /// The envelope the host executes: the declared operation and request as an
+    /// sfx-command-delivery.v1 envelope, with the current envelope's observation
+    /// member unchanged.
+    /// </summary>
+    public static JsonObject Envelope(JsonObject declared, JsonNode? observation)
+    {
+        var envelope = DetachedDeliveries.Envelope(declared, null);
+        if (observation is not null) envelope["observation"] = observation.DeepClone();
+        return envelope;
+    }
+
+    /// <summary>
+    /// What an answered delivery is to the step: a delivery with an outcome is its
+    /// declared scenario output, as an in-process nested delivery's is; a failed
+    /// delivery fails the step with its code and message unchanged.
+    /// </summary>
+    public static JsonNode? Answered(JsonNode? delivery)
+    {
+        if (delivery is JsonObject answered)
+        {
+            if (answered["outcome"] is JsonObject outcome) return KernelEntry.ScenarioOutput(outcome)?.DeepClone();
+            if (answered["disposition"] is JsonValue disposition && disposition.TryGetValue<string>(out var kind) && kind == "failed"
+                && answered["errorCode"] is JsonValue codeValue && codeValue.TryGetValue<string>(out var code) && code.Length > 0)
+            {
+                var message = answered["error"]?["message"] is JsonValue messageValue && messageValue.TryGetValue<string>(out var text)
+                    ? text : code;
+                throw new KernelEntry.CarrierError(code, message, 4, answered["error"]?["details"]?.DeepClone());
+            }
+        }
+        throw new InvalidOperationException("HOST_INVOCATION_ANSWER_INVALID");
     }
 }

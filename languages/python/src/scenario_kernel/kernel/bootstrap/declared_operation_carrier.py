@@ -116,6 +116,31 @@ def _selected_authority(context: CarrierContext, selection: Mapping[str, Any]) -
     return context.declarations[key]
 
 
+def read_execution_configuration(capability_id: str, context: CarrierContext) -> Mapping[str, Any] | None:
+    """A graph runner's execution configuration, read and never invoked: the
+    configuration of the first port binding its root authority's operations
+    invoke that declares overlayBindings, as a delivery captures it (provider
+    requirements Q1). None when no binding declares one."""
+
+    selection: dict[str, Any] = {"capabilityId": capability_id}
+    if context.delivery_target is not None:
+        selection["target"] = context.delivery_target
+    bundle = _selected_authority(context, selection)
+    root_recordsets = bundle.authority.get("recordsets")
+    selected = root_recordsets[0][0]["scenario_id"]
+    authority = read_root_authority(bundle, str(selected))
+    if authority is None:
+        raise RuntimeError("ESTATE_AUTHORITY_NOT_RESOLVED:" + capability_id)
+    for operation in authority.get("operations") or []:
+        if not isinstance(operation, Mapping) or operation.get("kind") != "invoke-port":
+            continue
+        binding = read_estate_port_binding(bundle, str(operation.get("portId")))
+        configuration = binding.get("configuration") if isinstance(binding, Mapping) else None
+        if isinstance(configuration, Mapping) and isinstance(configuration.get("overlayBindings"), list):
+            return configuration
+    return None
+
+
 def execute_declared_capability(
     capability_id: str,
     state: State,

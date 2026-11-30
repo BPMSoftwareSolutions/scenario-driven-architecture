@@ -116,6 +116,31 @@ public final class DeclaredOperationCarrier {
         return executeDeclaredCapability(capabilityId, state, context, null, null, List.of());
     }
 
+    /**
+     * A graph runner's execution configuration, read and never invoked: the
+     * configuration of the first port binding its root authority's operations
+     * invoke that declares overlayBindings, as a delivery captures it (provider
+     * requirements Q1). Null when no binding declares one.
+     */
+    public static Map<String, Object> readExecutionConfiguration(String capabilityId, CarrierContext context)
+        throws Exception {
+        Map<String, Object> selection = new LinkedHashMap<>();
+        selection.put("capabilityId", capabilityId);
+        if (context.deliveryTarget != null) selection.put("target", context.deliveryTarget);
+        AuthorityRead.Bundle bundle = selectedAuthority(context, selection);
+        Map<String, Object> authority = readRootAuthority(bundle, String.valueOf(firstRow(bundle.authority()).get("scenario_id")));
+        if (authority == null) throw new IllegalStateException("ESTATE_AUTHORITY_NOT_RESOLVED:" + capabilityId);
+        for (Object raw : list(authority.get("operations"))) {
+            if (!(raw instanceof Map<?, ?> operation) || !"invoke-port".equals(operation.get("kind"))) continue;
+            Map<String, Object> binding = readEstatePortBinding(bundle, String.valueOf(operation.get("portId")));
+            if (binding != null && binding.get("configuration") instanceof Map<?, ?> configuration
+                && configuration.get("overlayBindings") instanceof List<?>) {
+                return AuthorityRead.cast(configuration);
+            }
+        }
+        return null;
+    }
+
     public static Object executeDeclaredCapability(
         String capabilityId, Object state, CarrierContext context, String namespaceId, String scenarioId, List<String> ancestry
     ) throws Exception {

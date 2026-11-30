@@ -8,9 +8,11 @@
 // and the failure envelope are resolver-floor mechanics; a fatal failure
 // writes the same closed result the process delivery writes and terminates
 // the process, and the host respawns it.
-import { DELIVERY_TYPE, ENVELOPE_ID_MEMBER, ENVELOPE_ID_PATTERN } from './delivery-transport.mjs';
+import { DELIVERY_TYPE, ENVELOPE_ID_MEMBER, ENVELOPE_ID_PATTERN, OBSERVATION_MEMBER } from './delivery-transport.mjs';
 import { admitDeliveryObservation } from './delivery-observation.mjs';
-import { admitDetachedRequest, deliveryScope } from './delivery-scope.mjs';
+import { HOST_INVOCATION_REQUEST_SCHEMA, admitBySchema, admitDeliveryCrossings, admitDetachedRequest, deliveryScope }
+  from './delivery-scope.mjs';
+import { scenarioOutput } from '../../../runtimes/node/scenario-output.mjs';
 
 export const MAXIMUM_RESIDENT_LINE_BYTES = 8 * 1024 * 1024;
 
@@ -114,6 +116,111 @@ export function detachedEnvelope(declared, envelopeId) {
     ...(envelopeId === undefined ? {} : { [ENVELOPE_ID_MEMBER]: envelopeId }) };
 }
 
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const coded = (code, message = code) => Object.assign(new Error(message), { code });
+
+// The key of one host invocation (R5): the delivery's envelope id, none for an
+// untagged delivery, and the invocation's sequence within the delivery.
+const invocationKey = (envelopeId, sequence) => `${envelopeId === undefined ? '-' : `#${envelopeId}`}:${sequence}`;
+
+// A host-invocation-answer.v1 line (R5): undefined for any other line; null
+// when the line answers but names no invocation a well-formed answer could.
+function invocationAnswerOf(line) {
+  if (!line.includes('invocationAnswer')) return undefined;
+  let value;
+  try { value = JSON.parse(line.replace(/^\uFEFF/, '')); } catch { return undefined; }
+  if (!object(value) || !Object.hasOwn(value, 'invocationAnswer')) return undefined;
+  const answer = value.invocationAnswer;
+  const envelopeId = value[ENVELOPE_ID_MEMBER];
+  if (!object(answer) || !Number.isInteger(answer.sequence) || answer.sequence < 1 || !Object.hasOwn(answer, 'delivery')
+    || (envelopeId !== undefined && typeof envelopeId !== 'string')
+    || Object.keys(value).some(member => member !== 'invocationAnswer' && member !== ENVELOPE_ID_MEMBER)
+    || Object.keys(answer).some(member => member !== 'sequence' && member !== 'delivery')) return null;
+  return { key: invocationKey(envelopeId, answer.sequence), delivery: answer.delivery };
+}
+
+// The value a host invocation answers (R5): an answered delivery's declared
+// scenario output, as an in-process nested delivery's; a failed delivery's code
+// and message, unchanged; anything else is not a delivery.
+function invocationValue(delivery) {
+  if (object(delivery) && Object.hasOwn(delivery, 'outcome')) return scenarioOutput(delivery.outcome);
+  if (object(delivery) && delivery.disposition === 'failed') {
+    const code = typeof delivery.errorCode === 'string' && delivery.errorCode.length > 0 ? delivery.errorCode
+      : object(delivery.error) && typeof delivery.error.code === 'string' && delivery.error.code.length > 0 ? delivery.error.code
+        : undefined;
+    if (code !== undefined) {
+      const failure = coded(code, object(delivery.error) && typeof delivery.error.message === 'string' ? delivery.error.message : code);
+      if (object(delivery.error) && delivery.error.details !== undefined) failure.details = delivery.error.details;
+      throw failure;
+    }
+  }
+  throw coded('HOST_INVOCATION_ANSWER_INVALID');
+}
+
+// The invocations that wait for their host's answer (R5). An answer resolves
+// the one it names; one that ended with its delivery's bound is dropped. Once
+// abandoned, at the end of the input or on a protocol rejection, every waiting
+// invocation fails and no new one waits.
+function hostInvocations() {
+  const waiting = new Map();
+  const ended = new Set();
+  let abandoned = false;
+  return {
+    get abandoned() { return abandoned; },
+    wait(key, owner) {
+      return new Promise((resolve, reject) => {
+        waiting.set(key, { resolve, reject, owner });
+        owner.add(key);
+      });
+    },
+    answer(key, delivery) {
+      const held = waiting.get(key);
+      if (held !== undefined) {
+        waiting.delete(key);
+        held.owner.delete(key);
+        held.resolve(delivery);
+        return 'answered';
+      }
+      return ended.has(key) ? 'dropped' : 'unknown';
+    },
+    end(owner, error) {
+      for (const key of owner) {
+        const held = waiting.get(key);
+        if (held === undefined) continue;
+        waiting.delete(key);
+        ended.add(key);
+        held.reject(error);
+      }
+      owner.clear();
+    },
+    abandon() {
+      abandoned = true;
+      for (const [key, held] of [...waiting]) {
+        waiting.delete(key);
+        held.owner.delete(key);
+        held.reject(coded('HOST_INVOCATION_ABANDONED',
+          'HOST_INVOCATION_ABANDONED: the invocation can no longer be answered.'));
+      }
+    }
+  };
+}
+
+// The input lines in arrival order, read on their own so that a delivery that
+// waits for its host's answer never stops the input being read (R5): an answer
+// line is routed to the invocation it names at once; every other line queues for
+// the loop, which serves envelopes exactly as before.
+function inputQueue() {
+  const items = [];
+  let wake;
+  return {
+    push(item) { items.push(item); wake?.(); wake = undefined; },
+    async next() {
+      while (items.length === 0) await new Promise(resolve => { wake = resolve; });
+      return items.shift();
+    }
+  };
+}
+
 // A delay a closing kernel cancels: true when it elapsed, false when cancelled.
 function cancellableDelay(ms, waits) {
   return new Promise(resolve => {
@@ -144,6 +251,7 @@ export async function runResidentDelivery({ stdin, stdout, executeEnvelope, time
   };
   const write = line => stdout.write(`${line}\n`);
   const inFlight = new Map();
+  const invocations = hostInvocations();
   let exitCode;
 
   // One envelope on its own session, pin and transaction (R3, R4). Its parts go
@@ -154,7 +262,15 @@ export async function runResidentDelivery({ stdin, stdout, executeEnvelope, time
     let delivery;
     let continuation;
     const admitted = [];
+    const waiting = new Set();
+    let crossings = [];
     const scope = {
+      get crossings() { return crossings; },
+      invoke: async declared => {
+        admitBySchema(sdaRoot, HOST_INVOCATION_REQUEST_SCHEMA, declared, 'HOST_INVOCATION_REQUEST_INVALID');
+        if (stream === undefined) throw new Error('HOST_INVOCATION_NOT_STREAMED');
+        return invocationValue(await stream.invoke(declared, envelope, waiting));
+      },
       writePart: value => {
         if (stream === undefined) throw new Error('DELIVERY_PART_NOT_STREAMED');
         return stream.write(value);
@@ -174,6 +290,8 @@ export async function runResidentDelivery({ stdin, stdout, executeEnvelope, time
     };
     const session = rent();
     try {
+      // The delivery's declared crossings are admitted before any step runs (R6).
+      crossings = admitDeliveryCrossings(sdaRoot, envelope.request);
       delivery = admitDeliveryObservation(envelope, observation);
       delivery.open();
       const result = await withResidentTimeout(timeoutMs,
@@ -182,6 +300,8 @@ export async function runResidentDelivery({ stdin, stdout, executeEnvelope, time
       giveBack(session);
       return { line: result, continuation, admitted };
     } catch (error) {
+      // An invocation ends with its delivery: an answer that arrives later is dropped (R5).
+      invocations.end(waiting, error);
       if (error?.code === 'EPIPE') return { exit: 0, admitted };
       const fatal = error instanceof ResidentDeliveryError || error?.fatal === true;
       if (!fatal) delivery?.close();
@@ -243,7 +363,25 @@ export async function runResidentDelivery({ stdin, stdout, executeEnvelope, time
   // is written, so they run after it answered.
   const serve = async (envelope, envelopeId) => {
     let sequence = 0;
-    const stream = { write: value => { sequence += 1; write(tagged(envelopeId, JSON.stringify({ sequence, part: value ?? null }))); return sequence; } };
+    let invocationSequence = 0;
+    const stream = {
+      write: value => { sequence += 1; write(tagged(envelopeId, JSON.stringify({ sequence, part: value ?? null }))); return sequence; },
+      // One host invocation (R5): it waits before its line is written, so no
+      // answer can precede it; its sequence counts across the stream's envelopes.
+      invoke: (declared, current, owner) => {
+        if (invocations.abandoned) throw coded('HOST_INVOCATION_ABANDONED',
+          'HOST_INVOCATION_ABANDONED: the input has ended, so no answer can arrive.');
+        invocationSequence += 1;
+        const answered = invocations.wait(invocationKey(envelopeId, invocationSequence), owner);
+        const invocationEnvelope = { deliveryType: DELIVERY_TYPE, operation: declared.envelope.operation,
+          request: structuredClone(declared.envelope.request),
+          ...(object(current) && Object.hasOwn(current, OBSERVATION_MEMBER)
+            ? { [OBSERVATION_MEMBER]: structuredClone(current[OBSERVATION_MEMBER]) } : {}) };
+        write(tagged(envelopeId, JSON.stringify({ invocation: { sequence: invocationSequence, language: declared.language,
+          envelope: invocationEnvelope } })));
+        return answered;
+      }
+    };
     let current = envelope;
     while (true) {
       const outcome = await step(current, stream, envelopeId === undefined ? 'untagged' : 'tagged');
@@ -258,9 +396,39 @@ export async function runResidentDelivery({ stdin, stdout, executeEnvelope, time
   };
   const drain = async () => { await Promise.allSettled([...inFlight.values()]); return exitCode; };
 
+  // The input is read on its own (R5): answer lines are routed at once, and the
+  // end of the input, or an answer that names no invocation, abandons every
+  // invocation that waits.
+  const input = inputQueue();
+  let reading = true;
+  let stopped = false;
+  (async () => {
+    try {
+      for await (const line of readResidentLines(stdin)) {
+        if (stopped) return;
+        const answer = invocationAnswerOf(line);
+        if (answer === undefined) { input.push({ line }); continue; }
+        if ((answer === null ? 'unknown' : invocations.answer(answer.key, answer.delivery)) === 'unknown') {
+          invocations.abandon();
+          input.push({ error: new ResidentDeliveryError('DELIVERY_PROTOCOL_REJECTED',
+            'The invocation answer names no invocation that waits.') });
+          return;
+        }
+      }
+      invocations.abandon();
+      input.push({ end: true });
+    } catch (error) {
+      invocations.abandon();
+      input.push({ error });
+    } finally { reading = false; }
+  })();
+
   try {
-    for await (const line of readResidentLines(stdin)) {
-      if (exitCode !== undefined) break;
+    while (exitCode === undefined) {
+      const item = await input.next();
+      if (item.end === true) break;
+      if (item.error !== undefined) throw item.error;
+      const line = item.line;
       if (line.trim().length === 0) continue;
       let envelope;
       let envelopeId;
@@ -294,6 +462,11 @@ export async function runResidentDelivery({ stdin, stdout, executeEnvelope, time
     write(failureEnvelopeLine(error));
     exitCode ??= error.exitCode ?? 4;
   } finally {
+    // The loop serves no more input: no answer can arrive, and the input is
+    // released, as leaving its reader released it before (R5).
+    stopped = true;
+    invocations.abandon();
+    if (reading && typeof stdin?.destroy === 'function') stdin.destroy();
     // At the end of the input no new detached delivery is admitted; the ones
     // running answer, and the ones still waiting are dropped (R4).
     detached.close();

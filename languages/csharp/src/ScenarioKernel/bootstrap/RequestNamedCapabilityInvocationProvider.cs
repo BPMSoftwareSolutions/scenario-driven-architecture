@@ -22,6 +22,8 @@ public static class RequestNamedCapabilityInvocationProvider
     private const string RetainNestedExecution = "retain-nested-execution";
     private const string DispositionMember = "disposition";
     private const string TerminatedDisposition = "terminated";
+    /// <summary>This kernel's language: a crossing to it executes in-process (R6).</summary>
+    internal const string KernelLanguage = "csharp";
 
     public static GraphProvider CreateRequestNamedCapabilityInvocationProvider(CarrierContext carrier) =>
         async (input, context, cancellationToken) =>
@@ -127,8 +129,40 @@ public static class RequestNamedCapabilityInvocationProvider
             throw new InvalidOperationException("REQUEST_NAMED_INVOCATION_CAPABILITY_ID_MISSING:" + capabilityIdPath);
         if (carrier.InvocationChain.Contains(capabilityId, StringComparer.Ordinal))
             throw new InvalidOperationException("ESTATE_COMPOSITION_CYCLE:" + capabilityId);
-        var namespaceId = ValueAt(input, OptionalPath(configuration, "namespacePath"))?.GetValue<string>();
-        var scenarioId = ValueAt(input, OptionalPath(configuration, "scenarioPath"))?.GetValue<string>();
+        // An optional path the configuration does not declare names nothing; it
+        // never reads the whole input.
+        var namespaceId = OptionalPath(configuration, "namespacePath") is { } namespacePath
+            ? ValueAt(input, namespacePath)?.GetValue<string>() : null;
+        var scenarioId = OptionalPath(configuration, "scenarioPath") is { } scenarioPath
+            ? ValueAt(input, scenarioPath)?.GetValue<string>() : null;
+        // A declared crossing (resident delivery R6): the capability executes
+        // through the host on a kernel of the declared language, never in-process,
+        // and the answered delivery composes as an in-process nested delivery's.
+        // The executing kernel's delivery is its own execution, so no nested
+        // admission fact is emitted for it here.
+        if (DeliveryScope.Current?.CrossingFor(capabilityId) is { } crossedLanguage && crossedLanguage != KernelLanguage)
+        {
+            var scope = DeliveryScope.Current!;
+            var crossedRequest = new JsonObject { ["object"] = "capability", ["verb"] = "invoke", ["subject"] = capabilityId };
+            if (ValueAt(input, requestPath) is { } crossedInput) crossedRequest["input"] = crossedInput.DeepClone();
+            if (input is JsonObject crossedCarrier && crossedCarrier["inputType"] is JsonNode crossedInputType)
+                crossedRequest["inputType"] = crossedInputType.DeepClone();
+            if (namespaceId is not null) crossedRequest["namespace"] = namespaceId;
+            if (scenarioId is not null) crossedRequest["scenario"] = scenarioId;
+            crossedRequest["crossings"] = scope.Crossings!.DeepClone();
+            if (carrier.TrustedContext is not null && carrier.TrustedDecision is not null)
+                crossedRequest["trustedContext"] = TrustedInvocationAuthority.NarrowTrustedInvocation(
+                    carrier.TrustedContext,
+                    carrier.TrustedDecision,
+                    TrustedInvocationAuthority.InvocationFraming(capabilityId, namespaceId, scenarioId, "invoke"),
+                    TrustedInvocationAuthority.RequestDigest(crossedRequest));
+            var crossedOutcome = await scope.Invoke(new JsonObject
+            {
+                ["language"] = crossedLanguage,
+                ["envelope"] = new JsonObject { ["operation"] = "capability invoke", ["request"] = crossedRequest }
+            }, cancellationToken).ConfigureAwait(false);
+            return Composed(capabilityIdPath, capabilityId, resultPath, crossedOutcome);
+        }
         // The admission observation: the child invocation identity is minted
         // from the invoking parent cell execution identity, and the parent
         // linkage rides the same event. The child boot then executes under this
@@ -216,6 +250,13 @@ public static class RequestNamedCapabilityInvocationProvider
                 capabilityId, request?.DeepClone(), nested,
                 namespaceId: namespaceId, scenarioId: scenarioId, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
+        return Composed(capabilityIdPath, capabilityId, resultPath, outcome);
+    }
+
+    // The declared invocation envelope: the named identity at its declared path,
+    // the canonical kernel disposition, and the nested outcome at resultPath.
+    private static JsonObject Composed(string capabilityIdPath, string capabilityId, string resultPath, JsonNode? outcome)
+    {
         var envelope = new JsonObject();
         BindValueAt(envelope, capabilityIdPath, JsonValue.Create(capabilityId));
         envelope[DispositionMember] = TerminatedDisposition;

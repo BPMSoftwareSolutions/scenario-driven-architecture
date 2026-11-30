@@ -738,6 +738,13 @@ public final class KernelEntry {
             contract = prepared.contract();
             delivered = prepared.envelope();
         }
+        // Declared crossings execute through a resident kernel's host (resident
+        // delivery R6). A delivery outside one cannot make them, and never runs
+        // them in-process instead.
+        if (delivered != null && delivered.get("request") instanceof Map<?, ?> crossingRequest
+            && crossingRequest.containsKey("crossings") && DeliveryScope.current() == null) {
+            throw new IllegalStateException("HOST_INVOCATION_NOT_BOUND");
+        }
         // A released credential never reaches the observation channel: every record
         // is redacted before anything else reads it, the declared telemetry filter
         // included, so no payload digest covers a credential (C3).
@@ -940,13 +947,12 @@ public final class KernelEntry {
             }
             int timeoutMs = values.get("timeout") == null ? DEFAULT_TIMEOUT_MS : timeoutMilliseconds(values.get("timeout"));
             if (preflight.resident()) {
-                RuntimeConfiguration.ResidentBounds resident = bootConfiguration.resident();
+                RuntimeConfiguration.ResidentBounds resident = bootConfiguration.resident() == null
+                    ? RuntimeConfiguration.ResidentBounds.DEFAULT : bootConfiguration.resident();
                 Map<String, Object> residentOutput = outputContext(jsonOutput, true, trace);
                 return ResidentDelivery.run(new ResidentDelivery.Request(
-                    stdin, stdout, timeoutMs,
-                    resident == null ? RuntimeConfiguration.ResidentBounds.DEFAULT.concurrentEnvelopes()
-                        : resident.concurrentEnvelopes(),
-                    maximumInputBytes,
+                    stdin, stdout, timeoutMs, resident.concurrentEnvelopes(), resident.detachedDeliveries(),
+                    maximumInputBytes, bootConfiguration.sdaRoot(),
                     () -> residentSlots.apply(bootConfiguration),
                     residentExecutor(bootConfiguration, residentOutput),
                     processObservation, observe, sinks));

@@ -1,7 +1,7 @@
 {
   "conformanceType": "kernel-resident-delivery-conformance.v1",
   "corpusId": "resident-delivery-parts-and-detached.v1",
-  "status": "admitted 2026-11-03 with resident delivery R3 and R4; C#, Node and Python satisfy it.",
+  "status": "admitted 2026-11-03 with resident delivery R3 and R4; C#, Node, Python and Java satisfy it.",
   "meaning": "Each vector feeds its input envelopes to a resident delivery whose carrier is a test executor. The executor performs an envelope's declared actions in order, through the kernel's own sda-kernel-delivery-part.v1 and sda-kernel-detached-delivery.v1 providers: part sends a value; detach admits a delivery named by its subject (the harness builds {operation, request} for each named envelope); hold waits that many milliseconds. It then answers {disposition: terminated, outcome: {envelope: name}}; an action the kernel refuses fails the envelope with the refusal's code. Detached deliveries run through the same executor. lines are the lines the kernel writes, in order; ran is the order the executor began envelopes; startedAfterLine says an envelope began only after the given line was written; inputs are the request inputs a then delivery received, member for member.",
   "authority": [
     "kernel/semantic-authority/execution/resident-delivery.semantic-authority.json R3, R4",

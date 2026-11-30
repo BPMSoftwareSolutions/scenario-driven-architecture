@@ -1,0 +1,30 @@
+{
+  "semanticAuthorityId": "execution.provider-requirements.v1",
+  "title": "Provider Requirements",
+  "kernelSpecification": "scenario-kernel.v1",
+  "appliesTo": {
+    "port": "sda-kernel-provider-requirements.v1, a built-in port of every kernel",
+    "records": "The provider bindings a capability's realized plan holds, and the declared languages of each bound profile.",
+    "producers": [
+      "csharp",
+      "node",
+      "python",
+      "java"
+    ]
+  },
+  "law": "ADR-0019 4a: 'The host/consumer platform selects the target language for the invocation and supplies the matching provider module or assembly.' The kernel decides which profile a step binds when it realizes the plan; a host that selects a language must learn it from that realization, never from a second one.",
+  "rule": {
+    "rules": [
+      {
+        "ruleId": "Q1.provider-requirements",
+        "statement": "A declared capability may ask what a capability's plan binds before anything executes it. It sends a provider-requirements-request.v1 (kernel/schemas/provider-requirements-request.v1.schema.json) to the kernel's built-in port sda-kernel-provider-requirements.v1, which the built-in registry's overlay rule binds. The kernel compiles the named capability exactly as a delivery does, through the declared graph runner on the current delivery's session, generation and pin, and stops at the compiled plan as the compile-only verb does, so no cell runs and no effect happens. It realizes the plan's overlay with the rules a delivery realizes it with: the runner's execution configuration, the first of its port bindings that declares overlayBindings, which it reads and does not invoke, and the registry's rules (D15). It answers provider-requirements.v1 (kernel/schemas/provider-requirements.v1.schema.json): the compiled graph's digest; each provider binding of the realized overlay, in slot order; and each bound provider profile once, in ordinal order of its id, with the languages named by the declared entries for it, the execution configuration's providers and the registry's declaredProviders alike, and kernelProvided true when the kernel's own registry provides it as a scheduler provider. A compile or realization failure is the port's failure, exactly as the delivery would fail. A request outside its schema is refused PROVIDER_REQUIREMENTS_REQUEST_INVALID, and outside a delivery's carrier the port refuses PROVIDER_REQUIREMENTS_NOT_BOUND."
+      }
+    ]
+  },
+  "rationale": "A host that runs kernels of several languages routes a run to a kernel that holds every provider the run binds, and refuses a run no kernel can execute before the run exists. Realizing the overlay again outside the kernel would repeat kernel semantics, and the two realizations would drift.",
+  "enforcement": {
+    "structural": "kernel/schemas/provider-requirements-request.v1.schema.json and provider-requirements.v1.schema.json.",
+    "semantic": "Each producer replays conformance/corpus/provider-requirements/provider-requirements.v1.json through its own port against the declared compile fixture, proves the answer is the overlay a delivery realizes, and proves the port refuses outside a delivery's carrier and is bound by the built-in registry's overlay rule."
+  },
+  "status": "Q1 admitted 2026-11-30 (sfx-api docs/request-sda-closure-provider-languages.md)"
+}

@@ -33,6 +33,22 @@ function ownerOfScenario(bundle, scenarioId) {
   return bundle.closure.recordsets[0].find(r => r.downstream_scenario_id === scenarioId)?.owning_capability_id ?? null;
 }
 
+// The runner's execution configuration (provider requirements Q1): the first
+// port binding, in its root authority's operation order, whose configuration
+// declares overlayBindings, exactly as a delivery captures it while the runner
+// executes. It is read, never invoked; null when no binding declares one.
+export function readExecutionConfiguration(bundle) {
+  const selected = bundle?.authority?.recordsets?.[0]?.[0]?.scenario_id;
+  if (typeof selected !== 'string') return null;
+  const authority = readRootAuthority(bundle, selected);
+  for (const operation of authority?.operations ?? []) {
+    if (operation?.kind !== 'invoke-port') continue;
+    const binding = readEstatePortBinding(bundle, operation.portId);
+    if (Array.isArray(binding?.configuration?.overlayBindings)) return binding.configuration;
+  }
+  return null;
+}
+
 // Execute a capability's declared execution authority as a sequence of declared
 // operations: a platform mechanic transforms the running state, and a composed
 // Scenario runs its own declared operations with that state. State is threaded

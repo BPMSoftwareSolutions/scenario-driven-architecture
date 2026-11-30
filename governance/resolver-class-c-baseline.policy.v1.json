@@ -21,7 +21,7 @@
   },
   "ceiling": {
     "files": 61,
-    "lines": 17865
+    "lines": 18370
   },
   "amendments": [
     {
@@ -176,6 +176,42 @@
           "sibling": "languages/python/src/scenario_kernel/kernel/install/kernel_acceptance.py",
           "successor": "shared sfx-kernel-acceptance-suite decision body executed by the admitted transformation engine (acceptance pilot)",
           "revisitTrigger": "sej-slice-1-acceptance"
+        }
+      ]
+    },
+    {
+      "amendmentId": "java-kernel-parity-resident-r3-r6-provider-requirements-q1",
+      "recordedAt": "2026-11-30",
+      "requestRef": "docs/request-java-kernel-parity.md",
+      "reason": "Java holds the resident delivery mechanics admitted after its parity branch point (R3 parts, R4 detached deliveries, R5 host invocations, R6 declared crossings) and provider requirements Q1, as its python siblings do: the resident loop reads its input on its own thread and serves parts, detached deliveries and host invocations (ResidentDelivery +464), the runtime configuration bounds detached deliveries (RuntimeConfiguration +10), the in-session delivery refuses a declared crossing outside a resident delivery (KernelEntry +6), and the carrier reads a runner's execution configuration without invoking it (DeclaredOperationCarrier +25). DeliveryScope.java mirrors python delivery_scope.py, which is unrecorded; the port providers live in platform/, outside the boundary, as their python siblings do.",
+      "ceilingBefore": {
+        "files": 61,
+        "lines": 17865
+      },
+      "ceilingAfter": {
+        "files": 61,
+        "lines": 18370
+      },
+      "entries": [
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/ResidentDelivery.java",
+          "lines": 913,
+          "linesBefore": 449
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/KernelEntry.java",
+          "lines": 1086,
+          "linesBefore": 1080
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/RuntimeConfiguration.java",
+          "lines": 144,
+          "linesBefore": 134
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeclaredOperationCarrier.java",
+          "lines": 267,
+          "linesBefore": 242
         }
       ]
     }
@@ -575,7 +611,7 @@
         },
         {
           "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/KernelEntry.java",
-          "lines": 1080,
+          "lines": 1086,
           "classification": "orchestration",
           "successor": "declared command carrier graph (execution-pattern.v1 sequence/selection/broadcast/failure) resolved by the admitted pattern interpreter",
           "disposition": "OPEN",
@@ -583,7 +619,7 @@
         },
         {
           "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/ResidentDelivery.java",
-          "lines": 449,
+          "lines": 913,
           "classification": "orchestration",
           "successor": "declared command carrier graph (execution-pattern.v1 sequence/selection/broadcast/failure) resolved by the admitted pattern interpreter",
           "disposition": "OPEN",
@@ -591,7 +627,7 @@
         },
         {
           "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/RuntimeConfiguration.java",
-          "lines": 134,
+          "lines": 144,
           "classification": "validation",
           "successor": "declared runtime configuration precedence resolved as transformation data",
           "disposition": "OPEN",
@@ -631,7 +667,7 @@
         },
         {
           "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeclaredOperationCarrier.java",
-          "lines": 242,
+          "lines": 267,
           "classification": "admission-chain",
           "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
           "disposition": "OPEN",

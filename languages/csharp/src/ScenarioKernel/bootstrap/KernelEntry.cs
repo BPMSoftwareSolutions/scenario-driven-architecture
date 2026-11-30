@@ -556,6 +556,12 @@ public static class KernelEntry
             cliInvocationContract ??= await CliInvocationContract.ReadAsync(dataAccess);
             envelope = prepareEnvelope(commandOperations, cliInvocationContract);
         }
+        // Declared crossings execute through a resident kernel's host (resident
+        // delivery R6). A delivery outside one cannot make them, and never runs
+        // them in-process instead.
+        if (envelope["request"] is JsonObject crossingRequest && crossingRequest.ContainsKey("crossings")
+            && DeliveryScope.Current is null)
+            throw new InvalidOperationException("HOST_INVOCATION_NOT_BOUND");
         // A released credential never reaches the observation channel: every
         // record is redacted before anything else reads it, the declared
         // telemetry filter included, so no payload digest covers a credential (C3).

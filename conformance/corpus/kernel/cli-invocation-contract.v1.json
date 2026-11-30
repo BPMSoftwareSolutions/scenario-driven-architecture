@@ -236,6 +236,18 @@
       "operation": "reveal",
       "request": { "object": "capability", "verb": "reveal", "subject": "say-hello-world", "scenario": "say-hello-world:root" },
       "expect": { "admission": "ADMITTED" }
+    },
+    {
+      "vectorId": "admit-declared-crossings",
+      "operation": "observe",
+      "request": { "object": "capability", "verb": "observe", "subject": "say-hello-world", "input": {}, "observationAltitudes": ["scenario"], "crossings": [{ "capabilityId": "render-html", "language": "python" }] },
+      "expect": { "admission": "ADMITTED" }
+    },
+    {
+      "vectorId": "refuse-crossings-outside-their-shape",
+      "operation": "observe",
+      "request": { "object": "capability", "verb": "observe", "subject": "say-hello-world", "input": {}, "observationAltitudes": ["scenario"], "crossings": [{ "capabilityId": "render-html" }] },
+      "expect": { "refusal": "DATABASE_COMMAND_REJECTED" }
     }
   ],
   "vocabularyVectors": [

@@ -19,6 +19,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from scenario_kernel.adapters.semantic_transformation_evaluator import value_at
+from scenario_kernel.kernel.bootstrap.delivery_scope import DELIVERY_SCOPE, KERNEL_LANGUAGE, declared_crossing
 from scenario_kernel.kernel.bootstrap.observation import observation_timestamp, stamp_execution_fact
 from scenario_kernel.kernel.bootstrap.trusted_invocation_authority import (
     narrow_trusted_invocation_context,
@@ -123,6 +124,49 @@ def _invoke(
         raise RuntimeError("ESTATE_COMPOSITION_CYCLE:" + capability_id)
     namespace_id = _declared_string(input_value, _optional_path(configuration, "namespacePath"))
     scenario_id = _declared_string(input_value, _optional_path(configuration, "scenarioPath"))
+    supplied_request = value_at(input_value, request_path)
+    # A capability the current delivery declares a crossing for, in a language
+    # other than this kernel's, is executed by the host on a kernel of that
+    # language (resident delivery R6), never in-process.
+    crossing = declared_crossing(capability_id)
+    if crossing is not None and crossing != KERNEL_LANGUAGE:
+        crossed: dict[str, Any] = {"object": "capability", "verb": "invoke", "subject": capability_id}
+        if supplied_request is not None:
+            crossed["input"] = copy.deepcopy(supplied_request)
+        if isinstance(input_value, Mapping) and input_value.get("inputType") is not None:
+            crossed["inputType"] = copy.deepcopy(input_value.get("inputType"))
+        if namespace_id is not None:
+            crossed["namespace"] = namespace_id
+        if scenario_id is not None:
+            crossed["scenario"] = scenario_id
+        scope = DELIVERY_SCOPE.get()
+        if scope is None:
+            raise RuntimeError("HOST_INVOCATION_NOT_BOUND")
+        crossed["crossings"] = copy.deepcopy([dict(item) for item in scope.crossings])
+        # Under a verified trusted context the crossed request carries it narrowed
+        # to the crossed framing, exactly as an in-process nested request inherits
+        # it, over every other member of the crossed request; the executing
+        # kernel verifies it again.
+        crossed_context = host.get("trustedContext")
+        crossed_decision = host.get("trustedDecision")
+        if crossed_context is not None and crossed_decision is not None:
+            crossed["trustedContext"] = narrow_trusted_invocation_context(
+                {"decision": crossed_decision, "context": crossed_context},
+                {
+                    "scope": {
+                        "namespace": namespace_id,
+                        "capabilityId": capability_id,
+                        "scenarioId": scenario_id,
+                        "operation": "invoke",
+                    },
+                    "requestDigest": trusted_invocation_request_digest(crossed),
+                },
+            )
+        outcome = scope.invoke({"language": crossing,
+                                "envelope": {"operation": "capability invoke", "request": crossed}})
+        envelope = _bind_envelope({}, capability_id_path, capability_id)
+        envelope["disposition"] = _TERMINATED_DISPOSITION
+        return _bind_envelope(envelope, result_path, outcome)
     # The admission observation: the child invocation identity is minted from
     # the invoking parent cell execution identity, and the parent linkage rides
     # the same event. The child boot then executes under this root, so the child
@@ -151,7 +195,6 @@ def _invoke(
                 observer(stamp_execution_fact(admission))
             except Exception:  # noqa: BLE001 - observation is not execution authority
                 pass
-    supplied_request = value_at(input_value, request_path)
     nested_chain = (*invocation_chain, capability_id)
     read_query = host.get("readQuery")
     data_access = host.get("dataAccess")

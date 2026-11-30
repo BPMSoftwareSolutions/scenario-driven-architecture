@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/host-invocation.v1.schema.json",
+  "title": "SDA Host Invocation v1",
+  "description": "The line a resident kernel writes for its host when a delivery has the host execute an invocation (resident delivery R5): the invocation's sequence within the delivery, the language of the kernel that is to execute it, and the envelope to deliver there. A tagged delivery's line carries its envelope id first.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "invocation"
+  ],
+  "properties": {
+    "envelopeId": {
+      "type": "string"
+    },
+    "invocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sequence",
+        "language",
+        "envelope"
+      ],
+      "properties": {
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "language": {
+          "enum": [
+            "csharp",
+            "node",
+            "python",
+            "java"
+          ]
+        },
+        "envelope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "deliveryType",
+            "operation",
+            "request"
+          ],
+          "properties": {
+            "deliveryType": {
+              "const": "sfx-command-delivery.v1"
+            },
+            "operation": {
+              "type": "string",
+              "minLength": 1
+            },
+            "request": {
+              "type": "object"
+            },
+            "observation": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    }
+  }
+}

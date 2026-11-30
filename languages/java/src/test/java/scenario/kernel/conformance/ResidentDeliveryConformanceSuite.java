@@ -12,10 +12,14 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import scenario.kernel.adapters.JsonDocuments;
+import scenario.kernel.kernel.bootstrap.DeclaredReadPort;
 import scenario.kernel.kernel.bootstrap.KernelEntry;
+import scenario.kernel.kernel.bootstrap.MechanicRegistry;
 import scenario.kernel.kernel.bootstrap.ResidentDelivery;
 import scenario.kernel.kernel.bootstrap.RuntimeConfiguration;
 
@@ -172,6 +176,33 @@ public final class ResidentDeliveryConformanceSuite {
 
         registerRealCarrier(suite);
 
+        suite.run("a provider module's state is seen by envelopes in flight at once", () -> {
+            // R1 under R2: two envelopes in flight at once resolve one host provider
+            // module through the generic resolver, and each sees the other's count.
+            SharedStateProvider.CALLS.set(0);
+            java.nio.file.Path authority = CarrierHarness.hostAuthority("shared-state", Map.of("eventPorts", List.of(
+                CarrierHarness.eventPort(DeclaredReadPort.DECLARED_READ_PORT_ID, SharedStateProvider.class, "read"))));
+            EntryHarness.ObservedOutput output = new EntryHarness.ObservedOutput();
+            Map<String, Object> seen = Collections.synchronizedMap(new LinkedHashMap<>());
+            EntryHarness.StubDelivery delivery = new EntryHarness.StubDelivery();
+            delivery.execution = (envelope, request) -> {
+                String name = EntryHarness.subject(envelope);
+                MechanicRegistry.Binding binding = MechanicRegistry.resolvePlatformBinding(
+                    Map.of("platformCapabilityId", DeclaredReadPort.DECLARED_READ_PORT_ID),
+                    MechanicRegistry.read(Conformance.root(), authority), "configuration", Conformance.root());
+                check(binding != null, "resolution " + name);
+                seen.put(name, object(binding.invoke(Map.of(), Map.of("readId", "execution-delivery"), new LinkedHashMap<>()))
+                    .get("calls"));
+                if ("a".equals(name)) output.written("b").await(30, TimeUnit.SECONDS);
+                return EntryHarness.terminated(Map.of("envelope", name));
+            };
+            ObservedRun run = residentRun(delivery, 2, 60000, EntryHarness::emptySlot, tagged("a", "a") + tagged("b", "b"), output);
+            assertEquals(0, run.exit(), "exit");
+            List<Object> counts = new ArrayList<>(seen.values());
+            counts.sort(java.util.Comparator.comparingLong(value -> ((Number) value).longValue()));
+            assertJson(List.of(1L, 2L), counts, "each envelope saw the other's count");
+        });
+
         suite.run("a fatal slot condition stops intake, lets the envelopes in flight answer and ends the process", () -> {
             EntryHarness.StubDelivery delivery = answering(150);
             AtomicInteger opened = new AtomicInteger();
@@ -266,6 +297,20 @@ public final class ResidentDeliveryConformanceSuite {
 
     private record ObservedRun(int exit, List<Map<String, Object>> lines) {}
 
+    /** A host provider module whose state is the process's: each read answers the calls so far. */
+    public static final class SharedStateProvider {
+        static final java.util.concurrent.atomic.AtomicLong CALLS = new java.util.concurrent.atomic.AtomicLong();
+
+        private SharedStateProvider() {}
+
+        public static Object read(Map<String, Object> configuration, Map<String, Object> request, Map<String, Object> context) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("recordsets", List.of());
+            result.put("calls", CALLS.incrementAndGet());
+            return result;
+        }
+    }
+
     // python run_resident_envelopes(boot_configuration, timeout_ms, stdin, stdout,
     // concurrent_envelopes, session_factory): the real loop and the entry's real
     // envelope path, with the case's carrier and slots.
@@ -289,7 +334,8 @@ public final class ResidentDeliveryConformanceSuite {
     ) throws Exception {
         RuntimeConfiguration.KernelBootConfiguration boot = RuntimeConfiguration.readKernelBootConfiguration();
         int exit = ResidentDelivery.run(new ResidentDelivery.Request(
-            new StringReader(input), output, timeoutMs, bound, KernelEntry.MAXIMUM_STANDARD_INPUT_BYTES, slots,
+            new StringReader(input), output, timeoutMs, bound, 0, KernelEntry.MAXIMUM_STANDARD_INPUT_BYTES, Conformance.root(),
+            slots,
             entry.residentExecutor(boot, Map.of("json", false, "envelope", true)), false, null, null));
         return new ObservedRun(exit, new ArrayList<>(output.lines));
     }
@@ -298,10 +344,13 @@ public final class ResidentDeliveryConformanceSuite {
         EntryHarness.ObservedOutput output = new EntryHarness.ObservedOutput();
         List<Object> declared = array(vector.get("envelopes"));
         EntryHarness.StubDelivery delivery = new EntryHarness.StubDelivery();
+        Map<String, CountDownLatch> began = new ConcurrentHashMap<>();
         // The executor holds each envelope as its vector says: until another
-        // envelope's answer line is written, or for a number of milliseconds.
+        // envelope's answer line is written, until another envelope has begun, or
+        // for a number of milliseconds.
         delivery.execution = (envelope, request) -> {
             String name = EntryHarness.subject(envelope);
+            began.computeIfAbsent(name, ignored -> new CountDownLatch(1)).countDown();
             Map<String, Object> hold = Map.of();
             for (Object item : declared) {
                 if (name.equals(object(item).get("name")) && object(item).get("hold") instanceof Map<?, ?> held) {
@@ -309,6 +358,10 @@ public final class ResidentDeliveryConformanceSuite {
                 }
             }
             if (hold.get("until") instanceof String until) output.written(until).await(30, TimeUnit.SECONDS);
+            if (hold.get("untilStarted") instanceof String other) {
+                check(began.computeIfAbsent(other, ignored -> new CountDownLatch(1)).await(30, TimeUnit.SECONDS),
+                    name + " is in flight while " + other + " begins");
+            }
             if (hold.get("ms") instanceof Number ms) Thread.sleep(ms.longValue());
             return EntryHarness.terminated(Map.of("envelope", name));
         };

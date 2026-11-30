@@ -336,6 +336,29 @@ declared and equals the one the privileges grant, and asks the host transaction
 `DECLARED_CHANGE_SOURCE_NOT_SUPPORTED:<kind>` otherwise. The other kernels' literal is debt of the
 same kind as KV-001 and should move the same way.
 
+### Follow-on — resident delivery R3-R6 and provider requirements Q1
+
+This work branched before resident delivery R3 (parts) and R4 (detached deliveries) were admitted,
+and R5 (host invocations), R6 (declared crossings) and provider requirements Q1 were admitted after
+it. The merge listed java as a resident-delivery producer while java served R1 and R2 only, so java
+now holds all five, as its python siblings do.
+
+Green. `kernel/bootstrap/ResidentDelivery.java` serves parts, detached deliveries under
+`resident.detachedDeliveries` and host invocations. It reads its input on its own thread, so an
+answer is never held behind the envelopes it serves. `kernel/bootstrap/DeliveryScope.java` is the
+ambient delivery scope: an inheritable thread-local, as the command timeline's span is, so the
+delivery's bounded worker inherits it. It also holds the schema admissions, the crossings and the
+answered-value law. `platform/DeliveryPortProviders.java` and
+`platform/ProviderRequirementsProvider.java` are the four built-in ports, and
+`RequestNamedCapabilityInvocationProvider.java` routes a declared crossing to the host. The
+registry carries the four ports as scheduler providers and binds each by an overlay rule. Java
+replays `parts-and-detached.v1`, `host-invocations.v1` (its `$other` is `python`) and
+`provider-requirements.v1`, and the concurrent-envelopes suite now honors `untilStarted`.
+
+`java` is in the crossing and host-invocation language enums (`delivery-crossings.v1`,
+`host-invocation-request.v1`, `host-invocation.v1`, and the crossings of `cli-invocation-request.v1`
+and the CLI contract), so a host may route a crossing to a java kernel.
+
 ## 4. Registry entries
 
 Each wave adds its registry entries to `kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json`
@@ -382,7 +405,9 @@ with the same identities the other registries use, java module paths relative to
   `CLASS_C_HOME` mirroring python's; amendments `java-kernel-parity-wave-1`,
   `java-kernel-parity-wave-3` and `java-kernel-parity-waves-4-5` record every java Class C entry with its sibling's classification,
   successor and revisit trigger, line for line (ceiling 49 files / 11,913 lines before java, 61 / 17,865
-  after; the twelve java entries are 5,952 lines).
+  after; the twelve java entries are 5,952 lines). Amendment
+  `java-kernel-parity-resident-r3-r6-provider-requirements-q1` records the follow-on's growth of four
+  of those entries (61 / 18,370).
 - Install manifest and acceptance receipt schemas (`kernel/schemas/sfx-kernel-acceptance.v1.schema.json`
   and every kernel's projected copies, java's included): `java` is a `kernelLanguage`; for java only
   `vaultOnly` is `false` and there is no vault realization or staged dependency (KV-005, no
@@ -411,5 +436,7 @@ with the same identities the other registries use, java module paths relative to
       root admission facts; java joins the obligation targets.
 - [x] Wave 4: nested, projected and generic capability invocation corpora are green.
 - [x] Wave 5: declared change and kernel acceptance run in java.
+- [x] Follow-on: java replays the parts-and-detached, host-invocations and provider-requirements
+      corpora, and the authority names java a producer of R1-R6 and Q1.
 - [x] `docs/capability-parity-ledger.md` shows no java gap in any class csharp, node and python
       share, and the runtime-facts registry shows java ADMITTED wherever the other three are.

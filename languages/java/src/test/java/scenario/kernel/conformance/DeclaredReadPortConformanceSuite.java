@@ -225,8 +225,11 @@ public final class DeclaredReadPortConformanceSuite {
             Map<String, Object> host = new LinkedHashMap<>();
             host.put("overlayBindings", List.of(copy(rule)));
             host.put("declaredProviders", List.of(Map.of("providerProfileId", atThePort.get("hostProviderProfileId"))));
-            Map<String, Object> merged = MechanicRegistry.merge(MechanicRegistry.read(sdaRoot, null), host);
-            check(array(merged.get("overlayBindings")).size() == 1, "the host rule joins the registry");
+            Map<String, Object> builtIn = MechanicRegistry.read(sdaRoot, null);
+            Map<String, Object> merged = MechanicRegistry.merge(builtIn, host);
+            int builtInRules = builtIn.get("overlayBindings") instanceof List<?> rules ? rules.size() : 0;
+            check(array(merged.get("overlayBindings")).size() == builtInRules + 1, "the host rule joins the registry");
+            check(array(merged.get("overlayBindings")).contains(rule), "the registry holds the host rule");
             check(array(merged.get("declaredProviders")).size() == 1, "the host provider joins the registry");
             IllegalStateException refused = expectThrows(IllegalStateException.class,
                 () -> MechanicRegistry.merge(merged, host), "duplicate");

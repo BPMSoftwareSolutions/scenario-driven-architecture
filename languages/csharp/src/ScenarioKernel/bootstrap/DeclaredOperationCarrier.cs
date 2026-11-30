@@ -112,6 +112,38 @@ public static class DeclaredOperationCarrier
     /// </summary>
     public const string DeclaredGraphRunner = "run-declared-graph";
 
+    /// <summary>
+    /// The execution configuration a capability's declared operations carry: the
+    /// configuration of the first port binding that declares overlayBindings,
+    /// read from its declarations and never invoked. It is the configuration a
+    /// delivery realizes its plan with (provider requirements Q1).
+    /// </summary>
+    public static async Task<JsonObject?> ReadExecutionConfigurationAsync(
+        string capabilityId, CarrierContext context, CancellationToken cancellationToken = default)
+    {
+        var selection = new JsonObject { ["capabilityId"] = capabilityId };
+        if (context.DeliveryTarget is not null) selection["target"] = context.DeliveryTarget;
+        var key = selection.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = false });
+        if (!context.Declarations.TryGetValue(key, out var bundle))
+        {
+            bundle = await AuthorityRead.ReadAuthorityAsync(
+                context.DataAccess, selection, retainObjects: false, documents: false,
+                mechanics: context.Mechanics, cancellationToken: cancellationToken);
+            context.Declarations[key] = bundle;
+        }
+        var selected = (bundle.Authority["recordsets"] as JsonArray)?[0]?[0]?["scenario_id"]?.GetValue<string>();
+        var authority = ReadRootAuthority(bundle, selected ?? string.Empty)
+            ?? throw new InvalidOperationException("ESTATE_AUTHORITY_NOT_RESOLVED:" + capabilityId);
+        foreach (var operation in (authority["operations"] as JsonArray)?.OfType<JsonObject>() ?? [])
+        {
+            if (operation["kind"]?.GetValue<string>() != "invoke-port") continue;
+            if (ReadEstatePortBinding(bundle, operation["portId"]?.GetValue<string>() ?? string.Empty)?["configuration"]
+                    is JsonObject configuration && configuration["overlayBindings"] is JsonArray)
+                return (JsonObject)configuration.DeepClone();
+        }
+        return null;
+    }
+
     public static async Task<JsonNode?> ExecuteDeclaredCapabilityAsync(
         string capabilityId,
         JsonNode? state,

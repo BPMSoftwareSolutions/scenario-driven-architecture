@@ -1,4 +1,6 @@
 import { bindValueAt, valueAt } from "./native-mechanic-primitives.mjs";
+import { scenarioOutput } from "./scenario-output.mjs";
+import { KERNEL_LANGUAGE, deliveryScope } from "../../src/kernel/bootstrap/delivery-scope.mjs";
 import { invokeDeclaredCapabilityInSession } from "../../src/kernel/bootstrap/invocation-boot.mjs";
 import { DECLARED_GRAPH_RUNNER, executeDeclaredCapability } from "../../src/kernel/bootstrap/declared-operation-carrier.mjs";
 import { readExecutionDelivery } from "../../src/kernel/bootstrap/delivery-read.mjs";
@@ -46,18 +48,9 @@ function declaredString(source, dottedPath) {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-// The C# `KernelEntry.ScenarioOutput` law: the delivery envelope carries the
-// declared scenario output as `outcome.result`; when that result is the graph
-// scheduler's record, the declared output is its terminal `outcome` member,
-// and otherwise the carrier result itself is the declared output.
-export function scenarioOutput(outcome) {
-  if (!object(outcome)) return outcome ?? null;
-  const result = outcome.result;
-  if (result === null || result === undefined || typeof result !== "object" || Array.isArray(result)) return result ?? null;
-  return result.cellTestimony !== undefined || result.edgeTestimony !== undefined
-    ? result.outcome ?? null
-    : result;
-}
+// The C# `KernelEntry.ScenarioOutput` law, shared with the resident delivery's
+// host invocations (R5): scenario-output.mjs.
+export { scenarioOutput };
 
 function bindDeclaredValue(envelope, dottedPath, value) {
   try {
@@ -95,6 +88,45 @@ async function invokeAsync(configuration, input, host, invokingCell = null) {
   }
   const namespaceId = declaredString(input, optionalPath(configuration, "namespacePath"));
   const scenarioId = declaredString(input, optionalPath(configuration, "scenarioPath"));
+  // A declared crossing (resident delivery R6): when the current delivery
+  // declares one for this capability in a language other than this kernel's,
+  // the kernel's host executes it on a kernel of that language (R5), and its
+  // answered outcome is composed exactly as an in-process nested delivery's. A
+  // crossed failure is this invocation's failure; it never falls back to
+  // executing in-process. It emits no admission fact of its own: the executing
+  // kernel's delivery is its own execution, and the invocation line is the
+  // crossing's record.
+  const scope = deliveryScope.getStore();
+  const crossing = Array.isArray(scope?.crossings)
+    ? scope.crossings.find(entry => entry.capabilityId === capabilityId) : undefined;
+  if (crossing !== undefined && crossing.language !== KERNEL_LANGUAGE) {
+    const suppliedCrossedRequest = valueAt(input, requestPath);
+    const request = { object: "capability", verb: "invoke", subject: capabilityId };
+    if (suppliedCrossedRequest !== undefined && suppliedCrossedRequest !== null) request.input = structuredClone(suppliedCrossedRequest);
+    if (object(input) && input.inputType !== undefined && input.inputType !== null) {
+      request.inputType = structuredClone(input.inputType);
+    }
+    if (namespaceId !== null) request.namespace = namespaceId;
+    if (scenarioId !== null) request.scenario = scenarioId;
+    request.crossings = structuredClone(scope.crossings);
+    // Under a verified trusted context the crossed request inherits it narrowed
+    // to the crossed framing, exactly as the in-process nested request below
+    // does, its digest taken over every other member, crossings included; the
+    // executing kernel verifies it again.
+    if (host.trustedContext !== undefined && host.trustedContext !== null
+      && host.trustedDecision !== undefined && host.trustedDecision !== null) {
+      request.trustedContext = narrowTrustedInvocationContext(
+        { decision: host.trustedDecision, context: host.trustedContext },
+        { scope: { namespace: namespaceId, capabilityId, scenarioId, operation: "invoke" },
+          requestDigest: trustedInvocationRequestDigest(request) });
+    }
+    const crossedOutcome = await scope.invoke(
+      { language: crossing.language, envelope: { operation: "capability invoke", request } });
+    let crossedEnvelope = {};
+    crossedEnvelope = bindDeclaredValue(crossedEnvelope, capabilityIdPath, capabilityId);
+    crossedEnvelope.disposition = TERMINATED_DISPOSITION;
+    return bindDeclaredValue(crossedEnvelope, resultPath, crossedOutcome);
+  }
   // The admission observation: the child invocation identity is minted from
   // the invoking parent cell execution identity, and the parent linkage rides
   // the same event. The child boot then executes under this root, so the child

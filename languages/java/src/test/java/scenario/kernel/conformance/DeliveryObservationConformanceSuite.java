@@ -323,7 +323,8 @@ public final class DeliveryObservationConformanceSuite {
         EntryHarness.PlannedSlot slot = new EntryHarness.PlannedSlot(steps);
         KernelEntry entry = new KernelEntry(delivery, Map.of());
         int exit = ResidentDelivery.run(new ResidentDelivery.Request(
-            new StringReader(input.toString()), stdout, 5000, 1, KernelEntry.MAXIMUM_STANDARD_INPUT_BYTES, () -> slot,
+            new StringReader(input.toString()), stdout, 5000, 1, 0, KernelEntry.MAXIMUM_STANDARD_INPUT_BYTES,
+            Conformance.root(), () -> slot,
             entry.residentExecutor(RuntimeConfiguration.readKernelBootConfiguration(), null),
             processObservation, sinks.record(), sinks));
         List<String> lines = new ArrayList<>();

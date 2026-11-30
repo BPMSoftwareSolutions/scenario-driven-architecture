@@ -32,9 +32,12 @@ public final class RuntimeConfiguration {
 
     private RuntimeConfiguration() {}
 
-    /** How many tagged envelopes a resident kernel serves at once (resident delivery R2). */
-    public record ResidentBounds(int concurrentEnvelopes) {
-        public static final ResidentBounds DEFAULT = new ResidentBounds(1);
+    /**
+     * How many tagged envelopes a resident kernel serves at once (resident
+     * delivery R2), and how many detached deliveries it holds (R4).
+     */
+    public record ResidentBounds(int concurrentEnvelopes, int detachedDeliveries) {
+        public static final ResidentBounds DEFAULT = new ResidentBounds(1, 0);
     }
 
     /**
@@ -51,21 +54,28 @@ public final class RuntimeConfiguration {
     /**
      * The {@code resident} object of the runtime configuration is host data: an
      * absent member keeps its default; an unknown member, or one that is not an
-     * integer within its range, rejects the configuration.
+     * integer within its range, rejects the configuration: concurrentEnvelopes
+     * from 1 to 64 (R2), detachedDeliveries from 0 to 256 (R4).
      */
     public static ResidentBounds residentBounds(Object declared) {
         if (!(declared instanceof Map<?, ?> members)) throw rejected();
         for (Object key : members.keySet()) {
-            if (!"concurrentEnvelopes".equals(key)) throw rejected();
+            if (!"concurrentEnvelopes".equals(key) && !"detachedDeliveries".equals(key)) throw rejected();
         }
-        if (!members.containsKey("concurrentEnvelopes")) return ResidentBounds.DEFAULT;
-        Object value = members.get("concurrentEnvelopes");
+        return new ResidentBounds(
+            bound(members, "concurrentEnvelopes", 1, 64, ResidentBounds.DEFAULT.concurrentEnvelopes()),
+            bound(members, "detachedDeliveries", 0, 256, ResidentBounds.DEFAULT.detachedDeliveries()));
+    }
+
+    private static int bound(Map<?, ?> members, String member, long minimum, long maximum, int absent) {
+        if (!members.containsKey(member)) return absent;
+        Object value = members.get(member);
         if (!(value instanceof Long || value instanceof Integer || value instanceof Short || value instanceof Byte)) {
             throw rejected();
         }
         long bound = ((Number) value).longValue();
-        if (bound < 1 || bound > 64) throw rejected();
-        return new ResidentBounds((int) bound);
+        if (bound < minimum || bound > maximum) throw rejected();
+        return (int) bound;
     }
 
     /** The kernel's own root: the nearest ancestor of its code location that holds kernel/ and languages/. */

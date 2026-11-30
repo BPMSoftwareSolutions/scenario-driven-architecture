@@ -88,6 +88,34 @@
       "providerModule": "platform/RequestNamedCapabilityInvocationProvider.java",
       "providerExport": "createRequestNamedCapabilityInvocationProvider",
       "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-part.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/DeliveryPortProviders.java",
+      "providerExport": "createDeliveryPartProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-detached-delivery.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/DeliveryPortProviders.java",
+      "providerExport": "createDetachedDeliveryProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-host-invocation.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/DeliveryPortProviders.java",
+      "providerExport": "createHostInvocationProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-provider-requirements.v1",
+      "effectClassification": "observation",
+      "providerModule": "platform/ProviderRequirementsProvider.java",
+      "providerExport": "createProviderRequirementsProvider",
+      "factory": true
     }
   ],
   "executionPatterns": [
@@ -273,5 +301,31 @@
     }
   ],
   "evidenceEvaluators": [],
-  "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest"
+  "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
+  "overlayBindings": [
+    {
+      "mechanicId": "sda-kernel-delivery-part.v1",
+      "providerProfileId": "sda-kernel-delivery-part.v1",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "kernel:delivery-part"
+    },
+    {
+      "mechanicId": "sda-kernel-detached-delivery.v1",
+      "providerProfileId": "sda-kernel-detached-delivery.v1",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "kernel:detached-delivery"
+    },
+    {
+      "mechanicId": "sda-kernel-host-invocation.v1",
+      "providerProfileId": "sda-kernel-host-invocation.v1",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "kernel:host-invocation"
+    },
+    {
+      "mechanicId": "sda-kernel-provider-requirements.v1",
+      "providerProfileId": "sda-kernel-provider-requirements.v1",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "kernel:provider-requirements"
+    }
+  ]
 }

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/delivery-crossings.v1.schema.json",
+  "title": "SDA Delivery Crossings v1",
+  "description": "The crossings member of a delivery's request (resident delivery R6): each capability the delivery's request-named invocations execute through the host on a kernel of the named language, each capability once.",
+  "type": "array",
+  "uniqueItems": true,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "capabilityId",
+      "language"
+    ],
+    "properties": {
+      "capabilityId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "language": {
+        "enum": [
+          "csharp",
+          "node",
+          "python",
+          "java"
+        ]
+      }
+    }
+  }
+}

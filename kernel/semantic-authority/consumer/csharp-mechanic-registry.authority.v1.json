@@ -147,6 +147,20 @@
       "providerModule": "bootstrap/DeliveryPortProviders.cs",
       "providerExport": "CreateDetachedDeliveryProvider",
       "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-host-invocation.v1",
+      "effectClassification": "effect",
+      "providerModule": "bootstrap/DeliveryPortProviders.cs",
+      "providerExport": "CreateHostInvocationProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-provider-requirements.v1",
+      "effectClassification": "observation",
+      "providerModule": "bootstrap/ProviderRequirementsProvider.cs",
+      "providerExport": "CreateProviderRequirementsProvider",
+      "factory": true
     }
   ],
   "executionPatterns": [
@@ -338,6 +352,18 @@
       "providerProfileId": "sda-kernel-detached-delivery.v1",
       "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "implementationRef": "kernel:detached-delivery"
+    },
+    {
+      "mechanicId": "sda-kernel-host-invocation.v1",
+      "providerProfileId": "sda-kernel-host-invocation.v1",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "kernel:host-invocation"
+    },
+    {
+      "mechanicId": "sda-kernel-provider-requirements.v1",
+      "providerProfileId": "sda-kernel-provider-requirements.v1",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "kernel:provider-requirements"
     }
   ]
 }

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/host-invocation-request.v1.schema.json",
+  "title": "SDA Host Invocation Request v1",
+  "description": "What a declared capability sends to sda-kernel-host-invocation.v1 (resident delivery R5), and what the request-named capability invocation sends for a declared crossing (R6): a delivery the kernel's host executes on a resident kernel of the named language while the current delivery waits for its answer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "language",
+    "envelope"
+  ],
+  "properties": {
+    "language": {
+      "enum": [
+        "csharp",
+        "node",
+        "python",
+        "java"
+      ]
+    },
+    "envelope": {
+      "$ref": "#/$defs/envelope"
+    }
+  },
+  "$defs": {
+    "envelope": {
+      "description": "The delivery's operation and request, as an sfx-command-delivery.v1 envelope carries them. The kernel adds the delivery type and the current envelope's observation member.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "request"
+      ],
+      "properties": {
+        "operation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

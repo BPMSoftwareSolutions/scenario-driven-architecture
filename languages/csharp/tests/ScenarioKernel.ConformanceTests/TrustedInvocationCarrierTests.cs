@@ -188,6 +188,61 @@ public sealed class TrustedInvocationCarrierTests
     }
 
     [Fact]
+    public async Task A_crossing_under_a_verified_context_carries_the_narrowed_context_to_the_host()
+    {
+        // Resident delivery R6: a crossed request inherits the narrowed wrapper an
+        // in-process nested request inherits, so the executing kernel verifies it.
+        var parent = SealedParent();
+        var decision = ParentDecision(parent);
+        JsonObject? crossed = null;
+        var scope = new DeliveryScope
+        {
+            WritePart = _ => 0,
+            Detach = declared => declared,
+            Crossings = new JsonArray(new JsonObject { ["capabilityId"] = "apply-declared-change", ["language"] = "python" }),
+            Invoke = (declared, _) =>
+            {
+                crossed = (JsonObject)declared.DeepClone();
+                return Task.FromResult<JsonNode?>(JsonValue.Create("child"));
+            }
+        };
+        JsonNode? value;
+        using (DeliveryScope.Enter(scope))
+            value = await RequestNamedCapabilityInvocationProvider.InvokeRequestNamedCapability(
+                ProviderConfiguration(),
+                new JsonObject
+                {
+                    ["capabilityId"] = "apply-declared-change",
+                    ["namespace"] = "sidefx:capabilities",
+                    ["input"] = new JsonObject { ["greeting"] = "hello" }
+                },
+                null,
+                Carrier(parent, decision),
+                CancellationToken.None);
+
+        Assert.Equal("child", value!["result"]!.GetValue<string>());
+        Assert.Equal("python", crossed!["language"]!.GetValue<string>());
+        var request = crossed["envelope"]!["request"]!.AsObject();
+        Assert.Equal("apply-declared-change", request["subject"]!.GetValue<string>());
+        var wrapper = Assert.IsType<JsonObject>(request["trustedContext"]);
+        Assert.Equal(TrustedInvocationAuthority.InheritanceVersion, wrapper["delegationType"]!.GetValue<string>());
+        Assert.Equal(ParentContextRef, wrapper["inheritedFrom"]!.GetValue<string>());
+        Assert.Equal(TrustedInvocationAuthority.RequestDigest(request),
+            wrapper["authority"]!["requestDigest"]!.GetValue<string>());
+        var crossedDecision = TrustedInvocationAuthority.VerifyTrustedInvocation(
+            wrapper,
+            TrustedInvocationAuthority.InvocationFraming("apply-declared-change", "sidefx:capabilities", null, "invoke"),
+            new JsonObject
+            {
+                ["generation"] = ParentGeneration,
+                ["requestDigest"] = TrustedInvocationAuthority.RequestDigest(request)
+            },
+            Verification(),
+            Now);
+        Assert.Equal(TrustedInvocationAuthority.Allow, crossedDecision["disposition"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task A_child_framing_outside_the_parent_grant_refuses_before_any_child_execution()
     {
         var parent = SealedParent();

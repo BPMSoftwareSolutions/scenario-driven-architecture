@@ -27,6 +27,20 @@
     "trustedContext": {
       "type": "object",
       "description": "The opaque trusted invocation context, carried strictly separate from business input (kernel/semantic-authority/execution/trusted-invocation-authority.semantic-authority.json). Populated only from a verified channel; never manufactured by a caller claim, model output or catalog text."
+    },
+    "crossings": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "The delivery's declared crossings (resident delivery R6; kernel/schemas/delivery-crossings.v1.schema.json): each capability its request-named invocations execute through the host on a kernel of the named language, each capability once.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["capabilityId", "language"],
+        "properties": {
+          "capabilityId": { "type": "string", "minLength": 1 },
+          "language": { "enum": ["csharp", "node", "python", "java"] }
+        }
+      }
     }
   }
 }

@@ -1,0 +1,416 @@
+{
+  "conformanceType": "kernel-provider-requirements-conformance.v1",
+  "corpusId": "provider-requirements.v1",
+  "status": "admitted 2026-11-30 with provider requirements Q1.",
+  "meaning": "Each vector sends its request to the kernel's own sda-kernel-provider-requirements.v1 provider on a carrier whose data access is the declared compile harness's: the capability-authority read answers the fixture's sources (conformance/execution-graph/fixtures/graph-compilation.sources.json) for every capability but run-declared-graph, and answers run-declared-graph with two operations, invoke-port compile, bound to sda-semantic-execution-graph-compilation-port.v1 with an empty configuration, then invoke-port run, bound to sda-semantic-execution-graph-execution-port.v1 with configuration {overlayBindings: runOverlayBindings, providers: runProviders}. The carrier's provider authority declares hostDeclaredProviders as its declaredProviders, and nothing else. expect.answer is the provider's answer, member for member; expect.errorCode is the code of the provider's refusal or failure.",
+  "authority": [
+    "kernel/semantic-authority/execution/provider-requirements.semantic-authority.json Q1",
+    "kernel/schemas/provider-requirements-request.v1.schema.json",
+    "kernel/schemas/provider-requirements.v1.schema.json"
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-answer-is-the-overlay-a-delivery-realizes-with-each-profiles-declared-languages",
+      "request": {
+        "capabilityId": "graph-compilation-fixture"
+      },
+      "runOverlayBindings": [
+        {
+          "mechanicId": "sda-declarative-value-port.v1",
+          "providerProfileId": "fixture-value",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-value"
+        },
+        {
+          "mechanicId": "sda-memory-scenario-loader.v1",
+          "providerProfileId": "fixture-loader",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-loader"
+        },
+        {
+          "mechanicId": "invoke-scenario",
+          "providerProfileId": "fixture-invoke",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-invoke"
+        },
+        {
+          "mechanicId": "identity",
+          "providerProfileId": "fixture-expression",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-expression"
+        },
+        {
+          "mechanicId": "literal",
+          "providerProfileId": "fixture-expression",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-expression"
+        },
+        {
+          "mechanicId": "map",
+          "providerProfileId": "fixture-expression",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-expression"
+        },
+        {
+          "mechanicId": "path",
+          "providerProfileId": "fixture-expression",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-expression"
+        },
+        {
+          "mechanicId": "sda-authority-transformation-port.v1",
+          "providerProfileId": "sda-kernel-delivery-part.v1",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:sda-kernel-delivery-part.v1"
+        }
+      ],
+      "runProviders": [
+        {
+          "providerProfileId": "fixture-value",
+          "language": "node",
+          "module": "node:module",
+          "export": "createRequire"
+        },
+        {
+          "providerProfileId": "fixture-value",
+          "language": "python",
+          "module": "importlib",
+          "export": "import_module"
+        },
+        {
+          "providerProfileId": "fixture-loader",
+          "language": "csharp",
+          "type": "System.Object",
+          "method": ".ctor"
+        },
+        {
+          "providerProfileId": "fixture-expression",
+          "language": "csharp",
+          "type": "System.Object",
+          "method": ".ctor"
+        },
+        {
+          "providerProfileId": "fixture-expression",
+          "language": "node",
+          "module": "node:module",
+          "export": "createRequire"
+        },
+        {
+          "providerProfileId": "fixture-expression",
+          "language": "python",
+          "module": "importlib",
+          "export": "import_module"
+        }
+      ],
+      "hostDeclaredProviders": [
+        {
+          "providerProfileId": "fixture-loader",
+          "language": "python",
+          "module": "importlib",
+          "export": "import_module"
+        }
+      ],
+      "expect": {
+        "answer": {
+          "capabilityId": "graph-compilation-fixture",
+          "canonicalGraphDigest": "sha256:f245f32c116408d5457597e15920cfbe57ea06545f00ee9894ff9c9360c376b5",
+          "bindings": [
+            {
+              "slotId": "slot:cell:mechanic:child.operation.1",
+              "cellId": "cell:mechanic:child.operation.1",
+              "mechanicId": "sda-declarative-value-port.v1",
+              "providerProfileId": "fixture-value"
+            },
+            {
+              "slotId": "slot:cell:mechanic:close.operation.1",
+              "cellId": "cell:mechanic:close.operation.1",
+              "mechanicId": "sda-declarative-value-port.v1",
+              "providerProfileId": "fixture-value"
+            },
+            {
+              "slotId": "slot:cell:mechanic:root.fold:body",
+              "cellId": "cell:mechanic:root.fold",
+              "mechanicId": "sda-memory-scenario-loader.v1",
+              "providerProfileId": "fixture-loader"
+            },
+            {
+              "slotId": "slot:cell:mechanic:root.invoke",
+              "cellId": "cell:mechanic:root.invoke",
+              "mechanicId": "invoke-scenario",
+              "providerProfileId": "fixture-invoke"
+            },
+            {
+              "slotId": "slot:mechanic:root.transform:expression:result",
+              "cellId": "cell:mechanic:root.transform:expression",
+              "mechanicId": "identity",
+              "providerProfileId": "fixture-expression"
+            },
+            {
+              "slotId": "slot:mechanic:root.transform:expression.else",
+              "cellId": "cell:mechanic:root.transform:expression.else",
+              "mechanicId": "literal",
+              "providerProfileId": "fixture-expression"
+            },
+            {
+              "slotId": "slot:mechanic:root.transform:expression.then",
+              "cellId": "cell:mechanic:root.transform:expression.then",
+              "mechanicId": "map",
+              "providerProfileId": "fixture-expression"
+            },
+            {
+              "slotId": "slot:mechanic:root.transform:expression.then.body",
+              "cellId": "cell:mechanic:root.transform:expression.then.body",
+              "mechanicId": "literal",
+              "providerProfileId": "fixture-expression"
+            },
+            {
+              "slotId": "slot:mechanic:root.transform:expression.then.from",
+              "cellId": "cell:mechanic:root.transform:expression.then.from",
+              "mechanicId": "path",
+              "providerProfileId": "fixture-expression"
+            },
+            {
+              "slotId": "slot:mechanic:root.transform:expression.when",
+              "cellId": "cell:mechanic:root.transform:expression.when",
+              "mechanicId": "path",
+              "providerProfileId": "fixture-expression"
+            },
+            {
+              "slotId": "slot:root.transform",
+              "cellId": "cell:mechanic:root.transform",
+              "mechanicId": "sda-authority-transformation-port.v1",
+              "providerProfileId": "sda-kernel-delivery-part.v1"
+            }
+          ],
+          "providers": [
+            {
+              "providerProfileId": "fixture-expression",
+              "languages": [
+                "csharp",
+                "node",
+                "python"
+              ],
+              "kernelProvided": false
+            },
+            {
+              "providerProfileId": "fixture-invoke",
+              "languages": [],
+              "kernelProvided": false
+            },
+            {
+              "providerProfileId": "fixture-loader",
+              "languages": [
+                "csharp",
+                "python"
+              ],
+              "kernelProvided": false
+            },
+            {
+              "providerProfileId": "fixture-value",
+              "languages": [
+                "node",
+                "python"
+              ],
+              "kernelProvided": false
+            },
+            {
+              "providerProfileId": "sda-kernel-delivery-part.v1",
+              "languages": [],
+              "kernelProvided": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "vectorId": "a-mechanic-no-rule-binds-fails-as-the-delivery-would",
+      "request": {
+        "capabilityId": "graph-compilation-fixture"
+      },
+      "runOverlayBindings": [
+        {
+          "mechanicId": "sda-declarative-value-port.v1",
+          "providerProfileId": "fixture-value",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-value"
+        },
+        {
+          "mechanicId": "sda-memory-scenario-loader.v1",
+          "providerProfileId": "fixture-loader",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-loader"
+        },
+        {
+          "mechanicId": "invoke-scenario",
+          "providerProfileId": "fixture-invoke",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-invoke"
+        },
+        {
+          "mechanicId": "identity",
+          "providerProfileId": "fixture-expression",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-expression"
+        },
+        {
+          "mechanicId": "literal",
+          "providerProfileId": "fixture-expression",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-expression"
+        },
+        {
+          "mechanicId": "map",
+          "providerProfileId": "fixture-expression",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-expression"
+        },
+        {
+          "mechanicId": "sda-authority-transformation-port.v1",
+          "providerProfileId": "sda-kernel-delivery-part.v1",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:sda-kernel-delivery-part.v1"
+        }
+      ],
+      "runProviders": [
+        {
+          "providerProfileId": "fixture-value",
+          "language": "node",
+          "module": "node:module",
+          "export": "createRequire"
+        },
+        {
+          "providerProfileId": "fixture-value",
+          "language": "python",
+          "module": "importlib",
+          "export": "import_module"
+        },
+        {
+          "providerProfileId": "fixture-loader",
+          "language": "csharp",
+          "type": "System.Object",
+          "method": ".ctor"
+        },
+        {
+          "providerProfileId": "fixture-expression",
+          "language": "csharp",
+          "type": "System.Object",
+          "method": ".ctor"
+        },
+        {
+          "providerProfileId": "fixture-expression",
+          "language": "node",
+          "module": "node:module",
+          "export": "createRequire"
+        },
+        {
+          "providerProfileId": "fixture-expression",
+          "language": "python",
+          "module": "importlib",
+          "export": "import_module"
+        }
+      ],
+      "hostDeclaredProviders": [],
+      "expect": {
+        "errorCode": "SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING"
+      }
+    },
+    {
+      "vectorId": "a-request-outside-its-schema-is-refused",
+      "request": {
+        "capability": "graph-compilation-fixture"
+      },
+      "runOverlayBindings": [
+        {
+          "mechanicId": "sda-declarative-value-port.v1",
+          "providerProfileId": "fixture-value",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-value"
+        },
+        {
+          "mechanicId": "sda-memory-scenario-loader.v1",
+          "providerProfileId": "fixture-loader",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-loader"
+        },
+        {
+          "mechanicId": "invoke-scenario",
+          "providerProfileId": "fixture-invoke",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-invoke"
+        },
+        {
+          "mechanicId": "identity",
+          "providerProfileId": "fixture-expression",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-expression"
+        },
+        {
+          "mechanicId": "literal",
+          "providerProfileId": "fixture-expression",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-expression"
+        },
+        {
+          "mechanicId": "map",
+          "providerProfileId": "fixture-expression",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-expression"
+        },
+        {
+          "mechanicId": "path",
+          "providerProfileId": "fixture-expression",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:fixture-expression"
+        },
+        {
+          "mechanicId": "sda-authority-transformation-port.v1",
+          "providerProfileId": "sda-kernel-delivery-part.v1",
+          "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "implementationRef": "fixture:sda-kernel-delivery-part.v1"
+        }
+      ],
+      "runProviders": [
+        {
+          "providerProfileId": "fixture-value",
+          "language": "node",
+          "module": "node:module",
+          "export": "createRequire"
+        },
+        {
+          "providerProfileId": "fixture-value",
+          "language": "python",
+          "module": "importlib",
+          "export": "import_module"
+        },
+        {
+          "providerProfileId": "fixture-loader",
+          "language": "csharp",
+          "type": "System.Object",
+          "method": ".ctor"
+        },
+        {
+          "providerProfileId": "fixture-expression",
+          "language": "csharp",
+          "type": "System.Object",
+          "method": ".ctor"
+        },
+        {
+          "providerProfileId": "fixture-expression",
+          "language": "node",
+          "module": "node:module",
+          "export": "createRequire"
+        },
+        {
+          "providerProfileId": "fixture-expression",
+          "language": "python",
+          "module": "importlib",
+          "export": "import_module"
+        }
+      ],
+      "hostDeclaredProviders": [],
+      "expect": {
+        "errorCode": "PROVIDER_REQUIREMENTS_REQUEST_INVALID"
+      }
+    }
+  ]
+}

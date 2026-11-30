@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import queue
 import re
 import sys
 import threading
@@ -33,13 +34,20 @@ from .cli_invocation_contract import (
     telemetry_envelope,
 )
 from .command_carrier import execute_database_command, read_command_operations
-from .delivery_scope import DELIVERY_SCOPE, DeliveryScope, admit_detached_request
+from .delivery_scope import (
+    DELIVERY_SCOPE,
+    DeliveryScope,
+    admit_crossings,
+    admit_detached_request,
+    admit_host_invocation_request,
+    answered_value,
+)
 from .delivery_transport import DELIVERY_TYPE, ENVELOPE_ID_MEMBER, ENVELOPE_ID_PATTERN
 from .data_access import create_data_access
 from .declared_read_port import resolve_declared_read_port
 from .database_connect_boundary import connection_string, create_database_connect_boundary
 from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
-from .delivery_observation import DeliveryObservation
+from .delivery_observation import DELIVERY_OBSERVATION_MEMBER, DeliveryObservation
 from .display_output import StreamClock, emit_display, observation_line
 from .invocation_boot import counting_query
 from .observation import create_observation_filter
@@ -488,6 +496,16 @@ def _read_observation_telemetry(
     return create_observation_filter(authority_document)
 
 
+def _refuse_crossings_outside_resident(envelope: object) -> None:
+    """A declared crossing is executed by the host on another kernel (R6); a
+    delivery outside a resident kernel has no host to execute it, so its
+    declared crossings fail it at command entry and it never runs in-process."""
+
+    request = envelope.get("request") if isinstance(envelope, Mapping) else None
+    if DELIVERY_SCOPE.get() is None and isinstance(request, Mapping) and "crossings" in request:
+        raise RuntimeError("HOST_INVOCATION_NOT_BOUND")
+
+
 def _execute_kernel_command_in_session(
     envelope: Mapping[str, Any],
     *,
@@ -508,6 +526,7 @@ def _execute_kernel_command_in_session(
     only who owns the session differs.
     """
 
+    _refuse_crossings_outside_resident(envelope)
     read_query = counting_query(session, session_evidence)
     # The provider the host binds to the declared-read port serves the
     # delivery's declared reads (D1).
@@ -522,6 +541,7 @@ def _execute_kernel_command_in_session(
             command_operations = read_command_operations(data_access)
             cli_invocation_contract = read_cli_invocation_contract(data_access)
             envelope = prepare_envelope(command_operations, cli_invocation_contract)
+            _refuse_crossings_outside_resident(envelope)
     # A released credential never reaches the observation channel: every record
     # is redacted before anything else reads it, the declared telemetry filter
     # included, so no payload digest covers a credential (C3).
@@ -763,19 +783,135 @@ class _ResidentSessionPool:
 
 class _DeliveryStream:
     """A delivery's stream: its parts, numbered from 1 across every envelope the
-    stream continues as (R3)."""
+    stream continues as (R3), and its host invocations, numbered the same way
+    (R5)."""
 
     def __init__(self, envelope_id: str | None, output: _ResidentOutput) -> None:
         self._envelope_id = envelope_id
         self._output = output
         self._lock = threading.Lock()
         self._sequence = 0
+        self._invocations = 0
+        self._invocation_lock = threading.Lock()
+
+    @property
+    def envelope_id(self) -> str | None:
+        return self._envelope_id
+
+    def invoke(self, invocations: "_HostInvocations", language: str, envelope: Mapping[str, Any]) -> "_HostInvocation":
+        """Numbers the delivery's next invocation and writes its line, in that order."""
+
+        with self._invocation_lock:
+            self._invocations += 1
+            return invocations.begin(self._envelope_id, {"sequence": self._invocations, "language": language,
+                                                         "envelope": envelope})
 
     def write(self, part: object) -> int:
         with self._lock:
             self._sequence += 1
             self._output.write(self._envelope_id, {"sequence": self._sequence, "part": part})
             return self._sequence
+
+
+class _HostInvocation:
+    """One invocation a delivery waits on until its host answers it (R5)."""
+
+    def __init__(self, key: tuple[str | None, int]) -> None:
+        self.key = key
+        self._done = threading.Event()
+        self._delivery: object = None
+        self._error: BaseException | None = None
+
+    def settle(self, delivery: object = None, error: BaseException | None = None) -> None:
+        self._delivery, self._error = delivery, error
+        self._done.set()
+
+    def wait(self) -> object:
+        self._done.wait()
+        if self._error is not None:
+            raise self._error
+        return self._delivery
+
+
+class _HostInvocations:
+    """The invocations a resident kernel's deliveries wait on (R5), keyed by the
+    delivery's envelope id (none for an untagged one) and the invocation's
+    sequence. An invocation's line is written once it waits, so its answer
+    finds it. An invocation that ended with its delivery's bound stays known,
+    so its late answer is dropped. Once closed, at the end of the input or at a
+    protocol rejection, every waiting invocation is abandoned and no new one
+    waits, since no answer can come."""
+
+    def __init__(self, output: _ResidentOutput) -> None:
+        self._output = output
+        self._lock = threading.Lock()
+        self._waiting: dict[tuple[str | None, int], _HostInvocation] = {}
+        self._ended: set[tuple[str | None, int]] = set()
+        self._closed = False
+
+    def begin(self, envelope_id: str | None, invocation: Mapping[str, Any]) -> _HostInvocation:
+        key = (envelope_id, int(invocation["sequence"]))
+        waiter = _HostInvocation(key)
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("HOST_INVOCATION_ABANDONED")
+            self._ended.discard(key)
+            self._waiting[key] = waiter
+        self._output.write(envelope_id, {"invocation": invocation})
+        return waiter
+
+    def answer(self, envelope_id: str | None, sequence: int, delivery: object) -> bool:
+        """Routes an answer to the invocation that waits for it; False when it
+        names no invocation that waits or ended."""
+
+        key = (envelope_id, sequence)
+        with self._lock:
+            waiter = self._waiting.pop(key, None)
+            if waiter is None:
+                return key in self._ended
+            self._ended.add(key)
+        waiter.settle(delivery=delivery)
+        return True
+
+    def end(self, keys: Sequence[tuple[str | None, int]]) -> None:
+        """Ends the invocations of a delivery that ended at its bound."""
+
+        with self._lock:
+            ended = [self._waiting.pop(key) for key in keys if key in self._waiting]
+            self._ended.update(keys)
+        for waiter in ended:
+            waiter.settle(error=RuntimeError("HOST_INVOCATION_ABANDONED"))
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+            waiters, self._waiting = list(self._waiting.values()), {}
+            self._ended.update(waiter.key for waiter in waiters)
+        for waiter in waiters:
+            waiter.settle(error=RuntimeError("HOST_INVOCATION_ABANDONED"))
+
+
+def _invocation_answer(line: str) -> tuple[str | None, int, object] | None:
+    """A host's answer to an invocation (host-invocation-answer.v1), or None for
+    any other line; an answer outside its shape is a protocol rejection."""
+
+    if "invocationAnswer" not in line:
+        return None
+    try:
+        value = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(value, dict) or "invocationAnswer" not in value:
+        return None
+    answer = value["invocationAnswer"]
+    envelope_id = value.get(ENVELOPE_ID_MEMBER)
+    sequence = answer.get("sequence") if isinstance(answer, dict) else None
+    if (set(value) - {"invocationAnswer", ENVELOPE_ID_MEMBER} or not isinstance(answer, dict)
+            or set(answer) != {"sequence", "delivery"} or isinstance(sequence, bool)
+            or not isinstance(sequence, int) or sequence < 1
+            or (ENVELOPE_ID_MEMBER in value and not isinstance(envelope_id, str))):
+        raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", "The invocation answer is not host-invocation-answer.v1.", 2)
+    return envelope_id, sequence, answer["delivery"]
 
 
 def detached_envelope(declared: Mapping[str, Any], envelope_id: str | None) -> dict[str, Any]:
@@ -924,6 +1060,7 @@ def run_resident_envelopes(
         session_factory if session_factory is not None else (lambda: _resident_session(boot_configuration=boot_configuration)),
     )
     output = _ResidentOutput(stdout)
+    invocations = _HostInvocations(output)
     in_flight: dict[str, threading.Thread] = {}
     settled = threading.Condition()
     exits: list[int] = []
@@ -935,6 +1072,13 @@ def run_resident_envelopes(
         one's timeout fails it alone, and a detached one's failures are its
         answer."""
 
+        # The crossings the envelope's request declares are admitted before
+        # anything of the envelope runs (R6).
+        try:
+            crossings = admit_crossings(root, envelope.get("request"))
+        except RuntimeError as error:
+            return {"exit": None, "line": {"disposition": "failed", "errorCode": _error_code(error),
+                                           "error": _error_record(error)}, "admitted": []}
         envelope_started = time.perf_counter()
         delivery = DeliveryObservation.admit(
             envelope,
@@ -967,6 +1111,22 @@ def run_resident_envelopes(
                 admitted.append(declared)
             return {"admitted": True, "continues": "none"}
 
+        invoked: list[tuple[str | None, int]] = []
+
+        def invoke(declared: dict[str, Any]) -> object:
+            requested = admit_host_invocation_request(root, declared)
+            if stream is None:
+                raise RuntimeError("HOST_INVOCATION_NOT_STREAMED")
+            target = requested["envelope"]
+            outgoing: dict[str, Any] = {"deliveryType": DELIVERY_TYPE, "operation": target["operation"],
+                                        "request": copy.deepcopy(target["request"])}
+            if DELIVERY_OBSERVATION_MEMBER in envelope:
+                outgoing[DELIVERY_OBSERVATION_MEMBER] = copy.deepcopy(envelope[DELIVERY_OBSERVATION_MEMBER])
+            waiter = stream.invoke(invocations, requested["language"], outgoing)
+            with guard:
+                invoked.append(waiter.key)
+            return answered_value(waiter.wait())
+
         active_session = sessions.rent()
 
         def deliver(
@@ -988,14 +1148,19 @@ def run_resident_envelopes(
         def failure(error: BaseException) -> dict[str, Any]:
             return {"disposition": "failed", "errorCode": _error_code(error), "error": _error_record(error)}
 
-        token = DELIVERY_SCOPE.set(DeliveryScope(write_part=write_part, detach=detach))
+        token = DELIVERY_SCOPE.set(DeliveryScope(write_part=write_part, detach=detach, invoke=invoke,
+                                                 crossings=crossings))
         try:
             result = _with_timeout(timeout_ms, lambda: active_session.run_envelope(envelope, execute=deliver))
         except KernelCarrierError as error:
             if error.code == "DELIVERY_TIMEOUT":
                 # The worker thread still owns the connection; only process
                 # exit can tear it down, so it is not closed here. A tagged or
-                # detached envelope's slot serves the next envelope.
+                # detached envelope's slot serves the next envelope. Its host
+                # invocations end with it, and their late answers are dropped (R5).
+                with guard:
+                    ended = list(invoked)
+                invocations.end(ended)
                 sessions.abandon(active_session)
                 return {"exit": error.exit_code if kind == "untagged" else None, "line": failure(error), "admitted": admitted}
             return {"exit": None if kind == "detached" else error.exit_code, "line": failure(error), "admitted": admitted}
@@ -1056,8 +1221,47 @@ def run_resident_envelopes(
             settled.wait_for(lambda: not in_flight)
             return exits[0] if exits else None
 
+    # The input is read on its own thread, so a delivery that waits for its
+    # host's answer, tagged or untagged, receives it (R5): an answer is routed to
+    # the invocation that waits, and every other line is served in order, as
+    # before. An answer that names no invocation abandons the waiting ones and is
+    # a protocol rejection; the input's end abandons them too.
+    items: "queue.Queue[tuple[str, Any]]" = queue.Queue()
+
+    def read_input() -> None:
+        try:
+            for read_line in _ResidentLineReader(stdin, _MAXIMUM_STANDARD_INPUT_BYTES):
+                try:
+                    answer = _invocation_answer(read_line)
+                    if answer is not None and not invocations.answer(*answer):
+                        raise KernelCarrierError(
+                            "DELIVERY_PROTOCOL_REJECTED", "The invocation answer names no invocation that waits.", 2)
+                except KernelCarrierError as error:
+                    invocations.close()
+                    items.put(("rejected", error))
+                    return
+                if answer is None:
+                    items.put(("line", read_line))
+            invocations.close()
+            items.put(("end", None))
+        except BaseException as error:  # noqa: BLE001 - the reader's own failure ends the loop as before
+            invocations.close()
+            items.put(("raise", error))
+
+    threading.Thread(target=read_input, daemon=True).start()
+
     try:
-        for line in _ResidentLineReader(stdin, _MAXIMUM_STANDARD_INPUT_BYTES):
+        while True:
+            kind, item = items.get()
+            if kind == "end":
+                break
+            if kind == "raise":
+                raise item
+            if kind == "rejected":
+                drain()
+                output.failure(None, item)
+                return exits[0] if exits else item.exit_code
+            line = item
             try:
                 envelope = _resident_envelope(line)
                 envelope_id = _envelope_id(envelope)

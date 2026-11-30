@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/host-invocation-answer.v1.schema.json",
+  "title": "SDA Host Invocation Answer v1",
+  "description": "The line a host writes to a resident kernel to answer one of its invocations (resident delivery R5): the envelope id of the tagged delivery that waits, absent for an untagged one, the invocation's sequence, and the delivery exactly as the executing kernel answered it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "invocationAnswer"
+  ],
+  "properties": {
+    "envelopeId": {
+      "type": "string"
+    },
+    "invocationAnswer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sequence",
+        "delivery"
+      ],
+      "properties": {
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "delivery": {}
+      }
+    }
+  }
+}

@@ -1,0 +1,856 @@
+{
+  "conformanceType": "kernel-resident-delivery-conformance.v1",
+  "corpusId": "resident-delivery-host-invocations.v1",
+  "status": "admitted 2026-11-30 with resident delivery R5 and R6.",
+  "meaning": "Each vector feeds its input envelopes to a resident delivery whose carrier is a test executor, and a stand-in host answers the invocation lines the kernel writes. An input envelope is {operation: 'capability invoke', request: {object: capability, verb: invoke, subject: name}}, with its id when it has one, its observation member when it declares one, and its request's crossings when it declares them. The executor performs an envelope's declared actions in order, through the kernel's own providers: invoke sends {language, envelope: {operation: 'capability invoke', request: {object: capability, verb: invoke, subject: envelope}}} to sda-kernel-host-invocation.v1; invokeRaw sends its value unchanged; cross invokes the kernel's request-named capability invocation with configuration {capabilityIdPath: capabilityId, requestPath: request, resultPath: result, authoritySource: DATABASE, lineageMode: retain-nested-execution} and input {capabilityId: capability, request: input}, on a carrier that holds no read session; detach and part are as in parts-and-detached.v1. Each value an invoke, invokeRaw or cross action returns is appended to received for that envelope; part and detach append nothing. It then answers {disposition: terminated, outcome: {envelope: name}}; an action the kernel refuses fails the envelope with the refusal's code. The stand-in host answers each invocation line as it is written, after afterMs when declared, with the line's envelope id and the invocation's sequence (or the declared sequence instead): result answers {disposition: terminated, outcome: {result}}; failure answers {disposition: failed, errorCode: code, error: {code, message}}; delivery answers its value unchanged; silent answers nothing. The input ends once the kernel has written closeInputAfterLines lines, by default every expected line, and every declared answer has been written. lines are the lines the kernel writes, in order unless unordered; their members are compared one by one: envelopeId is the transport's envelope id member, absent when null; envelope is outcome.envelope; invocation compares its sequence and language with the line's invocation, its subject, input and crossings with the invocation envelope's request, and its observation with the invocation envelope's observation, and the invocation envelope's deliveryType is sfx-command-delivery.v1. ran and inputs are as in parts-and-detached.v1. $other is a language other than the producer's own, the same in a vector's input and its expectation: python for csharp, csharp for node, node for python, python for java. timeoutMs is the delivery bound when declared, otherwise 60000; detachedDeliveries and concurrentEnvelopes are the resident bounds when declared, otherwise 0 and 1.",
+  "authority": [
+    "kernel/semantic-authority/execution/resident-delivery.semantic-authority.json R5, R6",
+    "kernel/schemas/host-invocation-request.v1.schema.json",
+    "kernel/schemas/host-invocation.v1.schema.json",
+    "kernel/schemas/host-invocation-answer.v1.schema.json",
+    "kernel/schemas/delivery-crossings.v1.schema.json"
+  ],
+  "vectors": [
+    {
+      "vectorId": "an-invocation-is-written-for-the-host-and-its-answer-is-the-step-value",
+      "input": [
+        {
+          "name": "s",
+          "id": "s"
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "invoke": {
+              "language": "python",
+              "envelope": "x"
+            }
+          }
+        ]
+      },
+      "host": {
+        "x": {
+          "result": "from-python"
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "invocation": {
+              "sequence": 1,
+              "language": "python",
+              "subject": "x"
+            }
+          },
+          {
+            "envelopeId": "s",
+            "disposition": "terminated",
+            "envelope": "s"
+          }
+        ],
+        "received": {
+          "s": [
+            "from-python"
+          ]
+        }
+      }
+    },
+    {
+      "vectorId": "an-untagged-delivery-keeps-the-input-read-while-it-waits",
+      "input": [
+        {
+          "name": "u"
+        }
+      ],
+      "actions": {
+        "u": [
+          {
+            "invoke": {
+              "language": "node",
+              "envelope": "x"
+            }
+          }
+        ]
+      },
+      "host": {
+        "x": {
+          "result": {
+            "answer": 42
+          }
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": null,
+            "invocation": {
+              "sequence": 1,
+              "language": "node",
+              "subject": "x"
+            }
+          },
+          {
+            "envelopeId": null,
+            "disposition": "terminated",
+            "envelope": "u"
+          }
+        ],
+        "received": {
+          "u": [
+            {
+              "answer": 42
+            }
+          ]
+        }
+      }
+    },
+    {
+      "vectorId": "the-invocation-carries-the-envelopes-observation",
+      "input": [
+        {
+          "name": "s",
+          "id": "s",
+          "observation": {
+            "sample": true,
+            "ref": "run-1"
+          }
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "invoke": {
+              "language": "csharp",
+              "envelope": "x"
+            }
+          }
+        ]
+      },
+      "host": {
+        "x": {
+          "result": "ok"
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "invocation": {
+              "sequence": 1,
+              "language": "csharp",
+              "subject": "x",
+              "observation": {
+                "sample": true,
+                "ref": "run-1"
+              }
+            }
+          },
+          {
+            "envelopeId": "s",
+            "disposition": "terminated",
+            "envelope": "s"
+          }
+        ],
+        "received": {
+          "s": [
+            "ok"
+          ]
+        }
+      }
+    },
+    {
+      "vectorId": "invocations-count-from-1-across-a-streams-continuations",
+      "input": [
+        {
+          "name": "s",
+          "id": "s"
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "invoke": {
+              "language": "python",
+              "envelope": "x"
+            }
+          },
+          {
+            "detach": {
+              "envelope": "c1",
+              "continues": "stream"
+            }
+          }
+        ],
+        "c1": [
+          {
+            "invoke": {
+              "language": "node",
+              "envelope": "y"
+            }
+          }
+        ]
+      },
+      "host": {
+        "x": {
+          "result": "first"
+        },
+        "y": {
+          "result": "second"
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "invocation": {
+              "sequence": 1,
+              "language": "python",
+              "subject": "x"
+            }
+          },
+          {
+            "envelopeId": "s",
+            "invocation": {
+              "sequence": 2,
+              "language": "node",
+              "subject": "y"
+            }
+          },
+          {
+            "envelopeId": "s",
+            "disposition": "terminated",
+            "envelope": "c1"
+          }
+        ],
+        "received": {
+          "s": [
+            "first"
+          ],
+          "c1": [
+            "second"
+          ]
+        }
+      }
+    },
+    {
+      "vectorId": "a-failed-delivery-fails-the-step-with-its-code",
+      "input": [
+        {
+          "name": "s",
+          "id": "s"
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "invoke": {
+              "language": "python",
+              "envelope": "x"
+            }
+          }
+        ]
+      },
+      "host": {
+        "x": {
+          "failure": {
+            "code": "PROVIDER_LANGUAGE_UNAVAILABLE",
+            "message": "PROVIDER_LANGUAGE_UNAVAILABLE: 'p' is declared for 'node', not 'python'."
+          }
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "invocation": {
+              "sequence": 1,
+              "language": "python",
+              "subject": "x"
+            }
+          },
+          {
+            "envelopeId": "s",
+            "disposition": "failed",
+            "errorCode": "PROVIDER_LANGUAGE_UNAVAILABLE"
+          }
+        ],
+        "received": {
+          "s": []
+        }
+      }
+    },
+    {
+      "vectorId": "an-answer-that-is-not-a-delivery-fails-the-step",
+      "input": [
+        {
+          "name": "s",
+          "id": "s"
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "invoke": {
+              "language": "python",
+              "envelope": "x"
+            }
+          }
+        ]
+      },
+      "host": {
+        "x": {
+          "delivery": "oops"
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "invocation": {
+              "sequence": 1,
+              "language": "python",
+              "subject": "x"
+            }
+          },
+          {
+            "envelopeId": "s",
+            "disposition": "failed",
+            "errorCode": "HOST_INVOCATION_ANSWER_INVALID"
+          }
+        ],
+        "received": {
+          "s": []
+        }
+      }
+    },
+    {
+      "vectorId": "a-malformed-request-is-refused-and-writes-no-line",
+      "input": [
+        {
+          "name": "s",
+          "id": "s"
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "invokeRaw": {
+              "language": "ruby",
+              "envelope": {
+                "operation": "capability invoke",
+                "request": {}
+              }
+            }
+          }
+        ]
+      },
+      "host": {},
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "disposition": "failed",
+            "errorCode": "HOST_INVOCATION_REQUEST_INVALID"
+          }
+        ],
+        "received": {
+          "s": []
+        }
+      }
+    },
+    {
+      "vectorId": "a-detached-delivery-cannot-invoke-and-then-receives-the-refusal",
+      "detachedDeliveries": 2,
+      "input": [
+        {
+          "name": "r"
+        }
+      ],
+      "actions": {
+        "r": [
+          {
+            "detach": {
+              "envelope": "job",
+              "then": "done"
+            }
+          }
+        ],
+        "job": [
+          {
+            "invoke": {
+              "language": "python",
+              "envelope": "x"
+            }
+          }
+        ],
+        "done": []
+      },
+      "host": {},
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": null,
+            "disposition": "terminated",
+            "envelope": "r"
+          }
+        ],
+        "ran": [
+          "r",
+          "job",
+          "done"
+        ],
+        "inputs": {
+          "done": {
+            "disposition": "failed",
+            "errorCode": "HOST_INVOCATION_NOT_STREAMED"
+          }
+        }
+      }
+    },
+    {
+      "vectorId": "an-answer-naming-no-invocation-abandons-the-waiting-ones-and-ends-the-process",
+      "input": [
+        {
+          "name": "s",
+          "id": "s"
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "invoke": {
+              "language": "python",
+              "envelope": "x"
+            }
+          }
+        ]
+      },
+      "host": {
+        "x": {
+          "result": "never",
+          "sequence": 9
+        }
+      },
+      "expect": {
+        "exit": 2,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "invocation": {
+              "sequence": 1,
+              "language": "python",
+              "subject": "x"
+            }
+          },
+          {
+            "envelopeId": "s",
+            "disposition": "failed",
+            "errorCode": "HOST_INVOCATION_ABANDONED"
+          },
+          {
+            "envelopeId": null,
+            "disposition": "failed",
+            "errorCode": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        ],
+        "received": {
+          "s": []
+        }
+      }
+    },
+    {
+      "vectorId": "the-input-ending-abandons-a-waiting-invocation",
+      "closeInputAfterLines": 1,
+      "input": [
+        {
+          "name": "s",
+          "id": "s"
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "invoke": {
+              "language": "python",
+              "envelope": "x"
+            }
+          }
+        ]
+      },
+      "host": {
+        "x": {
+          "silent": true
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "invocation": {
+              "sequence": 1,
+              "language": "python",
+              "subject": "x"
+            }
+          },
+          {
+            "envelopeId": "s",
+            "disposition": "failed",
+            "errorCode": "HOST_INVOCATION_ABANDONED"
+          }
+        ],
+        "received": {
+          "s": []
+        }
+      }
+    },
+    {
+      "vectorId": "an-invocation-ends-with-its-delivery-and-a-late-answer-is-dropped",
+      "timeoutMs": 400,
+      "input": [
+        {
+          "name": "s",
+          "id": "s"
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "invoke": {
+              "language": "python",
+              "envelope": "x"
+            }
+          }
+        ]
+      },
+      "host": {
+        "x": {
+          "result": "late",
+          "afterMs": 1500
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "invocation": {
+              "sequence": 1,
+              "language": "python",
+              "subject": "x"
+            }
+          },
+          {
+            "envelopeId": "s",
+            "disposition": "failed",
+            "errorCode": "DELIVERY_TIMEOUT"
+          }
+        ],
+        "received": {
+          "s": []
+        }
+      }
+    },
+    {
+      "vectorId": "answers-reach-the-tagged-deliveries-that-wait-whatever-their-order",
+      "concurrentEnvelopes": 2,
+      "unordered": true,
+      "input": [
+        {
+          "name": "t1",
+          "id": "t1"
+        },
+        {
+          "name": "t2",
+          "id": "t2"
+        }
+      ],
+      "actions": {
+        "t1": [
+          {
+            "invoke": {
+              "language": "python",
+              "envelope": "x1"
+            }
+          }
+        ],
+        "t2": [
+          {
+            "invoke": {
+              "language": "node",
+              "envelope": "x2"
+            }
+          }
+        ]
+      },
+      "host": {
+        "x1": {
+          "result": "one",
+          "afterMs": 300
+        },
+        "x2": {
+          "result": "two"
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "t1",
+            "invocation": {
+              "sequence": 1,
+              "language": "python",
+              "subject": "x1"
+            }
+          },
+          {
+            "envelopeId": "t2",
+            "invocation": {
+              "sequence": 1,
+              "language": "node",
+              "subject": "x2"
+            }
+          },
+          {
+            "envelopeId": "t2",
+            "disposition": "terminated",
+            "envelope": "t2"
+          },
+          {
+            "envelopeId": "t1",
+            "disposition": "terminated",
+            "envelope": "t1"
+          }
+        ],
+        "received": {
+          "t1": [
+            "one"
+          ],
+          "t2": [
+            "two"
+          ]
+        }
+      }
+    },
+    {
+      "vectorId": "a-declared-crossing-executes-the-named-capability-through-the-host",
+      "input": [
+        {
+          "name": "s",
+          "id": "s",
+          "crossings": [
+            {
+              "capabilityId": "x",
+              "language": "$other"
+            }
+          ]
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "cross": {
+              "capability": "x",
+              "input": {
+                "q": 1
+              }
+            }
+          }
+        ]
+      },
+      "host": {
+        "x": {
+          "result": "crossed"
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "invocation": {
+              "sequence": 1,
+              "language": "$other",
+              "subject": "x",
+              "input": {
+                "q": 1
+              },
+              "crossings": [
+                {
+                  "capabilityId": "x",
+                  "language": "$other"
+                }
+              ]
+            }
+          },
+          {
+            "envelopeId": "s",
+            "disposition": "terminated",
+            "envelope": "s"
+          }
+        ],
+        "received": {
+          "s": [
+            {
+              "capabilityId": "x",
+              "disposition": "terminated",
+              "result": "crossed"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "vectorId": "a-crossed-failure-is-the-invocations-failure",
+      "input": [
+        {
+          "name": "s",
+          "id": "s",
+          "crossings": [
+            {
+              "capabilityId": "x",
+              "language": "$other"
+            }
+          ]
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "cross": {
+              "capability": "x",
+              "input": {
+                "q": 1
+              }
+            }
+          }
+        ]
+      },
+      "host": {
+        "x": {
+          "failure": {
+            "code": "CAPABILITY_NOT_FOUND",
+            "message": "CAPABILITY_NOT_FOUND"
+          }
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "invocation": {
+              "sequence": 1,
+              "language": "$other",
+              "subject": "x",
+              "input": {
+                "q": 1
+              },
+              "crossings": [
+                {
+                  "capabilityId": "x",
+                  "language": "$other"
+                }
+              ]
+            }
+          },
+          {
+            "envelopeId": "s",
+            "disposition": "failed",
+            "errorCode": "CAPABILITY_NOT_FOUND"
+          }
+        ],
+        "received": {
+          "s": []
+        }
+      }
+    },
+    {
+      "vectorId": "crossings-outside-their-schema-fail-the-delivery-before-any-step",
+      "input": [
+        {
+          "name": "s",
+          "id": "s",
+          "crossings": [
+            {
+              "capabilityId": "x"
+            }
+          ]
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "cross": {
+              "capability": "x",
+              "input": {}
+            }
+          }
+        ]
+      },
+      "host": {},
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "disposition": "failed",
+            "errorCode": "HOST_CROSSINGS_INVALID"
+          }
+        ],
+        "ran": []
+      }
+    },
+    {
+      "vectorId": "crossings-naming-a-capability-twice-fail-the-delivery-before-any-step",
+      "input": [
+        {
+          "name": "s",
+          "id": "s",
+          "crossings": [
+            {
+              "capabilityId": "x",
+              "language": "python"
+            },
+            {
+              "capabilityId": "x",
+              "language": "node"
+            }
+          ]
+        }
+      ],
+      "actions": {
+        "s": [
+          {
+            "cross": {
+              "capability": "x",
+              "input": {}
+            }
+          }
+        ]
+      },
+      "host": {},
+      "expect": {
+        "exit": 0,
+        "lines": [
+          {
+            "envelopeId": "s",
+            "disposition": "failed",
+            "errorCode": "HOST_CROSSINGS_INVALID"
+          }
+        ],
+        "ran": []
+      }
+    }
+  ]
+}

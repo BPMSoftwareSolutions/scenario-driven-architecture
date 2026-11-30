@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/provider-requirements.v1.schema.json",
+  "title": "SDA Provider Requirements v1",
+  "description": "What sda-kernel-provider-requirements.v1 answers (provider requirements Q1): the capability's compiled graph digest, each provider binding its realized plan holds, in slot order, and each bound provider profile once, in ordinal order of its id, with the languages its declared entries name and whether the kernel's own registry provides it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "capabilityId",
+    "canonicalGraphDigest",
+    "bindings",
+    "providers"
+  ],
+  "properties": {
+    "capabilityId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "canonicalGraphDigest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slotId",
+          "cellId",
+          "mechanicId",
+          "providerProfileId"
+        ],
+        "properties": {
+          "slotId": {
+            "type": "string"
+          },
+          "cellId": {
+            "type": "string"
+          },
+          "mechanicId": {
+            "type": "string"
+          },
+          "providerProfileId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "providers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "providerProfileId",
+          "languages",
+          "kernelProvided"
+        ],
+        "properties": {
+          "providerProfileId": {
+            "type": "string"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true,
+            "description": "Every language a declared entry for the profile names, each once, in ordinal order."
+          },
+          "kernelProvided": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

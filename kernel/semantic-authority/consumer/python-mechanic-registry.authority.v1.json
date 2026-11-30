@@ -127,6 +127,20 @@
       "providerModule": "platform/delivery_port_providers.py",
       "providerExport": "create_detached_delivery_provider",
       "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-host-invocation.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/delivery_port_providers.py",
+      "providerExport": "create_host_invocation_provider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-kernel-provider-requirements.v1",
+      "effectClassification": "observation",
+      "providerModule": "platform/provider_requirements_provider.py",
+      "providerExport": "create_provider_requirements_provider",
+      "factory": true
     }
   ],
   "executionPatterns": [
@@ -302,6 +316,18 @@
       "providerProfileId": "sda-kernel-detached-delivery.v1",
       "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "implementationRef": "kernel:detached-delivery"
+    },
+    {
+      "mechanicId": "sda-kernel-host-invocation.v1",
+      "providerProfileId": "sda-kernel-host-invocation.v1",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "kernel:host-invocation"
+    },
+    {
+      "mechanicId": "sda-kernel-provider-requirements.v1",
+      "providerProfileId": "sda-kernel-provider-requirements.v1",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "kernel:provider-requirements"
     }
   ]
 }
