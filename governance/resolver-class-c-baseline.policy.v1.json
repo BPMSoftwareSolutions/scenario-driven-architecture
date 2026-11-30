@@ -20,10 +20,166 @@
     "lines": 11913
   },
   "ceiling": {
-    "files": 49,
-    "lines": 11913
+    "files": 61,
+    "lines": 17865
   },
-  "amendments": [],
+  "amendments": [
+    {
+      "amendmentId": "java-kernel-parity-wave-1",
+      "recordedAt": "2026-11-30",
+      "requestRef": "docs/request-java-kernel-parity.md",
+      "reason": "Java joins the kernel obligation (request section 2.5). Its kernel boundary becomes a CLASS_C_HOME like python's, and each java module whose python sibling is a recorded Class C entry is recorded with that sibling's classification, successor and revisit trigger. The other Wave 1 modules mirror siblings that are primitive surface or unrecorded.",
+      "ceilingBefore": {
+        "files": 49,
+        "lines": 11913
+      },
+      "ceilingAfter": {
+        "files": 51,
+        "lines": 12540
+      },
+      "entries": [
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/CommandCarrier.java",
+          "lines": 115,
+          "sibling": "languages/python/src/scenario_kernel/kernel/bootstrap/command_carrier.py",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/KernelObservation.java",
+          "lines": 512,
+          "sibling": "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py",
+          "successor": "declared display-block document emitted by the generic display emitter",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        }
+      ]
+    },
+    {
+      "amendmentId": "java-kernel-parity-wave-3",
+      "recordedAt": "2026-11-30",
+      "requestRef": "docs/request-java-kernel-parity.md",
+      "reason": "The java kernel entry, resident delivery, command carrier execution and invocation boot (request Wave 3). Each module whose python sibling is a recorded Class C entry is recorded with that sibling's classification, successor and revisit trigger; AuthorityRead names the declared-read port where its sibling names the data-access boundary java does not have (D17). CommandCarrier grows from its admission slice to the carrier's execution.",
+      "ceilingBefore": {
+        "files": 51,
+        "lines": 12540
+      },
+      "ceilingAfter": {
+        "files": 59,
+        "lines": 16429
+      },
+      "entries": [
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/KernelEntry.java",
+          "lines": 1073,
+          "sibling": "languages/python/src/scenario_kernel/kernel/bootstrap/entry.py",
+          "successor": "declared command carrier graph (execution-pattern.v1 sequence/selection/broadcast/failure) resolved by the admitted pattern interpreter",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/ResidentDelivery.java",
+          "lines": 449,
+          "sibling": "languages/python/src/scenario_kernel/kernel/bootstrap/entry.py",
+          "successor": "declared command carrier graph (execution-pattern.v1 sequence/selection/broadcast/failure) resolved by the admitted pattern interpreter",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/RuntimeConfiguration.java",
+          "lines": 134,
+          "sibling": "languages/python/src/scenario_kernel/kernel/bootstrap/runtime_configuration.py",
+          "successor": "declared runtime configuration precedence resolved as transformation data",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DisplayOutput.java",
+          "lines": 394,
+          "sibling": "languages/python/src/scenario_kernel/kernel/bootstrap/display_output.py",
+          "successor": "declared display-block document emitted by the generic display emitter",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/InvocationBoot.java",
+          "lines": 816,
+          "sibling": "languages/python/src/scenario_kernel/kernel/bootstrap/invocation_boot.py",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "revisitTrigger": "sej-slice-2-envelope-construction"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/AuthorityRead.java",
+          "lines": 256,
+          "sibling": "languages/python/src/scenario_kernel/kernel/bootstrap/authority_read.py",
+          "successor": "declared authority and read-dispatch rows resolved through the declared-read port",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeliveryRead.java",
+          "lines": 72,
+          "sibling": "languages/python/src/scenario_kernel/kernel/bootstrap/delivery_read.py",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "revisitTrigger": "sej-slice-2-envelope-construction"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeclaredOperationCarrier.java",
+          "lines": 239,
+          "sibling": "languages/python/src/scenario_kernel/kernel/bootstrap/declared_operation_carrier.py",
+          "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/CommandCarrier.java",
+          "lines": 571,
+          "linesBefore": 115,
+          "sibling": "languages/python/src/scenario_kernel/kernel/bootstrap/command_carrier.py",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        }
+      ]
+    },
+    {
+      "amendmentId": "java-kernel-parity-waves-4-5",
+      "recordedAt": "2026-11-30",
+      "requestRef": "docs/request-java-kernel-parity.md",
+      "reason": "Nested invocation re-enters the boot (InvocationBoot +30, DeclaredOperationCarrier +3), the entry dispatches the installer verbs (KernelEntry +7), and the java installer and acceptance join the kernel boundary with their python siblings' classification, successor and revisit trigger. ProjectedCapabilityInvocationProvider.java is an INTERPRETER boundary as its csharp sibling is.",
+      "ceilingBefore": {
+        "files": 59,
+        "lines": 16429
+      },
+      "ceilingAfter": {
+        "files": 61,
+        "lines": 17865
+      },
+      "entries": [
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/KernelEntry.java",
+          "lines": 1080,
+          "linesBefore": 1073
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/InvocationBoot.java",
+          "lines": 846,
+          "linesBefore": 816
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeclaredOperationCarrier.java",
+          "lines": 242,
+          "linesBefore": 239
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/install/KernelInstall.java",
+          "lines": 1011,
+          "sibling": "languages/python/src/scenario_kernel/kernel/install/kernel_install.py",
+          "successor": "declared installer lifecycle graph over the native file and digest effect ports",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/install/KernelAcceptance.java",
+          "lines": 385,
+          "sibling": "languages/python/src/scenario_kernel/kernel/install/kernel_acceptance.py",
+          "successor": "shared sfx-kernel-acceptance-suite decision body executed by the admitted transformation engine (acceptance pilot)",
+          "revisitTrigger": "sej-slice-1-acceptance"
+        }
+      ]
+    }
+  ],
   "classCSuccessor": "admitted semantic executable JSON executed by each boundary's admitted interpreter, with digest parity across the admitted corpus before the recorded hand-authored body is deleted",
   "boundaries": [
     {
@@ -393,7 +549,111 @@
       "language": "java",
       "manifestRef": "languages/java/binding/scenario-kernel-java.binding.json",
       "boundaryPath": "languages/java/src/main/java/scenario/kernel/kernel",
-      "role": "INTERPRETER"
+      "role": "CLASS_C_HOME",
+      "primitiveSurface": [
+        "languages/java/src/main/java/scenario/kernel/kernel/DispositionResolver.java",
+        "languages/java/src/main/java/scenario/kernel/kernel/ScenarioKernel.java",
+        "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/CliInvocationContract.java",
+        "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/MechanicRegistry.java"
+      ],
+      "entries": [
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/CommandCarrier.java",
+          "lines": 571,
+          "classification": "dto-stitching",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/KernelObservation.java",
+          "lines": 512,
+          "classification": "rendering",
+          "successor": "declared display-block document emitted by the generic display emitter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/KernelEntry.java",
+          "lines": 1080,
+          "classification": "orchestration",
+          "successor": "declared command carrier graph (execution-pattern.v1 sequence/selection/broadcast/failure) resolved by the admitted pattern interpreter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/ResidentDelivery.java",
+          "lines": 449,
+          "classification": "orchestration",
+          "successor": "declared command carrier graph (execution-pattern.v1 sequence/selection/broadcast/failure) resolved by the admitted pattern interpreter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/RuntimeConfiguration.java",
+          "lines": 134,
+          "classification": "validation",
+          "successor": "declared runtime configuration precedence resolved as transformation data",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DisplayOutput.java",
+          "lines": 394,
+          "classification": "rendering",
+          "successor": "declared display-block document emitted by the generic display emitter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/InvocationBoot.java",
+          "lines": 846,
+          "classification": "dto-stitching",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-2-envelope-construction"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/AuthorityRead.java",
+          "lines": 256,
+          "classification": "admission-chain",
+          "successor": "declared authority and read-dispatch rows resolved through the declared-read port",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeliveryRead.java",
+          "lines": 72,
+          "classification": "dto-stitching",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-2-envelope-construction"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeclaredOperationCarrier.java",
+          "lines": 242,
+          "classification": "admission-chain",
+          "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/install/KernelInstall.java",
+          "lines": 1011,
+          "classification": "admission-chain",
+          "successor": "declared installer lifecycle graph over the native file and digest effect ports",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/install/KernelAcceptance.java",
+          "lines": 385,
+          "classification": "validation",
+          "successor": "shared sfx-kernel-acceptance-suite decision body executed by the admitted transformation engine (acceptance pilot)",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-1-acceptance"
+        }
+      ]
     },
     {
       "language": "java",
@@ -447,6 +707,18 @@
       "language": "java",
       "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
       "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphScheduler.java",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/ExecutionPatternResolvers.java",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/ProjectedCapabilityInvocationProvider.java",
       "role": "INTERPRETER"
     },
     {

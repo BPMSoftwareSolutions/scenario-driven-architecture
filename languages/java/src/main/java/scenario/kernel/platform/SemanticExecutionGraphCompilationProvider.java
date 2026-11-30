@@ -1,5 +1,7 @@
 package scenario.kernel.platform;
 
+import scenario.kernel.adapters.CompiledPlanCache;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -7,7 +9,30 @@ import java.util.Map;
 public final class SemanticExecutionGraphCompilationProvider {
     private static final SemanticExecutionGraphCompiler COMPILER = new SemanticExecutionGraphCompiler();
 
+    // The declared sources members are exactly the members the compiler reads.
+    // The invocation carrier threads the request input through the graph
+    // source as a sibling `input` member; it is execution input, never
+    // authority, so the duck-typed fast path normalizes to the declared member
+    // set instead of returning the object whole (U12).
+    private static final List<String> DECLARED_SOURCES_MEMBERS = List.of(
+        "scenarios", "transitions", "executionAuthorities", "interfaceAuthority",
+        "semanticTransformations", "scenarioOutcomes", "edgeGroups", "recurrenceAuthorities",
+        "graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures",
+        "readyArbitration", "sourceRefs", "eventPorts", "mechanicRegistry", "authorityDigest");
+
     private SemanticExecutionGraphCompilationProvider() {}
+
+    private static Map<String, Object> declaredSources(Map<String, Object> input, Map<?, ?> capability) {
+        Map<String, Object> declaredCapability = new LinkedHashMap<>();
+        declaredCapability.put("capabilityId", capability.get("capabilityId"));
+        declaredCapability.put("rootScenarioId", capability.get("rootScenarioId"));
+        Map<String, Object> sources = new LinkedHashMap<>();
+        sources.put("capability", declaredCapability);
+        for (String member : DECLARED_SOURCES_MEMBERS) {
+            if (input.get(member) != null) sources.put(member, input.get(member));
+        }
+        return sources;
+    }
 
     public static Map<String, Object> compilationSources(Object input) {
         if (!(input instanceof Map<?, ?> rawInput)) {
@@ -18,7 +43,7 @@ public final class SemanticExecutionGraphCompilationProvider {
         if (capabilityValue instanceof Map<?, ?> capability
             && capability.get("capabilityId") instanceof String
             && inputMap.get("scenarios") instanceof List<?>) {
-            return inputMap;
+            return declaredSources(inputMap, capability);
         }
         Map<String, Object> graph = inputMap.get("authorityGraph") instanceof Map<?, ?> rawGraph ? cast(rawGraph) : inputMap;
         Object capabilityId = capabilityValue instanceof Map<?, ?> capabilityMap
@@ -56,11 +81,27 @@ public final class SemanticExecutionGraphCompilationProvider {
     }
 
     public static Map<String, Object> compileSemanticExecutionGraph(Map<String, Object> configuration, Object input) {
-        Map<String, Object> compiled = COMPILER.compile(compilationSources(input));
-        Map<String, Object> graph = cast(compiled.get("graph"));
-        Map<String, Object> result = new LinkedHashMap<>(compiled);
-        result.put("canonicalGraph", graph);
-        result.put("canonicalGraphDigest", GraphNormalizer.canonicalGraphDigest(graph));
+        return compileThrough(CompiledPlanCache.PROCESS, input);
+    }
+
+    /**
+     * One compile of the declared sources through {@code plans}: a held plan,
+     * or the compiler's (compiled-plan cache rules P1-P4).
+     */
+    public static Map<String, Object> compileThrough(CompiledPlanCache plans, Object input) {
+        Map<String, Object> sources = compilationSources(input);
+        CompiledPlanCache.Plan plan = plans.resolve(sources, () -> {
+            Map<String, Object> built = COMPILER.compile(sources);
+            return new CompiledPlanCache.Plan(built, GraphNormalizer.canonicalGraphDigest(cast(built.get("graph"))));
+        });
+        // The realization overlay must carry the canonical graph digest, so the
+        // compile boundary returns the digest the data side binds into the
+        // overlay. It also names the graph `canonicalGraph` and passes the
+        // invocation input through, so a read -> compile -> execute chain
+        // threads one carrier value.
+        Map<String, Object> result = new LinkedHashMap<>(plan.compiled());
+        result.put("canonicalGraph", plan.compiled().get("graph"));
+        result.put("canonicalGraphDigest", plan.digest());
         if (input instanceof Map<?, ?> inputMap && inputMap.containsKey("input")) {
             result.put("input", inputMap.get("input"));
         }

@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sidefx.local/schemas/sfx-kernel-install-manifest.v1.schema.json",
+  "title": "SideFX kernel install manifest",
+  "type": "object",
+  "required": [
+    "manifestType", "kernelLanguage", "kernelSpecification", "hostOs", "hostArch", "rid",
+    "entryPoint", "entryArgs", "carrierContract", "observationChannel", "sdaRevision",
+    "publishCommand", "artifactDigest", "manifestDigest", "stagedDependencies"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "manifestType": { "const": "sfx-kernel-install-manifest.v1" },
+    "kernelLanguage": { "enum": ["csharp", "node", "python", "java"] },
+    "kernelSpecification": { "type": "string", "minLength": 1 },
+    "hostOs": { "enum": ["windows", "macos", "linux"] },
+    "hostArch": { "enum": ["x64", "arm64"] },
+    "rid": { "enum": ["win-x64", "osx-x64", "osx-arm64", "linux-x64", "linux-arm64"] },
+    "entryPoint": { "type": "string", "minLength": 1 },
+    "entryInterpreter": { "type": ["string", "null"] },
+    "entryArgs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Process arguments. The token {installRoot} is replaced by the switcher with the admitted install root."
+    },
+    "stagedDependencies": {
+      "type": "array",
+      "description": "The runtime dependencies the installer staged into the install root and checked present before admission.",
+      "items": {
+        "type": "object",
+        "required": ["name", "kind"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "version": { "type": ["string", "null"] },
+          "kind": { "enum": ["npm-module", "npm-module-optional", "python-distribution", "dotnet-assembly"] }
+        }
+      }
+    },
+    "carrierContract": { "const": "sfx-command-delivery.v1" },
+    "observationChannel": {
+      "type": "object",
+      "required": ["stream", "prefix", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "stream": { "enum": ["stderr", "stdout"] },
+        "prefix": { "type": "string" },
+        "status": { "enum": ["OFFERED", "OWED"] }
+      }
+    },
+    "sdaRevision": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "sourceState": { "enum": ["clean", "working-tree"] },
+    "publishCommand": { "type": "string", "minLength": 1 },
+    "artifactDigest": { "$ref": "#/$defs/digest" },
+    "manifestDigest": { "$ref": "#/$defs/digest" },
+    "vaultRealization": {
+      "type": "object",
+      "required": ["providerProfileId", "keystore", "storeLocator", "module", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "providerProfileId": { "type": "string", "minLength": 1 },
+        "keystore": { "type": "string", "minLength": 1 },
+        "storeLocator": { "type": "string", "minLength": 1 },
+        "module": { "type": "string", "minLength": 1 },
+        "credentialReferences": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "The credential reference names the declared vault serves, stamped from the estate's config/kernel-vault-references.json at install time; acceptance scrubs exactly these names from the child environment and fails closed when the field is absent."
+        },
+        "bootCredentialReference": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The estate-declared boot credential reference, stamped at install time; provision resolves it when --reference-name is omitted."
+        },
+        "status": { "enum": ["OBSERVED", "OWED"] }
+      }
+    },
+    "parity": {
+      "type": "object",
+      "required": ["fixture", "observedPathDigest", "canonicalGraphDigest", "realizedGraphDigest"],
+      "additionalProperties": false,
+      "properties": {
+        "fixture": { "type": "string", "minLength": 1 },
+        "observedPathDigest": { "$ref": "#/$defs/digest" },
+        "canonicalGraphDigest": { "$ref": "#/$defs/digest" },
+        "realizedGraphDigest": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "conformanceReceipt": { "type": "string", "minLength": 1 },
+    "publishedAt": { "type": "string", "format": "date-time" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kernelLanguage": { "const": "java" } }, "required": ["kernelLanguage"] },
+      "then": {
+        "description": "The java kernel holds no credential store, vault or keychain (KV-005) and no third-party runtime dependency: it declares no vault realization and stages nothing beside its own build. No live java run has recorded parity or a conformance receipt, so neither is required.",
+        "not": { "required": ["vaultRealization"] },
+        "properties": { "stagedDependencies": { "maxItems": 0 } }
+      },
+      "else": {
+        "required": ["vaultRealization", "parity", "conformanceReceipt"],
+        "properties": { "stagedDependencies": { "minItems": 1 } }
+      }
+    }
+  ],
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}

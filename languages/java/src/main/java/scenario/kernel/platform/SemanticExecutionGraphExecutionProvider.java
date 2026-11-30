@@ -2,8 +2,11 @@ package scenario.kernel.platform;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import scenario.kernel.adapters.DeclaredProviderOperation;
 
 public final class SemanticExecutionGraphExecutionProvider {
     private static final String NATIVE_CONTRACT_ADMISSION_ID = "sda-schema-contract-admission.v1";
@@ -11,11 +14,6 @@ public final class SemanticExecutionGraphExecutionProvider {
     @FunctionalInterface
     public interface ProviderResolver {
         SemanticExecutionGraphScheduler.Provider resolve(Map<String, Object> binding, Map<String, Object> configuration) throws Exception;
-    }
-
-    @FunctionalInterface
-    public interface DeclaredProviderResolver {
-        SemanticExecutionGraphScheduler.Provider resolve(Map<String, Object> entry, Map<String, Object> configuration) throws Exception;
     }
 
     private SemanticExecutionGraphExecutionProvider() {}
@@ -27,7 +25,17 @@ public final class SemanticExecutionGraphExecutionProvider {
     ) throws Exception {
         Map<String, Object> resolvedConfiguration = configuration == null ? Map.of() : configuration;
         Map<String, Object> resolvedContext = context == null ? Map.of() : context;
-        Map<String, Object> plan = resolvePlan(input, resolvedConfiguration);
+        // The registry's declared providers join the runner's own; a profile both
+        // declare is refused as a duplicate by the declared-provider resolver (D15).
+        if (resolvedContext.get("declaredProviders") instanceof List<?> declaredProviders && !declaredProviders.isEmpty()) {
+            List<Object> joined = new ArrayList<>();
+            if (resolvedConfiguration.get("providers") instanceof List<?> own) joined.addAll(own);
+            joined.addAll(declaredProviders);
+            Map<String, Object> merged = new LinkedHashMap<>(resolvedConfiguration);
+            merged.put("providers", joined);
+            resolvedConfiguration = merged;
+        }
+        Map<String, Object> plan = resolvePlan(input, resolvedConfiguration, resolvedContext);
         Map<String, SemanticExecutionGraphScheduler.Provider> providers = resolveProviders(plan, resolvedConfiguration, resolvedContext);
         Object caseInput;
         if (input instanceof Map<?, ?> inputMap && inputMap.containsKey("input")) {
@@ -39,8 +47,13 @@ public final class SemanticExecutionGraphExecutionProvider {
         }
         String rootExecutionId = resolvedContext.get("rootExecutionId") instanceof String contextRoot ? contextRoot
             : resolvedConfiguration.get("rootExecutionId") instanceof String declaredRoot ? declaredRoot : null;
+        // The carrier's testimony sink, when the invocation declares one (python
+        // execution provider's on_testimony): the scheduler emits each record to it.
+        SemanticExecutionGraphScheduler.TestimonySink testimony =
+            resolvedContext.get("onTestimony") instanceof SemanticExecutionGraphScheduler.TestimonySink sink ? sink : null;
         SemanticExecutionGraphScheduler.Options options = SemanticExecutionGraphScheduler.Options.builder(providers)
             .admitContract(resolveContractAdmission(plan, resolvedContext))
+            .testimonySink(testimony)
             .build();
         return new SemanticExecutionGraphScheduler(plan, options).execute(caseInput, rootExecutionId);
     }
@@ -61,7 +74,7 @@ public final class SemanticExecutionGraphExecutionProvider {
         return null;
     }
 
-    private static Map<String, Object> resolvePlan(Object input, Map<String, Object> configuration) {
+    private static Map<String, Object> resolvePlan(Object input, Map<String, Object> configuration, Map<String, Object> context) {
         Object carrierValue = input instanceof Map<?, ?> inputMap && inputMap.get("plan") instanceof Map<?, ?> plan
             ? plan : input;
         if (!(carrierValue instanceof Map<?, ?> rawCarrier)) {
@@ -79,35 +92,8 @@ public final class SemanticExecutionGraphExecutionProvider {
         if (carrier.get("realizationOverlay") instanceof Map<?, ?> rawOverlay) {
             overlay = cast(rawOverlay);
         } else {
-            Object bindingsValue = configuration.get("overlayBindings");
-            if (!(bindingsValue instanceof List<?> declaredBindings)) {
-                throw new IllegalStateException("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING");
-            }
-            List<Object> bindings = new ArrayList<>();
-            boolean nativeDeclared = false;
-            for (Object item : declaredBindings) {
-                bindings.add(item);
-                if (item instanceof Map<?, ?> entry
-                    && NATIVE_CONTRACT_ADMISSION_ID.equals(String.valueOf(entry.get("mechanicId")))) {
-                    nativeDeclared = true;
-                }
-            }
-            if (!nativeDeclared) {
-                Map<String, Object> nativeBinding = new LinkedHashMap<>();
-                nativeBinding.put("mechanicId", NATIVE_CONTRACT_ADMISSION_ID);
-                nativeBinding.put("providerProfileId", NATIVE_CONTRACT_ADMISSION_ID);
-                nativeBinding.put("providerProfileDigest", "sha256:" + "0".repeat(64));
-                nativeBinding.put("implementationRef", "kernel:native-contract-admission");
-                bindings.add(nativeBinding);
-            }
-            Map<String, Object> rule = new LinkedHashMap<>();
-            rule.put("targetId", configuration.get("targetId"));
-            rule.put("overlayId", configuration.get("overlayId"));
-            rule.put("bindings", bindings);
-            Map<String, Object> overlayInput = new LinkedHashMap<>();
-            overlayInput.put("canonicalGraph", graph);
-            overlayInput.put("canonicalGraphDigest", digest);
-            overlay = SemanticExecutionGraphOverlayProvider.buildSemanticExecutionGraphOverlay(rule, overlayInput);
+            overlay = realizeOverlay(graph, digest, configuration, context);
+            if (overlay == null) throw new IllegalStateException("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING");
         }
         Map<String, Object> mergedOverlay = new LinkedHashMap<>(overlay);
         if (mergedOverlay.get("canonicalGraphDigest") == null) mergedOverlay.put("canonicalGraphDigest", digest);
@@ -129,6 +115,63 @@ public final class SemanticExecutionGraphExecutionProvider {
             plan.put("contractCatalog", contractCatalog);
         }
         return plan;
+    }
+
+    /**
+     * The overlay a graph runner realizes for a plan that carries none (python
+     * {@code realize_overlay}): from its own {@code overlayBindings} and the
+     * registry's ({@code declaredOverlayBindings}, declared-read port rule D15),
+     * or null when neither declares a rule. Every realization of a delivery's
+     * plan uses this, so the plan that runs and the plan its evidence names are
+     * one.
+     */
+    public static Map<String, Object> realizeOverlay(
+        Map<String, Object> graph, String digest, Map<String, Object> configuration, Map<String, Object> context
+    ) {
+        Map<String, Object> resolvedConfiguration = configuration == null ? Map.of() : configuration;
+        Object bindingsValue = resolvedConfiguration.get("overlayBindings");
+        List<?> registryRules = context != null && context.get("declaredOverlayBindings") instanceof List<?> rules
+            ? rules : List.of();
+        if (!(bindingsValue instanceof List<?>) && registryRules.isEmpty()) return null;
+        List<Object> bindings = new ArrayList<>(bindingsValue instanceof List<?> declaredBindings ? declaredBindings : List.of());
+        // The registry's rules join the runner's; a mechanic both bind is a
+        // conflict, never a silent override (declared-read port rule D15).
+        Set<Object> ruled = new LinkedHashSet<>();
+        for (Object item : bindings) {
+            if (item instanceof Map<?, ?> entry) ruled.add(entry.get("mechanicId"));
+        }
+        for (Object item : registryRules) {
+            if (!(item instanceof Map<?, ?> entry) || !(entry.get("mechanicId") instanceof String mechanicId)) {
+                throw new IllegalStateException("SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_INVALID");
+            }
+            if (!ruled.add(mechanicId)) {
+                throw new IllegalStateException("SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_DUPLICATE:" + mechanicId);
+            }
+            bindings.add(item);
+        }
+        boolean nativeDeclared = false;
+        for (Object item : bindings) {
+            if (item instanceof Map<?, ?> entry
+                && NATIVE_CONTRACT_ADMISSION_ID.equals(String.valueOf(entry.get("mechanicId")))) {
+                nativeDeclared = true;
+            }
+        }
+        if (!nativeDeclared) {
+            Map<String, Object> nativeBinding = new LinkedHashMap<>();
+            nativeBinding.put("mechanicId", NATIVE_CONTRACT_ADMISSION_ID);
+            nativeBinding.put("providerProfileId", NATIVE_CONTRACT_ADMISSION_ID);
+            nativeBinding.put("providerProfileDigest", "sha256:" + "0".repeat(64));
+            nativeBinding.put("implementationRef", "kernel:native-contract-admission");
+            bindings.add(nativeBinding);
+        }
+        Map<String, Object> rule = new LinkedHashMap<>();
+        rule.put("targetId", resolvedConfiguration.get("targetId"));
+        rule.put("overlayId", resolvedConfiguration.get("overlayId"));
+        rule.put("bindings", bindings);
+        Map<String, Object> overlayInput = new LinkedHashMap<>();
+        overlayInput.put("canonicalGraph", graph);
+        overlayInput.put("canonicalGraphDigest", digest);
+        return SemanticExecutionGraphOverlayProvider.buildSemanticExecutionGraphOverlay(rule, overlayInput);
     }
 
     private static Map<String, SemanticExecutionGraphScheduler.Provider> resolveProviders(
@@ -168,31 +211,27 @@ public final class SemanticExecutionGraphExecutionProvider {
         Map<String, Object> configuration,
         Map<String, Object> context
     ) throws Exception {
-        Object contextProviders = context.get("providers");
-        if (contextProviders != null) return castProviders(contextProviders);
-        Object declared = configuration.get("providers");
-        if (declared instanceof List<?> entries) {
-            Object resolverValue = context.get("resolveDeclaredProvider");
-            if (!(resolverValue instanceof DeclaredProviderResolver resolver)) {
-                throw new IllegalStateException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING");
+        boolean hasBase = context.get("providers") != null;
+        Map<String, SemanticExecutionGraphScheduler.Provider> base = hasBase ? castProviders(context.get("providers")) : Map.of();
+        Set<String> requiredProfiles = new LinkedHashSet<>();
+        Object bindingsValue = plan.get("realizationOverlay") instanceof Map<?, ?> overlay
+            ? overlay.get("providerBindings") : null;
+        List<Map<String, Object>> bindings = new ArrayList<>();
+        if (bindingsValue instanceof List<?> declaredBindings) {
+            for (Object rawBinding : declaredBindings) {
+                Map<String, Object> binding = cast(rawBinding);
+                bindings.add(binding);
+                if (binding.get("providerProfileId") instanceof String profileId) requiredProfiles.add(profileId);
             }
-            Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
-            for (Object rawEntry : entries) {
-                Map<String, Object> entry = cast(rawEntry);
-                providers.put(String.valueOf(entry.get("providerProfileId")), resolver.resolve(entry, configuration));
-            }
-            return providers;
+        }
+        if (hasBase || configuration.get("providers") instanceof List<?>) {
+            return DeclaredProviderOperation.resolveDeclaredProviders(configuration, context, base, requiredProfiles);
         }
         Object resolverValue = context.get("resolveProvider");
         if (resolverValue instanceof ProviderResolver resolver) {
             Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
-            Object bindingsValue = plan.get("realizationOverlay") instanceof Map<?, ?> overlay
-                ? overlay.get("providerBindings") : null;
-            if (bindingsValue instanceof List<?> bindings) {
-                for (Object rawBinding : bindings) {
-                    Map<String, Object> binding = cast(rawBinding);
-                    providers.put(String.valueOf(binding.get("providerProfileId")), resolver.resolve(binding, configuration));
-                }
+            for (Map<String, Object> binding : bindings) {
+                providers.put(String.valueOf(binding.get("providerProfileId")), resolver.resolve(binding, configuration));
             }
             return providers;
         }

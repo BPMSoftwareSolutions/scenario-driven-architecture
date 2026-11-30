@@ -511,6 +511,13 @@ Required fields (`sfx-kernel-install-manifest.v1.schema.json:6-11`):
 `rid [win-x64, osx-x64, osx-arm64, linux-x64, linux-arm64]`,
 `carrierContract = sfx-command-delivery.v1`.
 
+Later (2026-11-30, [request-java-kernel-parity.md](request-java-kernel-parity.md)):
+the schema now has a fourth home (`languages/java/src/main/java/scenario/kernel/kernel/install/`)
+and admits `kernelLanguage: java`. For java only, `vaultRealization` is absent and
+`stagedDependencies` is empty (KV-005; no third-party dependency), and `parity` and
+`conformanceReceipt` are optional. The required list above still holds unchanged for csharp, node
+and python, now under the schema's `else` branch.
+
 ### 4.3 Digests
 
 - `artifactDigest` is a deterministic manifest-of-tree digest:

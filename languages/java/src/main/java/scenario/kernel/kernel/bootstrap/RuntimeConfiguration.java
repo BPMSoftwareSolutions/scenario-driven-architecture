@@ -1,0 +1,134 @@
+package scenario.kernel.kernel.bootstrap;
+
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import scenario.kernel.adapters.JsonDocuments;
+
+/**
+ * Kernel boot configuration (python {@code kernel/bootstrap/runtime_configuration.py}).
+ *
+ * <p>This is resolver (0) boot configuration, not declared capability meaning:
+ * the kernel root, the host's provider authority, the delivery's bounds and the
+ * observation channel's bounds. The Java kernel resolves its own root from its
+ * code location.
+ *
+ * <p>The Java kernel carries no database ground, data access or credential
+ * store (KV-001, KV-002, KV-005; docs/request-java-kernel-parity.md section
+ * 2): the members that configure them in the other kernels (the connection
+ * credential reference, the credential vault, the query row limit, the data
+ * access authority, the declared-change mode) configure nothing here and, as
+ * every member this configuration does not declare, are not retained. A file
+ * that still names a connection environment variable is rejected, as in every
+ * kernel: the retired environment contract is not a lookalike the boot honors.
+ */
+public final class RuntimeConfiguration {
+    public static final String RUNTIME_CONFIGURATION_TYPE = "sfx-database-memory-runtime.v1";
+    /** The boot's request bound; the entry's default delivery bound is the same value. */
+    public static final int DEFAULT_REQUEST_TIMEOUT_MS = 600000;
+
+    private static volatile Path kernelRoot;
+
+    private RuntimeConfiguration() {}
+
+    /** How many tagged envelopes a resident kernel serves at once (resident delivery R2). */
+    public record ResidentBounds(int concurrentEnvelopes) {
+        public static final ResidentBounds DEFAULT = new ResidentBounds(1);
+    }
+
+    /**
+     * The boot configuration: root, the host's provider authority, the request
+     * bound and the delivery bounds. A null bound keeps the declared defaults.
+     */
+    public record KernelBootConfiguration(
+        Path sdaRoot,
+        int requestTimeoutMs,
+        Path providerAuthorityPath,
+        ObservationChannel.ObservationBounds observation,
+        ResidentBounds resident) {}
+
+    /**
+     * The {@code resident} object of the runtime configuration is host data: an
+     * absent member keeps its default; an unknown member, or one that is not an
+     * integer within its range, rejects the configuration.
+     */
+    public static ResidentBounds residentBounds(Object declared) {
+        if (!(declared instanceof Map<?, ?> members)) throw rejected();
+        for (Object key : members.keySet()) {
+            if (!"concurrentEnvelopes".equals(key)) throw rejected();
+        }
+        if (!members.containsKey("concurrentEnvelopes")) return ResidentBounds.DEFAULT;
+        Object value = members.get("concurrentEnvelopes");
+        if (!(value instanceof Long || value instanceof Integer || value instanceof Short || value instanceof Byte)) {
+            throw rejected();
+        }
+        long bound = ((Number) value).longValue();
+        if (bound < 1 || bound > 64) throw rejected();
+        return new ResidentBounds((int) bound);
+    }
+
+    /** The kernel's own root: the nearest ancestor of its code location that holds kernel/ and languages/. */
+    public static Path sdaKernelRoot() {
+        Path root = kernelRoot;
+        if (root != null) return root;
+        Path current;
+        try {
+            current = Path.of(RuntimeConfiguration.class.getProtectionDomain().getCodeSource().getLocation().toURI())
+                .toAbsolutePath();
+        } catch (URISyntaxException | SecurityException | NullPointerException error) {
+            throw new IllegalStateException("SDA_KERNEL_ROOT_NOT_FOUND", error);
+        }
+        while (current != null) {
+            if (Files.isDirectory(current.resolve("kernel")) && Files.isDirectory(current.resolve("languages"))) {
+                kernelRoot = current;
+                return current;
+            }
+            current = current.getParent();
+        }
+        throw new IllegalStateException("SDA_KERNEL_ROOT_NOT_FOUND");
+    }
+
+    public static KernelBootConfiguration readKernelBootConfiguration() {
+        return new KernelBootConfiguration(sdaKernelRoot(), DEFAULT_REQUEST_TIMEOUT_MS, null, null, null);
+    }
+
+    /**
+     * Reads a declared boot configuration file. Only the members above are boot
+     * configuration, and a relative {@code sdaRoot} or {@code providerAuthorityPath}
+     * resolves against the file. Unknown members are not retained.
+     */
+    public static KernelBootConfiguration readRuntimeConfiguration(Path configurationFile) throws java.io.IOException {
+        Path file = configurationFile.toAbsolutePath().normalize();
+        Object parsed = JsonDocuments.read(file);
+        if (!(parsed instanceof Map<?, ?> declared)
+            || !RUNTIME_CONFIGURATION_TYPE.equals(declared.get("configurationType"))) {
+            throw rejected();
+        }
+        if (declared.get("connectionEnvironmentVariable") != null) throw rejected();
+        KernelBootConfiguration defaults = readKernelBootConfiguration();
+        Path directory = file.getParent();
+        Path sdaRoot = declared.get("sdaRoot") instanceof String root
+            ? directory.resolve(root).toAbsolutePath().normalize()
+            : defaults.sdaRoot();
+        Object requestTimeout = declared.containsKey("requestTimeoutMs")
+            ? declared.get("requestTimeoutMs") : (long) defaults.requestTimeoutMs();
+        if (!(requestTimeout instanceof Long || requestTimeout instanceof Integer)
+            || ((Number) requestTimeout).longValue() != (int) ((Number) requestTimeout).longValue()) {
+            throw rejected();
+        }
+        Path providerAuthorityPath = declared.get("providerAuthorityPath") instanceof String authority && !authority.isEmpty()
+            ? directory.resolve(authority).toAbsolutePath().normalize()
+            : defaults.providerAuthorityPath();
+        return new KernelBootConfiguration(
+            sdaRoot,
+            (int) ((Number) requestTimeout).longValue(),
+            providerAuthorityPath,
+            declared.containsKey("observation") ? ObservationChannel.observationBounds(declared.get("observation")) : null,
+            declared.containsKey("resident") ? residentBounds(declared.get("resident")) : null);
+    }
+
+    private static IllegalArgumentException rejected() {
+        return new IllegalArgumentException("RUNTIME_CONFIGURATION_REJECTED");
+    }
+}

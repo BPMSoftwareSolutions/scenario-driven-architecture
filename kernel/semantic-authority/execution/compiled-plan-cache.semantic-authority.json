@@ -8,7 +8,8 @@
     "producers": [
       "csharp",
       "node",
-      "python"
+      "python",
+      "java"
     ]
   },
   "law": "U12 (the compilers hash the declared sources only, so a compiled plan does not depend on the invocation input); the declaration cache (docs/request-declaration-generation-cache.md) is the precedent for a resident kernel resolving a declaration once.",
@@ -32,7 +33,7 @@
       },
       {
         "ruleId": "P5.parity",
-        "statement": "P1-P4 hold in csharp, node and python."
+        "statement": "P1-P4 hold in csharp, node, python and java."
       }
     ]
   },

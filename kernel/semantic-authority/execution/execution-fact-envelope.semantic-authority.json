@@ -10,7 +10,7 @@
       "estate-activity-result.v1"
     ],
     "records": "Every execution fact a runtime producer emits and every fact the admitting host retains on the run lane. The vocabulary and identity rules here are language-neutral authority; each runtime is a producer bound to it, and parity is measured per mechanic.",
-    "producers": ["csharp", "node", "python"]
+    "producers": ["csharp", "node", "python", "java"]
   },
   "law": "producer-envelope",
   "rule": {

@@ -6,14 +6,14 @@
   "obligationTargets": [
     "csharp",
     "node",
-    "python"
+    "python",
+    "java"
   ],
   "outsideObligationTargets": [
     "go",
-    "java",
     "cpp"
   ],
-  "outsideObligationNote": "AGENTS.md records go, java and cpp outside the three-language obligation. Their supplier entries are reported, never used to satisfy an obligation target.",
+  "outsideObligationNote": "AGENTS.md records go and cpp outside the four-language obligation (csharp, node, python, java). Their supplier entries are reported, never used to satisfy an obligation target.",
   "supplierPrefixes": [
     "sda-csharp-",
     "sda-python-",
@@ -148,7 +148,8 @@
     "sda-canonical-capability-feature-resolution-port.v1": "Node-only canonical capability feature resolution.",
     "sda-governed-serial-execution-port.v1": "Node-only governed serial execution.",
     "sda-os-environment-credential-port.v1": "Node-only fixed-order OS-environment credential source; csharp and python resolve credentials through the vault/external-reference capability but do not declare this source port.",
-    "sda-json-query-cli.v1": "Node-only JSON query CLI; csharp exposes declared queries through the SDK and python through the consumer platform, but neither declares this query-CLI capability."
+    "sda-json-query-cli.v1": "Node-only JSON query CLI; csharp exposes declared queries through the SDK and python through the consumer platform, but neither declares this query-CLI capability.",
+    "sda-governed-filesystem-output-port.v1": "KV-004 ledgered surface: java carries no kernel filesystem-output supplier by law (docs/request-java-kernel-parity.md section 2.2; ADR-0019). The gap closes when KV-004 moves the csharp, node and python suppliers to host/consumer provider modules, not when java adds one."
   },
   "mandatoryMechanicsAuthorityRef": "kernel/semantic-authority/consumer/sda-platform-mechanic-parity.semantic-authority.json",
   "status": "draft",

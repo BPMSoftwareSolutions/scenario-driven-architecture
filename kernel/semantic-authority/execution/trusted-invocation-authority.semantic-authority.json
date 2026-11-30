@@ -13,7 +13,7 @@
       "the nested capability invocation carrier",
       "the per-language runtime verifier mechanics"
     ],
-    "producers": ["csharp", "node", "python"],
+    "producers": ["csharp", "node", "python", "java"],
     "estateReference": "sfx-embody docs/request-trusted-objective-invocation-authority.md - the request this declaration admits"
   },
   "law": "opaque-context-bounded-decision",
@@ -49,7 +49,8 @@
     "implementations": {
       "csharp": { "module": "languages/csharp/src/ScenarioKernel/bootstrap/TrustedInvocationAuthority.cs", "entry": "VerifyTrustedInvocation" },
       "node": { "module": "languages/typescript/src/kernel/bootstrap/trusted-invocation-authority.mjs", "entry": "verifyTrustedInvocation" },
-      "python": { "module": "languages/python/src/scenario_kernel/kernel/bootstrap/trusted_invocation_authority.py", "entry": "verify_trusted_invocation" }
+      "python": { "module": "languages/python/src/scenario_kernel/kernel/bootstrap/trusted_invocation_authority.py", "entry": "verify_trusted_invocation" },
+      "java": { "module": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/TrustedInvocationAuthority.java", "entry": "verifyTrustedInvocation" }
     }
   },
   "rationale": "The invocation boundary contract requires explicit action, independent read/invoke authority and reconciliation without resubmission; the execution ingress contract requires that authoritative attribution is captured and never inferred. Neither is expressible while the runtime has no trusted context channel and no bounded decision: a caller or model could assert origin, scope or budget with nothing to verify it against. This authority declares the one language-neutral behavior contract - opaque context in, bounded decision out, no effect before the gate - so every projected runtime carries and enforces it identically.",

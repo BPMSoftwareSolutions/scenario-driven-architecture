@@ -55,11 +55,111 @@
       "factory": true
     },
     {
+      "providerProfileId": "sda-declared-change-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/SemanticExecutionGraphDeclaredChangeProvider.java",
+      "providerExport": "createDeclaredChangeProvider",
+      "factory": true
+    },
+    {
       "providerProfileId": "sda-platform-effect-graph-provider.v1",
       "effectClassification": "effect",
       "providerModule": "platform/SemanticExecutionGraphEffectProvider.java",
       "providerExport": "createPlatformEffectProvider",
       "factory": true
+    },
+    {
+      "providerProfileId": "node:provider:sda-node-consumer-runtime.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/RequestNamedCapabilityInvocationProvider.java",
+      "providerExport": "createRequestNamedCapabilityInvocationProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "csharp:provider:sda-node-consumer-runtime.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/RequestNamedCapabilityInvocationProvider.java",
+      "providerExport": "createRequestNamedCapabilityInvocationProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "generic-capability-invocation-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/RequestNamedCapabilityInvocationProvider.java",
+      "providerExport": "createRequestNamedCapabilityInvocationProvider",
+      "factory": true
+    }
+  ],
+  "executionPatterns": [
+    {
+      "patternType": "sequence",
+      "providerModule": "platform/ExecutionPatternResolvers.java",
+      "providerExport": "executeSequence",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "selection",
+      "providerModule": "platform/ExecutionPatternResolvers.java",
+      "providerExport": "executeSelection",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "broadcast",
+      "providerModule": "platform/ExecutionPatternResolvers.java",
+      "providerExport": "executeBroadcast",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "join",
+      "providerModule": "platform/ExecutionPatternResolvers.java",
+      "providerExport": "executeJoin",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "recurrence",
+      "providerModule": "platform/ExecutionPatternResolvers.java",
+      "providerExport": "executeRecurrence",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "return",
+      "providerModule": "platform/ExecutionPatternResolvers.java",
+      "providerExport": "executeReturn",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "failure",
+      "providerModule": "platform/ExecutionPatternResolvers.java",
+      "providerExport": "executeFailure",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "cancellation",
+      "providerModule": "platform/ExecutionPatternResolvers.java",
+      "providerExport": "executeCancellation",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "decomposition",
+      "providerModule": "platform/ExecutionPatternResolvers.java",
+      "providerExport": "executeDecomposition",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "for-each",
+      "providerModule": "platform/ExecutionPatternResolvers.java",
+      "providerExport": "executeForEach",
+      "mode": "execute",
+      "effectClassification": "pure"
     }
   ],
   "contractAdmissions": [
@@ -109,19 +209,69 @@
     {
       "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
       "kind": "direct",
-      "providerModule": "platform/SemanticExecutionGraphConsumerHost.java",
+      "providerModule": "platform/GovernedEffectPorts.java",
       "providerExport": "bindExternalCredentialReference",
       "invocation": "effects"
     },
     {
       "platformCapabilityId": "sda-governed-http-exchange-port.v1",
       "kind": "direct",
-      "providerModule": "platform/SemanticExecutionGraphConsumerHost.java",
+      "providerModule": "platform/GovernedEffectPorts.java",
       "providerExport": "observeGovernedHttpExchange",
       "invocation": "effects"
+    },
+    {
+      "platformCapabilityId": "sda-declarative-value-port.v1",
+      "kind": "direct",
+      "providerModule": "platform/DeclarativeMechanics.java",
+      "providerExport": "declaredOutcome",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-authority-transformation-port.v1",
+      "kind": "direct",
+      "providerModule": "platform/DeclarativeMechanics.java",
+      "providerExport": "authorityTransformation",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-projected-capability-invocation-port.v2",
+      "kind": "direct",
+      "providerModule": "platform/ProjectedCapabilityInvocationProvider.java",
+      "providerExport": "invokeProjectedCapability",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-node-consumer-runtime.v1",
+      "kind": "direct",
+      "providerModule": "platform/RequestNamedCapabilityInvocationProvider.java",
+      "providerExport": "invokeRequestNamedCapability",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "generic-capability-invocation.v1",
+      "kind": "direct",
+      "providerModule": "platform/RequestNamedCapabilityInvocationProvider.java",
+      "providerExport": "invokeRequestNamedCapability",
+      "invocation": "configuration"
     }
   ],
-  "stateProjections": [],
+  "stateProjections": [
+    {
+      "platformCapabilityId": "sda-declarative-state-projection.v1",
+      "kind": "direct",
+      "providerModule": "platform/DeclarativeMechanics.java",
+      "providerExport": "declaredOutput",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-authority-state-projection.v1",
+      "kind": "direct",
+      "providerModule": "platform/DeclarativeMechanics.java",
+      "providerExport": "authorityTransformation",
+      "invocation": "configuration"
+    }
+  ],
   "evidenceEvaluators": [],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest"
 }
