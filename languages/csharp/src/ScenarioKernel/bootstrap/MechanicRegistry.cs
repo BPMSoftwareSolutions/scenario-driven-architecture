@@ -144,7 +144,8 @@ public static class MechanicRegistry
         || parameterType == typeof(Func<string, JsonNode?, DeclaredReadResult>)
         || parameterType == typeof(Func<string, JsonObject, JsonNode?, JsonObject?, JsonNode?>)
         || parameterType == typeof(Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>)
-        || parameterType == typeof(Func<string, string, CancellationToken, ValueTask<JsonObject?>>);
+        || parameterType == typeof(Func<string, string, CancellationToken, ValueTask<JsonObject?>>)
+        || parameterType == typeof(Action<Func<ValueTask>>);
 
     private static int FactoryBindingRank(MethodInfo candidate)
     {
@@ -318,6 +319,7 @@ public static class MechanicRegistry
         || parameterType == typeof(GovernedEffectContext)
         || parameterType == typeof(CarrierContext)
         || parameterType == typeof(BuiltInDeclaredRead)
+        || parameterType == typeof(Action<Func<ValueTask>>)
         || parameterType == typeof(CancellationToken);
 
     private static object?[] MethodArguments(
@@ -372,6 +374,8 @@ public static class MechanicRegistry
                 arguments[index] = bindings?.ObservationSink;
             else if (parameterType == typeof(BuiltInDeclaredRead))
                 arguments[index] = bindings?.BuiltInDeclaredRead;
+            else if (parameterType == typeof(Action<Func<ValueTask>>))
+                arguments[index] = bindings?.DeliveryLifetime;
             else if (parameterType == typeof(Func<string, JsonObject, JsonNode?, JsonObject?, JsonNode?>))
                 arguments[index] = bindings?.InvokePlatformEffect is null
                     ? null

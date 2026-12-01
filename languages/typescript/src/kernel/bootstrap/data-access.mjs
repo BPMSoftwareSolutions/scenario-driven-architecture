@@ -1,7 +1,8 @@
 import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
 import { createHash } from 'node:crypto';
 import { prepareDeclaredChange, executePreparedChange } from './declared-change.mjs';
-import { declaredReadProviderFor, readThroughDeclaredReadPort } from './declared-read-port.mjs';
+import { declaredReadProviderFor, deliveryLifetimeFor, endDeliveryLifetime, readThroughDeclaredReadPort }
+  from './declared-read-port.mjs';
 import { bindScopedDeclarations } from './declaration-cache.mjs';
 
 // The kernel boot's irreducible ground: one fixed statement that fetches the
@@ -134,13 +135,18 @@ export async function createDataAccess(context = {}) {
   // port (D9, D13).
   // Its declarations are this delivery's envelope under the built-in scope.
   let withoutPort;
+  // The delivery this data access serves: its query runner, as for its
+  // provider and declarations, or the data access itself without one. A read
+  // through the port is sent within that delivery's lifetime (D18).
+  const delivery = () => context.query ?? dataAccess;
   const read = async (readId, input, options = {}) => timed("declared-read:" + readId, async () => {
     if (typeof declaredRead === 'function') {
       withoutPort ??= createDataAccess({ ...context, authority, declaredRead: null }).then(access => {
         bindScopedDeclarations(access, context.query ?? dataAccess, 'built-in');
         return access;
       });
-      const answered = await readThroughDeclaredReadPort(declaredRead, readId, input, options, builtInRead, await withoutPort);
+      const answered = await readThroughDeclaredReadPort(declaredRead, readId, input, options, builtInRead, await withoutPort,
+        deliveryLifetimeFor(delivery()));
       const declaredEntry = reads.get(readId);
       return declaredEntry ? mapDeclaredRecordsets(declaredEntry, answered) : answered;
     }
@@ -160,6 +166,8 @@ export async function createDataAccess(context = {}) {
     return plan;
   };
   const executeChange = async change => executePreparedChange(await admitChange(change), context);
-  const dataAccess = { authority, read, prepareChange, admitChange, executeChange };
+  // Ends the delivery this data access serves: its lifetime's releases run (D18).
+  const end = () => endDeliveryLifetime(delivery());
+  const dataAccess = { authority, read, prepareChange, admitChange, executeChange, end };
   return dataAccess;
 }

@@ -12,7 +12,7 @@ import { DECLARED_GRAPH_RUNNER, executeDeclaredCapability } from './declared-ope
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
 import { trustedInvocationRefusal, trustedInvocationRequestDigest, verificationFromEnvironment, verifyTrustedInvocation } from './trusted-invocation-authority.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
-import { bindDeclaredReadProvider, resolveDeclaredReadPort } from './declared-read-port.mjs';
+import { resolveDeclaredReadPort, withDeclaredReadProvider } from './declared-read-port.mjs';
 import { executionGraphCapturedRecord } from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
 import { realizedGraphDigest } from '../../../runtimes/node/semantic-execution-graph/normalizer.js';
 import { realizeOverlay } from '../../../runtimes/node/semantic-execution-graph-execution-provider.mjs';
@@ -403,15 +403,14 @@ export async function invokeDeclaredCapability({ request, onObservation, bootCon
   const processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
   const setupTime = performance.now();
   // The provider the host binds to the declared-read port serves the
-  // invocation's declared reads (D1).
+  // invocation's declared reads (D1); its lifetime ends with the work (D18).
   const declaredRead = await resolveDeclaredReadPort(config);
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    async (readQuery, sessionEvidence) => {
-      bindDeclaredReadProvider(readQuery, declaredRead);
+    withDeclaredReadProvider(declaredRead, async (readQuery, sessionEvidence) => {
       const invoked = await invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, bootConfiguration: config });
       if (invoked.outcome?.evidence) invoked.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
       return invoked;
-    });
+    }));
   if (result.outcome?.evidence) {
     result.outcome.evidence.timings.processSetup = setupTime;
     result.outcome.evidence.timings.processTotal = performance.now();

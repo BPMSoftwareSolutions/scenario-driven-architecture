@@ -158,7 +158,12 @@ assembly/type, factory"):
   with `operations` runs its first operation's program: `new <Type>`, a static method by bare name,
   member chains, `$write`, `$computed`/`$read`, `release`, and parameters from the input, the
   binding's configuration, or a credential. A credential comes from the input's data source or from
-  a resolver the context supplies; there is no credential store (KV-005).
+  a resolver the context supplies; there is no credential store (KV-005). Amended 2026-12-01
+  ([request-java-at-the-declared-read-port.md](request-java-at-the-declared-read-port.md)), so a
+  program reaches the JDK as the other interpreters reach their standard libraries: `static <binary
+  class name>.<method>` calls a public static method of a named class, and a method of a value whose
+  class is not accessible resolves on its nearest accessible public supertype (public, and in an
+  exported package).
 - A declared provider with `language: "java"`, or with no language and a `.java` module or `.jar`
   assembly, is java's. Another language's entry is refused only when the plan binds its profile:
   `PROVIDER_LANGUAGE_UNAVAILABLE: '<id>' is declared for '<lang>', not 'java'.`. A profile with no

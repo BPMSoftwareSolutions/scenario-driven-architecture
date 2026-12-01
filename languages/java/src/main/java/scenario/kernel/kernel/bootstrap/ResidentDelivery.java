@@ -408,8 +408,14 @@ public final class ResidentDelivery {
             try {
                 result = DeliveryScope.within(scope, () -> KernelEntry.withTimeout(request.timeoutMs(), () -> {
                     DeclaredReadPort.DeclaredReads reads = active.begin();
-                    double setup = (System.nanoTime() - started) / 1_000_000.0;
-                    return request.executor().execute(envelope, reads, delivery, setup, started);
+                    try {
+                        double setup = (System.nanoTime() - started) / 1_000_000.0;
+                        return request.executor().execute(envelope, reads, delivery, setup, started);
+                    } finally {
+                        // The envelope's lifetime ends with its work, on the
+                        // worker that ran it, even past a timeout (D18).
+                        reads.end();
+                    }
                 }));
             } catch (KernelEntry.KernelCarrierError error) {
                 if ("DELIVERY_TIMEOUT".equals(error.code())) {

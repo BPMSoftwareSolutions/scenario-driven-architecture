@@ -6,7 +6,7 @@ namespace ScenarioKernel.Bootstrap;
 
 /// <summary>
 /// The kernel's declared reads as one generic operation on the provider the host
-/// binds to <see cref="PlatformCapabilityId"/> (ADR-0020; rules D1-D16 of
+/// binds to <see cref="PlatformCapabilityId"/> (ADR-0020; rules D1-D16 and D18 of
 /// kernel/semantic-authority/execution/declared-read-port.semantic-authority.json).
 /// The binding resolves through the generic resolver; each read is sent as
 /// declared-read-request.v1 and its declared-read-result.v1 is mapped back. The
@@ -53,7 +53,9 @@ public sealed class DeclaredReadProvider
     /// <paramref name="withoutPort"/>, the delivery's data access without the
     /// port, whose host bindings carry builtInRead (D9, D13). A provider that
     /// runs a declared capability therefore reads through the delivery's own
-    /// session and never through the port.
+    /// session and never through the port. The bindings also carry the
+    /// delivery's lifetime (D18); the configured form's graphs run on this
+    /// carrier, so every port and provider they realize receives that lifetime.
     /// </summary>
     public async Task<JsonObject> ReadAsync(string readId, JsonNode? input, JsonObject? options, DataAccess withoutPort)
     {
@@ -70,7 +72,8 @@ public sealed class DeclaredReadProvider
             Host = new KernelHostBindings
             {
                 Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
-                BuiltInDeclaredRead = data.BuiltInReadAsync
+                BuiltInDeclaredRead = data.BuiltInReadAsync,
+                DeliveryLifetime = data.Lifetime.Register
             },
             ProviderAuthorityPath = providerAuthorityPath
         });

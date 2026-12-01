@@ -21,6 +21,7 @@ from typing import Any
 
 from .declaration_cache import DeclarationEnvelope, uncached_declarations
 from .declared_read_port import read_through_declared_read_port
+from .delivery_lifetime import DELIVERY_LIFETIME_MEMBER, DeliveryLifetime
 
 DATA_ACCESS_AUTHORITY_ID = "sda-kernel-boot-data-access.v1"
 DATA_ACCESS_AUTHORITY_GROUND_READ = """SELECT co.byte_length,
@@ -122,6 +123,14 @@ class DataAccess:
     # The identity of every capability authority assembled through this data
     # access, in read order (D10); a delivery reports the ones it read.
     assembled_authorities: list[Mapping[str, Any]] = field(default_factory=list)
+    # The delivery's lifetime (D18): one per delivery, carried in the port
+    # provider's context, and ended with the delivery.
+    lifetime: DeliveryLifetime = field(default_factory=DeliveryLifetime)
+
+    def end(self) -> None:
+        """Ends the delivery this data access serves: its lifetime's releases run (D18)."""
+
+        self.lifetime.end()
 
 
 def create_data_access(
@@ -130,9 +139,13 @@ def create_data_access(
     authority: Mapping[str, Any] | None = None,
     declarations: DeclarationEnvelope | None = None,
     declared_read: Callable[..., object] | None = None,
+    lifetime: DeliveryLifetime | None = None,
 ) -> DataAccess:
     """``declared_read`` is the provider the host binds to the declared-read port;
-    when present it serves every read and the built-in sources serve none (D1)."""
+    when present it serves every read and the built-in sources serve none (D1).
+    ``lifetime`` is the delivery's when it began before this data access (a
+    resident envelope's, whose generation read it covers); otherwise the data
+    access begins one (D18)."""
 
     resolved = authority if authority is not None else read_ground_authority(query)
     reads: dict[str, Mapping[str, Any]] = {}
@@ -168,9 +181,11 @@ def create_data_access(
     # This data access without the port: the built-in reads on the same session.
     # The port's provider runs on it, so the provider's own reads never reach
     # the port (D9, D13). Its declarations are this delivery's envelope under
-    # the built-in scope.
+    # the built-in scope. The port's provider and the data access it runs on
+    # share the delivery's lifetime (D18).
     port_context: dict[str, Any] = {}
     envelope = declarations if declarations is not None else uncached_declarations()
+    delivery_lifetime = lifetime if lifetime is not None else DeliveryLifetime()
 
     def read(read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None) -> object:
         with span("declared-read:" + read_id):
@@ -178,7 +193,9 @@ def create_data_access(
                 if not port_context:
                     port_context.update(builtInRead=built_in_read,
                                         dataAccess=create_data_access(query=query, authority=resolved,
-                                                                      declarations=envelope.scoped("built-in")))
+                                                                      declarations=envelope.scoped("built-in"),
+                                                                      lifetime=delivery_lifetime),
+                                        **{DELIVERY_LIFETIME_MEMBER: delivery_lifetime})
                 answered = read_through_declared_read_port(declared_read, read_id, input_value, options, port_context)
                 declared_entry = reads.get(read_id)
                 return answered if declared_entry is None else map_declared_recordsets(declared_entry, answered)
@@ -188,4 +205,5 @@ def create_data_access(
         authority=resolved,
         read=read,
         declarations=envelope,
+        lifetime=delivery_lifetime,
     )

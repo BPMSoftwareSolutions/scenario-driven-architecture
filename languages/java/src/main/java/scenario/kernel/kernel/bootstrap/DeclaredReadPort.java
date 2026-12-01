@@ -99,10 +99,27 @@ public final class DeclaredReadPort {
         private final DeclarationCache.Envelope declarations;
         private final Map<String, Object> context = new LinkedHashMap<>();
         private final List<Map<String, Object>> assembledAuthorities = new ArrayList<>();
+        private final DeliveryLifetime lifetime;
 
         public DeclaredReads(Provider provider, DeclarationCache.Envelope declarations) {
+            this(provider, declarations, new DeliveryLifetime());
+        }
+
+        /** A delivery's reads under the lifetime its provider's context carries (D18). */
+        public DeclaredReads(Provider provider, DeclarationCache.Envelope declarations, DeliveryLifetime lifetime) {
             this.provider = provider;
             this.declarations = declarations == null ? DeclarationCache.uncachedDeclarations() : declarations;
+            this.lifetime = lifetime == null ? new DeliveryLifetime() : lifetime;
+            context.put(DeliveryLifetime.CONTEXT_MEMBER, this.lifetime);
+        }
+
+        public DeliveryLifetime lifetime() {
+            return lifetime;
+        }
+
+        /** Ends the delivery these reads serve: its lifetime's releases run (D18). */
+        public void end() {
+            lifetime.end();
         }
 
         public DeclarationCache.Envelope declarations() {

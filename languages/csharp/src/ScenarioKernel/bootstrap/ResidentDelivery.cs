@@ -426,6 +426,9 @@ public static class ResidentDelivery
         try { result = await executor(envelope, lease, observation, cancellationToken); }
         finally
         {
+            // The envelope's lifetime ends with its work, after its last read
+            // and even past a timeout; a failing release fails nothing (D18).
+            await lease.DataAccess.EndDeliveryAsync();
             // finally reverts the cookie (when captured) and rolls the envelope
             // back, so no transaction, lock or identity survives the envelope.
             // A revert that fails is fatal and replaces the delivery cause; any

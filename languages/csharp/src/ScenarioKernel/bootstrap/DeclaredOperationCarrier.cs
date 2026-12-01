@@ -144,6 +144,28 @@ public static class DeclaredOperationCarrier
         return null;
     }
 
+    /// <summary>
+    /// A capability whose authority the caller carries as data (declared-read
+    /// port rule D13: a configured capability's runner): assembled from its
+    /// graph source under the selection a read of it would use, and never read.
+    /// Its root is the source's rootScenarioId; it carries no closure, so it
+    /// composes no other scenario.
+    /// </summary>
+    public static void CarryAuthority(CarrierContext context, string capabilityId, JsonObject graphSource)
+    {
+        var selection = new JsonObject { ["capabilityId"] = capabilityId };
+        if (context.DeliveryTarget is not null) selection["target"] = context.DeliveryTarget;
+        var key = selection.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = false });
+        var root = new JsonObject { ["capability_id"] = capabilityId, ["scenario_id"] = graphSource["rootScenarioId"]?.DeepClone() };
+        context.Declarations[key] = new AuthorityBundle(
+            (JsonObject)selection.DeepClone(),
+            new JsonObject { ["recordsets"] = new JsonArray(new JsonArray(root)) },
+            new JsonObject { ["recordsets"] = new JsonArray(new JsonArray()) },
+            null,
+            new JsonObject(),
+            graphSource);
+    }
+
     public static async Task<JsonNode?> ExecuteDeclaredCapabilityAsync(
         string capabilityId,
         JsonNode? state,

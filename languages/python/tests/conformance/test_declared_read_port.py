@@ -32,13 +32,16 @@ from scenario_kernel.kernel.bootstrap.command_carrier import read_command_operat
 from scenario_kernel.kernel.bootstrap.data_access import create_data_access
 from scenario_kernel.kernel.bootstrap.declaration_cache import DeclarationCache, DeclarationEnvelope
 from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
+from scenario_kernel.kernel.bootstrap import resident_session
 from scenario_kernel.kernel.bootstrap.declared_read_port import DECLARED_READ_PORT_ID, resolve_declared_read_port
+from scenario_kernel.kernel.bootstrap.delivery_lifetime import DELIVERY_LIFETIME_MEMBER, DeliveryLifetime
 from scenario_kernel.kernel.bootstrap.delivery_read import read_execution_delivery
 from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_platform_binding, resolve_scheduler_providers
 from scenario_kernel.kernel.bootstrap.runtime_configuration import KernelBootConfiguration, read_kernel_boot_configuration
 from scenario_kernel.platform.request_named_capability_invocation_provider import invoke_request_named_capability
 
 from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
+from .test_kernel_resident_delivery import ENVELOPE, _authority, _FakeDatabase
 
 _SOURCES: dict[str, Any] = json.loads(
     (REPOSITORY_ROOT / "conformance" / "execution-graph" / "fixtures" / "graph-compilation.sources.json").read_text(
@@ -622,6 +625,321 @@ def test_a_configured_capability_without_a_graph_source_is_refused(tmp_path: Pat
 
     with pytest.raises(RuntimeError, match="^CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED$"):
         served.read("execution-delivery", None, None)
+
+
+# ---- The runner carried beside the graph source (pinned-document-at-the-port.v1.json). ----
+
+
+def _pinned_at_the_port() -> dict[str, Any]:
+    return json.loads((REPOSITORY_ROOT / "conformance" / "declared-read-port"
+                       / "pinned-document-at-the-port.v1.json").read_text(encoding="utf-8"))
+
+
+def _document_binding(graph_source: Mapping[str, Any]) -> dict[str, Any]:
+    return graph_source["interfaceAuthority"]["portBindings"][0]
+
+
+def _carried_boot(tmp_path: Path, fixture: Mapping[str, Any], *, capability: Mapping[str, Any] | None = None,
+                  runner: object = None) -> KernelBootConfiguration:
+    """The host's provider authority: the port bound to the configured capability
+    with the host capability's sources (its document port bound to a file the
+    case writes) and the runner carried beside them, and the host's overlay rule
+    and python provider program (D15)."""
+
+    document = tmp_path / "pinned-document.json"
+    document.write_bytes(fixture["document"]["text"].encode("utf-8"))
+    graph_source = copy.deepcopy(dict(capability or fixture["hostCapability"]))
+    _document_binding(graph_source)["configuration"]["path"] = str(document)
+    program = fixture["programs"]["python"]
+    provider = {**program["entry"], "providerProfileId": fixture["hostProviderProfileId"],
+                "operations": [{"operationId": "read-document", **copy.deepcopy(fixture["atThePort"]),
+                                "program": copy.deepcopy(program["program"])}]}
+    return _bind(tmp_path,
+                 {"graphSource": graph_source,
+                  "runnerGraphSource": copy.deepcopy(fixture["runnerGraphSource"]) if runner is None else runner},
+                 **_GENERIC_INVOCATION,
+                 sections={"overlayBindings": fixture["hostOverlayBindings"], "declaredProviders": [provider]})
+
+
+def _no_session(boot: KernelBootConfiguration) -> Any:
+    return create_data_access(query=_BuiltInUnreachable(), authority=_GROUND,
+                              declared_read=resolve_declared_read_port(boot))
+
+
+def test_a_configured_capability_that_carries_its_runner_answers_from_a_pinned_document(tmp_path: Path) -> None:
+    # D13: the runner the binding carries is never read, and the configured form
+    # reads no execution delivery; the delivery's session is never reached.
+    fixture = _pinned_at_the_port()
+    served = _no_session(_carried_boot(tmp_path, fixture))
+
+    assert served.read("execution-delivery", None, None) == json.loads(fixture["document"]["text"])
+
+
+def test_a_document_under_another_pin_answers_no_result(tmp_path: Path) -> None:
+    # D13, D3: the graph's failed document cell leaves no declared-read result.
+    fixture = _pinned_at_the_port()
+    capability = copy.deepcopy(fixture["hostCapability"])
+    _document_binding(capability)["configuration"]["sha256Base64"] = fixture["document"]["notUtf8"]["sha256Base64"]
+    served = _no_session(_carried_boot(tmp_path, fixture, capability=capability))
+
+    with pytest.raises(RuntimeError, match="^DECLARED_READ_RESULT_INVALID:execution-delivery$"):
+        served.read("execution-delivery", None, None)
+
+
+def test_a_carried_runner_composes_no_other_scenario(tmp_path: Path) -> None:
+    fixture = _pinned_at_the_port()
+    runner = copy.deepcopy(fixture["runnerGraphSource"])
+    runner["executionAuthorities"][0]["operations"].insert(0, {"kind": "invoke-scenario", "scenarioId": "conformance-composed"})
+    served = _no_session(_carried_boot(tmp_path, fixture, runner=runner))
+
+    with pytest.raises(RuntimeError, match="^ESTATE_TARGET_CAPABILITY_NOT_RESOLVED:conformance-composed$"):
+        served.read("execution-delivery", None, None)
+
+
+def test_a_runner_graph_source_that_is_not_an_object_is_refused(tmp_path: Path) -> None:
+    fixture = _pinned_at_the_port()
+    served = _no_session(_carried_boot(tmp_path, fixture, runner="run-declared-graph"))
+
+    with pytest.raises(RuntimeError, match="^CONFIGURED_CAPABILITY_RUNNER_GRAPH_SOURCE_INVALID$"):
+        served.read("execution-delivery", None, None)
+
+
+# ---- The delivery lifetime (delivery-lifetime.v1.json, D18). ----
+
+_LIFETIME: dict[str, Any] = json.loads((REPOSITORY_ROOT / "conformance" / "declared-read-port"
+                                        / "delivery-lifetime.v1.json").read_text(encoding="utf-8"))
+
+
+def _probed_boot(tmp_path: Path, fixture: Mapping[str, Any]) -> KernelBootConfiguration:
+    """The pinned-document configured capability with its runner carried, its
+    document provider replaced by the probe: a host factory that numbers each
+    lifetime it meets, registers one release per lifetime, records each read it
+    answers and answers the pinned document."""
+
+    module = tmp_path / "delivery_lifetime_probe.py"
+    module.write_text(
+        "import builtins\nimport copy\n\n\ndef create(context):\n"
+        "    probe = builtins.__sda_lifetime_probe__\n"
+        "    lifetime = context['deliveryLifetime']\n"
+        "    known = [index for index, seen in enumerate(probe['lifetimes']) if seen is lifetime]\n"
+        "    if known:\n"
+        "        number = known[0] + 1\n"
+        "    else:\n"
+        "        probe['lifetimes'].append(lifetime)\n"
+        "        number = len(probe['lifetimes'])\n"
+        "        lifetime(lambda: probe['events'].append(f'release:{number}'))\n\n"
+        "    def read(input_value, graph=None):\n"
+        "        probe['events'].append(f'read:{number}')\n"
+        "        return {'outcomeValue': copy.deepcopy(probe['answer'])}\n\n"
+        "    return read\n",
+        encoding="utf-8",
+    )
+    probe = {"providerProfileId": fixture["hostProviderProfileId"], "language": "python",
+             "module": str(module), "export": "create", "factory": True}
+    return _bind(tmp_path,
+                 {"graphSource": copy.deepcopy(fixture["hostCapability"]),
+                  "runnerGraphSource": copy.deepcopy(fixture["runnerGraphSource"])},
+                 **_GENERIC_INVOCATION,
+                 sections={"overlayBindings": fixture["hostOverlayBindings"], "declaredProviders": [probe]})
+
+
+@pytest.mark.parametrize("case", _LIFETIME["deliveries"], ids=lambda case: case["caseId"])
+def test_each_delivery_s_lifetime_reaches_the_configured_capability_s_providers(
+    tmp_path: Path, case: Mapping[str, Any]
+) -> None:
+    # D18: the configured form hands the delivery's lifetime to every provider
+    # its graphs realize, and the delivery's end runs the release its probe
+    # registered, once.
+    fixture = json.loads((REPOSITORY_ROOT / _LIFETIME["atThePort"]).read_text(encoding="utf-8"))
+    document = json.loads(fixture["document"]["text"])
+    builtins.__sda_lifetime_probe__ = {"lifetimes": [], "events": [], "answer": document}  # type: ignore[attr-defined]
+    try:
+        provider = resolve_declared_read_port(_probed_boot(tmp_path, fixture))
+        for reads in case["reads"]:
+            delivery = create_data_access(query=_BuiltInUnreachable(), authority=_GROUND, declared_read=provider)
+            for _ in range(reads):
+                assert delivery.read("execution-delivery", None, None) == document
+            delivery.end()
+
+        assert builtins.__sda_lifetime_probe__["events"] == case["events"]  # type: ignore[attr-defined]
+    finally:
+        delattr(builtins, "__sda_lifetime_probe__")
+
+
+def _release(name: str, released: list[str]) -> Callable[[], None]:
+    """A release that records its name, or fails when the name starts with '!'."""
+
+    def release() -> None:
+        if name.startswith("!"):
+            raise RuntimeError("RELEASE_FAILED:" + name)
+        released.append(name)
+
+    return release
+
+
+@pytest.mark.parametrize("case", _LIFETIME["lifetime"], ids=lambda case: case["caseId"])
+def test_a_delivery_s_end_runs_its_releases_once_last_first(case: Mapping[str, Any]) -> None:
+    released: list[str] = []
+    lifetime = DeliveryLifetime()
+    for name in case["register"]:
+        lifetime(_release(name, released))
+    lifetime.end()
+    if case.get("endTwice"):
+        lifetime.end()
+    for name in case.get("registerAfterEnd") or []:
+        lifetime(_release(name, released))
+
+    assert released == case["released"]
+
+
+def test_the_port_provider_s_context_carries_one_lifetime_per_delivery() -> None:
+    # D18: every read of one delivery carries its lifetime, and so does the data
+    # access the provider runs on; the next delivery carries another.
+    seen: list[tuple[object, object]] = []
+
+    def provider(request: Mapping[str, Any], context: Mapping[str, Any]) -> dict[str, Any]:
+        seen.append((context[DELIVERY_LIFETIME_MEMBER], context["dataAccess"].lifetime))
+        return {"recordsets": []}
+
+    first = create_data_access(query=_BuiltInUnreachable(), authority=_GROUND, declared_read=provider)
+    first.read("execution-delivery", None, None)
+    first.read("capability-authority", {"capabilityId": _CAPABILITY_ID}, None)
+    second = create_data_access(query=_BuiltInUnreachable(), authority=_GROUND, declared_read=provider)
+    second.read("execution-delivery", None, None)
+
+    assert all(lifetime is first.lifetime and session is first.lifetime for lifetime, session in seen[:2])
+    assert seen[2][0] is second.lifetime and seen[2][1] is second.lifetime
+    assert second.lifetime is not first.lifetime
+
+
+def test_a_request_named_child_on_the_parent_s_reads_shares_the_parent_s_lifetime(tmp_path: Path) -> None:
+    # D18: a request-named child on the declared-operations route runs on the
+    # parent's reads, and the port its operation invokes, bound through the
+    # host's provider authority, carries the parent's lifetime.
+    module = tmp_path / "child_port_lifetime_probe.py"
+    module.write_text(
+        "import builtins\n\n\ndef invoke(configuration, state, context):\n"
+        "    builtins.__sda_child_port_lifetimes__.append(context.get('deliveryLifetime'))\n"
+        "    return state\n",
+        encoding="utf-8",
+    )
+    authority = tmp_path / "child-port-provider-authority.json"
+    authority.write_text(json.dumps({"eventPorts": [{
+        "platformCapabilityId": "conformance-child-lifetime-port.v1", "kind": "direct", "invocation": "configuration",
+        "providerModule": str(module), "providerExport": "invoke",
+    }]}), encoding="utf-8")
+    # The child the parent's session serves: one operation invoking the probe's port.
+    child = {
+        "rootScenarioId": _ROOT_SCENARIO_ID,
+        "executionAuthorities": [{"owningScenarioId": _ROOT_SCENARIO_ID,
+                                  "operations": [{"kind": "invoke-port", "portId": "probe"}]}],
+        "interfaceAuthority": {"portBindings": [{"portId": "probe",
+                                                 "platformCapabilityId": "conformance-child-lifetime-port.v1",
+                                                 "configuration": {}}]},
+    }
+    parent = DeliveryLifetime()
+    reads = create_data_access(query=_RecordingEstate(child), authority=_GROUND, lifetime=parent)
+    host = {"sdaRoot": REPOSITORY_ROOT, "dataAccess": reads, "providerAuthorityPath": authority,
+            "invocationChain": [_CAPABILITY_ID], DELIVERY_LIFETIME_MEMBER: parent}
+    builtins.__sda_child_port_lifetimes__ = []  # type: ignore[attr-defined]
+    try:
+        envelope = invoke_request_named_capability(
+            _REQUEST_NAMED_CONFIGURATION, {"capabilityId": _DELIVERY_ID, "input": {}}, host)
+
+        assert envelope["disposition"] == "terminated"
+        seen = builtins.__sda_child_port_lifetimes__  # type: ignore[attr-defined]
+        assert len(seen) == 1 and seen[0] is parent
+    finally:
+        delattr(builtins, "__sda_child_port_lifetimes__")
+
+
+def test_a_delivery_ends_its_lifetime_after_its_last_read_also_when_it_fails(tmp_path: Path) -> None:
+    # D18 on the path the one-shot and resident carriers share: each envelope's
+    # reads share one lifetime, and the envelope's end runs its release whatever
+    # its disposition.
+    module = tmp_path / "lifetime_pass_through_provider.py"
+    module.write_text(
+        "import builtins\n\n\ndef read(configuration, request, context):\n"
+        "    probe = builtins.__sda_lifetime_deliveries__\n"
+        "    lifetime = context['deliveryLifetime']\n"
+        "    if not any(seen is lifetime for seen in probe['lifetimes']):\n"
+        "        probe['lifetimes'].append(lifetime)\n"
+        "        number = len(probe['lifetimes'])\n"
+        "        lifetime(lambda: probe['events'].append(f'release:{number}'))\n"
+        "    probe['events'].append(f'read:{len(probe[\"lifetimes\"])}')\n"
+        "    return context['builtInRead'](request)\n",
+        encoding="utf-8",
+    )
+    builtins.__sda_lifetime_deliveries__ = {"lifetimes": [], "events": []}  # type: ignore[attr-defined]
+    lines = "".join(json.dumps({
+        "deliveryType": "sfx-command-delivery.v1",
+        "operation": "capability compile",
+        "request": {"object": "capability", "verb": "compile", "subject": subject},
+    }) + "\n" for subject in (_CAPABILITY_ID, "conformance-capability-not-declared"))
+    stdout = io.StringIO()
+    try:
+        bootstrap_entry.run_resident_envelopes(
+            boot_configuration=_bind(tmp_path, provider_module=str(module)),
+            timeout_ms=60000,
+            stdin=io.StringIO(lines),
+            stdout=stdout,
+            session=_Session(_Estate()),  # type: ignore[arg-type]
+            output_context={"json": False, "envelope": True},
+        )
+        answers = [json.loads(text) for text in stdout.getvalue().splitlines() if text]
+        events = builtins.__sda_lifetime_deliveries__["events"]  # type: ignore[attr-defined]
+
+        assert [answer["disposition"] for answer in answers] == ["terminated", "failed"]
+        assert events.count("release:1") == 1 and events.count("release:2") == 1
+        assert events.index("release:1") > max(index for index, event in enumerate(events) if event == "read:1")
+        assert events.index("release:1") < events.index("read:2")
+        assert events[-1] == "release:2"
+    finally:
+        delattr(builtins, "__sda_lifetime_deliveries__")
+
+
+def test_a_resident_generation_read_is_made_within_the_lifetime_of_the_envelope_it_keys(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # D18/D11: the envelope's lifetime begins before its generation read, the
+    # delivery on the envelope carries the same lifetime, and its releases run
+    # before the envelope's transaction reverts and rolls back, also when the
+    # envelope's work fails.
+    database = _FakeDatabase(_authority())
+    session = resident_session.ResidentReadSession(
+        connect=database.connect, query_row_limit=1000, request_timeout_ms=600000
+    )
+    generation_reads: list[DeliveryLifetime] = []
+    reuse_generation_row = resident_session.reuse_generation_row
+
+    def generation_read(data_access: Any) -> Any:
+        generation_reads.append(data_access.lifetime)
+        return reuse_generation_row(data_access)
+
+    monkeypatch.setattr(resident_session, "reuse_generation_row", generation_read)
+    envelopes: list[DeliveryLifetime] = []
+
+    def work(failing: bool) -> Callable[..., dict[str, Any]]:
+        def execute(state: Any, evidence: Any) -> dict[str, Any]:
+            delivery = create_data_access(query=_BuiltInUnreachable(), authority=_GROUND,
+                                          lifetime=state.lifetime)
+            envelopes.append(delivery.lifetime)
+            delivery.lifetime(lambda: database.events.append("release"))
+            if failing:
+                raise RuntimeError("WORK_FAILED")
+            return {"disposition": "terminated"}
+
+        return execute
+
+    session.run_envelope(ENVELOPE, execute=work(False))
+    with pytest.raises(RuntimeError, match="^WORK_FAILED$"):
+        session.run_envelope(ENVELOPE, execute=work(True))
+    session.close()
+
+    assert len(envelopes) == 2 and envelopes[0] is not envelopes[1]
+    assert generation_reads == envelopes
+    assert all(generation is envelope for generation, envelope in zip(generation_reads, envelopes))
+    assert database.events == ["release", "revert", "rollback", "release", "revert", "rollback", "close"]
 
 
 # ---- A warm envelope pays no extra round trips for a provider at the port. ----

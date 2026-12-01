@@ -205,6 +205,47 @@ public sealed class DatabaseResidentSessionTests
     }
 
     [Fact]
+    public async Task The_envelope_lifetime_spans_its_reuse_generation_read_and_ends_before_the_envelope_rolls_back()
+    {
+        // Declared-read port rule D18: the reuse-generation read that keys the
+        // envelope is made within the envelope's lifetime, and the resident
+        // loop ends that lifetime after the envelope's work, before its revert
+        // and rollback.
+        var ground = new FakeResidentGround(Authority());
+        var executor = new ResidentEnvelopeExecutor((_, lease, _, _) =>
+        {
+            lease.DataAccess.Lifetime.Register(() =>
+            {
+                ground.Events.Add("release");
+                return ValueTask.CompletedTask;
+            });
+            return Task.FromResult(new JsonObject { ["disposition"] = "terminated", ["outcome"] = new JsonObject() });
+        });
+
+        var exit = await ResidentDelivery.RunAsync(new ResidentDeliveryRequest
+        {
+            BootConfiguration = new KernelBootConfiguration(RepositoryPaths.RepositoryRoot, "DB_CONNECTION_STRING",
+                new CredentialVaultConfiguration("%LOCALAPPDATA%\\sfx\\vault", 8192, "dpapi-credential-store-provider"), 1000, 600000),
+            Input = new StringReader(new JsonObject
+            {
+                ["deliveryType"] = DeliveryTransport.DeliveryType,
+                ["operation"] = "capability compile",
+                ["request"] = new JsonObject { ["object"] = "capability", ["verb"] = "compile", ["subject"] = "lifetime" }
+            }.ToJsonString() + "\n"),
+            Output = new StringWriter(),
+            Error = new StringWriter(),
+            TimeoutMs = 60000,
+            Session = new DatabaseResidentSession(ground, 1000, 600000),
+            Executor = executor
+        });
+
+        Assert.Equal(0, exit);
+        Assert.Equal(
+            ["connect", "begin", "authority", "reuse", "definitions", "impersonate", "release", "revert", "rollback"],
+            ground.Events.Where(item => item != "dispose"));
+    }
+
+    [Fact]
     public async Task Revert_is_issued_before_rollback()
     {
         var ground = new FakeResidentGround(Authority());

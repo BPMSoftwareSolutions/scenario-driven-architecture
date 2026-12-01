@@ -21,7 +21,7 @@
   },
   "ceiling": {
     "files": 61,
-    "lines": 18370
+    "lines": 18440
   },
   "amendments": [
     {
@@ -212,6 +212,58 @@
           "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeclaredOperationCarrier.java",
           "lines": 267,
           "linesBefore": 242
+        }
+      ]
+    },
+    {
+      "amendmentId": "java-at-the-declared-read-port",
+      "recordedAt": "2026-12-01",
+      "requestRef": "docs/request-java-at-the-declared-read-port.md",
+      "reason": "Declared-read port rule D13 lets a configured capability's binding carry its runner's graph source, so a kernel without built-in reads (java, D17) runs the configured form with no read of its own. Each kernel's carrier assembles the carried runner's authority from that source instead of reading it (DeclaredOperationCarrier +18); the csharp, node and python carriers gain the same seam. The configured form itself lives in platform/, outside the boundary, as its python sibling does.",
+      "ceilingBefore": {
+        "files": 61,
+        "lines": 18370
+      },
+      "ceilingAfter": {
+        "files": 61,
+        "lines": 18388
+      },
+      "entries": [
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeclaredOperationCarrier.java",
+          "lines": 285,
+          "linesBefore": 267
+        }
+      ]
+    },
+    {
+      "amendmentId": "java-delivery-lifetime-d18",
+      "recordedAt": "2026-12-01",
+      "requestRef": "docs/request-java-host-provider-parity.md",
+      "reason": "Declared-read port rule D18 gives each delivery one lifetime, so a host's estate-read provider holds one pinned session per delivery as the built-in reads do: the one-shot and resident deliveries end it after their work, the resident generation read is sent within it (KernelEntry +33, ResidentDelivery +6), and the carrier hands it to the ports and providers of a configured capability's graph (DeclaredOperationCarrier +13). DeliveryLifetime.java is the lifetime itself (register, end): the delivery seam the resolver owns, with no orchestration of its own. csharp, node and python hold D18 with their own siblings; their recorded line counts in this policy were already behind their files before this change.",
+      "ceilingBefore": {
+        "files": 61,
+        "lines": 18388
+      },
+      "ceilingAfter": {
+        "files": 61,
+        "lines": 18440
+      },
+      "entries": [
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeclaredOperationCarrier.java",
+          "lines": 298,
+          "linesBefore": 285
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/KernelEntry.java",
+          "lines": 1119,
+          "linesBefore": 1086
+        },
+        {
+          "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/ResidentDelivery.java",
+          "lines": 919,
+          "linesBefore": 913
         }
       ]
     }
@@ -611,7 +663,7 @@
         },
         {
           "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/KernelEntry.java",
-          "lines": 1086,
+          "lines": 1119,
           "classification": "orchestration",
           "successor": "declared command carrier graph (execution-pattern.v1 sequence/selection/broadcast/failure) resolved by the admitted pattern interpreter",
           "disposition": "OPEN",
@@ -619,7 +671,7 @@
         },
         {
           "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/ResidentDelivery.java",
-          "lines": 913,
+          "lines": 919,
           "classification": "orchestration",
           "successor": "declared command carrier graph (execution-pattern.v1 sequence/selection/broadcast/failure) resolved by the admitted pattern interpreter",
           "disposition": "OPEN",
@@ -667,7 +719,7 @@
         },
         {
           "file": "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeclaredOperationCarrier.java",
-          "lines": 267,
+          "lines": 298,
           "classification": "admission-chain",
           "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
           "disposition": "OPEN",

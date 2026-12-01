@@ -75,8 +75,25 @@ async function credentialVaultPortContext(binding, context) {
     ...(object(context.effectContextOverrides) ? context.effectContextOverrides : {}) } };
 }
 
+// A capability whose authority the caller carries as data (declared-read port
+// rule D13: a configured capability's runner): assembled from its graph source
+// and never read. Its root is the source's rootScenarioId; it carries no
+// closure, so it composes no other scenario.
+export function carryAuthority(context, capabilityId, graphSource) {
+  context.carriedAuthorities ??= new Map();
+  context.carriedAuthorities.set(capabilityId, {
+    selection: { capabilityId },
+    authority: { recordsets: [[{ capability_id: capabilityId, scenario_id: graphSource.rootScenarioId }]] },
+    closure: { recordsets: [[]] },
+    mechanics: {},
+    graphSource,
+  });
+}
+
 export async function executeDeclaredCapability({ capabilityId, scenarioId, namespaceId }, state, context, ancestry = []) {
-  const bundle = await context.readAuthority(
+  const carried = scenarioId === undefined && namespaceId === undefined
+    ? context.carriedAuthorities?.get(capabilityId) : undefined;
+  const bundle = carried ?? await context.readAuthority(
     { capabilityId, ...(context.deliveryTarget === undefined ? {} : { target: context.deliveryTarget }),
       ...(namespaceId === undefined ? {} : { namespaceId }),
       ...(scenarioId === undefined ? {} : { scenarioId }) }, { retainObjects: false, documents: false });

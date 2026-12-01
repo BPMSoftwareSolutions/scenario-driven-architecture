@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 import scenario.kernel.kernel.bootstrap.DeclarationCache;
 import scenario.kernel.kernel.bootstrap.DeclaredOperationCarrier;
 import scenario.kernel.kernel.bootstrap.DeclaredReadPort;
+import scenario.kernel.kernel.bootstrap.DeliveryLifetime;
 import scenario.kernel.kernel.bootstrap.DeliveryRead;
 import scenario.kernel.kernel.bootstrap.DeliveryScope;
 import scenario.kernel.kernel.bootstrap.ExecutionFactEnvelope;
@@ -48,7 +49,10 @@ public final class RequestNamedCapabilityInvocationProvider {
     private static final String TERMINATED_DISPOSITION = "terminated";
     private static final String NESTED_ADMISSION_TYPE = "nested-capability-invocation.v1";
     private static final Set<String> PROTOTYPE_SEGMENTS = Set.of("__proto__", "prototype", "constructor");
-    private static final List<String> CARRIED_HOST_MEMBERS = List.of("effectContext", "resolveDeclaredApplication");
+    // The delivery's lifetime travels with the child too: a child on the
+    // parent's reads is part of the parent's delivery (D18).
+    private static final List<String> CARRIED_HOST_MEMBERS =
+        List.of("effectContext", "resolveDeclaredApplication", DeliveryLifetime.CONTEXT_MEMBER);
 
     private RequestNamedCapabilityInvocationProvider() {}
 
@@ -75,22 +79,39 @@ public final class RequestNamedCapabilityInvocationProvider {
      * configuration carries the target capability's graph source as data, and
      * the target runs with the input as its own through the declared graph runner
      * every delivery runs through, on the context's declared reads. The value is
-     * the target's scenario output. Under D17 the context of a provider bound at
-     * the declared-read port carries no reads of its own, so such a binding's
-     * first read is refused as unbound; the graph source is still checked first.
+     * the target's scenario output. A configuration that also carries the
+     * runner's graph source ({@code runnerGraphSource}) runs through that runner,
+     * which is never read, and reads no execution delivery: the configured form
+     * then makes no read of its own. Under D17 the context of a provider bound at
+     * the declared-read port carries no reads of its own, so a binding there that
+     * carries no runner has its first read refused as unbound; the graph source
+     * is still checked first.
      */
     public static Object invokeConfiguredCapability(
         Map<String, Object> configuration, Object input, Map<String, Object> context
     ) throws Exception {
-        if (!(declaredConfiguration(configuration).get("graphSource") instanceof Map<?, ?> declared)) {
+        Map<String, Object> configured = declaredConfiguration(configuration);
+        if (!(configured.get("graphSource") instanceof Map<?, ?> declared)) {
             throw new IllegalStateException("CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED");
+        }
+        Object runner = configured.get("runnerGraphSource");
+        if (runner != null && !(runner instanceof Map<?, ?>)) {
+            throw new IllegalStateException("CONFIGURED_CAPABILITY_RUNNER_GRAPH_SOURCE_INVALID");
         }
         Map<String, Object> resolved = context == null ? Map.of() : context;
         DeclaredReadPort.DeclaredReads reads = declaredReads(resolved);
-        Map<String, Object> delivery = DeliveryRead.readExecutionDelivery(reads);
         DeclaredOperationCarrier.CarrierContext carrier = new DeclaredOperationCarrier.CarrierContext(sdaRoot(resolved), reads);
-        carrier.deliveryTarget = delivery.get("defaultTarget") instanceof String target ? target : null;
         carrier.providerAuthorityPath = resolved.get("providerAuthorityPath");
+        // The delivery's lifetime reaches every provider the graphs realize (D18).
+        Object lifetime = resolved.get(DeliveryLifetime.CONTEXT_MEMBER);
+        if (lifetime != null) carrier.host.put(DeliveryLifetime.CONTEXT_MEMBER, lifetime);
+        if (runner == null) {
+            Map<String, Object> delivery = DeliveryRead.readExecutionDelivery(reads);
+            carrier.deliveryTarget = delivery.get("defaultTarget") instanceof String target ? target : null;
+        } else {
+            DeclaredOperationCarrier.carryAuthority(carrier, DeclaredOperationCarrier.DECLARED_GRAPH_RUNNER,
+                cast(DeclarationCache.copyJson(runner)));
+        }
         Map<String, Object> graphSource = cast(DeclarationCache.copyJson(declared));
         graphSource.put("input", DeclarationCache.copyJson(input));
         Object outcome = DeclaredOperationCarrier.executeDeclaredCapability(

@@ -62,6 +62,60 @@ public static class DataAccessAuthority
 
 public delegate Task<JsonNode?> DataAccessQuery(string statement, JsonNode? input, JsonObject? options);
 
+/// <summary>
+/// One delivery's lifetime (declared-read port rule D18). A provider registers
+/// a release through <see cref="Register"/>, keyed on its identity if it keeps
+/// state of its own, and the kernel runs every release once when the delivery
+/// ends, last first and whatever the delivery's disposition. A release that
+/// fails does not change the outcome; one registered after the end runs at
+/// once. The type a provider sees is <c>Action&lt;Func&lt;ValueTask&gt;&gt;</c>,
+/// so a host module needs no kernel type.
+/// </summary>
+public sealed class DeliveryLifetime
+{
+    private readonly List<Func<ValueTask>> releases = [];
+    private bool ended;
+
+    public DeliveryLifetime() => Register = Accept;
+
+    /// <summary>The registration every provider of the delivery receives: one delegate, so its identity is the delivery's.</summary>
+    public Action<Func<ValueTask>> Register { get; }
+
+    private void Accept(Func<ValueTask> release)
+    {
+        if (release is null) return;
+        lock (releases)
+        {
+            if (!ended)
+            {
+                releases.Add(release);
+                return;
+            }
+        }
+        _ = RunAsync(release);
+    }
+
+    /// <summary>Ends the delivery: every registered release, last first. A second end does nothing.</summary>
+    public async ValueTask EndAsync()
+    {
+        Func<ValueTask>[] pending;
+        lock (releases)
+        {
+            if (ended) return;
+            ended = true;
+            pending = [.. releases];
+            releases.Clear();
+        }
+        for (var index = pending.Length - 1; index >= 0; index--) await RunAsync(pending[index]);
+    }
+
+    private static async Task RunAsync(Func<ValueTask> release)
+    {
+        try { await release(); }
+        catch { /* A release cannot change the delivery's disposition. */ }
+    }
+}
+
 public sealed class DataAccess
 {
     private readonly Dictionary<string, JsonObject> reads = new(StringComparer.Ordinal);
@@ -70,12 +124,13 @@ public sealed class DataAccess
     private readonly DeclaredReadProvider? declaredRead;
 
     private DataAccess(JsonObject authority, DataAccessQuery query, DataAccessSourceRegistry? sources = null,
-        DeclaredReadProvider? declaredRead = null)
+        DeclaredReadProvider? declaredRead = null, DeliveryLifetime? lifetime = null)
     {
         Authority = authority;
         this.query = query;
         this.sources = sources ?? DataAccessSourceRegistry.Default(query);
         this.declaredRead = declaredRead;
+        Lifetime = lifetime ?? new DeliveryLifetime();
         if (authority["reads"] is not JsonArray declared) throw new InvalidOperationException("DATA_ACCESS_READS_NOT_DECLARED");
         foreach (var node in declared)
         {
@@ -88,6 +143,18 @@ public sealed class DataAccess
     }
 
     public JsonObject Authority { get; }
+
+    /// <summary>
+    /// The lifetime of the delivery these reads serve (D18), begun with them;
+    /// the port provider's context carries it as deliveryLifetime.
+    /// </summary>
+    public DeliveryLifetime Lifetime { get; }
+
+    /// <summary>
+    /// Ends the delivery these reads serve, after its last read and whatever
+    /// its disposition: its lifetime's releases run (D18).
+    /// </summary>
+    public ValueTask EndDeliveryAsync() => Lifetime.EndAsync();
 
     /// <summary>
     /// The identity of every capability authority assembled through this data
@@ -145,22 +212,25 @@ public sealed class DataAccess
     /// The provider the host binds to the declared-read port (<see cref="DeclaredReadPort"/>);
     /// when present it serves every read and the built-in sources serve none (D1).
     /// </param>
+    /// <param name="lifetime">The delivery's lifetime when its reads began before this data access (D18); a new one otherwise.</param>
     public static async Task<DataAccess> CreateAsync(
         DataAccessQuery query,
         JsonObject? authority = null,
         DataAccessSourceRegistry? sources = null,
-        DeclaredReadProvider? declaredRead = null) =>
-        new(authority ?? await LoadAuthorityAsync(query), query, sources, declaredRead);
+        DeclaredReadProvider? declaredRead = null,
+        DeliveryLifetime? lifetime = null) =>
+        new(authority ?? await LoadAuthorityAsync(query), query, sources, declaredRead, lifetime);
 
     /// <summary>
     /// This data access without the declared-read port: the built-in reads on
     /// the same session. The port's provider runs on it, so the provider's own
     /// reads never reach the port (D9, D13). Its declarations are this
-    /// delivery's envelope under the built-in scope.
+    /// delivery's envelope under the built-in scope, and its lifetime is this
+    /// delivery's (D18).
     /// </summary>
     internal DataAccess WithoutPort => withoutPort ??= declaredRead is null
         ? this
-        : new DataAccess(Authority, query, sources) { Declarations = Declarations.Scoped("built-in") };
+        : new DataAccess(Authority, query, sources, lifetime: Lifetime) { Declarations = Declarations.Scoped("built-in") };
 
     private DataAccess? withoutPort;
 

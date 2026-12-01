@@ -111,6 +111,24 @@ public final class DeclaredOperationCarrier {
         return bundle;
     }
 
+    /**
+     * A capability whose authority the caller carries as data (declared-read port
+     * rule D13: a configured capability's runner): assembled from its graph source
+     * under the selection a read of it would use, and never read. Its root is the
+     * source's rootScenarioId; it carries no closure, so it composes no other
+     * scenario.
+     */
+    public static void carryAuthority(CarrierContext context, String capabilityId, Map<String, Object> graphSource) {
+        Map<String, Object> selection = new LinkedHashMap<>();
+        selection.put("capabilityId", capabilityId);
+        if (context.deliveryTarget != null) selection.put("target", context.deliveryTarget);
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("capability_id", capabilityId);
+        root.put("scenario_id", graphSource.get("rootScenarioId"));
+        context.declarations.put(DeclarationCache.stableDeclarationKey(selection), new AuthorityRead.Bundle(selection,
+            Map.of("recordsets", List.of(List.of(root))), Map.of("recordsets", List.of(List.of())), null, null, graphSource));
+    }
+
     public static Object executeDeclaredCapability(String capabilityId, Object state, CarrierContext context)
         throws Exception {
         return executeDeclaredCapability(capabilityId, state, context, null, null, List.of());
@@ -160,6 +178,8 @@ public final class DeclaredOperationCarrier {
             schedulerHost.putAll(context.host);
             schedulerHost.put("invocationChain", context.invocationChain);
             schedulerHost.put("declaredReads", context.reads);
+            Object lifetime = lifetime(context);
+            if (lifetime != null) schedulerHost.put(DeliveryLifetime.CONTEXT_MEMBER, lifetime);
             if (context.onObservation != null) schedulerHost.put("onObservation", context.onObservation);
             if (context.onTestimony != null) schedulerHost.put("onTestimony", context.onTestimony);
             if (context.trustedContext != null) schedulerHost.put("trustedContext", context.trustedContext);
@@ -229,6 +249,8 @@ public final class DeclaredOperationCarrier {
         portContext.put("invocationChain", context.invocationChain);
         portContext.put("declaredReads", context.reads);
         if (context.host.get("effectContext") != null) portContext.put("effectContext", context.host.get("effectContext"));
+        Object lifetime = lifetime(context);
+        if (lifetime != null) portContext.put(DeliveryLifetime.CONTEXT_MEMBER, lifetime);
         if (context.rootExecutionId != null) portContext.put("rootExecutionId", context.rootExecutionId);
         if (context.onTestimony != null) {
             Consumer<Map<String, Object>> sink = context.onTestimony;
@@ -250,6 +272,15 @@ public final class DeclaredOperationCarrier {
             portContext.put("trustedDecision", context.trustedDecision);
         }
         return portContext;
+    }
+
+    /**
+     * The delivery's lifetime the providers of a configured capability's graphs
+     * receive (D18): the one the carrier's host declares, set by the configured
+     * form from its port context. Other carriers declare none.
+     */
+    private static Object lifetime(CarrierContext context) {
+        return context.host.get(DeliveryLifetime.CONTEXT_MEMBER);
     }
 
     private static Map<String, Object> firstRow(Map<String, Object> authority) {

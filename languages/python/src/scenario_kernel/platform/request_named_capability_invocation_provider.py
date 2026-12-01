@@ -260,9 +260,11 @@ def _invoke(
         from scenario_kernel.kernel.bootstrap.declared_operation_carrier import CarrierContext, execute_declared_capability
 
         request_value = supplied_request if supplied_request is not None else input_value
+        # A child on the parent's reads shares the parent's delivery lifetime,
+        # so every port its operations invoke carries it (D18).
         nested_host = {
             key: host[key]
-            for key in ("readQuery", "effects", "effectContext", "resolveDeclaredApplication")
+            for key in ("readQuery", "effects", "effectContext", "resolveDeclaredApplication", "deliveryLifetime")
             if key in host
         }
         nested = CarrierContext(
@@ -274,6 +276,9 @@ def _invoke(
             on_observation=host.get("onObservation") if callable(host.get("onObservation")) else None,
             on_testimony=host.get("onTestimony") if callable(host.get("onTestimony")) else None,
             root_execution_id=nested_root_execution_id,
+            # The child resolves its ports through the host's provider
+            # authority, as the session route's child does.
+            provider_authority_path=host.get("providerAuthorityPath"),
         )
         outcome = execute_declared_capability(
             capability_id,
@@ -337,29 +342,44 @@ def invoke_configured_capability(
     data, and the target runs with the input as its own through the declared
     graph runner every delivery runs through, read on the context's data access. Bound at the
     declared-read port, that data access is the delivery's without the port, so
-    none of the target's own reads reach the port. The value is the target's
+    none of the target's own reads reach the port. A configuration that also
+    carries the runner's graph source (``runnerGraphSource``) runs through that
+    runner, which is never read, and reads no execution delivery: the
+    configured form then makes no read of its own. The value is the target's
     scenario output.
     """
 
-    declared = _declared_configuration(configuration).get("graphSource")
+    configured = _declared_configuration(configuration)
+    declared = configured.get("graphSource")
     if not isinstance(declared, Mapping):
         raise RuntimeError("CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED")
+    runner = configured.get("runnerGraphSource")
+    if runner is not None and not isinstance(runner, Mapping):
+        raise RuntimeError("CONFIGURED_CAPABILITY_RUNNER_GRAPH_SOURCE_INVALID")
     from scenario_kernel.kernel.bootstrap.declared_operation_carrier import (
         DECLARED_GRAPH_RUNNER,
         CarrierContext,
+        carry_authority,
         execute_declared_capability,
     )
+    from scenario_kernel.kernel.bootstrap.delivery_lifetime import DELIVERY_LIFETIME_MEMBER
     from scenario_kernel.kernel.bootstrap.delivery_read import read_execution_delivery
 
     data_access = context["dataAccess"]
-    delivery = read_execution_delivery(data_access)
     carrier = CarrierContext(
         sda_root=context.get("sdaRoot"),
         data_access=data_access,
-        delivery_target=delivery["defaultTarget"],
         host={"builtInRead": context.get("builtInRead"), "sdaRoot": context.get("sdaRoot")},
         provider_authority_path=context.get("providerAuthorityPath"),
     )
+    # The delivery's lifetime reaches every port and provider the graphs realize (D18).
+    lifetime = context.get(DELIVERY_LIFETIME_MEMBER)
+    if lifetime is not None:
+        carrier.host[DELIVERY_LIFETIME_MEMBER] = lifetime
+    if runner is None:
+        carrier.delivery_target = read_execution_delivery(data_access)["defaultTarget"]
+    else:
+        carry_authority(carrier, DECLARED_GRAPH_RUNNER, copy.deepcopy(dict(runner)))
     graph_source = {**copy.deepcopy(dict(declared)), "input": copy.deepcopy(input_value)}
     outcome = execute_declared_capability(DECLARED_GRAPH_RUNNER, graph_source, carrier)
     return scenario_output({"result": outcome})

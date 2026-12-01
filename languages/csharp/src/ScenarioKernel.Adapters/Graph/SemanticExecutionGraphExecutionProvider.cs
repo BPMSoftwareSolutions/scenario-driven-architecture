@@ -24,7 +24,8 @@ public static class SemanticExecutionGraphExecutionProvider
         JsonObject? context = null,
         CancellationToken cancellationToken = default,
         Action<JsonObject>? observationSink = null,
-        Func<JsonObject, JsonNode?, string?>? resolveCredential = null) =>
+        Func<JsonObject, JsonNode?, string?>? resolveCredential = null,
+        Action<Func<ValueTask>>? deliveryLifetime = null) =>
         ExecuteSemanticExecutionGraph(
             configuration,
             input,
@@ -37,7 +38,8 @@ public static class SemanticExecutionGraphExecutionProvider
             cancellationToken: cancellationToken,
             observationSink: observationSink,
             context: context,
-            resolveCredential: resolveCredential);
+            resolveCredential: resolveCredential,
+            deliveryLifetime: deliveryLifetime);
 
     public static async ValueTask<JsonObject> ExecuteSemanticExecutionGraph(
         JsonObject configuration,
@@ -52,7 +54,8 @@ public static class SemanticExecutionGraphExecutionProvider
         Func<long>? monotonicClock = null,
         Func<string, JsonNode?, CancellationToken, ValueTask<bool>>? admitContract = null,
         JsonObject? context = null,
-        Func<JsonObject, JsonNode?, string?>? resolveCredential = null)
+        Func<JsonObject, JsonNode?, string?>? resolveCredential = null,
+        Action<Func<ValueTask>>? deliveryLifetime = null)
     {
         configuration = WithDeclaredProviders(configuration, context);
         var plan = ResolvePlan(input, configuration, context);
@@ -68,8 +71,10 @@ public static class SemanticExecutionGraphExecutionProvider
                     requiredProfiles.Add(profileId);
             }
         }
+        // The delivery's lifetime reaches every provider the plan realizes
+        // (declared-read port rule D18).
         var merged = DeclaredProviderResolver.ResolveDeclaredProviders(
-            configuration, context, providers, "csharp", resolveCredential, requiredProfiles);
+            configuration, context, providers, "csharp", resolveCredential, requiredProfiles, deliveryLifetime);
         var resolvedProviders = ResolveNativeProviders(plan, merged);
         var catalogAdmission = admitContract is null ? ResolveContractAdmission(plan) : null;
         try

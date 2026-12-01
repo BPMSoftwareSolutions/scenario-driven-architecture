@@ -34,6 +34,7 @@ import pyodbc
 from .data_access import read_ground_authority
 from .data_access_authority_schema import assert_data_access_authority
 from .declaration_cache import DeclarationEnvelope
+from .delivery_lifetime import DeliveryLifetime
 
 PIN_MODEL_APPLOCK = (
     "DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='sidefx:model-write',"
@@ -215,6 +216,10 @@ class ReadQuerySession:
     # resident session that reports the envelope's generation; every other
     # session reads every resolution.
     declarations: DeclarationEnvelope | None = None
+    # The envelope's lifetime, set by the resident session that begins it
+    # before the envelope's generation read; the delivery on this session ends
+    # it. Every other session's delivery begins its own (D18).
+    lifetime: DeliveryLifetime | None = None
 
     def __call__(self, statement: str, options: Mapping[str, object] | None = None) -> dict[str, object]:
         declared: Mapping[str, object] = options or {}

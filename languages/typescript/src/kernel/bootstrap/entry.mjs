@@ -23,7 +23,7 @@ import { runResidentDelivery } from './resident-delivery.mjs';
 import { admitDeliveryObservation } from './delivery-observation.mjs';
 import { createObservationChannel, descriptorWriter } from './observation-channel.mjs';
 import { processCredentials } from './released-credentials.mjs';
-import { bindDeclaredReadProvider, resolveDeclaredReadPort } from './declared-read-port.mjs';
+import { resolveDeclaredReadPort, withDeclaredReadProvider } from './declared-read-port.mjs';
 
 // The CLI invocation vocabulary and identity expressions are declared authority
 // (cli-invocation-contract.v1); the entry holds none of them.
@@ -126,10 +126,7 @@ async function loadCommandOperationsForEntry(configPath) {
     connectionName: connectionCredentialReference, requestTimeoutMs });
   const declaredRead = await resolveDeclaredReadPort(config);
   return await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    readQuery => {
-      bindDeclaredReadProvider(readQuery, declaredRead);
-      return loadCommandOperations({ readQuery });
-    });
+    withDeclaredReadProvider(declaredRead, readQuery => loadCommandOperations({ readQuery })));
   });
 }
 
@@ -336,12 +333,12 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
   let projectionRequest;
   let cliContract = cliInvocationContract;
   // The provider the host binds to the declared-read port serves the
-  // delivery's declared reads (D1).
+  // delivery's declared reads (D1), and the delivery's lifetime ends with its
+  // work on the session (D18).
   const declaredRead = await resolveDeclaredReadPort(config);
   const setupTime = performance.now() - started;
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    async (readQuery, sessionEvidence) => {
-      bindDeclaredReadProvider(readQuery, declaredRead);
+    withDeclaredReadProvider(declaredRead, async (readQuery, sessionEvidence) => {
       if (prepareEnvelope) {
         await timed('command-vocabulary', async () => {
           commandOperations = await loadCommandOperations({ readQuery });
@@ -374,7 +371,7 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
         commandResult.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
       }
       return commandResult;
-    });
+    }));
   // Authoring owns its own session and file permissions. Release the grammar
   // pin before starting that existing lifecycle.
   if (projectionRequest) {
@@ -408,8 +405,9 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
   const { sdaRoot, credentialVault } = config;
   const started = performance.now();
   const declaredRead = await resolveDeclaredReadPort(config);
-  const result = await session.run(async (readQuery, sessionEvidence) => {
-    bindDeclaredReadProvider(readQuery, declaredRead);
+  // The envelope's lifetime ends with its work, on the envelope's own session,
+  // even when that work finishes past the delivery's timeout (D18).
+  const result = await session.run(withDeclaredReadProvider(declaredRead, async (readQuery, sessionEvidence) => {
     const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
     let observationSink = typeof onObservation === 'function'
       ? observation => onObservation(processCredentials.redact(observation)) : onObservation;
@@ -426,7 +424,7 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
       commandResult.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
     }
     return commandResult;
-  });
+  }));
   if (result.outcome?.evidence) {
     const evidence = result.outcome.evidence;
     if (evidence.timings === null || typeof evidence.timings !== 'object' || Array.isArray(evidence.timings))

@@ -44,7 +44,9 @@ import scenario.kernel.kernel.bootstrap.InvocationBoot;
  * port-read cases (D16's built-in scope), and the two host-provider-bindings
  * cases and the at-the-port fixture case whose port capability reaches the
  * session through {@code sda-kernel-built-in-read.v1}. The request-named dispatch
- * from its own source and the configured capability (D13) are
+ * from its own source and the configured capability (D13), including the one
+ * that carries its runner and answers a read from a pinned document with no read
+ * of its own (pinned-document-at-the-port.v1.json), are
  * {@link NestedInvocationConformanceSuite}'s; the other cases that bind the
  * configured capability at the port run it on the delivery's session and its
  * built-in read step, which a java provider bound at the port does not have

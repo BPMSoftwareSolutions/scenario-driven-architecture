@@ -457,7 +457,11 @@ def load_command_operations_for_entry(boot_configuration: KernelBootConfiguratio
             query=counting_query(session, session_evidence), authority=session.authority,
             declared_read=resolve_declared_read_port(boot_configuration),
         )
-        return read_command_operations(data_access)
+        try:
+            return read_command_operations(data_access)
+        finally:
+            # The vocabulary's reads are a delivery of their own (D18).
+            data_access.end()
 
 
 def _read_observation_telemetry(
@@ -529,65 +533,71 @@ def _execute_kernel_command_in_session(
     _refuse_crossings_outside_resident(envelope)
     read_query = counting_query(session, session_evidence)
     # The provider the host binds to the declared-read port serves the
-    # delivery's declared reads (D1).
+    # delivery's declared reads (D1). The delivery's lifetime is the
+    # session's when its envelope began one (a resident envelope's, D18).
     data_access = create_data_access(
         query=read_query, authority=session.authority, declarations=session.declarations,
         declared_read=resolve_declared_read_port(boot_configuration),
+        lifetime=getattr(session, "lifetime", None),
     )
-    cli_invocation_contract: Mapping[str, Any] | None = None
-    if prepare_envelope is not None:
-        # Resolve grammar and delivery under this same authority/model pin.
-        with span("command-vocabulary"):
-            command_operations = read_command_operations(data_access)
-            cli_invocation_contract = read_cli_invocation_contract(data_access)
-            envelope = prepare_envelope(command_operations, cli_invocation_contract)
-            _refuse_crossings_outside_resident(envelope)
-    # A released credential never reaches the observation channel: every record
-    # is redacted before anything else reads it, the declared telemetry filter
-    # included, so no payload digest covers a credential (C3).
-    observation_sink = (
-        (lambda value: on_observation(PROCESS_CREDENTIALS.redact(value))) if on_observation is not None else None
-    )
-    telemetry_declared = (
-        declared_telemetry if declared_telemetry is not None else os.environ.get("SIDEFX_OBSERVE") == "1"
-    )
-    if on_observation is not None and telemetry_declared:
-        filter_observation = _read_observation_telemetry(
-            boot_configuration=boot_configuration,
+    try:
+        cli_invocation_contract: Mapping[str, Any] | None = None
+        if prepare_envelope is not None:
+            # Resolve grammar and delivery under this same authority/model pin.
+            with span("command-vocabulary"):
+                command_operations = read_command_operations(data_access)
+                cli_invocation_contract = read_cli_invocation_contract(data_access)
+                envelope = prepare_envelope(command_operations, cli_invocation_contract)
+                _refuse_crossings_outside_resident(envelope)
+        # A released credential never reaches the observation channel: every record
+        # is redacted before anything else reads it, the declared telemetry filter
+        # included, so no payload digest covers a credential (C3).
+        observation_sink = (
+            (lambda value: on_observation(PROCESS_CREDENTIALS.redact(value))) if on_observation is not None else None
+        )
+        telemetry_declared = (
+            declared_telemetry if declared_telemetry is not None else os.environ.get("SIDEFX_OBSERVE") == "1"
+        )
+        if on_observation is not None and telemetry_declared:
+            filter_observation = _read_observation_telemetry(
+                boot_configuration=boot_configuration,
+                data_access=data_access,
+                session_evidence=session_evidence,
+                read_query=read_query,
+                command_operations=command_operations,
+                cli_invocation_contract=cli_invocation_contract,
+            )
+            observation_sink = lambda value: on_observation(filter_observation(PROCESS_CREDENTIALS.redact(value)))
+        result = execute_database_command(
+            envelope,
+            sda_root=boot_configuration.sda_root,
             data_access=data_access,
             session_evidence=session_evidence,
             read_query=read_query,
             command_operations=command_operations,
+            on_observation=observation_sink,
+            output_context=output_context,
             cli_invocation_contract=cli_invocation_contract,
         )
-        observation_sink = lambda value: on_observation(filter_observation(PROCESS_CREDENTIALS.redact(value)))
-    result = execute_database_command(
-        envelope,
-        sda_root=boot_configuration.sda_root,
-        data_access=data_access,
-        session_evidence=session_evidence,
-        read_query=read_query,
-        command_operations=command_operations,
-        on_observation=observation_sink,
-        output_context=output_context,
-        cli_invocation_contract=cli_invocation_contract,
-    )
-    outcome = result.get("outcome")
-    if isinstance(outcome, dict):
-        evidence = outcome.get("evidence")
-        if isinstance(evidence, dict):
-            evidence["readSession"] = session_evidence.as_dict()
-            evidence["declarations"] = data_access.declarations.as_dict()
-            timings = evidence.get("timings")
-            if not isinstance(timings, dict):
-                timings = {"unit": "milliseconds", "queries": {}}
-                evidence["timings"] = timings
-            timings["processSetup"] = setup_time
-            timings["processTotal"] = (
-                (time.perf_counter() - (started if started is not None else time.perf_counter())) * 1000.0
-            )
-            evidence["process"] = dict(_PROCESS_EVIDENCE) if _PROCESS_EVIDENCE is not None else {"childCalls": []}
-    return result
+        outcome = result.get("outcome")
+        if isinstance(outcome, dict):
+            evidence = outcome.get("evidence")
+            if isinstance(evidence, dict):
+                evidence["readSession"] = session_evidence.as_dict()
+                evidence["declarations"] = data_access.declarations.as_dict()
+                timings = evidence.get("timings")
+                if not isinstance(timings, dict):
+                    timings = {"unit": "milliseconds", "queries": {}}
+                    evidence["timings"] = timings
+                timings["processSetup"] = setup_time
+                timings["processTotal"] = (
+                    (time.perf_counter() - (started if started is not None else time.perf_counter())) * 1000.0
+                )
+                evidence["process"] = dict(_PROCESS_EVIDENCE) if _PROCESS_EVIDENCE is not None else {"childCalls": []}
+        return result
+    finally:
+        # The delivery ends after its last read, whatever its disposition (D18).
+        data_access.end()
 
 
 @timed("command-delivery")

@@ -1,0 +1,16 @@
+{
+  "fixtureType": "sda-declared-read-port-fixture.v1",
+  "fixtureId": "delivery-lifetime",
+  "meaning": "Declared-read port rule D18. Each delivery has one lifetime. The port provider's context carries it as deliveryLifetime, and the configured form hands the same lifetime to every provider its graph realizes. When the delivery ends, the kernel runs every release registered on it once, last first, whatever the delivery's disposition. A failing release does not change the outcome, and a release registered after the end runs at once. The deliveries cases bind the configured capability of pinned-document-at-the-port.v1.json, with its runner carried. The document provider is replaced by each language's probe. The probe is a host factory: it numbers each lifetime it meets in order (1, 2, ...), registers one release per lifetime that records release:<n>, records read:<n> for each read it answers, and answers the pinned document. Each delivery makes the given number of reads and then ends.",
+  "atThePort": "conformance/declared-read-port/pinned-document-at-the-port.v1.json",
+  "deliveries": [
+    { "caseId": "one-delivery-two-reads", "reads": [2], "events": ["read:1", "read:1", "release:1"] },
+    { "caseId": "two-deliveries", "reads": [1, 1], "events": ["read:1", "release:1", "read:2", "release:2"] }
+  ],
+  "lifetime": [
+    { "caseId": "last-first", "register": ["a", "b", "c"], "released": ["c", "b", "a"] },
+    { "caseId": "a-failing-release", "register": ["a", "!fail", "c"], "released": ["c", "a"] },
+    { "caseId": "ended-twice", "register": ["a"], "endTwice": true, "released": ["a"] },
+    { "caseId": "registered-after-the-end", "register": [], "registerAfterEnd": ["late"], "released": ["late"] }
+  ]
+}

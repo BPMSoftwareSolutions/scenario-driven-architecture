@@ -26,6 +26,7 @@ from .command_timeline import span
 from .data_access import DataAccess, create_data_access, read_ground_authority
 from .data_access_authority_schema import assert_data_access_authority
 from .declaration_cache import PROCESS_DECLARATION_CACHE, DeclarationCache
+from .delivery_lifetime import DeliveryLifetime
 from .database_read_session import (
     ReadQuerySession,
     ReadSessionEvidence,
@@ -164,17 +165,20 @@ class ResidentReadSession:
         session: ReadQuerySession,
         read_query: Callable[..., Any],
         evidence: ReadSessionEvidence,
+        lifetime: DeliveryLifetime,
     ) -> tuple[Mapping[str, Any], str, Mapping[str, Any] | None]:
         """The authority, model-definition digest and reuse row this envelope runs under.
 
-        The declared reuse read runs under the same applock as the pin. When it
-        equals the cached key and the cache exists, both cached values are
-        reused; otherwise the ground authority and the declared definitions are
-        re-read and the cache is refreshed.
+        The declared reuse read runs under the same applock as the pin, within
+        the lifetime of the envelope it keys (D18). When it equals the cached
+        key and the cache exists, both cached values are reused; otherwise the
+        ground authority and the declared definitions are re-read and the cache
+        is refreshed.
         """
 
         if self._authority is not None and self._view_definition_digest is not None:
-            row = reuse_generation_row(create_data_access(query=read_query, authority=self._authority))
+            row = reuse_generation_row(create_data_access(query=read_query, authority=self._authority,
+                                                          lifetime=lifetime))
             key = _NO_REUSE_KEY if row is None else row[_REUSE_KEY_MEMBER]
             if key is not _NO_REUSE_KEY and key == self._reuse_key:
                 return self._authority, self._view_definition_digest, row
@@ -187,7 +191,7 @@ class ResidentReadSession:
                 "DATA_ACCESS_SESSION_POLICY_NOT_DECLARED",
                 "The loaded data-access authority declares no session policy.",
             )
-        row = reuse_generation_row(create_data_access(query=read_query, authority=authority))
+        row = reuse_generation_row(create_data_access(query=read_query, authority=authority, lifetime=lifetime))
         key = _NO_REUSE_KEY if row is None else row[_REUSE_KEY_MEMBER]
         definitions = model_definitions(cursor, _session_policy_statement(policy, "modelDefinitions"))
         view_definition_digest = digest_bytes(stable(definitions).encode("utf-8"))
@@ -211,6 +215,10 @@ class ResidentReadSession:
         evidence.connections = 1 if opening else 0
         cursor = connection.cursor()
         cookie: object | None = None
+        # The envelope's lifetime begins before its generation read, so that
+        # read is made within it, and the delivery on this envelope ends it
+        # after its last read; an envelope whose setup fails ends it here (D18).
+        lifetime = DeliveryLifetime()
         try:
             with span("session-setup-pin-and-reader"):
                 connection.timeout = max(1, self._request_timeout_ms // 1000)
@@ -223,10 +231,11 @@ class ResidentReadSession:
                 )
                 read_query = counting_query(session, evidence)
                 authority, view_definition_digest, reuse_row = self._resolve_authority(
-                    cursor, session, read_query, evidence
+                    cursor, session, read_query, evidence, lifetime
                 )
                 pinned["view_definition_digest"] = view_definition_digest
                 session.authority = authority
+                session.lifetime = lifetime
                 session.declarations = self._declaration_cache.begin(declaration_generation(reuse_row, pinned))
                 policy = authority.get("sessionPolicy")
                 if not isinstance(policy, Mapping):
@@ -246,6 +255,9 @@ class ResidentReadSession:
                 evidence.setup_ms = (time.perf_counter() - started) * 1000.0
             return execute(session, evidence)
         finally:
+            # Releases run before the envelope's transaction is reverted and
+            # rolled back; after a delivery that ran, this end does nothing.
+            lifetime.end()
             with span("session-rollback-and-close"):
                 try:
                     if cookie is not None:

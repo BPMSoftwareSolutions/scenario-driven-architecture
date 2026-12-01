@@ -448,7 +448,8 @@ public static class KernelEntry
                 var dataAccess = await DataAccess.CreateAsync(
                     query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query),
                     DeclaredReadPort.Resolve(bootConfiguration));
-                return await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken);
+                try { return await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken); }
+                finally { await dataAccess.EndDeliveryAsync(); }
             },
             cancellationToken);
     }
@@ -510,12 +511,17 @@ public static class KernelEntry
                     query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query),
                     DeclaredReadPort.Resolve(bootConfiguration));
                 capturedAccess = dataAccess;
-                var executed = await ExecuteKernelCommandInSessionAsync(
-                    envelope, bootConfiguration, session, dataAccess, evidence, commandOperations,
-                    onObservation, cancellationToken, prepareEnvelope, outputContext, onPresentation,
-                    declaredTelemetry);
-                resolvedObservation = executed.ResolvedObservation;
-                return executed.Result;
+                // The delivery's lifetime ends with it, whatever its disposition (D18).
+                try
+                {
+                    var executed = await ExecuteKernelCommandInSessionAsync(
+                        envelope, bootConfiguration, session, dataAccess, evidence, commandOperations,
+                        onObservation, cancellationToken, prepareEnvelope, outputContext, onPresentation,
+                        declaredTelemetry);
+                    resolvedObservation = executed.ResolvedObservation;
+                    return executed.Result;
+                }
+                finally { await dataAccess.EndDeliveryAsync(); }
             },
             cancellationToken,
             onObservation: value => (resolvedObservation ?? onObservation)?.Invoke(value));

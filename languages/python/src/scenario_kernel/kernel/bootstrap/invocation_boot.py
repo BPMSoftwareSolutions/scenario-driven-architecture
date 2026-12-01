@@ -869,16 +869,20 @@ def invoke_declared_capability(
         )
         from .declared_change_runner import create_declared_change_runner
 
-        result = invoke_declared_capability_in_session(
-            request=request,
-            read_query=read_query,
-            data_access=data_access,
-            sda_root=boot_configuration.sda_root,
-            session_evidence=session_evidence,
-            execute_declared_change=create_declared_change_runner(boot_configuration=boot_configuration),
-            vault_locator_bindings=boot_configuration.credential_vault.locator_bindings,
-            provider_authority_path=boot_configuration.provider_authority_path,
-        )
+        try:
+            result = invoke_declared_capability_in_session(
+                request=request,
+                read_query=read_query,
+                data_access=data_access,
+                sda_root=boot_configuration.sda_root,
+                session_evidence=session_evidence,
+                execute_declared_change=create_declared_change_runner(boot_configuration=boot_configuration),
+                vault_locator_bindings=boot_configuration.credential_vault.locator_bindings,
+                provider_authority_path=boot_configuration.provider_authority_path,
+            )
+        finally:
+            # The invocation ends after its last read, whatever its disposition (D18).
+            data_access.end()
     outcome = result.get("outcome")
     if isinstance(outcome, dict):
         evidence = outcome.get("evidence")

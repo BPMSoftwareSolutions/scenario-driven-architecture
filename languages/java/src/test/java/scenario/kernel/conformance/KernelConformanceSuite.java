@@ -56,6 +56,7 @@ public final class KernelConformanceSuite {
         new Entry("REQUEST-NAMED CAPABILITY INVOCATION", RequestNamedCapabilityInvocationConformanceSuite::register),
         new Entry("PROJECTED CAPABILITY INVOCATION", ProjectedCapabilityInvocationConformanceSuite::register),
         new Entry("NESTED INVOCATION", NestedInvocationConformanceSuite::register),
+        new Entry("DELIVERY LIFETIME", DeliveryLifetimeConformanceSuite::register),
         new Entry("HOST CREDENTIAL AUTHORITY", HostCredentialAuthorityConformanceSuite::register),
         new Entry("KERNEL INSTALL", KernelInstallConformanceSuite::register),
         new Entry("KERNEL ACCEPTANCE", KernelAcceptanceConformanceSuite::register));

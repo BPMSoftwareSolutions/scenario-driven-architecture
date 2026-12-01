@@ -746,4 +746,104 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => served.ReadAsync("execution-delivery", null));
         Assert.Equal("CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED", refused.Message);
     }
+
+    // ---- The runner carried beside the graph source (pinned-document-at-the-port.v1.json). ----
+
+    private static JsonObject PinnedAtThePort() => JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.RepositoryRoot,
+        "conformance", "declared-read-port", "pinned-document-at-the-port.v1.json")))!.AsObject();
+
+    private static JsonObject DocumentBinding(JsonObject graphSource) =>
+        graphSource["interfaceAuthority"]!["portBindings"]![0]!.AsObject();
+
+    // The host's provider authority: the port bound to the configured
+    // capability with the host capability's sources (its document port bound
+    // to a file the case writes) and the runner carried beside them, and the
+    // host's overlay rule and csharp provider program (D15).
+    private KernelBootConfiguration CarriedBoot(JsonObject fixture, JsonObject? capability = null, JsonNode? runner = null)
+    {
+        var document = Path.Combine(directory, "pinned-document.json");
+        File.WriteAllBytes(document, System.Text.Encoding.UTF8.GetBytes(fixture["document"]!["text"]!.GetValue<string>()));
+        var graphSource = (JsonObject)(capability ?? fixture["hostCapability"]!).DeepClone();
+        DocumentBinding(graphSource)["configuration"]!["path"] = document;
+        var program = fixture["programs"]!["csharp"]!.AsObject();
+        var provider = (JsonObject)program["entry"]!.DeepClone();
+        provider["providerProfileId"] = fixture["hostProviderProfileId"]!.DeepClone();
+        var operation = (JsonObject)fixture["atThePort"]!.DeepClone();
+        operation["operationId"] = "read-document";
+        operation["program"] = program["program"]!.DeepClone();
+        provider["operations"] = new JsonArray(operation);
+        return Boot(bound: true,
+            new JsonObject
+            {
+                ["graphSource"] = graphSource,
+                ["runnerGraphSource"] = (runner ?? fixture["runnerGraphSource"])!.DeepClone()
+            },
+            providerModule: "bootstrap/RequestNamedCapabilityInvocationProvider.cs", providerExport: "InvokeConfiguredCapability",
+            sections: new JsonObject
+            {
+                ["overlayBindings"] = fixture["hostOverlayBindings"]!.DeepClone(),
+                ["declaredProviders"] = new JsonArray(provider)
+            });
+    }
+
+    private static async Task<(DataAccess Served, Func<int> SessionReads, List<string> AuthorityReads)> WithoutSessionAsync(
+        KernelBootConfiguration boot)
+    {
+        var sessionReads = 0;
+        var authorityReads = new List<string>();
+        var served = await HarnessAsync(DeclaredReadPort.Resolve(boot), () => sessionReads++, authorityReads: authorityReads);
+        return (served, () => sessionReads, authorityReads);
+    }
+
+    [Fact]
+    public async Task A_configured_capability_that_carries_its_runner_answers_from_a_pinned_document()
+    {
+        // D13: the runner the binding carries is never read, and the configured
+        // form reads no execution delivery; the delivery's session is never reached.
+        var fixture = PinnedAtThePort();
+        var (served, sessionReads, authorityReads) = await WithoutSessionAsync(CarriedBoot(fixture));
+
+        var answered = await served.ReadAsync("execution-delivery", null);
+
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(fixture["document"]!["text"]!.GetValue<string>()), answered),
+            answered.ToJsonString());
+        Assert.Equal(0, sessionReads());
+        Assert.Empty(authorityReads);
+    }
+
+    [Fact]
+    public async Task A_document_under_another_pin_answers_no_result()
+    {
+        // D13, D3: the graph's failed document cell leaves no declared-read result.
+        var fixture = PinnedAtThePort();
+        var capability = (JsonObject)fixture["hostCapability"]!.DeepClone();
+        DocumentBinding(capability)["configuration"]!["sha256Base64"] = fixture["document"]!["notUtf8"]!["sha256Base64"]!.DeepClone();
+        var (served, _, _) = await WithoutSessionAsync(CarriedBoot(fixture, capability));
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => served.ReadAsync("execution-delivery", null));
+        Assert.Equal("DECLARED_READ_RESULT_INVALID:execution-delivery", refused.Message);
+    }
+
+    [Fact]
+    public async Task A_carried_runner_composes_no_other_scenario()
+    {
+        var fixture = PinnedAtThePort();
+        var runner = (JsonObject)fixture["runnerGraphSource"]!.DeepClone();
+        runner["executionAuthorities"]![0]!["operations"]!.AsArray()
+            .Insert(0, new JsonObject { ["kind"] = "invoke-scenario", ["scenarioId"] = "conformance-composed" });
+        var (served, _, _) = await WithoutSessionAsync(CarriedBoot(fixture, runner: runner));
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => served.ReadAsync("execution-delivery", null));
+        Assert.Equal("ESTATE_TARGET_CAPABILITY_NOT_RESOLVED:conformance-composed", refused.Message);
+    }
+
+    [Fact]
+    public async Task A_runner_graph_source_that_is_not_an_object_is_refused()
+    {
+        var fixture = PinnedAtThePort();
+        var (served, _, _) = await WithoutSessionAsync(CarriedBoot(fixture, runner: JsonValue.Create("run-declared-graph")));
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => served.ReadAsync("execution-delivery", null));
+        Assert.Equal("CONFIGURED_CAPABILITY_RUNNER_GRAPH_SOURCE_INVALID", refused.Message);
+    }
 }

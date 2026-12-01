@@ -556,11 +556,16 @@ public static class InvocationBoot
                     query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query),
                     DeclaredReadPort.Resolve(bootConfiguration));
                 capturedAccess = dataAccess;
-                return await InvokeDeclaredCapabilityInSessionAsync(
-                    request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken,
-                    bootConfiguration.CredentialVault.RealizationId, onPresentation: onPresentation,
-                    vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings,
-                    executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration));
+                // The delivery's lifetime ends with it, whatever its disposition (D18).
+                try
+                {
+                    return await InvokeDeclaredCapabilityInSessionAsync(
+                        request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken,
+                        bootConfiguration.CredentialVault.RealizationId, onPresentation: onPresentation,
+                        vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings,
+                        executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration));
+                }
+                finally { await dataAccess.EndDeliveryAsync(); }
             },
             cancellationToken);
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)

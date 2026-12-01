@@ -139,6 +139,11 @@ public sealed class DatabaseResidentSession : IResidentSession
         }
         ResidentPinnedEnvelope? envelope = null;
         byte[]? cookie = null;
+        // The envelope's lifetime (D18) begins before the reuse-generation read
+        // that keys the envelope, so that read is made within it; the
+        // envelope's data access carries it on and the resident loop ends it
+        // with the envelope's work. An envelope that cannot begin ends it here.
+        var lifetime = new DeliveryLifetime();
         try
         {
             envelope = await ground.BeginEnvelopeAsync(cancellationToken);
@@ -152,12 +157,12 @@ public sealed class DatabaseResidentSession : IResidentSession
             if (cache is null)
             {
                 authority = await ground.ReadGroundAuthorityAsync(envelope, cancellationToken);
-                reuseRow = await ReadReuseRowAsync(envelope, authority, evidence, cancellationToken);
+                reuseRow = await ReadReuseRowAsync(envelope, authority, evidence, lifetime, cancellationToken);
                 cache = await RefreshAsync(envelope, authority, reuseRow["reuse_key"], evidence, cancellationToken);
             }
             else
             {
-                reuseRow = await ReadReuseRowAsync(envelope, cache.Authority, evidence, cancellationToken);
+                reuseRow = await ReadReuseRowAsync(envelope, cache.Authority, evidence, lifetime, cancellationToken);
                 if (JsonNode.DeepEquals(reuseRow["reuse_key"], cache.ReuseKey))
                 {
                     authority = cache.Authority;
@@ -180,7 +185,7 @@ public sealed class DatabaseResidentSession : IResidentSession
             evidence.Reused = reused;
             evidence.SetupMs = Elapsed(started);
             var dataAccess = await DataAccess.CreateAsync(CarrierQuery(envelope, evidence, cancellationToken), authority,
-                declaredRead: declaredRead);
+                declaredRead: declaredRead, lifetime: lifetime);
             dataAccess.Declarations = declarations.Begin(DeclarationGeneration(reuseRow, envelope.Pinned));
             var capturedEnvelope = envelope;
             byte[] capturedCookie = cookie;
@@ -207,6 +212,7 @@ public sealed class DatabaseResidentSession : IResidentSession
         }
         catch (Exception error)
         {
+            await lifetime.EndAsync();
             Exception? unreverted = null;
             if (envelope is not null)
             {
@@ -238,9 +244,11 @@ public sealed class DatabaseResidentSession : IResidentSession
         ResidentPinnedEnvelope envelope,
         JsonObject authority,
         ReadSessionEvidence evidence,
+        DeliveryLifetime lifetime,
         CancellationToken cancellationToken)
     {
-        var dataAccess = await DataAccess.CreateAsync(PolicyQuery(envelope, evidence, cancellationToken), authority);
+        var dataAccess = await DataAccess.CreateAsync(PolicyQuery(envelope, evidence, cancellationToken), authority,
+            lifetime: lifetime);
         var result = await dataAccess.ReadAsync("reuse-generation", null, new JsonObject
         {
             ["retainObjects"] = false,

@@ -276,7 +276,7 @@ def test_only_a_sampled_delivery_resolves_the_telemetry_authority(monkeypatch: p
     monkeypatch.setattr(
         bootstrap_entry,
         "create_data_access",
-        lambda **_: SimpleNamespace(declarations=SimpleNamespace(as_dict=lambda: {})),
+        lambda **_: SimpleNamespace(declarations=SimpleNamespace(as_dict=lambda: {}), end=lambda: None),
     )
     monkeypatch.setattr(
         bootstrap_entry,

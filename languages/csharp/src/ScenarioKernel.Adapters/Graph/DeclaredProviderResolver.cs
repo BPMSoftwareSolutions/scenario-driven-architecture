@@ -14,7 +14,8 @@ public static class DeclaredProviderResolver
         IReadOnlyDictionary<string, GraphProvider>? baseProviders = null,
         string targetLanguage = "csharp",
         Func<JsonObject, JsonNode?, string?>? resolveCredential = null,
-        IReadOnlySet<string>? requiredProfiles = null)
+        IReadOnlySet<string>? requiredProfiles = null,
+        Action<Func<ValueTask>>? deliveryLifetime = null)
     {
         var providers = baseProviders is null
             ? new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
@@ -37,7 +38,7 @@ public static class DeclaredProviderResolver
                 throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
             if (!declaredIds.Add(profileId) || providers.ContainsKey(profileId))
                 throw new InvalidOperationException("PROVIDER_AUTHORITY_DUPLICATE:" + profileId);
-            providers[profileId] = ResolveProvider(node, context, resolveCredential);
+            providers[profileId] = ResolveProvider(node, context, resolveCredential, deliveryLifetime);
         }
         foreach (var (profileId, declaredLanguage) in unavailable)
         {
@@ -52,14 +53,16 @@ public static class DeclaredProviderResolver
     public static GraphProvider ResolveProvider(
         JsonObject entry,
         JsonObject? context = null,
-        Func<JsonObject, JsonNode?, string?>? resolveCredential = null)
+        Func<JsonObject, JsonNode?, string?>? resolveCredential = null,
+        Action<Func<ValueTask>>? deliveryLifetime = null)
     {
         if (entry["operations"] is JsonArray operations && operations.Count > 0)
             return CreateOperationProvider(entry, operations[0]!.AsObject(), context, resolveCredential);
-        return CreateStaticProvider(entry, context);
+        return CreateStaticProvider(entry, context, deliveryLifetime);
     }
 
-    private static GraphProvider CreateStaticProvider(JsonObject entry, JsonObject? context)
+    private static GraphProvider CreateStaticProvider(
+        JsonObject entry, JsonObject? context, Action<Func<ValueTask>>? deliveryLifetime)
     {
         var typeName = entry["type"]?.GetValue<string>()
             ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
@@ -71,12 +74,14 @@ public static class DeclaredProviderResolver
         var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(item => item.Name == methodName).ToList();
         if (isFactory)
         {
-            var factoryMethod = methods.FirstOrDefault(item => item.GetParameters().Length == 0
-                || (item.GetParameters().Length == 1 && item.GetParameters()[0].ParameterType == typeof(JsonObject)))
+            // A factory takes the context and, when it declares one, the
+            // delivery's lifetime (declared-read port rule D18).
+            var factoryMethod = methods.FirstOrDefault(item => item.GetParameters().All(parameter =>
+                    parameter.ParameterType == typeof(JsonObject) || parameter.ParameterType == typeof(Action<Func<ValueTask>>)))
                 ?? throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING: '{methodName}'");
-            var created = factoryMethod.GetParameters().Length == 0
-                ? factoryMethod.Invoke(null, null)
-                : factoryMethod.Invoke(null, new object?[] { context });
+            var created = factoryMethod.Invoke(null, factoryMethod.GetParameters()
+                .Select(parameter => parameter.ParameterType == typeof(JsonObject) ? (object?)context : deliveryLifetime)
+                .ToArray());
             if (created is GraphProvider factoryProvider) return factoryProvider;
             throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_PROVIDER_FACTORY_INVALID: '{methodName}'");
         }

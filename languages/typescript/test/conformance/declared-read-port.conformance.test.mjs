@@ -9,7 +9,8 @@ import { executeResidentEnvelope } from '../../src/kernel/bootstrap/entry.mjs';
 import { runResidentDelivery } from '../../src/kernel/bootstrap/resident-delivery.mjs';
 import { authoritiesSince, readAuthority } from '../../src/kernel/bootstrap/authority-read.mjs';
 import { createDataAccess, DATA_ACCESS_AUTHORITY_GROUND_READ, primeDataAccessAuthority } from '../../src/kernel/bootstrap/data-access.mjs';
-import { bindDeclaredReadProvider, DECLARED_READ_PORT_ID, resolveDeclaredReadPort } from '../../src/kernel/bootstrap/declared-read-port.mjs';
+import { bindDeclaredReadProvider, createDeliveryLifetime, DECLARED_READ_PORT_ID, endLifetime, resolveDeclaredReadPort }
+  from '../../src/kernel/bootstrap/declared-read-port.mjs';
 import { readKernelBootConfiguration } from '../../src/kernel/bootstrap/runtime-configuration.mjs';
 import { resolvePlatformBinding, resolveSchedulerProviders } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
 import { randomUUID } from 'node:crypto';
@@ -19,7 +20,7 @@ import { loadCommandOperations } from '../../src/kernel/bootstrap/command-carrie
 import { readExecutionDelivery } from '../../src/kernel/bootstrap/delivery-read.mjs';
 
 // The kernel's declared reads as one generic operation on a host-selected
-// provider (ADR-0020; rules D1-D16): a provider bound through a host provider
+// provider (ADR-0020; rules D1-D16, D18): a provider bound through a host provider
 // authority resolves through the generic resolver, serves every declared read of
 // a delivery as declared-read-request.v1, and its result's identity is the
 // capability authority's identity. The kernel adds no statement and chooses no
@@ -81,12 +82,12 @@ function estateQuery(providerAuthorities = PROVIDER_AUTHORITIES, { runDeclaredGr
 }
 
 // The conformance host's declared-read provider module: it answers with
-// whatever the test installs.
+// whatever the test installs, which also sees the provider's context.
 function hostProviderAuthority(directory, { configuration, providerModule, providerExport = 'read', sections = {} } = {}) {
   const module = path.join(directory, 'declared-read-fixture-provider.mjs');
   fs.writeFileSync(module, 'export function read(configuration, input, context) {\n'
     + '  globalThis.__sdaDeclaredReadConfiguration = configuration;\n'
-    + '  return globalThis.__sdaDeclaredReadFixture(input, context?.builtInRead);\n}\n');
+    + '  return globalThis.__sdaDeclaredReadFixture(input, context?.builtInRead, context);\n}\n');
   const authority = path.join(directory, `provider-authority-${randomUUID()}.json`);
   fs.writeFileSync(authority, JSON.stringify({ ...sections, eventPorts: [{ platformCapabilityId: DECLARED_READ_PORT_ID, kind: 'direct',
     invocation: 'configuration', providerModule: providerModule ?? module, providerExport,
@@ -521,6 +522,243 @@ test('a configured capability without a graph source is refused', async () => {
     await assert.rejects(served.read('execution-delivery'),
       error => error.message === 'CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED');
   } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+// ---- The runner carried beside the graph source (pinned-document-at-the-port.v1.json). ----
+
+const pinnedAtThePort = () => readJson('conformance/declared-read-port/pinned-document-at-the-port.v1.json');
+const documentBinding = graphSource => graphSource.interfaceAuthority.portBindings[0];
+
+// The host's provider authority: the port bound to the configured capability
+// with the host capability's sources (its document port bound to a file the
+// case writes) and the runner carried beside them, and the host's overlay rule
+// and node provider program (D15).
+function carriedBoot(directory, fixture, { capability, runner } = {}) {
+  const document = path.join(directory, 'pinned-document.json');
+  fs.writeFileSync(document, Buffer.from(fixture.document.text, 'utf8'));
+  const graphSource = structuredClone(capability ?? fixture.hostCapability);
+  documentBinding(graphSource).configuration.path = document;
+  const program = fixture.programs.node;
+  const provider = { ...program.entry, providerProfileId: fixture.hostProviderProfileId,
+    operations: [{ operationId: 'read-document', ...structuredClone(fixture.atThePort), program: structuredClone(program.program) }] };
+  return hostProviderAuthority(directory, {
+    configuration: { graphSource, runnerGraphSource: runner === undefined ? structuredClone(fixture.runnerGraphSource) : runner },
+    ...GENERIC_INVOCATION,
+    sections: { overlayBindings: fixture.hostOverlayBindings, declaredProviders: [provider] } });
+}
+
+const withoutSession = async providerAuthorityPath => createDataAccess({ query: builtInUnreachable(),
+  declaredRead: await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT, providerAuthorityPath }) });
+
+test('a configured capability that carries its runner answers from a pinned document', async () => {
+  // D13: the runner the binding carries is never read, and the configured form
+  // reads no execution delivery; the delivery's session is never reached.
+  const directory = temporaryDirectory();
+  try {
+    const fixture = pinnedAtThePort();
+    const served = await withoutSession(carriedBoot(directory, fixture));
+
+    assert.deepEqual(await served.read('execution-delivery'), JSON.parse(fixture.document.text));
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('a document under another pin answers no result', async () => {
+  // D13, D3: the graph's failed document cell leaves no declared-read result.
+  const directory = temporaryDirectory();
+  try {
+    const fixture = pinnedAtThePort();
+    const capability = structuredClone(fixture.hostCapability);
+    documentBinding(capability).configuration.sha256Base64 = fixture.document.notUtf8.sha256Base64;
+    const served = await withoutSession(carriedBoot(directory, fixture, { capability }));
+
+    await assert.rejects(served.read('execution-delivery'),
+      error => error.message === 'DECLARED_READ_RESULT_INVALID:execution-delivery');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('a carried runner composes no other scenario', async () => {
+  const directory = temporaryDirectory();
+  try {
+    const fixture = pinnedAtThePort();
+    const runner = structuredClone(fixture.runnerGraphSource);
+    runner.executionAuthorities[0].operations.unshift({ kind: 'invoke-scenario', scenarioId: 'conformance-composed' });
+    const served = await withoutSession(carriedBoot(directory, fixture, { runner }));
+
+    await assert.rejects(served.read('execution-delivery'),
+      error => error.message === 'ESTATE_TARGET_CAPABILITY_NOT_RESOLVED:conformance-composed');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('a runner graph source that is not an object is refused', async () => {
+  const directory = temporaryDirectory();
+  try {
+    const fixture = pinnedAtThePort();
+    const served = await withoutSession(carriedBoot(directory, fixture, { runner: 'run-declared-graph' }));
+
+    await assert.rejects(served.read('execution-delivery'),
+      error => error.message === 'CONFIGURED_CAPABILITY_RUNNER_GRAPH_SOURCE_INVALID');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+// ---- The delivery lifetime (delivery-lifetime.v1.json, D18). ----
+
+const LIFETIME = readJson('conformance/declared-read-port/delivery-lifetime.v1.json');
+
+// The fixture's probe in place of the document provider: a host factory that
+// numbers each lifetime it meets, registers one release per lifetime (awaited
+// by the end it waits for) and answers the pinned document for each read.
+function probedAtThePort(directory, fixture) {
+  const module = path.join(directory, 'delivery-lifetime-probe.mjs');
+  fs.writeFileSync(module, 'export function create(host) {\n'
+    + '  const probe = globalThis.__sdaLifetimeProbe;\n'
+    + '  const lifetime = host.deliveryLifetime;\n'
+    + '  let number = probe.numbers.get(lifetime);\n'
+    + '  if (number === undefined) {\n'
+    + '    probe.numbers.set(lifetime, number = probe.numbers.size + 1);\n'
+    + '    lifetime(async () => { await new Promise(resolve => setImmediate(resolve)); probe.events.push(`release:${number}`); });\n'
+    + '  }\n'
+    + '  return () => { probe.events.push(`read:${number}`); return { outcomeValue: structuredClone(probe.answer) }; };\n}\n');
+  return hostProviderAuthority(directory, {
+    configuration: { graphSource: structuredClone(fixture.hostCapability), runnerGraphSource: structuredClone(fixture.runnerGraphSource) },
+    ...GENERIC_INVOCATION,
+    sections: { overlayBindings: fixture.hostOverlayBindings,
+      declaredProviders: [{ providerProfileId: fixture.hostProviderProfileId, module, export: 'create', factory: true }] } });
+}
+
+for (const declared of LIFETIME.deliveries) {
+  test(`D18 deliveries: ${declared.caseId}`, async () => {
+    // Each delivery is one data access that makes its reads and then ends; the
+    // provider the configured capability's graph realizes meets its lifetime.
+    const directory = temporaryDirectory();
+    try {
+      const fixture = readJson(LIFETIME.atThePort);
+      const answer = JSON.parse(fixture.document.text);
+      globalThis.__sdaLifetimeProbe = { numbers: new Map(), events: [], answer };
+      const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT, providerAuthorityPath: probedAtThePort(directory, fixture) });
+
+      for (const reads of declared.reads) {
+        const delivery = await createDataAccess({ query: builtInUnreachable(), declaredRead: provider });
+        for (let index = 0; index < reads; index++) assert.deepEqual(await delivery.read('execution-delivery'), answer);
+        await delivery.end();
+      }
+
+      assert.deepEqual(globalThis.__sdaLifetimeProbe.events, declared.events);
+    } finally {
+      delete globalThis.__sdaLifetimeProbe;
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+}
+
+for (const declared of LIFETIME.lifetime) {
+  test(`D18 lifetime: ${declared.caseId}`, async () => {
+    const released = [];
+    // A release named '!...' fails as it is called.
+    const release = name => () => {
+      if (name.startsWith('!')) throw new Error('RELEASE_FAILED:' + name);
+      released.push(name);
+    };
+    const lifetime = createDeliveryLifetime();
+
+    for (const name of declared.register) lifetime(release(name));
+    await endLifetime(lifetime);
+    if (declared.endTwice === true) await endLifetime(lifetime);
+    for (const name of declared.registerAfterEnd ?? []) await lifetime(release(name));
+
+    assert.deepEqual(released, declared.released);
+  });
+}
+
+test("D18: the port provider's context carries one lifetime per delivery, and the next delivery another", async () => {
+  // Every read of one delivery, through each data access on its query runner,
+  // meets the same lifetime; the next delivery meets its own.
+  const directory = temporaryDirectory();
+  try {
+    const seen = [];
+    globalThis.__sdaDeclaredReadFixture = (request, builtInRead, context) => {
+      seen.push(context.deliveryLifetime);
+      return builtInRead(request);
+    };
+    const provider = await resolveDeclaredReadPort({ sdaRoot: REPOSITORY_ROOT, providerAuthorityPath: hostProviderAuthority(directory) });
+    const first = countedEstate();
+    bindDeclaredReadProvider(first, provider);
+
+    await (await createDataAccess({ query: first })).read('execution-delivery');
+    await readAuthority({ capabilityId: CAPABILITY_ID }, { query: first });
+    const ofFirst = seen.length;
+    await (await createDataAccess({ query: countedEstate(), declaredRead: provider })).read('execution-delivery');
+
+    assert.ok(ofFirst > 1);
+    assert.equal(typeof seen[0], 'function');
+    for (const lifetime of seen.slice(0, ofFirst)) assert.equal(lifetime, seen[0]);
+    assert.equal(seen.length, ofFirst + 1);
+    assert.equal(typeof seen[ofFirst], 'function');
+    assert.notEqual(seen[ofFirst], seen[0]);
+  } finally {
+    delete globalThis.__sdaDeclaredReadFixture;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("D18: a request-named child on the parent's reads shares the parent's lifetime", async () => {
+  // The declared-operations route re-enters the carrier on the parent's
+  // authority reader; every port of the child's graph meets the parent's lifetime.
+  const session = countedEstate();
+  const lifetime = createDeliveryLifetime();
+  const seen = [];
+  const carrier = { sdaRoot: REPOSITORY_ROOT, invocationChain: [CAPABILITY_ID], deliveryLifetime: lifetime,
+    readAuthority: (selection, options) => readAuthority(selection, { ...options, query: session }),
+    resolveMechanic: async () => async (configuration, state, context) => { seen.push(context.deliveryLifetime); return state; } };
+
+  const envelope = await invokeRequestNamedCapability(REQUEST_NAMED_CONFIGURATION,
+    { capabilityId: RUN_DECLARED_GRAPH_ID, input: {} }, carrier);
+
+  assert.equal(envelope.disposition, 'terminated');
+  assert.ok(seen.length > 0);
+  for (const each of seen) assert.equal(each, lifetime);
+});
+
+test('D18: a delivery ends its lifetime after its last read, also when its work fails', async () => {
+  // The resident carrier ends each envelope's lifetime on its own session,
+  // after the work and whatever its disposition.
+  const directory = temporaryDirectory();
+  try {
+    const events = [];
+    const numbers = new Map();
+    let failing = false;
+    globalThis.__sdaDeclaredReadFixture = (request, builtInRead, context) => {
+      let number = numbers.get(context.deliveryLifetime);
+      if (number === undefined) {
+        numbers.set(context.deliveryLifetime, number = numbers.size + 1);
+        context.deliveryLifetime(() => { events.push(`release:${number}`); });
+      }
+      events.push(`read:${number}`);
+      if (failing && request.readId === 'capability-authority') throw new Error('HOST_READ_FAILED');
+      return builtInRead(request);
+    };
+    const bound = { ...readKernelBootConfiguration(), sdaRoot: REPOSITORY_ROOT, providerAuthorityPath: hostProviderAuthority(directory) };
+
+    assert.equal((await deliver(bound, countedEstate())).disposition, 'terminated');
+    assert.equal(events.at(-1), 'release:1');
+    failing = true;
+    const failed = await deliver(bound, countedEstate()).then(result => result.disposition, error => error.message);
+
+    assert.notEqual(failed, 'terminated');
+    assert.deepEqual(events.filter(event => event.startsWith('release:')), ['release:1', 'release:2']);
+    assert.equal(events.indexOf('release:1'), events.lastIndexOf('read:1') + 1);
+    assert.equal(events.at(-1), 'release:2');
+  } finally {
+    delete globalThis.__sdaDeclaredReadFixture;
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });

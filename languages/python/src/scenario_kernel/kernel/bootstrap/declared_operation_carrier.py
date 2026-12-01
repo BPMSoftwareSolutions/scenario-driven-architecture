@@ -17,6 +17,7 @@ from typing import Any
 
 from .authority_read import AuthorityBundle, read_authority
 from .data_access import DataAccess
+from .delivery_lifetime import DELIVERY_LIFETIME_MEMBER
 from .mechanic_registry import read_python_mechanic_registry, resolve_platform_mechanic, resolve_scheduler_providers
 
 # The capability that compiles and runs a delivered capability's graph source:
@@ -101,8 +102,32 @@ def owner_of_scenario(bundle: AuthorityBundle, scenario_id: str) -> str | None:
     return None
 
 
+def _declaration_key(selection: Mapping[str, Any]) -> str:
+    return json.dumps(selection, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def carry_authority(context: CarrierContext, capability_id: str, graph_source: Mapping[str, Any]) -> None:
+    """A capability whose authority the caller carries as data (declared-read
+    port rule D13: a configured capability's runner): assembled from its graph
+    source under the selection a read of it would use, and never read. Its root
+    is the source's rootScenarioId; it carries no closure, so it composes no
+    other scenario."""
+
+    selection: dict[str, Any] = {"capabilityId": capability_id}
+    if context.delivery_target is not None:
+        selection["target"] = context.delivery_target
+    context.declarations[_declaration_key(selection)] = AuthorityBundle(
+        selection=selection,
+        authority={"recordsets": [[{"capability_id": capability_id, "scenario_id": graph_source.get("rootScenarioId")}]]},
+        closure={"recordsets": [[]]},
+        resolutions=None,
+        mechanics={},
+        graph_source=graph_source,
+    )
+
+
 def _selected_authority(context: CarrierContext, selection: Mapping[str, Any]) -> AuthorityBundle:
-    key = json.dumps(selection, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    key = _declaration_key(selection)
     if key not in context.declarations:
         bundle = read_authority(
             context.data_access,
@@ -226,6 +251,12 @@ def execute_declared_capability(
             }
             if context.root_execution_id is not None:
                 port_context["rootExecutionId"] = context.root_execution_id
+            # The delivery's lifetime the configured form's carrier declares
+            # reaches every port, and through it every provider its graph
+            # realizes (D18); the scheduler host carries it with the rest of the
+            # carrier's host. Other carriers declare none.
+            if context.host.get(DELIVERY_LIFETIME_MEMBER) is not None:
+                port_context[DELIVERY_LIFETIME_MEMBER] = context.host[DELIVERY_LIFETIME_MEMBER]
             if context.on_testimony is not None:
                 port_context["on_testimony"] = context.on_testimony
             # The boot's declared-application resolver travels to the mechanic

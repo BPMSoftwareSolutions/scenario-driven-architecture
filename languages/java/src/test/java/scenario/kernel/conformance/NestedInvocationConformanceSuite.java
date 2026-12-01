@@ -43,6 +43,12 @@ import scenario.kernel.platform.SemanticExecutionGraphScheduler;
  *   capability without a graph source (D13), plus the D17 form of D13 java holds:
  *   a configured capability bound at the port has no reads of its own, and run on
  *   a delivery's reads it runs through the declared graph runner;</li>
+ *   <li>conformance/declared-read-port/pinned-document-at-the-port.v1.json, as
+ *   every producer replays it: a configured capability bound at the port with
+ *   its runner carried (D13 runnerGraphSource) answers a read from a pinned
+ *   document through the host's java program, with no read of its own; a
+ *   document under another pin answers no result (D3), a carried runner composes
+ *   no other scenario, and a runner that is not an object is refused;</li>
  *   <li>a capability whose graph cell invokes another capability through
  *   {@code generic-capability-invocation-provider.v1}, run through the boot on one
  *   delivery's reads: the nested admission, the child's own root, the return fact
@@ -62,6 +68,7 @@ public final class NestedInvocationConformanceSuite {
     private static final String ESTATE_SNAPSHOT = "snapshot:declared-read-port";
     private static final String FIXTURE = "conformance/declared-read-port/host-provider-bindings-in-delivery.v1.json";
     private static final String AT_THE_PORT = "conformance/declared-read-port/declared-capability-at-the-port.v1.json";
+    private static final String PINNED_AT_THE_PORT = "conformance/declared-read-port/pinned-document-at-the-port.v1.json";
     private static final String PARENT = "conformance-nested-parent";
     private static final String CHILD = "conformance-host-echo";
     private static final String NESTED_PORT = "conformance-nested-invocation-port.v1";
@@ -243,6 +250,55 @@ public final class NestedInvocationConformanceSuite {
                 () -> reads.read("execution-delivery", null, null), "no reads of its own");
             assertEquals("DECLARED_READ_PORT_NOT_BOUND:execution-delivery", refused.getMessage(),
                 "which source answers is the bound provider's alone");
+        });
+
+        // ---------------------------------------------------------- the runner carried beside the graph source
+        // (conformance/declared-read-port/pinned-document-at-the-port.v1.json): with no reads of its own (D17), the
+        // configured capability runs through the runner its binding carries and answers from a pinned document.
+
+        Map<String, Object> pinnedAtThePort = object(Conformance.json(PINNED_AT_THE_PORT));
+        Path pinnedDocument = java.nio.file.Files.createTempFile("sda-pinned-document", ".json");
+        java.nio.file.Files.write(pinnedDocument, string(object(pinnedAtThePort.get("document")).get("text"))
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        suite.run("D13/D17: a configured capability that carries its runner answers a read from a pinned document", () -> {
+            DeclaredReadPort.DeclaredReads reads = new DeclaredReadPort.DeclaredReads(DeclaredReadPort.resolve(Conformance.root(),
+                carriedAtThePort(pinnedAtThePort, pinnedDocument, null, null)), null);
+            Map<String, Object> answered = reads.read("conformance-pinned-read", null, null);
+            assertJson(JsonDocuments.parse(string(object(pinnedAtThePort.get("document")).get("text"))), answered,
+                "the pinned document is the answer");
+            assertJson(List.of(), AuthorityRead.authoritiesSince(reads, 0), "no capability authority was read");
+        });
+
+        suite.run("D13/D3: a document under another pin answers no result, and the read is refused", () -> {
+            Map<String, Object> wrongPin = object(copy(pinnedAtThePort.get("hostCapability")));
+            object(documentBinding(wrongPin).get("configuration")).put("sha256Base64",
+                object(object(pinnedAtThePort.get("document")).get("notUtf8")).get("sha256Base64"));
+            DeclaredReadPort.DeclaredReads reads = new DeclaredReadPort.DeclaredReads(DeclaredReadPort.resolve(Conformance.root(),
+                carriedAtThePort(pinnedAtThePort, pinnedDocument, wrongPin, null)), null);
+            IllegalStateException refused = expectThrows(IllegalStateException.class,
+                () -> reads.read("conformance-pinned-read", null, null), "pin");
+            assertEquals("DECLARED_READ_RESULT_INVALID:conformance-pinned-read", refused.getMessage(),
+                "the graph's failed document cell leaves no declared-read result");
+        });
+
+        suite.run("D13: a carried runner composes no other scenario", () -> {
+            Map<String, Object> runner = object(copy(pinnedAtThePort.get("runnerGraphSource")));
+            List<Object> operations = array(object(array(runner.get("executionAuthorities")).get(0)).get("operations"));
+            operations.add(0, Map.of("kind", "invoke-scenario", "scenarioId", "conformance-composed"));
+            DeclaredReadPort.DeclaredReads reads = new DeclaredReadPort.DeclaredReads(DeclaredReadPort.resolve(Conformance.root(),
+                carriedAtThePort(pinnedAtThePort, pinnedDocument, null, runner)), null);
+            IllegalStateException refused = expectThrows(IllegalStateException.class,
+                () -> reads.read("conformance-pinned-read", null, null), "composition");
+            assertEquals("ESTATE_TARGET_CAPABILITY_NOT_RESOLVED:conformance-composed", refused.getMessage(), "refusal");
+        });
+
+        suite.run("D13: a runner graph source that is not an object is refused", () -> {
+            DeclaredReadPort.DeclaredReads reads = new DeclaredReadPort.DeclaredReads(DeclaredReadPort.resolve(Conformance.root(),
+                carriedAtThePort(pinnedAtThePort, pinnedDocument, null, "run-declared-graph")), null);
+            IllegalStateException refused = expectThrows(IllegalStateException.class,
+                () -> reads.read("conformance-pinned-read", null, null), "runner");
+            assertEquals("CONFIGURED_CAPABILITY_RUNNER_GRAPH_SOURCE_INVALID", refused.getMessage(), "refusal");
         });
 
         suite.run("D13: a configured capability runs its graph source through the declared graph runner on the context's reads", () -> {
@@ -459,6 +515,43 @@ public final class NestedInvocationConformanceSuite {
             .source(CarrierHarness.RUN_DECLARED_GRAPH, CarrierHarness.runDeclaredGraph(CarrierHarness.COMPILATION_PORT));
         estate.identity = CarrierHarness.identity(ESTATE_SNAPSHOT);
         return estate;
+    }
+
+    /**
+     * The host's provider authority for the pinned-document fixture: the port bound to the configured capability
+     * with the host capability's graph source (its document port bound to the file this case wrote) and the runner
+     * carried beside it, and the host's overlay rule and java provider program (D15).
+     */
+    private static Path carriedAtThePort(
+        Map<String, Object> fixture, Path document, Map<String, Object> capability, Object runner
+    ) throws Exception {
+        Map<String, Object> graphSource = object(copy(capability == null ? fixture.get("hostCapability") : capability));
+        object(documentBinding(graphSource).get("configuration")).put("path", document.toString());
+        Map<String, Object> configured = new LinkedHashMap<>();
+        configured.put("graphSource", graphSource);
+        configured.put("runnerGraphSource", runner == null ? copy(fixture.get("runnerGraphSource")) : runner);
+        Map<String, Object> port = CarrierHarness.eventPort(DeclaredReadPort.DECLARED_READ_PORT_ID,
+            RequestNamedCapabilityInvocationProvider.class, "invokeConfiguredCapability");
+        port.put("configuration", configured);
+        Map<String, Object> java = object(object(fixture.get("programs")).get("java"));
+        Map<String, Object> atThePort = object(fixture.get("atThePort"));
+        Map<String, Object> operation = new LinkedHashMap<>();
+        operation.put("operationId", "read-document");
+        operation.put("parameters", copy(atThePort.get("parameters")));
+        operation.put("program", copy(java.get("program")));
+        operation.put("result", copy(atThePort.get("result")));
+        Map<String, Object> provider = new LinkedHashMap<>(object(copy(java.get("entry"))));
+        provider.put("providerProfileId", fixture.get("hostProviderProfileId"));
+        provider.put("operations", List.of(operation));
+        Map<String, Object> authority = new LinkedHashMap<>();
+        authority.put("eventPorts", List.of(port));
+        authority.put("overlayBindings", copy(fixture.get("hostOverlayBindings")));
+        authority.put("declaredProviders", List.of(provider));
+        return CarrierHarness.hostAuthority("carried-runner", authority);
+    }
+
+    private static Map<String, Object> documentBinding(Map<String, Object> graphSource) {
+        return object(array(object(graphSource.get("interfaceAuthority")).get("portBindings")).get(0));
     }
 
     /** The host's provider authority binding the port to the configured capability, with the graph source as its configuration. */

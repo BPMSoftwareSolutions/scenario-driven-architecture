@@ -71,7 +71,8 @@ def read_through_declared_read_port(
     """One declared read through the bound provider (D2-D4).
 
     ``context`` carries ``builtInRead`` and ``dataAccess``, the delivery's data
-    access without the port (D9, D13).
+    access without the port (D9, D13), and ``deliveryLifetime``, the delivery's
+    lifetime (D18).
     """
 
     request: dict[str, Any] = {"readId": read_id}

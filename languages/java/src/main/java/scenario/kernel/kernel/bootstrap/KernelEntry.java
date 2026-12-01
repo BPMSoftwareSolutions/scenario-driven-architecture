@@ -627,7 +627,16 @@ public final class KernelEntry {
     public static ResidentDelivery.Slot declaredReadSlot(KernelBootConfiguration boot) {
         return () -> {
             DeclaredReadPort.Provider provider = DeclaredReadPort.resolve(boot.sdaRoot(), boot.providerAuthorityPath());
-            return new DeclaredReadPort.DeclaredReads(provider, DeclarationCache.PROCESS.begin(declarationGeneration(provider)));
+            // The generation read is the envelope's own (D18): it is sent within
+            // the lifetime of the envelope it keys, and a failed begin ends it.
+            DeliveryLifetime lifetime = new DeliveryLifetime();
+            try {
+                return new DeclaredReadPort.DeclaredReads(provider,
+                    DeclarationCache.PROCESS.begin(declarationGeneration(provider, lifetime)), lifetime);
+            } catch (Exception failure) {
+                lifetime.end();
+                throw failure;
+            }
         };
     }
 
@@ -644,10 +653,23 @@ public final class KernelEntry {
      * and ends the process rather than reusing.
      */
     public static Map<String, Object> declarationGeneration(DeclaredReadPort.Provider provider) throws Exception {
+        DeliveryLifetime lifetime = new DeliveryLifetime();
+        try {
+            return declarationGeneration(provider, lifetime);
+        } finally {
+            lifetime.end();
+        }
+    }
+
+    /** The generation read sent within one envelope's lifetime (D18). */
+    public static Map<String, Object> declarationGeneration(DeclaredReadPort.Provider provider, DeliveryLifetime lifetime)
+        throws Exception {
         if (provider == null) return null;
         Map<String, Object> result;
         try {
-            result = DeclaredReadPort.read(provider, REUSE_GENERATION_READ_ID, Map.of(), Map.of("rowLimit", 1), null);
+            Map<String, Object> context = new LinkedHashMap<>();
+            context.put(DeliveryLifetime.CONTEXT_MEMBER, lifetime);
+            result = DeclaredReadPort.read(provider, REUSE_GENERATION_READ_ID, Map.of(), Map.of("rowLimit", 1), context);
         } catch (RuntimeException error) {
             if (String.valueOf(error.getMessage()).startsWith("DATA_ACCESS_READ_NOT_DECLARED:")) return null;
             throw error;
@@ -682,7 +704,14 @@ public final class KernelEntry {
     /** The declared operation vocabulary a direct invocation's help renders, read through the port. */
     public Map<String, Object> loadCommandOperationsForEntry(KernelBootConfiguration boot) throws Exception {
         return CommandTimeline.timed("command-vocabulary",
-            () -> deliveries.apply(boot).readCommandOperations(declaredReads(boot)));
+            () -> {
+                DeclaredReadPort.DeclaredReads reads = declaredReads(boot);
+                try {
+                    return deliveries.apply(boot).readCommandOperations(reads);
+                } finally {
+                    reads.end();
+                }
+            });
     }
 
     /**
@@ -803,9 +832,13 @@ public final class KernelEntry {
         return CommandTimeline.timed("command-delivery", () -> {
             long started = System.nanoTime();
             DeclaredReadPort.DeclaredReads reads = declaredReads(boot);
-            double setup = (System.nanoTime() - started) / 1_000_000.0;
-            return executeInScope(envelope, boot, reads, commandOperations, onObservation, prepare, outputContext,
-                setup, started, declaredTelemetry);
+            try {
+                double setup = (System.nanoTime() - started) / 1_000_000.0;
+                return executeInScope(envelope, boot, reads, commandOperations, onObservation, prepare, outputContext,
+                    setup, started, declaredTelemetry);
+            } finally {
+                reads.end();
+            }
         });
     }
 

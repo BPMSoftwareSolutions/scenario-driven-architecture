@@ -32,6 +32,7 @@ import scenario.kernel.platform.SemanticExecutionGraphScheduler;
 public final class DeclaredProviderOperationConformanceSuite {
     private static final String FIXTURE_MODULE =
         "languages/java/src/test/java/scenario/kernel/conformance/fixtures/DeclaredProviderFixture.java";
+    private static final String PINNED_DOCUMENT = "conformance/declared-read-port/pinned-document-at-the-port.v1.json";
 
     private DeclaredProviderOperationConformanceSuite() {}
 
@@ -106,6 +107,67 @@ public final class DeclaredProviderOperationConformanceSuite {
             Object outcome = DeclaredProviderOperation.resolveDeclaredProvider(entry, Map.of(), Map.of())
                 .execute(Map.of("value", 255L), null).outcomeValue();
             assertEquals("ff", outcome, "installed package");
+        });
+
+        // ---------------------------------------------------------- a pinned document read from the JDK alone
+        // (conformance/declared-read-port/pinned-document-at-the-port.v1.json, readDocument): the program
+        // reaches MessageDigest's and the charset's non-public implementations through their public
+        // supertypes, and Base64, Charset.forName and ByteBuffer.wrap through static methods of named classes.
+
+        Map<String, Object> pinned = object(json(PINNED_DOCUMENT));
+        Map<String, Object> document = object(pinned.get("document"));
+        Path documents = java.nio.file.Files.createTempDirectory("sda-pinned-document");
+        Path pinnedFile = documents.resolve("pinned.json");
+        java.nio.file.Files.write(pinnedFile, string(document.get("text")).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Map<String, Object> notUtf8 = object(document.get("notUtf8"));
+        Path notUtf8File = documents.resolve("not-utf8.json");
+        java.nio.file.Files.write(notUtf8File, java.util.Base64.getDecoder().decode(string(notUtf8.get("base64"))));
+
+        suite.run("a pinned document read answers the document under its pin", () -> {
+            Object outcome = pinnedRead(pinned, pinnedFile, document.get("sha256Base64"));
+            assertJson(Map.of("carry", "carried", "text", document.get("text")), outcome, "{carry, text}");
+        });
+
+        suite.run("a pinned document read under another digest leaves match unbound", () -> {
+            IllegalStateException refused = expectThrows(IllegalStateException.class,
+                () -> pinnedRead(pinned, pinnedFile, notUtf8.get("sha256Base64")), "wrong pin");
+            assertEquals("DECLARED_PROVIDER_TARGET_MISSING:match", refused.getMessage(), "refusal");
+        });
+
+        suite.run("a pinned document read of bytes that are not UTF-8 fails the decode", () -> {
+            Exception refused = expectThrows(Exception.class,
+                () -> pinnedRead(pinned, notUtf8File, notUtf8.get("sha256Base64")), "not UTF-8");
+            check(refused instanceof java.nio.charset.MalformedInputException, "strict decoder: " + refused);
+        });
+
+        suite.run("a pinned document read of a missing file fails the open", () -> {
+            Exception refused = expectThrows(Exception.class,
+                () -> pinnedRead(pinned, documents.resolve("missing.json"), document.get("sha256Base64")), "missing");
+            check(refused instanceof java.io.FileNotFoundException, "open: " + refused);
+        });
+
+        suite.run("a static invocation names a class and a static method of it, or is refused by name", () -> {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("providerProfileId", "jdk-static");
+            entry.put("language", "java");
+            entry.put("type", "java.lang.Integer");
+            for (Map.Entry<String, String> declared : Map.of(
+                "static java.lang.Missing.valueOf", "DECLARED_PROVIDER_CLASS_MISSING:java.lang.Missing",
+                "static java.lang.String.length", "DECLARED_PROVIDER_METHOD_MISSING:length",
+                "static java.lang.String", "DECLARED_PROVIDER_CLASS_MISSING:java.lang",
+                "static Base64", "DECLARED_PROVIDER_INVOCATION_INVALID:static Base64",
+                "static java.lang.String.", "DECLARED_PROVIDER_INVOCATION_INVALID:static java.lang.String.").entrySet()) {
+                entry.put("operations", List.of(operation(List.of(), List.of(instruction("value", declared.getKey(), List.of())))));
+                IllegalStateException refused = expectThrows(IllegalStateException.class, () ->
+                    DeclaredProviderOperation.resolveDeclaredProvider(entry, Map.of(), Map.of()).execute(Map.of(), null),
+                    declared.getKey());
+                assertEquals(declared.getValue(), refused.getMessage(), declared.getKey());
+            }
+            entry.put("operations", List.of(operation(List.of(), List.of(
+                instruction("value", "static java.lang.String.valueOf", List.of(Map.of("op", "literal", "value", true)))))));
+            Object outcome = DeclaredProviderOperation.resolveDeclaredProvider(entry, Map.of(), Map.of())
+                .execute(Map.of(), null).outcomeValue();
+            assertEquals("true", outcome, "a static method of another class");
         });
 
         suite.run("a declared provider for another language is a host configuration failure", () -> {
@@ -197,6 +259,25 @@ public final class DeclaredProviderOperationConformanceSuite {
                 DeclaredProviderOperation.resolveDeclaredProviders(Map.of("providers", providers), Map.of(), Map.of(), java.util.Set.of());
             check(resolved.isEmpty(), "no foreign entry resolves, and an unbound foreign profile is not refused: " + resolved.keySet());
         });
+    }
+
+    /** The fixture's java program with the host's readDocument parameters, run on one input. */
+    private static Object pinnedRead(Map<String, Object> fixture, Path path, Object sha256Base64) throws Exception {
+        Map<String, Object> java = object(object(fixture.get("programs")).get("java"));
+        Map<String, Object> readDocument = object(fixture.get("readDocument"));
+        Map<String, Object> operation = new LinkedHashMap<>();
+        operation.put("operationId", "read-document");
+        operation.put("parameters", copy(readDocument.get("parameters")));
+        operation.put("program", copy(java.get("program")));
+        operation.put("result", copy(readDocument.get("result")));
+        Map<String, Object> entry = new LinkedHashMap<>(object(copy(java.get("entry"))));
+        entry.put("providerProfileId", fixture.get("hostProviderProfileId"));
+        entry.put("operations", List.of(operation));
+        Map<String, Object> input = new LinkedHashMap<>();
+        input.put("path", path.toString());
+        input.put("sha256Base64", sha256Base64);
+        input.put("carry", "carried");
+        return DeclaredProviderOperation.resolveDeclaredProvider(entry, Map.of(), Map.of()).execute(input, null).outcomeValue();
     }
 
     private static Map<String, Object> runConfigurationSource(

@@ -40,6 +40,13 @@ public sealed class KernelHostBindings
     public BuiltInDeclaredRead? BuiltInDeclaredRead { get; init; }
 
     /// <summary>
+    /// The delivery's lifetime (declared-read port rule D18): registers a
+    /// release the kernel runs once when the delivery ends. One delegate per
+    /// delivery, so a provider may key state of its own on its identity.
+    /// </summary>
+    public Action<Func<ValueTask>>? DeliveryLifetime { get; init; }
+
+    /// <summary>
     /// The declared-application reference seam: resolve a projected
     /// application's `{ ref, digest }` to the declared application document
     /// through the boot's declared read. The port configuration's `ref` stays

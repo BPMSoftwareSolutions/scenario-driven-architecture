@@ -1,0 +1,192 @@
+{
+  "fixtureType": "sda-declared-read-port-fixture.v1",
+  "fixtureId": "pinned-document-at-the-port",
+  "meaning": "A host capability bound at the declared-read port in the configured form with the declared graph runner carried beside it (rule D13, runnerGraphSource). The kernel reads neither the execution delivery nor the runner's authority, and the configured capability answers a read from a document kept only under its pin, through a declared provider whose operation program uses its language's standard library alone. Each kernel's conformance declares the provider for its own language from programs, writes document.text as UTF-8 to a file of its own, and puts that file's path in the document port's binding configuration. The same programs, with the readDocument parameters, are the operation-level cases of a pinned document read: the pinned document answers {carry, text}; another digest leaves match unbound; bytes that are not UTF-8 fail the decode; a missing file fails the open.",
+  "document": {
+    "text": "{\"recordsets\":[[{\"readId\":\"conformance-pinned-read\",\"answer\":\"served from the pinned document\"}]],\"snapshotId\":\"bundle:conformance-pinned-document\",\"projectionDigest\":\"bundle:conformance-pinned-document\",\"viewDefinitionDigest\":\"bundle:conformance-pinned-document\"}",
+    "sha256Base64": "F4d99MyfezK+qz1ipV+W3Kbwd1IZVu0YJpCKu0UM5ts=",
+    "notUtf8": {
+      "base64": "eyJyZWNvcmRzZXRzIjpbW3siYW5zd2VyIjoi/yJ9XV19",
+      "sha256Base64": "K/lYN6XK33LzkzJYs5Wra8PiHtUu0mvWP5mFEWJdbao="
+    }
+  },
+  "runnerGraphSource": {
+    "capabilityId": "run-declared-graph",
+    "rootScenarioId": "run-declared-graph",
+    "executionAuthorities": [
+      {
+        "owningScenarioId": "run-declared-graph",
+        "operations": [
+          { "kind": "invoke-port", "portId": "compile" },
+          { "kind": "invoke-port", "portId": "execute" }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "portBindings": [
+        {
+          "portId": "compile",
+          "platformCapabilityId": "sda-semantic-execution-graph-compilation-port.v1",
+          "configuration": {}
+        },
+        {
+          "portId": "execute",
+          "platformCapabilityId": "sda-semantic-execution-graph-execution-port.v1",
+          "configuration": { "overlayBindings": [], "providers": [] }
+        }
+      ]
+    }
+  },
+  "hostCapability": {
+    "capability": { "capabilityId": "conformance-pinned-read", "rootScenarioId": "conformance-pinned-read" },
+    "scenarios": [
+      {
+        "scenarioId": "conformance-pinned-read",
+        "input": { "inputId": "conformance-pinned-read-request", "contract": { "contractId": "declared-read-request.v1" } },
+        "event": { "eventId": "conformance-pinned-read-requested", "executionAuthorityId": "conformance-pinned-read.v1" },
+        "outcome": {
+          "outcomeId": "conformance-pinned-read-answered",
+          "contract": { "contractId": "declared-read-result.v1" },
+          "terminal": true
+        }
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "conformance-pinned-read.v1",
+        "owningScenarioId": "conformance-pinned-read",
+        "operations": [
+          { "operationId": "conformance-pinned-read.document", "kind": "invoke-port", "portId": "document" }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "document",
+          "platformCapabilityId": "conformance-pinned-document-read-port.v1",
+          "configuration": { "sha256Base64": "F4d99MyfezK+qz1ipV+W3Kbwd1IZVu0YJpCKu0UM5ts=" }
+        }
+      ]
+    }
+  },
+  "hostOverlayBindings": [
+    {
+      "mechanicId": "conformance-pinned-document-read-port.v1",
+      "providerProfileId": "conformance-pinned-document-read",
+      "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "implementationRef": "host:conformance-pinned-document-read"
+    }
+  ],
+  "hostProviderProfileId": "conformance-pinned-document-read",
+  "atThePort": {
+    "parameters": [
+      { "name": "path", "source": "configuration", "path": "path" },
+      { "name": "expected", "source": "configuration", "path": "sha256Base64" },
+      { "name": "carry", "source": "input", "path": "readId" }
+    ],
+    "result": { "from": "text", "encoding": "json-text" }
+  },
+  "readDocument": {
+    "parameters": [
+      { "name": "path", "source": "input", "path": "path" },
+      { "name": "expected", "source": "input", "path": "sha256Base64" },
+      { "name": "carry", "source": "input", "path": "carry" }
+    ],
+    "result": { "from": "value" }
+  },
+  "programs": {
+    "java": {
+      "entry": { "language": "java", "type": "java.security.MessageDigest" },
+      "program": [
+        { "bind": "stream", "invocation": "new java.io.FileInputStream", "arguments": [{ "op": "path", "from": "scope", "path": "path" }], "release": { "invocation": "stream.close" } },
+        { "bind": "content", "invocation": "stream.readAllBytes" },
+        { "bind": "hasher", "invocation": "getInstance", "arguments": [{ "op": "literal", "value": "SHA-256" }] },
+        { "bind": "digest", "invocation": "hasher.digest", "arguments": [{ "op": "path", "from": "scope", "path": "content" }] },
+        { "bind": "encoder", "invocation": "static java.util.Base64.getEncoder" },
+        { "bind": "actual", "invocation": "encoder.encodeToString", "arguments": [{ "op": "path", "from": "scope", "path": "digest" }] },
+        { "bind": "pinned", "invocation": "new java.util.HashMap" },
+        { "invocation": "pinned.put", "arguments": [{ "op": "path", "from": "scope", "path": "expected" }, { "op": "literal", "value": "pinned" }] },
+        { "bind": "match", "invocation": "pinned.$computed.$read", "selector": { "op": "path", "from": "scope", "path": "actual" } },
+        { "bind": "matched", "invocation": "match.toUpperCase" },
+        { "bind": "charset", "invocation": "static java.nio.charset.Charset.forName", "arguments": [{ "op": "literal", "value": "UTF-8" }] },
+        { "bind": "decoder", "invocation": "charset.newDecoder" },
+        { "bind": "bytes", "invocation": "static java.nio.ByteBuffer.wrap", "arguments": [{ "op": "path", "from": "scope", "path": "content" }] },
+        { "bind": "chars", "invocation": "decoder.decode", "arguments": [{ "op": "path", "from": "scope", "path": "bytes" }] },
+        { "bind": "text", "invocation": "chars.toString" },
+        { "bind": "value", "invocation": "new java.util.LinkedHashMap" },
+        { "invocation": "value.put", "arguments": [{ "op": "literal", "value": "carry" }, { "op": "path", "from": "scope", "path": "carry" }] },
+        { "invocation": "value.put", "arguments": [{ "op": "literal", "value": "text" }, { "op": "path", "from": "scope", "path": "text" }] }
+      ]
+    },
+    "python": {
+      "entry": { "language": "python", "module": "importlib", "export": "import_module" },
+      "program": [
+        { "bind": "builtins", "invocation": "import_module", "arguments": [{ "op": "literal", "value": "builtins" }] },
+        { "bind": "stream", "invocation": "builtins.open", "arguments": [{ "op": "path", "from": "scope", "path": "path" }, { "op": "literal", "value": "rb" }], "release": { "invocation": "stream.close" } },
+        { "bind": "content", "invocation": "stream.read" },
+        { "bind": "hashlib", "invocation": "import_module", "arguments": [{ "op": "literal", "value": "hashlib" }] },
+        { "bind": "hasher", "invocation": "hashlib.sha256", "arguments": [{ "op": "path", "from": "scope", "path": "content" }] },
+        { "bind": "digest", "invocation": "hasher.digest" },
+        { "bind": "base64", "invocation": "import_module", "arguments": [{ "op": "literal", "value": "base64" }] },
+        { "bind": "encoded", "invocation": "base64.b64encode", "arguments": [{ "op": "path", "from": "scope", "path": "digest" }] },
+        { "bind": "actual", "invocation": "encoded.decode", "arguments": [{ "op": "literal", "value": "ascii" }] },
+        { "bind": "pinned", "invocation": "builtins.dict", "arguments": [{ "op": "array", "items": [{ "op": "array", "items": [{ "op": "path", "from": "scope", "path": "expected" }, { "op": "literal", "value": "pinned" }] }] }] },
+        { "bind": "match", "invocation": "pinned.$computed.$read", "selector": { "op": "path", "from": "scope", "path": "actual" } },
+        { "bind": "matched", "invocation": "match.upper" },
+        { "bind": "text", "invocation": "content.decode", "arguments": [{ "op": "literal", "value": "utf-8" }, { "op": "literal", "value": "strict" }] },
+        { "bind": "value", "invocation": "builtins.dict", "arguments": [{ "op": "array", "items": [{ "op": "array", "items": [{ "op": "literal", "value": "carry" }, { "op": "path", "from": "scope", "path": "carry" }] }, { "op": "array", "items": [{ "op": "literal", "value": "text" }, { "op": "path", "from": "scope", "path": "text" }] }] }] }
+      ]
+    },
+    "node": {
+      "entry": { "language": "node", "module": "node:module", "export": "createRequire" },
+      "program": [
+        { "bind": "load", "invocation": "createRequire", "arguments": [{ "op": "literal", "value": "/" }] },
+        { "bind": "fs", "invocation": "load.call", "arguments": [{ "op": "literal", "value": null }, { "op": "literal", "value": "node:fs" }] },
+        { "bind": "content", "invocation": "fs.readFileSync", "arguments": [{ "op": "path", "from": "scope", "path": "path" }] },
+        { "bind": "crypto", "invocation": "load.call", "arguments": [{ "op": "literal", "value": null }, { "op": "literal", "value": "node:crypto" }] },
+        { "bind": "hasher", "invocation": "crypto.createHash", "arguments": [{ "op": "literal", "value": "sha256" }] },
+        { "bind": "hashed", "invocation": "hasher.update", "arguments": [{ "op": "path", "from": "scope", "path": "content" }] },
+        { "bind": "actual", "invocation": "hashed.digest", "arguments": [{ "op": "literal", "value": "base64" }] },
+        { "bind": "pinned", "invocation": "fs.constructor.fromEntries", "arguments": [{ "op": "array", "items": [{ "op": "array", "items": [{ "op": "path", "from": "scope", "path": "expected" }, { "op": "literal", "value": "pinned" }] }] }] },
+        { "bind": "match", "invocation": "pinned.$computed.$read", "selector": { "op": "path", "from": "scope", "path": "actual" } },
+        { "bind": "matched", "invocation": "match.toUpperCase" },
+        { "bind": "buffers", "invocation": "load.call", "arguments": [{ "op": "literal", "value": null }, { "op": "literal", "value": "node:buffer" }] },
+        { "bind": "valid", "invocation": "buffers.isUtf8", "arguments": [{ "op": "path", "from": "scope", "path": "content" }] },
+        { "bind": "validity", "invocation": "valid.toString" },
+        { "bind": "accepted", "invocation": "fs.constructor.fromEntries", "arguments": [{ "op": "array", "items": [{ "op": "array", "items": [{ "op": "literal", "value": "true" }, { "op": "literal", "value": "utf8" }] }] }] },
+        { "bind": "encoding", "invocation": "accepted.$computed.$read", "selector": { "op": "path", "from": "scope", "path": "validity" } },
+        { "bind": "checked", "invocation": "encoding.toUpperCase" },
+        { "bind": "text", "invocation": "content.toString", "arguments": [{ "op": "path", "from": "scope", "path": "encoding" }] },
+        { "bind": "value", "invocation": "fs.constructor.fromEntries", "arguments": [{ "op": "array", "items": [{ "op": "array", "items": [{ "op": "literal", "value": "carry" }, { "op": "path", "from": "scope", "path": "carry" }] }, { "op": "array", "items": [{ "op": "literal", "value": "text" }, { "op": "path", "from": "scope", "path": "text" }] }] }] }
+      ]
+    },
+    "csharp": {
+      "entry": { "language": "csharp", "type": "System.IO.FileStream", "method": ".ctor", "assembly": "System.Private.CoreLib", "factory": true },
+      "program": [
+        { "bind": "stream", "invocation": "new System.IO.FileStream", "arguments": [{ "op": "path", "from": "scope", "path": "path" }, { "op": "literal", "value": 3 }, { "op": "literal", "value": 1 }], "release": { "invocation": "stream.Dispose" } },
+        { "bind": "buffer", "invocation": "new System.IO.MemoryStream", "release": { "invocation": "buffer.Dispose" } },
+        { "invocation": "stream.CopyTo", "arguments": [{ "op": "path", "from": "scope", "path": "buffer" }] },
+        { "bind": "content", "invocation": "buffer.ToArray" },
+        { "bind": "hasher", "invocation": "new System.Security.Cryptography.SHA256Managed, System.Security.Cryptography", "release": { "invocation": "hasher.Dispose" } },
+        { "bind": "digest", "invocation": "hasher.ComputeHash", "arguments": [{ "op": "path", "from": "scope", "path": "content" }] },
+        { "bind": "digests", "invocation": "new System.Text.Json.Nodes.JsonObject, System.Text.Json", "arguments": [{ "op": "literal", "value": null }] },
+        { "invocation": "digests.Add", "arguments": [{ "op": "literal", "value": "actual" }, { "op": "path", "from": "scope", "path": "digest" }] },
+        { "bind": "actual", "invocation": "digests.$computed.$read", "selector": { "op": "literal", "value": "actual" } },
+        { "bind": "pinned", "invocation": "new System.Text.Json.Nodes.JsonObject, System.Text.Json", "arguments": [{ "op": "literal", "value": null }] },
+        { "invocation": "pinned.Add", "arguments": [{ "op": "path", "from": "scope", "path": "expected" }, { "op": "literal", "value": "pinned" }] },
+        { "bind": "match", "invocation": "pinned.$computed.$read", "selector": { "op": "path", "from": "scope", "path": "actual" } },
+        { "bind": "matched", "invocation": "match.ToString" },
+        { "bind": "decoder", "invocation": "new System.Text.UTF8Encoding", "arguments": [{ "op": "literal", "value": false }, { "op": "literal", "value": true }] },
+        { "bind": "text", "invocation": "decoder.GetString", "arguments": [{ "op": "path", "from": "scope", "path": "content" }] },
+        { "bind": "value", "invocation": "new System.Text.Json.Nodes.JsonObject, System.Text.Json", "arguments": [{ "op": "literal", "value": null }] },
+        { "invocation": "value.Add", "arguments": [{ "op": "literal", "value": "carry" }, { "op": "path", "from": "scope", "path": "carry" }] },
+        { "invocation": "value.Add", "arguments": [{ "op": "literal", "value": "text" }, { "op": "path", "from": "scope", "path": "text" }] }
+      ]
+    }
+  }
+}

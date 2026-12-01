@@ -2,7 +2,7 @@ import { bindValueAt, valueAt } from "./native-mechanic-primitives.mjs";
 import { scenarioOutput } from "./scenario-output.mjs";
 import { KERNEL_LANGUAGE, deliveryScope } from "../../src/kernel/bootstrap/delivery-scope.mjs";
 import { invokeDeclaredCapabilityInSession } from "../../src/kernel/bootstrap/invocation-boot.mjs";
-import { DECLARED_GRAPH_RUNNER, executeDeclaredCapability } from "../../src/kernel/bootstrap/declared-operation-carrier.mjs";
+import { DECLARED_GRAPH_RUNNER, carryAuthority, executeDeclaredCapability } from "../../src/kernel/bootstrap/declared-operation-carrier.mjs";
 import { readExecutionDelivery } from "../../src/kernel/bootstrap/delivery-read.mjs";
 import { stampExecutionFact } from "../../src/kernel/bootstrap/execution-fact-envelope.mjs";
 import { narrowTrustedInvocationContext, trustedInvocationRequestDigest }
@@ -208,11 +208,13 @@ async function invokeAsync(configuration, input, host, invokingCell = null) {
     // (a reader or fixture carrier) re-enters the declared-operations carrier
     // with the extended chain, exactly as the direct entry path would. The
     // pinned-session, provider and credential seams are not carried: that
-    // carrier resolves its own.
+    // carrier resolves its own. A child on the parent's reads shares the
+    // parent's delivery lifetime (D18).
     const request = suppliedRequest ?? input;
     const nested = {
       sdaRoot: host.sdaRoot,
       invocationChain: nestedChain,
+      ...(host.deliveryLifetime === undefined ? {} : { deliveryLifetime: host.deliveryLifetime }),
       ...(nestedRootExecutionId !== null ? { rootExecutionId: nestedRootExecutionId } : {}),
       ...(typeof host.onObservation === "function" ? { onObservation: host.onObservation } : {}),
       ...(typeof host.onTestimony === "function" ? { onTestimony: host.onTestimony } : {}),
@@ -257,12 +259,24 @@ export async function invokeRequestNamedCapability(configuration, input, context
 // target runs with the input as its own through the declared graph runner every
 // delivery runs through, read on the carrier's data access. Bound at the declared-read port,
 // that data access is the delivery's without the port, so none of the target's
-// own reads reach the port. The value is the target's scenario output.
+// own reads reach the port. A configuration that also carries the runner's graph
+// source (`runnerGraphSource`) runs through that runner, which is never read,
+// and reads no execution delivery: the configured form then makes no read of its
+// own. The value is the target's scenario output. The context's delivery
+// lifetime reaches every port and provider the graphs realize, since each one's
+// context is spread from this carrier (D18).
 export async function invokeConfiguredCapability(configuration, input, context) {
-  const declared = declaredConfiguration(configuration).graphSource;
+  const configured = declaredConfiguration(configuration);
+  const declared = configured.graphSource;
   if (!object(declared)) throw new Error('CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED');
-  const delivery = await readExecutionDelivery({ dataAccess: context.dataAccess });
-  context.deliveryTarget ??= delivery.defaultTarget;
+  const runner = configured.runnerGraphSource;
+  if (runner !== undefined && runner !== null && !object(runner)) throw new Error('CONFIGURED_CAPABILITY_RUNNER_GRAPH_SOURCE_INVALID');
+  if (object(runner)) {
+    carryAuthority(context, DECLARED_GRAPH_RUNNER, structuredClone(runner));
+  } else {
+    const delivery = await readExecutionDelivery({ dataAccess: context.dataAccess });
+    context.deliveryTarget ??= delivery.defaultTarget;
+  }
   const graphSource = { ...structuredClone(declared), input: structuredClone(input) };
   const outcome = await executeDeclaredCapability({ capabilityId: DECLARED_GRAPH_RUNNER }, graphSource, context);
   return scenarioOutput({ result: outcome });

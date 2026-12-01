@@ -44,16 +44,31 @@ public static class RequestNamedCapabilityInvocationProvider
     /// the target runs with the input as its own through the declared graph
     /// runner every delivery runs through, read on the carrier's data access.
     /// Bound at the declared-read port, that data access is the delivery's
-    /// without the port, so none of the target's own reads reach the port. The
-    /// value is the target's scenario output.
+    /// without the port, so none of the target's own reads reach the port. A
+    /// configuration that also carries the runner's graph source
+    /// (runnerGraphSource) runs through that runner, which is never read, and
+    /// reads no execution delivery: the configured form then makes no read of
+    /// its own. The value is the target's scenario output.
     /// </summary>
     public static async ValueTask<JsonNode?> InvokeConfiguredCapability(
         JsonObject configuration, JsonNode? input, CarrierContext carrier, CancellationToken cancellationToken)
     {
-        if (DeclaredConfiguration(configuration)["graphSource"] is not JsonObject declared)
+        var configured = DeclaredConfiguration(configuration);
+        if (configured["graphSource"] is not JsonObject declared)
             throw new InvalidOperationException("CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED");
-        var delivery = await DeliveryRead.ReadExecutionDeliveryAsync(carrier.DataAccess, cancellationToken);
-        carrier.DeliveryTarget ??= delivery["defaultTarget"]?.GetValue<string>();
+        var runner = configured["runnerGraphSource"];
+        if (runner is not null and not JsonObject)
+            throw new InvalidOperationException("CONFIGURED_CAPABILITY_RUNNER_GRAPH_SOURCE_INVALID");
+        if (runner is JsonObject carried)
+        {
+            DeclaredOperationCarrier.CarryAuthority(
+                carrier, DeclaredOperationCarrier.DeclaredGraphRunner, (JsonObject)carried.DeepClone());
+        }
+        else
+        {
+            var delivery = await DeliveryRead.ReadExecutionDeliveryAsync(carrier.DataAccess, cancellationToken);
+            carrier.DeliveryTarget ??= delivery["defaultTarget"]?.GetValue<string>();
+        }
         var graphSource = (JsonObject)declared.DeepClone();
         graphSource["input"] = input?.DeepClone();
         var outcome = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(

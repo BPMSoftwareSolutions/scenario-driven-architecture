@@ -35,9 +35,15 @@ import scenario.kernel.platform.SemanticExecutionGraphScheduler;
  *
  * <p>An entry with {@code operations} runs its first operation's program: each
  * instruction invokes {@code new <Type>}, a public static method of the entry's
- * class by bare name, or a member chain of a scope value ({@code a.b.method},
- * {@code a.field.$write}, {@code a.$computed.$read} with a selector), binds the
- * result, and releases what it bound in reverse order. A credential parameter is
+ * class by bare name, a public static method of a named class
+ * ({@code static <binary class name>.<method>}), or a member chain of a scope
+ * value ({@code a.b.method}, {@code a.field.$write}, {@code a.$computed.$read}
+ * with a selector), binds the result, and releases what it bound in reverse
+ * order. A method is resolved on the value's class when that class is
+ * accessible, and otherwise among its accessible public supertypes: public, and
+ * in a package its module exports. So a program reaches the JDK as the other
+ * interpreters reach their standard libraries, through the public types a
+ * factory's non-public implementation stands for. A credential parameter is
  * read from the input's data source or from a resolver the context supplies;
  * the kernel holds no credential store (KV-005).
  */
@@ -186,8 +192,17 @@ public final class DeclaredProviderOperation {
         if (invocation.startsWith("new ")) {
             String declaredName = invocation.substring(4).trim();
             Class<?> constructed = declaredName.equals(type.getSimpleName()) || declaredName.equals(type.getName())
-                ? type : loadSibling(type, declaredName);
+                ? type : loadSibling(type, declaredName, "DECLARED_PROVIDER_CONSTRUCTOR_MISSING:");
             return construct(constructed, declaredName, arguments);
+        }
+        if (invocation.startsWith("static ")) {
+            String declared = invocation.substring(7).trim();
+            int split = declared.lastIndexOf('.');
+            if (split <= 0 || split == declared.length() - 1) {
+                throw new IllegalStateException("DECLARED_PROVIDER_INVOCATION_INVALID:" + invocation);
+            }
+            Class<?> owner = loadSibling(type, declared.substring(0, split), "DECLARED_PROVIDER_CLASS_MISSING:");
+            return settle(invokeMethod(null, owner, declared.substring(split + 1), arguments), await);
         }
         if (!invocation.contains(".")) {
             return settle(invokeMethod(null, type, invocation, arguments), await);
@@ -305,13 +320,14 @@ public final class DeclaredProviderOperation {
 
     // ------------------------------------------------------------------ reflection
 
-    private static Class<?> loadSibling(Class<?> type, String name) {
+    /** A named class: a binary name, or a simple name in the entry's own package. */
+    private static Class<?> loadSibling(Class<?> type, String name, String refusal) {
         String qualified = name.contains(".") ? name
             : type.getPackageName().isEmpty() ? name : type.getPackageName() + "." + name;
         try {
             return Class.forName(qualified, true, type.getClassLoader());
         } catch (ClassNotFoundException missing) {
-            throw new IllegalStateException("DECLARED_PROVIDER_CONSTRUCTOR_MISSING:" + name);
+            throw new IllegalStateException(refusal + name);
         }
     }
 
@@ -336,12 +352,35 @@ public final class DeclaredProviderOperation {
         return call(method, target, bind(method.getParameterTypes(), arguments));
     }
 
+    /**
+     * The public method of that name whose parameters accept the arguments: on
+     * the class itself when it is accessible, and otherwise on its nearest
+     * accessible supertypes, superclass before interfaces.
+     */
     private static Method publicMethod(Class<?> type, String name, List<Object> arguments) {
-        if (!Modifier.isPublic(type.getModifiers())) return null;
-        for (Method method : type.getMethods()) {
-            if (method.getName().equals(name) && bind(method.getParameterTypes(), arguments) != null) return method;
+        java.util.ArrayDeque<Class<?>> pending = new java.util.ArrayDeque<>();
+        pending.add(type);
+        Set<Class<?>> seen = new LinkedHashSet<>();
+        while (!pending.isEmpty()) {
+            Class<?> candidate = pending.removeFirst();
+            if (!seen.add(candidate)) continue;
+            if (accessible(candidate)) {
+                for (Method method : candidate.getMethods()) {
+                    if (method.getName().equals(name) && bind(method.getParameterTypes(), arguments) != null) return method;
+                }
+                continue;
+            }
+            if (candidate.getSuperclass() != null) pending.addLast(candidate.getSuperclass());
+            pending.addAll(List.of(candidate.getInterfaces()));
         }
         return null;
+    }
+
+    /** Public, enclosed only by public classes, and in a package its module exports. */
+    private static boolean accessible(Class<?> type) {
+        return Modifier.isPublic(type.getModifiers())
+            && (type.getEnclosingClass() == null || accessible(type.getEnclosingClass()))
+            && type.getModule().isExported(type.getPackageName());
     }
 
     private static Object call(Method method, Object target, Object[] arguments) throws Exception {
