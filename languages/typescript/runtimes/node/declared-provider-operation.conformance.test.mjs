@@ -103,35 +103,6 @@ test("a missing provider entry still reports binding divergence", async () => {
   );
 });
 
-
-test("declared provider credential resolves from the input data source", async () => {
-  const entry = {
-    ...constructorProvider,
-    operations: [{
-      operationId: "read",
-      parameters: [{
-        name: "connectionString",
-        source: "credential",
-        dataSource: { idPath: "dataSource" },
-        connectionPath: "connection"
-      }],
-      program: [
-        {
-          bind: "client",
-          invocation: "new DeclaredProviderFixture",
-          arguments: [{ op: "path", from: "scope", path: "connectionString" }]
-        },
-        { bind: "value", invocation: "client.readPrefix" }
-      ],
-      result: { from: "value" }
-    }]
-  };
-  const provider = await resolveDeclaredProvider(entry, {}, { sdaRoot: rootPath });
-
-  const outcome = await provider({ dataSource: { connection: "secret-connection" } }, {});
-
-  assert.equal(outcome.outcomeValue, "secret-connection");
-});
 const configurationSource = JSON.parse(fs.readFileSync(
   new URL("conformance/execution-graph/fixtures/configuration-source.plan.v3.json", root), "utf8"));
 

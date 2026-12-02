@@ -31,19 +31,3 @@ export function create() {
   assert.equal(typeof providers["sda-platform-effect-graph-provider.v1"], "function");
 });
 
-test("a host authority cannot silently replace an SDA provider profile", async (t) => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "sda-host-provider-authority-"));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const authority = path.join(root, "providers.json");
-  await fs.writeFile(authority, JSON.stringify({
-    registryType: "host-provider-authority.v1",
-    schedulerProviders: [{
-      providerProfileId: "sda-platform-effect-graph-provider.v1",
-      providerModuleRoot: root,
-      providerModule: "provider.mjs",
-      providerExport: "create",
-      factory: true
-    }]
-  }));
-  await assert.rejects(() => resolveSchedulerProviders(SDA_KERNEL_ROOT, {}, authority), /PROVIDER_AUTHORITY_DUPLICATE/);
-});

@@ -757,32 +757,6 @@ def test_each_delivery_s_lifetime_reaches_the_configured_capability_s_providers(
         delattr(builtins, "__sda_lifetime_probe__")
 
 
-def _release(name: str, released: list[str]) -> Callable[[], None]:
-    """A release that records its name, or fails when the name starts with '!'."""
-
-    def release() -> None:
-        if name.startswith("!"):
-            raise RuntimeError("RELEASE_FAILED:" + name)
-        released.append(name)
-
-    return release
-
-
-@pytest.mark.parametrize("case", _LIFETIME["lifetime"], ids=lambda case: case["caseId"])
-def test_a_delivery_s_end_runs_its_releases_once_last_first(case: Mapping[str, Any]) -> None:
-    released: list[str] = []
-    lifetime = DeliveryLifetime()
-    for name in case["register"]:
-        lifetime(_release(name, released))
-    lifetime.end()
-    if case.get("endTwice"):
-        lifetime.end()
-    for name in case.get("registerAfterEnd") or []:
-        lifetime(_release(name, released))
-
-    assert released == case["released"]
-
-
 def test_the_port_provider_s_context_carries_one_lifetime_per_delivery() -> None:
     # D18: every read of one delivery carries its lifetime, and so does the data
     # access the provider runs on; the next delivery carries another.

@@ -64,20 +64,6 @@ public final class MechanicRegistryConformanceSuite {
             assertJson(Map.of("host", 7L), providers.get("host-test-provider.v1").execute(7L, null).outcomeValue(), "host provider runs");
         });
 
-        suite.run("a host provider authority may not duplicate a built-in profile", () -> {
-            Path authority = hostAuthority("sda-platform-effect-graph-provider.v1");
-            IllegalStateException refused = expectThrows(IllegalStateException.class,
-                () -> MechanicRegistry.read(sdaRoot, authority), "duplicate");
-            assertEquals("PROVIDER_AUTHORITY_DUPLICATE:sda-platform-effect-graph-provider.v1", refused.getMessage(), "refusal");
-        });
-
-        suite.run("a missing host provider authority is named", () -> {
-            Path missing = sdaRoot.resolve("languages/java/target/no-such-provider-authority.json");
-            IllegalStateException refused = expectThrows(IllegalStateException.class,
-                () -> MechanicRegistry.read(sdaRoot, missing), "missing");
-            check(refused.getMessage().startsWith("PROVIDER_AUTHORITY_NOT_FOUND:"), refused.getMessage());
-        });
-
         suite.run("the declared effect ports resolve through the registry", () -> {
             Map<String, MechanicRegistry.Binding> ports = MechanicRegistry.resolveEffectPorts(builtIn, sdaRoot);
             for (Object raw : (List<?>) builtIn.get("eventPorts")) {

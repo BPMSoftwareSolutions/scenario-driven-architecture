@@ -38,6 +38,12 @@
       "rationale": "graph_source is a column of JSON text, so the answer carries the fixture's sources as text generated from conformance/execution-graph/fixtures/graph-compilation.sources.json; the canonical graph digest in each expected answer pins what it compiles to."
     },
     {
+      "id": "the-read-sequence-is-not-compared",
+      "question": "Every kernel sends the same first five requests (the execution delivery, the capability's authority, closure and mechanics, the runner's authority). Are the stub's calls compared?",
+      "ruling": "No. Uncached, the kernels then read the runner differently: node reads its authority again with closure and mechanics, java its closure only. Each request crosses as declared-read-request.v1 with only rowLimit and retainObjects as options in every kernel.",
+      "rationale": "How often a kernel rereads a declaration outside an envelope's cache is not a rule of the port; within a delivery the declaration cache serves the repeats (declaration-cache.v1)."
+    },
+    {
       "id": "refusals-compare-by-code",
       "question": "The corpus declares expect.errorCode for a refusal. How is it compared?",
       "ruling": "By code, as the corpus declares only the code.",
