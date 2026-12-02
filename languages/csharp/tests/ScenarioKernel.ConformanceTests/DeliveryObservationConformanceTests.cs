@@ -74,24 +74,6 @@ public sealed class DeliveryObservationConformanceTests
     }
 
     [Fact]
-    public void Admission_vectors_decide_the_delivery_its_sink_and_its_frames()
-    {
-        foreach (var vector in Vectors("admission"))
-        {
-            var id = vector["vectorId"]!.GetValue<string>();
-            var expect = vector["expect"]!.AsObject();
-            var envelope = CompileEnvelope("admission", vector);
-            var decision = DeliveryObservation.Admit(
-                envelope, vector["processObservation"]!.GetValue<bool>(), new CollectingChannel());
-
-            Assert.True(expect["sampled"]!.GetValue<bool>() == decision.Sampled, id);
-            Assert.True(expect["framed"]!.GetValue<bool>() == decision.Framed, id);
-            Assert.True(expect["ref"]?.GetValue<string>() == decision.Reference, id);
-            Assert.True(decision.Sampled == (decision.Observe is not null), id);
-        }
-    }
-
-    [Fact]
     public void Envelope_validation_refuses_exactly_the_malformed_members()
     {
         var vocabulary = DeclaredCompileHarness.CompileVocabulary();

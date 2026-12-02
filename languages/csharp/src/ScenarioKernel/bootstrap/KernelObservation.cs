@@ -277,11 +277,13 @@ public static class KernelObservation
     }
 
     public static Action<JsonObject> CreateTestimonySink(
-        IReadOnlySet<string> selectedAltitudes,
+        IEnumerable<string> selectedAltitudes,
         IDictionary<string, string?> planAltitudeByCellId,
         Func<bool> coversAllAltitudes,
-        Action<JsonObject> observe) =>
-        testimony =>
+        Action<JsonObject> observe)
+    {
+        var selected = selectedAltitudes as IReadOnlySet<string> ?? selectedAltitudes.ToHashSet(StringComparer.Ordinal);
+        return testimony =>
         {
             try
             {
@@ -293,13 +295,13 @@ public static class KernelObservation
                 {
                     if (testimonyType == "cell-execution-testimony.v1")
                     {
-                        if (!selectedAltitudes.Contains(testimony["cellAltitude"]?.GetValue<string>() ?? string.Empty)) return;
+                        if (!selected.Contains(testimony["cellAltitude"]?.GetValue<string>() ?? string.Empty)) return;
                     }
                     else if (testimonyType == "edge-execution-testimony.v1")
                     {
                         var destination = testimony["destinationCellId"]?.GetValue<string>() ?? string.Empty;
                         planAltitudeByCellId.TryGetValue(destination, out var altitude);
-                        if (!coversAllAltitudes() && !selectedAltitudes.Contains(altitude ?? string.Empty)) return;
+                        if (!coversAllAltitudes() && !selected.Contains(altitude ?? string.Empty)) return;
                     }
                     else return;
                 }
@@ -312,6 +314,7 @@ public static class KernelObservation
                 // Testimony is not execution authority.
             }
         };
+    }
 
     private static string Digest(JsonNode value)
     {

@@ -17,7 +17,7 @@ const SCHEMA_BASE = 'https://schemas.scenario-driven.dev/kernel/';
 // name its references use.
 function validators() {
   const ajv = new Ajv2020({ allErrors: true, strict: false });
-  for (const name of ['execution-display-entry.schema.json', 'semantic-primitives.schema.json',
+  for (const name of ['execution-display-entry.schema.json', 'semantic-primitives.schema.json', 'execution-fact-envelope.v1.schema.json',
     'cell-execution-testimony.schema.json', 'edge-execution-testimony.schema.json']) {
     const schema = readJson(`kernel/schemas/${name}`);
     ajv.addSchema({ ...schema, $id: SCHEMA_BASE + name });

@@ -81,47 +81,6 @@ public final class ExecutionFactEnvelopeConformanceSuite {
             check(RFC3339_UTC.matcher(emitted).matches(), "an empty observedAt stamps the emission instant: " + emitted);
         });
 
-        suite.run("execution facts: emitted testimony carries the declared envelope", () -> {
-            List<Map<String, Object>> observed = new ArrayList<>();
-            Consumer<Map<String, Object>> sink = KernelObservation.createTestimonySink(
-                Set.of("scenario"), Map.of("cell:scenario", "scenario"), () -> false, observed::add);
-            sink.accept(record("testimonyType", "cell-execution-testimony.v1", "cellId", "cell:scenario",
-                "cellAltitude", "scenario", "rootExecutionId", "execution:graph:parent-capability"));
-            sink.accept(record("testimonyType", "edge-execution-testimony.v1", "edgeId", "edge:scenario",
-                "destinationCellId", "cell:scenario", "rootExecutionId", "execution:graph:parent-capability"));
-            assertEquals(2, observed.size(), "two testimonies admitted");
-            List<String> types = List.of("cell-execution-testimony.v1", "edge-execution-testimony.v1");
-            for (int index = 0; index < 2; index++) {
-                Map<String, Object> testimony = observed.get(index);
-                assertEquals(declaredKind(mapping, types.get(index)), testimony.get("kind"), types.get(index));
-                assertEquals("testimony", testimony.get("kind"), types.get(index));
-                check(RFC3339_UTC.matcher(String.valueOf(testimony.get("occurredAt"))).matches(), "occurredAt form");
-                assertEquals(testimony.get("observedAt"), testimony.get("occurredAt"), "occurredAt is observedAt");
-                assertEquals("execution:graph:parent-capability", testimony.get("rootExecutionId"), "root");
-                noHostStamps(testimony);
-            }
-        });
-
-        suite.run("execution facts: the testimony sink admits only the declared altitudes and kinds", () -> {
-            List<Map<String, Object>> observed = new ArrayList<>();
-            Consumer<Map<String, Object>> sink = KernelObservation.createTestimonySink(
-                Set.of("scenario"), Map.of("cell:operation", "operation"), () -> false, observed::add);
-            sink.accept(record("testimonyType", "cell-execution-testimony.v1", "cellAltitude", "operation"));
-            sink.accept(record("testimonyType", "edge-execution-testimony.v1", "destinationCellId", "cell:operation"));
-            sink.accept(record("testimonyType", "edge-execution-testimony.v1"));
-            sink.accept(record("testimonyType", "some-other-testimony.v1", "cellAltitude", "scenario"));
-            check(observed.isEmpty(), "unselected altitudes and undeclared testimony are not admitted");
-            Consumer<Map<String, Object>> all = KernelObservation.createTestimonySink(
-                Set.of("scenario"), Map.of("cell:operation", "operation"), () -> true, observed::add);
-            all.accept(record("testimonyType", "edge-execution-testimony.v1", "destinationCellId", "cell:operation"));
-            assertEquals(1, observed.size(), "an edge is admitted when every planned altitude is selected");
-            Consumer<Map<String, Object>> failing = KernelObservation.createTestimonySink(
-                Set.of("scenario"), Map.of(), () -> false, ignored -> {
-                    throw new IllegalStateException("observer failed");
-                });
-            failing.accept(record("testimonyType", "cell-execution-testimony.v1", "cellAltitude", "scenario"));
-        });
-
         suite.run("execution facts: the process ingress capture carries the declared members", () -> {
             Map<String, Object> admission = ExecutionFactEnvelope.stamp(ExecutionFactEnvelope.ingressCaptureRecord(ROOT));
             Set<String> members = new LinkedHashSet<>(List.of("observationType", "rootExecutionId"));

@@ -23,6 +23,8 @@
     "parentRootExecutionId": { "type": "string", "minLength": 1 },
     "invokingCellId": { "type": "string", "minLength": 1 },
     "invokingCellExecutionId": { "type": "string", "minLength": 1 },
-    "observedAt": { "type": "string", "minLength": 1 }
+    "observedAt": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/instant" },
+    "kind": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/kind" },
+    "occurredAt": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/instant" }
   }
 }

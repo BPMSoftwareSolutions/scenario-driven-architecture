@@ -1,0 +1,226 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "java",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-root-admission-facts.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.kernel.bootstrap.ExecutionFactEnvelope",
+      "providerExport": "rootAdmissionFacts",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "canonicalGraph"
+        },
+        {
+          "from": "input",
+          "path": "options.rootExecutionId"
+        },
+        {
+          "from": "input",
+          "path": "options.trustedDecision"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-observation-admission.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.kernel.bootstrap.DeliveryObservation",
+      "providerExport": "decision",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "envelope"
+        },
+        {
+          "from": "input",
+          "path": "processObservation"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-physical-effect-emission.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario.kernel.platform.SemanticExecutionGraphScheduler$ExecutionContext",
+      "providerExport": "ExecutionContext",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "graphId"
+        },
+        {
+          "from": "configuration",
+          "path": "cellId"
+        },
+        {
+          "from": "configuration",
+          "path": "cellExecutionId"
+        },
+        {
+          "from": "configuration",
+          "path": "rootExecutionId"
+        },
+        {
+          "from": "configuration",
+          "path": "providerProfileId"
+        },
+        {
+          "from": "configuration",
+          "path": "configuration"
+        },
+        {
+          "from": "configuration",
+          "path": "primitiveProfileId"
+        },
+        {
+          "from": "configuration",
+          "path": "rootInput"
+        },
+        {
+          "from": "configuration",
+          "path": "foldIndex"
+        },
+        {
+          "from": "configuration",
+          "path": "altitude"
+        },
+        {
+          "from": "configuration",
+          "path": "executionKind"
+        },
+        {
+          "from": "configuration",
+          "path": "decompositionInput"
+        },
+        {
+          "from": "configuration",
+          "path": "iterationId"
+        },
+        {
+          "observer": {
+            "id": "effects"
+          }
+        }
+      ],
+      "invoke": "invokePhysicalEffect",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "requestedProfileId"
+        },
+        {
+          "from": "input",
+          "path": "effectInput"
+        },
+        {
+          "stub": {
+            "id": "effect",
+            "answers": {
+              "from": "input",
+              "path": "effect"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-testimony-sink.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario.kernel.kernel.bootstrap.KernelObservation",
+      "providerExport": "createTestimonySink",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "call": {
+            "providerModule": "java.util.Set",
+            "providerExport": "copyOf",
+            "arguments": [
+              {
+                "from": "configuration",
+                "path": "selectedAltitudes"
+              }
+            ]
+          }
+        },
+        {
+          "from": "configuration",
+          "path": "planAltitudeByCellId"
+        },
+        {
+          "stub": {
+            "id": "coversAll",
+            "answers": {
+              "from": "configuration",
+              "path": "coversAllAltitudes"
+            }
+          }
+        },
+        {
+          "observer": {
+            "id": "sink"
+          }
+        }
+      ],
+      "invoke": "accept",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "testimony"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-testimony-sink-observer-failure.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario.kernel.kernel.bootstrap.KernelObservation",
+      "providerExport": "createTestimonySink",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "call": {
+            "providerModule": "java.util.Set",
+            "providerExport": "copyOf",
+            "arguments": [
+              {
+                "from": "configuration",
+                "path": "selectedAltitudes"
+              }
+            ]
+          }
+        },
+        {
+          "from": "configuration",
+          "path": "planAltitudeByCellId"
+        },
+        {
+          "stub": {
+            "id": "coversAll",
+            "answers": {
+              "from": "configuration",
+              "path": "coversAllAltitudes"
+            }
+          }
+        },
+        {
+          "stub": {
+            "id": "sink",
+            "answers": [
+              {
+                "refusal": "OBSERVER_FAILED: the observer failed"
+              }
+            ]
+          }
+        }
+      ],
+      "invoke": "accept",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "testimony"
+        }
+      ]
+    }
+  ]
+}

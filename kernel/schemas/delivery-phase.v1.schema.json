@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/delivery-phase.v1.schema.json",
+  "title": "SDA delivery phase v1",
+  "description": "One phase of a delivery measured by the boot or the read session (observationType delivery-phase): the phase's declared name and whether it started, completed or failed, at the instant it was observed, with its duration where the producer measured one. A phase record is a lifecycle record, not an execution fact the shared kind mapping names, so it carries no kind; occurredAt is its observed-at instant where the producer stamps the envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["observationType", "phase", "status", "observedAt"],
+  "properties": {
+    "observationType": { "const": "delivery-phase" },
+    "phase": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["started", "completed", "failed"] },
+    "observedAt": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/instant" },
+    "durationMilliseconds": { "type": "number", "minimum": 0 },
+    "occurredAt": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/instant" }
+  },
+  "examples": [
+    {
+      "observationType": "delivery-phase",
+      "phase": "readExecutionDelivery",
+      "status": "started",
+      "observedAt": "2026-12-02T00:00:00.000Z",
+      "occurredAt": "2026-12-02T00:00:00.000Z"
+    }
+  ]
+}

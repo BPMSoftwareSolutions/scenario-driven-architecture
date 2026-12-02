@@ -1,0 +1,676 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/delivery-observation-admission.v1",
+  "operation": "sda-kernel-delivery-observation-admission.v1",
+  "subject": {
+    "meaning": "The delivery observation admission decision (S1, S3, S8-S10): a well-formed observation member decides whether the delivery is sampled and framed and which stream reference its frames carry; without one, or with a malformed one, the process default decides sampling and nothing is framed.",
+    "authority": [
+      "kernel/semantic-authority/execution/delivery-observation-sampling.semantic-authority.json",
+      "conformance/corpus/delivery-observation-sampling/vectors.v1.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/delivery-observation-sampling/vectors.v1.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "the-decision-is-its-members",
+      "question": "What crosses for an admission decision?",
+      "ruling": "Its declared members {sampled, framed, ref}, through one entry every kernel shares (csharp DeliveryObservation.Decision, java DeliveryObservation.decision, python delivery_observation_decision, node deliveryObservationDecision), which each kernel's admit now applies. ref is null when the delivery is not framed.",
+      "rationale": "The admitted delivery object also carries its sink and frame writers, which have no JSON form; the decision is the rule the corpus states, and admit only binds sinks to it.",
+      "evidence": "csharp named the reference Reference and carried an Observe delegate, java exposed accessors only and python took keyword-only arguments; none crossed as the corpus's members."
+    },
+    {
+      "id": "well-formedness-is-its-own-suite",
+      "question": "Does this suite hold the member's well-formedness?",
+      "ruling": "No: delivery-observation-well-formed.v1 holds it. Here a malformed member is only no declaration.",
+      "rationale": "Every check runs once (rule 6)."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "absent-process-off",
+      "purpose": "S1: absent process off",
+      "steps": [
+        {
+          "input": {
+            "envelope": {},
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.0.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.0.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.0.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.0.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "absent-process-on",
+      "purpose": "S8: absent process on",
+      "steps": [
+        {
+          "input": {
+            "envelope": {},
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.1.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.1.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.1.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.1.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sample-true",
+      "purpose": "S1: sample true",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.2.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.2.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.2.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.2.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.2.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sample-true-with-ref",
+      "purpose": "S9: sample true with ref",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.3.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.3.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.3.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.3.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.3.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sample-true-process-on",
+      "purpose": "S1: sample true process on",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.4.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.4.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.4.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.4.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.4.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sample-false-process-on",
+      "purpose": "S3: sample false process on",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.5.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.5.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.5.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.5.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.5.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sample-false-with-ref",
+      "purpose": "S9: sample false with ref",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.6.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.6.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.6.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.6.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.6.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "ref-at-bound",
+      "purpose": "S10: ref at bound",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.7.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.7.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.7.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.7.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.7.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-not-object",
+      "purpose": "S10: malformed not object",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.8.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.8.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.8.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.8.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.8.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-null",
+      "purpose": "S10: malformed null",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.9.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.9.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.9.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.9.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.9.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-array",
+      "purpose": "S10: malformed array",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.10.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.10.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.10.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.10.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.10.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-sample-absent",
+      "purpose": "S10: malformed sample absent",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.11.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.11.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.11.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.11.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.11.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-sample-not-boolean",
+      "purpose": "S10: malformed sample not boolean",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.12.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.12.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.12.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.12.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.12.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-unknown-member",
+      "purpose": "S10: malformed unknown member",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.13.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.13.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.13.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.13.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.13.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-ref-empty",
+      "purpose": "S10: malformed ref empty",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.14.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.14.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.14.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.14.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.14.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-ref-space",
+      "purpose": "S10: malformed ref space",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.15.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.15.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.15.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.15.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.15.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-ref-over-bound",
+      "purpose": "S10: malformed ref over bound",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.16.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.16.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.16.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.16.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.16.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-ref-not-string",
+      "purpose": "S10: malformed ref not string",
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "observation": {
+                "$document": "corpus",
+                "path": "admission.17.observation"
+              }
+            },
+            "processObservation": {
+              "$document": "corpus",
+              "path": "admission.17.processObservation"
+            }
+          },
+          "expected": {
+            "value": {
+              "sampled": {
+                "$document": "corpus",
+                "path": "admission.17.expect.sampled"
+              },
+              "framed": {
+                "$document": "corpus",
+                "path": "admission.17.expect.framed"
+              },
+              "ref": {
+                "$document": "corpus",
+                "path": "admission.17.expect.ref"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -30,4 +30,3 @@ export function create() {
   assert.equal(typeof providers["host-test-provider.v1"], "function");
   assert.equal(typeof providers["sda-platform-effect-graph-provider.v1"], "function");
 });
-

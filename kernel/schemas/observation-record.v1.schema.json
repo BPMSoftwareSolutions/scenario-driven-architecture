@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/observation-record.v1.schema.json",
+  "title": "SDA observation record v1",
+  "description": "One record a kernel publishes toward its observation channel: the scheduler's cell and edge testimony, failure testimony, the graph capture, the root's admission captures, a nested child's admission, the return fact, and the delivery's phase records. Each is its own closed contract; a sink that admits by record type (the testimony sink) is handed any of them and admits only the types it declares.",
+  "anyOf": [
+    { "$ref": "cell-execution-testimony.schema.json" },
+    { "$ref": "edge-execution-testimony.schema.json" },
+    { "$ref": "execution-failure-testimony.v1.schema.json" },
+    { "$ref": "execution-graph-captured.v1.schema.json" },
+    { "$ref": "execution-ingress-capture.v1.schema.json" },
+    { "$ref": "execution-correlation-capture.v1.schema.json" },
+    { "$ref": "execution-outcome-returned.v1.schema.json" },
+    { "$ref": "nested-capability-invocation.schema.json" },
+    { "$ref": "delivery-phase.v1.schema.json" }
+  ],
+  "$defs": {
+    "testimonySinkInput": {
+      "description": "What the testimony sink is handed for one step: one observation record.",
+      "type": "object",
+      "required": ["testimony"],
+      "additionalProperties": false,
+      "properties": {
+        "testimony": { "$ref": "observation-record.v1.schema.json" }
+      }
+    }
+  }
+}

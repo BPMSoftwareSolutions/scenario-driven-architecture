@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
-
 from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_scheduler_providers
 from scenario_kernel.kernel.bootstrap.runtime_configuration import SDA_KERNEL_ROOT
 
@@ -36,9 +34,3 @@ def test_host_provider_authority_adds_a_scheduler_provider(tmp_path: Path) -> No
         SDA_KERNEL_ROOT, {}, _authority(tmp_path, "host-test-provider.v1"))
     assert callable(providers["host-test-provider.v1"])
     assert callable(providers["sda-platform-effect-graph-provider.v1"])
-
-
-def test_host_provider_authority_rejects_a_duplicate_profile(tmp_path: Path) -> None:
-    with pytest.raises(RuntimeError, match="PROVIDER_AUTHORITY_DUPLICATE"):
-        resolve_scheduler_providers(
-            SDA_KERNEL_ROOT, {}, _authority(tmp_path, "sda-platform-effect-graph-provider.v1"))

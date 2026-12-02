@@ -351,6 +351,32 @@ def execution_correlation_capture_record(
     }
 
 
+def root_admission_facts(
+    canonical_graph: object, root_execution_id: str | None = None, trusted_decision: object = None
+) -> list[dict[str, Any]]:
+    """The root invocation's admission facts, unstamped and in emission order.
+
+    The process-ingress capture, then the correlation capture where the trusted
+    decision carries a validated session. None for a nested child (a carried
+    root execution identity) or a graph with no identity to root the invocation
+    under: a root is never synthesized.
+    """
+
+    if root_execution_id:
+        return []
+    graph_id = canonical_graph.get("graphId") if isinstance(canonical_graph, Mapping) else None
+    if not isinstance(graph_id, str) or not graph_id:
+        return []
+    root_identity = f"execution:{graph_id}"
+    facts = [execution_ingress_capture_record(root_identity)]
+    correlation = execution_correlation_capture_record(
+        root_identity, trusted_decision if isinstance(trusted_decision, Mapping) else None
+    )
+    if correlation is not None:
+        facts.append(correlation)
+    return facts
+
+
 def _resolved_outcome(result: object) -> object:
     """The invocation's resolved outcome.
 
@@ -600,11 +626,8 @@ def invoke_declared_capability_in_session(
                 # when this invocation verified a trusted context. A nested
                 # child's admission is its own nested-capability-invocation fact
                 # at the provider seam, so it emits neither here.
-                if root_execution_id is None:
-                    observe(stamp_execution_fact(execution_ingress_capture_record(root_identity)))
-                    correlation = execution_correlation_capture_record(root_identity, trusted_decision)
-                    if correlation is not None:
-                        observe(stamp_execution_fact(correlation))
+                for admission in root_admission_facts(state_graph, root_execution_id, trusted_decision):
+                    observe(stamp_execution_fact(admission))
                 observe(stamp_execution_fact(record))
             try:
                 capture_altitudes(state)

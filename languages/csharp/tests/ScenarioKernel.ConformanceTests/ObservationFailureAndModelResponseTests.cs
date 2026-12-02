@@ -170,26 +170,6 @@ public sealed class ObservationFailureAndModelResponseTests
     }
 
     [Fact]
-    public void Testimony_sink_admits_failure_testimony_at_any_selected_altitude()
-    {
-        var observed = new List<JsonObject>();
-        var sink = KernelObservation.CreateTestimonySink(
-            new HashSet<string>(StringComparer.Ordinal) { "scenario" },
-            new Dictionary<string, string?>(StringComparer.Ordinal),
-            () => false,
-            entry => observed.Add(entry));
-
-        sink(GraphObservationFailures.Record(
-            "executeDeclaredGraph",
-            "SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING",
-            "SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING: 'sda-canonical-capability-feature-resolution-port.v1'"));
-
-        var failure = Assert.Single(observed);
-        Assert.Equal(GraphObservationFailures.ObservationType, failure["observationType"]!.GetValue<string>());
-        Assert.NotNull(failure["observedAt"]);
-    }
-
-    [Fact]
     public void Model_response_is_promoted_to_its_own_bounded_observation_event()
     {
         var payload = new JsonObject { ["exchangeKind"] = "model-provider", ["lineageId"] = "lineage:model" };

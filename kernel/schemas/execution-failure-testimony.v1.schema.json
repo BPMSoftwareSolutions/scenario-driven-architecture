@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/execution-failure-testimony.v1.schema.json",
+  "title": "SDA execution failure testimony v1",
+  "description": "The failure testimony a kernel failure publishes on the observation channel (conformance/corpus/runtime-facts/execution-fact-kinds.v1.json, recordTypes execution-failure-testimony.v1): the phase that failed, the failure code, the failure message clipped to its declared bound, and the cell or edge identity the failure belongs to where the failure has one. Declared failure evidence only: never inferred from an exit code, a signal, a timeout or a disconnection. It is admitted at every selected altitude, so a lane-only consumer can explain a failure.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["observationType", "phase", "failureCode", "failureMessage", "disposition", "observedAt"],
+  "properties": {
+    "observationType": { "const": "execution-failure-testimony.v1" },
+    "phase": { "type": "string", "minLength": 1 },
+    "failureCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+    "failureMessage": { "type": "string" },
+    "disposition": { "const": "failed" },
+    "observedAt": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/instant" },
+    "cellId": { "type": "string", "minLength": 1 },
+    "cellAltitude": { "type": "string", "minLength": 1 },
+    "cellExecutionId": { "type": "string", "minLength": 1 },
+    "rootExecutionId": { "type": "string", "minLength": 1 },
+    "edgeId": { "type": "string", "minLength": 1 },
+    "sourceCellId": { "type": "string", "minLength": 1 },
+    "destinationCellId": { "type": "string", "minLength": 1 },
+    "semanticAddress": { "type": "string", "minLength": 1 },
+    "outcomeVariant": { "type": "string", "minLength": 1 },
+    "kind": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/kind" },
+    "occurredAt": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/instant" }
+  },
+  "examples": [
+    {
+      "observationType": "execution-failure-testimony.v1",
+      "phase": "cell-execution",
+      "failureCode": "CELL_EXECUTION_FAILED",
+      "failureMessage": "PROJECTED_CAPABILITY_BINDING_REFERENCE_MISSING",
+      "disposition": "failed",
+      "observedAt": "2026-12-02T00:00:00.000Z",
+      "cellId": "cell:scenario:failure",
+      "cellAltitude": "scenario",
+      "rootExecutionId": "execution:graph:failure",
+      "outcomeVariant": "FAILURE"
+    }
+  ]
+}
