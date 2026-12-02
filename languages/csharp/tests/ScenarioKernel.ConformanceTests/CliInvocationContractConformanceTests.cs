@@ -6,10 +6,11 @@ namespace ScenarioKernel.ConformanceTests;
 
 /// <summary>
 /// The CLI invocation contract: what no suite holds yet. Carrier admission,
-/// offered input types and altitudes, and the edited-contract vectors are
-/// conformance suites (conformance/suites/cli-*.v1.json); the contract is a
-/// manifest source held to its own schema. What remains: cross-member
-/// agreement, the transport ground, and the identity patterns.
+/// offered input types and altitudes, identity admission and the
+/// edited-contract vectors are conformance suites
+/// (conformance/suites/cli-*.v1.json); the contract is a manifest source held
+/// to its own schema. What remains: cross-member agreement and the transport
+/// ground.
 /// </summary>
 public sealed class CliInvocationContractConformanceTests
 {
@@ -45,19 +46,5 @@ public sealed class CliInvocationContractConformanceTests
         var members = contract["deliveryMembers"]!.AsArray().Select(member => member!.GetValue<string>()).ToList();
         Assert.Contains(DeliveryTransport.ObservationMember, members);
         Assert.Contains(DeliveryTransport.EnvelopeIdMember, members);
-    }
-
-    [Fact]
-    public void Declared_identity_vectors()
-    {
-        var contract = Contract();
-        foreach (var vector in Corpus.Value["vocabularyVectors"]!.AsArray().OfType<JsonObject>())
-        {
-            var id = vector["vectorId"]!.GetValue<string>();
-            var expect = vector["expect"]!.GetValue<string>();
-            if (vector["identity"] is JsonObject identity)
-                Assert.True(CliInvocationContract.Identity(contract, identity["object"]!.GetValue<string>())
-                    .IsMatch(identity["value"]!.GetValue<string>()) == (expect == "ADMITTED"), id);
-        }
     }
 }

@@ -1,0 +1,371 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/execution-outcome-returned-fact.v1",
+  "operation": "sda-kernel-execution-outcome-returned-fact.v1",
+  "subject": {
+    "meaning": "The return fact a producer emits where an invocation's declared outcome was resolved and captured: the instance's own root flat, the resolved outcome's own contract identity, and the carrier's disposition and outcome variant where held. A graph scheduler record's outcome is its outcome member; any other carrier result is itself the outcome. An execution whose root is not held emits nothing.",
+    "authority": [
+      "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json",
+      "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "a-root-that-is-not-a-string-is-not-held",
+      "question": "What does a root execution identity that is not a string yield?",
+      "ruling": "No fact (null), exactly as an absent, null or empty root.",
+      "rationale": "A root execution identity is a string (execution:<graphId> or nested:<invokingCellExecutionId>); a value that is not one is a root the runtime does not hold, and the envelope forbids synthesizing one.",
+      "evidence": "node, python and java answered null; csharp's entry took a string, so a JSON number could not reach it. Its entry now takes the JSON value and answers null."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "scheduler-record",
+      "purpose": "a graph scheduler record: its outcome member's contract, the disposition and the variant ride flat",
+      "steps": [
+        {
+          "input": {
+            "result": {
+              "disposition": "completed",
+              "outcome": {
+                "contractId": "hello-world-greeting.v1",
+                "payload": {
+                  "message": "Hello, World!"
+                }
+              },
+              "outcomeVariant": "TERMINAL",
+              "cellTestimony": [],
+              "edgeTestimony": []
+            },
+            "rootExecutionId": "execution:graph:say-hello-world"
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-outcome-returned.v1",
+              "rootExecutionId": "execution:graph:say-hello-world",
+              "outcomeContractId": "hello-world-greeting.v1",
+              "disposition": "completed",
+              "outcomeVariant": "TERMINAL"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nested-root",
+      "purpose": "a nested child's return fact carries its own nested root",
+      "steps": [
+        {
+          "input": {
+            "result": {
+              "disposition": "completed",
+              "outcome": {
+                "contractId": "hello-world-greeting.v1",
+                "payload": {
+                  "message": "Hello, World!"
+                }
+              },
+              "outcomeVariant": "TERMINAL",
+              "cellTestimony": [],
+              "edgeTestimony": []
+            },
+            "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1"
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-outcome-returned.v1",
+              "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+              "outcomeContractId": "hello-world-greeting.v1",
+              "disposition": "completed",
+              "outcomeVariant": "TERMINAL"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-result",
+      "purpose": "members the resolved outcome does not hold are omitted, never synthesized",
+      "steps": [
+        {
+          "input": {
+            "result": {},
+            "rootExecutionId": "execution:graph:say-hello-world"
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-outcome-returned.v1",
+              "rootExecutionId": "execution:graph:say-hello-world"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "carrier-result-is-the-outcome",
+      "purpose": "a carrier result that is not a scheduler record is itself the declared outcome; an empty disposition is not held",
+      "steps": [
+        {
+          "input": {
+            "result": {
+              "contractId": "carrier-outcome.v1",
+              "disposition": ""
+            },
+            "rootExecutionId": "execution:graph:say-hello-world"
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-outcome-returned.v1",
+              "rootExecutionId": "execution:graph:say-hello-world",
+              "outcomeContractId": "carrier-outcome.v1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "scheduler-record-without-an-outcome",
+      "purpose": "a scheduler record without an outcome member holds no outcome contract, even if the record names one",
+      "steps": [
+        {
+          "input": {
+            "result": {
+              "contractId": "record-contract.v1",
+              "edgeTestimony": [],
+              "disposition": "completed"
+            },
+            "rootExecutionId": "execution:graph:say-hello-world"
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-outcome-returned.v1",
+              "rootExecutionId": "execution:graph:say-hello-world",
+              "disposition": "completed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-members-are-not-held",
+      "purpose": "an empty outcome contract, disposition or variant is not held",
+      "steps": [
+        {
+          "input": {
+            "result": {
+              "outcome": {
+                "contractId": ""
+              },
+              "disposition": "",
+              "outcomeVariant": "",
+              "cellTestimony": []
+            },
+            "rootExecutionId": "execution:graph:say-hello-world"
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-outcome-returned.v1",
+              "rootExecutionId": "execution:graph:say-hello-world"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-string-members-are-not-held",
+      "purpose": "a disposition or variant that is not a string is not held",
+      "steps": [
+        {
+          "input": {
+            "result": {
+              "contractId": 7,
+              "disposition": 3,
+              "outcomeVariant": true
+            },
+            "rootExecutionId": "execution:graph:say-hello-world"
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-outcome-returned.v1",
+              "rootExecutionId": "execution:graph:say-hello-world"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-scalar-result-holds-nothing",
+      "purpose": "a result that is not an object holds no member beyond the root",
+      "steps": [
+        {
+          "input": {
+            "result": "done",
+            "rootExecutionId": "execution:graph:say-hello-world"
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-outcome-returned.v1",
+              "rootExecutionId": "execution:graph:say-hello-world"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-array-result-holds-nothing",
+      "purpose": "an array result holds no member beyond the root",
+      "steps": [
+        {
+          "input": {
+            "result": [
+              {
+                "disposition": "completed",
+                "outcome": {
+                  "contractId": "hello-world-greeting.v1",
+                  "payload": {
+                    "message": "Hello, World!"
+                  }
+                },
+                "outcomeVariant": "TERMINAL",
+                "cellTestimony": [],
+                "edgeTestimony": []
+              }
+            ],
+            "rootExecutionId": "execution:graph:say-hello-world"
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-outcome-returned.v1",
+              "rootExecutionId": "execution:graph:say-hello-world"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-null-result-holds-nothing",
+      "purpose": "a null result holds no member beyond the root",
+      "steps": [
+        {
+          "input": {
+            "result": null,
+            "rootExecutionId": "execution:graph:say-hello-world"
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-outcome-returned.v1",
+              "rootExecutionId": "execution:graph:say-hello-world"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "null-root",
+      "purpose": "an execution whose root is null emits no return fact",
+      "steps": [
+        {
+          "input": {
+            "result": {
+              "disposition": "completed",
+              "outcome": {
+                "contractId": "hello-world-greeting.v1",
+                "payload": {
+                  "message": "Hello, World!"
+                }
+              },
+              "outcomeVariant": "TERMINAL",
+              "cellTestimony": [],
+              "edgeTestimony": []
+            },
+            "rootExecutionId": null
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-root",
+      "purpose": "an execution whose root is empty emits no return fact",
+      "steps": [
+        {
+          "input": {
+            "result": {
+              "disposition": "completed",
+              "outcome": {
+                "contractId": "hello-world-greeting.v1",
+                "payload": {
+                  "message": "Hello, World!"
+                }
+              },
+              "outcomeVariant": "TERMINAL",
+              "cellTestimony": [],
+              "edgeTestimony": []
+            },
+            "rootExecutionId": ""
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "absent-root",
+      "purpose": "an execution whose root is absent emits no return fact",
+      "steps": [
+        {
+          "input": {
+            "result": {
+              "disposition": "completed",
+              "outcome": {
+                "contractId": "hello-world-greeting.v1",
+                "payload": {
+                  "message": "Hello, World!"
+                }
+              },
+              "outcomeVariant": "TERMINAL",
+              "cellTestimony": [],
+              "edgeTestimony": []
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-string-root",
+      "purpose": "a root that is not a string is not held: no return fact",
+      "steps": [
+        {
+          "input": {
+            "result": {
+              "disposition": "completed",
+              "outcome": {
+                "contractId": "hello-world-greeting.v1",
+                "payload": {
+                  "message": "Hello, World!"
+                }
+              },
+              "outcomeVariant": "TERMINAL",
+              "cellTestimony": [],
+              "edgeTestimony": []
+            },
+            "rootExecutionId": 7
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    }
+  ]
+}

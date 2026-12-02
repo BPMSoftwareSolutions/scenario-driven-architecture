@@ -1,0 +1,85 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "java",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-execution-fact-stamp.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.kernel.bootstrap.ExecutionFactEnvelope",
+      "providerExport": "stamp",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "fact"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-execution-outcome-returned-fact.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.kernel.bootstrap.ExecutionFactEnvelope",
+      "providerExport": "outcomeReturnedRecord",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "result"
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-canonical-document-digest.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.ProjectedCapabilityInvocationProvider",
+      "providerExport": "canonicalApplicationDigest",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "document"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-projected-capability-invocation.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario.kernel.platform.ProjectedCapabilityInvocationProvider",
+      "providerExport": "invokeProjectedCapability",
+      "arguments": [
+        {
+          "from": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "state"
+        },
+        {
+          "from": "input",
+          "path": "context"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-identity-admitted.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.kernel.bootstrap.CliInvocationContract",
+      "providerExport": "declaredIdentityAdmitted",
+      "arguments": [
+        {
+          "from": "configuration",
+          "path": "contract"
+        },
+        {
+          "from": "input",
+          "path": "object"
+        },
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    }
+  ]
+}

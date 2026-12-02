@@ -28,6 +28,10 @@ import scenario.kernel.kernel.bootstrap.KernelObservation;
  * fact's own observed-at instant (or the emission instant), and the root
  * execution identity it was given. Host stamps never originate here.
  *
+ * <p>The stamp and the return fact as pure functions are the conformance suites
+ * execution-fact-stamp.v1 and execution-outcome-returned-fact.v1; these cases
+ * hold the emitters, the clock fallback and the observation allowlist.
+ *
  * <p>The boot-path cases of the Python and C# suites (graph capture,
  * ingress/correlation ordering at root admission, and the return fact at outcome
  * resolution) are replayed at the invocation boot by
@@ -36,8 +40,6 @@ import scenario.kernel.kernel.bootstrap.KernelObservation;
  */
 public final class ExecutionFactEnvelopeConformanceSuite {
     static final String KIND_MAPPING = "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json";
-    static final String ENVELOPE_AUTHORITY =
-        "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json";
 
     private static final Pattern RFC3339_UTC = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$");
     private static final List<String> HOST_STAMPED = List.of("runId", "recordedAt", "eventId");
@@ -50,8 +52,6 @@ public final class ExecutionFactEnvelopeConformanceSuite {
             + "are captured at this surface";
     private static final String TRUSTED_SESSION = "session:runtime-facts:alpha";
     private static final String ROOT = "execution:graph:say-hello-world";
-    private static final String NESTED_ROOT =
-        "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1";
 
     private ExecutionFactEnvelopeConformanceSuite() {}
 
@@ -63,23 +63,9 @@ public final class ExecutionFactEnvelopeConformanceSuite {
 
     public static void register(Conformance suite) throws Exception {
         Map<String, Object> mapping = Conformance.corpus(KIND_MAPPING, ExecutionFactEnvelope.KINDS_CONFORMANCE_TYPE);
-        Map<String, Object> envelope = object(Conformance.json(ENVELOPE_AUTHORITY));
 
-        suite.run("execution facts: the runtime consumes the one shared kind mapping", () -> {
-            assertEquals("kind", object(mapping.get("memberName")).get("kindMember"), "kind member");
-            assertJson(object(envelope.get("rule")).get("kindVocabulary"), mapping.get("kinds"), "kind vocabulary");
-            List<Object> recordTypes = array(mapping.get("recordTypes"));
-            check(!recordTypes.isEmpty(), "the mapping declares record types");
-            for (Object item : recordTypes) {
-                Map<String, Object> record = object(item);
-                assertEquals(record.get("kind"), ExecutionFactEnvelope.kindOf(record.get("recordType")),
-                    String.valueOf(record.get("recordType")));
-            }
-            assertJson(ExecutionFactEnvelope.kindsFrom(mapping), ExecutionFactEnvelope.kinds(), "the loaded mapping");
-            assertEquals(null, ExecutionFactEnvelope.kindOf("unmapped-record-type.v1"), "unmapped record type");
-            assertEquals(null, ExecutionFactEnvelope.kindOf(null), "absent record type");
-        });
-
+        // The stamp and the return fact as pure functions are the conformance
+        // suites execution-fact-stamp.v1 and execution-outcome-returned-fact.v1.
         suite.run("execution facts: a document that is not the declared mapping resolves to no kinds", () -> {
             Map<String, Object> other = new LinkedHashMap<>(mapping);
             other.put("conformanceType", "some-other-conformance.v1");
@@ -87,28 +73,8 @@ public final class ExecutionFactEnvelopeConformanceSuite {
             check(ExecutionFactEnvelope.kindsFrom(List.of()).isEmpty(), "a non-object maps nothing");
         });
 
-        suite.run("execution facts: record types absent from the mapping keep no guessed kind", () -> {
-            for (String recordType : List.of("delivery-phase", "some-future-record.v1")) {
-                assertEquals(null, ExecutionFactEnvelope.kindOf(recordType), recordType);
-                Map<String, Object> fact = new LinkedHashMap<>();
-                fact.put("observationType", recordType);
-                fact.put("observedAt", "2026-10-14T00:00:00.000Z");
-                Map<String, Object> stamped = ExecutionFactEnvelope.stamp(fact);
-                check(!stamped.containsKey("kind"), recordType + ": no kind is guessed");
-                assertEquals(stamped.get("observedAt"), stamped.get("occurredAt"), recordType + ": occurredAt");
-            }
-        });
-
-        suite.run("execution facts: stamping copies the fact and keeps a declared occurredAt", () -> {
-            Map<String, Object> fact = new LinkedHashMap<>();
-            fact.put("testimonyType", "cell-execution-testimony.v1");
-            fact.put("occurredAt", "2026-10-14T00:00:01.000Z");
-            fact.put("observedAt", "2026-10-14T00:00:02.000Z");
-            Object original = copy(fact);
-            Map<String, Object> stamped = ExecutionFactEnvelope.stamp(fact);
-            assertJson(original, fact, "stamping must not mutate the fact");
-            assertEquals("testimony", stamped.get("kind"), "testimony kind");
-            assertEquals("2026-10-14T00:00:01.000Z", stamped.get("occurredAt"), "a held occurredAt is kept");
+        // The emission instant is a clock reading, not a declared value.
+        suite.run("execution facts: an empty observedAt stamps the emission instant", () -> {
             Map<String, Object> unobserved = new LinkedHashMap<>();
             unobserved.put("observationType", "execution-graph-captured.v1");
             unobserved.put("observedAt", "");
@@ -219,46 +185,6 @@ public final class ExecutionFactEnvelopeConformanceSuite {
             Map<String, Object> correlation = ExecutionFactEnvelope.stamp(ExecutionFactEnvelope.correlationCaptureRecord(
                 ROOT, record("disposition", "allow", "session", TRUSTED_SESSION)));
             assertJson(correlation, filter.apply(correlation), "correlation survives");
-        });
-
-        suite.run("execution facts: the resolved outcome emits one return fact with the members it holds", () -> {
-            Map<String, Object> fact = ExecutionFactEnvelope.stamp(
-                ExecutionFactEnvelope.outcomeReturnedRecord(declaredOutcome(), ROOT));
-            assertEquals(declaredKind(mapping, "execution-outcome-returned.v1"), fact.get("kind"), "kind");
-            assertEquals("return", fact.get("kind"), "kind");
-            assertEquals(ROOT, fact.get("rootExecutionId"), "root");
-            assertEquals("hello-world-greeting.v1", fact.get("outcomeContractId"),
-                "the outcome contract identity comes from the resolved outcome's own declared contract");
-            assertEquals("completed", fact.get("disposition"), "disposition");
-            assertEquals("TERMINAL", fact.get("outcomeVariant"), "outcome variant");
-            check(RFC3339_UTC.matcher(String.valueOf(fact.get("occurredAt"))).matches(), "occurredAt form");
-            assertJson(List.of("disposition", "kind", "observationType", "occurredAt", "outcomeContractId",
-                "outcomeVariant", "rootExecutionId"), fact.keySet().stream().sorted().toList(), "return members");
-            noHostStamps(fact);
-        });
-
-        suite.run("execution facts: a nested child's return fact rides its own nested root", () -> {
-            Map<String, Object> fact = ExecutionFactEnvelope.outcomeReturnedRecord(declaredOutcome(), NESTED_ROOT);
-            assertEquals(NESTED_ROOT, fact.get("rootExecutionId"), "the child carries its own nested root");
-            assertEquals("hello-world-greeting.v1", fact.get("outcomeContractId"), "outcome contract");
-        });
-
-        suite.run("execution facts: members the resolved outcome does not hold are omitted", () -> {
-            Map<String, Object> fact = ExecutionFactEnvelope.stamp(
-                ExecutionFactEnvelope.outcomeReturnedRecord(new LinkedHashMap<>(), ROOT));
-            assertJson(List.of("kind", "observationType", "occurredAt", "rootExecutionId"),
-                fact.keySet().stream().sorted().toList(), "a member not held stays absent");
-            Map<String, Object> carrier = ExecutionFactEnvelope.outcomeReturnedRecord(
-                record("contractId", "carrier-outcome.v1", "disposition", ""), ROOT);
-            assertEquals("carrier-outcome.v1", carrier.get("outcomeContractId"),
-                "a carrier result that is not a scheduler record is itself the declared outcome");
-            check(!carrier.containsKey("disposition"), "an empty disposition is not held");
-        });
-
-        suite.run("execution facts: an execution whose root is not held emits no return fact", () -> {
-            assertEquals(null, ExecutionFactEnvelope.outcomeReturnedRecord(declaredOutcome(), null), "no root");
-            assertEquals(null, ExecutionFactEnvelope.outcomeReturnedRecord(declaredOutcome(), ""), "empty root");
-            assertEquals(null, ExecutionFactEnvelope.outcomeReturnedRecord(declaredOutcome(), 7L), "non-string root");
         });
 
         suite.run("execution facts: the return fact survives the declared observation allowlist", () -> {

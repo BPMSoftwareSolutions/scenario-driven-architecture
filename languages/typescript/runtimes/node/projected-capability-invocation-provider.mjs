@@ -54,6 +54,20 @@ function bindingBaseUrl(declared, context, host) {
   return import.meta.url;
 }
 
+// The direct entry, the same shape in every kernel: (configuration, state,
+// context). The configuration is the port's declared configuration (a bound
+// cell's {binding: {configuration}} is unwrapped), the state is the parent
+// carrier, and the context carries the invocation root and the host's
+// resolveDeclaredApplication seam where it binds one. The value is the
+// invocation's outcome value.
+export async function invokeProjectedCapability(configuration, state, context = {}) {
+  const provider = createProjectedCapabilityInvocationProvider({
+    resolveDeclaredApplication: context?.resolveDeclaredApplication
+  });
+  const { outcomeValue } = await provider(state, { ...(context ?? {}), configuration });
+  return outcomeValue;
+}
+
 export function createProjectedCapabilityInvocationProvider(host = {}) {
   const effectContext = host.effectContext ?? createGovernedEffectContext(host.effectContextOverrides);
   return async function invokeProjectedCapability(input, context) {

@@ -1,7 +1,8 @@
 """The shared delivery observation sampling corpus.
 
 conformance/corpus/delivery-observation-sampling/vectors.v1.json: the admission
-decision and the envelope member check (S1, S10); the frames, counts, result
+decision and the envelope refusal (S1, S10), the member's own well-formedness
+running in the conformance suite delivery-observation-well-formed.v1; the frames, counts, result
 lines and exits of resident deliveries through the real observation channel
 (S2-S8); and the channel's asynchronous emission with a stalled writer:
 execution and results never wait, a full queue drops and counts, the drain
@@ -28,7 +29,6 @@ from scenario_kernel.kernel.bootstrap.delivery_observation import (
     CLOSED_FRAME,
     OPENED_FRAME,
     DeliveryObservation,
-    well_formed_delivery_observation,
 )
 from scenario_kernel.kernel.bootstrap.observation_channel import (
     ObservationBounds,
@@ -79,8 +79,6 @@ def test_admission_vectors_decide_the_delivery_its_sink_and_its_frames(vector: d
     assert decision.framed is expect["framed"]
     assert decision.ref == expect["ref"]
     assert (decision.observe is not None) is decision.sampled
-    if expect["wellFormed"] is not None:
-        assert well_formed_delivery_observation(envelope["observation"]) is expect["wellFormed"]
 
 
 @pytest.mark.parametrize("vector", CORPUS["admission"], ids=lambda vector: vector["vectorId"])

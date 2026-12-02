@@ -1,0 +1,223 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/canonical-document-digest.v1",
+  "operation": "sda-kernel-canonical-document-digest.v1",
+  "subject": {
+    "meaning": "The digest of one declared document under the declared canonical encoding: sha256 of its RFC 8785/JCS canonical UTF-8 bytes, as sha256:<64 lowercase hex>. One document has one digest on every host; the projected capability invocation port verifies its application-reference and binding digests on it.",
+    "authority": [
+      "conformance/corpus/projected-capability-invocation/application-reference.v1.json",
+      "conformance/corpus/kernel/canonical-encoding.v1.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/projected-capability-invocation/application-reference.v1.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "digests-are-computed-once",
+      "question": "Where do the expected digests of the documents beyond the corpus vector come from?",
+      "ruling": "Computed once from the declared encoding when the suite was written, and held on every target; the corpus vector's digest is named by path.",
+      "rationale": "A digest is an exact outcome; every target must reproduce it byte for byte, so no target is the oracle at run time."
+    },
+    {
+      "id": "number-forms-are-values",
+      "question": "Can a vector pin a number's lexical form (1.0, 1E21)?",
+      "ruling": "No. A vector holds JSON values; the driver parses the suite, so a lexical form is gone before any target sees it. The canonical form of the value is held (1e21 is 1e+21).",
+      "rationale": "Lexical forms belong to the canonical-encoding byte suites (request §10 unit 3)."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "corpus-canonical-encoding-digest-parity",
+      "purpose": "the application-reference corpus's canonical-digest vector: U+00A0, C1 controls, U+2028/U+2029, an astral and a private-use code point, U+007F, a C0 control and a negative zero",
+      "steps": [
+        {
+          "input": {
+            "document": {
+              "$document": "corpus",
+              "path": "vectors.7.document"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.7.digest"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "key-order",
+      "purpose": "members are ordered by the encoding, not by the document",
+      "steps": [
+        {
+          "input": {
+            "document": {
+              "b": 1,
+              "a": {
+                "d": [
+                  3,
+                  2,
+                  1
+                ],
+                "c": "x"
+              }
+            }
+          },
+          "expected": {
+            "value": "sha256:6a612892896f060864370ed1dd091ec7f46fb643cbb634b5a40d1822a2cb8368"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "key-order-permuted",
+      "purpose": "the same members in another order have the same digest",
+      "steps": [
+        {
+          "input": {
+            "document": {
+              "a": {
+                "c": "x",
+                "d": [
+                  3,
+                  2,
+                  1
+                ]
+              },
+              "b": 1
+            }
+          },
+          "expected": {
+            "value": "sha256:6a612892896f060864370ed1dd091ec7f46fb643cbb634b5a40d1822a2cb8368"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nesting",
+      "purpose": "nested objects and arrays, empty ones included",
+      "steps": [
+        {
+          "input": {
+            "document": {
+              "level1": {
+                "level2": {
+                  "level3": {
+                    "level4": [
+                      [],
+                      {},
+                      [
+                        {
+                          "x": null,
+                          "y": [
+                            true,
+                            false
+                          ]
+                        }
+                      ]
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": "sha256:b2ae087880606f3e350dec6ea1aa5444af1590c9784a5ad302bb80eab5f20b42"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unicode-key-order",
+      "purpose": "member names sort by UTF-16 code units: an astral name before a private-use one, an empty name first",
+      "steps": [
+        {
+          "input": {
+            "document": {
+              "é": 1,
+              "e": 2,
+              "z": 3,
+              "Z": 4,
+              "": 5,
+              "😀": 6,
+              "": 7
+            }
+          },
+          "expected": {
+            "value": "sha256:dd5b0ba92f002cb0385c2e04a030feb02d40520b381a95163eb7d2c7d3835260"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unicode-values",
+      "purpose": "non-ASCII text is raw UTF-8; controls, quote and backslash are escaped as the encoding declares",
+      "steps": [
+        {
+          "input": {
+            "document": {
+              "emoji": "😀",
+              "accents": "café",
+              "cjk": "漢字",
+              "controls": "\u0000\u001f",
+              "quote": "\"\\/"
+            }
+          },
+          "expected": {
+            "value": "sha256:229921de17b96f080c55dac0de9dc0e10ffd819c08fd56be22f543c23bb4fb4a"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "numbers",
+      "purpose": "numbers take their canonical form: integers, a fraction, an exponent above 1e21 and below 1e-6",
+      "steps": [
+        {
+          "input": {
+            "document": {
+              "integer": 42,
+              "negative": -7,
+              "fraction": 0.1,
+              "large": 1e+21,
+              "small": 1e-7,
+              "zero": 0
+            }
+          },
+          "expected": {
+            "value": "sha256:a1c33c0f098edd5e5f5dfb513dcb05b63e35a168a9a74e1d9b42528af54adf64"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "scalars",
+      "purpose": "a top-level array of scalars and an empty array",
+      "steps": [
+        {
+          "input": {
+            "document": [
+              null,
+              true,
+              false,
+              "",
+              0,
+              []
+            ]
+          },
+          "expected": {
+            "value": "sha256:337c72ddcbcd40fdf831c938b2769a7c6cf2e215bceaec756025a8179903a412"
+          }
+        }
+      ]
+    }
+  ]
+}

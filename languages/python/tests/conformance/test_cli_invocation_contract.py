@@ -1,12 +1,11 @@
 """The CLI invocation contract: what no suite holds yet.
 
-Carrier admission, offered input types and observation altitudes, and the
-edited-contract vectors are conformance suites
+Carrier admission, offered input types and observation altitudes, identity
+admission and the edited-contract vectors are conformance suites
 (conformance/suites/cli-*.v1.json); the contract document is a manifest source
 held to its own schema (docs/testing.md). What remains here: the contract's
-cross-member agreement, the transport ground the kernel reads before any
-declared read, and the declared identity patterns, which return a pattern
-rather than a JSON value.
+cross-member agreement and the transport ground the kernel reads before any
+declared read.
 """
 
 from __future__ import annotations
@@ -14,7 +13,6 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from scenario_kernel.kernel.bootstrap.cli_invocation_contract import declared_identity
 from scenario_kernel.kernel.bootstrap import delivery_transport
 
 from .repository_paths import REPOSITORY_ROOT
@@ -42,10 +40,3 @@ def test_the_transport_ground_is_the_declared_contract_s() -> None:
     assert delivery_transport.ENVELOPE_ID_MEMBER == transport["envelopeIdMember"]
     assert delivery_transport.ENVELOPE_ID_PATTERN == transport["envelopeIdSchema"]["pattern"]
     assert {delivery_transport.OBSERVATION_MEMBER, delivery_transport.ENVELOPE_ID_MEMBER} <= set(_CONTRACT["deliveryMembers"])
-
-
-def test_declared_identity_vectors() -> None:
-    for vector in _CORPUS["vocabularyVectors"]:
-        if "identity" in vector:
-            matched = declared_identity(_CONTRACT, vector["identity"]["object"]).match(vector["identity"]["value"])
-            assert (matched is not None) == (vector["expect"] == "ADMITTED"), vector["vectorId"]

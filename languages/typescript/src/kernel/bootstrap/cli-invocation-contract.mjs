@@ -168,3 +168,10 @@ export function declaredIdentity(cliInvocationContract, objectName) {
   const declared = cliInvocationContract.identityPatterns[objectName] ?? cliInvocationContract.identityPatterns.capability;
   return declared instanceof RegExp ? declared : new RegExp(declared);
 }
+
+// Whether the declared identity expression for an addressed object admits a
+// value: the entry's subject admission, as a JSON answer. Only a string is an
+// identity.
+export function declaredIdentityAdmitted(cliInvocationContract, objectName, value) {
+  return typeof value === 'string' && declaredIdentity(cliInvocationContract, objectName).test(value);
+}

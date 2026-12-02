@@ -9,7 +9,9 @@ namespace ScenarioKernel.ConformanceTests;
 /// <summary>
 /// The shared delivery observation sampling corpus
 /// (conformance/corpus/delivery-observation-sampling/vectors.v1.json): the
-/// admission decision and the envelope member check (S1, S10); the frames,
+/// admission decision and the envelope refusal (S1, S10), the member's own
+/// well-formedness running in the conformance suite
+/// delivery-observation-well-formed.v1; the frames,
 /// counts, result lines and exits of resident deliveries through the real
 /// observation channel (S2-S8); and the channel's asynchronous emission with a
 /// stalled writer: execution and results never wait, a full queue drops and
@@ -86,8 +88,6 @@ public sealed class DeliveryObservationConformanceTests
             Assert.True(expect["framed"]!.GetValue<bool>() == decision.Framed, id);
             Assert.True(expect["ref"]?.GetValue<string>() == decision.Reference, id);
             Assert.True(decision.Sampled == (decision.Observe is not null), id);
-            if (expect["wellFormed"] is JsonValue wellFormed)
-                Assert.True(wellFormed.GetValue<bool>() == DeliveryObservation.IsWellFormed(envelope["observation"]), id);
         }
     }
 
