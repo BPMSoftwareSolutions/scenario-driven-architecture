@@ -268,7 +268,8 @@
         "languages/java/src/main/java/scenario/kernel/platform/GovernedEffectPorts.java",
         "languages/csharp/src/ScenarioKernel/bootstrap/TrustedInvocationAuthority.cs",
         "languages/typescript/src/kernel/bootstrap/trusted-invocation-authority.mjs",
-        "languages/python/src/scenario_kernel/kernel/bootstrap/trusted_invocation_authority.py"
+        "languages/python/src/scenario_kernel/kernel/bootstrap/trusted_invocation_authority.py",
+        "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/TrustedInvocationAuthority.java"
       ],
       "lawRefs": [
         "ADR-0016",
