@@ -104,6 +104,7 @@ type argument struct {
 	Call         *nestedCall                 `json:"call"`
 	Stub         *stubDeclaration            `json:"stub"`
 	Stubs        map[string]*stubDeclaration `json:"stubs"`
+	Object       map[string]argument         `json:"object"`
 	Observer     *observerDeclaration        `json:"observer"`
 	Stream       *streamDeclaration          `json:"stream"`
 	Clock        *clockDeclaration           `json:"clock"`
@@ -207,6 +208,8 @@ type collaborator struct {
 	clock    *clockState
 	// A map of stubs by key: each value becomes a function of the map's value type.
 	stubs map[string]*collaborator
+	// An options bag: its members' values, set on the fields of the parameter's struct type.
+	fields map[string]any
 }
 
 // gateState is the gates of the step being answered.
@@ -1164,6 +1167,17 @@ func argumentsOf(declared *[]argument, request any, fallback string, owner opera
 	values := make([]any, 0, len(specs))
 	for _, spec := range specs {
 		switch {
+		case spec.Object != nil:
+			bag := &collaborator{kind: "object", id: "object", fields: map[string]any{}}
+			for member, declared := range spec.Object {
+				built, err := argumentsOf(&[]argument{declared}, request, "", owner, collaborators)
+				if err != nil {
+					return nil, err
+				}
+				bag.fields[member] = built[0]
+			}
+			values = append(values, bag)
+			continue
 		case spec.Stubs != nil:
 			byKey := &collaborator{kind: "stubs", id: "stubs", stubs: map[string]*collaborator{}}
 			for key, declared := range spec.Stubs {
@@ -1569,6 +1583,30 @@ func snapshot(arguments []any) string {
 func convertCollaborator(declared *collaborator, parameter reflect.Type, index int, operationID string) (reflect.Value, error) {
 	notConvertible := &fault{"ARGUMENT_NOT_CONVERTIBLE", fmt.Sprintf("%s: %s %s as argument %d to %s", operationID, declared.kind, declared.id, index, parameter)}
 	switch declared.kind {
+	case "object":
+		structType := parameter
+		if parameter.Kind() == reflect.Pointer {
+			structType = parameter.Elem()
+		}
+		if structType.Kind() != reflect.Struct {
+			return reflect.Value{}, notConvertible
+		}
+		bag := reflect.New(structType).Elem()
+		for member, value := range declared.fields {
+			field := bag.FieldByName(upperFirst(member))
+			if !field.IsValid() || !field.CanSet() {
+				return reflect.Value{}, notConvertible
+			}
+			native, err := nativeFor(value, field.Type(), index, operationID)
+			if err != nil {
+				return reflect.Value{}, err
+			}
+			field.Set(native)
+		}
+		if parameter.Kind() == reflect.Pointer {
+			return bag.Addr(), nil
+		}
+		return bag, nil
 	case "stubs":
 		if parameter.Kind() != reflect.Map || parameter.Key().Kind() != reflect.String || parameter.Elem().Kind() != reflect.Func {
 			return reflect.Value{}, notConvertible
@@ -1607,6 +1645,29 @@ func convertCollaborator(declared *collaborator, parameter reflect.Type, index i
 	}
 }
 
+// nativeFor is a declared argument in the form the parameter takes: a collaborator
+// converted, a cancellation context as a func() bool where the parameter is one, a
+// value assignable as it is, or a whole number as an integer.
+func nativeFor(argument any, parameter reflect.Type, index int, operationID string) (reflect.Value, error) {
+	if declared, isCollaborator := argument.(*collaborator); isCollaborator {
+		return convertCollaborator(declared, parameter, index, operationID)
+	}
+	if token, isContext := argument.(context.Context); isContext && parameter == reflect.TypeOf(func() bool { return false }) {
+		return reflect.ValueOf(func() bool { return token.Err() != nil }), nil
+	}
+	switch {
+	case argument == nil:
+		return reflect.Zero(parameter), nil
+	case reflect.TypeOf(argument).AssignableTo(parameter):
+		return reflect.ValueOf(argument), nil
+	}
+	number, isNumber := argument.(float64)
+	if isNumber && parameter.Kind() >= reflect.Int && parameter.Kind() <= reflect.Int64 && number == math.Trunc(number) {
+		return reflect.ValueOf(int64(number)).Convert(parameter), nil
+	}
+	return reflect.Value{}, &fault{"ARGUMENT_NOT_CONVERTIBLE", fmt.Sprintf("%s: argument %d to %s", operationID, index, parameter)}
+}
+
 func callOnce(callable reflect.Value, arguments []any, operationID string) (value any, err error) {
 	signature := callable.Type()
 	if signature.NumIn() != len(arguments) {
@@ -1614,28 +1675,11 @@ func callOnce(callable reflect.Value, arguments []any, operationID string) (valu
 	}
 	converted := make([]reflect.Value, len(arguments))
 	for index, argument := range arguments {
-		parameter := signature.In(index)
-		if declared, isCollaborator := argument.(*collaborator); isCollaborator {
-			native, err := convertCollaborator(declared, parameter, index, operationID)
-			if err != nil {
-				return nil, err
-			}
-			converted[index] = native
-			continue
+		native, err := nativeFor(argument, signature.In(index), index, operationID)
+		if err != nil {
+			return nil, err
 		}
-		switch {
-		case argument == nil:
-			converted[index] = reflect.Zero(parameter)
-		case reflect.TypeOf(argument).AssignableTo(parameter):
-			converted[index] = reflect.ValueOf(argument)
-		default:
-			number, isNumber := argument.(float64)
-			if isNumber && parameter.Kind() >= reflect.Int && parameter.Kind() <= reflect.Int64 && number == math.Trunc(number) {
-				converted[index] = reflect.ValueOf(int64(number)).Convert(parameter)
-				continue
-			}
-			return nil, &fault{"ARGUMENT_NOT_CONVERTIBLE", fmt.Sprintf("%s: argument %d to %s", operationID, index, parameter)}
-		}
+		converted[index] = native
 	}
 	// A stub's refusal from a function without an error result unwinds as a panic: it is the call's refusal.
 	defer func() {

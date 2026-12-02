@@ -630,6 +630,44 @@ public final class ConformanceBridge {
         StubMap(Map<String, Collaborator> stubs) { this.stubs = stubs; }
     }
 
+    /** An options bag of member arguments: it becomes a record of the parameter's record type. */
+    private static final class ObjectSpec {
+        final Map<String, Object> members;
+        ObjectSpec(Map<String, Object> members) { this.members = members; }
+    }
+
+    // Each component converted to its declared type (collaborators included); one the bag does not declare is null.
+    private static Object recordFor(ObjectSpec spec, Class<?> parameter) {
+        if (!parameter.isRecord()) return null;
+        RecordComponent[] components = parameter.getRecordComponents();
+        Class<?>[] types = new Class<?>[components.length];
+        Object[] values = new Object[components.length];
+        for (int index = 0; index < components.length; index++) {
+            types[index] = components[index].getType();
+            Object given = spec.members.get(components[index].getName());
+            Object value = given == null ? null : nativeFor(given, types[index], components[index].getGenericType());
+            if (given != null && value == null) return null;
+            values[index] = value == null && types[index].isPrimitive() ? convert(0L, types[index]) : value;
+        }
+        try {
+            return parameter.getDeclaredConstructor(types).newInstance(values);
+        } catch (ReflectiveOperationException unbuilt) {
+            return null;
+        }
+    }
+
+    // A declared argument in the native form a parameter of this type takes, or null when it cannot be.
+    private static Object nativeFor(Object given, Class<?> parameter, Type generic) {
+        Object argument = given instanceof StreamSpec stream ? streamFor(stream, parameter)
+            : given instanceof ClockSpec clock ? clockFor(clock, parameter)
+            : given instanceof CancellationToken token ? cancellationFor(token, parameter)
+            : given instanceof StubMap map ? stubMapFor(map, generic)
+            : given instanceof ObjectSpec spec ? recordFor(spec, parameter)
+            : given instanceof Collaborator collaborator ? proxyFor(collaborator, parameter)
+            : convert(given, parameter);
+        return argument != null && box(parameter).isInstance(argument) ? argument : null;
+    }
+
     private static Object stubMapFor(StubMap map, Type parameter) {
         if (!(parameter instanceof ParameterizedType generic) || !(generic.getRawType() instanceof Class<?> raw) || !raw.isAssignableFrom(LinkedHashMap.class)) return null;
         Type valueType = generic.getActualTypeArguments()[1];
@@ -1086,11 +1124,12 @@ public final class ConformanceBridge {
                     : given instanceof ClockSpec clock ? clockFor(clock, parameter)
                     : given instanceof CancellationToken token ? cancellationFor(token, parameter)
                     : given instanceof StubMap map ? stubMapFor(map, executable.getGenericParameterTypes()[index])
+                    : given instanceof ObjectSpec spec ? recordFor(spec, parameter)
                     : given instanceof Collaborator collaborator ? proxyFor(collaborator, parameter)
                     : convert(given, parameter);
-                if ((given instanceof Collaborator || given instanceof CancellationToken || given instanceof StubMap) && argument == null) {
+                if ((given instanceof Collaborator || given instanceof CancellationToken || given instanceof StubMap || given instanceof ObjectSpec) && argument == null) {
                     fits = false;
-                    last = new Fault("ARGUMENT_NOT_CONVERTIBLE", operationId + ": " + (given instanceof Collaborator collaborator ? collaborator.kind + " " + collaborator.id : given instanceof StubMap ? "stubs" : "cancellation") + " as argument " + index + " to " + parameter.getSimpleName());
+                    last = new Fault("ARGUMENT_NOT_CONVERTIBLE", operationId + ": " + (given instanceof Collaborator collaborator ? collaborator.kind + " " + collaborator.id : given instanceof StubMap ? "stubs" : given instanceof ObjectSpec ? "object" : "cancellation") + " as argument " + index + " to " + parameter.getSimpleName());
                     break;
                 }
                 if (argument == null && !parameter.isPrimitive()) { converted[index] = null; continue; }
@@ -1123,6 +1162,23 @@ public final class ConformanceBridge {
             try {
                 return Enum.valueOf((Class) parameter, name);
             } catch (IllegalArgumentException unknown) {
+                return argument;
+            }
+        }
+        // A JSON object crosses into a record parameter component by component.
+        if (argument instanceof Map<?, ?> members && parameter.isRecord()) {
+            RecordComponent[] components = parameter.getRecordComponents();
+            Class<?>[] types = new Class<?>[components.length];
+            Object[] values = new Object[components.length];
+            for (int index = 0; index < components.length; index++) {
+                types[index] = components[index].getType();
+                Object value = convert(members.get(components[index].getName()), types[index]);
+                if (value != null && !box(types[index]).isInstance(value)) return argument;
+                values[index] = value == null && types[index].isPrimitive() ? convert(0L, types[index]) : value;
+            }
+            try {
+                return parameter.getDeclaredConstructor(types).newInstance(values);
+            } catch (ReflectiveOperationException unbuilt) {
                 return argument;
             }
         }
@@ -1164,6 +1220,12 @@ public final class ConformanceBridge {
             Map<String, Object> spec = (Map<String, Object>) item;
             if (spec.get("stub") instanceof Map<?, ?> stub) {
                 values.add(stubOf((Map<String, Object>) stub, request, collaborators));
+                continue;
+            }
+            if (spec.get("object") instanceof Map<?, ?> object) {
+                Map<String, Object> members = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> entry : object.entrySet()) members.put((String) entry.getKey(), argumentsOf(List.of(entry.getValue()), request, null, operation, collaborators).get(0));
+                values.add(new ObjectSpec(members));
                 continue;
             }
             if (spec.get("stubs") instanceof Map<?, ?> stubs) {

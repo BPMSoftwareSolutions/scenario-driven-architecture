@@ -365,6 +365,49 @@
               "$ref": "#/$defs/stream"
             }
           }
+        },
+        {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "object": {
+              "description": "An options object built of member arguments (each in this same grammar), for an entry that takes an options bag: node a plain object, python a dict, java a record of the parameter's record type (each component converted to its type, collaborators included; components not declared are null), go a struct (or pointer to one) of the parameter's struct type (fields by name, first letter upper case; undeclared fields zero), csharp an instance of the parameter's type built through the constructor whose parameter names cover the declared members (case-insensitive; the rest take their defaults).",
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "$ref": "#/$defs/argument"
+              },
+              "examples": [
+                {
+                  "providers": {
+                    "stubs": {
+                      "provider:cell:a": {
+                        "id": "a",
+                        "answers": [
+                          {
+                            "value": {
+                              "outcomeValue": 1
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "monotonic": {
+                    "clock": {
+                      "id": "monotonic",
+                      "instants": [
+                        0
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -713,7 +756,7 @@
       ]
     },
     "cancellation": {
-      "description": "A cancellation token in the language's form: node an AbortSignal, python a token that is called (answering whether it is cancelled) and answers is_set() like an event, csharp a CancellationToken, java a proxy of the parameter's functional interface answering whether it is cancelled (true for a boolean method), go a context.Context. cancelled: already cancelled; live: never cancelled; {gate}: live until that gate opens, then cancelled.",
+      "description": "A cancellation token in the language's form: node a function answering whether it is cancelled that carries its AbortSignal (signal) and the signal's aborted, reason, throwIfAborted and listener members, python a token that is called (answering whether it is cancelled) and answers is_set() like an event, csharp a CancellationToken, java a proxy of the parameter's functional interface answering whether it is cancelled (true for a boolean method), go a context.Context (or, for a func() bool parameter, a function answering whether it is cancelled). cancelled: already cancelled; live: never cancelled; {gate}: live until that gate opens, then cancelled.",
       "oneOf": [
         {
           "enum": [

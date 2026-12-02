@@ -200,12 +200,23 @@ function advanceClocks(advance) {
 
 // ---- cancellation ----
 
-// A cancellation token: node's AbortSignal, already aborted, never aborted, or aborted when a gate opens.
+// A cancellation token: a function answering whether it is cancelled, carrying its
+// AbortSignal (already aborted, never aborted, or aborted when a gate opens).
 function cancellationOf(declared) {
-  if (declared === 'cancelled') return AbortSignal.abort();
   const controller = new AbortController();
+  if (declared === 'cancelled') controller.abort();
   if (typeof declared === 'object') onGateOpen.set(declared.gate, [...(onGateOpen.get(declared.gate) ?? []), () => controller.abort()]);
-  return controller.signal;
+  const { signal } = controller;
+  const token = () => signal.aborted;
+  Object.defineProperties(token, {
+    signal: { value: signal },
+    aborted: { get: () => signal.aborted },
+    reason: { get: () => signal.reason },
+    throwIfAborted: { value: () => signal.throwIfAborted() },
+    addEventListener: { value: (...args) => signal.addEventListener(...args) },
+    removeEventListener: { value: (...args) => signal.removeEventListener(...args) }
+  });
+  return token;
 }
 
 // ---- stubs, observers, streams ----
@@ -351,6 +362,8 @@ function plainArgument(argument, request, collaborators) {
   if ('stream' in argument) return streamOf(argument.stream, request, collaborators);
   if ('clock' in argument) return clockOf(argument.clock, request, collaborators);
   if ('cancellation' in argument) return cancellationOf(argument.cancellation);
+  // An options bag: a plain object of its member arguments.
+  if ('object' in argument) return Object.fromEntries(Object.entries(argument.object).map(([member, declared]) => [member, plainArgument(declared, request, collaborators)]));
   if ('call' in argument) throw faultInside('ARGUMENT_NOT_EMBODIED', 'a synchronous stub answer cannot make a nested call');
   if (argument.from === 'directory') return directoryPath(request, argument.path);
   if (argument.from === 'kept') {

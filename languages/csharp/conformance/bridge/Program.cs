@@ -193,6 +193,12 @@ public sealed class StubMap(Dictionary<string, Collaborator> stubs)
     public Dictionary<string, Collaborator> Stubs { get; } = stubs;
 }
 
+/// <summary>An options bag of member arguments: it becomes an instance of the parameter's type.</summary>
+public sealed class ObjectSpec(Dictionary<string, object?> members)
+{
+    public Dictionary<string, object?> Members { get; } = members;
+}
+
 /// <summary>A clock object: its wall reading is the instant, its monotonic timestamp the reading in microseconds.</summary>
 public sealed class DeclaredTimeProvider(ClockSpec clock) : TimeProvider
 {
@@ -805,6 +811,7 @@ static class Bridge
             if (argument is null) { converted[index] = null; continue; }
             if (argument is Collaborator collaborator) { converted[index] = CollaboratorFor(collaborator, parameterType, operationId, index); continue; }
             if (argument is StubMap map) { converted[index] = StubMapFor(map, parameterType, operationId, index); continue; }
+            if (argument is ObjectSpec bag) { converted[index] = ObjectFor(bag, parameterType, operationId, index); continue; }
             if (parameterType.IsInstanceOfType(argument)) { converted[index] = argument; continue; }
             // Bytes cross only through a declared encoding, never from a JSON value.
             if (argument is not JsonNode node || parameterType == typeof(byte[]))
@@ -879,6 +886,25 @@ static class Bridge
         return dictionary;
     }
 
+    // An options bag becomes an instance of the parameter's type through the constructor whose
+    // parameter names cover its members; the constructor's other parameters take their defaults.
+    private static object ObjectFor(ObjectSpec bag, Type parameterType, string operationId, int index)
+    {
+        foreach (var constructor in parameterType.GetConstructors().OrderBy(candidate => candidate.GetParameters().Length))
+        {
+            var parameters = constructor.GetParameters();
+            if (!bag.Members.Keys.All(member => parameters.Any(parameter => string.Equals(parameter.Name, member, StringComparison.OrdinalIgnoreCase)))) continue;
+            if (parameters.Any(parameter => !bag.Members.ContainsKey(parameter.Name!) && !parameter.HasDefaultValue)) continue;
+            var arguments = parameters.Select(parameter => bag.Members.TryGetValue(parameter.Name!, out var value) ? value : Type.Missing).ToList();
+            var given = Enumerable.Range(0, parameters.Length).Where(position => arguments[position] != Type.Missing).ToList();
+            var converted = Convert(given.Select(position => arguments[position]).ToList(), given.Select(position => parameters[position]).ToArray(), operationId);
+            var all = parameters.Select(parameter => parameter.DefaultValue).ToArray();
+            for (var position = 0; position < given.Count; position++) all[given[position]] = converted[position];
+            return constructor.Invoke(all);
+        }
+        throw new Fault("ARGUMENT_NOT_CONVERTIBLE", $"{operationId}: object as argument {index} to {parameterType.Name}");
+    }
+
     public static bool IsAsync(Type returnType) => returnType == typeof(Task) || returnType == typeof(ValueTask)
         || returnType.IsGenericType && returnType.GetGenericTypeDefinition() is var shape && (shape == typeof(Task<>) || shape == typeof(ValueTask<>));
 
@@ -944,6 +970,12 @@ static class Bridge
         {
             var spec = argument!.AsObject();
             if (spec["stub"] is JsonObject stub) { values.Add(StubOf(stub, request, collaborators)); continue; }
+            if (spec["object"] is JsonObject bag)
+            {
+                values.Add(new ObjectSpec(bag.ToDictionary(entry => entry.Key,
+                    entry => ArgumentsOf(new JsonArray(entry.Value!.DeepClone()), request, null, operation, collaborators)[0], StringComparer.OrdinalIgnoreCase)));
+                continue;
+            }
             if (spec["stubs"] is JsonObject stubs)
             {
                 values.Add(new StubMap(stubs.ToDictionary(entry => entry.Key, entry => (Collaborator)StubOf(entry.Value!.AsObject(), request, collaborators), StringComparer.Ordinal)));
