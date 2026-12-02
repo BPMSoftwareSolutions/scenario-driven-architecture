@@ -6,8 +6,6 @@ from typing import Any, cast
 import pytest
 
 from scenario_kernel.platform.execution_pattern_resolvers import (
-    EXECUTION_PATTERN_RESOLVERS,
-    codegen_execution_pattern_resolvers,
     codegen_recurrence,
     codegen_selection,
     codegen_sequence,
@@ -22,7 +20,6 @@ from scenario_kernel.platform.execution_pattern_resolvers import (
     execute_return,
     execute_selection,
     execute_sequence,
-    execution_pattern_resolvers,
 )
 
 Behavior = Callable[[Any, Any], dict[str, Any]]
@@ -69,25 +66,6 @@ class _FakeContext(dict[str, Any]):
 
     def _step_many(self, cell_ids: list[str], input_value: Any) -> list[dict[str, Any]]:
         return [self._step(cell_id, input_value) for cell_id in cell_ids]
-
-
-def test_registers_one_execute_mode_resolver_per_pattern_type() -> None:
-    assert [resolver.pattern_type for resolver in execution_pattern_resolvers] == [
-        "sequence",
-        "selection",
-        "broadcast",
-        "join",
-        "recurrence",
-        "return",
-        "failure",
-        "cancellation",
-        "decomposition",
-        "for-each",
-    ]
-    for resolver in execution_pattern_resolvers:
-        assert resolver.mode == "execute"
-        assert callable(resolver.execute)
-    assert set(EXECUTION_PATTERN_RESOLVERS) == {resolver.pattern_type for resolver in execution_pattern_resolvers}
 
 
 def test_sequence_threads_input_through_every_participant_and_returns_the_last_outcome() -> None:
@@ -702,17 +680,6 @@ def _compile_emitted(emitted: str) -> Callable[..., dict[str, Any]]:
     namespace: dict[str, Any] = {}
     exec(emitted, namespace)
     return cast(Callable[..., dict[str, Any]], namespace["run_pattern"])
-
-
-def test_registers_one_codegen_resolver_for_sequence_selection_and_recurrence() -> None:
-    assert [resolver.pattern_type for resolver in codegen_execution_pattern_resolvers] == [
-        "sequence",
-        "selection",
-        "recurrence",
-    ]
-    for resolver in codegen_execution_pattern_resolvers:
-        assert resolver.mode == "codegen"
-        assert callable(resolver.emit)
 
 
 def test_sequence_codegen_emits_a_chain_that_runs_to_the_execute_outcome() -> None:

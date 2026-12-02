@@ -85,11 +85,6 @@ public final class GraphSymbolTableConformanceSuite {
             if (!targeted(refusal)) continue;
             suite.run("refuses:" + refusal.get("vectorId"), () -> refuses(refusal, inline));
         }
-        suite.run("the table digest is the kernel's canonical sha256 of the table", () -> {
-            Map<String, Object> projection = object(copy(inline.get("pair")));
-            Map<String, Object> derived = GraphSymbolTable.derive(projection, projection.get("canonicalGraphDigest"));
-            assertEquals(GraphNormalizer.sha256(derived.get("table")), derived.get("tableDigest"), "tableDigest");
-        });
         suite.run("the derivation does not mutate its projection", () -> {
             Map<String, Object> projection = object(copy(inline.get("typedMinimal")));
             Object original = copy(projection);

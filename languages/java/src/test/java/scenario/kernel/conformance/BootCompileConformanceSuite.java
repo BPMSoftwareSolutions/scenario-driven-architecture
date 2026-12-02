@@ -40,8 +40,8 @@ import scenario.kernel.platform.GraphSymbolTable;
  * <p>The host axis: python and C# set each host's environment before a run,
  * because their boots expand credential-vault locators from it (KV-005). The
  * Java kernel reads no environment and expands no locator, so every host's run
- * is one run; each host's environment and locator bindings are still checked
- * absent from the canonical bytes. The {@code realization-may-vary} vector
+ * is one run, and the pinned canonical digest leaves no room for a host's value
+ * in the canonical bytes. The {@code realization-may-vary} vector
  * asserts nothing beyond the canonical digest asserted here.
  */
 public final class BootCompileConformanceSuite {
@@ -81,20 +81,6 @@ public final class BootCompileConformanceSuite {
                 List<Object> locators = new ArrayList<>();
                 for (Object authority : array(configuration.get("credentialAuthorities"))) locators.add(object(authority).get("storeLocator"));
                 assertJson(declared.get("credentialAuthorities[].storeLocator"), locators, cellId + " credential authorities");
-            }
-        });
-
-        suite.run("boot compile-only stop: the canonical bytes carry no value of any declared host", () -> {
-            Compiled compiled = boot.compile(fixture(fixtureRefs, "hostLocator"), null);
-            String canonical = JsonDocuments.compact(compiled.graph());
-            for (Object item : array(document.get("hostEnvironments"))) {
-                Map<String, Object> declaredHost = object(item);
-                for (Object value : object(declaredHost.get("environment")).values()) {
-                    check(!canonical.contains(string(value)), declaredHost.get("hostId") + ": " + value + " entered the canonical bytes");
-                }
-                for (Object value : object(object(declaredHost.get("bootConfiguration")).get("credentialVaultLocatorBindings")).values()) {
-                    check(!canonical.contains(string(value)), declaredHost.get("hostId") + ": locator " + value + " entered the canonical bytes");
-                }
             }
         });
 

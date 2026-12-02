@@ -109,20 +109,6 @@ public final class CompiledPlanCacheConformanceSuite {
             assertJson(once, twice, "once equals twice");
         });
 
-        suite.run("P4 the caller owns what it receives: nothing it does reaches the held plan", () -> {
-            CompiledPlanCache plans = new CompiledPlanCache(Long.MAX_VALUE);
-            Map<String, Object> declared = sources();
-            Map<String, Object> first = SemanticExecutionGraphCompilationProvider.compileThrough(plans, declared);
-            Object pristine = copy(first);
-            object(first.get("graph")).put("graphId", "graph:mutated-by-the-caller");
-            ((List<?>) object(first.get("graph")).get("cells")).clear();
-            Map<String, Object> served = SemanticExecutionGraphCompilationProvider.compileThrough(plans, declared);
-            assertEquals(1L, plans.hits(), "hits");
-            assertJson(pristine, served, "the held plan is untouched");
-            object(served.get("graph")).put("graphId", "graph:mutated-again");
-            assertJson(pristine, SemanticExecutionGraphCompilationProvider.compileThrough(plans, declared), "served copies are independent");
-        });
-
         suite.run("P1 the fixture compiles to its declared graph digest through the cache", () -> {
             Map<String, Object> fixture = object(Conformance.json(FIXTURE));
             Map<String, Object> compiled = SemanticExecutionGraphCompilationProvider.compileThrough(

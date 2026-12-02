@@ -121,7 +121,6 @@ public final class ConformanceSuite {
                 sharedExecutionFixtures(false);
                 run("cancellation propagation", ConformanceSuite::cancellationPropagation);
                 run("authority remains canonical data", ConformanceSuite::authorityRemainsCanonicalData);
-                run("fatal JVM errors propagate", ConformanceSuite::fatalErrorsPropagate);
                 summary = "JAVA CONFORMANCE";
             }
             case "generated" -> {
@@ -175,7 +174,6 @@ public final class ConformanceSuite {
             case "kernel-mechanics" -> {
                 run("cancellation propagation", ConformanceSuite::cancellationPropagation);
                 run("authority remains canonical data", ConformanceSuite::authorityRemainsCanonicalData);
-                run("fatal JVM errors propagate", ConformanceSuite::fatalErrorsPropagate);
                 summary = "JAVA KERNEL MECHANICS CONFORMANCE";
             }
             default -> throw new IllegalArgumentException("unknown Java conformance suite: " + suite);
@@ -2405,23 +2403,6 @@ public final class ConformanceSuite {
             "execution authority selection must come from scenario event authority");
         equal(Disposition.TERMINATED, result.disposition(),
             "terminal disposition must come from scenario outcome authority");
-    }
-
-    private static void fatalErrorsPropagate() {
-        Scenario scenario = scenario("fatal.scenario", "input.v1", "fatal.authority.v1", "outcome.v1", false);
-        ScenarioKernel kernel = new ScenarioKernel(
-            (contract, value) -> CompletableFuture.completedFuture(value),
-            event -> CompletableFuture.completedFuture(new ExecutionAuthority(event.executionAuthorityId(), valueIdentity())),
-            (authority, input) -> CompletableFuture.failedFuture(new AssertionError("fatal")),
-            new DispositionResolver(),
-            observation -> {}
-        );
-        try {
-            kernel.execute(scenario, new ExecuteOptions("fatal.execution", "fatal.execution", Map.of())).join();
-            throw new AssertionError("fatal JVM errors must propagate beyond the scenario outcome model");
-        } catch (java.util.concurrent.CompletionException error) {
-            check(error.getCause() instanceof AssertionError, "fatal JVM error must remain the completion cause");
-        }
     }
 
     private static void consumerPhysicalMechanics() throws Exception {

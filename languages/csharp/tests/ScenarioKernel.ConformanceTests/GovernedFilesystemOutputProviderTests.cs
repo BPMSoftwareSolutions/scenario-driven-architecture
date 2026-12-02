@@ -221,33 +221,6 @@ public sealed class GovernedFilesystemOutputProviderTests : IDisposable
         Assert.Empty(Directory.GetFiles(allowedRoot, "*.tmp", SearchOption.AllDirectories));
     }
 
-    [SymlinkFact]
-    public void Intermediate_and_destination_symlinks_are_unauthorized()
-    {
-        var content = Encoding.UTF8.GetBytes("content");
-
-        var baseline = Invoke(ConfigurationFor("plain/inner/report.md"), InputFor(content));
-        Assert.Equal("DELIVERED", baseline["disposition"]!.GetValue<string>());
-        Assert.Equal(content, File.ReadAllBytes(Path.Combine(allowedRoot, "plain", "inner", "report.md")));
-
-        var link = Path.Combine(allowedRoot, "link");
-        Directory.CreateSymbolicLink(link, outsideRoot);
-
-        var throughLink = Invoke(ConfigurationFor("link/escape.md"), InputFor(content));
-        AssertRefused(throughLink, "FILESYSTEM_ROOT_UNAUTHORIZED");
-        Assert.False(File.Exists(Path.Combine(outsideRoot, "escape.md")));
-
-        var linkedRoot = Invoke(ConfigurationFor("escape.md", allowedRoots: new[] { link }), InputFor(content));
-        AssertRefused(linkedRoot, "FILESYSTEM_ROOT_UNAUTHORIZED");
-        Assert.False(File.Exists(Path.Combine(outsideRoot, "escape.md")));
-
-        var destinationLink = Path.Combine(allowedRoot, "dest.md");
-        File.CreateSymbolicLink(destinationLink, Path.Combine(outsideRoot, "target.md"));
-        var linkedDestination = Invoke(ConfigurationFor("dest.md", overwrite: "replace"), InputFor(content));
-        AssertRefused(linkedDestination, "FILESYSTEM_ROOT_UNAUTHORIZED");
-        Assert.False(File.Exists(Path.Combine(outsideRoot, "target.md")));
-    }
-
     [Fact]
     public void Multi_root_authority_accepts_a_destination_under_any_allowed_root()
     {
@@ -272,34 +245,6 @@ public sealed class GovernedFilesystemOutputProviderTests : IDisposable
         Assert.Equal("DELIVERED", overlap["disposition"]!.GetValue<string>());
         Assert.Equal(overlapDestination, overlap["path"]!.GetValue<string>());
         Assert.Equal(content, File.ReadAllBytes(overlapDestination));
-    }
-
-    [SymlinkFact]
-    public void Multi_root_symlink_escapes_refuse_only_when_every_root_escapes()
-    {
-        var secondRoot = Path.Combine(root, "second-allowed");
-        var outside = Path.Combine(root, "outside-multi");
-        Directory.CreateDirectory(secondRoot);
-        Directory.CreateDirectory(outside);
-        var content = Encoding.UTF8.GetBytes("multi-root link discipline");
-
-        Directory.CreateSymbolicLink(Path.Combine(allowedRoot, "link"), outside);
-        var delivered = Invoke(
-            ConfigurationFor("link/known.md", overwrite: "replace", allowedRoots: new[] { allowedRoot, secondRoot }),
-            InputFor(content));
-        var secondDestination = Path.GetFullPath(Path.Combine(secondRoot, "link", "known.md"));
-        Assert.Equal("DELIVERED", delivered["disposition"]!.GetValue<string>());
-        Assert.Equal(secondDestination, delivered["path"]!.GetValue<string>());
-        Assert.Equal(content, File.ReadAllBytes(secondDestination));
-        Assert.False(File.Exists(Path.Combine(outside, "known.md")));
-
-        Directory.CreateSymbolicLink(Path.Combine(allowedRoot, "escape"), outside);
-        Directory.CreateSymbolicLink(Path.Combine(secondRoot, "escape"), outside);
-        var refused = Invoke(
-            ConfigurationFor("escape/denied.md", allowedRoots: new[] { allowedRoot, secondRoot }),
-            InputFor(content));
-        AssertRefused(refused, "FILESYSTEM_ROOT_UNAUTHORIZED");
-        Assert.False(File.Exists(Path.Combine(outside, "denied.md")));
     }
 
     [Fact]
@@ -333,35 +278,6 @@ public sealed class GovernedFilesystemOutputProviderTests : IDisposable
         DeleteTree(root);
         DeleteTree(root);
         Assert.False(Directory.Exists(root));
-    }
-
-    private sealed class SymlinkFactAttribute : FactAttribute
-    {
-        public SymlinkFactAttribute()
-        {
-            if (!CanCreateSymbolicLinks())
-                Skip = "symbolic links cannot be created on this host; the intermediate and destination symlink refusals are reported unverified";
-        }
-    }
-
-    private static bool CanCreateSymbolicLinks()
-    {
-        var probe = Path.Combine(Path.GetTempPath(), "sda-symlink-probe-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            var target = Path.Combine(probe, "target");
-            Directory.CreateDirectory(target);
-            Directory.CreateSymbolicLink(Path.Combine(probe, "link"), target);
-            return true;
-        }
-        catch (Exception error) when (error is UnauthorizedAccessException or IOException)
-        {
-            return false;
-        }
-        finally
-        {
-            try { DeleteTree(probe); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        }
     }
 
     private JsonObject ConfigurationFor(

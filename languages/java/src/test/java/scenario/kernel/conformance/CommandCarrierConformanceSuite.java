@@ -74,38 +74,13 @@ public final class CommandCarrierConformanceSuite {
             CarrierHarness.eventPort("test-execute", CarrierHarness.Mechanics.class, "executeRecorded"))));
         CommandCarrier.Host carrierHost = new CommandCarrier.Host(host, null, null);
 
-        suite.run("declared boolean formats admit the named observation format", () -> {
-            Map<String, Object> request = CommandCarrier.validateDatabaseCommand(CarrierHarness.envelope("observe", json(
-                "{\"object\": \"capability\", \"verb\": \"observe\", \"subject\": \"say-hello-world\", \"input\": {},"
-                    + " \"format\": \"circuit\", \"observationAltitudes\": [\"scenario\"]}")), DECLARED_OPERATIONS, contract);
-            assertEquals("circuit", request.get("format"), "format");
-        });
-
-        suite.run("an undeclared observation format is refused specifically", () -> {
-            assertEquals("CAPABILITY_FORMAT_NOT_OFFERED", refusal("observe", json(
-                "{\"object\": \"capability\", \"verb\": \"observe\", \"subject\": \"say-hello-world\", \"input\": {},"
-                    + " \"format\": \"nonsense\", \"observationAltitudes\": [\"scenario\"]}"), DECLARED_OPERATIONS, contract), "refusal");
-            Map<String, Object> style = CommandCarrier.validateDatabaseCommand(CarrierHarness.envelope("observe", json(
-                "{\"object\": \"capability\", \"verb\": \"observe\", \"subject\": \"say-hello-world\", \"input\": {},"
-                    + " \"format\": \"markdown\", \"observationAltitudes\": [\"scenario\"]}")), DECLARED_OPERATIONS, contract);
-            assertEquals("markdown", style.get("format"), "a declared style");
-        });
-
-        suite.run("declared view and format refusals carry their codes", () -> {
+        // Admission and the other format, view and option refusals are the suite
+        // cli-envelope-admission.v1; a format outside an operation's declared
+        // format list has no vector there yet.
+        suite.run("a format outside the operation's declared format list is refused", () ->
             assertEquals("CAPABILITY_FORMAT_NOT_OFFERED", refusal("reveal", json(
                 "{\"object\": \"capability\", \"verb\": \"reveal\", \"subject\": \"say-hello-world\", \"as\": \"meaning\","
-                    + " \"format\": \"pdf\"}"), DECLARED_OPERATIONS, contract), "format");
-            assertEquals("CAPABILITY_VIEW_NOT_OFFERED", refusal("reveal", json(
-                "{\"object\": \"capability\", \"verb\": \"reveal\", \"subject\": \"say-hello-world\", \"as\": \"nonsense\"}"),
-                DECLARED_OPERATIONS, contract), "view");
-        });
-
-        suite.run("a declared option the operation does not offer is not applicable", () -> {
-            assertEquals("OPTION_NOT_APPLICABLE", refusal("list",
-                json("{\"object\": \"capability\", \"verb\": \"list\", \"format\": \"markdown\"}"), DECLARED_OPERATIONS, contract), "format");
-            assertEquals("OPTION_NOT_APPLICABLE", refusal("list",
-                json("{\"object\": \"capability\", \"verb\": \"list\", \"display\": true}"), DECLARED_OPERATIONS, contract), "display");
-        });
+                    + " \"format\": \"pdf\"}"), DECLARED_OPERATIONS, contract), "format"));
 
         suite.run("the stop is declared on the row, never carried by the request", () -> {
             Map<String, Object> operations = CarrierHarness.compileOperations(true);

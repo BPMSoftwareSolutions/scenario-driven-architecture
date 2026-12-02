@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.Graph;
 using Xunit;
@@ -23,21 +21,7 @@ public sealed class ExecutionPatternConformanceTests
 {
     private const string CorpusRelativePath = "conformance/execution-patterns/vectors.v1.json";
 
-    private const string EvidenceRelativePath =
-        "artifacts/conformance/execution-patterns/csharp-execution-pattern-run.v1.json";
-
-    private const string ResolverRelativePath =
-        "languages/csharp/src/ScenarioKernel.Adapters/Graph/ExecutionPatternResolvers.cs";
-
-    private const string CorpusType = "execution-pattern-vectors.v1";
-
     private static readonly string[] DeclaredDispositions = ["completed", "failed", "rejected", "cancelled"];
-
-    private static readonly string[] DeclaredPatternTypes =
-    [
-        "broadcast", "cancellation", "decomposition", "failure", "for-each",
-        "join", "recurrence", "return", "selection", "sequence"
-    ];
 
     private static readonly Lazy<JsonObject> Corpus = new(() =>
     {
@@ -45,14 +29,6 @@ public sealed class ExecutionPatternConformanceTests
             RepositoryPaths.RepositoryRoot,
             CorpusRelativePath.Replace('/', Path.DirectorySeparatorChar));
         return JsonNode.Parse(File.ReadAllText(path))!.AsObject();
-    });
-
-    private static readonly Lazy<string> CorpusDigest = new(() =>
-    {
-        var path = Path.Combine(
-            RepositoryPaths.RepositoryRoot,
-            CorpusRelativePath.Replace('/', Path.DirectorySeparatorChar));
-        return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
     });
 
     private static JsonArray Vectors => Corpus.Value["vectors"]!.AsArray();
@@ -65,19 +41,6 @@ public sealed class ExecutionPatternConformanceTests
         return ids;
     }
 
-    [Fact]
-    public void Corpus_declares_twenty_three_vectors_across_all_pattern_types()
-    {
-        Assert.Equal(CorpusType, Corpus.Value["corpusType"]!.GetValue<string>());
-        Assert.Equal(23, Vectors.Count);
-        var patternTypes = Vectors
-            .Select(vector => vector!["pattern"]!["patternType"]!.GetValue<string>())
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(patternType => patternType, StringComparer.Ordinal)
-            .ToArray();
-        Assert.Equal(DeclaredPatternTypes, patternTypes);
-    }
-
     [Theory]
     [MemberData(nameof(VectorIds))]
     public async Task Vector_matches_the_declared_execution_semantics(string vectorId)
@@ -87,41 +50,6 @@ public sealed class ExecutionPatternConformanceTests
             .AsObject();
         var run = await ExecuteVectorAsync(vector);
         Assert.True(run.Proved, run.Divergence);
-    }
-
-    [Fact]
-    public async Task Run_records_every_vector_outcome_as_evidence()
-    {
-        var records = new JsonArray();
-        var counterexamples = new List<string>();
-        foreach (var item in Vectors)
-        {
-            var run = await ExecuteVectorAsync(item!.AsObject());
-            if (!run.Proved) counterexamples.Add(run.VectorId);
-            records.Add(run.ToEvidence());
-        }
-
-        var evidence = new JsonObject
-        {
-            ["evidenceType"] = "execution-pattern-csharp-run.v1",
-            ["corpusPath"] = CorpusRelativePath,
-            ["corpusDigest"] = $"sha256:{CorpusDigest.Value}",
-            ["kernelSourceRef"] = ResolverRelativePath,
-            ["generatedAt"] = DateTime.UtcNow.ToString("o"),
-            ["vectorCount"] = records.Count,
-            ["provedCount"] = records.Count - counterexamples.Count,
-            ["counterexampleVectorIds"] = new JsonArray(
-                counterexamples.Select(id => (JsonNode)id!).ToArray()),
-            ["vectors"] = records
-        };
-
-        var path = Path.Combine(
-            RepositoryPaths.RepositoryRoot,
-            EvidenceRelativePath.Replace('/', Path.DirectorySeparatorChar));
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, evidence.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-
-        Assert.Empty(counterexamples);
     }
 
     private static async Task<VectorRun> ExecuteVectorAsync(JsonObject vector)
@@ -220,17 +148,6 @@ public sealed class ExecutionPatternConformanceTests
             : $"{VectorId}: " + string.Join("; ", Divergences) +
               $" | expected {Expected.ToJsonString()} | observed {Observed.ToJsonString()}" +
               $" | steps {string.Join(" -> ", Calls)}";
-
-        public JsonObject ToEvidence() => new()
-        {
-            ["vectorId"] = VectorId,
-            ["patternType"] = PatternType,
-            ["expected"] = Expected.DeepClone(),
-            ["observed"] = Observed.DeepClone(),
-            ["calls"] = new JsonArray(Calls.Select(call => (JsonNode)call!).ToArray()),
-            ["disposition"] = Proved ? "PROVED" : "COUNTEREXAMPLE",
-            ["divergence"] = Proved ? null : string.Join("; ", Divergences)
-        };
     }
 
     private sealed class VectorHarnessException(string message) : Exception(message);

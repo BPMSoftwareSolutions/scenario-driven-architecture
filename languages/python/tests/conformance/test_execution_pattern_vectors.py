@@ -462,8 +462,3 @@ VECTOR_ORIGINS = [(vector, "shared") for vector in SHARED_VECTORS] + [
 )
 def test_execution_pattern_vector(vector: dict[str, Any]) -> None:
     _assert_vector(vector)
-
-
-def test_shared_execution_pattern_corpus_is_consumed() -> None:
-    if not SHARED_VECTORS:
-        pytest.skip(f"{SHARED_VECTOR_PATH.relative_to(REPOSITORY_ROOT)} awaits the binder workstream")

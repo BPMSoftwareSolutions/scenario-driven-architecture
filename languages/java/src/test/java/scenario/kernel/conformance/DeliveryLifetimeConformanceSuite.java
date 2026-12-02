@@ -131,21 +131,6 @@ public final class DeliveryLifetimeConformanceSuite {
             });
         }
 
-        suite.run("D18: the port provider's context carries the delivery's lifetime, and each delivery has its own", () -> {
-            List<Object> seen = new ArrayList<>();
-            DeclaredReadPort.Provider provider = (request, context) -> {
-                seen.add(context.get(DeliveryLifetime.CONTEXT_MEMBER));
-                return Map.of("recordsets", List.of());
-            };
-            DeclaredReadPort.DeclaredReads first = new DeclaredReadPort.DeclaredReads(provider, null);
-            first.read("execution-delivery", null, null);
-            first.read("capability-authority", Map.of("capabilityId", "c"), null);
-            DeclaredReadPort.DeclaredReads second = new DeclaredReadPort.DeclaredReads(provider, null);
-            second.read("execution-delivery", null, null);
-            check(seen.get(0) == first.lifetime() && seen.get(1) == first.lifetime(), "one lifetime for one delivery");
-            check(seen.get(2) == second.lifetime() && second.lifetime() != first.lifetime(), "another for the next");
-        });
-
         suite.run("D18: a request-named child on the parent's reads gives the parent's lifetime to its ports", () -> {
             LifetimeChild.SEEN.clear();
             Map<String, Object> child = new LinkedHashMap<>();

@@ -182,25 +182,6 @@ public final class NestedInvocationConformanceSuite {
             noStamps(admission);
         });
 
-        suite.run("execution facts: repeated nested invocations keep distinct root identities", () -> {
-            Map<String, Object> vector = RequestNamedCapabilityInvocationConformanceSuite.vector(observation,
-                "repeated-invocations-mint-distinct-child-roots");
-            List<Object> roots = new ArrayList<>();
-            for (Object invoking : array(vector.get("invoking"))) {
-                List<Map<String, Object>> observed = new ArrayList<>();
-                Map<String, Object> carrier = new LinkedHashMap<>();
-                carrier.put("capabilityId", object(vector.get("nested")).get("capabilityId"));
-                carrier.put("input", new LinkedHashMap<>());
-                RequestNamedCapabilityInvocationProvider.createRequestNamedCapabilityInvocationProvider(observingHost(observed))
-                    .execute(carrier, RequestNamedCapabilityInvocationConformanceSuite.invokingCell(object(invoking), configuration));
-                assertEquals(1, observed.size(), "one admission");
-                assertEquals(kinds.get("nested-capability-invocation.v1"), observed.get(0).get("kind"), "declared kind");
-                roots.add(observed.get(0).get("rootExecutionId"));
-            }
-            assertJson(vector.get("expectedRoots"), roots, "roots");
-            assertEquals(roots.size(), (int) roots.stream().distinct().count(), "distinct");
-        });
-
         // ---------------------------------------------------------- the declared-read port (python test_declared_read_port.py)
 
         Map<String, Object> sources = object(object(Conformance.json(

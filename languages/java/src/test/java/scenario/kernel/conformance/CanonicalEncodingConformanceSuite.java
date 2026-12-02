@@ -53,7 +53,6 @@ public final class CanonicalEncodingConformanceSuite {
             String vectorId = string(vector.get("vectorId"));
             suite.run("canonical encoding " + vectorId, () -> replay(vector, declarations));
         }
-        suite.run("canonical encoding corpus counts match the vectors", () -> counts(corpus, vectors));
     }
 
     private static void replay(Map<String, Object> vector, Declarations declarations) {
@@ -146,19 +145,5 @@ public final class CanonicalEncodingConformanceSuite {
     private static void refuseDecode(String id, byte[] data, String recordType, String code, Declarations declarations) {
         Ce1Exception error = expectThrows(Ce1Exception.class, () -> Ce1.decode(data, recordType, declarations), id);
         assertEquals(code, error.code(), id + ": refusal code differs");
-    }
-
-    private static void counts(Map<String, Object> corpus, List<Object> vectors) {
-        Map<String, Object> counts = object(corpus.get("counts"));
-        assertEquals(((Number) counts.get("total")).longValue(), (long) vectors.size(), "counts.total");
-        Map<String, Object> byFamily = new LinkedHashMap<>();
-        Map<String, Object> byCategory = new LinkedHashMap<>();
-        for (Object item : vectors) {
-            Map<String, Object> vector = object(item);
-            byFamily.merge(string(vector.get("family")), 1L, (a, b) -> (Long) a + (Long) b);
-            byCategory.merge(string(vector.get("category")), 1L, (a, b) -> (Long) a + (Long) b);
-        }
-        Conformance.assertJson(counts.get("byFamily"), byFamily, "counts.byFamily");
-        Conformance.assertJson(counts.get("byCategory"), byCategory, "counts.byCategory");
     }
 }

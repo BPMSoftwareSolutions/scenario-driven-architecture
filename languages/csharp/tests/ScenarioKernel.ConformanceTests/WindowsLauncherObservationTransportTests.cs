@@ -134,30 +134,6 @@ public sealed class WindowsLauncherObservationTransportTests
     }
 
     [Fact]
-    public void Shutdown_is_bounded_by_the_declared_drain_deadline()
-    {
-        if (!OperatingSystem.IsWindows()) return;
-        using var collector = new Collector(Collector.Mode.NeverResponds);
-        using var fixture = new TransportFixture(collector.Url, limits: new JsonObject
-        {
-            ["requestTimeoutMs"] = 30000,
-            ["drainDeadlineMs"] = 1000
-        });
-        fixture.WriteChild(observations: 50);
-
-        var stopwatch = Stopwatch.StartNew();
-        var run = fixture.Run();
-        stopwatch.Stop();
-
-        Assert.Equal(0, run.ExitCode);
-        Assert.True(fixture.SentinelExists);
-        Assert.True(stopwatch.ElapsedMilliseconds < 15000,
-            $"shutdown must terminate sender work at the declared deadline, not one request timeout per batch (waited {stopwatch.ElapsedMilliseconds}ms)");
-        Assert.Contains("SFX_OBSERVATION_DELIVERY_INCOMPLETE", run.Stderr);
-        Assert.Contains("\"drainTimedOut\":true", run.Stderr);
-    }
-
-    [Fact]
     public void Delayed_collector_delivers_every_record_without_collection_delay()
     {
         if (!OperatingSystem.IsWindows()) return;

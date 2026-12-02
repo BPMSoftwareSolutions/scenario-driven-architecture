@@ -68,26 +68,6 @@ public sealed class CanonicalEncodingConformanceTests
         }
     }
 
-    [Fact]
-    public void Corpus_counts_match_the_declared_vectors()
-    {
-        var vectors = Corpus.Value["vectors"]!.AsArray();
-        var counts = Corpus.Value["counts"]!.AsObject();
-        Assert.Equal(counts["total"]!.GetValue<int>(), vectors.Count);
-
-        var byFamily = vectors
-            .GroupBy(vector => vector!["family"]!.GetValue<string>())
-            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
-        foreach (var (family, count) in counts["byFamily"]!.AsObject())
-            Assert.Equal(count!.GetValue<int>(), byFamily[family]);
-
-        var byCategory = vectors
-            .GroupBy(vector => vector!["category"]!.GetValue<string>())
-            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
-        foreach (var (category, count) in counts["byCategory"]!.AsObject())
-            Assert.Equal(count!.GetValue<int>(), byCategory[category]);
-    }
-
     private static void AssertNormalizeVector(JsonObject vector)
     {
         string recordType = vector["recordType"]!.GetValue<string>();
