@@ -117,14 +117,4 @@ public sealed class EstateSwitchDeliveryTypeTests
         }
         finally { Directory.Delete(root, true); }
     }
-
-    [Fact]
-    public void Install_command_parses_the_delivery_type_option()
-    {
-        var options = KernelInstallCommand.Parse(["--estate", "estate", "--delivery-type", "resident"]);
-        Assert.Equal("resident", options["deliveryType"]!.GetValue<string>());
-        var usage = Assert.Throws<KernelInstallException>(
-            () => KernelInstallCommand.Parse(["--delivery-type", "socket"]));
-        Assert.Equal("USAGE_ERROR", usage.Code);
-    }
 }

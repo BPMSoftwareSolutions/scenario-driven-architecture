@@ -45,6 +45,24 @@ def digest(value: object) -> str:
     return f"sha256:{sha256(canonical_json(value).encode('utf-8')).hexdigest()}"
 
 
+# A settled leg's admitted outcome travels in its join settlement under the
+# settling cell's declared outcome contract, so the declared join can project
+# the legs' outcomes; over this bound (compact UTF-8 JSON) only the payload's
+# canonical digest and byte length travel
+# (conformance/suites/graph-settlement-outcome-envelope.v1.json).
+SETTLEMENT_OUTCOME_PAYLOAD_BYTE_BOUND = 16 * 1024
+
+
+def settlement_outcome_envelope(cell: Mapping[str, Any], outcome: Mapping[str, Any]) -> dict[str, Any]:
+    contract_id = (cell.get("outcome") or {}).get("contractId") if isinstance(cell, Mapping) else None
+    payload = outcome.get("outcomeValue") if isinstance(outcome, Mapping) else None
+    byte_length = 0 if payload is None else len(
+        json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    if byte_length > SETTLEMENT_OUTCOME_PAYLOAD_BYTE_BOUND:
+        return {"contractId": contract_id, "payloadRef": {"digest": digest(payload), "byteLength": byte_length}}
+    return {"contractId": contract_id, "payload": json.loads(json.dumps(payload))}
+
+
 def normalize_overlay(overlay: Mapping[str, Any]) -> dict[str, Any]:
     """The overlay's canonical member order: bindings and physical cells by identity."""
 
@@ -1373,6 +1391,8 @@ class SemanticExecutionGraphScheduler:
             "disposition": outcome.disposition,
             "terminal": True,
             "afterCancellation": self._is_cancelled(),
+            "outcomeEnvelope": settlement_outcome_envelope(
+                self._cells[str(edge["from"]["cellId"])], {"outcomeValue": outcome.value}),
         }
         reduced = reduce_completion(dispatch_authority, join_authority, completion, state)
         # The leg's settlement contribution has reached the convergence

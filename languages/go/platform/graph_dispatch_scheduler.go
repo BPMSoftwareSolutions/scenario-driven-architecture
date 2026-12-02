@@ -1,7 +1,9 @@
 package platform
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
@@ -778,6 +780,40 @@ func (s *SemanticExecutionGraphScheduler) commitDispatchCell(
 	return nil
 }
 
+// SettlementOutcomePayloadByteBound bounds a settled leg's outcome in its join
+// settlement: the outcome travels under the settling cell's declared outcome
+// contract, so the declared join can project the legs' outcomes; over the bound
+// (compact UTF-8 JSON) only the payload's canonical digest and byte length
+// travel (conformance/suites/graph-settlement-outcome-envelope.v1.json).
+const SettlementOutcomePayloadByteBound = 16 * 1024
+
+// SettlementOutcomeEnvelope is the settlement outcome envelope of a cell and a
+// provider result envelope ({outcomeValue}), as decoded JSON in either object
+// representation of the platform.
+func SettlementOutcomeEnvelope(cell any, outcome any) (map[string]any, error) {
+	declared, _ := hostDeepCopy(cell).(map[string]any)
+	result, _ := hostDeepCopy(outcome).(map[string]any)
+	return settlementOutcomeEnvelopeOf(declared, result["outcomeValue"]), nil
+}
+
+func settlementOutcomeEnvelopeOf(cell map[string]any, payload any) map[string]any {
+	contractID := objectValue(cell["outcome"])["contractId"]
+	byteLength := 0
+	if payload != nil {
+		var encoded bytes.Buffer
+		encoder := json.NewEncoder(&encoded)
+		encoder.SetEscapeHTML(false)
+		if err := encoder.Encode(payload); err == nil {
+			byteLength = len(bytes.TrimSuffix(encoded.Bytes(), []byte("\n")))
+		}
+	}
+	if byteLength > SettlementOutcomePayloadByteBound {
+		digest, _ := graphDigest(payload)
+		return map[string]any{"contractId": contractID, "payloadRef": map[string]any{"digest": digest, "byteLength": byteLength}}
+	}
+	return map[string]any{"contractId": contractID, "payload": hostDeepCopy(payload)}
+}
+
 // commitDispatchJoinEdge routes one terminal branch settlement through the
 // shared reduce-completion entry; the adapter only supplies the fact and acts
 // on the returned route.
@@ -823,6 +859,7 @@ func (s *SemanticExecutionGraphScheduler) commitDispatchJoinEdge(
 	completion := map[string]any{
 		"occurrenceId": executionID, "branchId": slotID, "slotId": slotID,
 		"disposition": completed.Disposition, "terminal": true, "afterCancellation": s.isCancelled(),
+		"outcomeEnvelope": settlementOutcomeEnvelopeOf(s.cells[textValue(objectValue(edge["from"])["cellId"])], completed.OutcomeValue),
 	}
 	reduced, err := (GraphDispatchPolicy{}).Reduce(dispatchAuthority, joinAuthority, completion, state)
 	if err != nil {

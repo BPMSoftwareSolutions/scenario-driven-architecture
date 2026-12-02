@@ -229,7 +229,9 @@ export function parseArguments(argv, mode = null) {
       case '--install-root': values.installRoot = value; break;
       case '--estate': values.estate = value; break;
       case '--deliveries': values.deliveries = value.split(',').map(item => item.trim()).filter(item => item.length > 0); break;
-      case '--delivery-type': values.deliveryType = value; break;
+      case '--delivery-type':
+        if (value !== 'process' && value !== 'resident') throw new KernelInstallError('USAGE_ERROR', '--delivery-type must be process or resident.', 2);
+        values.deliveryType = value; break;
       case '--kernel-language': values.kernelLanguage = value; break;
       case '--reference-name': values.referenceName = value; break;
       case '--store-locator': values.storeLocator = value; break;
@@ -709,7 +711,7 @@ export function switchEstate(options = {}) {
   if (!fs.existsSync(entry)) throw new KernelInstallError('KERNEL_ENTRY_NOT_FOUND', `No ${entry}.`, 4);
   const deliveryType = options.deliveryType ?? 'process';
   if (!['process', 'resident'].includes(deliveryType)) {
-    throw new KernelInstallError('USAGE_ERROR', '--delivery-type must be process or resident.', 2);
+    throw new KernelInstallError('ESTATE_DELIVERY_TYPE_UNSUPPORTED', '--delivery-type must be process or resident.', 2, { deliveryType });
   }
   // The admitted manifest records the process delivery; a resident switch
   // translates the entry arguments to the resident delivery's flag without

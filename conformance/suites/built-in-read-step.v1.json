@@ -12,6 +12,14 @@
     "value": "json-value",
     "refusal": "message"
   },
+  "decisions": [
+    {
+      "id": "java-and-go-carry-no-built-in-read-step",
+      "question": "java and go do not bind the built-in read step. Is that a parity gap?",
+      "ruling": "No. D17 (declared-read-port.semantic-authority.json, D17.no-built-in-reads) declares that a kernel carrying no built-in reads (java, born without KV-001) gives its port provider no builtInRead and that D14 does not apply to it; D14 itself is declared KV-001 debt with builtInRead (D14.built-in-read-step). java's delivery code (DeclaredReadPort, CommandDelivery) refuses an unbound read DECLARED_READ_PORT_NOT_BOUND and carries no session, so the step would have nothing to send a read to. Adding it would grow the ledgered debt into a kernel born without it; when KV-001 closes, every kernel holds D17 and the step leaves csharp, node and python. go carries no declared-read port and no built-in reads either. Both are reported not embodied.",
+      "rationale": "A behavior one kernel lacks by declaration is not a parity gap; the declaration (D17) is the authority, and the debt it names is not copied."
+    }
+  ],
   "vectors": [
     {
       "vectorId": "outside-the-port-provider-the-step-refuses",

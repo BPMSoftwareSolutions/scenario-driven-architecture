@@ -277,6 +277,18 @@
       ]
     },
     {
+      "providerProfileId": "sda-kernel-install-arguments.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Install.KernelInstallCommand",
+      "providerExport": "Parse",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "argv"
+        }
+      ]
+    },
+    {
       "providerProfileId": "sda-kernel-acceptance-environment.v1",
       "effectClassification": "pure",
       "providerModule": "ScenarioKernel.Install.KernelAcceptance",

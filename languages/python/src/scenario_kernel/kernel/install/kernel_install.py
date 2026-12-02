@@ -23,7 +23,6 @@ schema: sfx-kernel-install-manifest.v1, sfx-kernel-acceptance.v1
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import importlib.metadata
 import json
@@ -885,40 +884,65 @@ def _read_secret_from_standard_input() -> str:
     return value
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="kernel_install.py", add_help=False)
-    subparsers = parser.add_subparsers(dest="mode")
-    install = subparsers.add_parser("install", add_help=False)
-    install.add_argument("--rid")
-    install.add_argument("--estate")
-    install.add_argument("--output-dir", dest="outputDir")
-    install.add_argument("--source-root", dest="sourceRoot")
-    install.add_argument("--kernel-language", dest="kernelLanguage", default="python")
-    install.add_argument("--manifest")
-    install.add_argument("--allow-dirty", dest="allowDirty", action="store_true")
-    verify = subparsers.add_parser("verify", add_help=False)
-    verify.add_argument("--install-root", dest="installRoot", required=True)
-    verify.add_argument("--manifest")
-    switch = subparsers.add_parser("switch", add_help=False)
-    switch.add_argument("--estate", required=True)
-    switch.add_argument("--manifest")
-    switch.add_argument("--install-root", dest="installRoot")
-    switch.add_argument("--deliveries")
-    switch.add_argument("--delivery-type", dest="deliveryType", choices=("process", "resident"), default="process")
-    provision = subparsers.add_parser("provision", add_help=False)
-    provision.add_argument("--install-root", dest="installRoot")
-    provision.add_argument("--estate")
-    provision.add_argument("--manifest")
-    provision.add_argument("--rid")
-    provision.add_argument("--reference-name", dest="referenceName")
-    provision.add_argument("--store-locator", dest="storeLocator")
-    provision.add_argument("--maximum-secret-bytes", dest="maximumSecretBytes", type=int)
-    provision.add_argument("--replace", action="store_true")
-    accept = subparsers.add_parser("accept", add_help=False)
-    accept.add_argument("--install-root", dest="installRoot")
-    accept.add_argument("--manifest")
-    accept.add_argument("--timeout", type=int)
-    return parser
+INSTALL_VERBS = ("install", "verify", "switch", "provision", "accept")
+_TEXT_OPTIONS = {
+    "--rid": "rid",
+    "--output-dir": "outputDir",
+    "--source-root": "sourceRoot",
+    "--manifest": "manifest",
+    "--install-root": "installRoot",
+    "--estate": "estate",
+    "--kernel-language": "kernelLanguage",
+    "--reference-name": "referenceName",
+    "--store-locator": "storeLocator",
+}
+_POSITIVE_INTEGER_OPTIONS = {"--maximum-secret-bytes": "maximumSecretBytes", "--timeout": "timeout"}
+
+
+def parse_arguments(argv: list[str], mode: str | None = None) -> dict[str, Any]:
+    """Parses the installer's options after the verb: one vocabulary for every
+    verb, refused at parse as the csharp, java and node carriers refuse it."""
+    values: dict[str, Any] = {}
+    index = 0
+    while index < len(argv):
+        token = argv[index]
+        index += 1
+        if token in ("--help", "-h"):
+            values["help"] = True
+            continue
+        if not token.startswith("--"):
+            raise KernelInstallError("USAGE_ERROR", f"Unknown operand {token}. Run --help.", 2)
+        option, separator, inline = token.partition("=")
+        if option == "--allow-dirty":
+            values["allowDirty"] = True
+            continue
+        if option == "--replace":
+            values["replace"] = True
+            continue
+        if separator:
+            value = inline
+        elif index < len(argv):
+            value = argv[index]
+            index += 1
+        else:
+            raise KernelInstallError("USAGE_ERROR", f"Option {option} requires a value.", 2)
+        if option in _TEXT_OPTIONS:
+            values[_TEXT_OPTIONS[option]] = value
+        elif option == "--deliveries":
+            values["deliveries"] = [item.strip() for item in value.split(",") if item.strip()]
+        elif option == "--delivery-type":
+            if value not in ("process", "resident"):
+                raise KernelInstallError("USAGE_ERROR", "--delivery-type must be process or resident.", 2)
+            values["deliveryType"] = value
+        elif option in _POSITIVE_INTEGER_OPTIONS:
+            if not value.isdigit() or int(value) < 1:
+                raise KernelInstallError("USAGE_ERROR", f"{option} requires a positive integer.", 2)
+            values[_POSITIVE_INTEGER_OPTIONS[option]] = int(value)
+        else:
+            raise KernelInstallError("USAGE_ERROR", f"Unknown option {option}. Run --help.", 2)
+    if mode is not None:
+        values["mode"] = mode
+    return values
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -926,11 +950,13 @@ def main(argv: list[str] | None = None) -> int:
     if not arguments or arguments[0] in ("--help", "-h"):
         sys.stdout.write(HELP)
         return 0
-    parser = build_parser()
-    namespace = parser.parse_args(arguments)
-    options = vars(namespace)
+    mode = arguments[0] if arguments[0] in INSTALL_VERBS else None
     try:
-        if options["mode"] == "install":
+        options = parse_arguments(arguments[1:] if mode is not None else arguments, mode)
+        if options.get("help"):
+            sys.stdout.write(HELP)
+            return 0
+        if mode == "install":
             result = install_kernel(options)
             sys.stdout.write(json.dumps({
                 "status": result.status,
@@ -945,7 +971,9 @@ def main(argv: list[str] | None = None) -> int:
                 "publishCommand": result.manifest["publishCommand"],
             }, indent=2) + "\n")
             return 0
-        if options["mode"] == "verify":
+        if mode == "verify":
+            if not options.get("installRoot"):
+                raise KernelInstallError("KERNEL_INSTALL_ROOT_REQUIRED", "--install-root is required.", 2)
             verified = verify_install(Path(options["installRoot"]), Path(options["manifest"]) if options.get("manifest") else None)
             sys.stdout.write(json.dumps({
                 "status": verified["status"],
@@ -956,15 +984,15 @@ def main(argv: list[str] | None = None) -> int:
                 "manifestDigest": verified["manifestDigest"],
             }, indent=2) + "\n")
             return 0
-        if options["mode"] == "switch":
-            if options.get("deliveries"):
-                options["deliveries"] = [item.strip() for item in options["deliveries"].split(",") if item.strip()]
+        if mode == "switch":
+            if not options.get("estate"):
+                raise KernelInstallError("ESTATE_REQUIRED", "--estate is required.", 2)
             sys.stdout.write(json.dumps(switch_estate(options), indent=2) + "\n")
             return 0
-        if options["mode"] == "provision":
+        if mode == "provision":
             sys.stdout.write(json.dumps(provision_kernel(options, _read_secret_from_standard_input()), indent=2) + "\n")
             return 0
-        if options["mode"] == "accept":
+        if mode == "accept":
             accepted = accept_kernel(options)
             manifest = accepted["manifest"]
             sys.stdout.write(json.dumps({

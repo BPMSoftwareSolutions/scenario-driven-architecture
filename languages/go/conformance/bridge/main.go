@@ -53,6 +53,7 @@ var exports = map[string]any{
 	"platform.ValueCellOutcome":                     platform.ValueCellOutcome,
 	"platform.NewSemanticContractCatalogAdmission":  platform.NewSemanticContractCatalogAdmission,
 	"platform.LoadMemoryScenarioDocument":           platform.LoadMemoryScenarioDocument,
+	"platform.SettlementOutcomeEnvelope":            platform.SettlementOutcomeEnvelope,
 }
 
 var root = os.Getenv("SDA_CONFORMANCE_ROOT")

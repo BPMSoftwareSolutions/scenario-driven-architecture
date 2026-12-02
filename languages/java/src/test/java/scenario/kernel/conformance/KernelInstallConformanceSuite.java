@@ -282,8 +282,6 @@ public final class KernelInstallConformanceSuite {
 
             assertEquals("process", KernelInstall.parse(List.of("switch", "--estate", estate.toString())).get("deliveryType"),
                 "parsed default");
-            assertEquals("resident", KernelInstall.parse(List.of("switch", "--estate", estate.toString(), "--delivery-type",
-                "resident")).get("deliveryType"), "parsed resident");
             options.put("deliveryType", "process");
             options.put("deliveries", List.of("absent-delivery"));
             assertEquals("ESTATE_DELIVERY_NOT_FOUND", expectThrows(KernelInstallError.class,

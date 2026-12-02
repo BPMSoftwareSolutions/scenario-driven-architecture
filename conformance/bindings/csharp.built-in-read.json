@@ -24,6 +24,39 @@
           "literal": null
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-built-in-read-delegation.v1",
+      "effectClassification": "observation",
+      "providerModule": "ScenarioKernel.Bootstrap.BuiltInReadProvider",
+      "providerExport": "CreateBuiltInReadProviderOnHost",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "stub": {
+            "id": "host",
+            "members": {
+              "builtInRead": {
+                "answers": {
+                  "from": "configuration",
+                  "path": "builtInRead"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ]
     }
   ]
 }

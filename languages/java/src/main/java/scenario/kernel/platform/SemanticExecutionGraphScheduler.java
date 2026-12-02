@@ -1243,6 +1243,38 @@ public final class SemanticExecutionGraphScheduler {
 
     private record Activation(String key, String authorityId, long order) {}
 
+    /**
+     * A settled leg's admitted outcome travels in its join settlement under the
+     * settling cell's declared outcome contract, so the declared join can
+     * project the legs' outcomes; over this bound (compact UTF-8 JSON) only the
+     * payload's canonical digest and byte length travel
+     * (conformance/suites/graph-settlement-outcome-envelope.v1.json).
+     */
+    public static final int SETTLEMENT_OUTCOME_PAYLOAD_BYTE_BOUND = 16 * 1024;
+
+    /** The settlement outcome envelope of a cell and a provider result envelope ({outcomeValue}), as JSON. */
+    public static Map<String, Object> settlementOutcomeEnvelope(Map<String, Object> cell, Map<String, Object> outcome) {
+        return outcomeEnvelopeOf(cell, outcome == null ? null : outcome.get("outcomeValue"));
+    }
+
+    private static Map<String, Object> outcomeEnvelopeOf(Map<String, Object> cell, Object payload) {
+        Object declaredOutcome = cell == null ? null : cell.get("outcome");
+        Object contractId = declaredOutcome instanceof Map<?, ?> outcomeDeclaration ? outcomeDeclaration.get("contractId") : null;
+        int byteLength = payload == null ? 0
+            : JsonDocuments.compact(payload).getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        Map<String, Object> envelope = new LinkedHashMap<>();
+        envelope.put("contractId", contractId);
+        if (byteLength > SETTLEMENT_OUTCOME_PAYLOAD_BYTE_BOUND) {
+            Map<String, Object> reference = new LinkedHashMap<>();
+            reference.put("digest", GraphNormalizer.sha256(payload));
+            reference.put("byteLength", byteLength);
+            envelope.put("payloadRef", reference);
+        } else {
+            envelope.put("payload", payload);
+        }
+        return envelope;
+    }
+
     // A completion routed on an edge carrying joinSlotId is one terminal branch
     // settlement. The shared reduce-completion entry owns slot bookkeeping and
     // the join ruling; this adapter only supplies the fact and acts on the
@@ -1286,6 +1318,8 @@ public final class SemanticExecutionGraphScheduler {
         completion.put("disposition", outcome.disposition());
         completion.put("terminal", true);
         completion.put("afterCancellation", isCancelled());
+        completion.put("outcomeEnvelope",
+            outcomeEnvelopeOf(cells.get(text(object(edge.get("from")).get("cellId"))), outcome.outcomeValue()));
         Map<String, Object> reduced = GraphDispatchPolicy.reduce(dispatchAuthority, joinAuthority, completion, state);
         // The leg's settlement contribution has reached the convergence
         // boundary, so the leg releases its branch scope here. Link by the

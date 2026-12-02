@@ -462,12 +462,6 @@ def test_switch_selects_process_or_resident_delivery_type(tmp_path: Path) -> Non
     assert refusal.value.code == "ESTATE_DELIVERY_TYPE_UNSUPPORTED"
     assert refusal.value.exit_code == 2
 
-    parsed = contract.build_parser().parse_args(["switch", "--estate", str(estate)])
-    assert parsed.deliveryType == "process"
-    parsed = contract.build_parser().parse_args(
-        ["switch", "--estate", str(estate), "--delivery-type", "resident"])
-    assert parsed.deliveryType == "resident"
-
 
 def test_accept_runs_the_installed_entry_and_writes_a_manifest_stamped_receipt(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

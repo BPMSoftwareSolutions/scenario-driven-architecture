@@ -15,6 +15,21 @@ import { SemanticExecutionGraphValidator } from "./validator.js";
 // which follows LANG/LC_ALL on POSIX hosts and would move every digest.
 const COLLATION = "en";
 
+// A settled leg's admitted outcome travels in its join settlement under the
+// settling cell's declared outcome contract, so the declared join can project
+// the legs' outcomes; over this bound (compact UTF-8 JSON) only the payload's
+// canonical digest and byte length travel
+// (conformance/suites/graph-settlement-outcome-envelope.v1.json).
+export const SETTLEMENT_OUTCOME_PAYLOAD_BYTE_BOUND = 16 * 1024;
+export function settlementOutcomeEnvelope(cell, outcome) {
+    const contractId = cell?.outcome?.contractId ?? null;
+    const payload = outcome?.outcomeValue ?? null;
+    const byteLength = payload === null ? 0 : Buffer.byteLength(JSON.stringify(payload), "utf8");
+    if (byteLength > SETTLEMENT_OUTCOME_PAYLOAD_BYTE_BOUND)
+        return { contractId, payloadRef: { digest: sha256(payload), byteLength } };
+    return { contractId, payload: payload === null ? null : structuredClone(payload) };
+}
+
 const PROVIDER_EVIDENCE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
 // Only bounded provider-evidence scalars cross into testimony. Headers,
 // bodies, credentials and every other outcome field are never copied.
@@ -1094,7 +1109,8 @@ export class GraphTokenScheduler {
             slotId,
             disposition: completed.disposition,
             terminal: true,
-            afterCancellation: this.#options.cancelled?.() === true
+            afterCancellation: this.#options.cancelled?.() === true,
+            outcomeEnvelope: settlementOutcomeEnvelope(this.#cellById.get(edge.from.cellId), { outcomeValue: completed.value })
         };
         const reduced = reduceCompletion(dispatchAuthority, joinAuthority, completion, state);
         // The leg's settlement contribution has reached the convergence

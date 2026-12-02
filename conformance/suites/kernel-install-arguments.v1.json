@@ -1,0 +1,168 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/kernel-install-arguments.v1",
+  "operation": "sda-kernel-install-arguments.v1",
+  "subject": {
+    "meaning": "The installer's argument parsing: the options after the verb read into the installer's option record, or the usage refusal of the first rule they break.",
+    "rules": [
+      "--delivery-type takes process or resident; any other value, or none, is refused USAGE_ERROR when the arguments are parsed, before any estate is read.",
+      "A value option takes the next token or its inline =value.",
+      "An option outside the installer's vocabulary is USAGE_ERROR."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "observe": [
+    "deliveryType"
+  ],
+  "decisions": [
+    {
+      "id": "refused-at-parse-in-every-installer",
+      "question": "csharp and java refused an undeclared delivery type when the arguments were parsed; node parsed any value and refused it only at switch (USAGE_ERROR), and python's argparse choices exited the process with argparse's own usage text instead of the installer's refusal. Which is the installer's behavior?",
+      "ruling": "Refused at parse, USAGE_ERROR, in every installer. node's parseArguments now refuses it; python gained parse_arguments(argv, mode), the one-vocabulary parser the other installers carry, and its main now parses through it (a missing --install-root for verify or --estate for switch is the installer's own refusal, KERNEL_INSTALL_ROOT_REQUIRED and ESTATE_REQUIRED, as in csharp and node). A switch handed an undeclared type directly still refuses ESTATE_DELIVERY_TYPE_UNSUPPORTED in every installer; node's switch said USAGE_ERROR and now says that code too.",
+      "rationale": "The option surface refuses misuse before anything is read, as the entry's carrier grammar does (cli-carrier-arguments.v1)."
+    },
+    {
+      "id": "the-delivery-type-is-observed",
+      "question": "The option records differ by installer: java records the verb and defaults a switch's delivery type to process, python and node record the verb when given, csharp records neither. What is compared?",
+      "ruling": "The parsed deliveryType alone (observe), on arguments that carry no verb. Which installer defaults the delivery type, at parse (java) or at switch (csharp, node, python), is not a parsing rule: every switch without one is the process form, which the native switch tests hold with the filesystem they need.",
+      "rationale": "The suite holds the rule the conversion moved, delivery-type parsing; the rest of each record is the installer's own carrier state."
+    },
+    {
+      "id": "go-has-no-installer",
+      "question": "Is go bound?",
+      "ruling": "No: go ships no installer, so it embodies no installer arguments.",
+      "rationale": "Not embodied is reported as data."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-resident-delivery-type-is-parsed",
+      "purpose": "--delivery-type resident beside another option is read as the resident delivery type",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--estate",
+              "estate",
+              "--delivery-type",
+              "resident"
+            ]
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "resident"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-inline-process-delivery-type-is-parsed",
+      "purpose": "the inline form --delivery-type=process is read as the process delivery type",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--delivery-type=process"
+            ]
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "process"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "no-delivery-type-parses-none",
+      "purpose": "arguments without --delivery-type carry no delivery type of their own",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--estate",
+              "estate"
+            ]
+          },
+          "expected": {
+            "value": {
+              "deliveryType": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-delivery-type-is-refused-at-parse",
+      "purpose": "a delivery type the installer does not declare is a usage refusal when the arguments are parsed",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--delivery-type",
+              "socket"
+            ]
+          },
+          "expected": {
+            "refusal": "USAGE_ERROR"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-inline-undeclared-delivery-type-is-refused-at-parse",
+      "purpose": "the inline form is held to the same declared types",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--estate",
+              "estate",
+              "--delivery-type=stream"
+            ]
+          },
+          "expected": {
+            "refusal": "USAGE_ERROR"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-delivery-type-without-its-value-is-refused",
+      "purpose": "--delivery-type as the last token has no value and is a usage refusal",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--delivery-type"
+            ]
+          },
+          "expected": {
+            "refusal": "USAGE_ERROR"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-option-is-refused",
+      "purpose": "an option outside the installer's vocabulary is a usage refusal",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--not-an-installer-option",
+              "x"
+            ]
+          },
+          "expected": {
+            "refusal": "USAGE_ERROR"
+          }
+        }
+      ]
+    }
+  ]
+}

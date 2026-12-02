@@ -269,6 +269,18 @@
       ]
     },
     {
+      "providerProfileId": "sda-kernel-install-arguments.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/install/kernel-install.mjs",
+      "providerExport": "parseArguments",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "argv"
+        }
+      ]
+    },
+    {
       "providerProfileId": "sda-kernel-acceptance-environment.v1",
       "effectClassification": "pure",
       "providerModule": "src/kernel/install/kernel-acceptance.mjs",

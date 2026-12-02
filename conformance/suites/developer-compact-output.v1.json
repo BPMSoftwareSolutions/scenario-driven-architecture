@@ -12,9 +12,9 @@
   "decisions": [
     {
       "id": "csharp-only",
-      "question": "Which kernels bind this operation?",
-      "ruling": "csharp alone: it is the only kernel with a developer output mode.",
-      "rationale": "The binding is a host fact of the csharp entry; node, python and java write their declared output one way and carry no such mode, so there is no entry to be in parity with."
+      "question": "Which kernels bind this operation, and is a kernel without it a parity gap?",
+      "ruling": "csharp alone, and not a parity gap. The binding is the operator surface's: the estate's developer.compactOutput reaches the kernel only through csharp's installed Windows launcher (sfx.ps1 sets SFX_DEVELOPER_COMPACT), and it chooses only the whitespace of the --json document, never its value. node, python and java have no developer output mode and no launcher binding one; they write the same declared output document (held as a JSON value by scenario-output.v1 and kernel-entry.v1) indented. No contract declares the document's whitespace (kernel/contracts/cli/cli-invocation-contract.v1.json is silent on it), so neither form is owed to another kernel. The presentation choice belongs to the host's operator surface, the launcher that binds it; csharp's entry reading the variable is that launcher's seam and leaves with it.",
+      "rationale": "A behavior one kernel has is either a parity gap or platform behavior that belongs elsewhere; whitespace bound by one installed launcher is the host's presentation, not a kernel mechanic."
     }
   ],
   "vectors": [

@@ -11,10 +11,16 @@
   },
   "decisions": [
     {
-      "id": "only-csharp-embodies-it",
-      "question": "Which kernels hold this operation?",
-      "ruling": "csharp alone: its graph-v2 coordinator carries each leg's outcome envelope in the settlement it reduces; the shared reducer passes the member through (graph-dispatch.v1 settlement-envelope vectors). The other kernels report it not embodied.",
-      "rationale": "Not embodied is reported as data; the suite is the operation's authority wherever it is embodied."
+      "id": "every-kernel-carries-the-leg-outcome",
+      "question": "Only csharp carried a leg's outcome envelope (outcomeEnvelope) in its join settlement; node, python, java and go settled a leg with its disposition and identities only, so their join cells never received what the legs produced. Which behavior is the contract's?",
+      "ruling": "csharp's, in every kernel. kernel/schemas declares no settlement record: the settlement is the shared reducer's input (graph-dispatch-policy.sej.v1, reduce-completion), which passes the completion whole into the settlements the declared join cell receives, and the reducer's declared vectors (conformance/corpus/sej/graph-dispatch.v1.json) settle legs that carry outcomeEnvelope through reduce and join. Without it a join cell receives only its legs' dispositions and identities and cannot project what they produced into its own outcome contract. node, python, java and go now carry the same envelope in each settlement, through the same entry csharp has (settlementOutcomeEnvelope; python settlement_outcome_envelope; go SettlementOutcomeEnvelope), and every kernel binds it.",
+      "rationale": "The settlement's shape is what the shared reducer and the join consume; one kernel carrying the legs' outcomes and four dropping them is a divergence, ruled toward the shape the declared reducer vectors hold."
+    },
+    {
+      "id": "the-byte-length-is-the-compact-text",
+      "question": "How is the bound measured?",
+      "ruling": "The UTF-8 byte length of the payload's compact JSON text, with non-ASCII text unescaped (JSON.stringify, python json.dumps without ASCII escaping, java JsonDocuments.compact, go encoding/json without HTML escaping, csharp relaxed escaping); member order does not change the length. The digest over the bound is each kernel's canonical outcome digest, the one its edge testimony names sourceOutcomeDigest.",
+      "rationale": "The vectors pin a payload over the bound by digest and byte length; every kernel reaches the same pair."
     }
   ],
   "documents": {

@@ -5,6 +5,8 @@ export interface GraphProviderOutcome {
     readonly outcomeVariant?: string;
     readonly disposition?: "completed" | "rejected" | "failed" | "cancelled" | "held";
 }
+export declare const SETTLEMENT_OUTCOME_PAYLOAD_BYTE_BOUND: number;
+export declare function settlementOutcomeEnvelope(cell: { readonly outcome?: { readonly contractId?: string } } | undefined, outcome: { readonly outcomeValue?: JsonValue }): JsonObject;
 export interface GraphEffectTestimony {
     readonly effectId: string;
     readonly primitiveProfileId: string;

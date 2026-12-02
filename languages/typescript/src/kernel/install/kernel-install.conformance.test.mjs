@@ -202,7 +202,7 @@ test('verify fails closed on a digest mismatch and switch points the estate at t
       installDir).args.includes('--stdin-envelope'), true);
 
     assert.throws(() => switchEstate({ estate, installRoot: installDir, deliveryType: 'stream' }),
-      error => error instanceof KernelInstallError && error.code === 'USAGE_ERROR');
+      error => error instanceof KernelInstallError && error.code === 'ESTATE_DELIVERY_TYPE_UNSUPPORTED');
     const switchedProcess = switchEstate({ estate, installRoot: installDir, deliveryType: 'process' });
     assert.equal(switchedProcess.deliveryType, 'process');
     const processConfig = JSON.parse(fs.readFileSync(path.join(estate, 'sfx.config.json'), 'utf8'));

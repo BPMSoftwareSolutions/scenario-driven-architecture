@@ -258,6 +258,22 @@
           "path": "input"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-settlement-outcome-envelope.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.SemanticExecutionGraphScheduler",
+      "providerExport": "settlementOutcomeEnvelope",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "cell"
+        },
+        {
+          "from": "input",
+          "path": "outcome"
+        }
+      ]
     }
   ]
 }
