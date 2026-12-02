@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-contract-catalog-admission.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/schema-contract-admission-provider.mjs",
+      "providerExport": "createSynchronousSchemaAdmission",
+      "factory": true,
+      "invoke": "admits",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "contractId"
+        },
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    }
+  ]
+}

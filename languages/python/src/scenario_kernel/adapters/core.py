@@ -7,10 +7,8 @@ adapters or add local routing, validation, execution, or telemetry mechanics.
 from __future__ import annotations
 
 import inspect
-import base64
 import json
 import hashlib
-import html
 import os
 import re
 import tempfile
@@ -345,118 +343,22 @@ class DeclarativeConsumerMechanics:
         destination.write("\n")
 
 
-def _path_value(source: object, dotted_path: str = "") -> object:
-    value = source
-    for segment in filter(None, dotted_path.split(".")):
-        if isinstance(value, dict):
-            value = value.get(segment)
-            continue
-        if isinstance(value, list) and segment.isdigit():
-            index = int(segment)
-            value = value[index] if 0 <= index < len(value) else None
-            continue
-        else:
-            return None
-    return value
-
-
 class SemanticTransformationEngine:
-    """Executes the canonical transformation vocabulary from authority data."""
+    """Executes the canonical transformation vocabulary from authority data.
+
+    The engine is the kernel's one transformation evaluator
+    (``semantic_transformation_evaluator.evaluate``, the evaluator every
+    mechanic suite holds), scoped to ``input`` and ``root`` as the C# and Java
+    engines are; it carries no second implementation of any mechanic.
+    """
 
     def transform(self, expression: dict[str, object], input_value: object, root: object | None = None) -> object:
-        return self._evaluate(expression, {"input": input_value, "root": input_value if root is None else root})
+        return self.transform_in_scope(expression, {"input": input_value, "root": input_value if root is None else root})
 
-    def _evaluate(self, expression: object, scope: dict[str, object]) -> object:
-        if not isinstance(expression, dict):
-            return expression
-        operation = expression.get("op")
-        def evaluate(value: object, next_scope: dict[str, object] | None = None) -> object:
-            return self._evaluate(value, scope if next_scope is None else next_scope)
-        if operation == "literal":
-            return expression.get("value")
-        if operation == "path":
-            return _path_value(scope.get(str(expression.get("from", "input"))), str(expression.get("path", "")))
-        if operation == "object":
-            fields = expression.get("fields")
-            if not isinstance(fields, dict): raise ValueError("object requires fields")
-            return {key: evaluate(value) for key, value in fields.items()}
-        if operation == "array":
-            items = expression.get("items")
-            if not isinstance(items, list): raise ValueError("array requires items")
-            return [evaluate(item) for item in items]
-        if operation == "merge":
-            values = expression.get("values")
-            if not isinstance(values, list): raise ValueError("merge requires values")
-            return {key: item for value in values for key, item in self._as_dict(evaluate(value)).items()}
-        if operation in {"map", "flat-map", "filter", "find", "some", "every"}:
-            source = self._as_list(evaluate(expression.get("from")))
-            variable = str(expression.get("as"))
-            evaluated: list[object] = []
-            for index, item in enumerate(source):
-                next_scope = {**scope, variable: item, f"{variable}Index": index}
-                if operation == "map": evaluated.append(evaluate(expression.get("value"), next_scope))
-                elif operation == "flat-map": evaluated.extend(self._as_list(evaluate(expression.get("value"), next_scope)))
-                else:
-                    matched = bool(evaluate(expression.get("where"), next_scope))
-                    if operation == "filter" and matched: evaluated.append(item)
-                    if operation == "find" and matched: return item
-                    if operation == "some" and matched: return True
-                    if operation == "every" and not matched: return False
-            return True if operation == "every" else False if operation == "some" else None if operation == "find" else evaluated
-        if operation == "includes":
-            container = evaluate(expression.get("in"))
-            value = evaluate(expression.get("value"))
-            if isinstance(container, str): return str(value) in container
-            return value in self._as_list(container)
-        if operation == "intersects": return bool(set(self._as_list(evaluate(expression.get("left")))) & set(self._as_list(evaluate(expression.get("right")))))
-        if operation == "equals": return evaluate(expression.get("left")) == evaluate(expression.get("right"))
-        if operation == "length":
-            value = evaluate(expression.get("value"))
-            if not isinstance(value, (list, str)): raise TypeError("transformation value has no admitted length")
-            return len(value)
-        if operation == "greater-than": return self._as_number(evaluate(expression.get("left"))) > self._as_number(evaluate(expression.get("right")))
-        if operation == "if": return evaluate(expression.get("then")) if evaluate(expression.get("when")) else evaluate(expression.get("else"))
-        if operation == "unique": return list(dict.fromkeys(self._as_list(evaluate(expression.get("value")))))
-        if operation == "object-values":
-            value = self._as_dict(evaluate(expression.get("value")))
-            return [value[key] for key in sorted(value)]
-        if operation == "join": return str(expression.get("separator", "")).join(map(str, self._as_list(evaluate(expression.get("value")))))
-        if operation == "format":
-            result = str(expression.get("template", ""))
-            values = expression.get("values")
-            if not isinstance(values, dict): raise ValueError("format requires values")
-            for key, value in values.items(): result = result.replace(f"{{{key}}}", str(evaluate(value)))
-            return result
-        if operation == "escape-html": return html.escape(str(evaluate(expression.get("value"))), quote=True)
-        if operation == "sha256": return hashlib.sha256(str(evaluate(expression.get("value"))).encode()).hexdigest()
-        if operation == "base64-decode-utf8": return base64.b64decode(str(evaluate(expression.get("value"))), validate=True).decode("utf-8")
-        if operation == "json-stringify": return json.dumps(evaluate(expression.get("value")), ensure_ascii=False, separators=(",", ":"))
-        if operation == "parse-json": return json.loads(str(evaluate(expression.get("value"))))
-        if operation == "try-parse-json":
-            try: return {"disposition": "PARSED", "value": json.loads(str(evaluate(expression.get("value"))))}
-            except (json.JSONDecodeError, TypeError, ValueError): return {"disposition": "NOT_PARSED", "value": None}
-        if operation == "let":
-            bindings = expression.get("bindings")
-            if not isinstance(bindings, dict): raise ValueError("let requires bindings")
-            next_scope = dict(scope)
-            for name, value in bindings.items(): next_scope[name] = evaluate(value, next_scope)
-            return evaluate(expression.get("value"), next_scope)
-        raise RuntimeError(f"MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '{operation}'")
+    def transform_in_scope(self, expression: object, scope: dict[str, object]) -> object:
+        from .semantic_transformation_evaluator import evaluate
 
-    @staticmethod
-    def _as_list(value: object) -> list[object]:
-        if not isinstance(value, list): raise TypeError("transformation value is not an array")
-        return value
-
-    @staticmethod
-    def _as_dict(value: object) -> dict[str, object]:
-        if not isinstance(value, dict): raise TypeError("transformation value is not an object")
-        return value
-
-    @staticmethod
-    def _as_number(value: object) -> float:
-        if not isinstance(value, (int, float)): raise TypeError("transformation value is not numeric")
-        return float(value)
+        return evaluate(expression, scope)
 
 
 class AtomicFilesystemArtifactStore:

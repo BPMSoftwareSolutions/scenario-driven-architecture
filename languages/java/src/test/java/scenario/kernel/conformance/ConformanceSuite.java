@@ -55,7 +55,6 @@ import scenario.kernel.platform.GraphNormalizer;
 import scenario.kernel.platform.GovernedEffectContext;
 import scenario.kernel.platform.GovernedEffectPorts;
 import scenario.kernel.platform.LoadMemoryScenario;
-import scenario.kernel.platform.SemanticContractCatalogAdmission;
 import scenario.kernel.platform.SemanticExecutionGraphArtifactStoreProvider;
 import scenario.kernel.platform.SemanticExecutionGraphCompilationProvider;
 import scenario.kernel.platform.SemanticExecutionGraphCompiler;
@@ -167,9 +166,6 @@ public final class ConformanceSuite {
                 run("governed http exchange endpoint admission", ConformanceSuite::governedExchangeEndpointAdmission);
                 run("governed loopback http exchange", ConformanceSuite::governedLoopbackExchange);
                 run("declared governed effect port resolves through the host", ConformanceSuite::governedEffectHostDispatch);
-                run("semantic contract catalog admission", ConformanceSuite::contractCatalogAdmissionSuppliesSemanticValue);
-                run("semantic contract catalog alias reference", ConformanceSuite::contractCatalogAdmissionResolvesSchemaReferences);
-                run("semantic contract catalog unknown contract", ConformanceSuite::contractCatalogAdmissionRejectsUnknownContract);
                 summary = "JAVA CONSUMER CONFORMANCE";
             }
             case "kernel-mechanics" -> {
@@ -858,69 +854,6 @@ public final class ConformanceSuite {
         Map<String, Object> outcome = object(result.get("outcome"));
         equal("governed-http-exchange-evidence.v1", outcome.get("contractId"),
             "the built-in governed exchange evidence is returned without host injection");
-    }
-
-    private static void contractCatalogAdmissionSuppliesSemanticValue() {
-        Map<String, Object> catalog = map("contracts", map(
-            "live-equity-price-request.v1", map("schema", map(
-                "type", "object",
-                "required", List.of("contractId"),
-                "properties", map("contractId", map("const", "live-equity-price-request.v1"))))));
-        SemanticContractCatalogAdmission admission = new SemanticContractCatalogAdmission(catalog);
-
-        check(admission.admits("live-equity-price-request.v1", map("contractId", "live-equity-price-request.v1")),
-            "a const schema admits its declared value");
-        check(!admission.admits("live-equity-price-request.v1", map("contractId", "other.v1")),
-            "a const schema rejects a non-matching value");
-        check(admission.admits("semantic-value.v1", map("anything", 1L)),
-            "the platform semantic-value contract is injected and admits any value");
-    }
-
-    private static void contractCatalogAdmissionResolvesSchemaReferences() {
-        Map<String, Object> commonSchema = map(
-            "$id", "https://schemas.example/sidefx-semantic-common.schema.json",
-            "$defs", map("digest", map("type", "string", "pattern", "^sha256:[a-f0-9]{64}$")));
-        Map<String, Object> requestSchema = map(
-            "$id", "https://schemas.example/sidefx-semantic-provider-resolution.schema.json",
-            "type", "object",
-            "additionalProperties", false,
-            "required", List.of("resolutionDigest", "authorityDigest"),
-            "properties", map(
-                "resolutionDigest", map("$ref", "sidefx-semantic-common.schema.json#/$defs/digest"),
-                "authorityDigest", map("$ref", "https://schemas.example/sidefx-semantic-common.schema.json#/$defs/digest")));
-        Map<String, Object> catalog = map("contracts", map(
-            "common", map(
-                "schemaRef", "sidefx-semantic-common.schema.json",
-                "schemaId", "https://schemas.example/sidefx-semantic-common.schema.json",
-                "schema", commonSchema),
-            "request.v1", map(
-                "schemaRef", "sidefx-semantic-provider-resolution.schema.json",
-                "schemaId", "https://schemas.example/sidefx-semantic-provider-resolution.schema.json",
-                "schema", requestSchema)));
-        SemanticContractCatalogAdmission admission = new SemanticContractCatalogAdmission(catalog);
-
-        check(admission.admits("request.v1", map(
-                "resolutionDigest", "sha256:" + "a".repeat(64),
-                "authorityDigest", "sha256:" + "b".repeat(64))),
-            "a $ref resolves through its filename and schemaId aliases");
-        check(!admission.admits("request.v1", map(
-                "resolutionDigest", "sha256:" + "a".repeat(64),
-                "authorityDigest", "not-a-digest")),
-            "a value violating the referenced schema is rejected");
-    }
-
-    private static void contractCatalogAdmissionRejectsUnknownContract() {
-        Map<String, Object> catalog = map("contracts", map(
-            "known.v1", map("schema", map("type", "object"))));
-        SemanticContractCatalogAdmission admission = new SemanticContractCatalogAdmission(catalog);
-        try {
-            admission.admits("absent.v1", map());
-            throw new AssertionError("an unknown contract must be a missing platform capability");
-        } catch (RuntimeException expected) {
-            check(expected.getMessage() != null
-                && expected.getMessage().contains("MISSING_SDA_PLATFORM_CAPABILITY"),
-                "an unknown contract reports MISSING_SDA_PLATFORM_CAPABILITY");
-        }
     }
 
     private static Map<String, Object> governedCredentialConfiguration() {
