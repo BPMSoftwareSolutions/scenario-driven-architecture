@@ -439,7 +439,12 @@ def create_testimony_sink(
     def sink(testimony: Mapping[str, Any]) -> None:
         try:
             testimony_type = testimony.get("testimonyType")
-            if testimony_type == "cell-execution-testimony.v1":
+            # Failure testimony is admitted at every selected altitude: a lane-only
+            # consumer must be able to explain a failure even when no cell of the
+            # selected altitude ran.
+            if testimony.get("observationType") == "execution-failure-testimony.v1":
+                pass
+            elif testimony_type == "cell-execution-testimony.v1":
                 if testimony.get("cellAltitude") not in selected_altitudes:
                     return
             elif testimony_type == "edge-execution-testimony.v1":

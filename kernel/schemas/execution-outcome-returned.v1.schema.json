@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/execution-outcome-returned.v1.schema.json",
+  "title": "SDA execution outcome returned v1",
+  "description": "The return fact (conformance/corpus/runtime-facts/execution-fact-kinds.v1.json, recordTypes execution-outcome-returned.v1; envelope rule execution-fact.outcome-honesty): the invocation's declared outcome resolved and captured, emitted at the boot's outcome resolution once for every instance, root and nested, each under its own rootExecutionId. The outcome's own declared contract identity, the carrier disposition and the outcome variant ride flat where the instance holds them, and are absent otherwise, never synthesized. Process completion, exit zero, an idle stream and disconnection never produce it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["observationType", "rootExecutionId"],
+  "properties": {
+    "observationType": { "const": "execution-outcome-returned.v1" },
+    "rootExecutionId": { "type": "string", "minLength": 1 },
+    "outcomeContractId": { "type": "string", "minLength": 1 },
+    "disposition": { "type": "string", "minLength": 1 },
+    "outcomeVariant": { "type": "string", "minLength": 1 },
+    "kind": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/kind" },
+    "occurredAt": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/instant" }
+  },
+  "$defs": {
+    "resolution": {
+      "description": "What the return-fact builder resolves for one invocation: its return fact, or null when the instance holds no root to stamp it under (a root is never synthesized).",
+      "oneOf": [
+        { "$ref": "execution-outcome-returned.v1.schema.json" },
+        { "type": "null" }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "observationType": "execution-outcome-returned.v1",
+      "rootExecutionId": "execution:graph:host-locator-invariance",
+      "outcomeContractId": "hello-world-greeting.v1",
+      "disposition": "completed",
+      "outcomeVariant": "TERMINAL"
+    }
+  ]
+}

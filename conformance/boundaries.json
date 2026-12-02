@@ -215,6 +215,103 @@
       ]
     },
     {
+      "id": "execution-facts",
+      "authority": "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json",
+      "statement": "Every execution fact, testimony record and lifecycle record a kernel publishes toward its observation channel is one closed contract, stamped with the producer envelope (kind from the shared record-type mapping, occurredAt) and never with the admitting host's stamps; the records a kernel builds are the same in every language.",
+      "contracts": [
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-fact-envelope.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/root-admission-facts.v1.schema.json",
+          "enforcedBy": [
+            "suite-contract"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-ingress-capture.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-correlation-capture.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-outcome-returned.v1.schema.json#/$defs/resolution",
+          "enforcedBy": [
+            "suite-contract"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-outcome-returned.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/observation-record.v1.schema.json#/$defs/testimonySinkInput",
+          "enforcedBy": [
+            "suite-contract"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/observation-record.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/cell-execution-testimony.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/edge-execution-testimony.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-display-entry.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-failure-testimony.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/nested-capability-invocation.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/delivery-phase.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/physical-effect.v1.schema.json",
+          "enforcedBy": [
+            "observed"
+          ]
+        }
+      ]
+    },
+    {
       "id": "unenforced-contracts",
       "authority": "docs/testing.md",
       "statement": "Recorded debt: contracts no source, suite, observation or reference enforces yet. An entry leaves when its suite, source or observation lands, or when the contract is retired; the ledger only shrinks.",
@@ -353,12 +450,6 @@
         },
         {
           "schema": "https://schemas.scenario-driven.dev/kernel/cell-execution-protocol.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/cell-execution-testimony.v1.schema.json",
           "enforcedBy": [
             "ledger"
           ]
@@ -568,18 +659,6 @@
           ]
         },
         {
-          "schema": "https://schemas.scenario-driven.dev/kernel/edge-execution-testimony.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/execution-display-entry.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
           "schema": "https://schemas.scenario-driven.dev/kernel/execution-graph-realization-overlay.v1.schema.json",
           "enforcedBy": [
             "ledger"
@@ -671,12 +750,6 @@
         },
         {
           "schema": "https://schemas.scenario-driven.dev/kernel/native-runtime-boundary.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/nested-capability-invocation.schema.json",
           "enforcedBy": [
             "ledger"
           ]

@@ -36,7 +36,6 @@ from scenario_kernel.kernel.bootstrap.invocation_boot import (
 )
 from scenario_kernel.kernel.bootstrap.observation import (
     create_observation_filter,
-    create_testimony_sink,
     stamp_execution_fact,
 )
 from scenario_kernel.kernel.bootstrap.trusted_invocation_authority import (
@@ -164,40 +163,6 @@ def test_repeated_nested_invocations_keep_distinct_root_identities() -> None:
         roots.append(str(observed[0]["rootExecutionId"]))
     assert roots == vector["expectedRoots"]
     assert len(set(roots)) == len(roots)
-
-
-def test_emitted_testimony_carries_the_declared_envelope() -> None:
-    observed: list[dict[str, Any]] = []
-    sink = create_testimony_sink(
-        {"scenario"}, {"cell:scenario": "scenario"}, lambda: False, observed.append
-    )
-    sink(
-        {
-            "testimonyType": "cell-execution-testimony.v1",
-            "cellId": "cell:scenario",
-            "cellAltitude": "scenario",
-            "rootExecutionId": "execution:graph:parent-capability",
-        }
-    )
-    sink(
-        {
-            "testimonyType": "edge-execution-testimony.v1",
-            "edgeId": "edge:scenario",
-            "destinationCellId": "cell:scenario",
-            "rootExecutionId": "execution:graph:parent-capability",
-        }
-    )
-    assert len(observed) == 2
-    for testimony, record_type in zip(
-        observed, ("cell-execution-testimony.v1", "edge-execution-testimony.v1")
-    ):
-        assert testimony["kind"] == _declared_kind(record_type)
-        assert testimony["kind"] == "testimony"
-        assert _RFC3339_UTC.match(testimony["occurredAt"])
-        assert testimony["occurredAt"] == testimony["observedAt"]
-        assert testimony["rootExecutionId"] == "execution:graph:parent-capability"
-        for member in (*_HOST_STAMPED, *_NEVER_SYNTHESIZED):
-            assert member not in testimony, member
 
 
 def test_the_envelope_members_survive_the_declared_observation_allowlist() -> None:

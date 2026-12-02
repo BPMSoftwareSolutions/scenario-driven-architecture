@@ -1,0 +1,191 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "csharp",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-root-admission-facts.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Bootstrap.InvocationBoot",
+      "providerExport": "RootAdmissionFacts",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "canonicalGraph"
+        },
+        {
+          "from": "input",
+          "path": "options.rootExecutionId"
+        },
+        {
+          "from": "input",
+          "path": "options.trustedDecision"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-observation-admission.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Bootstrap.DeliveryObservation",
+      "providerExport": "Decision",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "envelope"
+        },
+        {
+          "from": "input",
+          "path": "processObservation"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-root-admission-emission.v1",
+      "effectClassification": "effect",
+      "providerModule": "ScenarioKernel.Bootstrap.InvocationBoot",
+      "providerExport": "TryEmitRootAdmissionFacts",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "planState"
+        },
+        {
+          "observer": {
+            "id": "emit"
+          }
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        },
+        {
+          "from": "input",
+          "path": "trustedDecision"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-execution-graph-captured-emission.v1",
+      "effectClassification": "effect",
+      "providerModule": "ScenarioKernel.Bootstrap.InvocationBoot",
+      "providerExport": "TryEmitExecutionGraphCaptured",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "planState"
+        },
+        {
+          "observer": {
+            "id": "emit"
+          }
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-failure-testimony-record.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Graph.GraphObservationFailures",
+      "providerExport": "Record",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "phase"
+        },
+        {
+          "from": "input",
+          "path": "failureCode"
+        },
+        {
+          "from": "input",
+          "path": "failureMessage"
+        },
+        {
+          "from": "input",
+          "path": "scope"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-testimony-sink.v1",
+      "effectClassification": "effect",
+      "providerModule": "ScenarioKernel.Bootstrap.KernelObservation",
+      "providerExport": "CreateTestimonySink",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "selectedAltitudes"
+        },
+        {
+          "from": "configuration",
+          "path": "planAltitudeByCellId"
+        },
+        {
+          "stub": {
+            "id": "coversAll",
+            "answers": {
+              "from": "configuration",
+              "path": "coversAllAltitudes"
+            }
+          }
+        },
+        {
+          "observer": {
+            "id": "sink"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "testimony"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-testimony-sink-observer-failure.v1",
+      "effectClassification": "effect",
+      "providerModule": "ScenarioKernel.Bootstrap.KernelObservation",
+      "providerExport": "CreateTestimonySink",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "selectedAltitudes"
+        },
+        {
+          "from": "configuration",
+          "path": "planAltitudeByCellId"
+        },
+        {
+          "stub": {
+            "id": "coversAll",
+            "answers": {
+              "from": "configuration",
+              "path": "coversAllAltitudes"
+            }
+          }
+        },
+        {
+          "stub": {
+            "id": "sink",
+            "answers": [
+              {
+                "refusal": "OBSERVER_FAILED: the observer failed"
+              }
+            ]
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "testimony"
+        }
+      ]
+    }
+  ]
+}

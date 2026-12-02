@@ -50,17 +50,6 @@ test('delivery observation: the member schema agrees with the declared verdicts'
   }
 });
 
-test('delivery observation: admission vectors decide the delivery, its sink and its frames', () => {
-  for (const vector of corpus.admission) {
-    const decision = admitDeliveryObservation(observeEnvelope('admission', vector),
-      { processObservation: vector.processObservation, processSink: () => true, channel: takeEverything });
-    assert.equal(decision.sampled, vector.expect.sampled, vector.vectorId);
-    assert.equal(decision.framed, vector.expect.framed, vector.vectorId);
-    assert.equal(decision.ref ?? null, vector.expect.ref, vector.vectorId);
-    assert.equal(decision.observe !== undefined, decision.sampled, vector.vectorId);
-  }
-});
-
 test('delivery observation: envelope validation refuses exactly the malformed members', () => {
   for (const vector of corpus.admission) {
     let refusal = null;

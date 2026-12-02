@@ -76,18 +76,34 @@ public final class DeliveryObservation {
         Predicate<Object> processSink,
         ObservationChannel.ObservationSinks channel
     ) {
-        boolean declared = envelope instanceof Map<?, ?> delivery
-            && delivery.containsKey(DELIVERY_OBSERVATION_MEMBER)
-            && wellFormedDeliveryObservation(delivery.get(DELIVERY_OBSERVATION_MEMBER));
-        Map<?, ?> member = declared ? (Map<?, ?>) ((Map<?, ?>) envelope).get(DELIVERY_OBSERVATION_MEMBER) : Map.of();
-        boolean sampled = declared ? Boolean.TRUE.equals(member.get("sample")) : processObservation;
-        boolean framed = declared && Boolean.TRUE.equals(member.get("sample"));
-        String ref = framed && member.get("ref") instanceof String text ? text : null;
+        Map<String, Object> decision = decision(envelope, processObservation);
+        boolean sampled = Boolean.TRUE.equals(decision.get("sampled"));
+        boolean framed = Boolean.TRUE.equals(decision.get("framed"));
+        String ref = (String) decision.get("ref");
         Predicate<Object> sink;
         if (!sampled) sink = null;
         else if (framed) sink = channel == null ? null : channel.record();
         else sink = processSink;
         return new DeliveryObservation(sampled, framed, ref, sink, channel);
+    }
+
+    /**
+     * The admission decision as its declared members: whether the delivery is
+     * sampled, whether its own member frames it, and the stream reference its
+     * frames carry (null when it is not framed). A member that is not well formed
+     * is no declaration: the process default decides.
+     */
+    public static Map<String, Object> decision(Object envelope, boolean processObservation) {
+        boolean declared = envelope instanceof Map<?, ?> delivery
+            && delivery.containsKey(DELIVERY_OBSERVATION_MEMBER)
+            && wellFormedDeliveryObservation(delivery.get(DELIVERY_OBSERVATION_MEMBER));
+        Map<?, ?> member = declared ? (Map<?, ?>) ((Map<?, ?>) envelope).get(DELIVERY_OBSERVATION_MEMBER) : Map.of();
+        boolean framed = declared && Boolean.TRUE.equals(member.get("sample"));
+        Map<String, Object> decision = new java.util.LinkedHashMap<>();
+        decision.put("sampled", declared ? Boolean.TRUE.equals(member.get("sample")) : processObservation);
+        decision.put("framed", framed);
+        decision.put("ref", framed && member.get("ref") instanceof String text ? text : null);
+        return decision;
     }
 
     public boolean sampled() {

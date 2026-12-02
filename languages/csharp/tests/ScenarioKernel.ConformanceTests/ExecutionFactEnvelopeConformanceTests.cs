@@ -39,10 +39,6 @@ public sealed class ExecutionFactEnvelopeConformanceTests
     private const string IngressRecordType = "execution-ingress-capture.v1";
     private const string CorrelationRecordType = "execution-correlation-capture.v1";
     private const string ReturnRecordType = "execution-outcome-returned.v1";
-    private const string ChannelKey = "conformance-envelope-channel-key-0001";
-    private const string KeyId = "conformance-envelope-channel";
-    private const string ContextSession = "session:envelope-capture";
-    private static readonly DateTimeOffset ContextNow = DateTimeOffset.Parse("2026-10-14T00:30:00.000Z");
 
     private static readonly Lazy<JsonObject> Kinds = new(() => JsonNode.Parse(File.ReadAllText(Path.Combine(
         RepositoryPaths.RepositoryRoot, "conformance", "corpus", "runtime-facts",
@@ -82,91 +78,6 @@ public sealed class ExecutionFactEnvelopeConformanceTests
         Assert.Equal("nested:execution:graph:parent:cell:invoke:1", testimony["rootExecutionId"]!.GetValue<string>());
         Assert.StartsWith("nested:execution:graph:parent:cell:invoke:1:", testimony["cellExecutionId"]!.GetValue<string>());
         Assert.Equal(KindFor("cell-execution-testimony.v1"), testimony["kind"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public void Root_admission_capture_emits_the_ingress_fact_with_the_exact_members()
-    {
-        var observed = new List<JsonObject>();
-        Assert.True(InvocationBoot.TryEmitRootAdmissionFacts(Plan(), observed.Add));
-
-        var ingress = Assert.Single(observed);
-        Assert.Equal(
-            [
-                "observationType", "rootExecutionId", "surface", "receiptRef", "authenticatedClientRef",
-                "classification", "classificationBasis", "callerSuppliedLabel", "kind", "occurredAt"
-            ],
-            ingress.Select(member => member.Key));
-        Assert.Equal(IngressRecordType, ingress["observationType"]!.GetValue<string>());
-        Assert.Equal("execution:graph:envelope", ingress["rootExecutionId"]!.GetValue<string>());
-        Assert.Equal("cli:process-delivery", ingress["surface"]!.GetValue<string>());
-        // The nulls are emitted explicitly: the capture evidence that no
-        // authenticated client, receipt or caller-supplied label exist at the
-        // direct process-delivery surface.
-        Assert.True(ingress.ContainsKey("receiptRef"));
-        Assert.Null(ingress["receiptRef"]);
-        Assert.True(ingress.ContainsKey("authenticatedClientRef"));
-        Assert.Null(ingress["authenticatedClientRef"]);
-        Assert.Equal("UNKNOWN", ingress["classification"]!.GetValue<string>());
-        Assert.Equal(
-            "direct process delivery: no authenticated client and no caller-supplied label are captured at this surface",
-            ingress["classificationBasis"]!.GetValue<string>());
-        Assert.True(ingress.ContainsKey("callerSuppliedLabel"));
-        Assert.Null(ingress["callerSuppliedLabel"]);
-        Assert.Equal(KindFor(IngressRecordType), ingress["kind"]!.GetValue<string>());
-        Assert.False(string.IsNullOrEmpty(ingress["occurredAt"]!.GetValue<string>()));
-    }
-
-    [Fact]
-    public void Nested_child_roots_emit_no_process_ingress_or_correlation_fact()
-    {
-        var observed = new List<JsonObject>();
-        // Even with a verified context in hand, the child seam captures no
-        // process-ingress evidence: the child's admission is
-        // nested-capability-invocation.v1, emitted at the invoking cell.
-        Assert.False(InvocationBoot.TryEmitRootAdmissionFacts(
-            Plan(), observed.Add, "nested:execution:graph:parent:cell:invoke:1", VerifiedContextDecision()));
-        Assert.Empty(observed);
-        Assert.False(InvocationBoot.TryEmitRootAdmissionFacts(
-            new JsonObject { ["input"] = "uncompiled" }, observed.Add));
-        Assert.Empty(observed);
-    }
-
-    [Fact]
-    public void A_verified_trusted_context_emits_the_correlation_capture_beside_the_ingress_admission()
-    {
-        var observed = new List<JsonObject>();
-        Assert.True(InvocationBoot.TryEmitRootAdmissionFacts(
-            Plan(), observed.Add, trustedDecision: VerifiedContextDecision()));
-
-        Assert.Equal(2, observed.Count);
-        Assert.Equal(IngressRecordType, observed[0]["observationType"]!.GetValue<string>());
-        var correlation = observed[1];
-        Assert.Equal(
-            ["observationType", "rootExecutionId", "correlationRef", "kind", "occurredAt"],
-            correlation.Select(member => member.Key));
-        Assert.Equal(CorrelationRecordType, correlation["observationType"]!.GetValue<string>());
-        Assert.Equal("execution:graph:envelope", correlation["rootExecutionId"]!.GetValue<string>());
-        Assert.Equal(ContextSession, correlation["correlationRef"]!.GetValue<string>());
-        Assert.Equal(KindFor(CorrelationRecordType), correlation["kind"]!.GetValue<string>());
-        Assert.False(string.IsNullOrEmpty(correlation["occurredAt"]!.GetValue<string>()));
-        // Grouping only: the correlation fact carries no parent facts and no
-        // causal edge members.
-        Assert.Null(correlation["parentRootExecutionId"]);
-        Assert.Null(correlation["invokingCellId"]);
-        Assert.Null(correlation["invokingCellExecutionId"]);
-    }
-
-    [Fact]
-    public void No_correlation_fact_is_emitted_without_a_verified_context()
-    {
-        var observed = new List<JsonObject>();
-        var refused = TrustedInvocationAuthority.VerifyTrustedInvocation(null, new JsonObject(), null, null);
-        Assert.Equal(TrustedInvocationAuthority.Deny, refused["disposition"]!.GetValue<string>());
-
-        Assert.True(InvocationBoot.TryEmitRootAdmissionFacts(Plan(), observed.Add, trustedDecision: refused));
-        var ingress = Assert.Single(observed);
-        Assert.Equal(IngressRecordType, ingress["observationType"]!.GetValue<string>());
     }
 
     [Fact]
@@ -337,44 +248,6 @@ public sealed class ExecutionFactEnvelopeConformanceTests
     }
 
     [Fact]
-    public void Emitted_failure_testimony_carries_kind_occurredAt_and_the_run_root()
-    {
-        var observed = new List<JsonObject>();
-        TestimonySink(observed)(GraphObservationFailures.Record(
-            "cell-execution", "CELL_EXECUTION_FAILED", "boom",
-            new JsonObject { ["rootExecutionId"] = "execution:graph:envelope" }));
-
-        var failure = Assert.Single(observed);
-        Assert.Equal("CELL_EXECUTION_FAILED", failure["failureCode"]!.GetValue<string>());
-        Assert.Equal(KindFor("execution-failure-testimony.v1"), failure["kind"]!.GetValue<string>());
-        Assert.Equal(failure["observedAt"]!.GetValue<string>(), failure["occurredAt"]!.GetValue<string>());
-        Assert.Equal("execution:graph:envelope", failure["rootExecutionId"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public void Emitted_edge_testimony_carries_the_shared_testimony_kind()
-    {
-        var observed = new List<JsonObject>();
-        var sink = KernelObservation.CreateTestimonySink(
-            new HashSet<string>(StringComparer.Ordinal) { "scenario" },
-            new Dictionary<string, string?>(StringComparer.Ordinal),
-            () => true,
-            observed.Add);
-
-        sink(new JsonObject
-        {
-            ["testimonyType"] = "edge-execution-testimony.v1",
-            ["edgeId"] = "edge:envelope",
-            ["sourceCellExecutionId"] = "execution:graph:envelope:cell:scenario:envelope:1",
-            ["destinationCellId"] = "cell:scenario:envelope"
-        });
-
-        var edge = Assert.Single(observed);
-        Assert.Equal(KindFor("edge-execution-testimony.v1"), edge["kind"]!.GetValue<string>());
-        Assert.Equal(edge["observedAt"]!.GetValue<string>(), edge["occurredAt"]!.GetValue<string>());
-    }
-
-    [Fact]
     public async Task Under_SIDEFX_OBSERVE_the_emitted_json_keeps_the_envelope_members()
     {
         var writer = new StringWriter();
@@ -531,60 +404,6 @@ public sealed class ExecutionFactEnvelopeConformanceTests
             new JsonObject(),
             onObservation: observed is null ? null : observed.Add,
             rootExecutionId: rootExecutionId);
-    }
-
-    // A verified trusted context through the authority's own seal/verify
-    // helpers: the decision carries the validated session the correlation
-    // capture emits.
-    private static JsonObject VerifiedContextDecision()
-    {
-        var business = new JsonObject
-        {
-            ["object"] = "capability",
-            ["verb"] = "invoke",
-            ["subject"] = "envelope",
-            ["input"] = new JsonObject { ["question"] = "correlation" }
-        };
-        var claim = new JsonObject
-        {
-            ["contextRef"] = "context:envelope-capture",
-            ["version"] = TrustedInvocationAuthority.ContextVersion,
-            ["subject"] = "subject:envelope",
-            ["session"] = ContextSession,
-            ["issuer"] = "https://identity.example.test",
-            ["audience"] = "sda-public-api",
-            ["issuedAt"] = "2026-10-14T00:00:00.000Z",
-            ["expiresAt"] = "2026-10-14T01:00:00.000Z",
-            ["scope"] = new JsonObject
-            {
-                ["namespace"] = null,
-                ["capabilityId"] = "envelope",
-                ["scenarioId"] = null,
-                ["operation"] = "invoke"
-            },
-            ["authority"] = new JsonObject
-            {
-                ["generation"] = "generation:envelope",
-                ["requestDigest"] = TrustedInvocationAuthority.RequestDigest(business)
-            },
-            ["budgets"] = new JsonObject { ["effects"] = 1, ["steps"] = 2, ["timeMs"] = 60000 },
-            ["policy"] = new JsonObject { ["policyId"] = "policy:envelope", ["revision"] = "1" },
-            ["delegation"] = null
-        };
-        var sealedContext = TrustedInvocationAuthority.SealTrustedInvocationContext(claim, ChannelKey, KeyId);
-        var decision = TrustedInvocationAuthority.VerifyTrustedInvocation(
-            sealedContext,
-            TrustedInvocationAuthority.InvocationFraming("envelope", null, null, "invoke"),
-            new JsonObject
-            {
-                ["generation"] = "generation:envelope",
-                ["requestDigest"] = TrustedInvocationAuthority.RequestDigest(business)
-            },
-            new JsonObject { ["channelKey"] = ChannelKey, ["keyId"] = KeyId },
-            ContextNow);
-        Assert.Equal(TrustedInvocationAuthority.Allow, decision["disposition"]!.GetValue<string>());
-        Assert.Equal(ContextSession, decision["session"]!.GetValue<string>());
-        return decision;
     }
 
     private static JsonObject Cell(string cellId, string altitude, string inputContract, string outcomeContract, bool terminal) => new()

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/execution-correlation-capture.v1.schema.json",
+  "title": "SDA execution correlation capture v1",
+  "description": "The carried session capture (conformance/corpus/runtime-facts/execution-fact-kinds.v1.json, recordTypes execution-correlation-capture.v1): emitted beside the root's ingress admission only where the invocation verified a trusted context that carries a session reference. It carries the validated session reference and the authorized root identity, flat. Grouping only: it names no parent fact and no causal edge. A nested child never emits it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["observationType", "rootExecutionId", "correlationRef"],
+  "properties": {
+    "observationType": { "const": "execution-correlation-capture.v1" },
+    "rootExecutionId": { "type": "string", "minLength": 1 },
+    "correlationRef": { "type": "string", "minLength": 1 },
+    "kind": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/kind" },
+    "occurredAt": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/instant" }
+  },
+  "examples": [
+    {
+      "observationType": "execution-correlation-capture.v1",
+      "rootExecutionId": "execution:graph:envelope",
+      "correlationRef": "session:envelope-capture"
+    }
+  ]
+}

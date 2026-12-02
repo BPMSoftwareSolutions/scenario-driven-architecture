@@ -212,24 +212,6 @@ public final class KernelEntryConformanceSuite {
             check(!JsonDocuments.compact(filtered).contains("secret"), "no undeclared member leaves");
         });
 
-        suite.run("the testimony sink admits only selected altitudes and declared edges", () -> {
-            List<Map<String, Object>> observed = new ArrayList<>();
-            var sink = KernelObservation.createTestimonySink(Set.of("scenario"),
-                Map.of("cell:scenario", "scenario", "cell:mechanic", "mechanic"), () -> false, observed::add);
-            sink.accept(new LinkedHashMap<>(Map.of("testimonyType", "cell-execution-testimony.v1",
-                "cellId", "cell:mechanic", "cellAltitude", "mechanic")));
-            sink.accept(new LinkedHashMap<>(Map.of("testimonyType", "cell-execution-testimony.v1",
-                "cellId", "cell:scenario", "cellAltitude", "scenario")));
-            sink.accept(new LinkedHashMap<>(Map.of("testimonyType", "edge-execution-testimony.v1", "edgeId", "edge:mechanic",
-                "destinationCellId", "cell:mechanic", "admissionDisposition", "admitted")));
-            sink.accept(new LinkedHashMap<>(Map.of("testimonyType", "edge-execution-testimony.v1", "edgeId", "edge:scenario",
-                "destinationCellId", "cell:scenario", "admissionDisposition", "admitted")));
-            List<Object> ids = new ArrayList<>();
-            for (Map<String, Object> entry : observed) ids.add(entry.containsKey("cellId") ? entry.get("cellId") : entry.get("edgeId"));
-            assertJson(List.of("cell:scenario", "edge:scenario"), ids, "admitted testimony");
-            for (Map<String, Object> entry : observed) check(entry.get("observedAt") != null, "emission time");
-        });
-
         for (String verb : List.of("observe", "unknown-operation")) {
             int expected = "observe".equals(verb) ? 0 : 2;
             suite.run("machine presentation without capture emits no timing: " + verb, () -> {
