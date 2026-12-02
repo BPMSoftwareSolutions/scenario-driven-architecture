@@ -7,52 +7,66 @@ namespace ScenarioKernel.Bootstrap;
 /// (kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json).
 /// The one shared kind mapping
 /// (conformance/corpus/runtime-facts/execution-fact-kinds.v1.json) is the
-/// specification: this seam stamps the members the C# runtime genuinely holds
-/// as facts — the declared kind of the record it emits, and occurredAt (the
-/// record's own observed-at instant where it already stamps one for the same
-/// occurrence, otherwise the emission instant). runId, recordedAt and eventId
-/// are the admitting host's stamps and are never minted here; admissionRef and
-/// authorityRevision are absent because this runtime holds neither. A record
-/// type the shared mapping does not name is a mapping gap: it is emitted
-/// untouched rather than with a guessed kind.
+/// specification, consumed at emission with no second copy kept here: this seam
+/// stamps the members the C# runtime genuinely holds as facts — the declared
+/// kind of the record it emits, and occurredAt (the record's own observed-at
+/// instant where it already stamps one for the same occurrence, otherwise the
+/// emission instant). runId, recordedAt and eventId are the admitting host's
+/// stamps and are never minted here; admissionRef and authorityRevision are
+/// absent because this runtime holds neither. A record type the shared mapping
+/// does not name is a mapping gap: it is emitted without a guessed kind.
 /// </summary>
 public static class ExecutionFactEnvelope
 {
-    // The shared mapping's record types for this runtime's emitted facts; the
-    // corpus is the specification and the conformance suite pins these rows to
-    // it. A record type absent here is a mapping gap and is never guessed.
-    private static readonly Dictionary<string, string> KindByRecordType = new(StringComparer.Ordinal)
+    public const string KindsConformanceType = "kernel-execution-fact-kinds-conformance.v1";
+    public const string KindsReference = "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json";
+
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> DeclaredKinds = new(ReadDeclaredKinds);
+
+    /// <summary>The declared record-type to execution-fact kind mapping, read
+    /// once from the nearest kernel root that holds the shared mapping. A
+    /// mapping that cannot be read, or is not the declared conformance
+    /// document, resolves to no kinds: the fact keeps its gap and no kind is
+    /// guessed.</summary>
+    public static IReadOnlyDictionary<string, string> Kinds() => DeclaredKinds.Value;
+
+    /// <summary>The declared mapping of one parsed conformance document.</summary>
+    public static IReadOnlyDictionary<string, string> KindsFrom(JsonNode? document)
     {
-        ["nested-capability-invocation.v1"] = "admission",
-        ["execution-ingress-capture.v1"] = "admission",
-        ["execution-graph-captured.v1"] = "activity",
-        ["cell-execution-testimony.v1"] = "testimony",
-        ["edge-execution-testimony.v1"] = "testimony",
-        ["execution-failure-testimony.v1"] = "failure",
-        ["execution-correlation-capture.v1"] = "correlation",
-        ["execution-outcome-returned.v1"] = "return"
-    };
+        var mapping = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (document is not JsonObject declared || StringMember(declared, "conformanceType") != KindsConformanceType)
+            return mapping;
+        foreach (var item in declared["recordTypes"] as JsonArray ?? [])
+        {
+            if (item is JsonObject record
+                && StringMember(record, "recordType") is { } recordType
+                && StringMember(record, "kind") is { } kind)
+                mapping[recordType] = kind;
+        }
+        return mapping;
+    }
 
     /// <summary>The shared mapping's kind for one declared record type, or null
     /// when the mapping does not name the type.</summary>
     public static string? KindOf(string? recordType) =>
-        recordType is not null && KindByRecordType.TryGetValue(recordType, out var kind) ? kind : null;
+        recordType is not null && Kinds().TryGetValue(recordType, out var kind) ? kind : null;
 
-    /// <summary>Stamps the producer-held envelope members on one emitted fact:
-    /// the declared kind for its record type where the shared mapping declares
-    /// one, and occurredAt - the fact's own observedAt instant where it already
-    /// stamps one for the same occurrence, otherwise the emission instant.
-    /// The fact's own observationType/testimonyType is never replaced, and an
-    /// unmapped record type is returned untouched as a mapping finding.</summary>
+    /// <summary>Stamps the producer-held envelope members on a copy of one
+    /// emitted fact: the declared kind for its record type where the shared
+    /// mapping declares one, and occurredAt - the fact's own observedAt instant
+    /// where it already stamps one for the same occurrence, otherwise the
+    /// emission instant. The fact's own observationType/testimonyType is never
+    /// replaced, an unmapped record type keeps no kind (a mapping finding), and
+    /// the fact given is left unchanged.</summary>
     public static JsonObject Stamp(JsonObject fact)
     {
-        if (KindOf(RecordType(fact)) is not { } kind) return fact;
-        fact["kind"] = kind;
-        if (fact["occurredAt"] is null)
-            fact["occurredAt"] = fact["observedAt"] is JsonValue observed && observed.TryGetValue<string>(out var instant)
+        var stamped = (JsonObject)fact.DeepClone();
+        if (KindOf(RecordType(stamped)) is { } kind) stamped["kind"] = kind;
+        if (stamped["occurredAt"] is null)
+            stamped["occurredAt"] = StringMember(stamped, "observedAt") is { Length: > 0 } instant
                 ? instant
                 : KernelObservation.Timestamp();
-        return fact;
+        return stamped;
     }
 
     /// <summary>The invocation's declared outcome resolved and captured: the
@@ -60,24 +74,25 @@ public static class ExecutionFactEnvelope
     /// runtime-facts request R8; the envelope's outcome-honesty rule). The
     /// instance's own root rides flat - the carried root of a request-named
     /// nested child or the captured canonical graph's run default - and an
-    /// execution whose root the runtime does not hold emits nothing rather
-    /// than a synthesized root. The outcome contract identity is the resolved
-    /// outcome's own declared contract where it holds one (the graph
-    /// scheduler's record carries its terminal outcome as the `outcome`
-    /// member; any other carrier result is itself the declared outcome, the
-    /// ScenarioOutput law); the carrier disposition and outcome variant ride
-    /// where the carrier holds them. A member genuinely not held stays
-    /// absent, never synthesized. Process completion, exit zero, an idle
+    /// execution whose root the runtime does not hold (absent, empty or not a
+    /// string) emits nothing rather than a synthesized root. The outcome
+    /// contract identity is the resolved outcome's own declared contract where
+    /// it holds one (the graph scheduler's record carries its terminal outcome
+    /// as the `outcome` member; any other carrier result is itself the declared
+    /// outcome, the ScenarioOutput law); the carrier disposition and outcome
+    /// variant ride where the carrier holds them. A member genuinely not held
+    /// stays absent, never synthesized. Process completion, exit zero, an idle
     /// stream and disconnection never produce this fact: it exists only where
-    /// the invocation's declared result was captured, and its absence means
-    /// no captured outcome and establishes nothing.</summary>
-    public static JsonObject? OutcomeReturnedFact(JsonNode? result, string? rootExecutionId)
+    /// the invocation's declared result was captured, and its absence means no
+    /// captured outcome and establishes nothing.</summary>
+    public static JsonObject? OutcomeReturnedFact(JsonNode? result, JsonNode? rootExecutionId)
     {
-        if (string.IsNullOrEmpty(rootExecutionId)) return null;
+        if (rootExecutionId is not JsonValue rootValue
+            || !rootValue.TryGetValue<string>(out var root) || root.Length == 0) return null;
         var fact = new JsonObject
         {
             ["observationType"] = "execution-outcome-returned.v1",
-            ["rootExecutionId"] = rootExecutionId
+            ["rootExecutionId"] = root
         };
         if (result is JsonObject record)
         {
@@ -100,4 +115,23 @@ public static class ExecutionFactEnvelope
 
     private static string? StringMember(JsonObject fact, string member) =>
         fact[member] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    // The kernel root that holds the shared mapping: the nearest ancestor of
+    // this kernel's base directory that carries the declared mapping document.
+    private static IReadOnlyDictionary<string, string> ReadDeclaredKinds()
+    {
+        try
+        {
+            for (var current = new DirectoryInfo(AppContext.BaseDirectory); current is not null; current = current.Parent)
+            {
+                var candidate = Path.Combine(current.FullName, KindsReference.Replace('/', Path.DirectorySeparatorChar));
+                if (File.Exists(candidate)) return KindsFrom(JsonNode.Parse(File.ReadAllText(candidate)));
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            // A mapping that cannot be read resolves to no kinds: no kind is guessed.
+        }
+        return new Dictionary<string, string>(StringComparer.Ordinal);
+    }
 }

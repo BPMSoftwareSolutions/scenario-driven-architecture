@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/kernel/conformance-bridge-request.v1.schema.json",
   "title": "Conformance bridge request",
-  "description": "One line of newline-delimited JSON the conformance driver writes to a target's bridge. invoke asks the bridge to resolve the operation through its conformance bindings and call it with the input, creating the named instance first (with the configuration) when the operation is a factory. release ends an instance. The bridge answers every request exactly once, with the same requestId.",
+  "description": "One line of newline-delimited JSON (a line ends at a line feed and nowhere else; U+2028 and U+2029 are written escaped, since some line readers break at them) the conformance driver writes to a target's bridge. invoke asks the bridge to resolve the operation through its conformance bindings and call it with the input, creating the named instance first (with the configuration) when the operation is a factory. release ends an instance. The bridge answers every request exactly once, with the same requestId.",
   "oneOf": [
     {
       "title": "invoke",

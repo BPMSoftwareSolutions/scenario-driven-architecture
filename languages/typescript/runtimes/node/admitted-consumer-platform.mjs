@@ -310,7 +310,9 @@ async function executeLinearPlan(application, input, options = {}) {
       testArtifactRootMarker: options.testArtifactRootMarker
     } : undefined
   });
-  const missingProviders = plan.requiredProviderCapabilityIds.filter((capabilityId) =>
+  // A plan that declares no required providers pre-checks none; each binding
+  // still resolves its own provider when it runs (as the other kernels do).
+  const missingProviders = (plan.requiredProviderCapabilityIds ?? []).filter((capabilityId) =>
     ![mechanics.contractAdmissions, mechanics.eventPorts, mechanics.stateProjections]
       .some((registry) => registry.has(capabilityId)));
   if (missingProviders.length > 0) throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${missingProviders.join(",")}'`);

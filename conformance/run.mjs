@@ -13,7 +13,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import {
@@ -79,12 +78,33 @@ for (const command of bindings.bridge.build) {
   }
 }
 
+const [program, ...args] = words(bindings.bridge.command);
+let nextRequestId = 1;
+
+// A protocol line ends at a line feed and nowhere else: some line readers also
+// break at U+2028 and U+2029, which JSON text may carry raw, so requests escape
+// them and answers are split here by line feed alone. Every bridge's answers
+// and requests go through these two.
+const LINE_SEPARATORS = new RegExp(`[${String.fromCharCode(0x2028, 0x2029)}]`, 'gu');
+const protocolLine = message => JSON.stringify(message)
+  .replace(LINE_SEPARATORS, character => `\\u${character.charCodeAt(0).toString(16)}`) + '\n';
+function onLines(stream, listener) {
+  let buffered = '';
+  stream.setEncoding('utf8');
+  stream.on('data', chunk => {
+    buffered += chunk;
+    for (let end = buffered.indexOf('\n'); end >= 0; end = buffered.indexOf('\n')) {
+      const line = buffered.slice(0, end).replace(/\r$/, '');
+      buffered = buffered.slice(end + 1);
+      if (line.trim().length > 0) listener(line);
+    }
+  });
+}
+
 // One bridge process per distinct vector environment, started when a vector
 // first needs it: the bridge of a vector that declares no environment runs in
 // the driver's own environment, and a vector's declared variables are added to
 // it for that vector's bridge. Every bridge is ended at the end of the run.
-const [program, ...args] = words(bindings.bridge.command);
-let nextRequestId = 1;
 const bridges = new Map();
 function bridgeFor(environment) {
   const key = JSON.stringify(Object.keys(environment).sort().map(name => [name, environment[name]]));
@@ -107,7 +127,7 @@ function startBridge(environment) {
   };
   bridge.on('error', error => { ended = `BRIDGE_START_FAILED: ${error.message}`; failPending(ended); });
   bridge.on('exit', code => { ended = `BRIDGE_EXITED: ${code}`; failPending(ended); });
-  readline.createInterface({ input: bridge.stdout }).on('line', line => {
+  onLines(bridge.stdout, line => {
     let answer;
     try { answer = JSON.parse(line); } catch { failPending(`BRIDGE_ANSWER_NOT_JSON: ${line.slice(0, 200)}`); return; }
     if (!answerHolds(answer)) { failPending(`BRIDGE_ANSWER_VIOLATES_CONTRACT: ${line.slice(0, 200)}\n${formatErrors(answerHolds.errors)}`); return; }
@@ -127,7 +147,7 @@ function startBridge(environment) {
         reject(new Error(`BRIDGE_ANSWER_TIMEOUT after ${ANSWER_TIMEOUT_MS} ms`));
       }, ANSWER_TIMEOUT_MS);
       pending.set(message.requestId, { resolve, reject, timer });
-      bridge.stdin.write(JSON.stringify(message) + '\n');
+      bridge.stdin.write(protocolLine(message));
     });
   };
   return { ask, end: () => bridge.stdin.end() };

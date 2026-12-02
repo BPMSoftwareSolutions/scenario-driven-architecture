@@ -146,7 +146,15 @@ Where each kernel keeps the lifetime:
       connection of its own. The estate connection now issues its own `BEGIN TRANSACTION` and
       rollback, as C#'s `SqlTransaction` does, because mssql-jdbc's auto-commit off is
       `implicit_transactions`, under which a transaction-owned applock is refused. Provider tests: 67/67.
-- [ ] Host: Java programs for the five csharp-only declared programs, and Java ports of the ten
+- [x] Java trace encoding exposed a difference in the existing `json-text` parameter. For an
+      input array holding `1e-05` and `-0`, C# passed the original number tokens to the provider.
+      Java passed `0.00001` and `0`, changing the content digest. Java's parser now retains those
+      spellings for compact serialization. Canonical serialization still uses the numeric value.
+      The host supplies string escaping and compression through its declared program. The Java
+      declared-provider conformance suite checks the number tokens and canonical form. The host
+      compares its Java results with C# on macOS and Linux x86_64. Node and Python have no
+      declared trace encoder in this host.
+- [ ] Host: Java programs for the four remaining csharp-only declared programs, and Java ports of the ten
       `Sfx.HostedProviders.dll` modules.
 - [ ] Parity acceptance: the same delivery through a C# kernel and a Java kernel gives the same answer
       against the live estate.

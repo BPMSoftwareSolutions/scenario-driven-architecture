@@ -1,0 +1,85 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-execution-fact-stamp.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/execution-fact-envelope.mjs",
+      "providerExport": "stampExecutionFact",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "fact"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-execution-outcome-returned-fact.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/execution-fact-envelope.mjs",
+      "providerExport": "outcomeReturnedFact",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "result"
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-canonical-document-digest.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/canonical-application-digest.mjs",
+      "providerExport": "canonicalApplicationDigest",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "document"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-projected-capability-invocation.v1",
+      "effectClassification": "effect",
+      "providerModule": "runtimes/node/projected-capability-invocation-provider.mjs",
+      "providerExport": "invokeProjectedCapability",
+      "arguments": [
+        {
+          "from": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "state"
+        },
+        {
+          "from": "input",
+          "path": "context"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-identity-admitted.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/cli-invocation-contract.mjs",
+      "providerExport": "declaredIdentityAdmitted",
+      "arguments": [
+        {
+          "from": "configuration",
+          "path": "contract"
+        },
+        {
+          "from": "input",
+          "path": "object"
+        },
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    }
+  ]
+}

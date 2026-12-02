@@ -9,6 +9,11 @@ the emission instant where it stamps none), and the root execution identity the
 invocation carries. ``runId``, ``recordedAt`` and ``eventId`` are the admitting
 host's stamps and never originate in the producer; ``admissionRef`` and
 ``authorityRevision`` stay absent where the runtime genuinely holds none.
+
+The stamp and the return fact as pure functions are the conformance suites
+``execution-fact-stamp.v1`` and ``execution-outcome-returned-fact.v1``; these
+cases hold the emitters (nested admission, testimony sink, boot capture and
+outcome resolution) and the observation allowlist.
 """
 
 from __future__ import annotations
@@ -32,7 +37,6 @@ from scenario_kernel.kernel.bootstrap.invocation_boot import (
 from scenario_kernel.kernel.bootstrap.observation import (
     create_observation_filter,
     create_testimony_sink,
-    execution_fact_kind,
     stamp_execution_fact,
 )
 from scenario_kernel.kernel.bootstrap.trusted_invocation_authority import (
@@ -50,14 +54,6 @@ KIND_MAPPING_PATH = (
     REPOSITORY_ROOT / "conformance" / "corpus" / "runtime-facts" / "execution-fact-kinds.v1.json"
 )
 KIND_MAPPING: dict[str, Any] = json.loads(KIND_MAPPING_PATH.read_text(encoding="utf-8"))
-ENVELOPE_AUTHORITY_PATH = (
-    REPOSITORY_ROOT
-    / "kernel"
-    / "semantic-authority"
-    / "execution"
-    / "execution-fact-envelope.semantic-authority.json"
-)
-ENVELOPE_AUTHORITY: dict[str, Any] = json.loads(ENVELOPE_AUTHORITY_PATH.read_text(encoding="utf-8"))
 NESTED_CORPUS: dict[str, Any] = json.loads(
     (REPOSITORY_ROOT / "conformance/corpus/nested-capability-observation/nested-invocation.v1.json")
     .read_text(encoding="utf-8")
@@ -112,27 +108,6 @@ def _nested_invoking_context(vector: Mapping[str, Any]) -> dict[str, Any]:
         "cellExecutionId": invoking["cellExecutionId"],
         "rootExecutionId": invoking["rootExecutionId"],
     }
-
-
-def test_the_runtime_consumes_the_one_shared_kind_mapping() -> None:
-    assert KIND_MAPPING["conformanceType"] == "kernel-execution-fact-kinds-conformance.v1"
-    assert KIND_MAPPING["memberName"]["kindMember"] == "kind"
-    assert KIND_MAPPING["kinds"] == ENVELOPE_AUTHORITY["rule"]["kindVocabulary"]
-    assert KIND_MAPPING["recordTypes"]
-    for record in KIND_MAPPING["recordTypes"]:
-        assert execution_fact_kind(record["recordType"]) == record["kind"], record["recordType"]
-    assert execution_fact_kind("unmapped-record-type.v1") is None
-    assert execution_fact_kind(None) is None
-
-
-def test_record_types_absent_from_the_mapping_keep_no_guessed_kind() -> None:
-    for record_type in ("delivery-phase", "some-future-record.v1"):
-        assert execution_fact_kind(record_type) is None
-        stamped = stamp_execution_fact(
-            {"observationType": record_type, "observedAt": "2026-10-14T00:00:00.000Z"}
-        )
-        assert "kind" not in stamped
-        assert stamped["occurredAt"] == stamped["observedAt"]
 
 
 def test_emitted_nested_admission_carries_the_declared_envelope() -> None:

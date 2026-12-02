@@ -6,13 +6,10 @@ using Xunit;
 namespace ScenarioKernel.ConformanceTests;
 
 /// <summary>
-/// The shared request-named capability invocation corpus
-/// (conformance/corpus/request-named-capability-invocation/request-named-invocation.v1.json)
-/// is the specification for the native C# request-named provider: every declared
-/// refusal vector raises the exact declared code before any authority read, and
-/// every declared scenario-output vector resolves through
-/// <see cref="KernelEntry.ScenarioOutput"/>. The vectors are language-neutral;
-/// the Node and Python bindings run the same file.
+/// The native C# request-named provider's wiring: the nested session seam, the
+/// nested admission and its minted roots, and the registry identities. The
+/// corpus's refusal and scenario-output vectors run in the conformance suites
+/// request-named-invocation-refusals.v1 and scenario-output.v1.
 /// </summary>
 public sealed class RequestNamedCapabilityInvocationProviderTests
 {
@@ -238,15 +235,6 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
         return ids;
     }
 
-    public static TheoryData<string> ScenarioOutputVectorIds()
-    {
-        var ids = new TheoryData<string>();
-        foreach (var vector in Vectors)
-            if (vector!["family"]!.GetValue<string>() == "scenario-output")
-                ids.Add(vector["vectorId"]!.GetValue<string>());
-        return ids;
-    }
-
     private static CarrierContext Carrier(
         IEnumerable<string>? invocationChain = null,
         KernelHostBindings? host = null,
@@ -268,32 +256,6 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
             carrier.SessionEvidence = new ReadSessionEvidence();
         }
         return carrier;
-    }
-
-    [Fact]
-    public void Corpus_counts_match_the_declared_vectors()
-    {
-        var counts = Corpus.Value["counts"]!.AsObject();
-        Assert.Equal(counts["total"]!.GetValue<int>(), Vectors.Count);
-        var byFamily = Vectors
-            .GroupBy(vector => vector!["family"]!.GetValue<string>())
-            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
-        foreach (var (family, count) in byFamily)
-            Assert.Equal(counts[family]!.GetValue<int>(), count);
-    }
-
-    [Theory]
-    [MemberData(nameof(RefusalVectorIds))]
-    public async Task Refusal_vector_raises_the_declared_code(string vectorId)
-    {
-        var vector = Vector(vectorId);
-        var invocationChain = (vector["invocationChain"] as JsonArray)?
-            .Select(item => item!.GetValue<string>()) ?? null;
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await RequestNamedCapabilityInvocationProvider.InvokeRequestNamedCapability(
-                vector["configuration"]!.AsObject(), vector["input"]?.DeepClone(), null, Carrier(invocationChain),
-                CancellationToken.None));
-        Assert.Equal(vector["expectedCode"]!.GetValue<string>(), error.Message);
     }
 
     private static readonly Lazy<JsonObject> Identities = new(() =>
@@ -377,15 +339,5 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
                 await mechanic!((JsonObject)vector["configuration"]!.DeepClone(), vector["input"]?.DeepClone(), new JsonObject()));
             Assert.True(vector["expectedCode"]!.GetValue<string>() == error.Message, $"{platformCapabilityId}: {error.Message}");
         }
-    }
-
-    [Theory]
-    [MemberData(nameof(ScenarioOutputVectorIds))]
-    public void Scenario_output_vector_resolves_the_declared_output(string vectorId)
-    {
-        var vector = Vector(vectorId);
-        var output = KernelEntry.ScenarioOutput(vector["outcome"]!.AsObject());
-        Assert.True(JsonNode.DeepEquals(output, vector["expectedOutput"]),
-            $"{vectorId}: expected {vector["expectedOutput"]?.ToJsonString() ?? "null"} observed {output?.ToJsonString() ?? "null"}");
     }
 }

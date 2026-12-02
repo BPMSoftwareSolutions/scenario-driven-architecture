@@ -1,0 +1,241 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/cli-identity-admitted.v1",
+  "operation": "sda-kernel-cli-identity-admitted.v1",
+  "subject": {
+    "meaning": "Whether the CLI invocation contract's declared identity expression for an addressed object admits a value: the entry's subject admission. An object the contract does not name is admitted by the declared capability expression."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/kernel/cli-invocation-contract.v1.json"
+    },
+    "contract": {
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    }
+  },
+  "configurations": {
+    "admitted": {
+      "contract": {
+        "$document": "contract"
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "the-expected-answer-restates-expect",
+      "question": "How does a vector declare the corpus's ADMITTED or REFUSED?",
+      "ruling": "As the boolean answer (ADMITTED is true), as cli-input-type-offered.v1 declares OFFERED.",
+      "rationale": "The comparison holds JSON values; the corpus's expect is a label, so the suite states its value once."
+    },
+    {
+      "id": "only-a-string-is-an-identity",
+      "question": "What does the admission answer for a value that is not a string?",
+      "ruling": "false: an identity is a string, and no target coerces another value to one.",
+      "rationale": "The entry only ever offers a command-line operand; the JSON entry must not admit what the CLI cannot carry."
+    },
+    {
+      "id": "the-expression-matches-the-whole-value",
+      "question": "Does an identity followed by a line terminator satisfy an expression anchored with $?",
+      "ruling": "No: the declared expression must match the whole value, so a trailing line terminator is refused on every target.",
+      "rationale": "Several regular-expression dialects let $ match before a final line terminator; the contract declares one identity grammar, and no entry may admit an operand another target refuses."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "identity-capability-admitted",
+      "purpose": "identity capability admitted",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "object": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.4.identity.object"
+            },
+            "value": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.4.identity.value"
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "identity-capability-refused",
+      "purpose": "identity capability refused",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "object": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.5.identity.object"
+            },
+            "value": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.5.identity.value"
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "identity-provider-admitted",
+      "purpose": "identity provider admitted",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "object": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.6.identity.object"
+            },
+            "value": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.6.identity.value"
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "identity-media-admitted",
+      "purpose": "identity media admitted",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "object": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.7.identity.object"
+            },
+            "value": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.7.identity.value"
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "identity-media-refused",
+      "purpose": "identity media refused",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "object": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.8.identity.object"
+            },
+            "value": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.8.identity.value"
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "identity-undeclared-object-uses-the-capability-expression",
+      "purpose": "an object the contract does not name is admitted by the declared capability expression",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "object": "scenario",
+            "value": "say-hello-world"
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "identity-undeclared-object-refused-by-the-capability-expression",
+      "purpose": "an object the contract does not name is refused where the capability expression refuses",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "object": "scenario",
+            "value": "Say-Hello-World"
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "identity-not-a-string-refused",
+      "purpose": "only a string is an identity",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "object": "capability",
+            "value": 7
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "identity-trailing-line-terminator-refused",
+      "purpose": "the expression must match the whole value, so a trailing line terminator is refused",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "object": "capability",
+            "value": "say-hello-world\n"
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    }
+  ]
+}

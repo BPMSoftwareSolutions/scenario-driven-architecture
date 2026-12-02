@@ -446,16 +446,6 @@ test("an unresolved reference refuses and a divergent digest refuses before comp
     /PROJECTED_CAPABILITY_APPLICATION_DIGEST_MISMATCH/);
 });
 
-test("a reference form with no resolver bound fails closed", async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-application-reference-missing-"));
-  const child = writeChildApplication(directory);
-  fs.rmSync(directory, { recursive: true, force: true });
-  const provider = createProjectedCapabilityInvocationProvider({});
-  await assert.rejects(
-    provider({ childRequest: {} }, portContext("/unused", declaredPortConfiguration(child, applicationReference("fixture:child", declaredApplication(child))))),
-    /PROJECTED_CAPABILITY_APPLICATION_REFERENCE_MISSING/);
-});
-
 test("a declared plan resolves a nested reference entry and a port configuration applicationRef", async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-application-reference-plan-"));
   const child = writeChildApplication(directory);
@@ -540,27 +530,22 @@ async function refuseWith(provider, configuration, refusalCode) {
     new RegExp(refusalCode));
 }
 
+// The canonical-digest, inline-parity and reference-missing vectors run in the
+// conformance suites canonical-document-digest.v1 and
+// projected-capability-invocation.v1; the vectors that need a host resolver
+// stay here until a suite can declare one.
+const nativeVector = vector => vector.assertion !== "canonical-digest" && vector.assertion !== "inline-outcome"
+  && !(vector.assertion === "refusal" && vector.refusalCode.endsWith("_REFERENCE_MISSING"));
+
 test("shared projected-application-reference corpus vectors", async (t) => {
-  for (const vector of sharedReferenceCorpus.vectors) {
+  for (const vector of sharedReferenceCorpus.vectors.filter(nativeVector)) {
     await t.test(vector.vectorId, async () => {
-      if (vector.assertion === "canonical-digest") {
-        assert.equal(canonicalApplicationDigest(vector.document), vector.digest);
-        return;
-      }
       const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-shared-reference-"));
       try {
         const child = writeChildApplication(directory);
         fs.rmSync(directory, { recursive: true, force: true });
         const declared = declaredApplication(child);
         const reference = applicationReference("fixture:child", declared);
-        if (vector.assertion === "inline-outcome") {
-          const provider = createProjectedCapabilityInvocationProvider({});
-          const result = await provider(
-            { request: structuredClone(sharedReferenceCorpus.request) },
-            portContext("/unused", sharedPortConfiguration(child, { declaredApplication: declared })));
-          assert.deepEqual(result.outcomeValue, sharedReferenceCorpus.inlineOutcome);
-          return;
-        }
         if (vector.assertion === "reference-equivalence") {
           const referenced = await createProjectedCapabilityInvocationProvider({ resolveDeclaredApplication: async () => declared })(
             { request: structuredClone(sharedReferenceCorpus.request) },
@@ -621,11 +606,6 @@ test("shared projected-application-reference corpus vectors", async (t) => {
           await refuseWith(
             createProjectedCapabilityInvocationProvider({ resolveDeclaredApplication: async () => document }),
             sharedPortConfiguration(child, { applicationRef: applicationReference("fixture:a", document) }),
-            code);
-        } else if (code.endsWith("_REFERENCE_MISSING")) {
-          await refuseWith(
-            createProjectedCapabilityInvocationProvider({}),
-            sharedPortConfiguration(child, { applicationRef: reference }),
             code);
         } else {
           assert.fail(`Unknown refusal vector '${code}'.`);

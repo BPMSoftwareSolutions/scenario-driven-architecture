@@ -6,7 +6,6 @@
 // identity: everything it resolves is declared in the bindings document.
 import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline';
 import { resolveDeclaredProvider } from '../runtimes/node/declared-provider-operation.mjs';
 
 const root = process.env.SDA_CONFORMANCE_ROOT;
@@ -115,12 +114,30 @@ async function answer(request) {
   }
 }
 
-for await (const line of readline.createInterface({ input: process.stdin })) {
+// A protocol line ends at a line feed and nowhere else (some line readers also
+// break at U+2028 and U+2029, which JSON text may carry raw), and answers escape
+// those two characters so any reader sees one line.
+async function* protocolLines(stream) {
+  let buffered = '';
+  for await (const chunk of stream.setEncoding('utf8')) {
+    buffered += chunk;
+    for (let end = buffered.indexOf('\n'); end >= 0; end = buffered.indexOf('\n')) {
+      yield buffered.slice(0, end).replace(/\r$/, '');
+      buffered = buffered.slice(end + 1);
+    }
+  }
+  if (buffered.length > 0) yield buffered;
+}
+const LINE_SEPARATORS = new RegExp(`[${String.fromCharCode(0x2028, 0x2029)}]`, 'gu');
+const protocolLine = message => JSON.stringify(message)
+  .replace(LINE_SEPARATORS, character => `\\u${character.charCodeAt(0).toString(16)}`) + '\n';
+
+for await (const line of protocolLines(process.stdin)) {
   if (line.trim().length === 0) continue;
   let request;
   try { request = JSON.parse(line); } catch (error) {
-    process.stdout.write(JSON.stringify({ requestId: 1, fault: { code: 'REQUEST_NOT_JSON', message: error.message } }) + '\n');
+    process.stdout.write(protocolLine({ requestId: 1, fault: { code: 'REQUEST_NOT_JSON', message: error.message } }));
     continue;
   }
-  process.stdout.write(JSON.stringify(await answer(request)) + '\n');
+  process.stdout.write(protocolLine(await answer(request)));
 }
