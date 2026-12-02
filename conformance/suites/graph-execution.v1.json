@@ -2224,6 +2224,100 @@
           }
         }
       ]
+    },
+    {
+      "vectorId": "the-carrier-entry-stamps-plan-v4-for-a-graph-v2-carrier",
+      "purpose": "A carrier holding a compiled graph-v2 graph with its declared dispatch authorities is stamped plan v4, realized from the binding rule, admitted, and runs its one provider once.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant"
+      ],
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "targetId": "portable",
+              "overlayBindings": [
+                {
+                  "mechanicId": "sda-declarative-value-port.v1",
+                  "providerProfileId": "provider:cell:root.op",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ]
+            },
+            "input": {
+              "plan": {
+                "canonicalGraph": {
+                  "$document": "routes",
+                  "path": "carriers.compiled-v2-declared-dispatch.canonicalGraph"
+                }
+              },
+              "input": {
+                "request": 1
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:root.op",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root.op",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": {
+                      "request": 1
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "echo": {
+                      "request": 1
+                    }
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "echo": {
+                  "request": 1
+                }
+              },
+              "outcomeVariant": "TERMINAL"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:cell:root.op",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root.op",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": {
+                      "request": 1
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }

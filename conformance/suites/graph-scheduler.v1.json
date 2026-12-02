@@ -4388,6 +4388,380 @@
           }
         }
       ]
+    },
+    {
+      "vectorId": "a-compiled-graph-v2-executes-after-admission",
+      "purpose": "A graph-v2 graph the compiler emits from graph-v2 sources (plan v4) is admitted and runs its one provider once.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.compiled-v2"
+            },
+            "input": {
+              "request": 1
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:root.op",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root.op",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": {
+                      "request": 1
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "echo": {
+                      "request": 1
+                    }
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "echo": {
+                  "request": 1
+                }
+              },
+              "outcomeVariant": "TERMINAL"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:cell:root.op",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root.op",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": {
+                      "request": 1
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-observational-effect-descent-invokes-its-provider-once",
+      "purpose": "A compiled effect port descends to a provider cell and an observational physical cell: the provider runs once on the port input, the physical cell is never called and carries the provider's outcome, digest, bounded evidence and declared classification, and the operation returns it; no unbounded member reaches the testimony.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2.cellId",
+        "cellTestimony.3.cellId",
+        "cellTestimony.4",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1.edgeId",
+        "edgeTestimony.1.admissionDisposition",
+        "edgeTestimony.2.edgeId",
+        "edgeTestimony.2.admissionDisposition",
+        "edgeTestimony.3",
+        "cellTestimony.0.outcomeVariant",
+        "cellTestimony.0.outcomeDigest",
+        "cellTestimony.0.providerEvidence",
+        "cellTestimony.0.outcomeClassification",
+        "cellTestimony.1.outcomeVariant",
+        "cellTestimony.1.outcomeDigest",
+        "cellTestimony.1.providerEvidence",
+        "cellTestimony.1.outcomeClassification",
+        "cellTestimony.2.outcomeVariant",
+        "cellTestimony.2.outcomeDigest",
+        "cellTestimony.2.providerEvidence",
+        "cellTestimony.2.outcomeClassification"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.effect-descent-observational"
+            },
+            "input": {
+              "symbol": "AVGO"
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:provider:exchange",
+                  {
+                    "symbol": "AVGO"
+                  },
+                  {
+                    "cellId": "cell:provider:exchange",
+                    "rootInput": {
+                      "symbol": "AVGO"
+                    },
+                    "decompositionInput": {
+                      "symbol": "AVGO"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "outcomeVariant": "BOUND",
+                    "reachedStage": "credential-binding",
+                    "exchangeCount": 0,
+                    "transportDisposition": "denied",
+                    "redactionVerified": true,
+                    "httpStatus": 0,
+                    "credentialMaterial": "must-not-surface"
+                  },
+                  "outcomeVariant": "BOUND"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "outcomeVariant": "BOUND",
+                "reachedStage": "credential-binding",
+                "exchangeCount": 0,
+                "transportDisposition": "denied",
+                "redactionVerified": true,
+                "httpStatus": 0,
+                "credentialMaterial": "must-not-surface"
+              },
+              "outcomeVariant": "BOUND",
+              "observedPathDigest": "sha256:0c0335254aaf208b2bee957a541e5bae0c10dccfeaccb3c231c2e015111ee465",
+              "cellTestimony.0.cellId": "cell:provider:exchange",
+              "cellTestimony.1.cellId": "cell:physical:exchange",
+              "cellTestimony.2.cellId": "cell:mechanic:root.exchange",
+              "cellTestimony.3.cellId": "cell:scenario:root",
+              "cellTestimony.4": null,
+              "edgeTestimony.0.edgeId": "edge:descent:exchange",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1.edgeId": "edge:descent-return:exchange",
+              "edgeTestimony.1.admissionDisposition": "admitted",
+              "edgeTestimony.2.edgeId": "edge:return:root",
+              "edgeTestimony.2.admissionDisposition": "admitted",
+              "edgeTestimony.3": null,
+              "cellTestimony.0.outcomeVariant": "BOUND",
+              "cellTestimony.0.outcomeDigest": "sha256:7b94650f7ac056490e8765e9443594d1f3518c10ed2c5413d1e00fe1706fb082",
+              "cellTestimony.0.providerEvidence": {
+                "reachedStage": "credential-binding",
+                "exchangeCount": 0,
+                "transportDisposition": "denied",
+                "redactionVerified": true,
+                "httpStatus": 0
+              },
+              "cellTestimony.0.outcomeClassification": "success",
+              "cellTestimony.1.outcomeVariant": "BOUND",
+              "cellTestimony.1.outcomeDigest": "sha256:7b94650f7ac056490e8765e9443594d1f3518c10ed2c5413d1e00fe1706fb082",
+              "cellTestimony.1.providerEvidence": {
+                "reachedStage": "credential-binding",
+                "exchangeCount": 0,
+                "transportDisposition": "denied",
+                "redactionVerified": true,
+                "httpStatus": 0
+              },
+              "cellTestimony.1.outcomeClassification": "success",
+              "cellTestimony.2.outcomeVariant": "BOUND",
+              "cellTestimony.2.outcomeDigest": "sha256:7b94650f7ac056490e8765e9443594d1f3518c10ed2c5413d1e00fe1706fb082",
+              "cellTestimony.2.providerEvidence": null,
+              "cellTestimony.2.outcomeClassification": "success"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:cell:provider:exchange",
+                  {
+                    "symbol": "AVGO"
+                  },
+                  {
+                    "cellId": "cell:provider:exchange",
+                    "rootInput": {
+                      "symbol": "AVGO"
+                    },
+                    "decompositionInput": {
+                      "symbol": "AVGO"
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-executable-physical-cell-runs-with-the-port-input",
+      "purpose": "A compiled effect port that declares a primitive profile descends to an executable physical cell: it runs once on the provider cell's port input, carries its own bounded evidence, and the operation returns the provider's outcome.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2.cellId",
+        "cellTestimony.3.cellId",
+        "cellTestimony.4",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1.edgeId",
+        "edgeTestimony.1.admissionDisposition",
+        "edgeTestimony.2.edgeId",
+        "edgeTestimony.2.admissionDisposition",
+        "edgeTestimony.3",
+        "cellTestimony.2.outcomeVariant",
+        "cellTestimony.1.providerEvidence"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.effect-descent-executable"
+            },
+            "input": {
+              "symbol": "AVGO"
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:provider:exchange",
+                  {
+                    "symbol": "AVGO"
+                  },
+                  {
+                    "cellId": "cell:provider:exchange",
+                    "rootInput": {
+                      "symbol": "AVGO"
+                    },
+                    "decompositionInput": {
+                      "symbol": "AVGO"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "outcomeVariant": "BOUND",
+                    "reachedStage": "credential-binding"
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:physical:exchange",
+                  {
+                    "symbol": "AVGO"
+                  },
+                  {
+                    "cellId": "cell:physical:exchange",
+                    "rootInput": {
+                      "symbol": "AVGO"
+                    },
+                    "decompositionInput": {
+                      "symbol": "AVGO"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "outcomeVariant": "CREDENTIAL_NOT_AVAILABLE",
+                    "transportDisposition": "denied"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "outcomeVariant": "BOUND",
+                "reachedStage": "credential-binding"
+              },
+              "outcomeVariant": "BOUND",
+              "observedPathDigest": "sha256:56c81593815d95ecbac93448b98e9d7765ac3c9bb3272fe8497c20051fe6faff",
+              "cellTestimony.0.cellId": "cell:provider:exchange",
+              "cellTestimony.1.cellId": "cell:physical:exchange",
+              "cellTestimony.2.cellId": "cell:mechanic:root.exchange",
+              "cellTestimony.3.cellId": "cell:scenario:root",
+              "cellTestimony.4": null,
+              "edgeTestimony.0.edgeId": "edge:descent:exchange",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1.edgeId": "edge:descent-return:exchange",
+              "edgeTestimony.1.admissionDisposition": "admitted",
+              "edgeTestimony.2.edgeId": "edge:return:root",
+              "edgeTestimony.2.admissionDisposition": "admitted",
+              "edgeTestimony.3": null,
+              "cellTestimony.2.outcomeVariant": "BOUND",
+              "cellTestimony.1.providerEvidence": {
+                "transportDisposition": "denied"
+              }
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:cell:provider:exchange",
+                  {
+                    "symbol": "AVGO"
+                  },
+                  {
+                    "cellId": "cell:provider:exchange",
+                    "rootInput": {
+                      "symbol": "AVGO"
+                    },
+                    "decompositionInput": {
+                      "symbol": "AVGO"
+                    }
+                  }
+                ],
+                [
+                  "provider:cell:physical:exchange",
+                  {
+                    "symbol": "AVGO"
+                  },
+                  {
+                    "cellId": "cell:physical:exchange",
+                    "rootInput": {
+                      "symbol": "AVGO"
+                    },
+                    "decompositionInput": {
+                      "symbol": "AVGO"
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }

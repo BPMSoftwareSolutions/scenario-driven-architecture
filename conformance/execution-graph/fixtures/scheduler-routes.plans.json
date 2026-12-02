@@ -6616,6 +6616,908 @@
         "physicalCells": [],
         "physicalEdges": []
       }
+    },
+    "compiled-v2": {
+      "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v4",
+      "target": "portable",
+      "canonicalGraph": {
+        "graphType": "sda-semantic-execution-graph.v2",
+        "graphId": "graph:dispatch-v2",
+        "graphVersion": "1.0.0",
+        "rootCellId": "cell:scenario:root",
+        "authority": {
+          "capabilityId": "dispatch-v2",
+          "authorityDigest": "sha256:d12b825a3a115cc48fce53aea3f9437ca17387b620bc636f7a71f1b896474d7e",
+          "sourceRefs": [
+            "capability.authority.json"
+          ]
+        },
+        "cells": [
+          {
+            "cellId": "cell:root.op",
+            "semanticAddress": "dispatch-v2/scenario/root/operation/root.op",
+            "altitude": "mechanic",
+            "parentCellId": "cell:scenario:root",
+            "input": {
+              "portId": "cell:root.op:input",
+              "contractId": "in.v1"
+            },
+            "execution": {
+              "kind": "mechanic",
+              "authorityId": "operation:sda-declarative-value-port.v1",
+              "authorityDigest": "sha256:5c4860814f8f4d50d3e75eed367167f46bf3e824a4abaa97d8f912111d89fd6a",
+              "protocolRef": "cell-execution-protocol.v1",
+              "providerSlotId": "slot:root.op",
+              "configuration": {
+                "kind": "invoke-port",
+                "operationId": "root.op",
+                "cellId": "cell:root.op",
+                "portId": "transform-port",
+                "providerSlotId": "slot:root.op",
+                "inputContractId": "in.v1",
+                "outcomeContractId": "out.v1",
+                "binding": {
+                  "portId": "transform-port",
+                  "platformCapabilityId": "sda-declarative-value-port.v1",
+                  "configuration": {
+                    "outcome": {
+                      "carrierType": "out.v1"
+                    }
+                  }
+                }
+              }
+            },
+            "outcome": {
+              "portId": "cell:root.op:outcome",
+              "contractId": "out.v1",
+              "variants": [
+                "CANCELLED",
+                "FAILURE",
+                "SUCCESS"
+              ]
+            },
+            "sourcePointers": [
+              "executionAuthorities/root/operations/0"
+            ],
+            "sourceAuthorityDigests": [
+              "sha256:d12b825a3a115cc48fce53aea3f9437ca17387b620bc636f7a71f1b896474d7e"
+            ]
+          },
+          {
+            "cellId": "cell:scenario:root",
+            "semanticAddress": "dispatch-v2/scenario/root",
+            "altitude": "scenario",
+            "parentCellId": null,
+            "input": {
+              "portId": "cell:scenario:root:input",
+              "contractId": "in.v1"
+            },
+            "execution": {
+              "kind": "scenario",
+              "authorityId": "root.v1",
+              "authorityDigest": "sha256:eed30253d4e24b1c310b661a1828b8b5dd737cd21a05df8a0735805f2e83675d",
+              "protocolRef": "cell-execution-protocol.v1"
+            },
+            "outcome": {
+              "portId": "cell:scenario:root:outcome",
+              "contractId": "out.v1",
+              "variants": [
+                "TERMINAL"
+              ]
+            },
+            "sourcePointers": [
+              "scenarios#/0"
+            ],
+            "sourceAuthorityDigests": [
+              "sha256:d12b825a3a115cc48fce53aea3f9437ca17387b620bc636f7a71f1b896474d7e"
+            ],
+            "terminal": true
+          }
+        ],
+        "edges": [
+          {
+            "edgeId": "edge:return:root",
+            "kind": "return",
+            "from": {
+              "cellId": "cell:root.op",
+              "portId": "cell:root.op:outcome"
+            },
+            "to": {
+              "cellId": "cell:scenario:root",
+              "portId": "cell:scenario:root:outcome"
+            },
+            "edgeContractId": "out.v1",
+            "authorityDigest": "sha256:d12b825a3a115cc48fce53aea3f9437ca17387b620bc636f7a71f1b896474d7e",
+            "sourcePointers": [
+              "scenarios#/0"
+            ]
+          }
+        ],
+        "decompositions": [
+          {
+            "parentCellId": "cell:scenario:root",
+            "entryCellIds": [
+              "cell:root.op"
+            ],
+            "exitCellIds": [
+              "cell:root.op"
+            ],
+            "returnBindingAuthorityId": "binding:return:root"
+          }
+        ],
+        "edgeGroups": [],
+        "recurrenceAuthorities": [],
+        "requiredProviderSlots": [
+          {
+            "slotId": "slot:root.op",
+            "cellId": "cell:root.op",
+            "mechanicId": "sda-declarative-value-port.v1",
+            "profileConstraints": [
+              "profile-bound"
+            ]
+          }
+        ],
+        "requiredExecutionFeatures": [
+          "declared-concurrent-dispatch.v1"
+        ],
+        "readyArbitration": "causal-activation-order.v1",
+        "executionBudget": {
+          "maximumInFlightEffects": 2
+        }
+      },
+      "canonicalGraphDigest": "sha256:fc212b7dc33848c1d5c81c35dbe2defe84cc8f1d669c26435eb980bdd1c86441",
+      "realizationOverlay": {
+        "overlayType": "execution-graph-realization-overlay.v1",
+        "overlayId": "overlay:graph:dispatch-v2:portable",
+        "graphId": "graph:dispatch-v2",
+        "canonicalGraphDigest": "sha256:fc212b7dc33848c1d5c81c35dbe2defe84cc8f1d669c26435eb980bdd1c86441",
+        "targetId": "portable",
+        "providerBindings": [
+          {
+            "slotId": "slot:root.op",
+            "cellId": "cell:root.op",
+            "mechanicId": "sda-declarative-value-port.v1",
+            "providerProfileId": "provider:cell:root.op",
+            "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "implementationRef": "fixture-provider"
+          }
+        ],
+        "physicalCells": [],
+        "physicalEdges": []
+      }
+    },
+    "effect-descent-observational": {
+      "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+      "target": "portable",
+      "canonicalGraph": {
+        "graphType": "sda-semantic-execution-graph.v1",
+        "graphId": "graph:effect-descent",
+        "graphVersion": "1.0.0",
+        "rootCellId": "cell:scenario:root",
+        "authority": {
+          "capabilityId": "effect-descent",
+          "authorityDigest": "sha256:f23d0b8111fdcd7aa6d146489ec284cbe4a13c449021856c11ffae84abed3507",
+          "sourceRefs": [
+            "capability.authority.json"
+          ]
+        },
+        "cells": [
+          {
+            "cellId": "cell:mechanic:root.exchange",
+            "semanticAddress": "effect-descent/scenario/root/operation/exchange",
+            "altitude": "mechanic",
+            "parentCellId": "cell:scenario:root",
+            "input": {
+              "portId": "cell:mechanic:root.exchange:input",
+              "contractId": "intent.v1"
+            },
+            "execution": {
+              "kind": "mechanic",
+              "authorityId": "operation:sda-governed-http-exchange-port.v1",
+              "authorityDigest": "sha256:9765dba420dc7c708b5494cd211a98e9074973de9de19678cc92fb4ad424b554",
+              "protocolRef": "cell-execution-protocol.v1",
+              "providerSlotId": "slot:cell:mechanic:root.exchange",
+              "configuration": {
+                "operationId": "exchange",
+                "cellId": "cell:mechanic:root.exchange",
+                "kind": "invoke-port",
+                "portId": "exchange-port",
+                "inputContractId": "intent.v1",
+                "outcomeContractId": "result.v1",
+                "outcomeVariants": [
+                  {
+                    "variantId": "BOUND",
+                    "classification": "success"
+                  },
+                  {
+                    "variantId": "CREDENTIAL_NOT_AVAILABLE",
+                    "classification": "failure"
+                  }
+                ],
+                "binding": {
+                  "portId": "exchange-port",
+                  "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+                  "configuration": {}
+                }
+              }
+            },
+            "outcome": {
+              "portId": "cell:mechanic:root.exchange:outcome",
+              "contractId": "result.v1",
+              "variants": [
+                "BOUND",
+                "CREDENTIAL_NOT_AVAILABLE"
+              ],
+              "variantClassifications": {
+                "BOUND": "success",
+                "CREDENTIAL_NOT_AVAILABLE": "failure"
+              }
+            },
+            "sourcePointers": [
+              "executionAuthorities/root/operations/0"
+            ],
+            "sourceAuthorityDigests": [
+              "sha256:f23d0b8111fdcd7aa6d146489ec284cbe4a13c449021856c11ffae84abed3507"
+            ]
+          },
+          {
+            "cellId": "cell:physical:exchange",
+            "semanticAddress": "effect-descent/scenario/root/operation/exchange/physical",
+            "altitude": "physical",
+            "parentCellId": "cell:provider:exchange",
+            "input": {
+              "portId": "cell:physical:exchange:input",
+              "contractId": "result.v1"
+            },
+            "execution": {
+              "kind": "physical",
+              "authorityId": "physical:sda-governed-http-exchange-port.v1",
+              "authorityDigest": "sha256:1ce34d9d205af9b038168378482808ed761893893ae6fe80f222b507236ef903",
+              "protocolRef": "cell-execution-protocol.v1",
+              "primitiveProfileId": "sda-governed-http-exchange-port.v1",
+              "providerSlotId": "slot:cell:physical:exchange",
+              "configuration": {
+                "operationId": "exchange",
+                "cellId": "cell:mechanic:root.exchange",
+                "kind": "invoke-port",
+                "portId": "exchange-port",
+                "inputContractId": "intent.v1",
+                "outcomeContractId": "result.v1",
+                "outcomeVariants": [
+                  {
+                    "variantId": "BOUND",
+                    "classification": "success"
+                  },
+                  {
+                    "variantId": "CREDENTIAL_NOT_AVAILABLE",
+                    "classification": "failure"
+                  }
+                ],
+                "binding": {
+                  "portId": "exchange-port",
+                  "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+                  "configuration": {}
+                }
+              },
+              "observational": true
+            },
+            "outcome": {
+              "portId": "cell:physical:exchange:outcome",
+              "contractId": "result.v1",
+              "variants": [
+                "BOUND",
+                "CREDENTIAL_NOT_AVAILABLE"
+              ],
+              "variantClassifications": {
+                "BOUND": "success",
+                "CREDENTIAL_NOT_AVAILABLE": "failure"
+              }
+            },
+            "sourcePointers": [
+              "executionAuthorities/root/operations/0"
+            ],
+            "sourceAuthorityDigests": [
+              "sha256:f23d0b8111fdcd7aa6d146489ec284cbe4a13c449021856c11ffae84abed3507"
+            ]
+          },
+          {
+            "cellId": "cell:provider:exchange",
+            "semanticAddress": "effect-descent/scenario/root/operation/exchange/provider",
+            "altitude": "provider",
+            "parentCellId": "cell:mechanic:root.exchange",
+            "input": {
+              "portId": "cell:provider:exchange:input",
+              "contractId": "intent.v1"
+            },
+            "execution": {
+              "kind": "provider",
+              "authorityId": "provider:sda-governed-http-exchange-port.v1",
+              "authorityDigest": "sha256:97601b5260c4f748af994402f20a1f25d9831ba06413e4fbdd1cd73ea1d26b28",
+              "protocolRef": "cell-execution-protocol.v1",
+              "providerSlotId": "slot:cell:provider:exchange",
+              "configuration": {
+                "operationId": "exchange",
+                "cellId": "cell:mechanic:root.exchange",
+                "kind": "invoke-port",
+                "portId": "exchange-port",
+                "inputContractId": "intent.v1",
+                "outcomeContractId": "result.v1",
+                "outcomeVariants": [
+                  {
+                    "variantId": "BOUND",
+                    "classification": "success"
+                  },
+                  {
+                    "variantId": "CREDENTIAL_NOT_AVAILABLE",
+                    "classification": "failure"
+                  }
+                ],
+                "binding": {
+                  "portId": "exchange-port",
+                  "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+                  "configuration": {}
+                }
+              }
+            },
+            "outcome": {
+              "portId": "cell:provider:exchange:outcome",
+              "contractId": "result.v1",
+              "variants": [
+                "BOUND",
+                "CREDENTIAL_NOT_AVAILABLE"
+              ],
+              "variantClassifications": {
+                "BOUND": "success",
+                "CREDENTIAL_NOT_AVAILABLE": "failure"
+              }
+            },
+            "sourcePointers": [
+              "executionAuthorities/root/operations/0"
+            ],
+            "sourceAuthorityDigests": [
+              "sha256:f23d0b8111fdcd7aa6d146489ec284cbe4a13c449021856c11ffae84abed3507"
+            ]
+          },
+          {
+            "cellId": "cell:scenario:root",
+            "semanticAddress": "effect-descent/scenario/root",
+            "altitude": "scenario",
+            "parentCellId": null,
+            "input": {
+              "portId": "cell:scenario:root:input",
+              "contractId": "intent.v1"
+            },
+            "execution": {
+              "kind": "scenario",
+              "authorityId": "root.v1",
+              "authorityDigest": "sha256:415f41cba41d49142058b503f2013c5af74e75b25616f5349b02a6f57e6401a7",
+              "protocolRef": "cell-execution-protocol.v1"
+            },
+            "outcome": {
+              "portId": "cell:scenario:root:outcome",
+              "contractId": "result.v1",
+              "variants": [
+                "TERMINAL"
+              ]
+            },
+            "sourcePointers": [
+              "scenarios#/0"
+            ],
+            "sourceAuthorityDigests": [
+              "sha256:f23d0b8111fdcd7aa6d146489ec284cbe4a13c449021856c11ffae84abed3507"
+            ],
+            "terminal": true
+          }
+        ],
+        "edges": [
+          {
+            "edgeId": "edge:descent-return:exchange",
+            "kind": "return",
+            "from": {
+              "cellId": "cell:physical:exchange",
+              "portId": "cell:physical:exchange:outcome"
+            },
+            "to": {
+              "cellId": "cell:mechanic:root.exchange",
+              "portId": "cell:mechanic:root.exchange:outcome"
+            },
+            "edgeContractId": "result.v1",
+            "authorityDigest": "sha256:f7cce8e2846e6e4f4aff6fb8bb90d68f5bb266d2a68193dceba26178b20ad699",
+            "sourcePointers": [
+              "executionAuthorities/root/operations/0"
+            ]
+          },
+          {
+            "edgeId": "edge:descent:exchange",
+            "kind": "sequence",
+            "from": {
+              "cellId": "cell:provider:exchange",
+              "portId": "cell:provider:exchange:outcome"
+            },
+            "to": {
+              "cellId": "cell:physical:exchange",
+              "portId": "cell:physical:exchange:input"
+            },
+            "edgeContractId": "result.v1",
+            "authorityDigest": "sha256:f7cce8e2846e6e4f4aff6fb8bb90d68f5bb266d2a68193dceba26178b20ad699",
+            "sourcePointers": [
+              "executionAuthorities/root/operations/0"
+            ]
+          },
+          {
+            "edgeId": "edge:return:root",
+            "kind": "return",
+            "from": {
+              "cellId": "cell:mechanic:root.exchange",
+              "portId": "cell:mechanic:root.exchange:outcome"
+            },
+            "to": {
+              "cellId": "cell:scenario:root",
+              "portId": "cell:scenario:root:outcome"
+            },
+            "edgeContractId": "result.v1",
+            "authorityDigest": "sha256:f23d0b8111fdcd7aa6d146489ec284cbe4a13c449021856c11ffae84abed3507",
+            "sourcePointers": [
+              "scenarios#/0"
+            ]
+          }
+        ],
+        "decompositions": [
+          {
+            "parentCellId": "cell:mechanic:root.exchange",
+            "entryCellIds": [
+              "cell:provider:exchange"
+            ],
+            "exitCellIds": [
+              "cell:physical:exchange"
+            ],
+            "returnBindingAuthorityId": "binding:return:cell:mechanic:root.exchange"
+          },
+          {
+            "parentCellId": "cell:scenario:root",
+            "entryCellIds": [
+              "cell:mechanic:root.exchange"
+            ],
+            "exitCellIds": [
+              "cell:mechanic:root.exchange"
+            ],
+            "returnBindingAuthorityId": "binding:return:root"
+          }
+        ],
+        "edgeGroups": [],
+        "recurrenceAuthorities": [],
+        "requiredProviderSlots": [
+          {
+            "slotId": "slot:cell:mechanic:root.exchange",
+            "cellId": "cell:mechanic:root.exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "profileConstraints": [
+              "profile-bound"
+            ]
+          },
+          {
+            "slotId": "slot:cell:physical:exchange",
+            "cellId": "cell:physical:exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "profileConstraints": [
+              "profile-bound"
+            ]
+          },
+          {
+            "slotId": "slot:cell:provider:exchange",
+            "cellId": "cell:provider:exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "profileConstraints": [
+              "profile-bound"
+            ]
+          }
+        ]
+      },
+      "canonicalGraphDigest": "sha256:210ef8fd8024684c9929822c2c44c61fa955d2d477c04e8fdc74ec146f2782c9",
+      "realizationOverlay": {
+        "overlayType": "execution-graph-realization-overlay.v1",
+        "overlayId": "overlay:graph:effect-descent:portable",
+        "graphId": "graph:effect-descent",
+        "canonicalGraphDigest": "sha256:210ef8fd8024684c9929822c2c44c61fa955d2d477c04e8fdc74ec146f2782c9",
+        "targetId": "portable",
+        "providerBindings": [
+          {
+            "slotId": "slot:cell:mechanic:root.exchange",
+            "cellId": "cell:mechanic:root.exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "providerProfileId": "provider:cell:mechanic:root.exchange",
+            "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "implementationRef": "fixture-provider"
+          },
+          {
+            "slotId": "slot:cell:physical:exchange",
+            "cellId": "cell:physical:exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "providerProfileId": "provider:cell:physical:exchange",
+            "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "implementationRef": "fixture-provider"
+          },
+          {
+            "slotId": "slot:cell:provider:exchange",
+            "cellId": "cell:provider:exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "providerProfileId": "provider:cell:provider:exchange",
+            "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "implementationRef": "fixture-provider"
+          }
+        ],
+        "physicalCells": [],
+        "physicalEdges": []
+      }
+    },
+    "effect-descent-executable": {
+      "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+      "target": "portable",
+      "canonicalGraph": {
+        "graphType": "sda-semantic-execution-graph.v1",
+        "graphId": "graph:effect-descent",
+        "graphVersion": "1.0.0",
+        "rootCellId": "cell:scenario:root",
+        "authority": {
+          "capabilityId": "effect-descent",
+          "authorityDigest": "sha256:aa94161323b6e83a4db2c22e1c8ee74f7b388f19bf728b4ef1b6913a73448808",
+          "sourceRefs": [
+            "capability.authority.json"
+          ]
+        },
+        "cells": [
+          {
+            "cellId": "cell:mechanic:root.exchange",
+            "semanticAddress": "effect-descent/scenario/root/operation/exchange",
+            "altitude": "mechanic",
+            "parentCellId": "cell:scenario:root",
+            "input": {
+              "portId": "cell:mechanic:root.exchange:input",
+              "contractId": "intent.v1"
+            },
+            "execution": {
+              "kind": "mechanic",
+              "authorityId": "operation:sda-governed-http-exchange-port.v1",
+              "authorityDigest": "sha256:9765dba420dc7c708b5494cd211a98e9074973de9de19678cc92fb4ad424b554",
+              "protocolRef": "cell-execution-protocol.v1",
+              "providerSlotId": "slot:cell:mechanic:root.exchange",
+              "configuration": {
+                "operationId": "exchange",
+                "cellId": "cell:mechanic:root.exchange",
+                "kind": "invoke-port",
+                "portId": "exchange-port",
+                "inputContractId": "intent.v1",
+                "outcomeContractId": "result.v1",
+                "outcomeVariants": [
+                  {
+                    "variantId": "BOUND",
+                    "classification": "success"
+                  },
+                  {
+                    "variantId": "CREDENTIAL_NOT_AVAILABLE",
+                    "classification": "failure"
+                  }
+                ],
+                "binding": {
+                  "portId": "exchange-port",
+                  "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+                  "configuration": {
+                    "primitiveProfileId": "primitive:http-exchange"
+                  }
+                }
+              }
+            },
+            "outcome": {
+              "portId": "cell:mechanic:root.exchange:outcome",
+              "contractId": "result.v1",
+              "variants": [
+                "BOUND",
+                "CREDENTIAL_NOT_AVAILABLE"
+              ],
+              "variantClassifications": {
+                "BOUND": "success",
+                "CREDENTIAL_NOT_AVAILABLE": "failure"
+              }
+            },
+            "sourcePointers": [
+              "executionAuthorities/root/operations/0"
+            ],
+            "sourceAuthorityDigests": [
+              "sha256:aa94161323b6e83a4db2c22e1c8ee74f7b388f19bf728b4ef1b6913a73448808"
+            ]
+          },
+          {
+            "cellId": "cell:physical:exchange",
+            "semanticAddress": "effect-descent/scenario/root/operation/exchange/physical",
+            "altitude": "physical",
+            "parentCellId": "cell:provider:exchange",
+            "input": {
+              "portId": "cell:physical:exchange:input",
+              "contractId": "result.v1"
+            },
+            "execution": {
+              "kind": "physical",
+              "authorityId": "physical:primitive:http-exchange",
+              "authorityDigest": "sha256:a52f6e910dacbdd587505f6c79c5823e9f0dc1a94d41384d0d7e5ba1f568a852",
+              "protocolRef": "cell-execution-protocol.v1",
+              "primitiveProfileId": "primitive:http-exchange",
+              "providerSlotId": "slot:cell:physical:exchange",
+              "configuration": {
+                "operationId": "exchange",
+                "cellId": "cell:mechanic:root.exchange",
+                "kind": "invoke-port",
+                "portId": "exchange-port",
+                "inputContractId": "intent.v1",
+                "outcomeContractId": "result.v1",
+                "outcomeVariants": [
+                  {
+                    "variantId": "BOUND",
+                    "classification": "success"
+                  },
+                  {
+                    "variantId": "CREDENTIAL_NOT_AVAILABLE",
+                    "classification": "failure"
+                  }
+                ],
+                "binding": {
+                  "portId": "exchange-port",
+                  "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+                  "configuration": {
+                    "primitiveProfileId": "primitive:http-exchange"
+                  }
+                }
+              }
+            },
+            "outcome": {
+              "portId": "cell:physical:exchange:outcome",
+              "contractId": "result.v1",
+              "variants": [
+                "BOUND",
+                "CREDENTIAL_NOT_AVAILABLE"
+              ],
+              "variantClassifications": {
+                "BOUND": "success",
+                "CREDENTIAL_NOT_AVAILABLE": "failure"
+              }
+            },
+            "sourcePointers": [
+              "executionAuthorities/root/operations/0"
+            ],
+            "sourceAuthorityDigests": [
+              "sha256:aa94161323b6e83a4db2c22e1c8ee74f7b388f19bf728b4ef1b6913a73448808"
+            ]
+          },
+          {
+            "cellId": "cell:provider:exchange",
+            "semanticAddress": "effect-descent/scenario/root/operation/exchange/provider",
+            "altitude": "provider",
+            "parentCellId": "cell:mechanic:root.exchange",
+            "input": {
+              "portId": "cell:provider:exchange:input",
+              "contractId": "intent.v1"
+            },
+            "execution": {
+              "kind": "provider",
+              "authorityId": "provider:sda-governed-http-exchange-port.v1",
+              "authorityDigest": "sha256:97601b5260c4f748af994402f20a1f25d9831ba06413e4fbdd1cd73ea1d26b28",
+              "protocolRef": "cell-execution-protocol.v1",
+              "providerSlotId": "slot:cell:provider:exchange",
+              "configuration": {
+                "operationId": "exchange",
+                "cellId": "cell:mechanic:root.exchange",
+                "kind": "invoke-port",
+                "portId": "exchange-port",
+                "inputContractId": "intent.v1",
+                "outcomeContractId": "result.v1",
+                "outcomeVariants": [
+                  {
+                    "variantId": "BOUND",
+                    "classification": "success"
+                  },
+                  {
+                    "variantId": "CREDENTIAL_NOT_AVAILABLE",
+                    "classification": "failure"
+                  }
+                ],
+                "binding": {
+                  "portId": "exchange-port",
+                  "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+                  "configuration": {
+                    "primitiveProfileId": "primitive:http-exchange"
+                  }
+                }
+              }
+            },
+            "outcome": {
+              "portId": "cell:provider:exchange:outcome",
+              "contractId": "result.v1",
+              "variants": [
+                "BOUND",
+                "CREDENTIAL_NOT_AVAILABLE"
+              ],
+              "variantClassifications": {
+                "BOUND": "success",
+                "CREDENTIAL_NOT_AVAILABLE": "failure"
+              }
+            },
+            "sourcePointers": [
+              "executionAuthorities/root/operations/0"
+            ],
+            "sourceAuthorityDigests": [
+              "sha256:aa94161323b6e83a4db2c22e1c8ee74f7b388f19bf728b4ef1b6913a73448808"
+            ]
+          },
+          {
+            "cellId": "cell:scenario:root",
+            "semanticAddress": "effect-descent/scenario/root",
+            "altitude": "scenario",
+            "parentCellId": null,
+            "input": {
+              "portId": "cell:scenario:root:input",
+              "contractId": "intent.v1"
+            },
+            "execution": {
+              "kind": "scenario",
+              "authorityId": "root.v1",
+              "authorityDigest": "sha256:415f41cba41d49142058b503f2013c5af74e75b25616f5349b02a6f57e6401a7",
+              "protocolRef": "cell-execution-protocol.v1"
+            },
+            "outcome": {
+              "portId": "cell:scenario:root:outcome",
+              "contractId": "result.v1",
+              "variants": [
+                "TERMINAL"
+              ]
+            },
+            "sourcePointers": [
+              "scenarios#/0"
+            ],
+            "sourceAuthorityDigests": [
+              "sha256:aa94161323b6e83a4db2c22e1c8ee74f7b388f19bf728b4ef1b6913a73448808"
+            ],
+            "terminal": true
+          }
+        ],
+        "edges": [
+          {
+            "edgeId": "edge:descent-return:exchange",
+            "kind": "return",
+            "from": {
+              "cellId": "cell:physical:exchange",
+              "portId": "cell:physical:exchange:outcome"
+            },
+            "to": {
+              "cellId": "cell:mechanic:root.exchange",
+              "portId": "cell:mechanic:root.exchange:outcome"
+            },
+            "edgeContractId": "result.v1",
+            "authorityDigest": "sha256:f7cce8e2846e6e4f4aff6fb8bb90d68f5bb266d2a68193dceba26178b20ad699",
+            "sourcePointers": [
+              "executionAuthorities/root/operations/0"
+            ]
+          },
+          {
+            "edgeId": "edge:descent:exchange",
+            "kind": "sequence",
+            "from": {
+              "cellId": "cell:provider:exchange",
+              "portId": "cell:provider:exchange:outcome"
+            },
+            "to": {
+              "cellId": "cell:physical:exchange",
+              "portId": "cell:physical:exchange:input"
+            },
+            "edgeContractId": "result.v1",
+            "authorityDigest": "sha256:f7cce8e2846e6e4f4aff6fb8bb90d68f5bb266d2a68193dceba26178b20ad699",
+            "sourcePointers": [
+              "executionAuthorities/root/operations/0"
+            ]
+          },
+          {
+            "edgeId": "edge:return:root",
+            "kind": "return",
+            "from": {
+              "cellId": "cell:mechanic:root.exchange",
+              "portId": "cell:mechanic:root.exchange:outcome"
+            },
+            "to": {
+              "cellId": "cell:scenario:root",
+              "portId": "cell:scenario:root:outcome"
+            },
+            "edgeContractId": "result.v1",
+            "authorityDigest": "sha256:aa94161323b6e83a4db2c22e1c8ee74f7b388f19bf728b4ef1b6913a73448808",
+            "sourcePointers": [
+              "scenarios#/0"
+            ]
+          }
+        ],
+        "decompositions": [
+          {
+            "parentCellId": "cell:mechanic:root.exchange",
+            "entryCellIds": [
+              "cell:provider:exchange"
+            ],
+            "exitCellIds": [
+              "cell:physical:exchange"
+            ],
+            "returnBindingAuthorityId": "binding:return:cell:mechanic:root.exchange"
+          },
+          {
+            "parentCellId": "cell:scenario:root",
+            "entryCellIds": [
+              "cell:mechanic:root.exchange"
+            ],
+            "exitCellIds": [
+              "cell:mechanic:root.exchange"
+            ],
+            "returnBindingAuthorityId": "binding:return:root"
+          }
+        ],
+        "edgeGroups": [],
+        "recurrenceAuthorities": [],
+        "requiredProviderSlots": [
+          {
+            "slotId": "slot:cell:mechanic:root.exchange",
+            "cellId": "cell:mechanic:root.exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "profileConstraints": [
+              "profile-bound"
+            ]
+          },
+          {
+            "slotId": "slot:cell:physical:exchange",
+            "cellId": "cell:physical:exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "profileConstraints": [
+              "profile-bound"
+            ]
+          },
+          {
+            "slotId": "slot:cell:provider:exchange",
+            "cellId": "cell:provider:exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "profileConstraints": [
+              "profile-bound"
+            ]
+          }
+        ]
+      },
+      "canonicalGraphDigest": "sha256:e9ea794ed9d23377e3a6622182adb1fd61b02b08bb4d3baebd1676341c406cc1",
+      "realizationOverlay": {
+        "overlayType": "execution-graph-realization-overlay.v1",
+        "overlayId": "overlay:graph:effect-descent:portable",
+        "graphId": "graph:effect-descent",
+        "canonicalGraphDigest": "sha256:e9ea794ed9d23377e3a6622182adb1fd61b02b08bb4d3baebd1676341c406cc1",
+        "targetId": "portable",
+        "providerBindings": [
+          {
+            "slotId": "slot:cell:mechanic:root.exchange",
+            "cellId": "cell:mechanic:root.exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "providerProfileId": "provider:cell:mechanic:root.exchange",
+            "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "implementationRef": "fixture-provider"
+          },
+          {
+            "slotId": "slot:cell:physical:exchange",
+            "cellId": "cell:physical:exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "providerProfileId": "provider:cell:physical:exchange",
+            "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "implementationRef": "fixture-provider"
+          },
+          {
+            "slotId": "slot:cell:provider:exchange",
+            "cellId": "cell:provider:exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "providerProfileId": "provider:cell:provider:exchange",
+            "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "implementationRef": "fixture-provider"
+          }
+        ],
+        "physicalCells": [],
+        "physicalEdges": []
+      }
     }
   },
   "carriers": {
@@ -6696,6 +7598,165 @@
         ]
       },
       "canonicalGraphDigest": "sha256:1277830241d77d368b7a3d234be503d9699d3b7a0b2dcc4f92567532771b23f7"
+    },
+    "compiled-v2-declared-dispatch": {
+      "canonicalGraph": {
+        "graphType": "sda-semantic-execution-graph.v2",
+        "graphId": "graph:dispatch-v2",
+        "graphVersion": "1.0.0",
+        "rootCellId": "cell:scenario:root",
+        "authority": {
+          "capabilityId": "dispatch-v2",
+          "authorityDigest": "sha256:42055094d02ae758469f909d9113a12979c570a136c008a23c54217f7701cbb6",
+          "sourceRefs": [
+            "capability.authority.json"
+          ]
+        },
+        "cells": [
+          {
+            "cellId": "cell:root.op",
+            "semanticAddress": "dispatch-v2/scenario/root/operation/root.op",
+            "altitude": "mechanic",
+            "parentCellId": "cell:scenario:root",
+            "input": {
+              "portId": "cell:root.op:input",
+              "contractId": "in.v1"
+            },
+            "execution": {
+              "kind": "mechanic",
+              "authorityId": "operation:sda-declarative-value-port.v1",
+              "authorityDigest": "sha256:5c4860814f8f4d50d3e75eed367167f46bf3e824a4abaa97d8f912111d89fd6a",
+              "protocolRef": "cell-execution-protocol.v1",
+              "providerSlotId": "slot:root.op",
+              "configuration": {
+                "kind": "invoke-port",
+                "operationId": "root.op",
+                "cellId": "cell:root.op",
+                "portId": "transform-port",
+                "providerSlotId": "slot:root.op",
+                "inputContractId": "in.v1",
+                "outcomeContractId": "out.v1",
+                "binding": {
+                  "portId": "transform-port",
+                  "platformCapabilityId": "sda-declarative-value-port.v1",
+                  "configuration": {
+                    "outcome": {
+                      "carrierType": "out.v1"
+                    }
+                  }
+                }
+              }
+            },
+            "outcome": {
+              "portId": "cell:root.op:outcome",
+              "contractId": "out.v1",
+              "variants": [
+                "CANCELLED",
+                "FAILURE",
+                "SUCCESS"
+              ]
+            },
+            "sourcePointers": [
+              "executionAuthorities/root/operations/0"
+            ],
+            "sourceAuthorityDigests": [
+              "sha256:42055094d02ae758469f909d9113a12979c570a136c008a23c54217f7701cbb6"
+            ]
+          },
+          {
+            "cellId": "cell:scenario:root",
+            "semanticAddress": "dispatch-v2/scenario/root",
+            "altitude": "scenario",
+            "parentCellId": null,
+            "input": {
+              "portId": "cell:scenario:root:input",
+              "contractId": "in.v1"
+            },
+            "execution": {
+              "kind": "scenario",
+              "authorityId": "root.v1",
+              "authorityDigest": "sha256:eed30253d4e24b1c310b661a1828b8b5dd737cd21a05df8a0735805f2e83675d",
+              "protocolRef": "cell-execution-protocol.v1"
+            },
+            "outcome": {
+              "portId": "cell:scenario:root:outcome",
+              "contractId": "out.v1",
+              "variants": [
+                "TERMINAL"
+              ]
+            },
+            "sourcePointers": [
+              "scenarios#/0"
+            ],
+            "sourceAuthorityDigests": [
+              "sha256:42055094d02ae758469f909d9113a12979c570a136c008a23c54217f7701cbb6"
+            ],
+            "terminal": true
+          }
+        ],
+        "edges": [
+          {
+            "edgeId": "edge:return:root",
+            "kind": "return",
+            "from": {
+              "cellId": "cell:root.op",
+              "portId": "cell:root.op:outcome"
+            },
+            "to": {
+              "cellId": "cell:scenario:root",
+              "portId": "cell:scenario:root:outcome"
+            },
+            "edgeContractId": "out.v1",
+            "authorityDigest": "sha256:42055094d02ae758469f909d9113a12979c570a136c008a23c54217f7701cbb6",
+            "sourcePointers": [
+              "scenarios#/0"
+            ]
+          }
+        ],
+        "decompositions": [
+          {
+            "parentCellId": "cell:scenario:root",
+            "entryCellIds": [
+              "cell:root.op"
+            ],
+            "exitCellIds": [
+              "cell:root.op"
+            ],
+            "returnBindingAuthorityId": "binding:return:root"
+          }
+        ],
+        "edgeGroups": [],
+        "recurrenceAuthorities": [],
+        "requiredProviderSlots": [
+          {
+            "slotId": "slot:root.op",
+            "cellId": "cell:root.op",
+            "mechanicId": "sda-declarative-value-port.v1",
+            "profileConstraints": [
+              "profile-bound"
+            ]
+          }
+        ],
+        "requiredExecutionFeatures": [
+          "declared-concurrent-dispatch.v1"
+        ],
+        "readyArbitration": "causal-activation-order.v1",
+        "executionBudget": {
+          "maximumInFlightEffects": 2
+        },
+        "dispatchAuthorities": [
+          {
+            "dispatchAuthorityId": "dispatch-pair.v1",
+            "mode": "concurrent",
+            "legCount": 2,
+            "maximumActiveBranches": 2,
+            "maximumInFlightEffects": 2,
+            "readyOrder": "declared-edge-order",
+            "branchFailure": "collect",
+            "ownership": "join-before-return"
+          }
+        ]
+      }
     }
   }
 }

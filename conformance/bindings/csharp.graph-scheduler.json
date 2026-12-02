@@ -165,6 +165,38 @@
       ]
     },
     {
+      "providerProfileId": "sda-kernel-graph-observed-shape.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Graph.SemanticExecutionGraphScheduler",
+      "providerExport": "ObservedShape",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "contractId"
+        },
+        {
+          "from": "input",
+          "path": "payload"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-settlement-outcome-envelope.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Graph.SemanticExecutionGraphScheduler",
+      "providerExport": "SettlementOutcomeEnvelope",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "cell"
+        },
+        {
+          "from": "input",
+          "path": "outcome"
+        }
+      ]
+    },
+    {
       "providerProfileId": "sda-kernel-graph-overlay.v1",
       "effectClassification": "pure",
       "providerModule": "ScenarioKernel.Adapters.Graph.SemanticExecutionGraphOverlayProvider",

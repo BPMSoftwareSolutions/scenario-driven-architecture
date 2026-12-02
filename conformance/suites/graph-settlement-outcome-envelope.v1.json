@@ -1,0 +1,91 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-settlement-outcome-envelope.v1",
+  "operation": "sda-kernel-graph-settlement-outcome-envelope.v1",
+  "subject": {
+    "meaning": "A branch outcome carried in a join settlement: the cell's declared outcome contract and the payload, or over the settlement bound (16384 bytes of compact UTF-8 JSON) only its canonical digest and byte length."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "only-csharp-embodies-it",
+      "question": "Which kernels hold this operation?",
+      "ruling": "csharp alone: its graph-v2 coordinator carries each leg's outcome envelope in the settlement it reduces; the shared reducer passes the member through (graph-dispatch.v1 settlement-envelope vectors). The other kernels report it not embodied.",
+      "rationale": "Not embodied is reported as data; the suite is the operation's authority wherever it is embodied."
+    }
+  ],
+  "documents": {
+    "over-bound": {
+      "text": [
+        {
+          "repeat": "x",
+          "count": 16384
+        }
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "a-small-outcome-is-carried-whole",
+      "purpose": "A leg outcome within the bound is carried whole under the cell's outcome contract.",
+      "steps": [
+        {
+          "input": {
+            "cell": {
+              "outcome": {
+                "contractId": "dispatch-pair-leg-settlement.v1"
+              }
+            },
+            "outcome": {
+              "outcomeValue": {
+                "value": 1
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "contractId": "dispatch-pair-leg-settlement.v1",
+              "payload": {
+                "value": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-outcome-over-the-bound-is-referenced",
+      "purpose": "A leg outcome over the bound is carried as its canonical digest and byte length, never the payload.",
+      "steps": [
+        {
+          "input": {
+            "cell": {
+              "outcome": {
+                "contractId": "dispatch-pair-leg-settlement.v1"
+              }
+            },
+            "outcome": {
+              "outcomeValue": {
+                "blob": {
+                  "$document": "over-bound"
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "contractId": "dispatch-pair-leg-settlement.v1",
+              "payloadRef": {
+                "digest": "sha256:890d17a32a4c2d0b2a853d488660fb4bf1e905da08986431a0cc88940b358e66",
+                "byteLength": 16395
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
