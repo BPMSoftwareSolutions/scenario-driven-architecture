@@ -167,7 +167,7 @@
       }
     },
     "argument": {
-      "description": "One positional argument of the provider call: a member of the step's input, of the vector's configuration or a path into one of the vector's fresh directories; a native value an earlier step kept; a literal; the native result of a nested call; a declared stub collaborator; an observer; a captured text stream; a declared clock; or a cancellation token.",
+      "description": "One positional argument of the provider call: a member of the step's input, of the vector's configuration or a path into one of the vector's fresh directories; a native value an earlier step kept; a literal; the native result of a nested call; a declared stub collaborator or a map of them; an observer; a captured text stream; a declared clock; or a cancellation token.",
       "oneOf": [
         {
           "type": "object",
@@ -308,6 +308,37 @@
           "properties": {
             "stub": {
               "$ref": "#/$defs/stub"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "stubs"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "stubs": {
+              "description": "A map of declared stubs by key (a provider or mechanic map): node a plain object of the callables, python a dict, csharp a Dictionary of the parameter's value delegate type (for an IReadOnlyDictionary, IDictionary or Dictionary parameter), java a LinkedHashMap of proxies of the parameter's value interface (for a Map parameter), go a map of the parameter's value func type. Each value is a stub declared as a stub argument is, recorded under its own id.",
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "$ref": "#/$defs/stub"
+              },
+              "examples": [
+                {
+                  "provider:cell:a": {
+                    "id": "a",
+                    "answers": [
+                      {
+                        "value": {
+                          "outcomeValue": 1
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           }
         },

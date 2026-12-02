@@ -33,7 +33,7 @@ A binding is the operation's provider profile plus how a step reaches it, all da
 | Member | Meaning |
 | --- | --- |
 | `providerModule`, `providerExport` | The target's own addressing: module and export (node; a `node:` specifier names a built-in module and `globalThis` the global object, and a dotted export names a member of an export), module and function (python, dotted for a class member), type and method (csharp, java), a registered function or constant (go, cpp). An export that is not callable (a constant, a static field or property) is read: with `"arguments": []` its value is the answer |
-| `arguments`, `factoryArguments` | Positional arguments, each one of: `{from: "input" \| "configuration", path?, encoding?}` or `{literal, encoding?}` (encodings `utf-8`, `json-text`, `base64`, `hex` give bytes; `path` gives the absolute path of a repository-relative path); `{from: "directory", path: "<name>[/<file>]"}`, a path into one of the vector's fresh directories; `{from: "kept", path: "<name>"}`, the native value an earlier step kept; `{call: {providerModule?, providerExport, arguments}}`, the native result of another export of the same language; `{stub}`, `{observer}`, `{stream}`, `{clock}` or `{cancellation}`, a declared collaborator (below) |
+| `arguments`, `factoryArguments` | Positional arguments, each one of: `{from: "input" \| "configuration", path?, encoding?}` or `{literal, encoding?}` (encodings `utf-8`, `json-text`, `base64`, `hex` give bytes; `path` gives the absolute path of a repository-relative path); `{from: "directory", path: "<name>[/<file>]"}`, a path into one of the vector's fresh directories; `{from: "kept", path: "<name>"}`, the native value an earlier step kept; `{call: {providerModule?, providerExport, arguments}}`, the native result of another export of the same language; `{stub}`, `{stubs}`, `{observer}`, `{stream}`, `{clock}` or `{cancellation}`, a declared collaborator (below) |
 | `factory`, `construct` | The export creates the vector's instance once (as a constructor with `construct`); steps call the instance. `construct` without `factory`: each step's result is a value constructed from its arguments |
 | `initialize` | A member of the instance called once, before the first step |
 | `invoke` | The member of the instance each step calls |
@@ -50,6 +50,7 @@ each part, compared as a JSON value (undeclared: not compared).
 | Argument | The native value | Answer member |
 | --- | --- | --- |
 | `{stub: {id, answers \| members, async?}}` | A callable (node function, python callable or coroutine function, csharp delegate of the parameter's delegate type, java proxy of its functional interface, go `func`), or with `members` an object (node, python) or interface proxy (csharp, java) of them. A call is answered by the first entry whose `call` is its 0-based index and whose `match` equals its arguments as JSON; else the first with that `call` and no `match`; else the first with no `call` whose `match` equals; else the last with neither; else it refuses `STUB_UNANSWERED`. `answers` may be selected from the step's input or the vector's configuration | `calls`: by id (`<id>.<member>`), each call's arguments |
+| `{stubs: {<key>: {stub}}}` | A map of stubs by key (a provider or mechanic map): node a plain object, python a `dict`, csharp a `Dictionary` of the parameter's value delegate type, java a `LinkedHashMap` of proxies of its value interface, go a map of its value func type | `calls`: each stub under its own id |
 | `{observer: {id, members?}}` | A sink: a callable, or an object or interface proxy of the listed methods (go: the callable only). It never refuses and answers nothing (or a completed task, future or zero values) | `observed`: by id, each emission (one argument as itself, any other number as the array of them) |
 | — | — | `sequence`: every stub call and observer emission of the step in order, by id |
 | `{stream: {in: text \| {from, path?}}}` | A readable text stream: node `Readable`, python `StringIO`, csharp `TextReader` (or a `Stream`), java `BufferedReader` (or an `InputStream`), go `io.Reader` | — |
@@ -99,6 +100,14 @@ refusal's details and exit code where it declares them. `unordered` (on the
 suite or a vector) lists outcome paths (`value`, `calls`, `observed`,
 `sequence`, `streams` and members below them) whose arrays compare as
 multisets; a stream's text compares as the multiset of its lines.
+
+Wall-clock instants are compared by form, never by value: a suite's
+`comparison.instants` names members (`occurredAt`, `observedAt`, ...) that,
+anywhere in an outcome's value, `calls` and `observed`, compare only as
+well-formed RFC 3339 instants, so the declared outcome writes any instant there.
+`observeEmissions` (on the suite or a vector), by observer id, projects each
+object emission to its dotted paths before the comparison, as `observe`
+projects the value, and the declared `observed` is written in that shape.
 
 A suite names large or pinned data instead of copying it: `documents` declares
 files (as JSON, or `base64` bytes), text fragments and merge-patch variants, and

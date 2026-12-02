@@ -575,6 +575,10 @@ def arguments_of(declared, request, fallback, operation, collaborators):
         if "stub" in argument:
             values.append(stub_of(argument["stub"], request, collaborators))
             continue
+        if "stubs" in argument:
+            # A map of stubs by key: a dict of their callables.
+            values.append({key: stub_of(stub, request, collaborators) for key, stub in argument["stubs"].items()})
+            continue
         if "observer" in argument:
             values.append(observer_of(argument["observer"], collaborators))
             continue

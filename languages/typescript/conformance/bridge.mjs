@@ -345,6 +345,8 @@ async function exportOf(operationId, providerModule, providerExport) {
 // Every argument but a nested call is built without waiting.
 function plainArgument(argument, request, collaborators) {
   if ('stub' in argument) return stubOf(argument.stub, request, collaborators);
+  // A map of stubs by key: a plain object of their callables.
+  if ('stubs' in argument) return Object.fromEntries(Object.entries(argument.stubs).map(([key, declared]) => [key, stubOf(declared, request, collaborators)]));
   if ('observer' in argument) return observerOf(argument.observer, collaborators);
   if ('stream' in argument) return streamOf(argument.stream, request, collaborators);
   if ('clock' in argument) return clockOf(argument.clock, request, collaborators);

@@ -282,6 +282,43 @@ export function unordered(outcome, paths) {
   return result;
 }
 
+/** The emissions a vector projects: its own observeEmissions, else the suite's, else none. */
+export function emissionPaths(suite, vector) {
+  return vector.observeEmissions ?? suite.observeEmissions;
+}
+
+/** An answer whose declared observers' emissions are each projected to their paths, as observe projects a value. */
+export function observeEmissions(answer, byObserver) {
+  if (!answer.observed) return answer;
+  const observed = Object.fromEntries(Object.entries(answer.observed).map(([id, emissions]) => [id,
+    byObserver[id] === undefined ? emissions : emissions.map(emission => emission !== null && typeof emission === 'object' && !Array.isArray(emission)
+      ? observe(emission, byObserver[id]) : emission)]));
+  return { ...answer, observed };
+}
+
+// RFC 3339 date-time: full date, T, full time with optional fraction, and Z or an offset.
+const INSTANT = /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/u;
+export const isInstant = value => typeof value === 'string' && INSTANT.test(value) && !Number.isNaN(Date.parse(value));
+
+/**
+ * An outcome with every member named in instants, anywhere in its value, calls
+ * and observed, that holds a well-formed RFC 3339 instant replaced by one
+ * marker, so instants compare by form; any other value of such a member is left
+ * as it is.
+ */
+export function instantsByForm(outcome, instants) {
+  const names = new Set(instants);
+  const walk = node => {
+    if (Array.isArray(node)) return node.map(walk);
+    if (node === null || typeof node !== 'object') return node;
+    return Object.fromEntries(Object.entries(node).map(([member, value]) =>
+      [member, names.has(member) && isInstant(value) ? '$instant' : walk(value)]));
+  };
+  const result = { ...outcome };
+  for (const member of ['value', 'calls', 'observed']) if (member in result) result[member] = walk(result[member]);
+  return result;
+}
+
 export function formatErrors(errors) {
   return (errors ?? []).map(error => `  ${error.instancePath || '/'} ${error.message}${error.params ? ' ' + JSON.stringify(error.params) : ''}`).join('\n');
 }

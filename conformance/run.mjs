@@ -17,7 +17,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import {
   ROOT, readJson, loadManifest, suiteFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration,
-  vectorEnvironment, vectorDirectories, createDirectories, observedPaths, observe, unorderedPaths, unordered, formatErrors
+  vectorEnvironment, vectorDirectories, createDirectories, observedPaths, observe, unorderedPaths, unordered, emissionPaths, observeEmissions, instantsByForm, formatErrors
 } from './lib.mjs';
 
 const ANSWER_TIMEOUT_MS = 120_000;
@@ -201,6 +201,7 @@ for (const { file, suite } of suites) {
     const { ask } = bridgeFor(vectorEnvironment(vector, resolve));
     const paths = observedPaths(suite, vector);
     const reordered = unorderedPaths(suite, vector);
+    const emitted = emissionPaths(suite, vector);
     // The vector's fresh directories live from its first step until its instance is released.
     const declaredDirectories = vectorDirectories(vector, resolve);
     const directories = createDirectories(declaredDirectories, os.tmpdir());
@@ -219,6 +220,13 @@ for (const { file, suite } of suites) {
       // An observed vector compares only the declared members of the answer's value; its accompaniments are compared whole.
       const stepPaths = step.observe ?? paths;
       if (stepPaths && 'value' in answer) answer = { ...answer, value: observe(answer.value, stepPaths) };
+      // Declared emission paths project each observer's emissions, as observe projects the value.
+      if (emitted) answer = observeEmissions(answer, emitted);
+      // Declared instant members compare by form: both sides are normalized alike.
+      if (suite.comparison.instants) {
+        answer = instantsByForm(answer, suite.comparison.instants);
+        expected = instantsByForm(expected, suite.comparison.instants);
+      }
       // Declared unordered paths compare as multisets: both sides are reordered alike.
       if (reordered) {
         answer = unordered(answer, reordered);

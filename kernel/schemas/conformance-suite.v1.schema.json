@@ -72,6 +72,22 @@
             "message",
             "any"
           ]
+        },
+        "instants": {
+          "description": "Member names whose values are wall-clock instants (occurredAt, observedAt, startedAt...): anywhere in the outcome's value, calls and observed, a member of one of these names compares only as a well-formed RFC 3339 instant, so the declared outcome writes any instant there (a member holding something else still compares as itself). Both the declared and the answered outcome are normalized alike before they are compared.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "examples": [
+            [
+              "occurredAt",
+              "observedAt"
+            ]
+          ]
         }
       }
     },
@@ -82,6 +98,10 @@
     "unordered": {
       "description": "The outcome paths every vector that does not declare its own compares without order.",
       "$ref": "#/$defs/unordered"
+    },
+    "observeEmissions": {
+      "description": "The emissions every vector that does not declare its own projects before comparing them.",
+      "$ref": "#/$defs/observeEmissions"
     },
     "configurations": {
       "description": "Named configurations vectors share, referred to by name from a vector's configuration.",
@@ -238,6 +258,10 @@
         "unordered": {
           "description": "The outcome paths this vector compares without order, overriding the suite's unordered.",
           "$ref": "#/$defs/unordered"
+        },
+        "observeEmissions": {
+          "description": "The emissions this vector projects before comparing them, overriding the suite's.",
+          "$ref": "#/$defs/observeEmissions"
         },
         "environment": {
           "description": "Environment variables the vector's operation runs under: the driver runs the vector in a bridge process started with these variables added to its own environment (one bridge per distinct environment). Either the variables themselves or a document reference to them; documents are resolved before the bridge starts, and the resolved value is an object of string values.",
@@ -612,6 +636,22 @@
       "additionalProperties": {
         "type": "string"
       }
+    },
+    "observeEmissions": {
+      "description": "Per observer id (<id>.<member> for a member), the dotted paths each of its emissions is projected to before the comparison, as observe projects a value: an emission that is an object becomes an object of those paths, each mapped to what it selects (null when nothing); any other emission stays as it is. The declared observed is written in that projected shape.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/observe"
+      },
+      "examples": [
+        {
+          "sink": [
+            "kind",
+            "cellId"
+          ]
+        }
+      ]
     }
   }
 }

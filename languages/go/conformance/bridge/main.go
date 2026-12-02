@@ -95,16 +95,17 @@ type clockDeclaration struct {
 }
 
 type argument struct {
-	From         string               `json:"from"`
-	Path         *string              `json:"path"`
-	Literal      json.RawMessage      `json:"literal"`
-	Encoding     string               `json:"encoding"`
-	Call         *nestedCall          `json:"call"`
-	Stub         *stubDeclaration     `json:"stub"`
-	Observer     *observerDeclaration `json:"observer"`
-	Stream       *streamDeclaration   `json:"stream"`
-	Clock        *clockDeclaration    `json:"clock"`
-	Cancellation json.RawMessage      `json:"cancellation"`
+	From         string                      `json:"from"`
+	Path         *string                     `json:"path"`
+	Literal      json.RawMessage             `json:"literal"`
+	Encoding     string                      `json:"encoding"`
+	Call         *nestedCall                 `json:"call"`
+	Stub         *stubDeclaration            `json:"stub"`
+	Stubs        map[string]*stubDeclaration `json:"stubs"`
+	Observer     *observerDeclaration        `json:"observer"`
+	Stream       *streamDeclaration          `json:"stream"`
+	Clock        *clockDeclaration           `json:"clock"`
+	Cancellation json.RawMessage             `json:"cancellation"`
 }
 
 type initialize struct {
@@ -202,6 +203,8 @@ type collaborator struct {
 	written  *bytes.Buffer
 	taken    int
 	clock    *clockState
+	// A map of stubs by key: each value becomes a function of the map's value type.
+	stubs map[string]*collaborator
 }
 
 // gateState is the gates of the step being answered.
@@ -1159,6 +1162,18 @@ func argumentsOf(declared *[]argument, request any, fallback string, owner opera
 	values := make([]any, 0, len(specs))
 	for _, spec := range specs {
 		switch {
+		case spec.Stubs != nil:
+			byKey := &collaborator{kind: "stubs", id: "stubs", stubs: map[string]*collaborator{}}
+			for key, declared := range spec.Stubs {
+				declaredStub, err := stubOf(declared, request)
+				if err != nil {
+					return nil, err
+				}
+				*collaborators = append(*collaborators, declaredStub)
+				byKey.stubs[key] = declaredStub
+			}
+			values = append(values, byKey)
+			continue
 		case spec.Stub != nil:
 			declaredStub, err := stubOf(spec.Stub, request)
 			if err != nil {
@@ -1552,6 +1567,15 @@ func snapshot(arguments []any) string {
 func convertCollaborator(declared *collaborator, parameter reflect.Type, index int, operationID string) (reflect.Value, error) {
 	notConvertible := &fault{"ARGUMENT_NOT_CONVERTIBLE", fmt.Sprintf("%s: %s %s as argument %d to %s", operationID, declared.kind, declared.id, index, parameter)}
 	switch declared.kind {
+	case "stubs":
+		if parameter.Kind() != reflect.Map || parameter.Key().Kind() != reflect.String || parameter.Elem().Kind() != reflect.Func {
+			return reflect.Value{}, notConvertible
+		}
+		natives := reflect.MakeMapWithSize(parameter, len(declared.stubs))
+		for key, stub := range declared.stubs {
+			natives.SetMapIndex(reflect.ValueOf(key).Convert(parameter.Key()), collaboratorFunc(stub, parameter.Elem()))
+		}
+		return natives, nil
 	case "clock":
 		native, ok := clockFunc(declared, parameter)
 		if !ok {

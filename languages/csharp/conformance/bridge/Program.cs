@@ -187,6 +187,12 @@ public sealed class ClockSpec(string id, JsonArray? instants, JsonNode? at, doub
     public override object? Answer(object?[] arguments, Type returnType) => throw new InvalidOperationException("a clock is read through its native form");
 }
 
+/// <summary>A map of declared stubs by key: it becomes a dictionary of the parameter's value delegate type.</summary>
+public sealed class StubMap(Dictionary<string, Collaborator> stubs)
+{
+    public Dictionary<string, Collaborator> Stubs { get; } = stubs;
+}
+
 /// <summary>A clock object: its wall reading is the instant, its monotonic timestamp the reading in microseconds.</summary>
 public sealed class DeclaredTimeProvider(ClockSpec clock) : TimeProvider
 {
@@ -798,6 +804,7 @@ static class Bridge
             var parameterType = parameters[index].ParameterType;
             if (argument is null) { converted[index] = null; continue; }
             if (argument is Collaborator collaborator) { converted[index] = CollaboratorFor(collaborator, parameterType, operationId, index); continue; }
+            if (argument is StubMap map) { converted[index] = StubMapFor(map, parameterType, operationId, index); continue; }
             if (parameterType.IsInstanceOfType(argument)) { converted[index] = argument; continue; }
             // Bytes cross only through a declared encoding, never from a JSON value.
             if (argument is not JsonNode node || parameterType == typeof(byte[]))
@@ -855,6 +862,21 @@ static class Bridge
             return proxy;
         }
         throw new Fault("ARGUMENT_NOT_CONVERTIBLE", $"{operationId}: {collaborator.Kind} {collaborator.Id} as argument {index} to {parameterType.Name}");
+    }
+
+    // A map of stubs becomes a Dictionary<string, TValue> of the delegate type the parameter's dictionary holds.
+    private static object StubMapFor(StubMap map, Type parameterType, string operationId, int index)
+    {
+        var shape = new[] { parameterType }.Concat(parameterType.GetInterfaces())
+            .FirstOrDefault(type => type.IsGenericType && type.GetGenericArguments() is [var key, _] && key == typeof(string)
+                && (type.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>) || type.GetGenericTypeDefinition() == typeof(IDictionary<,>) || type.GetGenericTypeDefinition() == typeof(Dictionary<,>)));
+        if (shape is null) throw new Fault("ARGUMENT_NOT_CONVERTIBLE", $"{operationId}: stubs as argument {index} to {parameterType.Name}");
+        var valueType = shape.GetGenericArguments()[1];
+        var dictionaryType = typeof(Dictionary<,>).MakeGenericType(typeof(string), valueType);
+        if (!parameterType.IsAssignableFrom(dictionaryType)) throw new Fault("ARGUMENT_NOT_CONVERTIBLE", $"{operationId}: stubs as argument {index} to {parameterType.Name}");
+        var dictionary = (System.Collections.IDictionary)Activator.CreateInstance(dictionaryType, StringComparer.Ordinal)!;
+        foreach (var (key, stub) in map.Stubs) dictionary[key] = CollaboratorFor(stub, valueType, operationId, index);
+        return dictionary;
     }
 
     public static bool IsAsync(Type returnType) => returnType == typeof(Task) || returnType == typeof(ValueTask)
@@ -922,6 +944,11 @@ static class Bridge
         {
             var spec = argument!.AsObject();
             if (spec["stub"] is JsonObject stub) { values.Add(StubOf(stub, request, collaborators)); continue; }
+            if (spec["stubs"] is JsonObject stubs)
+            {
+                values.Add(new StubMap(stubs.ToDictionary(entry => entry.Key, entry => (Collaborator)StubOf(entry.Value!.AsObject(), request, collaborators), StringComparer.Ordinal)));
+                continue;
+            }
             if (spec["observer"] is JsonObject observer) { values.Add(ObserverOf(observer, collaborators)); continue; }
             if (spec["stream"] is JsonObject stream) { values.Add(StreamOf(stream, request, collaborators)); continue; }
             if (spec["clock"] is JsonObject clock) { values.Add(ClockOf(clock, request, collaborators)); continue; }
