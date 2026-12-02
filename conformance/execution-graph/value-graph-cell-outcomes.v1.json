@@ -1,0 +1,72 @@
+{
+  "fixtureType": "sda-value-graph-cell-outcome-fixture.v1",
+  "fixtureId": "value-graph-cell-outcomes",
+  "meaning": "How sda-semantic-value-graph-provider.v1 turns one cell's evaluated expression into the cell's outcome. The mechanics corpus (conformance/execution-graph/mechanics) rules what an expression evaluates to; this fixture rules what the cell answers with that value. Absence is one value: a null, whether declared or an absent path, is the cell's outcome value and never a refusal. Only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE. Each case binds the expression as a realized graph binds sda-authority-transformation-port.v1 ({binding: {configuration: {expression}}}) and invokes the provider with the case's input as the cell input and the root.",
+  "decisions": [
+    {
+      "question": "Which variant does a null outcome carry?",
+      "ruling": "Not ruled here. csharp and java name VALUE. node and python name none, so the scheduler infers it: the cell's single declared variant, otherwise SUCCESS, in every scheduler. A value cell declares VALUE, so both reach VALUE. A case states a value or a refusal, never a variant.",
+      "evidence": "csharp SemanticExecutionGraphMechanicProvider.cs, java SemanticExecutionGraphMechanicProvider.java, node semantic-execution-graph-mechanic-provider.mjs, python semantic_execution_graph_mechanic_provider.py; the variant inference in each scheduler (csharp Variant, java inferVariant, python _variant, node scheduler.js)."
+    },
+    {
+      "question": "Does a find with no match answer the collection recurrence?",
+      "ruling": "Open, so not a case here. csharp and java answer null with VALUE before the collection recurrence. node answers null and continues the recurrence (CONTINUE until the source's length is reached).",
+      "evidence": "Measured on 2026-12-02 with each target's provider over {op: find, from: [1, 2], where: false}."
+    }
+  ],
+  "cases": [
+    {
+      "label": "a null literal is a value",
+      "expression": { "op": "literal", "value": null },
+      "input": { "a": 1 },
+      "outcome": { "value": null }
+    },
+    {
+      "label": "an absent input path is a null value",
+      "expression": { "op": "path", "from": "input", "path": "missing" },
+      "input": { "a": 1 },
+      "outcome": { "value": null }
+    },
+    {
+      "label": "an absent root path is a null value",
+      "expression": { "op": "path", "from": "root", "path": "missing" },
+      "input": { "a": 1 },
+      "outcome": { "value": null }
+    },
+    {
+      "label": "an if whose else is null answers null",
+      "expression": {
+        "op": "if",
+        "when": { "op": "literal", "value": false },
+        "then": { "op": "literal", "value": 1 },
+        "else": { "op": "literal", "value": null }
+      },
+      "input": { "a": 1 },
+      "outcome": { "value": null }
+    },
+    {
+      "label": "an object with a null member keeps it (the shape of a host's declared-read answer step)",
+      "expression": {
+        "op": "object",
+        "fields": {
+          "documents": { "op": "literal", "value": null },
+          "carry": { "op": "path", "from": "input", "path": "a" }
+        }
+      },
+      "input": { "a": 1 },
+      "outcome": { "value": { "documents": null, "carry": 1 } }
+    },
+    {
+      "label": "an ordinary value is the outcome",
+      "expression": { "op": "literal", "value": "x" },
+      "input": { "a": 1 },
+      "outcome": { "value": "x" }
+    },
+    {
+      "label": "a literal with no value member is refused",
+      "expression": { "op": "literal" },
+      "input": { "a": 1 },
+      "outcome": { "notAdmitted": "LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE" }
+    }
+  ]
+}

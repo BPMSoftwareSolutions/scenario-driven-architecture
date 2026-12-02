@@ -9,6 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import scenario.kernel.kernel.bootstrap.MechanicRegistry;
+import scenario.kernel.platform.SemanticExecutionGraphMechanicProvider;
+import scenario.kernel.platform.SemanticExecutionGraphScheduler;
 
 /**
  * The declared value and projection mechanics, resolved the generic way: the
@@ -38,7 +40,50 @@ public final class DeclarativeMechanicsConformanceSuite {
         return binding.invoke(configuration, input, context);
     }
 
-    public static void register(Conformance suite) {
+    /** One value-graph cell bound to an expression, as a realized graph binds sda-authority-transformation-port.v1. */
+    private static SemanticExecutionGraphScheduler.ProviderOutcome valueCell(Map<String, Object> expression, Object input)
+        throws Exception {
+        Map<String, Object> configuration = Map.of("binding", Map.of("configuration", Map.of("expression", expression)));
+        return SemanticExecutionGraphMechanicProvider.createMechanicProvider().execute(input,
+            new SemanticExecutionGraphScheduler.ExecutionContext("graph:fixture", "cell:fixture", "cell-execution:fixture",
+                "execution:fixture", "sda-semantic-value-graph-provider.v1", configuration, null, null, null));
+    }
+
+    public static void register(Conformance suite) throws Exception {
+        // conformance/execution-graph/value-graph-cell-outcomes.v1.json, replayed by every kernel.
+        for (Object raw : Conformance.array(Conformance.object(Conformance.json(
+            "conformance/execution-graph/value-graph-cell-outcomes.v1.json")).get("cases"))) {
+            Map<String, Object> declared = Conformance.object(raw);
+            Map<String, Object> outcome = Conformance.object(declared.get("outcome"));
+            suite.run("value-graph cell: " + declared.get("label"), () -> {
+                Map<String, Object> expression = Conformance.object(Conformance.copy(declared.get("expression")));
+                if (outcome.get("notAdmitted") instanceof String code) {
+                    assertEquals(code, expectThrows(IllegalStateException.class,
+                        () -> valueCell(expression, declared.get("input")), "refused").getMessage(), "refusal");
+                    return;
+                }
+                assertJson(outcome.get("value"), valueCell(expression, declared.get("input")).outcomeValue(), "value");
+            });
+        }
+
+        suite.run("value-graph mechanic: a null outcome is a declared value, as in csharp and node", () -> {
+            Map<String, Object> nullLiteral = new LinkedHashMap<>();
+            nullLiteral.put("op", "literal");
+            nullLiteral.put("value", null);
+            SemanticExecutionGraphScheduler.ProviderOutcome literal = valueCell(nullLiteral, Map.of());
+            check(literal.outcomeValue() == null, "a null literal answers null");
+            assertEquals("VALUE", literal.outcomeVariant(), "a null literal's variant");
+            SemanticExecutionGraphScheduler.ProviderOutcome absent =
+                valueCell(Map.of("op", "path", "from", "input", "path", "missing"), Map.of("present", 1));
+            check(absent.outcomeValue() == null, "an absent path answers null");
+            assertEquals("VALUE", absent.outcomeVariant(), "an absent path's variant");
+        });
+
+        suite.run("value-graph mechanic: a literal with no operand is the lexical-binding refusal", () ->
+            assertEquals("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE",
+                expectThrows(IllegalStateException.class, () -> valueCell(Map.of("op", "literal"), Map.of()),
+                    "no operand").getMessage(), "refusal"));
+
         suite.run("declarative value port: the binding's declared outcome, whatever the input", () -> {
             Map<String, Object> configuration = Map.of("outcome", Map.of("status", "ADMITTED", "items", List.of(1, 2)));
             assertJson(Map.of("status", "ADMITTED", "items", List.of(1, 2)),

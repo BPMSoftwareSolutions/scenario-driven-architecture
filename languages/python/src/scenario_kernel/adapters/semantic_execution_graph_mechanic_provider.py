@@ -37,6 +37,10 @@ def create_mechanic_provider(_host: object = None) -> Provider:
                 # path and a declared null both resolve to null; a nested AST
                 # cell that references a lexical binding owned by an ancestor
                 # reads the decomposition carrier the scheduler already mounted.
+                # Only a literal with no operand at all is the lexical-binding
+                # refusal (conformance/execution-graph/value-graph-cell-outcomes.v1.json).
+                if expression["op"] == "literal" and "value" not in expression:
+                    raise RuntimeError("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
                 return {"outcomeValue": None}
             if expression["op"] in _COLLECTION_OPERATORS:
                 count = occurrence.get(context.cell_id, 0)

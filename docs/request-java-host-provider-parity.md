@@ -12,7 +12,8 @@ Owners:
 ## 1. Evidence: what C# reaches that Java does not
 
 Java already matches C# on every mechanic the kernel owns. The capability parity ledger shows 0
-failures and all 13 mandatory mechanics for java, and `KernelConformanceSuite` passes 983/983. What C#
+failures and all 13 mandatory mechanics for java, and `KernelConformanceSuite` passed 983/983 when this
+request opened (section 4 has the counts after it). What C#
 still reaches beyond that is code the violation ledger records as kernel debt (AGENTS.md, ADR-0016/0019).
 
 **Registry difference.** Every entry in `kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json`
@@ -99,8 +100,9 @@ Where each kernel keeps the lifetime:
 | Estate reads | `sfx-sqlserver-read-provider.v1`: a host Java module using JDBC (the mssql-jdbc jar as a host dependency). Per delivery lifetime: one transaction, `SET ARITHABORT ON`, the shared `sidefx:model-write` applock, the model pin, the ground read, the session policy's model definitions digested as `viewDefinitionDigest`, then impersonation. Each read runs the authority's declared `tsql` statement with `@input`, `@estate_model_pk`, `@snapshot_id`, `@projection_id` and `@view_definition_digest`, normalizes values as `DatabaseReadSession.NormalizeSql` does, and returns the same result envelope (identity fields, digests, `rowLimit`, `truncated`, `rowCounts`, `disposition`). The lifetime's release reverts and rolls back. | `DataAccess.cs`, `DatabaseReadSession.cs`, `SqlResidentSessionGround.cs` |
 | The host's Java declared-read graph | The session branch binds the estate-read provider's port instead of `sda-kernel-built-in-read.v1`; bundle reads are unchanged. The binding carries `runnerGraphSource` (D13). | `answer-host-declared-read` |
 | Declared changes | A Java runner on H3: a serializable transaction, the model pin, admission against the authority, execution, commit for `install` and rollback for `preflight`, and the same receipt. `kernel/bootstrap/DeclaredChangeTransaction` is the seam. | `DeclaredChangeRunner.cs` |
-| Trusted channel | H2 answers `{channelKey, keyId}` from the host's environment, as C# reads `SDA_TRUSTED_INVOCATION_CHANNEL_KEY`; declarable as a program through `static java.lang.System.getenv`. | KV-005 environment read |
-| Host providers declared only for csharp | Java programs for `sfx-api-ingress`, `sfx-api-run-trace`, `sfx-identity-login`, `sfx-api-host-child-process`, `sfx-api-host-http-request` and `sfx-api-host-bundle` (the last is Appendix B of request-sda-java-at-the-port.md). | each csharp program |
+| Trusted channel | H2 answers `{channelKey, keyId}` from the host's environment, as C# reads `SDA_TRUSTED_INVOCATION_CHANNEL_KEY`. Corrected 2026-12-02: an event port binds a module and export, not a declared operation program, so H2 is host Java code (sfx-api's `sfx.hosted.channel.TrustedChannel.material`). | KV-005 environment read |
+| Host providers declared only for csharp | Java programs for the five declared programs: `sfx-api-ingress-compose.v2`, `sfx-api-run-trace-encode.v2`, `sfx-identity-login-open.v2`, `sfx-identity-login-derive.v2` and `sfx-api-host-child-process`. `sfx-api-host-bundle-read` is done (Appendix B of request-sda-java-at-the-port.md); the `sfx-api-acceptance-*-only` probes are per language by design. | each csharp program |
+| Host code in `Sfx.HostedProviders.dll` | Java ports of the ten C# host modules: `sfx-api-content-selection`, `-content-receipts`, `-content-retained-reference`, `-content-projection`, `-content-package` (`ContentProjection`), `sfx-api-publication-selection`, `-publication-answer` (`PublicationProjection`), and `sfx-api-host-http-request`, `-host-acceptance-record`, `sfx-api-ingress-resolve.v2` (`HostedAcceptance`). | `providers/hosted/*.cs` |
 
 ## 4. Tracking
 
@@ -112,18 +114,39 @@ Where each kernel keeps the lifetime:
 
       | Kernel | Result |
       | --- | --- |
-      | java | `KernelConformanceSuite` 994/994; SEJ 214/214; consumer 53/53 |
-      | csharp | 726 passed, 2 skipped |
-      | node | 241/241, `test:sej` 544 passed, 1 skipped |
-      | python | 1139 passed, 22 skipped, 1 known machine-local keychain failure |
+      | java | `KernelConformanceSuite` 1003/1003; SEJ 214/214; consumer 53/53 |
+      | csharp | 733 passed, 2 skipped |
+      | node | 248/248, `test:sej` 544 passed, 1 skipped |
+      | python | 1146 passed, 22 skipped, 1 known machine-local keychain failure |
 
+      These counts include the value-graph item below.
       The K032 amendment `java-delivery-lifetime-d18` records Java's growth.
+- [x] A value-graph cell's null outcome (reported by sfx-api on 2026-12-02 against `c7e5ccf`). Java's
+      `sda-semantic-value-graph-provider.v1` refused a null outcome that C# answers as a declared
+      value. The host's declared-read graph has a `literal null` answer step and an `if … else null`
+      route, so every host read failed in Java. Java now follows C#'s rule; sfx-api made the fix in this
+      working tree. Python also differed: it answered null where every other kernel refuses a literal
+      with no `value`, and it now refuses too. The shared vector
+      `conformance/execution-graph/value-graph-cell-outcomes.v1.json` is replayed by all four kernels.
+      It rules value against refusal, and it records two open questions: the variant a null names
+      (csharp and java name VALUE; node and python leave it to the scheduler, which infers it) and
+      whether a `find` with no match continues the collection recurrence (node does; csharp and java
+      do not).
 - [x] Host: the estate-read provider in Java (`sfx-api/providers/hosted/java`). Its values and digests
       equal C#'s on all 49 reference values that C#'s own `DatabaseReadSession` produced. Its protocol
       is proven against a scripted estate: 61/61. Live acceptance goes through the deployed host.
-- [ ] Host: wire the provider into the Java authority and the hosted image. Carry `runnerGraphSource`
-      and declare the Java bundle-read program.
-- [ ] Host: the Java change runner (H3), the trusted channel (H2) and Java programs for the
-      csharp-only providers.
+- [x] Host (sfx-api, uncommitted, reported 2026-12-02): the Java authority carries the runner and binds
+      the estate-read provider and H2. The image builds the provider against the staged kernel and pins
+      mssql-jdbc 13.6.2.jre11 by SHA-256, and Java kernels get the estate credential. Verified locally:
+      `read-api-host-configuration`, `probe-hosted-execution-java` and H2. The image stages only a clean
+      SDA install, so it waits on SDA committing the value-graph null-outcome fix.
+- [x] Host (sfx-api, uncommitted, reported 2026-12-02): the Java change runner on H3,
+      `sfx.hosted.estate.ChangeRunner.execute`, bound in preflight mode as the C# kernels run. It
+      mirrors `DeclaredChangeRunner.cs` over SDA's Java declared-change law and runs on a fresh
+      connection of its own. The estate connection now issues its own `BEGIN TRANSACTION` and
+      rollback, as C#'s `SqlTransaction` does, because mssql-jdbc's auto-commit off is
+      `implicit_transactions`, under which a transaction-owned applock is refused. Provider tests: 67/67.
+- [ ] Host: Java programs for the five csharp-only declared programs, and Java ports of the ten
+      `Sfx.HostedProviders.dll` modules.
 - [ ] Parity acceptance: the same delivery through a C# kernel and a Java kernel gives the same answer
       against the live estate.

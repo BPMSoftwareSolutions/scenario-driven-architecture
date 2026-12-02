@@ -154,9 +154,15 @@ Governance: the K032 amendment `java-at-the-declared-read-port` records Java's c
 
 This is host work, not SDA's.
 
-- **Carry the runner.** Put the bundle's `run-declared-graph` graph source in the Java authority's port
-  binding as `runnerGraphSource`, beside `graphSource`. The other languages may carry it too; it saves
-  them two reads per port read.
+- **Carry the runner.** Put a runner's graph source in the Java authority's port binding as
+  `runnerGraphSource`, beside `graphSource`. The other languages may carry it too; it saves them two
+  reads per port read. Corrected 2026-12-02: the bundle holds no `run-declared-graph`, so the host
+  carries its own runner (`sfx-api/providers/host-graph-runner.json`). Its execute binding must carry
+  the estate runner's value-graph overlay rules, which bind `sda-authority-transformation-port.v1` and
+  the value-graph operations to `sda-semantic-value-graph-provider.v1`. Without them, realizing the
+  host's graph fails with `SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING:
+  'sda-authority-transformation-port.v1'`. The fixture's runner, with empty `overlayBindings`, serves
+  only a graph that uses no value-graph mechanic.
 - **Declare the Java program.** Add Appendix B as the `java` program of `sfx-api-host-bundle-read`. The
   derived Java provider entry must name `java.security.MessageDigest` in `type`, `module` or
   `providerModule`, the fields `ProviderModules.load` reads. The fixture's `programs.java.entry` is one
@@ -165,8 +171,10 @@ This is host work, not SDA's.
   `answer-host-declared-read-session` to `sda-kernel-built-in-read.v1`. Java's registry has no rule for
   that step (D17), so the whole graph is refused when it is realized, before any branch is chosen:
   `SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING: 'sda-kernel-built-in-read.v1'` (probed on this
-  change). The Java graph should answer `execution-delivery` and `reuse-generation` from the bundle and
-  refuse every other estate read by name, as the host's request already plans.
+  change). Superseded 2026-12-02 by
+  [request-java-host-provider-parity.md](request-java-host-provider-parity.md): the Java session step
+  binds the host's estate-read provider, `sfx-sqlserver-read-provider.v1`. It answers every estate read
+  as C#'s built-in reads do, so the bundle need not answer `execution-delivery` or `reuse-generation`.
 - **Expect bundle failures as invalid results.** When the bundle read fails, for example on another
   pin or a missing document, the graph has a failed disposition and no result. The port then refuses
   the read with `DECLARED_READ_RESULT_INVALID:<readId>` (D3). The program's own refusal stays in the

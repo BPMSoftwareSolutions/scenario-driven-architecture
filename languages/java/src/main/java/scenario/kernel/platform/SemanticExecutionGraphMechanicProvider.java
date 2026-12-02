@@ -34,11 +34,13 @@ public final class SemanticExecutionGraphMechanicProvider {
                     return new SemanticExecutionGraphScheduler.ProviderOutcome(input, "VALUE", null);
                 }
                 if (outcomeValue == null) {
-                    String pathScope = "path".equals(operation) ? stringOr(expressionMap.get("from"), "input") : null;
-                    if ("input".equals(pathScope) || "root".equals(pathScope)) {
-                        return new SemanticExecutionGraphScheduler.ProviderOutcome(false, "FALSE", null);
-                    }
-                    throw new IllegalStateException("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
+                    // As csharp's SemanticExecutionGraphMechanicProvider.cs: the node reference normalizes an absent
+                    // binding or path to null, never undefined, so a null outcome is a declared value. Only a literal
+                    // or let whose operand is absent entirely is the reference's lexical-binding refusal.
+                    boolean operandAbsent = ("literal".equals(operation) || "let".equals(operation))
+                        && !expressionMap.containsKey("value");
+                    if (operandAbsent) throw new IllegalStateException("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
+                    return new SemanticExecutionGraphScheduler.ProviderOutcome(null, "VALUE", null);
                 }
                 if (COLLECTION_OPERATORS.contains(operation)) {
                     int occurrence = occurrenceByCell.getOrDefault(context.cellId(), 0);
@@ -53,10 +55,6 @@ public final class SemanticExecutionGraphMechanicProvider {
             }
             return new SemanticExecutionGraphScheduler.ProviderOutcome(input, "VALUE", null);
         };
-    }
-
-    private static String stringOr(Object value, String fallback) {
-        return value instanceof String text ? text : fallback;
     }
 
     @SuppressWarnings("unchecked")

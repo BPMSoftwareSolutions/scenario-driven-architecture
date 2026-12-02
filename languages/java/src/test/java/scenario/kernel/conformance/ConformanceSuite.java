@@ -452,8 +452,9 @@ public final class ConformanceSuite {
         SemanticExecutionGraphScheduler.ProviderOutcome missing = provider.execute(missingInput,
             new SemanticExecutionGraphScheduler.ExecutionContext(
                 "g", "cell:missing", "e", "re", null, missingExpression, null, missingInput, null));
-        equal(false, missing.outcomeValue(), "mechanic absent path is false");
-        equal("FALSE", missing.outcomeVariant(), "mechanic absent path variant");
+        // As the node reference and csharp answer it: an absent path is a declared null value.
+        equal(null, missing.outcomeValue(), "mechanic absent path is null");
+        equal("VALUE", missing.outcomeVariant(), "mechanic absent path variant");
 
         Map<String, Object> mapExpression = Map.of(
             "op", "map",
