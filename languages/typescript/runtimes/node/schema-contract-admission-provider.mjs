@@ -67,23 +67,66 @@ function withPlatformSemanticValue(contractAuthorities) {
 }
 
 function compileContractValidators(contractAuthorities) {
-  if (!contractAuthorities) throw new Error("MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.");
+  const contracts = contractAuthorities?.contracts;
+  if (contracts === null || typeof contracts !== "object" || Array.isArray(contracts))
+    throw new Error("MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.");
+  // An entry that is not a schema authority is refused, as every kernel's admission refuses it.
+  for (const [contractId, entry] of Object.entries(contracts)) {
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)
+      || entry.schema === null || typeof entry.schema !== "object" || Array.isArray(entry.schema))
+      throw new Error(`CONTRACT_AUTHORITY_INVALID: '${contractId}'.`);
+  }
   contractAuthorities = withPlatformSemanticValue(contractAuthorities);
-  const ajv = new Ajv2020({ allErrors: true, strict: false, code: { regExp: createStackSafeSchemaRegExp } });
+  // Formats are annotations, as in every kernel's admission.
+  const ajv = new Ajv2020({ allErrors: true, strict: false, validateFormats: false, code: { regExp: createStackSafeSchemaRegExp } });
   const registered = new Set();
-  for (const entry of Object.values(contractAuthorities.contracts)) {
+  for (const [contractId, entry] of Object.entries(contractAuthorities.contracts)) {
     const observedDigest = crypto.createHash("sha256").update(JSON.stringify(entry.schema)).digest("hex");
     // A declared digest is verified and an absent one is not invented, matching
-    // the C#, Java, Go and C++ admissions (Python verifies none).
+    // the C#, Java, Go, C++ and Python admissions.
     if (typeof entry.schemaDigest === "string" && entry.schemaDigest.length > 0
       && observedDigest !== entry.schemaDigest)
-      throw new Error(`CONTRACT_AUTHORITY_DIGEST_MISMATCH: '${entry.schemaId ?? entry.schemaRef}'`);
+      throw new Error(`CONTRACT_AUTHORITY_DIGEST_MISMATCH: '${entry.schemaId ?? contractId}'`);
     const schemaId = entry.schema.$id ?? entry.schemaRef;
-    if (!registered.has(schemaId)) { ajv.addSchema(entry.schema, schemaId); registered.add(schemaId); }
+    if (schemaId !== undefined && !registered.has(schemaId)) { ajv.addSchema(entry.schema, schemaId); registered.add(schemaId); }
   }
   const validators = Object.fromEntries(Object.entries(contractAuthorities.contracts).map(([contractId, entry]) =>
-    [contractId, ajv.getSchema(entry.schema.$id) ?? ajv.compile(entry.schema)]));
+    [contractId, failClosed(() => (entry.schema.$id === undefined ? undefined : ajv.getSchema(entry.schema.$id)) ?? ajv.compile(entry.schema), entry.schema)]));
   return { ajv, validators };
+}
+
+// The schema mechanics every kernel's admission judges. A schema that uses a
+// keyword outside them, or a reference no catalog document resolves, cannot be
+// judged, so the admission fails closed: the value is not admitted.
+const SUPPORTED_SCHEMA_KEYWORDS = new Set([
+  "$schema", "$id", "title", "description", "default", "examples", "$comment", "$defs", "$anchor",
+  "$dynamicAnchor", "$vocabulary", "format", "contentEncoding", "contentMediaType", "contentSchema",
+  "deprecated", "readOnly", "writeOnly", "type", "const", "enum", "minLength", "maxLength", "pattern",
+  "minimum", "maximum", "minItems", "maxItems", "uniqueItems", "items", "contains", "required",
+  "properties", "additionalProperties", "minProperties", "maxProperties", "allOf", "anyOf", "oneOf",
+  "not", "if", "then", "else", "$ref"
+]);
+const SUBSCHEMA_KEYWORDS = ["items", "contains", "additionalProperties", "not", "if", "then", "else", "contentSchema"];
+const SUBSCHEMA_LIST_KEYWORDS = ["allOf", "anyOf", "oneOf"];
+const SUBSCHEMA_MAP_KEYWORDS = ["properties", "$defs"];
+
+function usesOnlySupportedMechanics(schema) {
+  if (typeof schema === "boolean") return true;
+  if (schema === null || typeof schema !== "object" || Array.isArray(schema)) return false;
+  if (Object.keys(schema).some((key) => !SUPPORTED_SCHEMA_KEYWORDS.has(key))) return false;
+  return SUBSCHEMA_KEYWORDS.every((key) => !Object.hasOwn(schema, key) || usesOnlySupportedMechanics(schema[key]))
+    && SUBSCHEMA_LIST_KEYWORDS.every((key) => !Array.isArray(schema[key]) || schema[key].every(usesOnlySupportedMechanics))
+    && SUBSCHEMA_MAP_KEYWORDS.every((key) => schema[key] === null || typeof schema[key] !== "object"
+      || Object.values(schema[key]).every(usesOnlySupportedMechanics));
+}
+
+function failClosed(compile, schema) {
+  if (!usesOnlySupportedMechanics(schema)) return () => false;
+  try {
+    return compile();
+  } catch {
+    return () => false;
+  }
 }
 
 export function createSchemaAdmission(contractAuthorities) {

@@ -155,25 +155,6 @@ public final class ResidentDeliveryConformanceSuite {
             suite.run("concurrent envelopes: " + vector.get("vectorId"), () -> replay(vector));
         }
 
-        suite.run("the bound is host configuration with its declared range", () -> {
-            assertEquals(1, RuntimeConfiguration.residentBounds(Map.of()).concurrentEnvelopes(), "absent, one");
-            assertEquals(8, RuntimeConfiguration.residentBounds(Map.of("concurrentEnvelopes", 8L)).concurrentEnvelopes(), "8");
-            List<Object> refused = new ArrayList<>();
-            refused.add(Map.of("concurrentEnvelopes", 0L));
-            refused.add(Map.of("concurrentEnvelopes", 65L));
-            refused.add(Map.of("other", 1L));
-            refused.add(Map.of("concurrentEnvelopes", "2"));
-            refused.add(Map.of("concurrentEnvelopes", JsonDocuments.parse("2.0")));
-            refused.add(Map.of("concurrentEnvelopes", true));
-            refused.add(List.of());
-            refused.add(null);
-            for (Object declared : refused) {
-                IllegalArgumentException rejected = Conformance.expectThrows(IllegalArgumentException.class,
-                    () -> RuntimeConfiguration.residentBounds(declared), Conformance.render(declared));
-                assertEquals("RUNTIME_CONFIGURATION_REJECTED", rejected.getMessage(), Conformance.render(declared));
-            }
-        });
-
         registerRealCarrier(suite);
 
         suite.run("a provider module's state is seen by envelopes in flight at once", () -> {

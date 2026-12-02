@@ -21,6 +21,15 @@ public final class ObservationChannel {
     /** The channel's queue bounds (rule S12), with their declared defaults. */
     public record ObservationBounds(long queueEvents, long queueBytes, long drainDeadlineMs) {
         public static final ObservationBounds DEFAULT = new ObservationBounds(512, 1048576, 2000);
+
+        /** The bounds as the runtime configuration declares them (the node and C# shape). */
+        public Map<String, Object> asDocument() {
+            Map<String, Object> document = new java.util.LinkedHashMap<>();
+            document.put("queueEvents", queueEvents);
+            document.put("queueBytes", queueBytes);
+            document.put("drainDeadlineMs", drainDeadlineMs);
+            return document;
+        }
     }
 
     /** Where an explicitly sampled delivery's records and frames go. A record sink returns false when refused. */

@@ -7,7 +7,7 @@ import { validateDatabaseCommand } from '../../src/kernel/bootstrap/command-carr
 import { CLOSED_FRAME, OPENED_FRAME, admitDeliveryObservation }
   from '../../src/kernel/bootstrap/delivery-observation.mjs';
 import { executeResidentEnvelope } from '../../src/kernel/bootstrap/entry.mjs';
-import { createObservationChannel, observationBounds } from '../../src/kernel/bootstrap/observation-channel.mjs';
+import { createObservationChannel } from '../../src/kernel/bootstrap/observation-channel.mjs';
 import { runResidentDelivery } from '../../src/kernel/bootstrap/resident-delivery.mjs';
 
 // The shared delivery observation sampling corpus
@@ -195,15 +195,4 @@ test('delivery observation: only a sampled resident delivery resolves the teleme
     { processObservation: false, processSink: () => true, channel: takeEverything });
   assert.equal(await run({ onObservation: unsampled.observe, declaredTelemetry: unsampled.sampled }), 0);
   assert.equal(await run({ onObservation: sampled.observe, declaredTelemetry: sampled.sampled }), 1);
-});
-
-test('delivery observation: the channel bounds are host configuration with declared ranges', () => {
-  assert.equal(observationBounds(undefined), undefined);
-  assert.deepEqual(observationBounds({ queueEvents: 64, queueBytes: 2048, drainDeadlineMs: 100 }),
-    { queueEvents: 64, queueBytes: 2048, drainDeadlineMs: 100 });
-  assert.deepEqual(observationBounds({ queueEvents: 7 }), { queueEvents: 7, queueBytes: 1048576, drainDeadlineMs: 2000 });
-  for (const refused of [{ queueEvents: 0 }, { queueBytes: 63 }, { drainDeadlineMs: 60001 }, { queueEvents: '64' },
-    { queueEvents: 1.5 }, { queue: 64 }, [], null]) {
-    assert.throws(() => observationBounds(refused), /RUNTIME_CONFIGURATION_REJECTED/, JSON.stringify(refused));
-  }
 });

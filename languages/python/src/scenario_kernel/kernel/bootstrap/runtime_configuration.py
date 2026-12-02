@@ -62,6 +62,11 @@ class ResidentBounds:
     concurrent_envelopes: int = 1
     detached_deliveries: int = 0
 
+    def as_document(self) -> dict[str, int]:
+        """The bounds as the runtime configuration declares them (the node and C# shape)."""
+
+        return {"concurrentEnvelopes": self.concurrent_envelopes, "detachedDeliveries": self.detached_deliveries}
+
 
 _RESIDENT_BOUND_RANGES = {
     "concurrentEnvelopes": ("concurrent_envelopes", 1, 64),

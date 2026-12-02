@@ -22,7 +22,10 @@ public static class LoadMemoryScenario
 
     public sealed record MemoryFile(string RelativePath, string Content, string Digest);
 
-    public sealed record MemoryReceipt(string Base, string ScenarioId);
+    // The receipt shape every kernel reads: the plan the receipt carries names its scenario.
+    public sealed record MemoryReceipt(string Base, MemoryReceiptPlan Plan);
+
+    public sealed record MemoryReceiptPlan(string ScenarioId);
 
     public sealed record MemoryPlan(
         IReadOnlyList<MemoryFile> Files,
@@ -69,6 +72,13 @@ public static class LoadMemoryScenario
 
         var external = ExternalDependencyCheck(files.Values, plan.AdmittedExternalDependencies);
 
+        // The plan is admitted whole (resources, dependencies, the selected
+        // scenario) before any source is compiled, as every kernel's loader does.
+        var entry = plan.Receipts.FirstOrDefault(receipt => receipt.Plan?.ScenarioId == plan.SelectedScenarioId);
+        if (entry is null) throw new InvalidOperationException("MEMORY_SELECTED_SCENARIO_MISSING");
+        var entryId = Origin + entry.Base + "/body/composition.cs";
+        if (!files.ContainsKey(entryId)) throw new InvalidOperationException("MEMORY_RESOURCE_UNAVAILABLE:" + entryId);
+
         var trees = new List<SyntaxTree>();
         var modules = new List<ModuleEvidence>();
         foreach (var (id, file) in files)
@@ -95,10 +105,6 @@ public static class LoadMemoryScenario
         assemblyBytes.Position = 0;
         var assembly = AssemblyLoadContext.Default.LoadFromStream(assemblyBytes);
 
-        var entry = plan.Receipts.FirstOrDefault(receipt => receipt.ScenarioId == plan.SelectedScenarioId);
-        if (entry is null) throw new InvalidOperationException("MEMORY_SELECTED_SCENARIO_MISSING");
-        var entryId = Origin + entry.Base + "/body/composition.cs";
-        if (!files.ContainsKey(entryId)) throw new InvalidOperationException("MEMORY_RESOURCE_UNAVAILABLE:" + entryId);
 
         var composition = assembly.GetExportedTypes()
             .FirstOrDefault(type => type.Name == "Composition")
