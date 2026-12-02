@@ -1,0 +1,195 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "java",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-mechanic-registry-unresolved-entries.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario.kernel.kernel.bootstrap.MechanicRegistry",
+      "providerExport": "unresolvedEntries",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "scenario.kernel.kernel.bootstrap.MechanicRegistry",
+            "providerExport": "read",
+            "arguments": [
+              {
+                "literal": ".",
+                "encoding": "path"
+              },
+              {
+                "from": "directory",
+                "path": "host/providers.json"
+              }
+            ]
+          }
+        },
+        {
+          "literal": ".",
+          "encoding": "path"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-mechanic-registry-platform-binding.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario.kernel.kernel.bootstrap.MechanicRegistry",
+      "providerExport": "resolvePlatformBinding",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "binding"
+        },
+        {
+          "call": {
+            "providerModule": "scenario.kernel.kernel.bootstrap.MechanicRegistry",
+            "providerExport": "read",
+            "arguments": [
+              {
+                "literal": ".",
+                "encoding": "path"
+              },
+              {
+                "from": "directory",
+                "path": "host/providers.json"
+              }
+            ]
+          }
+        },
+        {
+          "literal": "configuration"
+        },
+        {
+          "literal": ".",
+          "encoding": "path"
+        }
+      ],
+      "members": {
+        "export": {
+          "member": "export",
+          "target": {
+            "from": "kept",
+            "path": "binding"
+          }
+        },
+        "name": {
+          "member": "name",
+          "target": {
+            "from": "kept",
+            "path": "export"
+          }
+        },
+        "invoke": {
+          "member": "invoke",
+          "target": {
+            "from": "kept",
+            "path": "binding"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "configuration"
+            },
+            {
+              "from": "input",
+              "path": "value"
+            },
+            {
+              "from": "input",
+              "path": "context"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "providerProfileId": "sda-kernel-mechanic-registry-effect-ports.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario.kernel.kernel.bootstrap.MechanicRegistry",
+      "providerExport": "resolveEffectPorts",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "scenario.kernel.kernel.bootstrap.MechanicRegistry",
+            "providerExport": "read",
+            "arguments": [
+              {
+                "literal": ".",
+                "encoding": "path"
+              },
+              {
+                "from": "directory",
+                "path": "host/providers.json"
+              }
+            ]
+          }
+        },
+        {
+          "literal": ".",
+          "encoding": "path"
+        }
+      ],
+      "members": {
+        "binds": {
+          "member": "containsKey",
+          "target": {
+            "from": "kept",
+            "path": "ports"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "port"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "providerProfileId": "sda-kernel-scheduler-provider-overlay.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario.kernel.kernel.bootstrap.MechanicRegistry",
+      "providerExport": "resolveSchedulerProviders",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "scenario.kernel.kernel.bootstrap.MechanicRegistry",
+            "providerExport": "read",
+            "arguments": [
+              {
+                "literal": ".",
+                "encoding": "path"
+              },
+              {
+                "from": "directory",
+                "path": "host/java.providers.json"
+              }
+            ]
+          }
+        },
+        {
+          "literal": {}
+        },
+        {
+          "literal": ".",
+          "encoding": "path"
+        }
+      ],
+      "members": {
+        "binds": {
+          "member": "containsKey",
+          "target": {
+            "from": "kept",
+            "path": "providers"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "profileId"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/scheduler-provider-overlay.v1",
+  "operation": "sda-kernel-scheduler-provider-overlay.v1",
+  "subject": {
+    "meaning": "A host provider authority adds a scheduler provider profile without an SDA change: the resolved provider map binds the host's profile beside every built-in profile, each by the module and export its entry declares (ADR-0018).",
+    "authority": [
+      "docs/decisions/0018-no-code-platform-only-language-resolvers.md"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "the-map-is-kept-and-asked",
+      "question": "The resolved map binds profile identities to callables, which have no JSON form (scheduler-provider-authority.v1, an-added-provider-is-not-a-json-value). How is the overlay held?",
+      "ruling": "The map is kept and each step asks whether it binds a profile (the language's own membership member: hasOwnProperty, __contains__, containsKey).",
+      "rationale": "Kept values and member steps make the key set observable."
+    },
+    {
+      "id": "the-host-names-a-module-sda-ships",
+      "question": "The native tests wrote a host module at run time. What does the host bind here?",
+      "ruling": "Each language's authority file in the vector's directory names, under the host's own profile identity, the module and export of the language's built-in platform effect provider, a factory every kernel ships; each binding selects its language's file.",
+      "rationale": "The rule is the overlay and the addressing, not the host code; a module written at run time is per-language data, and every kernel already ships one the host may name."
+    },
+    {
+      "id": "bound-where-the-native-twin-was",
+      "question": "Which targets?",
+      "ruling": "node and python (whose native runners held it) and java (MechanicRegistryConformanceSuite).",
+      "rationale": "csharp resolves scheduler providers through its declared-provider merge, held by declared-provider-merge.v1."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-host-authority-adds-a-scheduler-provider",
+      "purpose": "The host profile is bound beside the built-in ones; an undeclared profile is not.",
+      "directories": {
+        "host": {
+          "files": {
+            "node.providers.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "schedulerProviders": [
+                  {
+                    "providerProfileId": "host-test-provider",
+                    "providerModule": "semantic-execution-graph-effect-provider.mjs",
+                    "providerExport": "createPlatformEffectProvider",
+                    "factory": true
+                  }
+                ]
+              }
+            },
+            "python.providers.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "schedulerProviders": [
+                  {
+                    "providerProfileId": "host-test-provider",
+                    "providerModule": "adapters/semantic_execution_graph_effect_provider.py",
+                    "providerExport": "create_platform_effect_provider",
+                    "factory": true
+                  }
+                ]
+              }
+            },
+            "java.providers.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "schedulerProviders": [
+                  {
+                    "providerProfileId": "host-test-provider",
+                    "providerModule": "platform/SemanticExecutionGraphEffectProvider.java",
+                    "providerExport": "createPlatformEffectProvider",
+                    "factory": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "keep": "providers",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {
+            "profileId": "host-test-provider"
+          },
+          "invoke": "binds",
+          "expected": {
+            "value": true
+          }
+        },
+        {
+          "input": {
+            "profileId": "sda-platform-effect-graph-provider.v1"
+          },
+          "invoke": "binds",
+          "expected": {
+            "value": true
+          }
+        },
+        {
+          "input": {
+            "profileId": "undeclared-provider"
+          },
+          "invoke": "binds",
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    }
+  ]
+}

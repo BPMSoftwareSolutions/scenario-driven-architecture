@@ -1,0 +1,121 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/mechanic-registry-unresolved-entries.v1",
+  "operation": "sda-kernel-mechanic-registry-unresolved-entries.v1",
+  "subject": {
+    "meaning": "The registry entries whose module or export does not resolve to a public declaration of the kernel's language, over the built-in registry merged with a host provider authority: every built-in entry resolves, and an entry a host adds whose module or export does not resolve is named.",
+    "authority": [
+      "docs/decisions/0018-no-code-platform-only-language-resolvers.md"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "java-alone",
+      "question": "Which targets answer the unresolved entries?",
+      "ruling": "java alone: it is the only kernel with an entry that lists them (MechanicRegistry.unresolvedEntries). The other kernels resolve their registries when they build a provider map, and refuse there.",
+      "rationale": "A suite binds where the entry exists."
+    },
+    {
+      "id": "patterns-are-held-by-their-suite",
+      "question": "The native suite also held that every declared execution pattern resolves to its type's resolver, and that their count equals the resolver table. Where is that now?",
+      "ruling": "The executionPatterns entries are among the entries this suite resolves (an empty answer covers them), and execution-pattern.v1 runs every pattern type through java's dispatcher, so a type without a resolver fails a vector. The count restated the registry and is dropped.",
+      "rationale": "Rule 1 and rule 6: the registry declares its entries; their resolution runs once."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "every-built-in-entry-resolves",
+      "purpose": "A host authority that adds nothing leaves the built-in registry, every entry of which resolves.",
+      "directories": {
+        "host": {
+          "files": {
+            "providers.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": []
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-host-entry-whose-module-is-missing-is-named",
+      "purpose": "A host scheduler provider whose class does not load is named, with the resolver's refusal.",
+      "directories": {
+        "host": {
+          "files": {
+            "providers.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "schedulerProviders": [
+                  {
+                    "providerProfileId": "host-absent-provider",
+                    "providerModule": "host.fixture.Absent",
+                    "providerExport": "create",
+                    "factory": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": [
+              "schedulerProviders:host.fixture.Absent#create (SEMANTIC_EXECUTION_GRAPH_PROVIDER_MODULE_MISSING:host.fixture.Absent)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-host-entry-whose-export-is-missing-is-named",
+      "purpose": "A host port whose class loads but declares no such public static method is named.",
+      "directories": {
+        "host": {
+          "files": {
+            "providers.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "host-absent-export-port",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "java.util.Map",
+                    "providerExport": "notAnExport"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": [
+              "eventPorts:java.util.Map#notAnExport"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

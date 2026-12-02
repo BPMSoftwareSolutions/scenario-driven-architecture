@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-scheduler-provider-overlay.v1",
+      "effectClassification": "observation",
+      "providerModule": "src/kernel/bootstrap/mechanic-registry.mjs",
+      "providerExport": "resolveSchedulerProviders",
+      "arguments": [
+        {
+          "literal": ".",
+          "encoding": "path"
+        },
+        {
+          "literal": {}
+        },
+        {
+          "from": "directory",
+          "path": "host/node.providers.json"
+        }
+      ],
+      "members": {
+        "binds": {
+          "member": "hasOwnProperty",
+          "target": {
+            "from": "kept",
+            "path": "providers"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "profileId"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

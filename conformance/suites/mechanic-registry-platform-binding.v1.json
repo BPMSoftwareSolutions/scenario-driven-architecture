@@ -1,0 +1,151 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/mechanic-registry-platform-binding.v1",
+  "operation": "sda-kernel-mechanic-registry-platform-binding.v1",
+  "subject": {
+    "meaning": "The direct mechanic a port binding names, resolved through the registry by the generic resolver: the declared export of the entry whose platform capability, kind and invocation match, or nothing when the registry binds none. Invoked, it receives the generic envelope.",
+    "authority": [
+      "docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "the-binding-is-read-by-member",
+      "question": "A resolved binding holds a reflected method, which has no JSON form. How is it compared?",
+      "ruling": "It is kept, its export is kept, and the export's name is compared; then a binding is invoked with the generic envelope and its answer compared.",
+      "rationale": "What a port resolves to is the export it names and what that export answers."
+    },
+    {
+      "id": "java-alone",
+      "question": "Which targets embody this entry?",
+      "ruling": "java alone (MechanicRegistry.resolvePlatformBinding). The request-named refusal loops resolve every direct port through the registry on the other kernels.",
+      "rationale": "A suite binds where the entry exists."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-direct-port-resolves-to-its-export-and-receives-the-generic-envelope",
+      "purpose": "The overlay port resolves to its declared export; a host direct port bound to a standard-library export answers what that export answers to the envelope.",
+      "directories": {
+        "host": {
+          "files": {
+            "providers.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "host-envelope-port",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "java.util.List",
+                    "providerExport": "of"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "binding": {
+              "platformCapabilityId": "sda-semantic-execution-graph-overlay-port.v1"
+            }
+          },
+          "keep": "binding",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {},
+          "keep": "export",
+          "observe": [],
+          "expected": {
+            "value": {}
+          },
+          "invoke": "export"
+        },
+        {
+          "input": {},
+          "invoke": "name",
+          "expected": {
+            "value": "buildSemanticExecutionGraphOverlay"
+          }
+        },
+        {
+          "input": {
+            "binding": {
+              "platformCapabilityId": "host-envelope-port"
+            }
+          },
+          "keep": "binding",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {
+            "configuration": {
+              "declared": true
+            },
+            "value": {
+              "question": "envelope"
+            },
+            "context": {
+              "cellId": "cell:a"
+            }
+          },
+          "invoke": "invoke",
+          "expected": {
+            "value": [
+              {
+                "declared": true
+              },
+              {
+                "question": "envelope"
+              },
+              {
+                "cellId": "cell:a"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-port-resolves-to-nothing",
+      "purpose": "A capability no registry entry declares resolves to no binding.",
+      "directories": {
+        "host": {
+          "files": {
+            "providers.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "binding": {
+              "platformCapabilityId": "undeclared-port.v1"
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    }
+  ]
+}

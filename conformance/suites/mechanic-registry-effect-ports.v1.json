@@ -1,0 +1,124 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/mechanic-registry-effect-ports.v1",
+  "operation": "sda-kernel-mechanic-registry-effect-ports.v1",
+  "subject": {
+    "meaning": "Every declared effect port of the registry (an event port invoked with effects) bound to its export through the generic resolver, keyed by its platform capability; a declared effect port whose export does not resolve refuses the whole map.",
+    "authority": [
+      "docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "keys-not-the-catalog",
+      "question": "The native case walked the built-in registry and checked every effects port is bound. Is the built-in list compared?",
+      "ruling": "No: the map is kept and asked whether it binds a host-added effect port and a built-in one, and a host effect port that does not resolve refuses. The built-in list is the registry document's.",
+      "rationale": "Restating the registry's entries is rule 1; resolving them is the behavior."
+    },
+    {
+      "id": "java-alone",
+      "question": "Which targets embody this entry?",
+      "ruling": "java alone (MechanicRegistry.resolveEffectPorts).",
+      "rationale": "A suite binds where the entry exists."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-host-effect-port-joins-the-built-in-ones",
+      "purpose": "A host effect port bound to a standard-library export resolves beside the built-in effect ports.",
+      "directories": {
+        "host": {
+          "files": {
+            "providers.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "host-effect-port",
+                    "kind": "direct",
+                    "invocation": "effects",
+                    "providerModule": "java.util.List",
+                    "providerExport": "of"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "keep": "ports",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {
+            "port": "host-effect-port"
+          },
+          "invoke": "binds",
+          "expected": {
+            "value": true
+          }
+        },
+        {
+          "input": {
+            "port": "sda-governed-http-exchange-port.v1"
+          },
+          "invoke": "binds",
+          "expected": {
+            "value": true
+          }
+        },
+        {
+          "input": {
+            "port": "sda-semantic-execution-graph-overlay-port.v1"
+          },
+          "invoke": "binds",
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unresolved-effect-port-refuses",
+      "purpose": "A declared effect port whose export does not resolve refuses the map.",
+      "directories": {
+        "host": {
+          "files": {
+            "providers.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "host-broken-effect-port",
+                    "kind": "direct",
+                    "invocation": "effects",
+                    "providerModule": "java.util.List",
+                    "providerExport": "notAnExport"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "PLATFORM_EFFECT_DECLARATION_INVALID"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-scheduler-provider-overlay.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario_kernel.kernel.bootstrap.mechanic_registry",
+      "providerExport": "resolve_scheduler_providers",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "pathlib",
+            "providerExport": "Path",
+            "arguments": [
+              {
+                "literal": ".",
+                "encoding": "path"
+              }
+            ]
+          }
+        },
+        {
+          "literal": {}
+        },
+        {
+          "from": "directory",
+          "path": "host/python.providers.json"
+        }
+      ],
+      "members": {
+        "binds": {
+          "member": "__contains__",
+          "target": {
+            "from": "kept",
+            "path": "providers"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "profileId"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
