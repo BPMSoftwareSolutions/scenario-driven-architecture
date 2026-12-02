@@ -1,0 +1,58 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-sax-events.v1",
+  "operation": "sda-conformance-protocol-sax-events.v1",
+  "subject": {
+    "meaning": "An observer object with several members records each member's emissions under <id>.<member>, and the answer's sequence orders the emissions across members.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "one-element",
+      "purpose": "A document of one element emits its events in document order.",
+      "steps": [
+        {
+          "input": "<a>x</a>",
+          "expected": {
+            "value": null,
+            "observed": {
+              "handler.setDocumentLocator": [
+                {}
+              ],
+              "handler.startDocument": [
+                []
+              ],
+              "handler.startElement": [
+                [
+                  "a",
+                  {}
+                ]
+              ],
+              "handler.characters": [
+                "x"
+              ],
+              "handler.endElement": [
+                "a"
+              ],
+              "handler.endDocument": [
+                []
+              ]
+            },
+            "sequence": [
+              "handler.setDocumentLocator",
+              "handler.startDocument",
+              "handler.startElement",
+              "handler.characters",
+              "handler.endElement",
+              "handler.endDocument"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

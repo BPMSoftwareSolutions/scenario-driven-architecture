@@ -1,0 +1,69 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-greatest.v1",
+  "operation": "sda-conformance-protocol-greatest.v1",
+  "subject": {
+    "meaning": "The greatest element of a list under a stub comparator: an entry that names both a call index and the call's arguments answers before one that names the index alone.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "call-and-match-precede-call",
+      "purpose": "The second comparison takes the entry naming its index and its arguments, so 3 is not the greatest.",
+      "configuration": {
+        "value": {
+          "answers": [
+            {
+              "call": 1,
+              "value": 1
+            },
+            {
+              "call": 1,
+              "match": [
+                3,
+                2
+              ],
+              "value": -1
+            },
+            {
+              "call": 0,
+              "value": 1
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": [
+            1,
+            2,
+            3
+          ],
+          "expected": {
+            "value": 2,
+            "calls": {
+              "comparator": [
+                [
+                  2,
+                  1
+                ],
+                [
+                  3,
+                  2
+                ]
+              ]
+            },
+            "sequence": [
+              "comparator",
+              "comparator"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

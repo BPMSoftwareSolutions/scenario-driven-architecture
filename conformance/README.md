@@ -32,23 +32,46 @@ A binding is the operation's provider profile plus how a step reaches it, all da
 
 | Member | Meaning |
 | --- | --- |
-| `providerModule`, `providerExport` | The target's own addressing: module and export (node), module and function (python, dotted for a class member), type and method (csharp, java), a registered function (go, cpp) |
-| `arguments`, `factoryArguments` | Positional arguments: `{from: "input" | "configuration", path?}` or `{literal}`, optionally with `encoding` `utf-8`, `json-text`, `base64` or `hex` when the call takes bytes; `{call: {providerModule?, providerExport, arguments}}`, the native result of another export of the same language (a parsed record, a declarations object); or `{stub: {...}}`, a declared collaborator |
-| `factory`, `construct` | The export creates the vector's instance once (as a constructor with `construct`); steps call the instance |
+| `providerModule`, `providerExport` | The target's own addressing: module and export (node; a `node:` specifier names a built-in module), module and function (python, dotted for a class member), type and method (csharp, java), a registered function (go, cpp) |
+| `arguments`, `factoryArguments` | Positional arguments, each one of: `{from: "input" \| "configuration", path?, encoding?}` or `{literal, encoding?}` (encodings `utf-8`, `json-text`, `base64`, `hex` give bytes; `path` gives the absolute path of a repository-relative path); `{from: "directory", path: "<name>[/<file>]"}`, a path into one of the vector's fresh directories; `{call: {providerModule?, providerExport, arguments}}`, the native result of another export of the same language; `{stub}`, `{observer}` or `{stream}`, a declared collaborator (below) |
+| `factory`, `construct` | The export creates the vector's instance once (as a constructor with `construct`); steps call the instance. `construct` without `factory`: each step's result is a value constructed from its arguments |
 | `initialize` | A member of the instance called once, before the first step |
 | `invoke` | The member of the instance each step calls |
 | `result` | `utf-8-text` or `hex`: a byte-array result crosses back as its strict UTF-8 text or its lowercase hex |
 | `effectClassification` | `pure` makes every bridge fault `ARGUMENT_MUTATED` if the call changed its arguments |
 
-A stub collaborator `{stub: {id, answers | members, async?}}` becomes the native
-callable the parameter needs (a function, a delegate of the parameter's delegate
-type, a proxy of its interface, a `func` value), answers each call from a declared
-table (`match` on the call's arguments as JSON, else the last entry without
-`match`, else `STUB_UNANSWERED`), and records every call. `answers` may be
-selected from the step's input or the vector's configuration, so each vector
-declares its own. An answer carries `calls` (by stub id, `<id>.<member>` for a
-member) with what the stubs received during the step, and a suite step's
-`expected.calls`, when declared, is compared with it as a JSON value.
+Collaborators are native values the bridge builds for the parameter they fill,
+and records. One declared in factory or initialize arguments lives as long as
+the instance; one in a step's arguments, for that step. The answer reports what
+they received while the step was answered, and a step's `expected` may declare
+each part, compared as a JSON value (undeclared: not compared).
+
+| Argument | The native value | Answer member |
+| --- | --- | --- |
+| `{stub: {id, answers \| members, async?}}` | A callable (node function, python callable or coroutine function, csharp delegate of the parameter's delegate type, java proxy of its functional interface, go `func`), or with `members` an object (node, python) or interface proxy (csharp, java) of them. A call is answered by the first entry whose `call` is its 0-based index and whose `match` equals its arguments as JSON; else the first with that `call` and no `match`; else the first with no `call` whose `match` equals; else the last with neither; else it refuses `STUB_UNANSWERED`. `answers` may be selected from the step's input or the vector's configuration | `calls`: by id (`<id>.<member>`), each call's arguments |
+| `{observer: {id, members?}}` | A sink: a callable, or an object or interface proxy of the listed methods (go: the callable only). It never refuses and answers nothing (or a completed task, future or zero values) | `observed`: by id, each emission (one argument as itself, any other number as the array of them) |
+| — | — | `sequence`: every stub call and observer emission of the step in order, by id |
+| `{stream: {in: text \| {from, path?}}}` | A readable text stream: node `Readable`, python `StringIO`, csharp `TextReader` (or a `Stream`), java `BufferedReader` (or an `InputStream`), go `io.Reader` | — |
+| `{stream: {out: name}}` | A writable text stream: node `Writable`, python `StringIO`, csharp `TextWriter` (or a `Stream`), java `PrintWriter` or `PrintStream`, go `io.Writer` | `streams`: by name, the UTF-8 text written |
+
+A value without a JSON form is recorded as `{"$native": true}`. A result crosses
+by one rule in every bridge: a record or plain object as an object of its public
+members (csharp members camelCase), a path as its string with `/` separators, a
+regular expression as its pattern, an enum as its name, an optional as its value
+or null; a value with no JSON form faults `VALUE_NOT_JSON`. cpp embodies none
+of the collaborators, paths, directories or `construct`, and faults
+`*_NOT_EMBODIED`.
+
+A vector's `directories` declares fresh directories by name, each with its
+files (`{json}`, written as compact JSON text, or `{text}`, verbatim; either may
+be a document reference): the driver creates them before the vector's first step,
+passes their absolute paths with every request (`directories` of
+`conformance-bridge-request.v1`), and removes them after the instance is
+released.
+
+The `protocol-*.v1` suites hold every bridge to these pieces over
+standard-library or generated exports each target already has, until kernel
+entries take the collaborators in every language.
 
 A suite names large or pinned data instead of copying it: `documents` declares
 files (as JSON, or `base64` bytes), text fragments and merge-patch variants, and
@@ -58,7 +81,7 @@ or expected value. Refusals compare by `code`, by the whole `message`, or `any`.
 `observe` (on the suite, or on a vector, which overrides it) lists dotted member
 paths: the driver compares the answer's value projected to those paths (a
 segment selects an object member or an array item by index; a path that selects
-nothing is null), and the expected value is written in that shape. `environment`
+nothing is null), and the expected value is written in that shape. An empty list compares nothing of the value: only that the call answered one, and what else the step declares. `environment`
 on a vector adds variables to the environment of the bridge process the vector
 runs in; the driver starts one bridge per distinct environment.
 
