@@ -12,7 +12,6 @@ import pytest
 from scenario_kernel.adapters import (
     SemanticExecutionGraphCompiler,
     canonical_graph_digest,
-    execute_semantic_execution_graph,
 )
 from scenario_kernel.adapters.semantic_execution_graph_compilation_provider import compilation_sources
 from scenario_kernel.platform.execution_graph import (
@@ -22,7 +21,6 @@ from scenario_kernel.platform.execution_graph import (
     SemanticExecutionGraphScheduler,
     digest,
 )
-from scenario_kernel.platform.graph_dispatch_policy import admit_dispatch, admit_join, plan_dispatch, reduce_completion
 
 _CROSS_TARGET_NOW = [
     "2026-09-14T12:00:00.000000+00:00",
@@ -57,104 +55,6 @@ def _cross_target_providers() -> dict[str, Any]:
         return {"outcomeValue": {"selected": "RIGHT", "requestId": value["requestId"]}}
 
     return {"portable:cell:choose": choose, "portable:cell:left": left, "portable:cell:right": right}
-
-
-def test_plan_v3_executes_the_shared_canonical_path() -> None:
-    repository_root = Path(__file__).resolve().parents[4]
-    fixture = json.loads((repository_root / "conformance/execution-graph/fixtures/cross-target-selection.plan.v3.json").read_text())
-
-    def choose(value: object, _: GraphExecutionContext) -> dict[str, object]:
-        assert isinstance(value, dict)
-        return {"outcomeValue": value, "outcomeVariant": value["route"]}
-
-    def left(value: object, _: GraphExecutionContext) -> dict[str, object]:
-        assert isinstance(value, dict)
-        return {"outcomeValue": {"selected": "LEFT", "requestId": value["requestId"]}}
-
-    def right(value: object, _: GraphExecutionContext) -> dict[str, object]:
-        assert isinstance(value, dict)
-        return {"outcomeValue": {"selected": "RIGHT", "requestId": value["requestId"]}}
-
-    result = SemanticExecutionGraphScheduler(fixture["plan"], {
-        "portable:cell:choose": choose,
-        "portable:cell:left": left,
-        "portable:cell:right": right,
-    }).execute(fixture["input"], fixture["rootExecutionId"])
-
-    assert result["outcome"] == fixture["expected"]["outcome"]
-    assert result["observedPathDigest"] == fixture["expected"]["observedPathDigest"]
-    assert [item["cellId"] for item in result["cellTestimony"]] == fixture["expected"]["selectedCellIds"]
-    assert [item["edgeId"] for item in result["edgeTestimony"]] == fixture["expected"]["selectedEdgeIds"]
-
-
-def test_decomposed_recurrence_restores_the_enclosing_join_scope() -> None:
-    repository_root = Path(__file__).resolve().parents[4]
-    fixture = json.loads((
-        repository_root / "conformance/execution-graph/fixtures/decomposed-recurrence-rejoin.plan.v3.json"
-    ).read_text())
-
-    def root(value: JsonValue, _: GraphExecutionContext) -> JsonValue:
-        return value
-
-    def loop(value: object, _: GraphExecutionContext) -> dict[str, object]:
-        assert isinstance(value, dict)
-        count = int(value["count"])
-        return {
-            "outcomeValue": {"count": count + 1},
-            "outcomeVariant": "CONTINUE" if count == 0 else "STOP",
-        }
-
-    def done(_: object, __: GraphExecutionContext) -> dict[str, object]:
-        return {"findings": []}
-
-    def review(_: object, __: GraphExecutionContext) -> dict[str, object]:
-        return {"review": "AGREE"}
-
-    result = SemanticExecutionGraphScheduler(fixture["plan"], {
-        "portable:cell:scope-root": root,
-        "portable:cell:scope-loop": loop,
-        "portable:cell:scope-done": done,
-        "portable:cell:scope-review": review,
-        "portable:cell:scope-joined": root,
-    }).execute(fixture["input"])
-
-    assert result["outcome"] == fixture["expected"]["outcome"]
-    assert [
-        item["admissionDisposition"]
-        for item in result["edgeTestimony"]
-        if str(item["edgeId"]).startswith("edge:scope-join:")
-    ] == ["buffered", "admitted"]
-
-
-def test_for_each_parity_fixture_folds_the_case_set_across_targets() -> None:
-    repository_root = Path(__file__).resolve().parents[4]
-    fixture = json.loads((
-        repository_root / "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
-    ).read_text())
-
-    def body(value: object, _: GraphExecutionContext) -> dict[str, object]:
-        assert isinstance(value, dict)
-        return {"outcomeValue": {"caseId": value["caseId"], "actual": value["actual"], "expected": value["expected"]}}
-
-    def compare(value: object, _: GraphExecutionContext) -> dict[str, object]:
-        assert isinstance(value, list)
-        return {
-            "outcomeValue": {
-                "passed": all(item["actual"] == item["expected"] for item in value),
-                "cases": [item["caseId"] for item in value],
-            }
-        }
-
-    result = SemanticExecutionGraphScheduler(fixture["plan"], {
-        "provider:parity.fold:body": body,
-        "provider:parity.compare": compare,
-    }).execute(fixture["input"], fixture["rootExecutionId"])
-
-    assert result["disposition"] == fixture["expected"]["disposition"]
-    assert result["outcome"] == fixture["expected"]["outcome"]
-    assert result["observedPathDigest"] == fixture["expected"]["observedPathDigest"]
-    assert [item["cellId"] for item in result["cellTestimony"]] == fixture["expected"]["selectedCellIds"]
-    assert [item["edgeId"] for item in result["edgeTestimony"]] == fixture["expected"]["selectedEdgeIds"]
 
 
 def test_cell_and_edge_testimony_carry_injected_timing() -> None:
@@ -212,22 +112,6 @@ def test_observed_path_digest_is_unchanged_by_timing() -> None:
 
     assert fixed["observedPathDigest"] == fixture["expected"]["observedPathDigest"]
     assert default["observedPathDigest"] == fixture["expected"]["observedPathDigest"]
-
-
-_PROVIDER_EVIDENCE = {
-    "reachedStage": "response-complete",
-    "exchangeCount": 1,
-    "transportDisposition": "completed",
-    "redactionVerified": True,
-    "httpStatus": 429,
-}
-_PROVIDER_OUTCOME_SECRETS = {
-    "authorization": "Bearer super-secret-credential",
-    "safeHeaders": {"x-api-key": "super-secret-credential"},
-    "requestBodyText": "super-secret-credential",
-    "responseBodyBytes": "c3VwZXItc2VjcmV0",
-    "opaqueCredentialBinding": {"bindingId": "opaque-credential-binding:fixed"},
-}
 
 
 def _altitude_plan(
@@ -322,122 +206,11 @@ def _altitude_plan(
     }
 
 
-def _altitude_providers() -> dict[str, Any]:
-    def mechanic(_: object, __: GraphExecutionContext) -> dict[str, object]:
-        return {"outcomeValue": {**_PROVIDER_EVIDENCE, **_PROVIDER_OUTCOME_SECRETS, "stage": "mechanic"}}
-
-    def provider(_: object, __: GraphExecutionContext) -> dict[str, object]:
-        return {"outcomeValue": {**_PROVIDER_EVIDENCE, **_PROVIDER_OUTCOME_SECRETS, "stage": "provider"}}
-
-    def physical(_: object, __: GraphExecutionContext) -> dict[str, object]:
-        return {**_PROVIDER_EVIDENCE, **_PROVIDER_OUTCOME_SECRETS, "stage": "physical"}
-
-    return {
-        "provider:cell:mechanic": mechanic,
-        "provider:cell:provider": provider,
-        "provider:cell:physical": physical,
-    }
-
-
-def test_provider_and_physical_testimony_carries_bounded_redacted_provider_evidence() -> None:
-    observed: list[dict[str, Any]] = []
-    result = SemanticExecutionGraphScheduler(
-        _altitude_plan(), _altitude_providers(), on_testimony=observed.append,
-    ).execute({"request": 1})
-
-    cells = result["cellTestimony"]
-    assert [item["cellAltitude"] for item in cells] == ["mechanic", "provider", "physical"]
-    assert "providerEvidence" not in cells[0]
-    assert cells[1]["providerEvidence"] == _PROVIDER_EVIDENCE
-    assert cells[2]["providerEvidence"] == _PROVIDER_EVIDENCE
-    assert [entry.get("providerEvidence") for entry in observed if "cellId" in entry] == [
-        None, _PROVIDER_EVIDENCE, _PROVIDER_EVIDENCE,
-    ]
-
-    serialized = json.dumps(cells)
-    assert "super-secret-credential" not in serialized
-    for forbidden in _PROVIDER_OUTCOME_SECRETS:
-        assert forbidden not in serialized
-
-
-def test_provider_evidence_drops_empty_and_malformed_fields() -> None:
-    providers = _altitude_providers()
-    providers["provider:cell:provider"] = lambda _value, _context: {
-        "outcomeValue": {
-            "reachedStage": {"credential": "super-secret-credential"},
-            "transportDisposition": "bad value!",
-            "exchangeCount": 2,
-            "redactionVerified": True,
-            "headers": {"authorization": "super-secret-credential"},
-        }
-    }
-    providers["provider:cell:physical"] = lambda _value, _context: {"exchangeCount": True}
-    result = SemanticExecutionGraphScheduler(_altitude_plan(), providers).execute({"request": 1})
-
-    cells = result["cellTestimony"]
-    assert cells[1]["providerEvidence"] == {"exchangeCount": 2, "redactionVerified": True}
-    assert "providerEvidence" not in cells[2]
-    assert "super-secret-credential" not in json.dumps(cells)
-
-
-def test_declared_variant_classification_attaches_without_inference() -> None:
-    plan = _altitude_plan(
-        classifications={"cell:mechanic": {"FAILURE": "failure"}, "cell:physical": {"SUCCESS": "success"}},
-        variants={"cell:mechanic": ["SUCCESS", "FAILURE"], "cell:provider": ["SUCCESS", "FAILURE"]},
-    )
-    providers = _altitude_providers()
-    providers["provider:cell:mechanic"] = lambda _value, _context: {
-        "outcomeValue": {"stage": "mechanic"},
-        "outcomeVariant": "FAILURE",
-    }
-    providers["provider:cell:provider"] = lambda _value, _context: {
-        "outcomeValue": {"stage": "provider"},
-        "outcomeVariant": "FAILURE",
-    }
-
-    result = SemanticExecutionGraphScheduler(plan, providers).execute({"request": 1})
-
-    cells = result["cellTestimony"]
-    assert result["disposition"] == "completed"
-    assert (cells[0]["outcomeVariant"], cells[0]["disposition"], cells[0]["outcomeClassification"]) == (
-        "FAILURE", "completed", "failure",
-    )
-    assert cells[1]["outcomeVariant"] == "FAILURE"
-    assert "outcomeClassification" not in cells[1]
-    assert cells[2]["outcomeClassification"] == "success"
-
-
-def test_declared_semantic_address_and_display_entry_attach_to_testimony() -> None:
-    plan = _altitude_plan(
-        classifications={"cell:mechanic": {"FAILURE": "failure"}},
-        variants={"cell:mechanic": ["SUCCESS", "FAILURE"]},
-    )
-    providers = _altitude_providers()
-    providers["provider:cell:mechanic"] = lambda _value, _context: {
-        "outcomeValue": {"stage": "mechanic"},
-        "outcomeVariant": "FAILURE",
-    }
-
-    result = SemanticExecutionGraphScheduler(plan, providers).execute({"request": 1})
-
-    cells = result["cellTestimony"]
-    assert [entry["semanticAddress"] for entry in cells] == [
-        "fixture/cell:mechanic", "fixture/cell:provider", "fixture/cell:physical",
-    ]
-    assert cells[0]["display"]["entry"] == {
-        "status": "failed", "text": "fixture/cell:mechanic",
-    }
-    assert cells[1]["display"]["entry"]["status"] == "completed"
-    assert cells[2]["display"]["entry"]["status"] == "completed"
-    for entry in cells:
-        assert entry["display"]["entry"]["text"] == entry["semanticAddress"]
-    assert result["edgeTestimony"][0]["semanticAddress"] == "fixture/cell:provider"
-    assert result["edgeTestimony"][0]["display"]["entry"] == {
-        "status": "completed", "text": "fixture/cell:provider", "admission": "admitted",
-    }
-
-
-def test_observational_physical_cell_passes_the_provider_outcome_without_a_second_call() -> None:
+def test_observational_descent_durations_follow_the_injected_monotonic_clock() -> None:
+    # The route, outcome, evidence and single provider call of an observational
+    # descent are the vector graph-scheduler.v1#an-observational-physical-cell-
+    # passes-the-provider-outcome-without-a-second-call; the durations an
+    # injected clock stamps stay here until a clock collaborator exists.
     provider_outcome = {
         "stage": "provider",
         "reachedStage": "response-complete",
@@ -494,21 +267,6 @@ def test_observational_physical_cell_passes_the_provider_outcome_without_a_secon
     }, monotonic=lambda: now[0]).execute({"request": 1})
 
     assert calls == ["provider"]
-    assert result["outcome"] == provider_outcome
-    assert result["outcomeVariant"] == "SUCCESS"
-    assert [item["cellId"] for item in result["cellTestimony"]] == [
-        "cell:provider", "cell:physical", "cell:mechanic",
-    ]
-    physical_testimony = result["cellTestimony"][1]
-    assert physical_testimony["providerEvidence"] == {
-        "reachedStage": "response-complete",
-        "exchangeCount": 1,
-        "transportDisposition": "completed",
-        "redactionVerified": True,
-        "httpStatus": 429,
-    }
-    assert physical_testimony["outcomeClassification"] == "success"
-
     assert result["cellTestimony"][0]["durationMilliseconds"] == 50
     assert result["cellTestimony"][2]["durationMilliseconds"] == 50
 
@@ -945,75 +703,6 @@ def _settlement_slots(result: dict[str, Any]) -> list[str]:
 
 # ---- shared SEJ admission and refusals ----
 
-def test_graph_v2_plan_admission_stores_the_shared_sej_ruling_before_any_provider_runs() -> None:
-    plan = _build_dispatch_plan(["a", "p"])
-    calls: list[JsonValue] = []
-
-    async def provider(input_value: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
-        calls.append(input_value)
-        return {"outcomeValue": None, "outcomeVariant": "SUCCESS"}
-
-    scheduler = SemanticExecutionGraphScheduler(plan, {"provider:cell:root": provider})
-    assert scheduler.plan_type == "consumer-execution-embodiment-plan.v4"
-    assert scheduler.dispatch_admission == _dispatch_vector("admits-concurrent-pair")["expected"]
-    assert calls == []
-
-
-def test_shared_dispatch_refusals_propagate_their_exact_codes() -> None:
-    refusal_codes = [
-        ("refuses-unknown-mode", "DISPATCH_MODE_UNSUPPORTED"),
-        ("refuses-concurrent-capacity-below-two", "DISPATCH_CAPACITY_INSUFFICIENT"),
-        ("refuses-serial-capacity-not-one", "DISPATCH_BOUNDS_INVALID"),
-        ("refuses-ready-order-not-declared", "DISPATCH_READY_ORDER_UNSUPPORTED"),
-        ("refuses-branch-failure-not-collect", "DISPATCH_BRANCH_FAILURE_UNSUPPORTED"),
-        ("refuses-ownership-not-join-before-return", "DISPATCH_OWNERSHIP_UNSUPPORTED"),
-    ]
-    for vector_id, code in refusal_codes:
-        input_value = _dispatch_vector(vector_id)["input"]
-        with pytest.raises(Exception) as error:
-            admit_dispatch(input_value["dispatchAuthorities"], input_value["requiredExecutionFeatures"])
-        assert getattr(error.value, "code", None) == code, vector_id
-    with pytest.raises(Exception) as feature_error:
-        admit_dispatch(_dispatch_vector("admits-concurrent-pair")["input"]["dispatchAuthorities"], ["undeclared-feature.v1"])
-    assert getattr(feature_error.value, "code", None) == "DISPATCH_FEATURE_UNSUPPORTED"
-    above_ceiling = copy.deepcopy(_dispatch_vector("admits-concurrent-pair")["input"]["dispatchAuthorities"])
-    above_ceiling[0]["maximumActiveBranches"] = 9
-    above_ceiling[0]["maximumInFlightEffects"] = 9
-    with pytest.raises(Exception) as ceiling_error:
-        admit_dispatch(above_ceiling, ["declared-concurrent-dispatch.v1"])
-    assert getattr(ceiling_error.value, "code", None) == "DISPATCH_CAPACITY_INSUFFICIENT"
-    # The shared entries this host exposes are the pinned authority's entries.
-    planned = _dispatch_vector("plans-concurrent-up-to-capacity")["input"]
-    assert plan_dispatch(
-        planned["dispatchAuthority"], planned["ready"], planned["activeCount"],
-        planned["availableBranchPermits"], planned["availableEffectPermits"],
-        planned["cancelled"], planned["deadlineExpired"],
-    ) == _dispatch_vector("plans-concurrent-up-to-capacity")["expected"]
-    reduced = _dispatch_vector("settles-last-required-admits")["input"]
-    assert reduce_completion(
-        reduced["dispatchAuthority"], reduced["joinAuthority"], reduced["completion"], reduced["state"],
-    ) == _dispatch_vector("settles-last-required-admits")["expected"]
-    joined = _dispatch_vector("join-admits-when-all-present")["input"]
-    assert admit_join(joined["joinAuthority"], joined["slots"]) == _dispatch_vector("join-admits-when-all-present")["expected"]
-
-
-def test_the_accepted_graph_and_plan_pairs_are_exact() -> None:
-    v2_plan = _build_dispatch_plan(["a", "p"])
-    v2_under_v3 = {**v2_plan, "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3"}
-    with pytest.raises(ValueError, match="GRAPH_SCHEDULER_REQUIRES_PLAN_V4"):
-        SemanticExecutionGraphScheduler(v2_under_v3, {})
-    v1_plan = _altitude_plan()
-    v1_scheduler = SemanticExecutionGraphScheduler(v1_plan, _altitude_providers())
-    assert v1_scheduler.plan_type == "consumer-execution-embodiment-plan.v3"
-    assert v1_scheduler.dispatch_admission is None
-    v1_under_v4 = {**v1_plan, "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v4"}
-    with pytest.raises(ValueError, match="GRAPH_SCHEDULER_REQUIRES_PLAN_V3"):
-        SemanticExecutionGraphScheduler(v1_under_v4, {})
-    unknown_plan = {**v1_plan, "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v9"}
-    with pytest.raises(ValueError, match="GRAPH_SCHEDULER_REQUIRES_PLAN_V3"):
-        SemanticExecutionGraphScheduler(unknown_plan, {})
-
-
 # ---- concurrent coordinator ----
 
 def test_concurrent_broadcast_starts_both_branches_before_either_is_released() -> None:
@@ -1141,27 +830,6 @@ def test_concurrent_dispatch_never_exceeds_the_declared_bounds_or_declared_order
     asyncio.run(scenario())
 
 
-def test_a_failed_branch_settles_collect_without_cancelling_its_sibling() -> None:
-    async def scenario() -> None:
-        plan = _build_dispatch_plan(["a", "p"])
-        harness = _DispatchHarness(["a", "p"], failing="a")
-        scheduler = SemanticExecutionGraphScheduler(plan, harness.providers)
-        execution = asyncio.ensure_future(scheduler.execute_async({"request": 1}))
-
-        await _wait_for(lambda: len(harness.starts) == 2, "both branches to start")
-        harness.released["p"].set()
-        result = await execution
-
-        assert result["disposition"] == "completed"
-        assert _settlement_slots(result) == ["a", "p"]
-        assert result["outcome"][0]["settlement"]["disposition"] == "failed"
-        assert result["outcome"][0]["settlement"]["terminal"] is True
-        assert result["outcome"][1]["settlement"]["disposition"] == "completed"
-        assert "p" in harness.completed
-
-    asyncio.run(scenario())
-
-
 def test_the_deadline_stops_new_starts_and_drains_started_work() -> None:
     async def scenario() -> None:
         plan = _build_dispatch_plan(["a", "b", "c"], mode="concurrent", capacity=2, effect_permits=2, deadline_ms=1)
@@ -1257,73 +925,6 @@ def test_compiler_v2_preserves_the_dispatch_declaration_and_compiler_v1_stays_un
     fixture_graph = compiler.compile(fixture["sources"])["graph"]
     assert fixture_graph["graphType"] == "sda-semantic-execution-graph.v1"
     assert canonical_graph_digest(fixture_graph) == fixture["expectedGraphDigest"]
-
-
-def test_a_compiled_graph_v2_executes_after_admission() -> None:
-    async def scenario() -> None:
-        graph = SemanticExecutionGraphCompiler().compile(_v2_compilation_sources())["graph"]
-        plan = _dispatch_plan(graph)
-        calls: list[JsonValue] = []
-
-        async def provider(input_value: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
-            calls.append(input_value)
-            return {"outcomeValue": {"echo": input_value}, "outcomeVariant": "SUCCESS"}
-
-        scheduler = SemanticExecutionGraphScheduler(plan, {"provider:cell:root.op": provider})
-        assert scheduler.dispatch_admission is not None
-        assert scheduler.dispatch_admission["status"] == "ADMITTED"
-        result = await scheduler.execute_async({"request": 1})
-        assert calls == [{"request": 1}]
-        assert result["disposition"] == "completed"
-        assert result["outcome"] == {"echo": {"request": 1}}
-
-    asyncio.run(scenario())
-
-
-def test_the_carrier_entry_stamps_plan_v4_and_preserves_the_dispatch_declaration() -> None:
-    sources = _v2_compilation_sources(
-        dispatchAuthorities=copy.deepcopy(_dispatch_vector("admits-concurrent-pair")["input"]["dispatchAuthorities"]),
-    )
-    graph = SemanticExecutionGraphCompiler().compile(sources)["graph"]
-    calls: list[JsonValue] = []
-
-    async def provider(input_value: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
-        calls.append(input_value)
-        return {"outcomeValue": {"echo": input_value}, "outcomeVariant": "SUCCESS"}
-
-    result = execute_semantic_execution_graph(
-        {
-            "targetId": "python",
-            "overlayBindings": [{
-                "mechanicId": "sda-declarative-value-port.v1",
-                "providerProfileId": "provider:cell:root.op",
-                "providerProfileDigest": _ZERO_DIGEST,
-                "implementationRef": "fixture-provider",
-            }],
-        },
-        {"canonicalGraph": graph, "canonicalGraphDigest": digest(graph), "input": {"request": 1}},
-        {"providers": {"provider:cell:root.op": provider}},
-    )
-    assert calls == [{"request": 1}]
-    assert result["disposition"] == "completed"
-    assert result["outcome"] == {"echo": {"request": 1}}
-
-
-def test_graph_v1_plans_still_execute_byte_identically_on_the_serial_token_loop() -> None:
-    repository_root = Path(__file__).resolve().parents[4]
-    fixture = json.loads((repository_root / "conformance/execution-graph/fixtures/graph-host-effect.plan.v3.json").read_text())
-
-    def provider(input_value: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
-        return {"outcomeValue": input_value, "outcomeVariant": "SUCCESS"}
-
-    scheduler = SemanticExecutionGraphScheduler(fixture["plan"], {"host:effect-provider": provider})
-    assert scheduler.plan_type == "consumer-execution-embodiment-plan.v3"
-    assert scheduler.dispatch_admission is None
-    result = scheduler.execute(fixture["input"], fixture["rootExecutionId"])
-    assert result["disposition"] == "completed"
-    assert result["outcome"] == fixture["input"]
-    assert result["observedPathDigest"] == fixture["expected"]["observedPathDigest"]
-    assert len(result["cellTestimony"]) == 2
 
 
 def test_cell_and_edge_testimony_validate_against_their_declared_schemas() -> None:

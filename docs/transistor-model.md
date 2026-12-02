@@ -286,16 +286,16 @@ contract that keeps them equivalent is **digest parity**, and it is real:
 | obligation | artifact |
 |---|---|
 | per-mechanic vectors — *"No target's runtime is the specification, including the Node one."* | **SDA:conformance/execution-graph/mechanics/\*.v1** + `run-mechanic-conformance.mjs` |
-| graph digest parity — shared canonical digest, per-target realization | **SDA:conformance/execution-graph/language-graph-v1-conformance.json** (`canonicalGraphDigest sha256:c0851c…`) |
+| graph digest parity — shared canonical digest, per-target realization | **SDA:conformance/suites/graph-scheduler.v1.json** (`canonicalGraphDigest sha256:c0851c…`, five targets) |
 | plan carries both digests | `consumer-execution-embodiment-plan.v3.schema.json` requires `canonicalGraph` + `canonicalGraphDigest` + `realizationOverlay` + `realizedGraphDigest` |
 | kernel execution-vector parity | **SDA:conformance/corpus/execution/\*.json** + `…/expectations/execution/*.expected.json` |
 | per-language implementation claim | **SDA:languages/<lang>/conformance/scenario-kernel-<lang>.conformance.json** |
 | 13 mandatory consumer mechanics | **SDA:kernel/semantic-authority/consumer/sda-platform-mechanic-parity.semantic-authority.json** |
 | no foreign delegation | **SDA:kernel/schemas/native-runtime-boundary.schema.json** (`foreignRuntimeDependencies: 0`, `foreignSemanticDelegations: 0`) |
 
-**Graph-scheduling status (in-repo, tracked):** all six targets — `node, csharp,
-python, java, go, cpp` — are `ADMITTED` in
-**SDA:conformance/execution-graph/language-graph-v1-conformance.json:6-43**.
+**Graph-scheduling status (in-repo, tracked):** `node, csharp, python, java, go`
+hold the scheduler suites **SDA:conformance/suites/graph-scheduler*.v1.json**;
+`cpp` keeps its native `execution_graph_test.cpp`.
 Language *binding* status is capped at `DECLARED | IMPLEMENTING`
 (**SDA:kernel/schemas/language-binding.schema.json:37-41**) and all six bindings are
 `IMPLEMENTING`; **`ADMITTED` language admission is computed, never hand-set**, from
@@ -383,7 +383,7 @@ with its [human view](kernel-violation-ledger.md).
 | G5 | **Sterility evaluator misses `.go`.** Its extension regex omits `.go` (covers `.js|.mjs|.cjs|.ts|.tsx|.cs|.py|.java|.swift|.kt|.cpp`). | SDA:…/mechanical-sterility-evaluator.ts:38 | SDA change |
 | G6 | **Only Node has a mechanic-registry loader and a bootstrap.** Python/C#/Java/Go/C++ registries are declared but not consumed at runtime. | SDA:docs/handoff/semantic-execution-graph-cross-target-host-gaps.md:130-139; `sda-bootstrap` manifest `languageResolver.target: node` | SDA change (loader + per-language bootstrap) |
 | G7 | **Residual estate resolver seam.** The loader still dynamically imports `configuration.estateProvider.module` (a type-0 estate module) and 7 estate-module PROVIDER rows remain. | src/invoke-database-capability.mjs:99-103; sql/inspect/hand-authored-module-references.sql; implementation-strategy.md:92-95 | **data defect** — re-declare (estate) |
-| G8 | **Stale inventory.** `languages-resolver-boundary-and-projection-inventory.md:209-218` says C++ has no kernel; C++ is graph-ADMITTED with a full `graph/` provider set. | SDA:conformance/execution-graph/language-graph-v1-conformance.json:38-41 | SDA doc fix |
+| G8 | **Stale inventory.** `languages-resolver-boundary-and-projection-inventory.md:209-218` says C++ has no kernel; C++ is graph-ADMITTED with a full `graph/` provider set. | SDA:languages/cpp/conformance/execution_graph_test.cpp | SDA doc fix |
 | G9 | **No cross-language schema-admission corpus.** | SDA:docs/handoff/semantic-execution-graph-cross-target-host-gaps.md:200-201 | SDA change |
 | G10 | **C++ resolver boundary ambiguous** — binding points `kernel` at projected `generated/execution`, so its resolver boundary is undeclared. | SDA:languages/cpp/binding/scenario-kernel-cpp.binding.json | SDA change (G1) |
 

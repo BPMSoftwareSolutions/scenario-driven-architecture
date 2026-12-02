@@ -78,42 +78,6 @@ func parityProviders() map[string]platform.GraphProvider {
 	}
 }
 
-func TestOverlayBuilderMaterializesOneBindingPerRequiredSlot(t *testing.T) {
-	fixture := loadGraphFixture(t, "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json")
-	plan := fixture["plan"].(map[string]any)
-	graph := plan["canonicalGraph"].(map[string]any)
-
-	overlay, err := platform.BuildSemanticExecutionGraphOverlay(
-		map[string]any{"targetId": "go", "bindings": parityOverlayRule()},
-		map[string]any{"canonicalGraph": graph, "canonicalGraphDigest": plan["canonicalGraphDigest"]},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if overlay["canonicalGraphDigest"] != plan["canonicalGraphDigest"] {
-		t.Fatalf("digest: %v", overlay["canonicalGraphDigest"])
-	}
-	slots := graph["requiredProviderSlots"].([]any)
-	bindings := overlay["providerBindings"].([]any)
-	if len(bindings) != len(slots) {
-		t.Fatalf("bindings: %d != %d", len(bindings), len(slots))
-	}
-	for index, raw := range slots {
-		slot := raw.(map[string]any)
-		binding := bindings[index].(map[string]any)
-		if binding["slotId"] != slot["slotId"] || binding["cellId"] != slot["cellId"] || binding["mechanicId"] != slot["mechanicId"] {
-			t.Fatalf("binding %d: %#v", index, binding)
-		}
-	}
-	profiles := []string{}
-	for _, raw := range bindings {
-		profiles = append(profiles, raw.(map[string]any)["providerProfileId"].(string))
-	}
-	if !reflect.DeepEqual(profiles, []string{"provider:parity.compare", "provider:parity.fold:body"}) {
-		t.Fatalf("profiles: %#v", profiles)
-	}
-}
-
 func TestMechanicProviderEvaluatesExpressionsAndIdentity(t *testing.T) {
 	provider := platform.CreateMechanicProvider(nil)
 
@@ -257,52 +221,6 @@ func TestCompilationProviderReproducesCanonicalGraphDigest(t *testing.T) {
 	}
 	if digest != fixture["expectedGraphDigest"] {
 		t.Fatalf("recomputed digest: %s", digest)
-	}
-}
-
-func TestExecutionProviderRunsForEachParityFromDeclaredBindingRule(t *testing.T) {
-	fixture := loadGraphFixture(t, "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json")
-	plan := graphClone(t, fixture["plan"].(map[string]any))
-	delete(plan, "realizationOverlay")
-	configuration := map[string]any{
-		"rootExecutionId": fixture["rootExecutionId"],
-		"overlayBindings": parityOverlayRule(),
-	}
-	result, err := platform.ExecuteSemanticExecutionGraph(
-		configuration,
-		map[string]any{"plan": plan, "input": fixture["input"]},
-		map[string]any{"providers": parityProviders()},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	expected := fixture["expected"].(map[string]any)
-	if result["disposition"] != expected["disposition"] {
-		t.Fatalf("disposition: %v", result["disposition"])
-	}
-	if !reflect.DeepEqual(result["outcome"], expected["outcome"]) {
-		t.Fatalf("outcome: %#v", result["outcome"])
-	}
-	if result["observedPathDigest"] != expected["observedPathDigest"] {
-		t.Fatalf("path digest: %s", result["observedPathDigest"])
-	}
-}
-
-func TestExecutionProviderBackfillsMissingOverlayDigest(t *testing.T) {
-	fixture := loadGraphFixture(t, "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json")
-	plan := graphClone(t, fixture["plan"].(map[string]any))
-	overlay := plan["realizationOverlay"].(map[string]any)
-	delete(overlay, "canonicalGraphDigest")
-	result, err := platform.ExecuteSemanticExecutionGraph(
-		map[string]any{"rootExecutionId": fixture["rootExecutionId"]},
-		map[string]any{"plan": plan, "input": fixture["input"]},
-		map[string]any{"providers": parityProviders()},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result["observedPathDigest"] != fixture["expected"].(map[string]any)["observedPathDigest"] {
-		t.Fatalf("path digest: %s", result["observedPathDigest"])
 	}
 }
 

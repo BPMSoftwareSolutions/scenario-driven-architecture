@@ -1727,22 +1727,25 @@ public sealed class SemanticExecutionGraphScheduler
         // redaction flag. A member of any other type or shape is dropped.
         var evidence = new JsonObject();
         if (EvidenceToken(outcome["reachedStage"]) is { } stage) evidence["reachedStage"] = stage;
-        if (outcome["exchangeCount"] is JsonValue countValue && countValue.GetValueKind() == JsonValueKind.Number
-            && countValue.TryGetValue<long>(out var exchangeCount) && exchangeCount >= 0)
-            evidence["exchangeCount"] = exchangeCount;
+        if (EvidenceCount(outcome["exchangeCount"]) is { } exchangeCount) evidence["exchangeCount"] = exchangeCount;
         if (EvidenceToken(outcome["transportDisposition"]) is { } transport) evidence["transportDisposition"] = transport;
-        if (outcome["redactionVerified"] is JsonValue redactionValue && redactionValue.TryGetValue<bool>(out var redactionVerified))
-            evidence["redactionVerified"] = redactionVerified;
-        if (outcome["httpStatus"] is JsonValue statusValue && statusValue.GetValueKind() == JsonValueKind.Number
-            && statusValue.TryGetValue<int>(out var httpStatus) && httpStatus >= 0)
-            evidence["httpStatus"] = httpStatus;
+        if (outcome["redactionVerified"] is JsonValue redactionValue && redactionValue.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
+            evidence["redactionVerified"] = redactionValue.GetValueKind() == JsonValueKind.True;
+        if (EvidenceCount(outcome["httpStatus"]) is { } httpStatus) evidence["httpStatus"] = httpStatus;
         if (evidence.Count > 0) testimony["providerEvidence"] = evidence;
     }
 
     private static string? EvidenceToken(JsonNode? value) =>
-        value is JsonValue text && text.TryGetValue<string>(out var token)
-            && System.Text.RegularExpressions.Regex.IsMatch(token, "^[A-Za-z0-9][A-Za-z0-9._:-]*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant)
-            ? token : null;
+        value is JsonValue text && text.GetValueKind() == JsonValueKind.String
+            && System.Text.RegularExpressions.Regex.IsMatch(text.GetValue<string>(), "^[A-Za-z0-9][A-Za-z0-9._:-]*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant)
+            ? text.GetValue<string>() : null;
+
+    // A non-negative integer evidence member, read from its JSON text so every
+    // numeric representation of the value answers alike.
+    private static JsonNode? EvidenceCount(JsonNode? value) =>
+        value is JsonValue number && number.GetValueKind() == JsonValueKind.Number
+            && long.TryParse(number.ToJsonString(), NumberStyles.None, CultureInfo.InvariantCulture, out _)
+            ? number.DeepClone() : null;
 
     private static string Variant(JsonNode? value, JsonObject cell)
     {

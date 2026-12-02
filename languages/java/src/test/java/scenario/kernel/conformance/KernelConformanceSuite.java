@@ -46,7 +46,6 @@ public final class KernelConformanceSuite {
         new Entry("RESIDENT GENERATION", ResidentGenerationConformanceSuite::register),
         new Entry("HOST BOUND PORTS", HostBoundPortsConformanceSuite::register),
         new Entry("KERNEL BOOT", KernelBootConformanceSuite::register),
-        new Entry("DECLARATIVE MECHANICS", DeclarativeMechanicsConformanceSuite::register),
         new Entry("REQUEST-NAMED CAPABILITY INVOCATION", RequestNamedCapabilityInvocationConformanceSuite::register),
         new Entry("PROJECTED CAPABILITY INVOCATION", ProjectedCapabilityInvocationConformanceSuite::register),
         new Entry("NESTED INVOCATION", NestedInvocationConformanceSuite::register),
