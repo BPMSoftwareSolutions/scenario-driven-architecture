@@ -287,13 +287,21 @@ export function emissionPaths(suite, vector) {
   return vector.observeEmissions ?? suite.observeEmissions;
 }
 
-/** An answer whose declared observers' emissions are each projected to their paths, as observe projects a value. */
-export function observeEmissions(answer, byObserver) {
-  if (!answer.observed) return answer;
-  const observed = Object.fromEntries(Object.entries(answer.observed).map(([id, emissions]) => [id,
-    byObserver[id] === undefined ? emissions : emissions.map(emission => emission !== null && typeof emission === 'object' && !Array.isArray(emission)
-      ? observe(emission, byObserver[id]) : emission)]));
-  return { ...answer, observed };
+/**
+ * An answer whose declared observers' emissions and stubs' calls are each
+ * projected to their paths, as observe projects a value: an object emission, or
+ * a call (the array of its arguments, whose items a path selects by index),
+ * becomes an object of the paths; any other emission stays as it is.
+ */
+export function observeEmissions(answer, byId) {
+  const project = records => Object.fromEntries(Object.entries(records).map(([id, emissions]) => [id,
+    byId[id] === undefined ? emissions : emissions.map(emission => emission !== null && typeof emission === 'object'
+      ? observe(emission, byId[id]) : emission)]));
+  return {
+    ...answer,
+    ...(answer.observed ? { observed: project(answer.observed) } : {}),
+    ...(answer.calls ? { calls: project(answer.calls) } : {})
+  };
 }
 
 // RFC 3339 date-time: full date, T, full time with optional fraction, and Z or an offset.

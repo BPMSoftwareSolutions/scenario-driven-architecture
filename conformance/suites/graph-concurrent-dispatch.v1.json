@@ -1,0 +1,3838 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-concurrent-dispatch.v1",
+  "operation": "sda-kernel-graph-scheduler.v1",
+  "subject": {
+    "meaning": "Graph-v2 declared concurrent dispatch through the plan entry: which legs start before which are released, the declared bounds, serial authority over decomposed legs, and branch failure under collect. Each leg holds at its own gate and the step opens the gates in a declared order, so the sequence of provider calls and gate openings is the outcome, never timing.",
+    "plans": "Built by the node concurrent-dispatch fixture builders (a root broadcast to legs that join under a collect authority) and committed whole; every kernel verifies their canonical digests."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "calls-compare-as-a-multiset",
+      "question": "Concurrent legs call the provider operation from different threads in csharp, java and go, so the order of their recorded calls is not the language's to promise. How are calls compared?",
+      "ruling": "calls.provider is unordered: the multiset of calls is compared, and the order of starts and releases is held by the sequence, which names only the stub and the gates.",
+      "rationale": "The dispatch law is about which legs have started before which gate opens, which the sequence states exactly."
+    },
+    {
+      "id": "plans-are-committed-canonical",
+      "question": "The node builders assemble the graph in their own member order and node digests the normalized graph, while python digests the committed canonical graph as it stands: which form does a committed plan carry?",
+      "ruling": "A committed plan carries its canonical graph and realization overlay normalized (entities and their identity lists in canonical order), so its declared digest is the digest of the graph as committed in every kernel.",
+      "rationale": "canonicalGraph names the canonical form; a fixture that commits another order is not canonical, and python rightly refused it (CANONICAL_TOPOLOGY_DIVERGENCE)."
+    },
+    {
+      "id": "the-join-call-holds-the-settlements",
+      "question": "The native tests' join provider echoed the settlements it collected; a stub answers declared values, and csharp's settlements also carry an outcomeEnvelope that no other kernel attaches and graph-dispatch-policy.sej.v1 does not declare. How are the collected settlements held?",
+      "ruling": "The join is answered whatever it collects, and each provider call is projected (observeEmissions) to its profile, its context, and each collected slot's identity, disposition and terminal flag, on which every kernel agrees. The outcomeEnvelope difference is recorded under Defects for the owner to rule.",
+      "rationale": "The dispatch law is the order of starts and the settlement of each slot; the envelope is a csharp extension outside the shared dispatch authority."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "concurrent-broadcast-starts-both-branches-before-either-is-released",
+      "purpose": "Both broadcast legs are called before either is released; the first answers while the second is held, and the join collects both settlements in declared slot order.",
+      "observe": [
+        "disposition",
+        "outcome"
+      ],
+      "unordered": [
+        "calls.provider"
+      ],
+      "observeEmissions": {
+        "provider": [
+          "0",
+          "2",
+          "1.0.slotId",
+          "1.0.settlement.disposition",
+          "1.0.settlement.terminal",
+          "1.1.slotId",
+          "1.1.settlement.disposition",
+          "1.1.settlement.terminal"
+        ]
+      },
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v4",
+              "target": "node",
+              "capabilityId": "concurrent-dispatch",
+              "canonicalGraph": {
+                "graphType": "sda-semantic-execution-graph.v2",
+                "graphId": "graph:concurrent-dispatch",
+                "graphVersion": "2.0.0",
+                "rootCellId": "cell:root",
+                "authority": {
+                  "capabilityId": "concurrent-dispatch",
+                  "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                  "sourceRefs": [
+                    "fixture.json"
+                  ]
+                },
+                "requiredExecutionFeatures": [
+                  "declared-concurrent-dispatch.v1"
+                ],
+                "readyArbitration": "causal-activation-order.v1",
+                "executionBudget": {
+                  "maximumInFlightEffects": 2
+                },
+                "dispatchAuthorities": [
+                  {
+                    "dispatchAuthorityId": "dispatch-pair.v1",
+                    "mode": "concurrent",
+                    "legCount": 2,
+                    "maximumActiveBranches": 2,
+                    "maximumInFlightEffects": 2,
+                    "readyOrder": "declared-edge-order",
+                    "branchFailure": "collect",
+                    "ownership": "join-before-return"
+                  }
+                ],
+                "edgeGroups": [
+                  {
+                    "groupId": "collect-pair",
+                    "kind": "join",
+                    "policy": "all-required",
+                    "edgeIds": [
+                      "fail-a",
+                      "fail-p",
+                      "settle-a",
+                      "settle-p"
+                    ],
+                    "joinCellId": "cell:join",
+                    "requiredSlotIds": [
+                      "a",
+                      "p"
+                    ]
+                  },
+                  {
+                    "groupId": "dispatch-pair",
+                    "kind": "broadcast",
+                    "policy": "all",
+                    "edgeIds": [
+                      "enter-a",
+                      "enter-p"
+                    ],
+                    "dispatchAuthorityId": "dispatch-pair.v1",
+                    "completionJoinGroupId": "collect-pair"
+                  }
+                ],
+                "cells": [
+                  {
+                    "cellId": "cell:a",
+                    "semanticAddress": "fixture/cell:a",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:a:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:a",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:a"
+                    },
+                    "outcome": {
+                      "portId": "cell:a:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:a"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:join",
+                    "semanticAddress": "fixture/cell:join",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:join:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:join",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:join"
+                    },
+                    "outcome": {
+                      "portId": "cell:join:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:join"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:p",
+                    "semanticAddress": "fixture/cell:p",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:p:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:p",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:p"
+                    },
+                    "outcome": {
+                      "portId": "cell:p:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:p"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:root",
+                    "semanticAddress": "fixture/cell:root",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:root:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:root",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:root"
+                    },
+                    "outcome": {
+                      "portId": "cell:root:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:root"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  }
+                ],
+                "edges": [
+                  {
+                    "edgeId": "enter-a",
+                    "kind": "broadcast",
+                    "from": {
+                      "cellId": "cell:root",
+                      "portId": "cell:root:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/enter-a"
+                    ],
+                    "groupId": "dispatch-pair"
+                  },
+                  {
+                    "edgeId": "enter-p",
+                    "kind": "broadcast",
+                    "from": {
+                      "cellId": "cell:root",
+                      "portId": "cell:root:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:p",
+                      "portId": "cell:p:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/enter-p"
+                    ],
+                    "groupId": "dispatch-pair"
+                  },
+                  {
+                    "edgeId": "fail-a",
+                    "kind": "failure",
+                    "from": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/fail-a"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "a"
+                  },
+                  {
+                    "edgeId": "fail-p",
+                    "kind": "failure",
+                    "from": {
+                      "cellId": "cell:p",
+                      "portId": "cell:p:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/fail-p"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "p"
+                  },
+                  {
+                    "edgeId": "settle-a",
+                    "kind": "join",
+                    "from": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/settle-a"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "a"
+                  },
+                  {
+                    "edgeId": "settle-p",
+                    "kind": "join",
+                    "from": {
+                      "cellId": "cell:p",
+                      "portId": "cell:p:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/settle-p"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "p"
+                  }
+                ],
+                "decompositions": [],
+                "recurrenceAuthorities": [],
+                "requiredProviderSlots": [
+                  {
+                    "slotId": "slot:cell:a",
+                    "cellId": "cell:a",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:join",
+                    "cellId": "cell:join",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:p",
+                    "cellId": "cell:p",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:root",
+                    "cellId": "cell:root",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  }
+                ]
+              },
+              "canonicalGraphDigest": "sha256:8b4ad9486bc747a60c2ca13d2871d435b7a5677750efe4e482580083aef0c692",
+              "realizationOverlay": {
+                "overlayType": "execution-graph-realization-overlay.v1",
+                "overlayId": "overlay:graph:concurrent-dispatch:node",
+                "graphId": "graph:concurrent-dispatch",
+                "canonicalGraphDigest": "sha256:8b4ad9486bc747a60c2ca13d2871d435b7a5677750efe4e482580083aef0c692",
+                "targetId": "node",
+                "providerBindings": [
+                  {
+                    "slotId": "slot:cell:a",
+                    "cellId": "cell:a",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:a",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:join",
+                    "cellId": "cell:join",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:join",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:p",
+                    "cellId": "cell:p",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:p",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:root",
+                    "cellId": "cell:root",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:root",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  }
+                ],
+                "physicalCells": [],
+                "physicalEdges": []
+              },
+              "realizedGraphDigest": "sha256:ef42aee55b8d62a937c994198e1591b33075ff6876deaf6f4fc641e87e91670c",
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "readyArbitration": "causal-activation-order.v1",
+              "executionBudget": {
+                "maximumInFlightEffects": 2
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ],
+              "sourceMap": {},
+              "contractCatalog": {},
+              "bindingAuthorities": [],
+              "cellProtocolVersion": "cell-execution-protocol.v1",
+              "conformanceClosures": [
+                "graph-admission",
+                "provider-slot-coverage",
+                "planned-observed-topology",
+                "canonical-path-parity",
+                "effect-lineage"
+              ],
+              "expectedCanonicalTopology": {
+                "rootCellId": "cell:root",
+                "cellIds": [
+                  "cell:a",
+                  "cell:join",
+                  "cell:p",
+                  "cell:root"
+                ],
+                "edgeIds": [
+                  "enter-a",
+                  "enter-p",
+                  "fail-a",
+                  "fail-p",
+                  "settle-a",
+                  "settle-p"
+                ]
+              },
+              "executionPolicy": {
+                "scheduler": "graph-token-scheduler.v2",
+                "logicalOrdering": "deterministic",
+                "undeclaredControlFlow": "reject"
+              },
+              "effectPolicy": {
+                "graphIssuedContextRequired": true,
+                "providerTestimonyRequired": true
+              }
+            },
+            "input": {
+              "request": 1
+            },
+            "rootExecutionId": "root-1",
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:root",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "branch": "root"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:a",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:a",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "hold": "a",
+                "value": {
+                  "outcomeValue": {
+                    "branch": "a"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:p",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:p",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "hold": "p",
+                "value": {
+                  "outcomeValue": {
+                    "branch": "p"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "value": {
+                  "outcomeValue": {
+                    "joined": true
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "gates": [
+            "a",
+            "p"
+          ],
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "joined": true
+              }
+            },
+            "calls": {
+              "provider": [
+                {
+                  "0": "provider:cell:root",
+                  "2": {
+                    "cellId": "cell:root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:a",
+                  "2": {
+                    "cellId": "cell:a",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:p",
+                  "2": {
+                    "cellId": "cell:p",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:join",
+                  "2": {
+                    "cellId": "cell:join",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": "a",
+                  "1.0.settlement.disposition": "completed",
+                  "1.0.settlement.terminal": true,
+                  "1.1.slotId": "p",
+                  "1.1.settlement.disposition": "completed",
+                  "1.1.settlement.terminal": true
+                }
+              ]
+            },
+            "sequence": [
+              "provider",
+              "provider",
+              "provider",
+              "release:a",
+              "release:p",
+              "provider"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "serial-authority-gates-decomposed-legs-until-settlement",
+      "purpose": "Under a serial dispatch authority the second decomposed leg is not called while the first is held: it starts only after the first leg settles.",
+      "observe": [
+        "disposition",
+        "outcome"
+      ],
+      "unordered": [
+        "calls.provider"
+      ],
+      "observeEmissions": {
+        "provider": [
+          "0",
+          "2",
+          "1.0.slotId",
+          "1.0.settlement.disposition",
+          "1.0.settlement.terminal",
+          "1.1.slotId",
+          "1.1.settlement.disposition",
+          "1.1.settlement.terminal"
+        ]
+      },
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v4",
+              "target": "node",
+              "capabilityId": "decomposed-dispatch",
+              "canonicalGraph": {
+                "graphType": "sda-semantic-execution-graph.v2",
+                "graphId": "graph:decomposed-dispatch",
+                "graphVersion": "2.0.0",
+                "rootCellId": "cell:root",
+                "authority": {
+                  "capabilityId": "decomposed-dispatch",
+                  "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                  "sourceRefs": [
+                    "fixture.json"
+                  ]
+                },
+                "requiredExecutionFeatures": [
+                  "declared-concurrent-dispatch.v1"
+                ],
+                "readyArbitration": "causal-activation-order.v1",
+                "executionBudget": {
+                  "maximumInFlightEffects": 2
+                },
+                "dispatchAuthorities": [
+                  {
+                    "dispatchAuthorityId": "dispatch-pair.v1",
+                    "mode": "serial",
+                    "legCount": 2,
+                    "maximumActiveBranches": 1,
+                    "maximumInFlightEffects": 2,
+                    "readyOrder": "declared-edge-order",
+                    "branchFailure": "collect",
+                    "ownership": "join-before-return"
+                  }
+                ],
+                "edgeGroups": [
+                  {
+                    "groupId": "collect-pair",
+                    "kind": "join",
+                    "policy": "all-required",
+                    "edgeIds": [
+                      "fail-a",
+                      "fail-p",
+                      "settle-a",
+                      "settle-p"
+                    ],
+                    "joinCellId": "cell:join",
+                    "requiredSlotIds": [
+                      "a",
+                      "p"
+                    ]
+                  },
+                  {
+                    "groupId": "dispatch-pair",
+                    "kind": "broadcast",
+                    "policy": "all",
+                    "edgeIds": [
+                      "enter-a",
+                      "enter-p"
+                    ],
+                    "dispatchAuthorityId": "dispatch-pair.v1",
+                    "completionJoinGroupId": "collect-pair"
+                  }
+                ],
+                "cells": [
+                  {
+                    "cellId": "cell:a",
+                    "semanticAddress": "fixture/cell:a",
+                    "altitude": "mechanic",
+                    "parentCellId": "cell:scenario:a",
+                    "input": {
+                      "portId": "cell:a:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:a",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:a"
+                    },
+                    "outcome": {
+                      "portId": "cell:a:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:a"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:join",
+                    "semanticAddress": "fixture/cell:join",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:join:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:join",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:join"
+                    },
+                    "outcome": {
+                      "portId": "cell:join:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:join"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:p",
+                    "semanticAddress": "fixture/cell:p",
+                    "altitude": "mechanic",
+                    "parentCellId": "cell:scenario:p",
+                    "input": {
+                      "portId": "cell:p:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:p",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:p"
+                    },
+                    "outcome": {
+                      "portId": "cell:p:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:p"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:root",
+                    "semanticAddress": "fixture/cell:root",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:root:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:root",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:root"
+                    },
+                    "outcome": {
+                      "portId": "cell:root:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:root"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:scenario:a",
+                    "semanticAddress": "fixture/cell:scenario:a",
+                    "altitude": "scenario",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:scenario:a:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "scenario",
+                      "authorityId": "operation:cell:scenario:a",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1"
+                    },
+                    "outcome": {
+                      "portId": "cell:scenario:a:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:scenario:a"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:scenario:p",
+                    "semanticAddress": "fixture/cell:scenario:p",
+                    "altitude": "scenario",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:scenario:p:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "scenario",
+                      "authorityId": "operation:cell:scenario:p",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1"
+                    },
+                    "outcome": {
+                      "portId": "cell:scenario:p:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:scenario:p"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:tail:a",
+                    "semanticAddress": "fixture/cell:tail:a",
+                    "altitude": "mechanic",
+                    "parentCellId": "cell:scenario:a",
+                    "input": {
+                      "portId": "cell:tail:a:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "junction",
+                      "authorityId": "junction:single-route.v1",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1"
+                    },
+                    "outcome": {
+                      "portId": "cell:tail:a:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:tail:a"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:tail:p",
+                    "semanticAddress": "fixture/cell:tail:p",
+                    "altitude": "mechanic",
+                    "parentCellId": "cell:scenario:p",
+                    "input": {
+                      "portId": "cell:tail:p:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "junction",
+                      "authorityId": "junction:single-route.v1",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1"
+                    },
+                    "outcome": {
+                      "portId": "cell:tail:p:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:tail:p"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  }
+                ],
+                "edges": [
+                  {
+                    "edgeId": "enter-a",
+                    "kind": "broadcast",
+                    "from": {
+                      "cellId": "cell:root",
+                      "portId": "cell:root:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:scenario:a",
+                      "portId": "cell:scenario:a:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/enter-a"
+                    ],
+                    "groupId": "dispatch-pair"
+                  },
+                  {
+                    "edgeId": "enter-p",
+                    "kind": "broadcast",
+                    "from": {
+                      "cellId": "cell:root",
+                      "portId": "cell:root:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:scenario:p",
+                      "portId": "cell:scenario:p:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/enter-p"
+                    ],
+                    "groupId": "dispatch-pair"
+                  },
+                  {
+                    "edgeId": "fail-a",
+                    "kind": "failure",
+                    "from": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/fail-a"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "a"
+                  },
+                  {
+                    "edgeId": "fail-p",
+                    "kind": "failure",
+                    "from": {
+                      "cellId": "cell:p",
+                      "portId": "cell:p:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/fail-p"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "p"
+                  },
+                  {
+                    "edgeId": "return-a",
+                    "kind": "return",
+                    "from": {
+                      "cellId": "cell:tail:a",
+                      "portId": "cell:tail:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:scenario:a",
+                      "portId": "cell:scenario:a:outcome"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/return-a"
+                    ]
+                  },
+                  {
+                    "edgeId": "return-p",
+                    "kind": "return",
+                    "from": {
+                      "cellId": "cell:tail:p",
+                      "portId": "cell:tail:p:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:scenario:p",
+                      "portId": "cell:scenario:p:outcome"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/return-p"
+                    ]
+                  },
+                  {
+                    "edgeId": "settle-a",
+                    "kind": "join",
+                    "from": {
+                      "cellId": "cell:scenario:a",
+                      "portId": "cell:scenario:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/settle-a"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "a"
+                  },
+                  {
+                    "edgeId": "settle-p",
+                    "kind": "join",
+                    "from": {
+                      "cellId": "cell:scenario:p",
+                      "portId": "cell:scenario:p:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/settle-p"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "p"
+                  },
+                  {
+                    "edgeId": "work-a",
+                    "kind": "sequence",
+                    "from": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:tail:a",
+                      "portId": "cell:tail:a:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/work-a"
+                    ]
+                  },
+                  {
+                    "edgeId": "work-p",
+                    "kind": "sequence",
+                    "from": {
+                      "cellId": "cell:p",
+                      "portId": "cell:p:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:tail:p",
+                      "portId": "cell:tail:p:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/work-p"
+                    ]
+                  }
+                ],
+                "decompositions": [
+                  {
+                    "parentCellId": "cell:scenario:a",
+                    "entryCellIds": [
+                      "cell:a"
+                    ],
+                    "exitCellIds": [
+                      "cell:tail:a"
+                    ],
+                    "returnBindingAuthorityId": "binding:return:cell:scenario:a"
+                  },
+                  {
+                    "parentCellId": "cell:scenario:p",
+                    "entryCellIds": [
+                      "cell:p"
+                    ],
+                    "exitCellIds": [
+                      "cell:tail:p"
+                    ],
+                    "returnBindingAuthorityId": "binding:return:cell:scenario:p"
+                  }
+                ],
+                "recurrenceAuthorities": [],
+                "requiredProviderSlots": [
+                  {
+                    "slotId": "slot:cell:a",
+                    "cellId": "cell:a",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:join",
+                    "cellId": "cell:join",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:p",
+                    "cellId": "cell:p",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:root",
+                    "cellId": "cell:root",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  }
+                ]
+              },
+              "canonicalGraphDigest": "sha256:d178b49e62e59b1b449e7a1db65d9c3ec357220c85c9f1b36cbdb28537ef7945",
+              "realizationOverlay": {
+                "overlayType": "execution-graph-realization-overlay.v1",
+                "overlayId": "overlay:graph:decomposed-dispatch:node",
+                "graphId": "graph:decomposed-dispatch",
+                "canonicalGraphDigest": "sha256:d178b49e62e59b1b449e7a1db65d9c3ec357220c85c9f1b36cbdb28537ef7945",
+                "targetId": "node",
+                "providerBindings": [
+                  {
+                    "slotId": "slot:cell:a",
+                    "cellId": "cell:a",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:a",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:join",
+                    "cellId": "cell:join",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:join",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:p",
+                    "cellId": "cell:p",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:p",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:root",
+                    "cellId": "cell:root",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:root",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  }
+                ],
+                "physicalCells": [],
+                "physicalEdges": []
+              },
+              "realizedGraphDigest": "sha256:356b9bb430ff1e37beb42fb16cba7c5fe873f1b188a922b60f405f99d3578a90",
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "readyArbitration": "causal-activation-order.v1",
+              "executionBudget": {
+                "maximumInFlightEffects": 2
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "serial",
+                  "legCount": 2,
+                  "maximumActiveBranches": 1,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ],
+              "sourceMap": {},
+              "contractCatalog": {},
+              "bindingAuthorities": [],
+              "cellProtocolVersion": "cell-execution-protocol.v1",
+              "conformanceClosures": [
+                "graph-admission",
+                "provider-slot-coverage",
+                "planned-observed-topology",
+                "canonical-path-parity",
+                "effect-lineage"
+              ],
+              "expectedCanonicalTopology": {
+                "rootCellId": "cell:root",
+                "cellIds": [
+                  "cell:a",
+                  "cell:join",
+                  "cell:p",
+                  "cell:root",
+                  "cell:scenario:a",
+                  "cell:scenario:p",
+                  "cell:tail:a",
+                  "cell:tail:p"
+                ],
+                "edgeIds": [
+                  "enter-a",
+                  "enter-p",
+                  "fail-a",
+                  "fail-p",
+                  "return-a",
+                  "return-p",
+                  "settle-a",
+                  "settle-p",
+                  "work-a",
+                  "work-p"
+                ]
+              },
+              "executionPolicy": {
+                "scheduler": "graph-token-scheduler.v2",
+                "logicalOrdering": "deterministic",
+                "undeclaredControlFlow": "reject"
+              },
+              "effectPolicy": {
+                "graphIssuedContextRequired": true,
+                "providerTestimonyRequired": true
+              }
+            },
+            "input": {
+              "request": 1
+            },
+            "rootExecutionId": "root-1",
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:root",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "branch": "root"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:a",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:a",
+                    "rootInput": {
+                      "branch": "root"
+                    },
+                    "decompositionInput": {
+                      "branch": "root"
+                    }
+                  }
+                ],
+                "hold": "a",
+                "value": {
+                  "outcomeValue": {
+                    "branch": "a"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:p",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:p",
+                    "rootInput": {
+                      "branch": "root"
+                    },
+                    "decompositionInput": {
+                      "branch": "root"
+                    }
+                  }
+                ],
+                "hold": "p",
+                "value": {
+                  "outcomeValue": {
+                    "branch": "p"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "value": {
+                  "outcomeValue": {
+                    "joined": true
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "gates": [
+            "a",
+            "p"
+          ],
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "joined": true
+              }
+            },
+            "calls": {
+              "provider": [
+                {
+                  "0": "provider:cell:root",
+                  "2": {
+                    "cellId": "cell:root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:a",
+                  "2": {
+                    "cellId": "cell:a",
+                    "rootInput": {
+                      "branch": "root"
+                    },
+                    "decompositionInput": {
+                      "branch": "root"
+                    }
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:p",
+                  "2": {
+                    "cellId": "cell:p",
+                    "rootInput": {
+                      "branch": "root"
+                    },
+                    "decompositionInput": {
+                      "branch": "root"
+                    }
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:join",
+                  "2": {
+                    "cellId": "cell:join",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": "a",
+                  "1.0.settlement.disposition": "completed",
+                  "1.0.settlement.terminal": true,
+                  "1.1.slotId": "p",
+                  "1.1.settlement.disposition": "completed",
+                  "1.1.settlement.terminal": true
+                }
+              ]
+            },
+            "sequence": [
+              "provider",
+              "provider",
+              "release:a",
+              "provider",
+              "release:p",
+              "provider"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "concurrent-authority-overlaps-decomposed-legs",
+      "purpose": "Under a concurrent authority both decomposed legs start; the second settles first, and the join still collects in declared slot order.",
+      "observe": [
+        "disposition",
+        "outcome"
+      ],
+      "unordered": [
+        "calls.provider"
+      ],
+      "observeEmissions": {
+        "provider": [
+          "0",
+          "2",
+          "1.0.slotId",
+          "1.0.settlement.disposition",
+          "1.0.settlement.terminal",
+          "1.1.slotId",
+          "1.1.settlement.disposition",
+          "1.1.settlement.terminal"
+        ]
+      },
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v4",
+              "target": "node",
+              "capabilityId": "decomposed-dispatch",
+              "canonicalGraph": {
+                "graphType": "sda-semantic-execution-graph.v2",
+                "graphId": "graph:decomposed-dispatch",
+                "graphVersion": "2.0.0",
+                "rootCellId": "cell:root",
+                "authority": {
+                  "capabilityId": "decomposed-dispatch",
+                  "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                  "sourceRefs": [
+                    "fixture.json"
+                  ]
+                },
+                "requiredExecutionFeatures": [
+                  "declared-concurrent-dispatch.v1"
+                ],
+                "readyArbitration": "causal-activation-order.v1",
+                "executionBudget": {
+                  "maximumInFlightEffects": 2
+                },
+                "dispatchAuthorities": [
+                  {
+                    "dispatchAuthorityId": "dispatch-pair.v1",
+                    "mode": "concurrent",
+                    "legCount": 2,
+                    "maximumActiveBranches": 2,
+                    "maximumInFlightEffects": 2,
+                    "readyOrder": "declared-edge-order",
+                    "branchFailure": "collect",
+                    "ownership": "join-before-return"
+                  }
+                ],
+                "edgeGroups": [
+                  {
+                    "groupId": "collect-pair",
+                    "kind": "join",
+                    "policy": "all-required",
+                    "edgeIds": [
+                      "fail-a",
+                      "fail-p",
+                      "settle-a",
+                      "settle-p"
+                    ],
+                    "joinCellId": "cell:join",
+                    "requiredSlotIds": [
+                      "a",
+                      "p"
+                    ]
+                  },
+                  {
+                    "groupId": "dispatch-pair",
+                    "kind": "broadcast",
+                    "policy": "all",
+                    "edgeIds": [
+                      "enter-a",
+                      "enter-p"
+                    ],
+                    "dispatchAuthorityId": "dispatch-pair.v1",
+                    "completionJoinGroupId": "collect-pair"
+                  }
+                ],
+                "cells": [
+                  {
+                    "cellId": "cell:a",
+                    "semanticAddress": "fixture/cell:a",
+                    "altitude": "mechanic",
+                    "parentCellId": "cell:scenario:a",
+                    "input": {
+                      "portId": "cell:a:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:a",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:a"
+                    },
+                    "outcome": {
+                      "portId": "cell:a:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:a"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:join",
+                    "semanticAddress": "fixture/cell:join",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:join:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:join",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:join"
+                    },
+                    "outcome": {
+                      "portId": "cell:join:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:join"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:p",
+                    "semanticAddress": "fixture/cell:p",
+                    "altitude": "mechanic",
+                    "parentCellId": "cell:scenario:p",
+                    "input": {
+                      "portId": "cell:p:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:p",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:p"
+                    },
+                    "outcome": {
+                      "portId": "cell:p:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:p"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:root",
+                    "semanticAddress": "fixture/cell:root",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:root:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:root",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:root"
+                    },
+                    "outcome": {
+                      "portId": "cell:root:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:root"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:scenario:a",
+                    "semanticAddress": "fixture/cell:scenario:a",
+                    "altitude": "scenario",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:scenario:a:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "scenario",
+                      "authorityId": "operation:cell:scenario:a",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1"
+                    },
+                    "outcome": {
+                      "portId": "cell:scenario:a:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:scenario:a"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:scenario:p",
+                    "semanticAddress": "fixture/cell:scenario:p",
+                    "altitude": "scenario",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:scenario:p:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "scenario",
+                      "authorityId": "operation:cell:scenario:p",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1"
+                    },
+                    "outcome": {
+                      "portId": "cell:scenario:p:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:scenario:p"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:tail:a",
+                    "semanticAddress": "fixture/cell:tail:a",
+                    "altitude": "mechanic",
+                    "parentCellId": "cell:scenario:a",
+                    "input": {
+                      "portId": "cell:tail:a:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "junction",
+                      "authorityId": "junction:single-route.v1",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1"
+                    },
+                    "outcome": {
+                      "portId": "cell:tail:a:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:tail:a"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:tail:p",
+                    "semanticAddress": "fixture/cell:tail:p",
+                    "altitude": "mechanic",
+                    "parentCellId": "cell:scenario:p",
+                    "input": {
+                      "portId": "cell:tail:p:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "junction",
+                      "authorityId": "junction:single-route.v1",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1"
+                    },
+                    "outcome": {
+                      "portId": "cell:tail:p:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:tail:p"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  }
+                ],
+                "edges": [
+                  {
+                    "edgeId": "enter-a",
+                    "kind": "broadcast",
+                    "from": {
+                      "cellId": "cell:root",
+                      "portId": "cell:root:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:scenario:a",
+                      "portId": "cell:scenario:a:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/enter-a"
+                    ],
+                    "groupId": "dispatch-pair"
+                  },
+                  {
+                    "edgeId": "enter-p",
+                    "kind": "broadcast",
+                    "from": {
+                      "cellId": "cell:root",
+                      "portId": "cell:root:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:scenario:p",
+                      "portId": "cell:scenario:p:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/enter-p"
+                    ],
+                    "groupId": "dispatch-pair"
+                  },
+                  {
+                    "edgeId": "fail-a",
+                    "kind": "failure",
+                    "from": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/fail-a"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "a"
+                  },
+                  {
+                    "edgeId": "fail-p",
+                    "kind": "failure",
+                    "from": {
+                      "cellId": "cell:p",
+                      "portId": "cell:p:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/fail-p"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "p"
+                  },
+                  {
+                    "edgeId": "return-a",
+                    "kind": "return",
+                    "from": {
+                      "cellId": "cell:tail:a",
+                      "portId": "cell:tail:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:scenario:a",
+                      "portId": "cell:scenario:a:outcome"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/return-a"
+                    ]
+                  },
+                  {
+                    "edgeId": "return-p",
+                    "kind": "return",
+                    "from": {
+                      "cellId": "cell:tail:p",
+                      "portId": "cell:tail:p:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:scenario:p",
+                      "portId": "cell:scenario:p:outcome"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/return-p"
+                    ]
+                  },
+                  {
+                    "edgeId": "settle-a",
+                    "kind": "join",
+                    "from": {
+                      "cellId": "cell:scenario:a",
+                      "portId": "cell:scenario:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/settle-a"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "a"
+                  },
+                  {
+                    "edgeId": "settle-p",
+                    "kind": "join",
+                    "from": {
+                      "cellId": "cell:scenario:p",
+                      "portId": "cell:scenario:p:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/settle-p"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "p"
+                  },
+                  {
+                    "edgeId": "work-a",
+                    "kind": "sequence",
+                    "from": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:tail:a",
+                      "portId": "cell:tail:a:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/work-a"
+                    ]
+                  },
+                  {
+                    "edgeId": "work-p",
+                    "kind": "sequence",
+                    "from": {
+                      "cellId": "cell:p",
+                      "portId": "cell:p:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:tail:p",
+                      "portId": "cell:tail:p:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/work-p"
+                    ]
+                  }
+                ],
+                "decompositions": [
+                  {
+                    "parentCellId": "cell:scenario:a",
+                    "entryCellIds": [
+                      "cell:a"
+                    ],
+                    "exitCellIds": [
+                      "cell:tail:a"
+                    ],
+                    "returnBindingAuthorityId": "binding:return:cell:scenario:a"
+                  },
+                  {
+                    "parentCellId": "cell:scenario:p",
+                    "entryCellIds": [
+                      "cell:p"
+                    ],
+                    "exitCellIds": [
+                      "cell:tail:p"
+                    ],
+                    "returnBindingAuthorityId": "binding:return:cell:scenario:p"
+                  }
+                ],
+                "recurrenceAuthorities": [],
+                "requiredProviderSlots": [
+                  {
+                    "slotId": "slot:cell:a",
+                    "cellId": "cell:a",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:join",
+                    "cellId": "cell:join",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:p",
+                    "cellId": "cell:p",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:root",
+                    "cellId": "cell:root",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  }
+                ]
+              },
+              "canonicalGraphDigest": "sha256:725ed345b57c1968c02ace80bb1b7baf5f71fb0cea07654176570fc3990e0838",
+              "realizationOverlay": {
+                "overlayType": "execution-graph-realization-overlay.v1",
+                "overlayId": "overlay:graph:decomposed-dispatch:node",
+                "graphId": "graph:decomposed-dispatch",
+                "canonicalGraphDigest": "sha256:725ed345b57c1968c02ace80bb1b7baf5f71fb0cea07654176570fc3990e0838",
+                "targetId": "node",
+                "providerBindings": [
+                  {
+                    "slotId": "slot:cell:a",
+                    "cellId": "cell:a",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:a",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:join",
+                    "cellId": "cell:join",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:join",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:p",
+                    "cellId": "cell:p",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:p",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:root",
+                    "cellId": "cell:root",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:root",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  }
+                ],
+                "physicalCells": [],
+                "physicalEdges": []
+              },
+              "realizedGraphDigest": "sha256:ecf218b8683e28e885142ec3682374fdb0614b0473d162fee8274938a039cbd3",
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "readyArbitration": "causal-activation-order.v1",
+              "executionBudget": {
+                "maximumInFlightEffects": 2
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ],
+              "sourceMap": {},
+              "contractCatalog": {},
+              "bindingAuthorities": [],
+              "cellProtocolVersion": "cell-execution-protocol.v1",
+              "conformanceClosures": [
+                "graph-admission",
+                "provider-slot-coverage",
+                "planned-observed-topology",
+                "canonical-path-parity",
+                "effect-lineage"
+              ],
+              "expectedCanonicalTopology": {
+                "rootCellId": "cell:root",
+                "cellIds": [
+                  "cell:a",
+                  "cell:join",
+                  "cell:p",
+                  "cell:root",
+                  "cell:scenario:a",
+                  "cell:scenario:p",
+                  "cell:tail:a",
+                  "cell:tail:p"
+                ],
+                "edgeIds": [
+                  "enter-a",
+                  "enter-p",
+                  "fail-a",
+                  "fail-p",
+                  "return-a",
+                  "return-p",
+                  "settle-a",
+                  "settle-p",
+                  "work-a",
+                  "work-p"
+                ]
+              },
+              "executionPolicy": {
+                "scheduler": "graph-token-scheduler.v2",
+                "logicalOrdering": "deterministic",
+                "undeclaredControlFlow": "reject"
+              },
+              "effectPolicy": {
+                "graphIssuedContextRequired": true,
+                "providerTestimonyRequired": true
+              }
+            },
+            "input": {
+              "request": 1
+            },
+            "rootExecutionId": "root-1",
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:root",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "branch": "root"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:a",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:a",
+                    "rootInput": {
+                      "branch": "root"
+                    },
+                    "decompositionInput": {
+                      "branch": "root"
+                    }
+                  }
+                ],
+                "hold": "a",
+                "value": {
+                  "outcomeValue": {
+                    "branch": "a"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:p",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:p",
+                    "rootInput": {
+                      "branch": "root"
+                    },
+                    "decompositionInput": {
+                      "branch": "root"
+                    }
+                  }
+                ],
+                "hold": "p",
+                "value": {
+                  "outcomeValue": {
+                    "branch": "p"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "value": {
+                  "outcomeValue": {
+                    "joined": true
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "gates": [
+            "p",
+            "a"
+          ],
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "joined": true
+              }
+            },
+            "calls": {
+              "provider": [
+                {
+                  "0": "provider:cell:root",
+                  "2": {
+                    "cellId": "cell:root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:a",
+                  "2": {
+                    "cellId": "cell:a",
+                    "rootInput": {
+                      "branch": "root"
+                    },
+                    "decompositionInput": {
+                      "branch": "root"
+                    }
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:p",
+                  "2": {
+                    "cellId": "cell:p",
+                    "rootInput": {
+                      "branch": "root"
+                    },
+                    "decompositionInput": {
+                      "branch": "root"
+                    }
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:join",
+                  "2": {
+                    "cellId": "cell:join",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": "a",
+                  "1.0.settlement.disposition": "completed",
+                  "1.0.settlement.terminal": true,
+                  "1.1.slotId": "p",
+                  "1.1.settlement.disposition": "completed",
+                  "1.1.settlement.terminal": true
+                }
+              ]
+            },
+            "sequence": [
+              "provider",
+              "provider",
+              "provider",
+              "release:p",
+              "release:a",
+              "provider"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "concurrent-dispatch-never-exceeds-the-declared-bounds",
+      "purpose": "With three legs and a capacity of two, the third leg is called only after a held leg is released.",
+      "observe": [
+        "disposition",
+        "outcome"
+      ],
+      "unordered": [
+        "calls.provider"
+      ],
+      "observeEmissions": {
+        "provider": [
+          "0",
+          "2",
+          "1.0.slotId",
+          "1.0.settlement.disposition",
+          "1.0.settlement.terminal",
+          "1.1.slotId",
+          "1.1.settlement.disposition",
+          "1.1.settlement.terminal",
+          "1.2.slotId",
+          "1.2.settlement.disposition",
+          "1.2.settlement.terminal"
+        ]
+      },
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v4",
+              "target": "node",
+              "capabilityId": "concurrent-dispatch",
+              "canonicalGraph": {
+                "graphType": "sda-semantic-execution-graph.v2",
+                "graphId": "graph:concurrent-dispatch",
+                "graphVersion": "2.0.0",
+                "rootCellId": "cell:root",
+                "authority": {
+                  "capabilityId": "concurrent-dispatch",
+                  "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                  "sourceRefs": [
+                    "fixture.json"
+                  ]
+                },
+                "requiredExecutionFeatures": [
+                  "declared-concurrent-dispatch.v1"
+                ],
+                "readyArbitration": "causal-activation-order.v1",
+                "executionBudget": {
+                  "maximumInFlightEffects": 2
+                },
+                "dispatchAuthorities": [
+                  {
+                    "dispatchAuthorityId": "dispatch-pair.v1",
+                    "mode": "concurrent",
+                    "legCount": 3,
+                    "maximumActiveBranches": 2,
+                    "maximumInFlightEffects": 2,
+                    "readyOrder": "declared-edge-order",
+                    "branchFailure": "collect",
+                    "ownership": "join-before-return"
+                  }
+                ],
+                "edgeGroups": [
+                  {
+                    "groupId": "collect-pair",
+                    "kind": "join",
+                    "policy": "all-required",
+                    "edgeIds": [
+                      "fail-a",
+                      "fail-b",
+                      "fail-c",
+                      "settle-a",
+                      "settle-b",
+                      "settle-c"
+                    ],
+                    "joinCellId": "cell:join",
+                    "requiredSlotIds": [
+                      "a",
+                      "b",
+                      "c"
+                    ]
+                  },
+                  {
+                    "groupId": "dispatch-pair",
+                    "kind": "broadcast",
+                    "policy": "all",
+                    "edgeIds": [
+                      "enter-a",
+                      "enter-b",
+                      "enter-c"
+                    ],
+                    "dispatchAuthorityId": "dispatch-pair.v1",
+                    "completionJoinGroupId": "collect-pair"
+                  }
+                ],
+                "cells": [
+                  {
+                    "cellId": "cell:a",
+                    "semanticAddress": "fixture/cell:a",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:a:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:a",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:a"
+                    },
+                    "outcome": {
+                      "portId": "cell:a:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:a"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:b",
+                    "semanticAddress": "fixture/cell:b",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:b:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:b",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:b"
+                    },
+                    "outcome": {
+                      "portId": "cell:b:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:b"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:c",
+                    "semanticAddress": "fixture/cell:c",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:c:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:c",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:c"
+                    },
+                    "outcome": {
+                      "portId": "cell:c:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:c"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:join",
+                    "semanticAddress": "fixture/cell:join",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:join:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:join",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:join"
+                    },
+                    "outcome": {
+                      "portId": "cell:join:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:join"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:root",
+                    "semanticAddress": "fixture/cell:root",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:root:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:root",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:root"
+                    },
+                    "outcome": {
+                      "portId": "cell:root:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:root"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  }
+                ],
+                "edges": [
+                  {
+                    "edgeId": "enter-a",
+                    "kind": "broadcast",
+                    "from": {
+                      "cellId": "cell:root",
+                      "portId": "cell:root:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/enter-a"
+                    ],
+                    "groupId": "dispatch-pair"
+                  },
+                  {
+                    "edgeId": "enter-b",
+                    "kind": "broadcast",
+                    "from": {
+                      "cellId": "cell:root",
+                      "portId": "cell:root:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:b",
+                      "portId": "cell:b:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/enter-b"
+                    ],
+                    "groupId": "dispatch-pair"
+                  },
+                  {
+                    "edgeId": "enter-c",
+                    "kind": "broadcast",
+                    "from": {
+                      "cellId": "cell:root",
+                      "portId": "cell:root:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:c",
+                      "portId": "cell:c:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/enter-c"
+                    ],
+                    "groupId": "dispatch-pair"
+                  },
+                  {
+                    "edgeId": "fail-a",
+                    "kind": "failure",
+                    "from": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/fail-a"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "a"
+                  },
+                  {
+                    "edgeId": "fail-b",
+                    "kind": "failure",
+                    "from": {
+                      "cellId": "cell:b",
+                      "portId": "cell:b:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/fail-b"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "b"
+                  },
+                  {
+                    "edgeId": "fail-c",
+                    "kind": "failure",
+                    "from": {
+                      "cellId": "cell:c",
+                      "portId": "cell:c:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/fail-c"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "c"
+                  },
+                  {
+                    "edgeId": "settle-a",
+                    "kind": "join",
+                    "from": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/settle-a"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "a"
+                  },
+                  {
+                    "edgeId": "settle-b",
+                    "kind": "join",
+                    "from": {
+                      "cellId": "cell:b",
+                      "portId": "cell:b:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/settle-b"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "b"
+                  },
+                  {
+                    "edgeId": "settle-c",
+                    "kind": "join",
+                    "from": {
+                      "cellId": "cell:c",
+                      "portId": "cell:c:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/settle-c"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "c"
+                  }
+                ],
+                "decompositions": [],
+                "recurrenceAuthorities": [],
+                "requiredProviderSlots": [
+                  {
+                    "slotId": "slot:cell:a",
+                    "cellId": "cell:a",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:b",
+                    "cellId": "cell:b",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:c",
+                    "cellId": "cell:c",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:join",
+                    "cellId": "cell:join",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:root",
+                    "cellId": "cell:root",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  }
+                ]
+              },
+              "canonicalGraphDigest": "sha256:5aafdf8d4e7ec0e93ced0c4172d65de3afda7b39e7e2349fb6605f8c6b22c923",
+              "realizationOverlay": {
+                "overlayType": "execution-graph-realization-overlay.v1",
+                "overlayId": "overlay:graph:concurrent-dispatch:node",
+                "graphId": "graph:concurrent-dispatch",
+                "canonicalGraphDigest": "sha256:5aafdf8d4e7ec0e93ced0c4172d65de3afda7b39e7e2349fb6605f8c6b22c923",
+                "targetId": "node",
+                "providerBindings": [
+                  {
+                    "slotId": "slot:cell:a",
+                    "cellId": "cell:a",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:a",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:b",
+                    "cellId": "cell:b",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:b",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:c",
+                    "cellId": "cell:c",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:c",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:join",
+                    "cellId": "cell:join",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:join",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:root",
+                    "cellId": "cell:root",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:root",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  }
+                ],
+                "physicalCells": [],
+                "physicalEdges": []
+              },
+              "realizedGraphDigest": "sha256:d0a070b48eec7753e424ba820d58735fe2cbe5bbd86cf7b362ac5d7044d29d3b",
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "readyArbitration": "causal-activation-order.v1",
+              "executionBudget": {
+                "maximumInFlightEffects": 2
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 3,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ],
+              "sourceMap": {},
+              "contractCatalog": {},
+              "bindingAuthorities": [],
+              "cellProtocolVersion": "cell-execution-protocol.v1",
+              "conformanceClosures": [
+                "graph-admission",
+                "provider-slot-coverage",
+                "planned-observed-topology",
+                "canonical-path-parity",
+                "effect-lineage"
+              ],
+              "expectedCanonicalTopology": {
+                "rootCellId": "cell:root",
+                "cellIds": [
+                  "cell:a",
+                  "cell:b",
+                  "cell:c",
+                  "cell:join",
+                  "cell:root"
+                ],
+                "edgeIds": [
+                  "enter-a",
+                  "enter-b",
+                  "enter-c",
+                  "fail-a",
+                  "fail-b",
+                  "fail-c",
+                  "settle-a",
+                  "settle-b",
+                  "settle-c"
+                ]
+              },
+              "executionPolicy": {
+                "scheduler": "graph-token-scheduler.v2",
+                "logicalOrdering": "deterministic",
+                "undeclaredControlFlow": "reject"
+              },
+              "effectPolicy": {
+                "graphIssuedContextRequired": true,
+                "providerTestimonyRequired": true
+              }
+            },
+            "input": {
+              "request": 1
+            },
+            "rootExecutionId": "root-1",
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:root",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "branch": "root"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:a",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:a",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "hold": "a",
+                "value": {
+                  "outcomeValue": {
+                    "branch": "a"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:b",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:b",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "hold": "b",
+                "value": {
+                  "outcomeValue": {
+                    "branch": "b"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:c",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:c",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "hold": "c",
+                "value": {
+                  "outcomeValue": {
+                    "branch": "c"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "value": {
+                  "outcomeValue": {
+                    "joined": true
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "gates": [
+            "a",
+            "b",
+            "c"
+          ],
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "joined": true
+              }
+            },
+            "calls": {
+              "provider": [
+                {
+                  "0": "provider:cell:root",
+                  "2": {
+                    "cellId": "cell:root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null,
+                  "1.2.slotId": null,
+                  "1.2.settlement.disposition": null,
+                  "1.2.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:a",
+                  "2": {
+                    "cellId": "cell:a",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null,
+                  "1.2.slotId": null,
+                  "1.2.settlement.disposition": null,
+                  "1.2.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:b",
+                  "2": {
+                    "cellId": "cell:b",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null,
+                  "1.2.slotId": null,
+                  "1.2.settlement.disposition": null,
+                  "1.2.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:c",
+                  "2": {
+                    "cellId": "cell:c",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null,
+                  "1.2.slotId": null,
+                  "1.2.settlement.disposition": null,
+                  "1.2.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:join",
+                  "2": {
+                    "cellId": "cell:join",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": "a",
+                  "1.0.settlement.disposition": "completed",
+                  "1.0.settlement.terminal": true,
+                  "1.1.slotId": "b",
+                  "1.1.settlement.disposition": "completed",
+                  "1.1.settlement.terminal": true,
+                  "1.2.slotId": "c",
+                  "1.2.settlement.disposition": "completed",
+                  "1.2.settlement.terminal": true
+                }
+              ]
+            },
+            "sequence": [
+              "provider",
+              "provider",
+              "provider",
+              "release:a",
+              "provider",
+              "release:b",
+              "release:c",
+              "provider"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-failed-branch-settles-collect-without-cancelling-its-sibling",
+      "purpose": "One leg refuses while its sibling is held; the sibling still completes once released, and the join collects one failed and one completed settlement.",
+      "observe": [
+        "disposition",
+        "outcome"
+      ],
+      "unordered": [
+        "calls.provider"
+      ],
+      "observeEmissions": {
+        "provider": [
+          "0",
+          "2",
+          "1.0.slotId",
+          "1.0.settlement.disposition",
+          "1.0.settlement.terminal",
+          "1.1.slotId",
+          "1.1.settlement.disposition",
+          "1.1.settlement.terminal"
+        ]
+      },
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v4",
+              "target": "node",
+              "capabilityId": "concurrent-dispatch",
+              "canonicalGraph": {
+                "graphType": "sda-semantic-execution-graph.v2",
+                "graphId": "graph:concurrent-dispatch",
+                "graphVersion": "2.0.0",
+                "rootCellId": "cell:root",
+                "authority": {
+                  "capabilityId": "concurrent-dispatch",
+                  "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                  "sourceRefs": [
+                    "fixture.json"
+                  ]
+                },
+                "requiredExecutionFeatures": [
+                  "declared-concurrent-dispatch.v1"
+                ],
+                "readyArbitration": "causal-activation-order.v1",
+                "executionBudget": {
+                  "maximumInFlightEffects": 2
+                },
+                "dispatchAuthorities": [
+                  {
+                    "dispatchAuthorityId": "dispatch-pair.v1",
+                    "mode": "concurrent",
+                    "legCount": 2,
+                    "maximumActiveBranches": 2,
+                    "maximumInFlightEffects": 2,
+                    "readyOrder": "declared-edge-order",
+                    "branchFailure": "collect",
+                    "ownership": "join-before-return"
+                  }
+                ],
+                "edgeGroups": [
+                  {
+                    "groupId": "collect-pair",
+                    "kind": "join",
+                    "policy": "all-required",
+                    "edgeIds": [
+                      "fail-a",
+                      "fail-p",
+                      "settle-a",
+                      "settle-p"
+                    ],
+                    "joinCellId": "cell:join",
+                    "requiredSlotIds": [
+                      "a",
+                      "p"
+                    ]
+                  },
+                  {
+                    "groupId": "dispatch-pair",
+                    "kind": "broadcast",
+                    "policy": "all",
+                    "edgeIds": [
+                      "enter-a",
+                      "enter-p"
+                    ],
+                    "dispatchAuthorityId": "dispatch-pair.v1",
+                    "completionJoinGroupId": "collect-pair"
+                  }
+                ],
+                "cells": [
+                  {
+                    "cellId": "cell:a",
+                    "semanticAddress": "fixture/cell:a",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:a:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:a",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:a"
+                    },
+                    "outcome": {
+                      "portId": "cell:a:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:a"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:join",
+                    "semanticAddress": "fixture/cell:join",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:join:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:join",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:join"
+                    },
+                    "outcome": {
+                      "portId": "cell:join:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:join"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:p",
+                    "semanticAddress": "fixture/cell:p",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:p:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:p",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:p"
+                    },
+                    "outcome": {
+                      "portId": "cell:p:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:p"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  },
+                  {
+                    "cellId": "cell:root",
+                    "semanticAddress": "fixture/cell:root",
+                    "altitude": "mechanic",
+                    "parentCellId": null,
+                    "input": {
+                      "portId": "cell:root:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "execution": {
+                      "kind": "mechanic",
+                      "authorityId": "operation:cell:root",
+                      "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                      "protocolRef": "cell-execution-protocol.v1",
+                      "providerSlotId": "slot:cell:root"
+                    },
+                    "outcome": {
+                      "portId": "cell:root:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "FAILURE",
+                        "SUCCESS"
+                      ]
+                    },
+                    "sourcePointers": [
+                      "fixture.json#/cell:root"
+                    ],
+                    "sourceAuthorityDigests": [
+                      "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                    ]
+                  }
+                ],
+                "edges": [
+                  {
+                    "edgeId": "enter-a",
+                    "kind": "broadcast",
+                    "from": {
+                      "cellId": "cell:root",
+                      "portId": "cell:root:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/enter-a"
+                    ],
+                    "groupId": "dispatch-pair"
+                  },
+                  {
+                    "edgeId": "enter-p",
+                    "kind": "broadcast",
+                    "from": {
+                      "cellId": "cell:root",
+                      "portId": "cell:root:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:p",
+                      "portId": "cell:p:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/enter-p"
+                    ],
+                    "groupId": "dispatch-pair"
+                  },
+                  {
+                    "edgeId": "fail-a",
+                    "kind": "failure",
+                    "from": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/fail-a"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "a"
+                  },
+                  {
+                    "edgeId": "fail-p",
+                    "kind": "failure",
+                    "from": {
+                      "cellId": "cell:p",
+                      "portId": "cell:p:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/fail-p"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "p"
+                  },
+                  {
+                    "edgeId": "settle-a",
+                    "kind": "join",
+                    "from": {
+                      "cellId": "cell:a",
+                      "portId": "cell:a:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/settle-a"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "a"
+                  },
+                  {
+                    "edgeId": "settle-p",
+                    "kind": "join",
+                    "from": {
+                      "cellId": "cell:p",
+                      "portId": "cell:p:outcome"
+                    },
+                    "to": {
+                      "cellId": "cell:join",
+                      "portId": "cell:join:input"
+                    },
+                    "edgeContractId": "semantic-value.v1",
+                    "authorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                    "sourcePointers": [
+                      "fixture.json#/settle-p"
+                    ],
+                    "groupId": "collect-pair",
+                    "joinSlotId": "p"
+                  }
+                ],
+                "decompositions": [],
+                "recurrenceAuthorities": [],
+                "requiredProviderSlots": [
+                  {
+                    "slotId": "slot:cell:a",
+                    "cellId": "cell:a",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:join",
+                    "cellId": "cell:join",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:p",
+                    "cellId": "cell:p",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  },
+                  {
+                    "slotId": "slot:cell:root",
+                    "cellId": "cell:root",
+                    "mechanicId": "fixture-provider",
+                    "profileConstraints": [
+                      "profile-bound"
+                    ]
+                  }
+                ]
+              },
+              "canonicalGraphDigest": "sha256:8b4ad9486bc747a60c2ca13d2871d435b7a5677750efe4e482580083aef0c692",
+              "realizationOverlay": {
+                "overlayType": "execution-graph-realization-overlay.v1",
+                "overlayId": "overlay:graph:concurrent-dispatch:node",
+                "graphId": "graph:concurrent-dispatch",
+                "canonicalGraphDigest": "sha256:8b4ad9486bc747a60c2ca13d2871d435b7a5677750efe4e482580083aef0c692",
+                "targetId": "node",
+                "providerBindings": [
+                  {
+                    "slotId": "slot:cell:a",
+                    "cellId": "cell:a",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:a",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:join",
+                    "cellId": "cell:join",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:join",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:p",
+                    "cellId": "cell:p",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:p",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  },
+                  {
+                    "slotId": "slot:cell:root",
+                    "cellId": "cell:root",
+                    "mechanicId": "fixture-provider",
+                    "providerProfileId": "provider:cell:root",
+                    "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "implementationRef": "fixture-provider"
+                  }
+                ],
+                "physicalCells": [],
+                "physicalEdges": []
+              },
+              "realizedGraphDigest": "sha256:ef42aee55b8d62a937c994198e1591b33075ff6876deaf6f4fc641e87e91670c",
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "readyArbitration": "causal-activation-order.v1",
+              "executionBudget": {
+                "maximumInFlightEffects": 2
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ],
+              "sourceMap": {},
+              "contractCatalog": {},
+              "bindingAuthorities": [],
+              "cellProtocolVersion": "cell-execution-protocol.v1",
+              "conformanceClosures": [
+                "graph-admission",
+                "provider-slot-coverage",
+                "planned-observed-topology",
+                "canonical-path-parity",
+                "effect-lineage"
+              ],
+              "expectedCanonicalTopology": {
+                "rootCellId": "cell:root",
+                "cellIds": [
+                  "cell:a",
+                  "cell:join",
+                  "cell:p",
+                  "cell:root"
+                ],
+                "edgeIds": [
+                  "enter-a",
+                  "enter-p",
+                  "fail-a",
+                  "fail-p",
+                  "settle-a",
+                  "settle-p"
+                ]
+              },
+              "executionPolicy": {
+                "scheduler": "graph-token-scheduler.v2",
+                "logicalOrdering": "deterministic",
+                "undeclaredControlFlow": "reject"
+              },
+              "effectPolicy": {
+                "graphIssuedContextRequired": true,
+                "providerTestimonyRequired": true
+              }
+            },
+            "input": {
+              "request": 1
+            },
+            "rootExecutionId": "root-1",
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:root",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "branch": "root"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:a",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:a",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "refusal": "BRANCH_FAILED: declared failure from a"
+              },
+              {
+                "match": [
+                  "provider:cell:p",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:p",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "hold": "p",
+                "value": {
+                  "outcomeValue": {
+                    "branch": "p"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "value": {
+                  "outcomeValue": {
+                    "joined": true
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "gates": [
+            "p"
+          ],
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "joined": true
+              }
+            },
+            "calls": {
+              "provider": [
+                {
+                  "0": "provider:cell:root",
+                  "2": {
+                    "cellId": "cell:root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:a",
+                  "2": {
+                    "cellId": "cell:a",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:p",
+                  "2": {
+                    "cellId": "cell:p",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": null,
+                  "1.0.settlement.disposition": null,
+                  "1.0.settlement.terminal": null,
+                  "1.1.slotId": null,
+                  "1.1.settlement.disposition": null,
+                  "1.1.settlement.terminal": null
+                },
+                {
+                  "0": "provider:cell:join",
+                  "2": {
+                    "cellId": "cell:join",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  },
+                  "1.0.slotId": "a",
+                  "1.0.settlement.disposition": "failed",
+                  "1.0.settlement.terminal": true,
+                  "1.1.slotId": "p",
+                  "1.1.settlement.disposition": "completed",
+                  "1.1.settlement.terminal": true
+                }
+              ]
+            },
+            "sequence": [
+              "provider",
+              "provider",
+              "provider",
+              "release:p",
+              "provider"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -437,12 +437,15 @@
       ]
     },
     "calls": {
-      "description": "The calls the step's declared stub collaborators received, compared as a JSON value when declared: by stub id, each call the JSON array of its arguments, in order. A stub that was not called is not listed; {} declares that none was.",
+      "description": "The calls the step's declared stub collaborators received, compared as a JSON value when declared: by stub id, each call the JSON array of its arguments, in order, or, where observeEmissions projects the stub's calls, the object of the projected paths. A stub that was not called is not listed; {} declares that none was.",
       "type": "object",
       "additionalProperties": {
         "type": "array",
         "items": {
-          "type": "array"
+          "type": [
+            "array",
+            "object"
+          ]
         }
       }
     },
@@ -638,7 +641,7 @@
       }
     },
     "observeEmissions": {
-      "description": "Per observer id (<id>.<member> for a member), the dotted paths each of its emissions is projected to before the comparison, as observe projects a value: an emission that is an object becomes an object of those paths, each mapped to what it selects (null when nothing); any other emission stays as it is. The declared observed is written in that projected shape.",
+      "description": "Per observer or stub id (<id>.<member> for a member), the dotted paths each of its emissions or calls is projected to before the comparison, as observe projects a value: an emission that is an object, or a call (the array of its arguments, whose items a segment selects by index), becomes an object of those paths, each mapped to what it selects (null when nothing); any other emission stays as it is. The declared observed and calls are written in that projected shape.",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": {

@@ -106,9 +106,10 @@ Wall-clock instants are compared by form, never by value: a suite's
 `comparison.instants` names members (`occurredAt`, `observedAt`, ...) that,
 anywhere in an outcome's value, `calls` and `observed`, compare only as
 well-formed RFC 3339 instants, so the declared outcome writes any instant there.
-`observeEmissions` (on the suite or a vector), by observer id, projects each
-object emission to its dotted paths before the comparison, as `observe`
-projects the value, and the declared `observed` is written in that shape.
+`observeEmissions` (on the suite or a vector), by observer or stub id, projects
+each object emission, or each call's array of arguments, to its dotted paths
+before the comparison, as `observe` projects the value, and the declared
+`observed` and `calls` are written in that shape.
 
 A suite names large or pinned data instead of copying it: `documents` declares
 files (as JSON, or `base64` bytes), text fragments and merge-patch variants, and
