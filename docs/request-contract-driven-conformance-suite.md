@@ -387,53 +387,86 @@ duplication this request removes.
 - [ ] Adding a mechanic to all five targets is shown as one suite document plus
       five binding entries, with no test file.
 
-## 10. Progress (2026-12-02)
+## 10. Progress (2026-12-02, end of day)
 
-Landed:
+Landed on main and green in CI:
 
-- Phase 0 and 1 in full: the seven contracts, the manifest, the boundary registry
-  with its shrinking ledger, the authority suite (77 checks), the driver, and a
-  bridge for csharp, node, python, java, go and cpp. CI runs the authority suite
-  once and the driver per target.
-- Suites, all green on every target that binds them: the 38 mechanics (242
-  vectors, six targets), the three observation filter corpora (76), the seven SEJ
-  corpora (216) with the pinned-loader suite (10) and four host wiring suites (22),
-  delivery-observation well-formed (16), scenario output (7), request-named
-  refusals (20, by whole message), released-credential redaction (16), and the
-  CLI contract (42). 667 vectors on node, python and java; 647 on csharp; 468 on
-  go. Native suites: csharp 647, java 829, python 869, node 535, go green, with no
-  skips.
-- Protocol additions the families needed, each generic: document references
-  (files, base64 bytes, text fragments, merge-patch variants), `construct`,
-  `initialize`, `invoke`, byte `encoding`, refusal comparison by `message`, the
-  purity check on `pure` operations, `ValueTask` settling and deep documents in
-  csharp, numeric coercion in java and go.
-- Removed: 25 native test files whole, the old mechanic runner with its five
-  bridges and five vector hosts, and the corpus cases of seven more test files;
-  five scheduler tests read the converted graph-dispatch suite. Every removed rule
-  is recorded in [testing.md §4](testing.md#4-where-the-removed-tests-rules-live-now).
-  Native python went from 1153 to 885 tests and native node from 783 to 539.
+- **The machinery.** The contracts of §3, the manifest, the boundary registry,
+  the authority suite (183 checks), the driver and a bridge per target. The
+  protocol grew only through generic, documented pieces, each held by a
+  `protocol-*.v1` suite: document references, `construct`/`factory`/
+  `initialize`/`invoke`, byte encodings and results, nested `call` arguments,
+  `observe`, per-vector `environment`, declared stub collaborators with
+  recorded `calls` and answers by call index, observers with `observed`, the
+  cross-collaborator `sequence`, repository `path`s, fresh vector
+  `directories`, captured `stream`s, and one value-serialization rule. A
+  language's bindings are a bridge document plus one document per family.
+- **Suites.** 154 suites. The driver runs 1641 vectors on csharp, 1611 on
+  node, 1628 on python, 1634 on java and 613 on go, with no skip and no
+  per-target exception: a target that does not embody an operation is
+  reported, and every divergence is fixed or ruled in a suite's `decisions`.
+  The families converted: the 38 mechanics, observation filter and
+  projections, SEJ, the CLI contract and carrier, credential redaction,
+  delivery observation, invocation refusals and output, execution facts,
+  canonical digests and encoding, execution-graph compilation, symbol table,
+  captured records and value cells, the scheduler, overlay, dispatch and
+  graph execution, execution patterns and the scenario kernel, declared
+  providers, the registry, the declaration cache, the declared-read port and
+  delivery lifetime, provider requirements, contract-catalog admission, the
+  memory loader, the plan cache, input binding, observation and resident
+  bounds, command delivery through the boot seam, the entry, runtime
+  configuration, display, and the install parsing and digests.
+- **What went.** Per-language test files fell from 231 to 148 and test code
+  by about 19,000 lines. Native totals: csharp 252 (from 647), python 391
+  (from 869), node 139 + 110, java 355 + 46. Every removed rule is in
+  [testing.md §4](testing.md#4-where-the-removed-tests-rules-live-now).
+  The unenforced-contract ledger fell from 136 to 115.
+- **Defects the suites exposed and the conversion fixed.** These are recorded in
+  testing.md. They include: Node ordered canonical graphs by the host locale;
+  a cross-kernel identity regex admitted a trailing newline; the go and cpp
+  mechanic gaps; leaked provider resources on refusal; testimony members that
+  differed by kernel; a stale realized digest; and node's diverging pattern
+  resolvers.
+- **Rulings** that decide the remaining native tests are in testing.md §3.
+  - A test of a violation-ledger surface stays native until its surface
+    leaves. Inside a ledgered file, what the entry's exit criteria keep in SDA
+    (generic resolver path, envelopes, refusals, contracts) is converted.
+  - A test that never ran in CI, or that skips, is removed.
 
-Next units, each from the family analyses (smallest addition first):
+In flight:
 
-1. **CLI invocation contract.** Landed 2026-12-02 as three suites that name the
-   corpus and the contract file by reference (the corpus still serves java
-   `EntryHarness` and the delivery runners). Remaining in the runners: cross-member
-   agreement, transport constants and identity patterns.
-2. **Graph symbol table and graph compilation.** Bindable on four and five
-   targets; needs an `observe` list of compared members (the compile result
-   carries incidental members) and, for the host-invariance vectors, a per-vector
-   `environment`.
-3. **Canonical encoding.** Needs a byte `result` decoding (`utf-8-text`, `hex`) and
-   nested calls, or one JSON-boundary entry per kernel (a cross-language request).
-4. **Observed emissions.** A bindings member naming the observer argument, so a
-   bridge passes a native sink and answers with what was emitted; then
-   `manifest.observed` (testimony, execution facts, nested admission) has
-   observations. Emission instants need the clock as a host port.
-5. **Declared stub collaborators.** A callable that answers from a declared table
-   and records its calls, for the declared-read port, resident delivery, execution
-   patterns and the scenario kernel corpus.
-6. **No guards.** Every candidate is decided in testing.md §3: the harness,
-   timeline and credential-channel cases become vectors through units 4 and 5;
-   wall-clock budgets are dropped; K030 and the launcher drain stay where the law
-   puts them.
+1. **Protocol wave 3**, then the cases it unblocks:
+   - gated collaborators and concurrent steps;
+   - injectable clocks and cancellation;
+   - instants compared by format;
+   - maps of stubs;
+   - kept results and per-step members;
+   - stub answers that call back into the kernel;
+   - refusal details;
+   - static fields.
+   It then converts the concurrency, deadline, clock, cancellation and timestamped-emission cases the families left native, and the cache-aliasing vectors (testing.md §3).
+2. **Kernel parity gaps.** These cover:
+   - the structural validator in python and csharp;
+   - go value-graph cells, catalog admission and memory loader;
+   - install delivery-type parsing;
+   - built-in read on csharp and java;
+   - the join settlement envelope;
+   - the operations one kernel alone binds.
+
+Next units after those, each a cross-language request:
+
+3. **The clock as a host port (KV-006).** Kernels that read the wall clock
+   directly stamp emissions and observation traces with it. Instants compared by
+   format hold the shape. The values become vectors when every kernel takes
+   the clock from a host port, as KV-006 requires.
+4. **The resident loop's generic envelopes.** The line reader, framing,
+   admission and refusal envelopes would need one session contract across the
+   four kernels. That is the host provider contract KV-001's boot conversion
+   defines, so they convert with it.
+5. **Typed contexts and per-language modules.** A few direct tests need a native
+   typed execution context built from data (REC) or a per-language fixture
+   module variant (G6). They are listed in each family's §4 row.
+
+Ledgered-surface tests (KV-001 data access and sessions, KV-003/004/005
+effects and credential custody, KV-006 process, KV-008 tooling) remain native
+by ruling, and leave with their surfaces.
