@@ -255,6 +255,8 @@ public final class KernelObservation {
      * emission time is added here; every published field is a declared field.
      * Testimony is not execution authority: a failure inside the sink is dropped.
      */
+    private static final String FAILURE_TESTIMONY_TYPE = "execution-failure-testimony.v1";
+
     public static Consumer<Map<String, Object>> createTestimonySink(
         Set<String> selectedAltitudes,
         Map<String, String> planAltitudeByCellId,
@@ -263,14 +265,19 @@ public final class KernelObservation {
         return testimony -> {
             try {
                 Object testimonyType = testimony.get("testimonyType");
-                if ("cell-execution-testimony.v1".equals(testimonyType)) {
-                    if (!selectedAltitudes.contains(testimony.get("cellAltitude"))) return;
-                } else if ("edge-execution-testimony.v1".equals(testimonyType)) {
-                    Object destination = testimony.get("destinationCellId");
-                    String altitude = destination == null ? null : planAltitudeByCellId.get(String.valueOf(destination));
-                    if (!coversAllAltitudes.getAsBoolean() && !selectedAltitudes.contains(altitude)) return;
-                } else {
-                    return;
+                // Failure testimony is admitted at every selected altitude: a
+                // lane-only consumer must be able to explain a failure even when
+                // no cell of the selected altitude ran.
+                if (!FAILURE_TESTIMONY_TYPE.equals(testimony.get("observationType"))) {
+                    if ("cell-execution-testimony.v1".equals(testimonyType)) {
+                        if (!selectedAltitudes.contains(testimony.get("cellAltitude"))) return;
+                    } else if ("edge-execution-testimony.v1".equals(testimonyType)) {
+                        Object destination = testimony.get("destinationCellId");
+                        String altitude = destination == null ? null : planAltitudeByCellId.get(String.valueOf(destination));
+                        if (!coversAllAltitudes.getAsBoolean() && !selectedAltitudes.contains(altitude)) return;
+                    } else {
+                        return;
+                    }
                 }
                 Map<String, Object> record = new LinkedHashMap<>(testimony);
                 record.put("observedAt", timestamp());

@@ -4,6 +4,7 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.CodeSource;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -153,6 +154,26 @@ public final class ExecutionFactEnvelope {
         record.put("rootExecutionId", rootExecutionId);
         record.put("correlationRef", session);
         return record;
+    }
+
+    /**
+     * The root invocation's admission facts, unstamped and in emission order: the
+     * process-ingress capture, then the correlation capture where the trusted
+     * decision carries a validated session. None for a nested child (a carried
+     * root execution identity) or a graph with no identity to root the
+     * invocation under: a root is never synthesized.
+     */
+    public static List<Map<String, Object>> rootAdmissionFacts(
+        Object canonicalGraph, String rootExecutionId, Object trustedDecision) {
+        List<Map<String, Object>> facts = new ArrayList<>();
+        if (rootExecutionId != null) return facts;
+        if (!(canonicalGraph instanceof Map<?, ?> graph)
+            || !(graph.get("graphId") instanceof String graphId) || graphId.isEmpty()) return facts;
+        String rootExecution = "execution:" + graphId;
+        facts.add(ingressCaptureRecord(rootExecution));
+        Map<String, Object> correlation = correlationCaptureRecord(rootExecution, trustedDecision);
+        if (correlation != null) facts.add(correlation);
+        return facts;
     }
 
     /**

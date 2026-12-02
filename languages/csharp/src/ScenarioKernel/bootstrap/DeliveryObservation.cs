@@ -70,12 +70,28 @@ public sealed class DeliveryObservation
     /// </summary>
     public static DeliveryObservation Admit(JsonObject envelope, bool processObservation, IObservationChannel? channel)
     {
+        var decision = Decision(envelope, processObservation);
+        return new DeliveryObservation(
+            decision["sampled"]!.GetValue<bool>(), decision["framed"]!.GetValue<bool>(), decision["ref"]?.GetValue<string>(), channel);
+    }
+
+    /// <summary>
+    /// The admission decision as its declared members: whether the delivery is
+    /// sampled, whether its own member frames it, and the stream reference its
+    /// frames carry (null when it is not framed). A member that is not well
+    /// formed is no declaration: the process default decides.
+    /// </summary>
+    public static JsonObject Decision(JsonObject envelope, bool processObservation)
+    {
         var declared = envelope.TryGetPropertyValue(Member, out var member) && IsWellFormed(member);
         var sample = declared && member!["sample"]!.GetValue<bool>();
-        var sampled = declared ? sample : processObservation;
         var framed = declared && sample;
-        var reference = framed ? member!["ref"]?.GetValue<string>() : null;
-        return new DeliveryObservation(sampled, framed, reference, channel);
+        return new JsonObject
+        {
+            ["sampled"] = declared ? sample : processObservation,
+            ["framed"] = framed,
+            ["ref"] = framed ? member!["ref"]?.GetValue<string>() : null
+        };
     }
 
     /// <summary>Queues the opening frame of an explicitly sampled delivery.</summary>

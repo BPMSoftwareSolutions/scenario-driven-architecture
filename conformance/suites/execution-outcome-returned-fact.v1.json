@@ -9,6 +9,9 @@
       "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json"
     ]
   },
+  "contracts": {
+    "output": "https://schemas.scenario-driven.dev/kernel/execution-outcome-returned.v1.schema.json#/$defs/resolution"
+  },
   "comparison": {
     "value": "json-value",
     "refusal": "code"

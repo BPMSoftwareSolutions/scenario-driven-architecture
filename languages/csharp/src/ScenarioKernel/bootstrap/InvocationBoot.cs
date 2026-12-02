@@ -730,9 +730,28 @@ public static class InvocationBoot
         JsonObject? trustedDecision = null)
     {
         if (planState["canonicalGraph"] is not JsonObject canonicalGraph) return false;
-        if (!string.IsNullOrEmpty(rootExecutionId)) return false;
-        var rootExecution = "execution:" + canonicalGraph["graphId"]?.GetValue<string>();
-        var ingress = new JsonObject
+        var facts = RootAdmissionFacts(canonicalGraph, rootExecutionId, trustedDecision);
+        if (facts.Count == 0) return false;
+        foreach (var fact in facts) observe(ExecutionFactEnvelope.Stamp(fact!.AsObject()));
+        return true;
+    }
+
+    /// <summary>
+    /// The root invocation's admission facts, unstamped and in emission order:
+    /// the process-ingress capture, then the correlation capture where the
+    /// trusted decision carries a validated session. None for a nested child
+    /// (a carried root execution identity) or a graph with no identity to root
+    /// the invocation under: a root is never synthesized.
+    /// </summary>
+    public static JsonArray RootAdmissionFacts(
+        JsonObject? canonicalGraph, string? rootExecutionId = null, JsonObject? trustedDecision = null)
+    {
+        var facts = new JsonArray();
+        if (!string.IsNullOrEmpty(rootExecutionId)) return facts;
+        if (canonicalGraph?["graphId"] is not JsonValue graphValue
+            || !graphValue.TryGetValue<string>(out var graphId) || graphId.Length == 0) return facts;
+        var rootExecution = "execution:" + graphId;
+        facts.Add(new JsonObject
         {
             ["observationType"] = "execution-ingress-capture.v1",
             ["rootExecutionId"] = rootExecution,
@@ -743,20 +762,18 @@ public static class InvocationBoot
             ["classificationBasis"] =
                 "direct process delivery: no authenticated client and no caller-supplied label are captured at this surface",
             ["callerSuppliedLabel"] = null
-        };
-        observe(ExecutionFactEnvelope.Stamp(ingress));
+        });
         if (trustedDecision?["session"] is JsonValue sessionValue
             && sessionValue.TryGetValue<string>(out var session) && session.Length > 0)
         {
-            var correlation = new JsonObject
+            facts.Add(new JsonObject
             {
                 ["observationType"] = "execution-correlation-capture.v1",
                 ["rootExecutionId"] = rootExecution,
                 ["correlationRef"] = session
-            };
-            observe(ExecutionFactEnvelope.Stamp(correlation));
+            });
         }
-        return true;
+        return facts;
     }
 
     /// <summary>

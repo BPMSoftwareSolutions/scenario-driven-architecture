@@ -1,0 +1,57 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-root-admission-facts.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/invocation-boot.mjs",
+      "providerExport": "rootAdmissionFacts",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "canonicalGraph"
+        },
+        {
+          "from": "input",
+          "path": "options"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-observation-admission.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/delivery-observation.mjs",
+      "providerExport": "deliveryObservationDecision",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "envelope"
+        },
+        {
+          "from": "input",
+          "path": "processObservation"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-scheduler-provider-authority.v1",
+      "effectClassification": "effect",
+      "providerModule": "src/kernel/bootstrap/mechanic-registry.mjs",
+      "providerExport": "resolveSchedulerProviders",
+      "arguments": [
+        {
+          "literal": ".",
+          "encoding": "path"
+        },
+        {
+          "literal": {}
+        },
+        {
+          "from": "directory",
+          "path": "host/providers.json"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,202 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/failure-testimony-record.v1",
+  "operation": "sda-kernel-failure-testimony-record.v1",
+  "subject": {
+    "meaning": "The failure testimony a kernel failure publishes (execution-failure-testimony.v1): its phase, failure code and message clipped to the declared bound, disposition failed, and the declared identity members its scope carries, never anything else of the scope; the record is not yet stamped with the execution-fact envelope.",
+    "authority": [
+      "kernel/schemas/execution-failure-testimony.v1.schema.json",
+      "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json"
+    ]
+  },
+  "observe": [
+    "observationType",
+    "phase",
+    "failureCode",
+    "failureMessage",
+    "disposition",
+    "cellId",
+    "cellAltitude",
+    "cellExecutionId",
+    "rootExecutionId",
+    "edgeId",
+    "sourceCellId",
+    "destinationCellId",
+    "semanticAddress",
+    "outcomeVariant",
+    "kind",
+    "occurredAt"
+  ],
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "observed-at-is-a-clock-reading",
+      "question": "Is observedAt compared?",
+      "ruling": "No: the record stamps the instant it is built, a wall-clock reading. Every other member is observed; kind and occurredAt are observed absent, because the envelope is the sink's stamp (execution-fact-stamp.v1, testimony-sink.v1).",
+      "rationale": "Instants are not conformance outcomes until the clock is a host port."
+    },
+    {
+      "id": "csharp-alone-builds-failure-testimony",
+      "question": "Which targets hold the record?",
+      "ruling": "csharp, the one kernel that publishes failure testimony (GraphObservationFailures.Record). The other kernels name the record type in the shared mapping and their sinks admit it, but build none.",
+      "rationale": "A target that builds no record has nothing to hold."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "scope-identity-is-copied",
+      "purpose": "The declared identity members of the failing cell ride the record; the scope's configuration and bindings do not, and its disposition never replaces failed.",
+      "steps": [
+        {
+          "input": {
+            "phase": "cell-execution",
+            "failureCode": "CELL_EXECUTION_FAILED",
+            "failureMessage": "PROJECTED_CAPABILITY_BINDING_REFERENCE_MISSING",
+            "scope": {
+              "rootExecutionId": "execution:graph:envelope",
+              "cellId": "cell:scenario:envelope",
+              "cellAltitude": "scenario",
+              "cellExecutionId": "execution:graph:envelope:cell:scenario:envelope:1",
+              "semanticAddress": "fixture/cell:scenario:envelope",
+              "disposition": "completed",
+              "outcomeVariant": "FAILURE",
+              "configuration": {
+                "secret": "never copied"
+              },
+              "providerProfileId": "provider:never-copied"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-failure-testimony.v1",
+              "phase": "cell-execution",
+              "failureCode": "CELL_EXECUTION_FAILED",
+              "failureMessage": "PROJECTED_CAPABILITY_BINDING_REFERENCE_MISSING",
+              "disposition": "failed",
+              "cellId": "cell:scenario:envelope",
+              "cellAltitude": "scenario",
+              "cellExecutionId": "execution:graph:envelope:cell:scenario:envelope:1",
+              "rootExecutionId": "execution:graph:envelope",
+              "edgeId": null,
+              "sourceCellId": null,
+              "destinationCellId": null,
+              "semanticAddress": "fixture/cell:scenario:envelope",
+              "outcomeVariant": "FAILURE",
+              "kind": null,
+              "occurredAt": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "no-scope-no-identity",
+      "purpose": "A failure outside any cell carries no identity member.",
+      "steps": [
+        {
+          "input": {
+            "phase": "executeDeclaredGraph",
+            "failureCode": "GRAPH_COMPILER_INVALID_SCENARIO_EVENT",
+            "failureMessage": "GRAPH_COMPILER_INVALID_SCENARIO_EVENT",
+            "scope": null
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-failure-testimony.v1",
+              "phase": "executeDeclaredGraph",
+              "failureCode": "GRAPH_COMPILER_INVALID_SCENARIO_EVENT",
+              "failureMessage": "GRAPH_COMPILER_INVALID_SCENARIO_EVENT",
+              "disposition": "failed",
+              "cellId": null,
+              "cellAltitude": null,
+              "cellExecutionId": null,
+              "rootExecutionId": null,
+              "edgeId": null,
+              "sourceCellId": null,
+              "destinationCellId": null,
+              "semanticAddress": null,
+              "outcomeVariant": null,
+              "kind": null,
+              "occurredAt": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-message-is-clipped-to-its-bound",
+      "purpose": "A message over the declared bound of 512 characters is clipped to 511 and an ellipsis.",
+      "steps": [
+        {
+          "input": {
+            "phase": "executeDeclaredGraph",
+            "failureCode": "GRAPH_COMPILER_INVALID_SCENARIO_EVENT",
+            "failureMessage": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "scope": null
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-failure-testimony.v1",
+              "phase": "executeDeclaredGraph",
+              "failureCode": "GRAPH_COMPILER_INVALID_SCENARIO_EVENT",
+              "failureMessage": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+              "disposition": "failed",
+              "cellId": null,
+              "cellAltitude": null,
+              "cellExecutionId": null,
+              "rootExecutionId": null,
+              "edgeId": null,
+              "sourceCellId": null,
+              "destinationCellId": null,
+              "semanticAddress": null,
+              "outcomeVariant": null,
+              "kind": null,
+              "occurredAt": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-absent-message-is-empty",
+      "purpose": "A failure without a message carries an empty message.",
+      "steps": [
+        {
+          "input": {
+            "phase": "executeDeclaredGraph",
+            "failureCode": "SIDEFX_FAILURE",
+            "failureMessage": null,
+            "scope": {
+              "edgeId": "edge:root",
+              "sourceCellId": "cell:root",
+              "destinationCellId": "cell:leaf"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-failure-testimony.v1",
+              "phase": "executeDeclaredGraph",
+              "failureCode": "SIDEFX_FAILURE",
+              "failureMessage": "",
+              "disposition": "failed",
+              "cellId": null,
+              "cellAltitude": null,
+              "cellExecutionId": null,
+              "rootExecutionId": null,
+              "edgeId": "edge:root",
+              "sourceCellId": "cell:root",
+              "destinationCellId": "cell:leaf",
+              "semanticAddress": null,
+              "outcomeVariant": null,
+              "kind": null,
+              "occurredAt": null
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

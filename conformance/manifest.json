@@ -121,7 +121,12 @@
     "match": "\\.json$"
   },
   "boundaries": "conformance/boundaries.json",
-  "observed": [],
+  "observed": [
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/physical-effect.v1.schema.json",
+      "description": "The record a physical cell's graph-issued execution context emits to its effect sink after a declared effect ran. Observed whole by physical-effect-emission.v1 (java): identities and canonical digests, no instant."
+    }
+  ],
   "closedDirectories": [
     {
       "dir": "kernel/schemas",

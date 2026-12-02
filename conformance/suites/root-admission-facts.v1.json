@@ -1,0 +1,371 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/root-admission-facts.v1",
+  "operation": "sda-kernel-root-admission-facts.v1",
+  "subject": {
+    "meaning": "The admission facts a root invocation emits at plan capture, before the graph capture, unstamped and in emission order: the process-ingress capture (execution-ingress.v1 members, UNKNOWN with its basis, absent captures as explicit nulls), then the correlation capture where the trusted decision carries a validated session. A nested child and a graph with no identity emit none.",
+    "authority": [
+      "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json",
+      "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json"
+    ]
+  },
+  "contracts": {
+    "output": "https://schemas.scenario-driven.dev/kernel/root-admission-facts.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "graph": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-host-locator.canonical-graph.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "facts-before-their-stamp",
+      "question": "What does the suite hold of an emitted admission fact?",
+      "ruling": "The record each kernel builds, whole, through one JSON entry every kernel shares (node rootAdmissionFacts, csharp InvocationBoot.RootAdmissionFacts, java ExecutionFactEnvelope.rootAdmissionFacts, python root_admission_facts), which each boot now emits from. The envelope stamp (kind, occurredAt) is execution-fact-stamp.v1.",
+      "rationale": "An emitted fact carries the emission instant (occurredAt) because the records carry no observed-at instant; a wall-clock reading is not a conformance outcome, and the driver compares collaborator emissions whole. The record and its stamp are each deterministic and held whole.",
+      "evidence": "csharp built the records inside TryEmitRootAdmissionFacts, java and python inside their boots; each now calls the shared entry."
+    },
+    {
+      "id": "no-identity-no-facts",
+      "question": "What does a canonical graph without a graphId emit?",
+      "ruling": "Nothing: the root execution identity is execution:<graphId>, and a root is never synthesized.",
+      "rationale": "execution-fact-envelope rule: a member the producer does not hold stays absent.",
+      "evidence": "node returned no facts; csharp emitted the root \"execution:\" and java and python would have emitted \"execution:null\" and \"execution:None\". All four now emit none."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "root-without-trusted-context",
+      "purpose": "A root invocation without a trusted decision emits the process-ingress capture alone.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "$document": "graph"
+            },
+            "options": {
+              "rootExecutionId": null,
+              "trustedDecision": null
+            }
+          },
+          "expected": {
+            "value": [
+              {
+                "observationType": "execution-ingress-capture.v1",
+                "rootExecutionId": "execution:graph:host-locator-invariance",
+                "surface": "cli:process-delivery",
+                "receiptRef": null,
+                "authenticatedClientRef": null,
+                "classification": "UNKNOWN",
+                "classificationBasis": "direct process delivery: no authenticated client and no caller-supplied label are captured at this surface",
+                "callerSuppliedLabel": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "root-with-a-verified-session",
+      "purpose": "A root invocation whose trusted decision verified a session emits the ingress capture, then the session correlation capture.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "$document": "graph"
+            },
+            "options": {
+              "rootExecutionId": null,
+              "trustedDecision": {
+                "disposition": "allow",
+                "reason": "TRUSTED_INVOCATION_ALLOWED",
+                "contextRef": "context:envelope-capture",
+                "subject": "subject:envelope",
+                "session": "session:envelope-capture",
+                "issuer": "https://identity.example.test",
+                "audience": "sda-public-api",
+                "issuedAt": "2026-10-14T00:00:00.000Z",
+                "expiresAt": "2026-10-14T01:00:00.000Z",
+                "revocation": "active",
+                "namespace": null,
+                "capabilityId": "envelope",
+                "scenarioId": null,
+                "operation": "invoke",
+                "authorityGeneration": "generation:envelope",
+                "requestDigest": "sha256:e88b544bd1ccb1a4c52ecdfc8782de3d9946e3237d15bab8311fa771f6544d0f",
+                "budgets": {
+                  "effects": 1,
+                  "steps": 2,
+                  "timeMs": 60000
+                },
+                "delegated": null,
+                "policy": {
+                  "policyId": "policy:envelope",
+                  "revision": "1"
+                },
+                "decidedAt": "2026-10-14T00:30:00.000Z",
+                "decisionRef": "sha256:c3ea4993fb1677bc9f8fc25dad04a0cf5e4652903f6da89fdb17a062364e3b36"
+              }
+            }
+          },
+          "expected": {
+            "value": [
+              {
+                "observationType": "execution-ingress-capture.v1",
+                "rootExecutionId": "execution:graph:host-locator-invariance",
+                "surface": "cli:process-delivery",
+                "receiptRef": null,
+                "authenticatedClientRef": null,
+                "classification": "UNKNOWN",
+                "classificationBasis": "direct process delivery: no authenticated client and no caller-supplied label are captured at this surface",
+                "callerSuppliedLabel": null
+              },
+              {
+                "observationType": "execution-correlation-capture.v1",
+                "rootExecutionId": "execution:graph:host-locator-invariance",
+                "correlationRef": "session:envelope-capture"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "root-with-a-denied-decision",
+      "purpose": "A denied decision carries no validated session: no correlation capture.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "$document": "graph"
+            },
+            "options": {
+              "rootExecutionId": null,
+              "trustedDecision": {
+                "disposition": "deny",
+                "reason": "TRUSTED_CONTEXT_MISSING",
+                "decidedAt": "2026-10-14T00:30:00.000Z",
+                "decisionRef": "sha256:908062a43a6541feb5576568efd09ce495db22d6eefd8b9f267add2e9297fc5c"
+              }
+            }
+          },
+          "expected": {
+            "value": [
+              {
+                "observationType": "execution-ingress-capture.v1",
+                "rootExecutionId": "execution:graph:host-locator-invariance",
+                "surface": "cli:process-delivery",
+                "receiptRef": null,
+                "authenticatedClientRef": null,
+                "classification": "UNKNOWN",
+                "classificationBasis": "direct process delivery: no authenticated client and no caller-supplied label are captured at this surface",
+                "callerSuppliedLabel": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "root-with-an-empty-session",
+      "purpose": "An empty session is no validated session.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "$document": "graph"
+            },
+            "options": {
+              "rootExecutionId": null,
+              "trustedDecision": {
+                "disposition": "allow",
+                "reason": "TRUSTED_INVOCATION_ALLOWED",
+                "contextRef": "context:envelope-capture",
+                "subject": "subject:envelope",
+                "session": "",
+                "issuer": "https://identity.example.test",
+                "audience": "sda-public-api",
+                "issuedAt": "2026-10-14T00:00:00.000Z",
+                "expiresAt": "2026-10-14T01:00:00.000Z",
+                "revocation": "active",
+                "namespace": null,
+                "capabilityId": "envelope",
+                "scenarioId": null,
+                "operation": "invoke",
+                "authorityGeneration": "generation:envelope",
+                "requestDigest": "sha256:e88b544bd1ccb1a4c52ecdfc8782de3d9946e3237d15bab8311fa771f6544d0f",
+                "budgets": {
+                  "effects": 1,
+                  "steps": 2,
+                  "timeMs": 60000
+                },
+                "delegated": null,
+                "policy": {
+                  "policyId": "policy:envelope",
+                  "revision": "1"
+                },
+                "decidedAt": "2026-10-14T00:30:00.000Z",
+                "decisionRef": "sha256:c3ea4993fb1677bc9f8fc25dad04a0cf5e4652903f6da89fdb17a062364e3b36"
+              }
+            }
+          },
+          "expected": {
+            "value": [
+              {
+                "observationType": "execution-ingress-capture.v1",
+                "rootExecutionId": "execution:graph:host-locator-invariance",
+                "surface": "cli:process-delivery",
+                "receiptRef": null,
+                "authenticatedClientRef": null,
+                "classification": "UNKNOWN",
+                "classificationBasis": "direct process delivery: no authenticated client and no caller-supplied label are captured at this surface",
+                "callerSuppliedLabel": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nested-child",
+      "purpose": "A nested child carries its own root; its admission is nested-capability-invocation.v1, so it emits no process ingress.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "$document": "graph"
+            },
+            "options": {
+              "rootExecutionId": "nested:execution:graph:parent:cell:invoke:1",
+              "trustedDecision": null
+            }
+          },
+          "expected": {
+            "value": []
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nested-child-with-a-verified-session",
+      "purpose": "Even holding a verified context, a nested child emits neither capture.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "$document": "graph"
+            },
+            "options": {
+              "rootExecutionId": "nested:execution:graph:parent:cell:invoke:1",
+              "trustedDecision": {
+                "disposition": "allow",
+                "reason": "TRUSTED_INVOCATION_ALLOWED",
+                "contextRef": "context:envelope-capture",
+                "subject": "subject:envelope",
+                "session": "session:envelope-capture",
+                "issuer": "https://identity.example.test",
+                "audience": "sda-public-api",
+                "issuedAt": "2026-10-14T00:00:00.000Z",
+                "expiresAt": "2026-10-14T01:00:00.000Z",
+                "revocation": "active",
+                "namespace": null,
+                "capabilityId": "envelope",
+                "scenarioId": null,
+                "operation": "invoke",
+                "authorityGeneration": "generation:envelope",
+                "requestDigest": "sha256:e88b544bd1ccb1a4c52ecdfc8782de3d9946e3237d15bab8311fa771f6544d0f",
+                "budgets": {
+                  "effects": 1,
+                  "steps": 2,
+                  "timeMs": 60000
+                },
+                "delegated": null,
+                "policy": {
+                  "policyId": "policy:envelope",
+                  "revision": "1"
+                },
+                "decidedAt": "2026-10-14T00:30:00.000Z",
+                "decisionRef": "sha256:c3ea4993fb1677bc9f8fc25dad04a0cf5e4652903f6da89fdb17a062364e3b36"
+              }
+            }
+          },
+          "expected": {
+            "value": []
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-without-identity",
+      "purpose": "A graph without a graphId roots nothing.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "cells": [],
+              "edges": []
+            },
+            "options": {
+              "rootExecutionId": null,
+              "trustedDecision": {
+                "disposition": "allow",
+                "reason": "TRUSTED_INVOCATION_ALLOWED",
+                "contextRef": "context:envelope-capture",
+                "subject": "subject:envelope",
+                "session": "session:envelope-capture",
+                "issuer": "https://identity.example.test",
+                "audience": "sda-public-api",
+                "issuedAt": "2026-10-14T00:00:00.000Z",
+                "expiresAt": "2026-10-14T01:00:00.000Z",
+                "revocation": "active",
+                "namespace": null,
+                "capabilityId": "envelope",
+                "scenarioId": null,
+                "operation": "invoke",
+                "authorityGeneration": "generation:envelope",
+                "requestDigest": "sha256:e88b544bd1ccb1a4c52ecdfc8782de3d9946e3237d15bab8311fa771f6544d0f",
+                "budgets": {
+                  "effects": 1,
+                  "steps": 2,
+                  "timeMs": 60000
+                },
+                "delegated": null,
+                "policy": {
+                  "policyId": "policy:envelope",
+                  "revision": "1"
+                },
+                "decidedAt": "2026-10-14T00:30:00.000Z",
+                "decisionRef": "sha256:c3ea4993fb1677bc9f8fc25dad04a0cf5e4652903f6da89fdb17a062364e3b36"
+              }
+            }
+          },
+          "expected": {
+            "value": []
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "no-graph",
+      "purpose": "No canonical graph roots nothing.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": null,
+            "options": {
+              "rootExecutionId": null,
+              "trustedDecision": null
+            }
+          },
+          "expected": {
+            "value": []
+          }
+        }
+      ]
+    }
+  ]
+}
