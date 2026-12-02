@@ -158,6 +158,191 @@
           }
         }
       ]
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-gates.v1",
+      "providerModule": "System.Threading.Tasks.Parallel, System.Threading.Tasks.Parallel",
+      "providerExport": "For",
+      "arguments": [
+        {
+          "literal": 0
+        },
+        {
+          "literal": 2
+        },
+        {
+          "stub": {
+            "id": "visit",
+            "answers": {
+              "from": "input",
+              "path": "answers.byIndex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-clock.v1",
+      "providerModule": "System.Delegate",
+      "providerExport": "Combine",
+      "arguments": [
+        {
+          "clock": {
+            "instants": {
+              "from": "input",
+              "path": "instants"
+            }
+          }
+        },
+        {
+          "literal": null
+        }
+      ],
+      "members": {
+        "read": {
+          "member": "Invoke",
+          "target": {
+            "from": "kept",
+            "path": "clock"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-wall-clock.v1",
+      "providerModule": "System.Delegate",
+      "providerExport": "Combine",
+      "arguments": [
+        {
+          "clock": {
+            "at": "2026-01-01T00:00:00Z",
+            "step": "PT1.5S",
+            "reads": "text"
+          }
+        },
+        {
+          "literal": null
+        }
+      ],
+      "members": {
+        "read": {
+          "member": "Invoke",
+          "target": {
+            "from": "kept",
+            "path": "clock"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-cancellation.v1",
+      "providerModule": "System.Threading.CancellationToken",
+      "providerExport": "None",
+      "members": {
+        "readCancelled": {
+          "member": "IsCancellationRequested",
+          "target": {
+            "cancellation": "cancelled"
+          }
+        },
+        "readLive": {
+          "member": "IsCancellationRequested",
+          "target": {
+            "cancellation": "live"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-kept.v1",
+      "providerModule": "System.Text.StringBuilder",
+      "providerExport": "StringBuilder",
+      "construct": true,
+      "arguments": [],
+      "members": {
+        "append": {
+          "member": "Append",
+          "target": {
+            "from": "kept",
+            "path": "text"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "text"
+            }
+          ]
+        },
+        "read": {
+          "member": "ToString",
+          "target": {
+            "from": "kept",
+            "path": "text"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-constant.v1",
+      "providerModule": "System.Math",
+      "providerExport": "PI",
+      "arguments": []
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-act-callback.v1",
+      "providerModule": "System.Text.RegularExpressions.Regex",
+      "providerExport": "Replace",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "argument"
+        },
+        {
+          "from": "input",
+          "path": "pattern"
+        },
+        {
+          "stub": {
+            "id": "callback",
+            "answers": [
+              {
+                "invoke": 0,
+                "member": "toString"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-refusal-detail.v1",
+      "providerModule": "System.Text.RegularExpressions.Regex",
+      "providerExport": "Replace",
+      "arguments": [
+        {
+          "literal": "a"
+        },
+        {
+          "literal": "a"
+        },
+        {
+          "stub": {
+            "id": "refuse",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        }
+      ]
     }
   ]
 }

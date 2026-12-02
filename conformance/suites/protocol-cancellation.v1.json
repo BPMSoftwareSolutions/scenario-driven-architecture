@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-cancellation.v1",
+  "operation": "sda-conformance-protocol-cancellation.v1",
+  "subject": {
+    "meaning": "A declared cancellation token is the language's native token: one declared cancelled answers that it is cancelled, one declared live that it is not.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-suite.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "cancelled-and-live",
+      "purpose": "Each token answers its declared state.",
+      "steps": [
+        {
+          "input": {},
+          "invoke": "readCancelled",
+          "expected": {
+            "value": true
+          }
+        },
+        {
+          "input": {},
+          "invoke": "readLive",
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    }
+  ]
+}

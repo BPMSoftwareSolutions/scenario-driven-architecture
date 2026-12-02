@@ -84,10 +84,11 @@ std::vector<JsonValue> arguments_of(const JsonValue* declared, const JsonValue& 
   }
   for (const JsonValue& spec : specs.as_array()) {
     // Bytes, paths, nested calls, collaborators and fresh directories are protocol members this bridge does not embody.
-    for (const char* unembodied : {"encoding", "call", "stub", "observer", "stream"}) {
+    for (const char* unembodied : {"encoding", "call", "stub", "observer", "stream", "clock", "cancellation"}) {
       if (member(spec, unembodied) != nullptr) throw Fault{"ARGUMENT_NOT_EMBODIED", std::string("the cpp bridge does not embody an argument's ") + unembodied};
     }
     if (text(spec, "from") == "directory") throw Fault{"DIRECTORY_NOT_EMBODIED", "the cpp bridge does not embody fresh directories"};
+    if (text(spec, "from") == "kept") throw Fault{"KEPT_NOT_EMBODIED", "the cpp bridge does not embody kept values"};
     if (const JsonValue* literal = member(spec, "literal")) {
       values.push_back(*literal);
       continue;
@@ -148,6 +149,10 @@ JsonValue answer(const std::string& line, const std::map<std::string, JsonValue>
   if (const JsonValue* construct = member(operation->second, "construct"); construct != nullptr && construct->is_boolean() && construct->as_boolean()) {
     return report(request_id, "fault", "CONSTRUCT_NOT_EMBODIED", operation_id + ": the cpp bridge binds functions only");
   }
+  // A step's member call, kept result and gates are protocol members this bridge does not embody.
+  if (member(request, "invoke") != nullptr) return report(request_id, "fault", "MEMBER_NOT_EMBODIED", operation_id + ": the cpp bridge binds functions only");
+  if (member(request, "keep") != nullptr) return report(request_id, "fault", "KEEP_NOT_EMBODIED", operation_id + ": the cpp bridge keeps no native result");
+  if (member(request, "gates") != nullptr) return report(request_id, "fault", "GATES_NOT_EMBODIED", operation_id + ": the cpp bridge runs no step concurrently");
   if (member(operation->second, "result") != nullptr) {
     return report(request_id, "fault", "RESULT_NOT_EMBODIED", operation_id + ": the cpp bridge answers JSON values only");
   }

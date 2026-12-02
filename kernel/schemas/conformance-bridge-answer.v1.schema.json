@@ -25,7 +25,7 @@
       "additionalProperties": false,
       "properties": {
         "requestId": { "$ref": "#/$defs/requestId" },
-        "refusal": { "$ref": "#/$defs/report" },
+        "refusal": { "$ref": "#/$defs/refusal" },
         "calls": { "$ref": "#/$defs/calls" },
         "observed": { "$ref": "#/$defs/observed" },
         "sequence": { "$ref": "#/$defs/sequence" },
@@ -59,7 +59,9 @@
     { "requestId": 2, "released": true },
     { "requestId": 4, "fault": { "code": "OPERATION_NOT_BOUND", "message": "sda-example.v1" } },
     { "requestId": 5, "value": { "capabilityId": "alpha" }, "calls": { "read": [["capability-authority", { "capabilityId": "alpha" }]] }, "sequence": ["read"] },
-    { "requestId": 6, "value": null, "observed": { "handler.startElement": [["a", { "$native": true }]] }, "sequence": ["handler.startElement"], "streams": { "copied": "hello" } }
+    { "requestId": 6, "value": null, "observed": { "handler.startElement": [["a", { "$native": true }]] }, "sequence": ["handler.startElement"], "streams": { "copied": "hello" } },
+    { "requestId": 7, "value": { "disposition": "completed" }, "calls": { "provider": [["a"], ["p"]] }, "sequence": ["provider", "provider", "release:a", "release:p"] },
+    { "requestId": 8, "refusal": { "code": "ENTRY_REFUSED", "message": "ENTRY_REFUSED: usage", "details": { "member": "verb" }, "exitCode": 2 } }
   ],
   "$defs": {
     "requestId": { "type": "integer", "minimum": 1 },
@@ -76,7 +78,7 @@
       "additionalProperties": { "type": "array" }
     },
     "sequence": {
-      "description": "Present when the step declared stubs or observers: every stub call and observer emission while the step was answered, in order, each named by its id (<id>.<member> for a member).",
+      "description": "Present when the step declared stubs or observers: every stub call and observer emission while the step was answered, in order, each named by its id (<id>.<member> for a member), and in a gated step every gate opening as release:<gate>.",
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },
@@ -92,6 +94,18 @@
       "properties": {
         "code": { "type": "string", "minLength": 1 },
         "message": { "type": "string" }
+      }
+    },
+    "refusal": {
+      "description": "A refusal: its code and message, and the details and exit code the refusal carries when it carries them (a member or property details, exitCode; csharp Details, ExitCode; python details, exit_code; java details(), exitCode() or their get forms; go fields Details, ExitCode), details as its JSON form.",
+      "type": "object",
+      "required": ["code"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "message": { "type": "string" },
+        "details": {},
+        "exitCode": { "type": "integer" }
       }
     }
   }

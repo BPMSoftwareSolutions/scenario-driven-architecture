@@ -242,6 +242,220 @@
           }
         }
       ]
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-gates.v1",
+      "providerModule": "builtins",
+      "providerExport": "list",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "concurrent.futures",
+            "providerExport": "ThreadPoolExecutor.map",
+            "arguments": [
+              {
+                "call": {
+                  "providerModule": "concurrent.futures",
+                  "providerExport": "ThreadPoolExecutor",
+                  "arguments": [
+                    {
+                      "literal": 2
+                    }
+                  ]
+                }
+              },
+              {
+                "stub": {
+                  "id": "visit",
+                  "answers": {
+                    "from": "input",
+                    "path": "answers.byIndex"
+                  }
+                }
+              },
+              {
+                "from": "input",
+                "path": "items"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-clock.v1",
+      "providerModule": "typing",
+      "providerExport": "cast",
+      "arguments": [
+        {
+          "literal": null
+        },
+        {
+          "clock": {
+            "instants": {
+              "from": "input",
+              "path": "instants"
+            }
+          }
+        }
+      ],
+      "members": {
+        "read": {
+          "member": "__call__",
+          "target": {
+            "from": "kept",
+            "path": "clock"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-wall-clock.v1",
+      "providerModule": "typing",
+      "providerExport": "cast",
+      "arguments": [
+        {
+          "literal": null
+        },
+        {
+          "clock": {
+            "at": "2026-01-01T00:00:00Z",
+            "step": "PT1.5S",
+            "reads": "text"
+          }
+        }
+      ],
+      "members": {
+        "read": {
+          "member": "__call__",
+          "target": {
+            "from": "kept",
+            "path": "clock"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-cancellation.v1",
+      "providerModule": "builtins",
+      "providerExport": "bool",
+      "members": {
+        "readCancelled": {
+          "member": "is_set",
+          "target": {
+            "cancellation": "cancelled"
+          }
+        },
+        "readLive": {
+          "member": "is_set",
+          "target": {
+            "cancellation": "live"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-kept.v1",
+      "providerModule": "builtins",
+      "providerExport": "list",
+      "arguments": [],
+      "members": {
+        "append": {
+          "member": "append",
+          "target": {
+            "from": "kept",
+            "path": "text"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "text"
+            }
+          ]
+        },
+        "read": {
+          "member": "join",
+          "target": {
+            "literal": ""
+          },
+          "arguments": [
+            {
+              "from": "kept",
+              "path": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-constant.v1",
+      "providerModule": "math",
+      "providerExport": "pi",
+      "arguments": []
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-act-callback.v1",
+      "providerModule": "operator",
+      "providerExport": "call",
+      "arguments": [
+        {
+          "stub": {
+            "id": "callback",
+            "answers": [
+              {
+                "invoke": 0,
+                "arguments": [
+                  {
+                    "from": "input",
+                    "path": "argument"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "call": {
+            "providerModule": "operator",
+            "providerExport": "methodcaller",
+            "arguments": [
+              {
+                "literal": "strip"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-refusal-detail.v1",
+      "providerModule": "functools",
+      "providerExport": "reduce",
+      "arguments": [
+        {
+          "stub": {
+            "id": "refuse",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        },
+        {
+          "literal": [
+            1,
+            2
+          ]
+        }
+      ]
     }
   ]
 }

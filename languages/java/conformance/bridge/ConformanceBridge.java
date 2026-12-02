@@ -22,24 +22,41 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Proxy;
 import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Type;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
+import java.util.function.DoubleSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -49,12 +66,41 @@ import scenario.kernel.adapters.JsonDocuments;
 public final class ConformanceBridge {
     private static final Pattern LEADING_CODE = Pattern.compile("^([A-Z][A-Z0-9_]*[A-Z0-9])(?![a-z])");
     private static final Path ROOT = Path.of(System.getenv().getOrDefault("SDA_CONFORMANCE_ROOT", ".")).toAbsolutePath().normalize();
-    // Every stub call and observer emission, in order, since the last answer.
+    // Every stub call, observer emission and gate opening, in order, since the last answer.
     private static final List<String> SEQUENCE = new ArrayList<>();
+    // Guards the records collaborators make from any thread.
+    private static final Object SYNC = new Object();
+    // The native results steps kept, by instance, then by name.
+    private static final Map<String, Map<String, Object>> KEPT = new HashMap<>();
+    // Cancellation tokens waiting for a gate to open, by gate.
+    private static final Map<String, List<Runnable>> ON_GATE_OPEN = new HashMap<>();
+    // A gated step opens the next declared gate once it has been idle this long; a hold waits
+    // at most its bound, and an abandoned call is given this long to unwind.
+    private static final long QUIET_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
+    private static final long POLL_MILLIS = 5;
+    private static final long HOLD_BOUND_SECONDS = 30;
+    private static final long ABANDON_MILLIS = 5000;
+    private static final DateTimeFormatter TEXT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
+    // Held calls of an asynchronous answer wait here, never on the caller's thread.
+    private static final ExecutorService HOLDERS = Executors.newCachedThreadPool(runnable -> {
+        Thread thread = new Thread(runnable);
+        thread.setDaemon(true);
+        return thread;
+    });
+    // The step being answered: its request, its operation, its own collaborators, its gates, and a
+    // fault a collaborator raised inside the provider (reported instead of its outcome).
+    private static Map<String, Object> currentRequest;
+    private static Map<String, Object> currentOperation;
+    private static List<Collaborator> currentCollaborators = new ArrayList<>();
+    private static GateState gates;
+    private static Fault stepFault;
+    // The vectors' created instances, for an argument from instance.
+    private static Map<String, Object> createdInstances = new HashMap<>();
+
     private final Map<String, Map<String, Object>> operations = new HashMap<>();
     private final Map<String, Object> instances = new HashMap<>();
     // The collaborators that live as long as an instance (declared in its factory or initialize arguments).
-    private final Map<String, List<Collaborator>> instanceCollaborators = new HashMap<>();
+    private static final Map<String, List<Collaborator>> INSTANCE_COLLABORATORS = new HashMap<>();
 
     private static final class Fault extends Exception {
         private static final long serialVersionUID = 1L;
@@ -65,19 +111,38 @@ public final class ConformanceBridge {
     @FunctionalInterface
     private interface Call { Object call() throws Throwable; }
 
-    /** A declared stub collaborator's refusal; its code is the message's leading code. */
+    /** A declared stub collaborator's refusal; its code is the message's leading code, and it carries any declared details and exit code. */
     public static final class StubRefusal extends RuntimeException {
         private static final long serialVersionUID = 1L;
         private final String code;
-        StubRefusal(String message) {
+        private final transient Object details;
+        private final Integer exitCode;
+        StubRefusal(String message) { this(message, null, null); }
+        StubRefusal(String message, Object details, Integer exitCode) {
             super(message);
             Matcher leading = Pattern.compile("^[A-Z][A-Z0-9_]*").matcher(message);
             this.code = leading.find() ? leading.group() : "STUB_REFUSAL";
+            this.details = details;
+            this.exitCode = exitCode;
         }
         public String code() { return code; }
+        public Object details() { return details; }
+        public Integer exitCode() { return exitCode; }
     }
 
-    /** A declared collaborator of a step or an instance: a stub, an observer or a captured stream. */
+    /** The gates of the step being answered. */
+    private static final class GateState {
+        final ArrayDeque<String> order;
+        final Set<String> open = new HashSet<>();
+        final Map<String, CompletableFuture<Void>> waiters = new HashMap<>();
+        final List<String> held = new ArrayList<>();
+        long last = System.nanoTime();
+        boolean abandoned;
+        GateState(List<String> order) { this.order = new ArrayDeque<>(order); }
+        CompletableFuture<Void> waiter(String name) { return waiters.computeIfAbsent(name, key -> new CompletableFuture<>()); }
+    }
+
+    /** A declared collaborator of a step or an instance: a stub, an observer, a captured stream or a clock. */
     private abstract static class Collaborator {
         final String kind;
         final String id;
@@ -96,13 +161,18 @@ public final class ConformanceBridge {
             this.answers = answers == null ? List.of() : answers;
         }
 
+        // Records the call and selects its answer entry.
         @SuppressWarnings("unchecked")
-        Object respond(Object[] arguments) {
+        Map<String, Object> entryFor(Object[] arguments) {
             List<Object> call = new ArrayList<>();
             for (Object argument : arguments) call.add(recorded(argument));
-            int index = count++;
-            received.add(call);
-            SEQUENCE.add(id);
+            int index;
+            synchronized (SYNC) {
+                index = count++;
+                received.add(call);
+                SEQUENCE.add(id);
+                touch();
+            }
             String key = JsonDocuments.canonicalize(call);
             Map<String, Object> byCallAndMatch = null;
             Map<String, Object> byCall = null;
@@ -120,17 +190,42 @@ public final class ConformanceBridge {
             }
             Map<String, Object> entry = byCallAndMatch != null ? byCallAndMatch : byCall != null ? byCall : byMatch != null ? byMatch : unconditional;
             if (entry == null) throw new StubRefusal("STUB_UNANSWERED: " + id + " " + key);
+            return entry;
+        }
+
+        // After its hold: the entry advances its clocks, opens its gates, then answers
+        // its value, its refusal, or what the native callable it names answers.
+        @SuppressWarnings("unchecked")
+        Object produce(Map<String, Object> entry, Object[] arguments) {
+            if (entry.get("advance") instanceof Map<?, ?> advance) advanceClocks((Map<String, Object>) advance);
+            if (entry.get("release") instanceof List<?> release) for (Object gate : release) openGate((String) gate);
+            if (entry.get("invoke") instanceof Number index) return invokeArgument(id, entry, arguments[index.intValue()]);
             if (entry.get("refusal") instanceof String refusal) throw new StubRefusal(refusal);
+            if (entry.get("refusal") instanceof Map<?, ?> refusal) {
+                Object exitCode = refusal.get("exitCode");
+                throw new StubRefusal((String) refusal.get("message"), copy(refusal.get("details")),
+                    exitCode instanceof Number number ? number.intValue() : null);
+            }
             return copy(entry.get("value"));
         }
 
-        // A refusal fails a returned future, or throws.
+        // A refusal fails a returned future, or throws; a held call answers once its gate opens.
         @Override
         Object answer(Object[] arguments, Class<?> returnType) {
-            Object value = null;
-            StubRefusal refusal = null;
-            try { value = respond(arguments); } catch (StubRefusal refused) { refusal = refused; }
-            return returned(id, value, refusal, returnType);
+            Map<String, Object> entry;
+            try { entry = entryFor(arguments); } catch (StubRefusal refused) { return returned(id, null, refused, returnType); }
+            String hold = entry.get("hold") instanceof String name ? name : null;
+            if (hold != null && returnsFuture(returnType)) {
+                return CompletableFuture.supplyAsync(() -> { hold(hold); return produce(entry, arguments); }, HOLDERS);
+            }
+            Object value;
+            try {
+                if (hold != null) hold(hold);
+                value = produce(entry, arguments);
+            } catch (RuntimeException refused) {
+                return returned(id, null, refused, returnType);
+            }
+            return returned(id, value, null, returnType);
         }
     }
 
@@ -140,13 +235,18 @@ public final class ConformanceBridge {
 
         @Override
         Object answer(Object[] arguments, Class<?> returnType) {
-            if (arguments.length == 1) received.add(recorded(arguments[0]));
+            Object emission;
+            if (arguments.length == 1) emission = recorded(arguments[0]);
             else {
-                List<Object> emission = new ArrayList<>();
-                for (Object argument : arguments) emission.add(recorded(argument));
-                received.add(emission);
+                List<Object> list = new ArrayList<>();
+                for (Object argument : arguments) list.add(recorded(argument));
+                emission = list;
             }
-            SEQUENCE.add(id);
+            synchronized (SYNC) {
+                received.add(emission);
+                SEQUENCE.add(id);
+                touch();
+            }
             return returned(id, null, null, returnType);
         }
     }
@@ -162,9 +262,320 @@ public final class ConformanceBridge {
         Object answer(Object[] arguments, Class<?> returnType) { throw new IllegalStateException("a stream is not callable"); }
     }
 
+    /** A declared clock: each reading answers the next instant (the last repeats), or at plus step per earlier reading, plus what stubs advanced it by. */
+    private static final class ClockSpec extends Collaborator {
+        final List<Object> instants;
+        final Object at;
+        final double step;
+        final String form;
+        int readings;
+        double advanced;
+        ClockSpec(String id, List<Object> instants, Object at, double step, String reads) {
+            super("clock", id);
+            this.instants = instants;
+            this.at = at;
+            this.step = step;
+            Object first = instants != null ? instants.get(0) : at;
+            this.form = reads != null ? reads : first instanceof Number ? "milliseconds" : "text";
+        }
+
+        double milliseconds() {
+            synchronized (SYNC) {
+                int reading = readings++;
+                double base = instants != null ? instantMilliseconds(instants.get(Math.min(reading, instants.size() - 1))) : instantMilliseconds(at) + reading * step;
+                return base + advanced;
+            }
+        }
+
+        // A numeric reading in the declared unit.
+        double number() {
+            double now = milliseconds();
+            return "seconds".equals(form) ? now / 1000 : "nanoseconds".equals(form) || "timestamp".equals(form) ? now * 1e6 : now;
+        }
+
+        Instant instant() {
+            double now = milliseconds();
+            long whole = (long) Math.floor(now);
+            return Instant.ofEpochMilli(whole).plusNanos(Math.round((now - whole) * 1e6));
+        }
+
+        String text() { return TEXT.format(instant()); }
+
+        // A reading in the type the reader returns; a type that does not decide takes the declared form.
+        Object reading(Class<?> type) {
+            if (type == long.class || type == Long.class) return Math.round(number());
+            if (type == double.class || type == Double.class) return number();
+            if (type == Instant.class) return instant();
+            if (type == String.class) return text();
+            return "instant".equals(form) ? instant() : "text".equals(form) ? text() : (Object) number();
+        }
+
+        @Override
+        Object answer(Object[] arguments, Class<?> returnType) { throw new IllegalStateException("a clock is read through its native form"); }
+    }
+
+    /** A clock object: its instant is the declared reading. */
+    private static final class DeclaredClock extends Clock {
+        private final ClockSpec clock;
+        DeclaredClock(ClockSpec clock) { this.clock = clock; }
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zone) { return this; }
+        @Override public Instant instant() { return clock.instant(); }
+    }
+
+    /** A cancellation token: cancelled, never, or once a gate opens. */
+    private static final class CancellationToken {
+        volatile boolean cancelled;
+    }
+
+    // ---- gates ----
+
+    private static void touch() { if (gates != null) gates.last = System.nanoTime(); }
+
+    // A collaborator's fault inside the provider: the step answers it, and the
+    // collaborator refuses so the provider unwinds.
+    private static StubRefusal faultInside(String code, String message) {
+        synchronized (SYNC) { if (stepFault == null) stepFault = new Fault(code, message); }
+        return new StubRefusal(code + ": " + message);
+    }
+
+    private static void openGate(String name) {
+        List<Runnable> fire;
+        synchronized (SYNC) {
+            fire = ON_GATE_OPEN.remove(name);
+            GateState state = gates;
+            if (state != null && state.open.add(name)) {
+                SEQUENCE.add("release:" + name);
+                touch();
+                CompletableFuture<Void> waiter = state.waiters.remove(name);
+                if (waiter != null) waiter.complete(null);
+            }
+        }
+        if (fire != null) for (Runnable action : fire) action.run();
+    }
+
+    private static void hold(String name) {
+        GateState state;
+        CompletableFuture<Void> waiter;
+        synchronized (SYNC) {
+            state = gates;
+            if (state == null) throw faultInside("GATE_NOT_DECLARED", "a call holds at '" + name + "' in a step that declares no gates");
+            if (state.open.contains(name)) return;
+            state.held.add(name);
+            touch();
+            waiter = state.waiter(name);
+        }
+        boolean opened;
+        try {
+            waiter.get(HOLD_BOUND_SECONDS, TimeUnit.SECONDS);
+            opened = true;
+        } catch (Exception timedOut) {
+            opened = false;
+        }
+        synchronized (SYNC) {
+            state.held.remove(name);
+            state.last = System.nanoTime();
+            if (!opened && stepFault == null) stepFault = new Fault("GATE_NEVER_RELEASED", "'" + name + "' did not open within " + HOLD_BOUND_SECONDS + " s");
+        }
+        if (!opened || state.abandoned) throw new StubRefusal("GATE_NEVER_RELEASED: '" + name + "'");
+    }
+
+    // A gated step: the call runs on its own thread while this one opens the declared
+    // gates in order, each once the step is idle (the call has not settled, a call is
+    // held, and nothing happened for the quiet interval). Idle with the order exhausted
+    // and a call still held, the step faults GATE_NEVER_RELEASED.
+    private static Object gated(List<String> order, Call run) throws Throwable {
+        GateState state = new GateState(order);
+        synchronized (SYNC) { gates = state; }
+        Object[] result = new Object[1];
+        Throwable[] failure = new Throwable[1];
+        Thread call = new Thread(null, () -> {
+            try { result[0] = run.call(); } catch (Throwable error) { failure[0] = error; }
+        }, "conformance-gated-step", 16L * 1024 * 1024);
+        call.setDaemon(true);
+        call.start();
+        boolean abandoned = false;
+        while (true) {
+            call.join(POLL_MILLIS);
+            if (!call.isAlive()) break;
+            synchronized (SYNC) {
+                if (state.held.isEmpty() || System.nanoTime() - state.last < QUIET_NANOS) continue;
+                while (!state.order.isEmpty() && state.open.contains(state.order.peek())) state.order.poll();
+                if (!state.order.isEmpty()) { openGate(state.order.poll()); continue; }
+                if (stepFault == null) stepFault = new Fault("GATE_NEVER_RELEASED", "held at " + new LinkedHashSet<>(state.held));
+                state.abandoned = true;
+                for (CompletableFuture<Void> waiter : state.waiters.values()) waiter.complete(null);
+                state.waiters.clear();
+            }
+            call.join(ABANDON_MILLIS);
+            abandoned = call.isAlive();
+            break;
+        }
+        synchronized (SYNC) { gates = null; }
+        if (abandoned) return null;
+        if (failure[0] != null) throw failure[0];
+        return result[0];
+    }
+
+    // ---- clocks ----
+
+    private static double duration(Object declared) {
+        if (declared == null) return 0;
+        if (declared instanceof Number number) return number.doubleValue();
+        double total = 0;
+        Matcher part = Pattern.compile("(\\d+(?:\\.\\d+)?)([HMS])").matcher((String) declared);
+        while (part.find()) total += Double.parseDouble(part.group(1)) * switch (part.group(2)) { case "H" -> 3_600_000; case "M" -> 60_000; default -> 1000; };
+        return total;
+    }
+
+    private static double instantMilliseconds(Object instant) {
+        if (instant instanceof Number number) return number.doubleValue();
+        Instant parsed = OffsetDateTime.parse((String) instant).toInstant();
+        return parsed.getEpochSecond() * 1000.0 + parsed.getNano() / 1e6;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ClockSpec clockOf(Map<String, Object> declared, Map<String, Object> request, List<Collaborator> collaborators) throws Fault {
+        Object instants = declared.get("instants") instanceof Map<?, ?> selected
+            ? copy(select(request.get((String) selected.get("from")), (String) selected.get("path")))
+            : copy(declared.get("instants"));
+        if (declared.containsKey("instants") && !(instants instanceof List<?> list && !list.isEmpty())) throw new Fault("CLOCK_NOT_DECLARED", "its instants select no list");
+        ClockSpec clock = new ClockSpec(declared.get("id") instanceof String id ? id : "clock", (List<Object>) instants,
+            declared.get("at"), duration(declared.get("step")), (String) declared.get("reads"));
+        collaborators.add(clock);
+        return clock;
+    }
+
+    private static void advanceClocks(Map<String, Object> advance) {
+        List<Collaborator> every = new ArrayList<>();
+        synchronized (SYNC) {
+            if (currentRequest != null) every.addAll(INSTANCE_COLLABORATORS.getOrDefault((String) currentRequest.get("instance"), List.of()));
+            every.addAll(currentCollaborators);
+        }
+        for (Map.Entry<String, Object> by : advance.entrySet()) {
+            ClockSpec found = null;
+            for (Collaborator collaborator : every) if (collaborator instanceof ClockSpec clock && clock.id.equals(by.getKey())) found = clock;
+            if (found == null) throw faultInside("CLOCK_NOT_DECLARED", "a stub advances the undeclared clock '" + by.getKey() + "'");
+            synchronized (SYNC) { found.advanced += duration(by.getValue()); }
+        }
+    }
+
+    // A clock in the native form the parameter takes: a java.time.Clock (an InstantSource), or
+    // a proxy of a functional interface whose method takes nothing and returns the reading in
+    // its own type; a parameter that does not decide takes DoubleSupplier for a numeric
+    // reading and Supplier for an instant or text.
+    private static Object clockFor(ClockSpec clock, Class<?> parameter) {
+        if (parameter != Object.class && parameter.isAssignableFrom(DeclaredClock.class)) return new DeclaredClock(clock);
+        Class<?> face = parameter == Object.class
+            ? ("milliseconds".equals(clock.form) || "seconds".equals(clock.form) || "nanoseconds".equals(clock.form) || "timestamp".equals(clock.form) ? DoubleSupplier.class : Supplier.class)
+            : parameter;
+        Method reader = functionalMethod(face);
+        if (reader == null || reader.getParameterCount() != 0) return null;
+        ClassLoader loader = face.getClassLoader() != null ? face.getClassLoader() : ConformanceBridge.class.getClassLoader();
+        return Proxy.newProxyInstance(loader, new Class<?>[] { face }, (proxy, method, args) -> {
+            if (method.getDeclaringClass() == Object.class) return objectMethod(proxy, method, args, "clock " + clock.id);
+            if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
+            return clock.reading(method.getReturnType());
+        });
+    }
+
+    // ---- cancellation ----
+
+    private static CancellationToken cancellationOf(Object declared) {
+        CancellationToken token = new CancellationToken();
+        if ("cancelled".equals(declared)) token.cancelled = true;
+        if (declared instanceof Map<?, ?> gated && gated.get("gate") instanceof String gate) {
+            synchronized (SYNC) { ON_GATE_OPEN.computeIfAbsent(gate, key -> new ArrayList<>()).add(() -> token.cancelled = true); }
+        }
+        return token;
+    }
+
+    // A token is a proxy of the parameter's functional interface answering whether it is cancelled.
+    private static Object cancellationFor(CancellationToken token, Class<?> parameter) {
+        Class<?> face = parameter == Object.class ? BooleanSupplier.class : parameter;
+        if (!face.isInterface()) return null;
+        ClassLoader loader = face.getClassLoader() != null ? face.getClassLoader() : ConformanceBridge.class.getClassLoader();
+        return Proxy.newProxyInstance(loader, new Class<?>[] { face }, (proxy, method, args) -> {
+            if (method.getDeclaringClass() == Object.class) return objectMethod(proxy, method, args, "cancellation");
+            if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
+            return method.getReturnType() == boolean.class || method.getReturnType() == Boolean.class ? token.cancelled : null;
+        });
+    }
+
+    private static Object objectMethod(Object proxy, Method method, Object[] args, String name) {
+        return switch (method.getName()) {
+            case "equals" -> proxy == args[0];
+            case "hashCode" -> System.identityHashCode(proxy);
+            default -> name;
+        };
+    }
+
+    // The single abstract method of a functional interface, or null.
+    private static Method functionalMethod(Class<?> face) {
+        if (!face.isInterface()) return null;
+        Method found = null;
+        for (Method method : face.getMethods()) {
+            if (!Modifier.isAbstract(method.getModifiers())) continue;
+            try {
+                Object.class.getMethod(method.getName(), method.getParameterTypes());
+                continue;
+            } catch (NoSuchMethodException notObjects) {
+                // an abstract method of the interface itself
+            }
+            if (found != null) return null;
+            found = method;
+        }
+        return found;
+    }
+
+    // ---- act-stubs ----
+
+    // An answer that calls back into a native callable the stub received (or a member of it).
+    @SuppressWarnings("unchecked")
+    private static Object invokeArgument(String id, Map<String, Object> entry, Object owner) {
+        Map<String, Object> request;
+        Map<String, Object> operation;
+        List<Collaborator> collaborators;
+        synchronized (SYNC) { request = currentRequest; operation = currentOperation; collaborators = currentCollaborators; }
+        String declared = (String) entry.get("member");
+        Class<?> type = owner == null ? null : owner.getClass();
+        String member = declared;
+        if (owner != null && declared == null) {
+            for (Class<?> face : interfacesOf(owner.getClass())) {
+                Method method = functionalMethod(face);
+                if (method != null && Modifier.isPublic(face.getModifiers())) { type = face; member = method.getName(); break; }
+            }
+        }
+        if (owner == null || member == null || methods(type, member).isEmpty()) {
+            throw faultInside("ARGUMENT_NOT_CALLABLE", id + " invokes argument " + entry.get("invoke") + (declared == null ? "" : "." + declared) + ", which is not callable");
+        }
+        try {
+            List<Object> arguments = argumentsOf(entry.get("arguments") == null ? List.of() : (List<Object>) entry.get("arguments"), request, null, operation, collaborators);
+            return call(type, owner, member, arguments, (String) operation.get("providerProfileId"), false);
+        } catch (Fault fault) {
+            throw faultInside(fault.code, fault.getMessage());
+        } catch (RuntimeException | Error refused) {
+            throw refused;
+        } catch (Throwable checked) {
+            throw new StubRefusal(String.valueOf(checked.getMessage()));
+        }
+    }
+
+    private static List<Class<?>> interfacesOf(Class<?> type) {
+        List<Class<?>> found = new ArrayList<>();
+        for (Class<?> current = type; current != null; current = current.getSuperclass()) found.addAll(List.of(current.getInterfaces()));
+        return found;
+    }
+
+    // ---- answers and conversions ----
+
+    private static boolean returnsFuture(Class<?> returnType) {
+        return returnType != Object.class && returnType.isAssignableFrom(CompletableFuture.class);
+    }
+
     // An answer in the declared return type; a refusal fails a returned future, or throws.
-    private static Object returned(String id, Object value, StubRefusal refusal, Class<?> returnType) {
-        if (returnType != Object.class && returnType.isAssignableFrom(CompletableFuture.class)) {
+    private static Object returned(String id, Object value, RuntimeException refusal, Class<?> returnType) {
+        if (returnsFuture(returnType)) {
             return refusal == null ? CompletableFuture.completedFuture(value) : CompletableFuture.failedFuture(refusal);
         }
         if (refusal != null) throw refusal;
@@ -184,13 +595,7 @@ public final class ConformanceBridge {
         if (!parameter.isInterface()) return null;
         ClassLoader loader = parameter.getClassLoader() != null ? parameter.getClassLoader() : ConformanceBridge.class.getClassLoader();
         InvocationHandler handler = (proxy, method, args) -> {
-            if (method.getDeclaringClass() == Object.class) {
-                return switch (method.getName()) {
-                    case "equals" -> proxy == args[0];
-                    case "hashCode" -> System.identityHashCode(proxy);
-                    default -> collaborator.kind + " " + collaborator.id;
-                };
-            }
+            if (method.getDeclaringClass() == Object.class) return objectMethod(proxy, method, args, collaborator.kind + " " + collaborator.id);
             if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
             Collaborator answering = collaborator.members == null ? collaborator : collaborator.members.get(method.getName());
             if (answering == null) throw new StubRefusal("STUB_UNANSWERED: " + collaborator.id + "." + method.getName());
@@ -219,6 +624,63 @@ public final class ConformanceBridge {
             return printer;
         }
         return null;
+    }
+
+    /** A map of declared stubs, by key: each value becomes a proxy of the map's value type. */
+    private static final class StubMap {
+        final Map<String, Collaborator> stubs;
+        StubMap(Map<String, Collaborator> stubs) { this.stubs = stubs; }
+    }
+
+    /** An options bag of member arguments: it becomes a record of the parameter's record type. */
+    private static final class ObjectSpec {
+        final Map<String, Object> members;
+        ObjectSpec(Map<String, Object> members) { this.members = members; }
+    }
+
+    // Each component converted to its declared type (collaborators included); one the bag does not declare is null.
+    private static Object recordFor(ObjectSpec spec, Class<?> parameter) {
+        if (!parameter.isRecord()) return null;
+        RecordComponent[] components = parameter.getRecordComponents();
+        Class<?>[] types = new Class<?>[components.length];
+        Object[] values = new Object[components.length];
+        for (int index = 0; index < components.length; index++) {
+            types[index] = components[index].getType();
+            Object given = spec.members.get(components[index].getName());
+            Object value = given == null ? null : nativeFor(given, types[index], components[index].getGenericType());
+            if (given != null && value == null) return null;
+            values[index] = value == null && types[index].isPrimitive() ? convert(0L, types[index]) : value;
+        }
+        try {
+            return parameter.getDeclaredConstructor(types).newInstance(values);
+        } catch (ReflectiveOperationException unbuilt) {
+            return null;
+        }
+    }
+
+    // A declared argument in the native form a parameter of this type takes, or null when it cannot be.
+    private static Object nativeFor(Object given, Class<?> parameter, Type generic) {
+        Object argument = given instanceof StreamSpec stream ? streamFor(stream, parameter)
+            : given instanceof ClockSpec clock ? clockFor(clock, parameter)
+            : given instanceof CancellationToken token ? cancellationFor(token, parameter)
+            : given instanceof StubMap map ? stubMapFor(map, generic)
+            : given instanceof ObjectSpec spec ? recordFor(spec, parameter)
+            : given instanceof Collaborator collaborator ? proxyFor(collaborator, parameter)
+            : convert(given, parameter);
+        return argument != null && box(parameter).isInstance(argument) ? argument : null;
+    }
+
+    private static Object stubMapFor(StubMap map, Type parameter) {
+        if (!(parameter instanceof ParameterizedType generic) || !(generic.getRawType() instanceof Class<?> raw) || !raw.isAssignableFrom(LinkedHashMap.class)) return null;
+        Type valueType = generic.getActualTypeArguments()[1];
+        if (!(valueType instanceof Class<?> value)) return null;
+        Map<String, Object> natives = new LinkedHashMap<>();
+        for (Map.Entry<String, Collaborator> entry : map.stubs.entrySet()) {
+            Object proxy = proxyFor(entry.getValue(), value);
+            if (proxy == null) return null;
+            natives.put(entry.getKey(), proxy);
+        }
+        return natives;
     }
 
     // A value as JSON by the bridges' one rule: a record as its components, a plain object
@@ -322,11 +784,13 @@ public final class ConformanceBridge {
         }
     }
 
+    @SuppressWarnings("unchecked")
     private Map<String, Object> answer(Map<String, Object> request) {
         Object requestId = request.get("requestId");
         if (request.containsKey("release")) {
             instances.remove((String) request.get("release"));
-            instanceCollaborators.remove((String) request.get("release"));
+            INSTANCE_COLLABORATORS.remove((String) request.get("release"));
+            KEPT.remove((String) request.get("release"));
             Map<String, Object> released = new LinkedHashMap<>();
             released.put("requestId", requestId);
             released.put("released", Boolean.TRUE);
@@ -334,61 +798,105 @@ public final class ConformanceBridge {
         }
         Object value;
         List<Collaborator> collaborators = new ArrayList<>();
+        createdInstances = instances;
+        synchronized (SYNC) {
+            currentRequest = request;
+            currentOperation = operations.get((String) request.get("operation"));
+            currentCollaborators = collaborators;
+            stepFault = null;
+        }
         List<Collaborator> every = new ArrayList<>();
         try {
-            value = invoke(request, collaborators);
+            Call run = () -> {
+                Object result = invoke(request, collaborators);
+                if (request.get("keep") instanceof String keep) KEPT.computeIfAbsent((String) request.get("instance"), key -> new HashMap<>()).put(keep, result);
+                return result;
+            };
+            value = request.get("gates") instanceof List<?> order ? gated((List<String>) order, run) : run.call();
+            if (stepFault != null) return faulted(requestId, stepFault);
+            value = decoded(currentOperation, value);
         } catch (Fault fault) {
-            SEQUENCE.clear();
-            return report(requestId, "fault", fault.code, fault.getMessage());
+            return faulted(requestId, stepFault != null ? stepFault : fault);
         } catch (Throwable error) {
+            if (stepFault != null) return faulted(requestId, stepFault);
             Throwable refusal = error;
             while (refusal instanceof InvocationTargetException && refusal.getCause() != null) refusal = refusal.getCause();
-            every.addAll(instanceCollaborators.getOrDefault((String) request.get("instance"), List.of()));
+            every.addAll(INSTANCE_COLLABORATORS.getOrDefault((String) request.get("instance"), List.of()));
             every.addAll(collaborators);
-            return drained(report(requestId, "refusal", codeOf(refusal), String.valueOf(refusal.getMessage())), every);
+            return drained(refused(requestId, refusal), every);
         }
-        every.addAll(instanceCollaborators.getOrDefault((String) request.get("instance"), List.of()));
+        every.addAll(INSTANCE_COLLABORATORS.getOrDefault((String) request.get("instance"), List.of()));
         every.addAll(collaborators);
         Map<String, Object> answered = new LinkedHashMap<>();
         answered.put("requestId", requestId);
         try {
-            answered.put("value", jsonForm(value, false));
+            answered.put("value", jsonForm(value, request.containsKey("keep")));
             JsonDocuments.canonicalize(answered);
         } catch (Fault fault) {
-            SEQUENCE.clear();
+            synchronized (SYNC) { SEQUENCE.clear(); }
             return report(requestId, "fault", fault.code, fault.getMessage());
         } catch (RuntimeException unencodable) {
-            SEQUENCE.clear();
+            synchronized (SYNC) { SEQUENCE.clear(); }
             return report(requestId, "fault", "VALUE_NOT_JSON", String.valueOf(unencodable.getMessage()));
         }
         return drained(answered, every);
+    }
+
+    private static Map<String, Object> faulted(Object requestId, Fault fault) {
+        synchronized (SYNC) { SEQUENCE.clear(); }
+        return report(requestId, "fault", fault.code, fault.getMessage());
+    }
+
+    // A refusal: its code and message, and the details and exit code it carries.
+    private static Map<String, Object> refused(Object requestId, Throwable refusal) {
+        Map<String, Object> answer = report(requestId, "refusal", codeOf(refusal), String.valueOf(refusal.getMessage()));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> report = (Map<String, Object>) answer.get("refusal");
+        Object details = accessor(refusal, "details", "getDetails");
+        if (details != null) report.put("details", recorded(details));
+        if (accessor(refusal, "exitCode", "getExitCode") instanceof Integer exitCode) report.put("exitCode", exitCode);
+        return answer;
+    }
+
+    private static Object accessor(Throwable error, String... names) {
+        for (String name : names) {
+            try {
+                Method method = error.getClass().getMethod(name);
+                if (method.getParameterCount() == 0) return method.invoke(error);
+            } catch (ReflectiveOperationException absent) {
+                // no accessor of this name
+            }
+        }
+        return null;
     }
 
     // What the step's collaborators received while it was answered: calls of its stubs,
     // emissions of its observers, the order of both, and the text of its out streams;
     // nothing for a kind the step does not have.
     private static Map<String, Object> drained(Map<String, Object> answer, List<Collaborator> collaborators) {
-        List<Object> order = new ArrayList<>(SEQUENCE);
-        SEQUENCE.clear();
-        Map<String, Object> calls = received(collaborators, "stub");
-        Map<String, Object> observed = received(collaborators, "observer");
-        if (calls != null) answer.put("calls", calls);
-        if (observed != null) answer.put("observed", observed);
-        if (calls != null || observed != null) answer.put("sequence", order);
-        List<StreamSpec> streams = new ArrayList<>();
-        for (Collaborator collaborator : collaborators) if (collaborator instanceof StreamSpec stream && stream.text == null) streams.add(stream);
-        if (!streams.isEmpty()) {
-            Map<String, Object> texts = new LinkedHashMap<>();
-            for (StreamSpec stream : streams) {
-                if (stream.written == null) continue;
-                String text = stream.written.get();
-                if (text.length() <= stream.taken) continue;
-                texts.put(stream.id, (texts.get(stream.id) instanceof String before ? before : "") + text.substring(stream.taken));
-                stream.taken = text.length();
+        synchronized (SYNC) {
+            List<Object> order = new ArrayList<>(SEQUENCE);
+            SEQUENCE.clear();
+            Map<String, Object> calls = received(collaborators, "stub");
+            Map<String, Object> observed = received(collaborators, "observer");
+            if (calls != null) answer.put("calls", calls);
+            if (observed != null) answer.put("observed", observed);
+            if (calls != null || observed != null) answer.put("sequence", order);
+            List<StreamSpec> streams = new ArrayList<>();
+            for (Collaborator collaborator : collaborators) if (collaborator instanceof StreamSpec stream && stream.text == null) streams.add(stream);
+            if (!streams.isEmpty()) {
+                Map<String, Object> texts = new LinkedHashMap<>();
+                for (StreamSpec stream : streams) {
+                    if (stream.written == null) continue;
+                    String text = stream.written.get();
+                    if (text.length() <= stream.taken) continue;
+                    texts.put(stream.id, (texts.get(stream.id) instanceof String before ? before : "") + text.substring(stream.taken));
+                    stream.taken = text.length();
+                }
+                answer.put("streams", texts);
             }
-            answer.put("streams", texts);
+            return answer;
         }
-        return answer;
     }
 
     @SuppressWarnings("unchecked")
@@ -415,6 +923,26 @@ public final class ConformanceBridge {
     }
 
     @SuppressWarnings("unchecked")
+    private Object created(Map<String, Object> request, Map<String, Object> operation, Class<?> type, String export, boolean pure, boolean construct) throws Throwable {
+        String operationId = (String) operation.get("providerProfileId");
+        String instance = (String) request.get("instance");
+        if (!instances.containsKey(instance)) {
+            List<Collaborator> lasting = new ArrayList<>();
+            INSTANCE_COLLABORATORS.put(instance, lasting);
+            List<Object> factoryArguments = argumentsOf((List<Object>) operation.get("factoryArguments"), request, "configuration", operation, lasting);
+            Object created = construct
+                ? call(type, null, null, factoryArguments, operationId, pure)
+                : call(type, null, export, factoryArguments, operationId, pure);
+            if (operation.get("initialize") instanceof Map<?, ?> initialize) {
+                List<Object> initializeArguments = argumentsOf((List<Object>) initialize.get("arguments"), request, null, operation, lasting);
+                call(created.getClass(), created, (String) initialize.get("member"), initializeArguments, operationId, pure);
+            }
+            instances.put(instance, created);
+        }
+        return instances.get(instance);
+    }
+
+    @SuppressWarnings("unchecked")
     private Object invoke(Map<String, Object> request, List<Collaborator> collaborators) throws Throwable {
         String operationId = (String) request.get("operation");
         Map<String, Object> operation = operations.get(operationId);
@@ -429,23 +957,43 @@ public final class ConformanceBridge {
         String instance = (String) request.get("instance");
         boolean pure = "pure".equals(operation.get("effectClassification"));
         boolean construct = Boolean.TRUE.equals(operation.get("construct"));
-        if (Boolean.TRUE.equals(operation.get("factory"))) {
-            if (!instances.containsKey(instance)) {
-                List<Collaborator> lasting = new ArrayList<>();
-                instanceCollaborators.put(instance, lasting);
-                List<Object> factoryArguments = argumentsOf((List<Object>) operation.get("factoryArguments"), request, "configuration", operation, lasting);
-                Object created = construct
-                    ? call(type, null, null, factoryArguments, operationId, pure)
-                    : call(type, null, export, factoryArguments, operationId, pure);
-                if (operation.get("initialize") instanceof Map<?, ?> initialize) {
-                    List<Object> initializeArguments = argumentsOf((List<Object>) initialize.get("arguments"), request, null, operation, lasting);
-                    call(created.getClass(), created, (String) initialize.get("member"), initializeArguments, operationId, pure);
+        boolean factory = Boolean.TRUE.equals(operation.get("factory"));
+        // A step's member call: the member the binding declares for the name, on its target.
+        if (request.get("invoke") instanceof String name) {
+            Map<String, Object> declared = operation.get("members") instanceof Map<?, ?> members && members.get(name) instanceof Map<?, ?> member ? (Map<String, Object>) member : null;
+            if (factory) created(request, operation, type, export, pure, construct);
+            // A member naming another export calls it with the member's arguments: the vector's
+            // own action, not the provider's, so the purity rule does not hold it.
+            if (declared != null && declared.get("providerExport") instanceof String otherExport) {
+                Object module = declared.get("providerModule") != null ? declared.get("providerModule") : operation.get("providerModule");
+                Class<?> otherType;
+                try {
+                    otherType = Class.forName((String) module);
+                } catch (ClassNotFoundException missing) {
+                    throw new Fault("PROVIDER_NOT_RESOLVED", operationId + ": class " + module);
                 }
-                instances.put(instance, created);
+                List<Object> exportArguments = argumentsOf(declared.get("arguments") == null ? List.of() : (List<Object>) declared.get("arguments"), request, null, operation, collaborators);
+                if (methods(otherType, otherExport).isEmpty() && staticField(otherType, otherExport) != null) {
+                    if (!exportArguments.isEmpty()) throw new Fault("MEMBER_NOT_CALLABLE", operationId + ": " + otherExport);
+                    return staticField(otherType, otherExport).get(null);
+                }
+                return call(otherType, null, otherExport, exportArguments, operationId, false);
             }
-            Object created = instances.get(instance);
+            Object target;
+            if (declared != null && declared.get("target") != null) target = nativeOf(argumentsOf(List.of(declared.get("target")), request, null, operation, collaborators).get(0));
+            else if (factory) target = created(request, operation, type, export, pure, construct);
+            else throw new Fault("MEMBER_NO_TARGET", operationId + ": " + name + " names no target and the operation creates no instance");
+            String member = declared != null && declared.get("member") instanceof String native_ ? native_ : name;
+            List<Object> arguments = declared == null
+                ? argumentsOf((List<Object>) operation.get("arguments"), request, "input", operation, collaborators)
+                : argumentsOf(declared.get("arguments") == null ? List.of() : (List<Object>) declared.get("arguments"), request, null, operation, collaborators);
+            if (target == null) throw new Fault("MEMBER_NOT_CALLABLE", operationId + ": " + member + " of null");
+            return callOrRead(target.getClass(), target, member, arguments, operationId, pure);
+        }
+        if (factory) {
+            Object created = created(request, operation, type, export, pure, construct);
             List<Object> arguments = argumentsOf((List<Object>) operation.get("arguments"), request, "input", operation, collaborators);
-            if (operation.get("invoke") instanceof String member) return decoded(operation, call(created.getClass(), created, member, arguments, operationId, pure));
+            if (operation.get("invoke") instanceof String member) return call(created.getClass(), created, member, arguments, operationId, pure);
             if (created instanceof Function<?, ?> function && arguments.size() == 1)
                 return unchanged(pure, arguments, operationId, () -> settle(((Function<Object, Object>) function).apply(arguments.get(0))));
             if (created instanceof BiFunction<?, ?, ?> function && arguments.size() == 2)
@@ -454,9 +1002,43 @@ public final class ConformanceBridge {
         }
         List<Object> arguments = argumentsOf((List<Object>) operation.get("arguments"), request, "input", operation, collaborators);
         // Without factory, construct makes each step's result a constructed value.
-        if (construct) return decoded(operation, call(type, null, null, arguments, operationId, pure));
+        if (construct) return call(type, null, null, arguments, operationId, pure);
+        // A static field or constant is read as the operation's value.
+        if (methods(type, export).isEmpty() && staticField(type, export) != null) {
+            if (!arguments.isEmpty()) throw new Fault("MEMBER_NOT_CALLABLE", operationId + ": " + export);
+            return staticField(type, export).get(null);
+        }
         if (!instances.containsKey(instance)) instances.put(instance, staticTarget(type, export) ? null : type.getDeclaredConstructor().newInstance());
-        return decoded(operation, call(type, instances.get(instance), export, arguments, operationId, pure));
+        return call(type, instances.get(instance), export, arguments, operationId, pure);
+    }
+
+    private static Field staticField(Class<?> type, String name) {
+        try {
+            Field field = type.getField(name);
+            return Modifier.isStatic(field.getModifiers()) ? field : null;
+        } catch (NoSuchFieldException absent) {
+            return null;
+        }
+    }
+
+    // A member that is not callable (a public field) is read; it takes no arguments.
+    private static Object callOrRead(Class<?> type, Object target, String member, List<Object> arguments, String operationId, boolean pure) throws Throwable {
+        if (!methods(type, member).isEmpty()) return call(type, target, member, arguments, operationId, pure);
+        Field field;
+        try {
+            field = type.getField(member);
+        } catch (NoSuchFieldException absent) {
+            throw new Fault("MEMBER_NOT_CALLABLE", operationId + ": " + member);
+        }
+        if (!arguments.isEmpty()) throw new Fault("MEMBER_NOT_CALLABLE", operationId + ": " + member);
+        return field.get(Modifier.isStatic(field.getModifiers()) ? null : target);
+    }
+
+    // A collaborator called on rather than passed takes the form no parameter decides.
+    private static Object nativeOf(Object argument) {
+        if (argument instanceof ClockSpec clock) return clockFor(clock, Object.class);
+        if (argument instanceof CancellationToken token) return cancellationFor(token, Object.class);
+        return argument;
     }
 
     // A type is called statically when the export has a static overload or the type cannot be created.
@@ -467,7 +1049,7 @@ public final class ConformanceBridge {
 
     // A declared result decoding turns a byte result into text.
     private static Object decoded(Map<String, Object> operation, Object result) throws Fault {
-        Object decoding = operation.get("result");
+        Object decoding = operation == null ? null : operation.get("result");
         if (decoding == null) return result;
         String operationId = (String) operation.get("providerProfileId");
         if (!(result instanceof byte[] bytes)) throw new Fault("RESULT_NOT_BYTES", operationId + " declares a " + decoding + " result");
@@ -527,7 +1109,8 @@ public final class ConformanceBridge {
         return method;
     }
 
-    // A variable-arity executable takes its trailing arguments as one declared list, or none.
+    // A variable-arity executable takes its trailing arguments as one declared list, or none,
+    // or as the trailing positional arguments themselves.
     private static List<Object> arityOf(Executable executable, List<Object> arguments) {
         int count = executable.getParameterCount();
         if (!executable.isVarArgs()) return arguments;
@@ -536,7 +1119,10 @@ public final class ConformanceBridge {
             padded.add(List.of());
             return padded;
         }
-        return arguments;
+        if (arguments.size() < count || arguments.size() == count && arguments.get(count - 1) instanceof List<?>) return arguments;
+        List<Object> packed = new ArrayList<>(arguments.subList(0, count - 1));
+        packed.add(new ArrayList<>(arguments.subList(count - 1, arguments.size())));
+        return packed;
     }
 
     // Calls the named method of the type (or of the target), or its constructor when no name is given.
@@ -556,11 +1142,15 @@ public final class ConformanceBridge {
                 Class<?> parameter = executable.getParameterTypes()[index];
                 Object given = arguments.get(index);
                 Object argument = given instanceof StreamSpec stream ? streamFor(stream, parameter)
+                    : given instanceof ClockSpec clock ? clockFor(clock, parameter)
+                    : given instanceof CancellationToken token ? cancellationFor(token, parameter)
+                    : given instanceof StubMap map ? stubMapFor(map, executable.getGenericParameterTypes()[index])
+                    : given instanceof ObjectSpec spec ? recordFor(spec, parameter)
                     : given instanceof Collaborator collaborator ? proxyFor(collaborator, parameter)
                     : convert(given, parameter);
-                if (given instanceof Collaborator collaborator && argument == null) {
+                if ((given instanceof Collaborator || given instanceof CancellationToken || given instanceof StubMap || given instanceof ObjectSpec) && argument == null) {
                     fits = false;
-                    last = new Fault("ARGUMENT_NOT_CONVERTIBLE", operationId + ": " + collaborator.kind + " " + collaborator.id + " as argument " + index + " to " + parameter.getSimpleName());
+                    last = new Fault("ARGUMENT_NOT_CONVERTIBLE", operationId + ": " + (given instanceof Collaborator collaborator ? collaborator.kind + " " + collaborator.id : given instanceof StubMap ? "stubs" : given instanceof ObjectSpec ? "object" : "cancellation") + " as argument " + index + " to " + parameter.getSimpleName());
                     break;
                 }
                 if (argument == null && !parameter.isPrimitive()) { converted[index] = null; continue; }
@@ -593,6 +1183,23 @@ public final class ConformanceBridge {
             try {
                 return Enum.valueOf((Class) parameter, name);
             } catch (IllegalArgumentException unknown) {
+                return argument;
+            }
+        }
+        // A JSON object crosses into a record parameter component by component.
+        if (argument instanceof Map<?, ?> members && parameter.isRecord()) {
+            RecordComponent[] components = parameter.getRecordComponents();
+            Class<?>[] types = new Class<?>[components.length];
+            Object[] values = new Object[components.length];
+            for (int index = 0; index < components.length; index++) {
+                types[index] = components[index].getType();
+                Object value = convert(members.get(components[index].getName()), types[index]);
+                if (value != null && !box(types[index]).isInstance(value)) return argument;
+                values[index] = value == null && types[index].isPrimitive() ? convert(0L, types[index]) : value;
+            }
+            try {
+                return parameter.getDeclaredConstructor(types).newInstance(values);
+            } catch (ReflectiveOperationException unbuilt) {
                 return argument;
             }
         }
@@ -636,12 +1243,32 @@ public final class ConformanceBridge {
                 values.add(stubOf((Map<String, Object>) stub, request, collaborators));
                 continue;
             }
+            if (spec.get("object") instanceof Map<?, ?> object) {
+                Map<String, Object> members = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> entry : object.entrySet()) members.put((String) entry.getKey(), argumentsOf(List.of(entry.getValue()), request, null, operation, collaborators).get(0));
+                values.add(new ObjectSpec(members));
+                continue;
+            }
+            if (spec.get("stubs") instanceof Map<?, ?> stubs) {
+                Map<String, Collaborator> byKey = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> entry : stubs.entrySet()) byKey.put((String) entry.getKey(), stubOf((Map<String, Object>) entry.getValue(), request, collaborators));
+                values.add(new StubMap(byKey));
+                continue;
+            }
             if (spec.get("observer") instanceof Map<?, ?> observer) {
                 values.add(observerOf((Map<String, Object>) observer, collaborators));
                 continue;
             }
             if (spec.get("stream") instanceof Map<?, ?> stream) {
                 values.add(streamOf((Map<String, Object>) stream, request, collaborators));
+                continue;
+            }
+            if (spec.get("clock") instanceof Map<?, ?> clock) {
+                values.add(clockOf((Map<String, Object>) clock, request, collaborators));
+                continue;
+            }
+            if (spec.containsKey("cancellation")) {
+                values.add(cancellationOf(spec.get("cancellation")));
                 continue;
             }
             if (spec.get("call") instanceof Map<?, ?> nested) {
@@ -660,6 +1287,24 @@ public final class ConformanceBridge {
             }
             if ("directory".equals(spec.get("from"))) {
                 values.add(directoryPath(request, (String) spec.get("path")));
+                continue;
+            }
+            if ("kept".equals(spec.get("from"))) {
+                String[] path = ((String) spec.get("path")).split("[.]");
+                Map<String, Object> kept = KEPT.get((String) request.get("instance"));
+                if (kept == null || !kept.containsKey(path[0])) throw new Fault("KEPT_NOT_DECLARED", path[0]);
+                Object value = kept.get(path[0]);
+                for (int index = 1; index < path.length; index++) {
+                    value = value instanceof Map<?, ?> members ? members.get(path[index])
+                        : value instanceof List<?> items ? items.get(Integer.parseInt(path[index])) : null;
+                }
+                values.add(value);
+                continue;
+            }
+            if ("instance".equals(spec.get("from"))) {
+                String instance = (String) request.get("instance");
+                if (!createdInstances.containsKey(instance)) throw new Fault("INSTANCE_NOT_CREATED", instance);
+                values.add(createdInstances.get(instance));
                 continue;
             }
             Object value;

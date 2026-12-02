@@ -29,7 +29,21 @@
             }
           }
         }
-      ]
+      ],
+      "members": {
+        "forgetBundleOwner": {
+          "member": "remove",
+          "target": {
+            "from": "kept",
+            "path": "receipt.values.0.bundle"
+          },
+          "arguments": [
+            {
+              "literal": "owner"
+            }
+          ]
+        }
+      }
     }
   ]
 }

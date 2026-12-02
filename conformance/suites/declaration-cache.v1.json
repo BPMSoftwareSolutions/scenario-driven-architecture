@@ -44,6 +44,12 @@
       "question": "A hit serves a copy, so a caller's change to what it was served cannot reach the cache. Is that a vector?",
       "ruling": "Not yet. A step answers JSON values, which no caller can change; that a hit serves the value its generation first read, whatever the source answers now, is a vector. A caller changing a served value and the next envelope answering it unchanged needs a kept result, which waits for the kept-result protocol (docs/testing.md section 3, the caller-ownership candidate).",
       "rationale": "Aliasing is not observable as a JSON answer; its consequence is, once a result can be kept across steps."
+    },
+    {
+      "id": "caller-ownership-is-a-vector",
+      "question": "The dropped mutation cases held that a served value is the caller's own: how is that held on every target?",
+      "ruling": "The vector keeps the first receipt, removes a member of a served value through the language's own map operation, and the next envelope under the same generation answers the value as first read.",
+      "rationale": "docs/testing.md rules the caller-ownership check a vector, not a guard; kept results and member steps make it expressible."
     }
   ],
   "vectors": [
@@ -1762,6 +1768,131 @@
               "values": [
                 "without the port",
                 "through the port"
+              ]
+            },
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-caller-owns-what-it-receives",
+      "purpose": "A value the caller received and then changed (its bundle loses its owner) does not change what the held generation serves next: the next envelope is served from the cache and answers the value as first read.",
+      "steps": [
+        {
+          "input": {
+            "generation": {
+              "declarationGeneration": "g1"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "capabilityId": "alpha"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": {
+                  "served": "first",
+                  "bundle": {
+                    "owner": "the cache"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:ac28e587dd538dfcbdab13676387141edcc440004026fd828cdb447c9148f9d9",
+              "evidence.generationReused": false,
+              "evidence.resolved": 1,
+              "evidence.reused": 0,
+              "evidence.read": 1,
+              "values": [
+                {
+                  "served": "first",
+                  "bundle": {
+                    "owner": "the cache"
+                  }
+                }
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "capabilityId": "alpha"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          },
+          "keep": "receipt"
+        },
+        {
+          "input": {},
+          "invoke": "forgetBundleOwner",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "declarationGeneration": "g1"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "capabilityId": "alpha"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": {
+                  "served": "second"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:ac28e587dd538dfcbdab13676387141edcc440004026fd828cdb447c9148f9d9",
+              "evidence.generationReused": true,
+              "evidence.resolved": 1,
+              "evidence.reused": 1,
+              "evidence.read": 0,
+              "values": [
+                {
+                  "served": "first",
+                  "bundle": {
+                    "owner": "the cache"
+                  }
+                }
               ]
             },
             "calls": {}

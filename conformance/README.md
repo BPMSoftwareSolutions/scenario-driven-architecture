@@ -32,11 +32,12 @@ A binding is the operation's provider profile plus how a step reaches it, all da
 
 | Member | Meaning |
 | --- | --- |
-| `providerModule`, `providerExport` | The target's own addressing: module and export (node; a `node:` specifier names a built-in module), module and function (python, dotted for a class member), type and method (csharp, java), a registered function (go, cpp) |
-| `arguments`, `factoryArguments` | Positional arguments, each one of: `{from: "input" \| "configuration", path?, encoding?}` or `{literal, encoding?}` (encodings `utf-8`, `json-text`, `base64`, `hex` give bytes; `path` gives the absolute path of a repository-relative path); `{from: "directory", path: "<name>[/<file>]"}`, a path into one of the vector's fresh directories; `{call: {providerModule?, providerExport, arguments}}`, the native result of another export of the same language; `{stub}`, `{observer}` or `{stream}`, a declared collaborator (below) |
+| `providerModule`, `providerExport` | The target's own addressing: module and export (node; a `node:` specifier names a built-in module and `globalThis` the global object, and a dotted export names a member of an export), module and function (python, dotted for a class member), type and method (csharp, java), a registered function or constant (go, cpp). An export that is not callable (a constant, a static field or property) is read: with `"arguments": []` its value is the answer |
+| `arguments`, `factoryArguments` | Positional arguments, each one of: `{from: "input" \| "configuration", path?, encoding?}` or `{literal, encoding?}` (encodings `utf-8`, `json-text`, `base64`, `hex` give bytes; `path` gives the absolute path of a repository-relative path); `{from: "directory", path: "<name>[/<file>]"}`, a path into one of the vector's fresh directories; `{from: "kept", path: "<name>"}`, the native value an earlier step kept; `{call: {providerModule?, providerExport, arguments}}`, the native result of another export of the same language; `{stub}`, `{stubs}`, `{observer}`, `{stream}`, `{clock}` or `{cancellation}`, a declared collaborator (below) |
 | `factory`, `construct` | The export creates the vector's instance once (as a constructor with `construct`); steps call the instance. `construct` without `factory`: each step's result is a value constructed from its arguments |
 | `initialize` | A member of the instance called once, before the first step |
 | `invoke` | The member of the instance each step calls |
+| `members` | The members a suite step names with its `invoke`: `{<name>: {member?, target?, arguments?}}`, the native member (default the name), what it is called on (one argument of the grammar above, typically `{from: "kept"}`; default the vector's instance) and its arguments (default none). A step naming an undeclared member calls the instance's member of that name with the operation's arguments. A member that is not callable is read |
 | `result` | `utf-8-text` or `hex`: a byte-array result crosses back as its strict UTF-8 text or its lowercase hex |
 | `effectClassification` | `pure` makes every bridge fault `ARGUMENT_MUTATED` if the call changed its arguments |
 
@@ -49,18 +50,32 @@ each part, compared as a JSON value (undeclared: not compared).
 | Argument | The native value | Answer member |
 | --- | --- | --- |
 | `{stub: {id, answers \| members, async?}}` | A callable (node function, python callable or coroutine function, csharp delegate of the parameter's delegate type, java proxy of its functional interface, go `func`), or with `members` an object (node, python) or interface proxy (csharp, java) of them. A call is answered by the first entry whose `call` is its 0-based index and whose `match` equals its arguments as JSON; else the first with that `call` and no `match`; else the first with no `call` whose `match` equals; else the last with neither; else it refuses `STUB_UNANSWERED`. `answers` may be selected from the step's input or the vector's configuration | `calls`: by id (`<id>.<member>`), each call's arguments |
+| `{stubs: {<key>: {stub}}}` | A map of stubs by key (a provider or mechanic map): node a plain object, python a `dict`, csharp a `Dictionary` of the parameter's value delegate type, java a `LinkedHashMap` of proxies of its value interface, go a map of its value func type | `calls`: each stub under its own id |
 | `{observer: {id, members?}}` | A sink: a callable, or an object or interface proxy of the listed methods (go: the callable only). It never refuses and answers nothing (or a completed task, future or zero values) | `observed`: by id, each emission (one argument as itself, any other number as the array of them) |
 | — | — | `sequence`: every stub call and observer emission of the step in order, by id |
 | `{stream: {in: text \| {from, path?}}}` | A readable text stream: node `Readable`, python `StringIO`, csharp `TextReader` (or a `Stream`), java `BufferedReader` (or an `InputStream`), go `io.Reader` | — |
 | `{stream: {out: name}}` | A writable text stream: node `Writable`, python `StringIO`, csharp `TextWriter` (or a `Stream`), java `PrintWriter` or `PrintStream`, go `io.Writer` | `streams`: by name, the UTF-8 text written |
+| `{clock: {id?, instants \| at + step?, reads?}}` | A clock reader: each reading answers the next of `instants` (the last repeats; selectable from the input or configuration), or `at` plus `step` per earlier reading, plus what stubs' `advance` added. `reads` is the native form: `milliseconds`, `seconds` or `nanoseconds` (a number), `timestamp` (the runtime's monotonic timestamp units: csharp `Stopwatch` ticks, nanoseconds elsewhere), `instant` (node `Date`, python `datetime`, csharp `DateTimeOffset`, java `Instant`, go `time.Time`) or `text` (RFC 3339 with milliseconds and `Z`); absent, node and python read milliseconds for numeric instants and text for string ones, and the typed targets follow the parameter (`Func<long>`, `Func<double>`, `Func<DateTimeOffset>`, `Func<string>`, `TimeProvider`; `LongSupplier`, `DoubleSupplier`, `Supplier`, `InstantSource`, `java.time.Clock`; `func() time.Time`, `func() int64`, `func() float64`, `func() time.Duration`), and where the parameter does not decide (`object`, `Delegate`, `Object`), `Func<double>`/`DoubleSupplier` for numbers and `Func<string>`/`Supplier<String>` for text | — |
+| `{cancellation: "cancelled" \| "live" \| {gate}}` | A cancellation token: node a function answering whether it is cancelled, carrying its `AbortSignal` as `signal` and the signal's `aborted` and listener members, python a token that is called (answering whether it is cancelled) and answers `is_set()`, csharp `CancellationToken`, java a proxy of the parameter's functional interface answering whether it is cancelled (`BooleanSupplier` where the parameter does not decide), go `context.Context` (a `func() bool` for such a parameter); `{gate}` is live until that gate opens | — |
+| `{object: {<member>: argument}}` | An options bag of member arguments: node a plain object, python a `dict`, java a record of the parameter's record type, go a struct of its struct type, csharp an instance of its type built through the constructor whose parameter names cover the members; each member converted to its declared type, collaborators included | — |
+
+A stub's answer entry may also hold the call and act when it answers, in this order:
+
+| Member | Meaning |
+| --- | --- |
+| `hold` | The call is recorded, then waits until the named gate opens (only in a gated step; elsewhere it faults `GATE_NOT_DECLARED`). node and python hold an asynchronous stub without blocking; a synchronous one blocks its thread (node cannot: `GATE_HOLD_NOT_ASYNC`), and the typed targets hold a returned `Task`, `ValueTask` or `CompletableFuture` without a thread |
+| `advance` | `{<clock id>: <milliseconds or PT…S>}`: declared clocks advance when the call answers |
+| `release` | Gates the call opens when it answers, after its own hold |
+| `invoke`, `member`, `arguments` | ACT-STUB: the call answers what its own argument at that index (or that member of it, found by its name, its first letter upper case in csharp and go, or snake_case in python) answers when called with `arguments` (the grammar above); its refusal is the stub's |
+| `refusal` | A message, or `{message, details?, exitCode?}`: the refusal carries them, and a bridge reports them |
 
 A value without a JSON form is recorded as `{"$native": true}`. A result crosses
 by one rule in every bridge: a record or plain object as an object of its public
 members (csharp members camelCase), a path as its string with `/` separators, a
 regular expression as its pattern, an enum as its name, an optional as its value
-or null; a value with no JSON form faults `VALUE_NOT_JSON`. cpp embodies none
-of the collaborators, paths, directories or `construct`, and faults
-`*_NOT_EMBODIED`.
+or null; a value with no JSON form faults `VALUE_NOT_JSON`. A refusal answers its `details` and `exitCode` when it carries them.
+cpp embodies none of the collaborators, paths, directories, kept values,
+member steps, gates or `construct`, and faults `*_NOT_EMBODIED`.
 
 A vector's `directories` declares fresh directories by name, each with its
 files (`{json}`, written as compact JSON text, or `{text}`, verbatim; either may
@@ -72,6 +87,29 @@ released.
 The `protocol-*.v1` suites hold every bridge to these pieces over
 standard-library or generated exports each target already has, until kernel
 entries take the collaborators in every language.
+
+A step may also declare:
+
+- `invoke`: the member it calls instead of the operation's own call (the binding's `members` say which native member, on what, with what);
+- `keep`: its native result is kept under the name for the vector's later steps (`{from: "kept"}`); it answers the result's JSON form, or `{"$native": true}` when it has none;
+- `observe`: the members of its own answer it compares, overriding the vector's;
+- `gates`: the step runs gated. Its call runs concurrently with the bridge, off the bridge's own thread, and the bridge opens the declared gates in order, each once the step is idle: the call has not answered, a stub call is held, and nothing happened for the bridge's quiet interval (100 ms). Every gate opening is listed in `sequence` as `release:<gate>`, so a vector compares where each gate opened among the calls, never when. Idle with the order exhausted and a call still held, the step faults `GATE_NEVER_RELEASED` instead of hanging; so does a hold that waits past the bridge's bound (30 s).
+
+A declared refusal is its code (or, under `message` comparison, its whole
+message), or `{code, details?, exitCode?}`, which also compares the
+refusal's details and exit code where it declares them. `unordered` (on the
+suite or a vector) lists outcome paths (`value`, `calls`, `observed`,
+`sequence`, `streams` and members below them) whose arrays compare as
+multisets; a stream's text compares as the multiset of its lines.
+
+Wall-clock instants are compared by form, never by value: a suite's
+`comparison.instants` names members (`occurredAt`, `observedAt`, ...) that,
+anywhere in an outcome's value, `calls` and `observed`, compare only as
+well-formed RFC 3339 instants, so the declared outcome writes any instant there.
+`observeEmissions` (on the suite or a vector), by observer or stub id, projects
+each object emission, or each call's array of arguments, to its dotted paths
+before the comparison, as `observe` projects the value, and the declared
+`observed` and `calls` are written in that shape.
 
 A suite names large or pinned data instead of copying it: `documents` declares
 files (as JSON, or `base64` bytes), text fragments and merge-patch variants, and

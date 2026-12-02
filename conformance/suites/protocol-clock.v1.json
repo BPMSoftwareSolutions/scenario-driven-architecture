@@ -1,0 +1,103 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-clock.v1",
+  "operation": "sda-conformance-protocol-clock.v1",
+  "subject": {
+    "meaning": "A declared clock with numeric instants is the native monotonic reader each language takes: it is kept, then read once per step, answering the declared instants in milliseconds in order, the last repeating once they run out.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-suite.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "readings-follow-the-declared-instants",
+      "purpose": "Each reading answers the next instant.",
+      "steps": [
+        {
+          "input": {
+            "instants": [
+              0,
+              10,
+              15
+            ]
+          },
+          "keep": "clock",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {},
+          "invoke": "read",
+          "expected": {
+            "value": 0
+          }
+        },
+        {
+          "input": {},
+          "invoke": "read",
+          "expected": {
+            "value": 10
+          }
+        },
+        {
+          "input": {},
+          "invoke": "read",
+          "expected": {
+            "value": 15
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-last-instant-repeats",
+      "purpose": "Readings past the declared instants answer the last one.",
+      "steps": [
+        {
+          "input": {
+            "instants": [
+              5,
+              7.5
+            ]
+          },
+          "keep": "clock",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {},
+          "invoke": "read",
+          "expected": {
+            "value": 5
+          }
+        },
+        {
+          "input": {},
+          "invoke": "read",
+          "expected": {
+            "value": 7.5
+          }
+        },
+        {
+          "input": {},
+          "invoke": "read",
+          "expected": {
+            "value": 7.5
+          }
+        },
+        {
+          "input": {},
+          "invoke": "read",
+          "expected": {
+            "value": 7.5
+          }
+        }
+      ]
+    }
+  ]
+}

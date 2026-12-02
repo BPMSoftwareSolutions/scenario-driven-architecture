@@ -104,6 +104,66 @@
           }
         }
       ]
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-kept.v1",
+      "providerModule": "bytes",
+      "providerExport": "NewBufferString",
+      "arguments": [
+        {
+          "literal": ""
+        }
+      ],
+      "members": {
+        "append": {
+          "member": "WriteString",
+          "target": {
+            "from": "kept",
+            "path": "text"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "text"
+            }
+          ]
+        },
+        "read": {
+          "member": "String",
+          "target": {
+            "from": "kept",
+            "path": "text"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-constant.v1",
+      "providerModule": "math",
+      "providerExport": "Pi",
+      "arguments": []
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-refusal-detail.v1",
+      "providerModule": "strings",
+      "providerExport": "Map",
+      "arguments": [
+        {
+          "stub": {
+            "id": "refuse",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        },
+        {
+          "literal": "a"
+        }
+      ]
     }
   ]
 }

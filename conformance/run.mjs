@@ -17,7 +17,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import {
   ROOT, readJson, loadManifest, suiteFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration,
-  vectorEnvironment, vectorDirectories, createDirectories, observedPaths, observe, formatErrors
+  vectorEnvironment, vectorDirectories, createDirectories, observedPaths, observe, unorderedPaths, unordered, emissionPaths, observeEmissions, instantsByForm, formatErrors
 } from './lib.mjs';
 
 const ANSWER_TIMEOUT_MS = 120_000;
@@ -158,28 +158,36 @@ function startBridge(environment) {
 const ACCOMPANIMENTS = { calls: {}, observed: {}, sequence: [], streams: {} };
 const accompaniment = (answer, member) => answer[member] ?? ACCOMPANIMENTS[member];
 
+// A declared refusal is its code (or, under message comparison, its whole
+// message), written alone or as the code member of an object that also
+// declares the refusal's details and exit code, each compared when declared.
 function judge(comparison, expected, answer) {
   if ('fault' in answer) return false;
   for (const member of Object.keys(ACCOMPANIMENTS)) {
     if (member in expected && !isDeepStrictEqual(accompaniment(answer, member), expected[member])) return false;
   }
   if ('value' in expected) return 'value' in answer && isDeepStrictEqual(answer.value, expected.value);
+  const declaredRefusal = typeof expected.refusal === 'string' ? { code: expected.refusal } : expected.refusal;
   if ('refusal' in answer) {
+    for (const member of ['details', 'exitCode']) {
+      if (member in declaredRefusal && !isDeepStrictEqual(answer.refusal[member], declaredRefusal[member])) return false;
+    }
     if (comparison.refusal === 'any') return true;
-    if (comparison.refusal === 'message') return answer.refusal.message === expected.refusal;
-    return answer.refusal.code === expected.refusal;
+    if (comparison.refusal === 'message') return answer.refusal.message === declaredRefusal.code;
+    return answer.refusal.code === declaredRefusal.code;
   }
-  return comparison.refusal === 'any' && 'value' in answer && answer.value === expected.refusal;
+  return comparison.refusal === 'any' && 'value' in answer && answer.value === declaredRefusal.code;
 }
 
 const show = answer => 'value' in answer ? JSON.stringify(answer.value)
-  : 'refusal' in answer ? `refused ${answer.refusal.code}${answer.refusal.message ? ` (${answer.refusal.message.slice(0, 160)})` : ''}`
+  : 'refusal' in answer ? `refused ${answer.refusal.code}${answer.refusal.message ? ` (${answer.refusal.message.slice(0, 160)})` : ''}${'details' in answer.refusal ? ` details ${JSON.stringify(answer.refusal.details)}` : ''}${'exitCode' in answer.refusal ? ` exitCode ${answer.refusal.exitCode}` : ''}`
   : 'fault' in answer ? `fault ${answer.fault.code}${answer.fault.message ? ` (${answer.fault.message.slice(0, 160)})` : ''}`
   : JSON.stringify(answer);
 // The declared accompaniments of a step, beside its value or refusal, and what the answer carried for them.
 const withAccompaniments = (text, expected, answer) => [text, ...Object.keys(ACCOMPANIMENTS).filter(member => member in expected)
   .map(member => `${member} ${JSON.stringify(accompaniment(answer, member))}`)].join(' ');
-const declared = expected => withAccompaniments('value' in expected ? JSON.stringify(expected.value) : `refuse ${expected.refusal}`, expected, expected);
+const declared = expected => withAccompaniments('value' in expected ? JSON.stringify(expected.value)
+  : `refuse ${typeof expected.refusal === 'string' ? expected.refusal : JSON.stringify(expected.refusal)}`, expected, expected);
 const clipped = text => text.length > 2000 ? `${text.slice(0, 2000)}... (${text.length} characters)` : text;
 
 const report = { target: options.target, suites: 0, notEmbodied: [], vectorsPassed: 0, vectorsFailed: 0, failures: [] };
@@ -192,21 +200,38 @@ for (const { file, suite } of suites) {
     const configuration = vectorConfiguration(suite, vector, resolve);
     const { ask } = bridgeFor(vectorEnvironment(vector, resolve));
     const paths = observedPaths(suite, vector);
+    const reordered = unorderedPaths(suite, vector);
+    const emitted = emissionPaths(suite, vector);
     // The vector's fresh directories live from its first step until its instance is released.
     const declaredDirectories = vectorDirectories(vector, resolve);
     const directories = createDirectories(declaredDirectories, os.tmpdir());
     const located = Object.keys(directories).length ? { directories } : {};
     const failures = [];
     for (const [index, step] of vector.steps.entries()) {
-      const expected = resolve(step.expected);
+      let expected = resolve(step.expected);
       let answer;
+      // A step's member call, kept result and gates cross with its request.
+      const stepped = Object.fromEntries(['invoke', 'keep', 'gates'].filter(member => member in step).map(member => [member, step[member]]));
       try {
-        answer = await ask({ operation: suite.operation, instance, ...(configuration === undefined ? {} : { configuration }), input: resolve(step.input), ...located });
+        answer = await ask({ operation: suite.operation, instance, ...(configuration === undefined ? {} : { configuration }), input: resolve(step.input), ...located, ...stepped });
       } catch (error) {
         answer = { fault: { code: 'DRIVER', message: error.message } };
       }
       // An observed vector compares only the declared members of the answer's value; its accompaniments are compared whole.
-      if (paths && 'value' in answer) answer = { ...answer, value: observe(answer.value, paths) };
+      const stepPaths = step.observe ?? paths;
+      if (stepPaths && 'value' in answer) answer = { ...answer, value: observe(answer.value, stepPaths) };
+      // Declared emission paths project each observer's emissions, as observe projects the value.
+      if (emitted) answer = observeEmissions(answer, emitted);
+      // Declared instant members compare by form: both sides are normalized alike.
+      if (suite.comparison.instants) {
+        answer = instantsByForm(answer, suite.comparison.instants);
+        expected = instantsByForm(expected, suite.comparison.instants);
+      }
+      // Declared unordered paths compare as multisets: both sides are reordered alike.
+      if (reordered) {
+        answer = unordered(answer, reordered);
+        expected = unordered(expected, reordered);
+      }
       if (!judge(suite.comparison, expected, answer)) {
         failures.push({ step: index, declared: clipped(declared(expected)), observed: clipped(withAccompaniments(show(answer), expected, answer)) });
       }

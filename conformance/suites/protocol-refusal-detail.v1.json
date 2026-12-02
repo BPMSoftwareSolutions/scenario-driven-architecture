@@ -1,0 +1,98 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-refusal-detail.v1",
+  "operation": "sda-conformance-protocol-refusal-detail.v1",
+  "subject": {
+    "meaning": "A stub refusal that carries details and an exit code is the step's refusal with both; a refusal declared by its message alone carries neither, and the string form of a declared refusal still compares by code.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-suite.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "details-and-exit-code-cross",
+      "purpose": "The refusal's details and exit code are compared with its code.",
+      "steps": [
+        {
+          "input": {
+            "answers": [
+              {
+                "refusal": {
+                  "message": "ENTRY_REFUSED: usage",
+                  "details": {
+                    "member": "verb",
+                    "allowed": [
+                      "run",
+                      "help"
+                    ]
+                  },
+                  "exitCode": 2
+                }
+              }
+            ]
+          },
+          "expected": {
+            "refusal": {
+              "code": "ENTRY_REFUSED",
+              "details": {
+                "member": "verb",
+                "allowed": [
+                  "run",
+                  "help"
+                ]
+              },
+              "exitCode": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "only-the-declared-members-compare",
+      "purpose": "A declared refusal object compares the members it declares.",
+      "steps": [
+        {
+          "input": {
+            "answers": [
+              {
+                "refusal": {
+                  "message": "ENTRY_REFUSED: usage",
+                  "details": {
+                    "member": "verb"
+                  },
+                  "exitCode": 64
+                }
+              }
+            ]
+          },
+          "expected": {
+            "refusal": {
+              "code": "ENTRY_REFUSED",
+              "exitCode": 64
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-plain-refusal-carries-no-detail",
+      "purpose": "A refusal declared by its message alone compares by code in the string form.",
+      "steps": [
+        {
+          "input": {
+            "answers": [
+              {
+                "refusal": "PLAIN_REFUSAL: no detail"
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "PLAIN_REFUSAL"
+          }
+        }
+      ]
+    }
+  ]
+}
