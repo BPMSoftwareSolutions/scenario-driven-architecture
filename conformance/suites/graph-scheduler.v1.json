@@ -4762,6 +4762,162 @@
           }
         }
       ]
+    },
+    {
+      "vectorId": "graph-v2-broadcast-edges-carry-the-declared-edge-testimony",
+      "purpose": "The broadcast edges a graph-v2 run records when its root completes carry every member edge-execution-testimony declares, in declared edge order: graph identity and digest, edge authority digest, source cell execution and outcome digest, destination cell and port, group, admission, order, semantic address and display entry.",
+      "observe": [
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.0.canonicalGraphDigest",
+        "edgeTestimony.0.destinationCellId",
+        "edgeTestimony.0.destinationPortId",
+        "edgeTestimony.0.display",
+        "edgeTestimony.0.edgeAuthorityDigest",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.graphId",
+        "edgeTestimony.0.groupId",
+        "edgeTestimony.0.logicalOrder",
+        "edgeTestimony.0.semanticAddress",
+        "edgeTestimony.0.sourceCellExecutionId",
+        "edgeTestimony.0.sourceOutcomeDigest",
+        "edgeTestimony.0.testimonyType",
+        "edgeTestimony.1.admissionDisposition",
+        "edgeTestimony.1.canonicalGraphDigest",
+        "edgeTestimony.1.destinationCellId",
+        "edgeTestimony.1.destinationPortId",
+        "edgeTestimony.1.display",
+        "edgeTestimony.1.edgeAuthorityDigest",
+        "edgeTestimony.1.edgeId",
+        "edgeTestimony.1.graphId",
+        "edgeTestimony.1.groupId",
+        "edgeTestimony.1.logicalOrder",
+        "edgeTestimony.1.semanticAddress",
+        "edgeTestimony.1.sourceCellExecutionId",
+        "edgeTestimony.1.sourceOutcomeDigest",
+        "edgeTestimony.1.testimonyType"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.dispatch-collect"
+            },
+            "input": {
+              "request": 1
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:root",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "branch": "root"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:a",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:a",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "leg": "provider:cell:a"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:p",
+                  {
+                    "branch": "root"
+                  },
+                  {
+                    "cellId": "cell:p",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "leg": "provider:cell:p"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.0.canonicalGraphDigest": "sha256:1ef482bf41d4e9fa93713e4682f3a1aac3f6fabc852a1e1553e7d4bb972f4444",
+              "edgeTestimony.0.destinationCellId": "cell:a",
+              "edgeTestimony.0.destinationPortId": "cell:a:input",
+              "edgeTestimony.0.display": {
+                "entry": {
+                  "status": "completed",
+                  "text": "fixture/cell:a",
+                  "admission": "admitted"
+                }
+              },
+              "edgeTestimony.0.edgeAuthorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+              "edgeTestimony.0.edgeId": "enter-a",
+              "edgeTestimony.0.graphId": "graph:concurrent-dispatch",
+              "edgeTestimony.0.groupId": "dispatch-pair",
+              "edgeTestimony.0.logicalOrder": 1,
+              "edgeTestimony.0.semanticAddress": "fixture/cell:a",
+              "edgeTestimony.0.sourceCellExecutionId": "execution:graph:concurrent-dispatch:cell:root:1",
+              "edgeTestimony.0.sourceOutcomeDigest": "sha256:5da8a4a0e4a68c82ec97273d7bfad4f6d782cc008aa6bbd9c4fe118b083cbc37",
+              "edgeTestimony.0.testimonyType": "edge-execution-testimony.v1",
+              "edgeTestimony.1.admissionDisposition": "admitted",
+              "edgeTestimony.1.canonicalGraphDigest": "sha256:1ef482bf41d4e9fa93713e4682f3a1aac3f6fabc852a1e1553e7d4bb972f4444",
+              "edgeTestimony.1.destinationCellId": "cell:p",
+              "edgeTestimony.1.destinationPortId": "cell:p:input",
+              "edgeTestimony.1.display": {
+                "entry": {
+                  "status": "completed",
+                  "text": "fixture/cell:p",
+                  "admission": "admitted"
+                }
+              },
+              "edgeTestimony.1.edgeAuthorityDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+              "edgeTestimony.1.edgeId": "enter-p",
+              "edgeTestimony.1.graphId": "graph:concurrent-dispatch",
+              "edgeTestimony.1.groupId": "dispatch-pair",
+              "edgeTestimony.1.logicalOrder": 2,
+              "edgeTestimony.1.semanticAddress": "fixture/cell:p",
+              "edgeTestimony.1.sourceCellExecutionId": "execution:graph:concurrent-dispatch:cell:root:1",
+              "edgeTestimony.1.sourceOutcomeDigest": "sha256:5da8a4a0e4a68c82ec97273d7bfad4f6d782cc008aa6bbd9c4fe118b083cbc37",
+              "edgeTestimony.1.testimonyType": "edge-execution-testimony.v1"
+            }
+          }
+        }
+      ]
     }
   ]
 }
