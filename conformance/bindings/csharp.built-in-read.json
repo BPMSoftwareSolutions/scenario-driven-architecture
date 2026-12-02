@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "csharp",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-built-in-read.v1",
+      "effectClassification": "observation",
+      "providerModule": "ScenarioKernel.Bootstrap.BuiltInReadProvider",
+      "providerExport": "CreateBuiltInReadProvider",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "from": "configuration"
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ]
+    }
+  ]
+}

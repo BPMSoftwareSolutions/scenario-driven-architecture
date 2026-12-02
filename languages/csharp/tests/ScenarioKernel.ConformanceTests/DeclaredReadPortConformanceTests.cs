@@ -724,19 +724,6 @@ public sealed class DeclaredReadPortConformanceTests : IDisposable
     }
 
     [Fact]
-    public async Task The_built_in_read_step_refuses_outside_the_port_provider()
-    {
-        // D14: a graph that is not the declared-read port's provider has no
-        // builtInRead, so the step refuses.
-        var carrier = new CarrierContext { SdaRoot = RepositoryPaths.RepositoryRoot, DataAccess = await BuiltInAsync() };
-        var step = MechanicRegistry.ResolveSchedulerProviders(RepositoryPaths.RepositoryRoot, carrier.Host, carrier)["sda-kernel-built-in-read.v1"];
-
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await step(new JsonObject { ["readId"] = "execution-delivery" }, null!, CancellationToken.None));
-        Assert.Equal("BUILT_IN_READ_NOT_BOUND", refused.Message);
-    }
-
-    [Fact]
     public async Task A_configured_capability_without_a_graph_source_is_refused()
     {
         var fixture = AtThePort();

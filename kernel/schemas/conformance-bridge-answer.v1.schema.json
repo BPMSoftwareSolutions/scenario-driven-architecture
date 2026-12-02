@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/kernel/conformance-bridge-answer.v1.schema.json",
   "title": "Conformance bridge answer",
-  "description": "One line of newline-delimited JSON a target's bridge writes for each request. value: the provider returned; a language-level absence (undefined) anywhere inside it is encoded as {\"$undefined\": true}, which never equals a declared value. refusal: the provider refused; the code is the refusal's own code member, else the leading upper-case code of its message, else its type name. released: the instance ended. fault: the bridge could not do what was asked (an unbound operation, a provider that does not resolve, a malformed request); a fault is never a conformance outcome.",
+  "description": "One line of newline-delimited JSON a target's bridge writes for each request. value: the provider returned; a language-level absence (undefined) anywhere inside it is encoded as {\"$undefined\": true}, which never equals a declared value. refusal: the provider refused; the code is the refusal's own code member, else the leading upper-case code of its message, else its type name. A value or refusal carries calls when the step declared stub collaborators. released: the instance ended. fault: the bridge could not do what was asked (an unbound operation, a provider that does not resolve, a malformed request); a fault is never a conformance outcome.",
   "oneOf": [
     {
       "title": "value",
@@ -11,7 +11,8 @@
       "additionalProperties": false,
       "properties": {
         "requestId": { "$ref": "#/$defs/requestId" },
-        "value": {}
+        "value": {},
+        "calls": { "$ref": "#/$defs/calls" }
       }
     },
     {
@@ -21,7 +22,8 @@
       "additionalProperties": false,
       "properties": {
         "requestId": { "$ref": "#/$defs/requestId" },
-        "refusal": { "$ref": "#/$defs/report" }
+        "refusal": { "$ref": "#/$defs/report" },
+        "calls": { "$ref": "#/$defs/calls" }
       }
     },
     {
@@ -49,10 +51,17 @@
     { "requestId": 1, "value": 3 },
     { "requestId": 3, "refusal": { "code": "NOT_ADMITTED", "message": "NOT_ADMITTED: length of a number" } },
     { "requestId": 2, "released": true },
-    { "requestId": 4, "fault": { "code": "OPERATION_NOT_BOUND", "message": "sda-example.v1" } }
+    { "requestId": 4, "fault": { "code": "OPERATION_NOT_BOUND", "message": "sda-example.v1" } },
+    { "requestId": 5, "value": { "capabilityId": "alpha" }, "calls": { "read": [["capability-authority", { "capabilityId": "alpha" }]] } }
   ],
   "$defs": {
     "requestId": { "type": "integer", "minimum": 1 },
+    "calls": {
+      "description": "The calls each declared stub collaborator received while the step was answered, in order, each the JSON of the call's arguments, by stub id (<id>.<member> for a member of a stub object). A stub that received no call is absent; a step with stubs none of which was called answers {}.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*(?:[.].+)?$" },
+      "additionalProperties": { "type": "array", "items": { "type": "array" } }
+    },
     "report": {
       "type": "object",
       "required": ["code"],

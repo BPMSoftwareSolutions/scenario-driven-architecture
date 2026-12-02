@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 
 from scenario_kernel.kernel.bootstrap.data_access import DataAccess
-from scenario_kernel.kernel.bootstrap.mechanic_registry import read_python_mechanic_registry, resolve_scheduler_providers
+from scenario_kernel.kernel.bootstrap.mechanic_registry import read_python_mechanic_registry
 from scenario_kernel.platform.provider_requirements_provider import create_provider_requirements_provider
 
 from .repository_paths import REPOSITORY_ROOT
@@ -92,12 +92,6 @@ def test_provider_requirements(vector: dict[str, Any], tmp_path: Path) -> None:
         return
     answer = provide(json.loads(json.dumps(vector["request"])), None)["outcomeValue"]
     assert answer == expect["answer"]
-
-
-def test_outside_a_deliverys_carrier_the_port_refuses() -> None:
-    providers = resolve_scheduler_providers(REPOSITORY_ROOT, {})
-    with pytest.raises(RuntimeError, match="^PROVIDER_REQUIREMENTS_NOT_BOUND$"):
-        providers["sda-kernel-provider-requirements.v1"]({"capabilityId": "graph-compilation-fixture"}, None)
 
 
 def test_the_built_in_registry_binds_the_port_by_its_overlay_rule() -> None:

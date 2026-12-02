@@ -256,7 +256,10 @@
           ],
           "additionalProperties": false,
           "properties": {
-            "value": {}
+            "value": {},
+            "calls": {
+              "$ref": "#/$defs/calls"
+            }
           }
         },
         {
@@ -270,10 +273,23 @@
               "type": "string",
               "pattern": "^[A-Z][A-Z0-9_]*(?::.*)?$",
               "description": "The declared refusal: its code, or under message comparison the whole message (CODE:detail)."
+            },
+            "calls": {
+              "$ref": "#/$defs/calls"
             }
           }
         }
       ]
+    },
+    "calls": {
+      "description": "The calls the step's declared stub collaborators received, compared as a JSON value when declared: by stub id, each call the JSON array of its arguments, in order. A stub that was not called is not listed; {} declares that none was.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "array"
+        }
+      }
     },
     "document": {
       "oneOf": [

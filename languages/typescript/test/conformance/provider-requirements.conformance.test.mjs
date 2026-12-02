@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readNodeMechanicRegistry, resolveSchedulerProviders } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
+import { readNodeMechanicRegistry } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
 import { createProviderRequirementsProvider } from '../../runtimes/node/provider-requirements-provider.mjs';
 
 // Provider requirements Q1, as every kernel replays them
@@ -84,12 +84,6 @@ test('provider requirements: the compile stop runs no cell and the delivery\'s o
     assert.deepEqual(captured, []);
     assert.deepEqual(host.reads, [fixture.sources.capability.capabilityId, RUNNER, RUNNER]);
   } finally { rmSync(directory, { recursive: true, force: true }); }
-});
-
-test('provider requirements: outside a delivery\'s carrier the port refuses', async () => {
-  const providers = await resolveSchedulerProviders(REPOSITORY_ROOT, {});
-  await assert.rejects(providers['sda-kernel-provider-requirements.v1']({ capabilityId: 'x' }, {}),
-    error => error.message === 'PROVIDER_REQUIREMENTS_NOT_BOUND');
 });
 
 test('provider requirements: the built-in registry binds the port by its overlay rule', async () => {

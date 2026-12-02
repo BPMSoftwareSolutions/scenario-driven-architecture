@@ -120,6 +120,8 @@ function ask(request) {
 
 function judge(comparison, expected, answer) {
   if ('fault' in answer) return false;
+  // Declared calls of stub collaborators are compared as a JSON value; none called is {}.
+  if ('calls' in expected && !isDeepStrictEqual(answer.calls ?? {}, expected.calls)) return false;
   if ('value' in expected) return 'value' in answer && isDeepStrictEqual(answer.value, expected.value);
   if ('refusal' in answer) {
     if (comparison.refusal === 'any') return true;
@@ -133,7 +135,8 @@ const show = answer => 'value' in answer ? JSON.stringify(answer.value)
   : 'refusal' in answer ? `refused ${answer.refusal.code}${answer.refusal.message ? ` (${answer.refusal.message.slice(0, 160)})` : ''}`
   : 'fault' in answer ? `fault ${answer.fault.code}${answer.fault.message ? ` (${answer.fault.message.slice(0, 160)})` : ''}`
   : JSON.stringify(answer);
-const declared = expected => 'value' in expected ? JSON.stringify(expected.value) : `refuse ${expected.refusal}`;
+const withCalls = (text, outcome) => 'calls' in outcome ? `${text} calls ${JSON.stringify(outcome.calls)}` : text;
+const declared = expected => withCalls('value' in expected ? JSON.stringify(expected.value) : `refuse ${expected.refusal}`, expected);
 
 const report = { target: options.target, suites: 0, notEmbodied: [], vectorsPassed: 0, vectorsFailed: 0, failures: [] };
 for (const { file, suite } of suites) {
@@ -152,7 +155,7 @@ for (const { file, suite } of suites) {
       } catch (error) {
         answer = { fault: { code: 'DRIVER', message: error.message } };
       }
-      if (!judge(suite.comparison, expected, answer)) failures.push({ step: index, declared: declared(expected), observed: show(answer) });
+      if (!judge(suite.comparison, expected, answer)) failures.push({ step: index, declared: declared(expected), observed: 'calls' in expected ? withCalls(show(answer), { calls: answer.calls ?? {} }) : show(answer) });
     }
     try { await ask({ release: instance }); } catch { /* the bridge's end is reported by the next request */ }
     if (failures.length) { report.vectorsFailed++; report.failures.push({ file, vectorId: vector.vectorId, failures }); }

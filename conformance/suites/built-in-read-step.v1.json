@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/built-in-read-step.v1",
+  "operation": "sda-kernel-built-in-read.v1",
+  "subject": {
+    "meaning": "Declared-read port rule D14: the built-in read step is a scheduler provider created on its host (the vector's configuration). It is bound only while a graph runs as the declared-read port's provider, whose host carries builtInRead; on a host without a callable builtInRead it refuses BUILT_IN_READ_NOT_BOUND."
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/declared-read-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "vectors": [
+    {
+      "vectorId": "outside-the-port-provider-the-step-refuses",
+      "purpose": "Created with no host, the step refuses before it reads anything.",
+      "steps": [
+        {
+          "input": {
+            "readId": "execution-delivery"
+          },
+          "expected": {
+            "refusal": "BUILT_IN_READ_NOT_BOUND"
+          }
+        }
+      ]
+    }
+  ]
+}
