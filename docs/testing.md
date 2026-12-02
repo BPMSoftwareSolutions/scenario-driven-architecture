@@ -210,6 +210,9 @@ Every rule a removed test held is recorded here, so nothing is dropped silently.
 | The rid matrix, manifest-digest and acceptance-environment cases of `test_kernel_install.py`, `kernel-install.conformance.test.mjs`, `KernelInstallConformanceSuite.java`, `KernelAcceptanceConformanceSuite.java` | `kernel-install-host-rid.v1` (node, python, java; each binding selects its runtime's host spelling, csharp reads its runtime), `kernel-install-manifest-digest.v1` (pinned digest, audit fields excluded) and `kernel-acceptance-environment.v1`, whose answer is `{environment, presentBeforeScrub}` in every kernel (csharp gained the entry). java's own host spellings, the default roots (a host path's text), install-root resolution and the filesystem, process and symlink cases stay native |
 | The concurrent-dispatch cases of `semantic-execution-graph-concurrent-dispatch.test.mjs` (broadcast, serial decomposed gate, concurrent decomposed overlap, bounds, deadline), `test_execution_graph.py` (the same five), `SemanticExecutionGraphConcurrentDispatchTests.cs` (all six, file removed), the go subtests of `semantic_execution_graph_concurrent_dispatch_test.go` and java `ConformanceSuite` concurrent dispatch (the same five) | `graph-concurrent-dispatch.v1` (6 vectors: broadcast, serial and serial-decomposed gates, decomposed overlap, bounds, failed branch under collect) through the plan entry, and `graph-dispatch-deadline.v1` (the deadline, on each kernel's scheduler constructed with a map of stubs, an options bag and a declared monotonic clock that the first leg's answer advances), on csharp, node, python, java and go. Each leg holds at its own gate and the step opens the gates in a declared order, so the sequence of calls and gate openings is the outcome, never timing; `calls` compare as a multiset projected to the profile, context and each slot's settlement. Python refused the node builders' plans as `CANONICAL_TOPOLOGY_DIVERGENCE` until the committed plans carried their graphs in canonical order (decision `plans-are-committed-canonical`). Still native: csharp `SemanticExecutionGraphDispatchPairReplicaTests` (a compiled demo-shaped plan) and python `test_concurrent_dispatch_reads_the_declared_provider_port_input_by_activation` |
 | java `CompiledPlanCacheConformanceSuite` (P4, the caller owns what it receives; file removed and its AREAS entry) | `compiled-plan-cache.v1#the-caller-owns-what-it-receives` and `declaration-cache.v1#the-caller-owns-what-it-receives`: the first served value is kept, a member of it removed through the language's own map operation, and the next request answers the pristine value. Node serves frozen plans, so the removal cannot take there; P4 holds either way |
+| go `graph_contract_catalog_admission_test.go` (four tests, file removed); the digest-mismatch, duplicate-resource, missing-selected-scenario, unadmitted-dependency, uninstalled-dependency and invalid-path tests of go `load_memory_scenario_test.go` | `contract-catalog-admission.v1` (now 13) and `memory-scenario-loader.v1` (8) on go too, the fifth target: go's catalog is a factory over `NewSemanticContractCatalogAdmission` and its loader gained the JSON-boundary entry the others are (`LoadMemoryScenarioDocument`), both registered in the go bridge. The loader vectors carry a go plan whose dependency manifest is `go.mod`. New: `contract-catalog-admission.v1#leading-lookaheads-are-judged`, the plan contract's ECMA-262 reference pattern held on every target (decision `patterns-are-ecma-262`). Still native in go: the successful load (it answers a callable) and the missing composition entry (a Go body of its own) |
+| The missing-path assertion of go `TestMechanicProviderEvaluatesExpressionsAndIdentity` (an absent input path answered `false`, variant `FALSE`) | `value-graph-cell-outcome.v1` on go: the vector `an-absent-input-path-is-a-null-value` holds the opposite, which every other kernel answered; go now does (Defects). The object and identity halves stay native |
+| csharp `EstateSwitchDeliveryTypeTests.Install_command_parses_the_delivery_type_option`; the `build_parser` assertions of python `test_switch_selects_process_or_resident_delivery_type`; java `KernelInstallConformanceSuite` "parsed resident" | `kernel-install-arguments.v1` (7) on csharp, node, python and java (go ships no installer): the delivery type parsed, inline or not, and an undeclared or missing one refused `USAGE_ERROR` at parse, observing `deliveryType` only (decision `the-delivery-type-is-observed`). The switch cases stay native (they need an estate on disk); java's parse default for `switch` stays native (java defaults at parse, the others at switch) |
 
 ### Defects the conversion exposed
 
@@ -261,8 +264,11 @@ Every rule a removed test held is recorded here, so nothing is dropped silently.
 - **The canonical graph schema refused compiler-minted camelCase identities** in
   decompositions, groups, recurrences and slots, which the cell, edge and
   captured schemas admit; those members are now `projectionId`.
-- **go's value-graph cell diverges** (an absent path answers false, a null
-  literal is refused). go is not bound for that suite yet.
+- **go's value-graph cell diverged** (an absent input or root path answered
+  `false` with variant `FALSE`, a null literal was refused). It now answers
+  both as a null value and refuses only a literal or let without a value
+  member, in its mechanic provider and its consumer host; go is bound for
+  `value-graph-cell-outcome.v1`.
 - **Installed kernels emit execution facts without `kind`.** No installer ships
   `conformance/corpus/runtime-facts/execution-fact-kinds.v1.json`, which every
   kernel reads (csharp hid this with a hard-coded copy, now removed). Carrying
@@ -327,16 +333,31 @@ Every rule a removed test held is recorded here, so nothing is dropped silently.
   copy of its canonical digest. Every kernel computes
   `sha256:3674471675e6c438c0d800d884a2a8bb20975f5387bd33cefd7ebec8d737bce2`;
   the fixture now pins it and csharp's literal is gone.
-- **python and csharp admit a graph without the structural validator** node,
+- **python and csharp admitted a graph without the structural validator** node,
   java and go run when a scheduler is created: a graph with an undeclared cycle
-  runs there. `graph-scheduler-structural-admission.v1` is not embodied by
-  either until they validate. Open.
+  ran there. Both now validate after the plan carrier checks and before the
+  graph-v2 dispatch admission, where java does; go validated after the dispatch
+  admission and now validates before it. The validators also differed: node and
+  csharp repeated the graph-v2 dispatch declaration (required features, ready
+  arbitration, broadcast authorities) as structural findings, so node refused
+  those graphs `GRAPH_SCHEDULER_ADMISSION_REJECTED` where the others named the
+  dispatch refusal; python and csharp refused a graph-v2 join group holding its
+  failure and cancellation settlement routes, which the others admit. One
+  vocabulary now, node's, java's and go's shared one;
+  `graph-scheduler-structural-admission.v1` is held on five targets and
+  `graph-scheduler-v2-admission.v1` compares refusals by code.
 - **java and go stamp no timing on testimony** (`startedAt`, `completedAt`,
   `durationMilliseconds`, declared optional; node, python and csharp stamp
   them). Open: the members can be held once instants compare by format.
-- **Only csharp carries a leg's outcome envelope in its join settlement**
-  (`outcomeEnvelope`); the shared reducer passes it through, the other kernels
-  do not produce it. Held on csharp alone by `graph-settlement-outcome-envelope.v1`.
+- **Only csharp carried a leg's outcome envelope in its join settlement**
+  (`outcomeEnvelope`); the shared reducer passes it through and its declared
+  vectors (`graph-dispatch.v1`) carry it, but node, python, java and go settled
+  a leg with its identities and disposition only, so their join cells never
+  received what the legs produced. Ruled csharp's (decision
+  `every-kernel-carries-the-leg-outcome`): the settlement and its envelope are
+  declared (`graph-settlement-outcome-envelope.v1` and its `$defs/settlement`),
+  every kernel attaches the envelope through the same entry, and
+  `graph-settlement-outcome-envelope.v1` is held on five targets.
 - **csharp's registry merge let a host declare one profile twice.** A host
   section the built-in registry lacks (declaredProviders in every kernel) was
   copied whole, so its own duplicates passed; node, python and java refuse
@@ -382,13 +403,11 @@ Every rule a removed test held is recorded here, so nothing is dropped silently.
   no entry; all four answer the receipt's member names now.
 - **csharp could not take a declared-read provider as a callable**, which
   node's and python's data access take; `DeclaredReadProvider.Of` closes it.
-- **csharp's dispatch settlements carry an `outcomeEnvelope`** (the settled
-  leg's admitted outcome, or a digest reference over a byte bound) that node,
-  python, java and go do not attach and `graph-dispatch-policy.sej.v1` does not
-  declare. The concurrent-dispatch suite compares the settlements each kernel
-  agrees on and leaves the envelope to an owner ruling: declare it in the
-  dispatch authority and add it to the other four kernels, or remove it from
-  csharp.
+- **csharp's dispatch settlements carried an `outcomeEnvelope`** that node,
+  python, java and go did not attach and nothing declared. Ruled above: the
+  settlement is declared and every kernel attaches the envelope, so
+  `graph-concurrent-dispatch.v1` now compares each provider call whole, the
+  join's settlements included.
 - **Direct clock reads remain in kernel modules with no injection point**
   (KV-006 makes the clock a host provider, so each is debt, unchanged here):
   node `delivery-observation.mjs`, `execution-fact-envelope.mjs`,
@@ -400,3 +419,42 @@ Every rule a removed test held is recorded here, so nothing is dropped silently.
   `CommandTimeline`'s own `Stopwatch` when no clock is given. The schedulers and
   timelines take an injectable clock in every kernel, which the `clock`
   collaborator fills.
+
+- **go judged schema patterns in RE2.** A JSON Schema pattern is an ECMA-262
+  regular expression; go could not compile the plan contract's reference
+  pattern (three leading negative lookaheads) and answered every value of that
+  contract false, where the others admit it. go now evaluates leading
+  lookaheads of an anchored pattern as RE2 parts; any other construct RE2
+  cannot compile still fails closed in go (decision `patterns-are-ecma-262`).
+- **go's memory loader resolved the selected scenario before admitting
+  dependencies**, so a plan with an unadmitted dependency and a missing
+  selection refused differently from every other kernel; it now admits files,
+  then dependencies, then the selection, as they do.
+- **The installers parsed the delivery type three ways.** csharp and java
+  refused an undeclared one at parse; node accepted any value and refused it at
+  switch with `USAGE_ERROR` (the others say `ESTATE_DELIVERY_TYPE_UNSUPPORTED`
+  there); python's argparse exited with its own usage text. All refuse at parse
+  now, python through `parse_arguments`, the one-vocabulary parser the others
+  carry, and node's switch names the shared code.
+- **csharp's built-in read step could be created only on a whole carrier**;
+  it gained the host form node and python take
+  (`CreateBuiltInReadProviderOnHost`). java and go carry no built-in read step
+  by declaration (D17), not as a gap.
+- **The declared value and projection mechanics were java's only entries.**
+  node and python held the same behavior inline (node's registry compositions,
+  python's consumer platform behind branches on the capability's identity);
+  each now has java's three generic entries and its live sites delegate to
+  them. csharp's authority transformation port evaluated with its input as root
+  and ignored the invocation's root input; it reads `context.rootInput` now.
+  csharp embodies no declarative value port or state projection: its only code
+  for them is `AdmittedConsumerPlatform.cs`, which its build excludes (KV-007).
+- **Single-kernel observation emissions remain parity gaps** with the emission
+  family: observed shapes (csharp), the standalone capture and root-admission
+  emitters (csharp; node, python and java emit inline), failure testimony
+  (csharp), the physical-effect record (java and node) and a standalone
+  testimony sink (not node). Each suite's decisions name the change that
+  closes it.
+- **The `--json` document's whitespace differs** (csharp compact by default,
+  node, python and java indented). No contract declares it and the value is the
+  same; csharp's developer compact binding is the operator surface's, bound by
+  its launcher (`developer-compact-output.v1`, decision `csharp-only`).

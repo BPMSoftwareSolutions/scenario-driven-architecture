@@ -43,6 +43,12 @@
       "question": "Which targets hold the record?",
       "ruling": "csharp, the one kernel that publishes failure testimony (GraphObservationFailures.Record). The other kernels name the record type in the shared mapping and their sinks admit it, but build none.",
       "rationale": "A target that builds no record has nothing to hold."
+    },
+    {
+      "id": "a-parity-gap-left-with-emission",
+      "question": "Is failure testimony csharp's alone, or a parity gap?",
+      "ruling": "A parity gap, left open: the record is declared (execution-failure-testimony.v1) and every kernel's shared mapping names it and its sink admits it at every selected altitude, but only csharp builds it on a kernel failure. Closing it is the other kernels building the same record where csharp does: an emission change, the emission family's.",
+      "rationale": "Recorded where it can be closed."
     }
   ],
   "vectors": [

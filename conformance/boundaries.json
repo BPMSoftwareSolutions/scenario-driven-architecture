@@ -178,6 +178,12 @@
           "enforcedBy": [
             "suite-contract"
           ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/graph-settlement-outcome-envelope.v1.schema.json",
+          "enforcedBy": [
+            "suite-contract"
+          ]
         }
       ]
     },

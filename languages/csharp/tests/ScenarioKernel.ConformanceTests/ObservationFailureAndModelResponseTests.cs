@@ -86,6 +86,7 @@ public sealed class ObservationFailureAndModelResponseTests
                 ["profileConstraints"] = new JsonArray("profile-bound")
             })
         };
+        graph = AdmissibleTestGraph.Complete(graph);
         var graphDigest = SemanticExecutionGraphScheduler.CanonicalGraphDigest(graph);
         var plan = new JsonObject
         {

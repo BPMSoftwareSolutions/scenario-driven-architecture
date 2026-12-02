@@ -459,6 +459,7 @@ public sealed class ExecutionFactEnvelopeConformanceTests
                 ["profileConstraints"] = new JsonArray("profile-bound")
             })
         };
+        graph = AdmissibleTestGraph.Complete(graph);
         var graphDigest = SemanticExecutionGraphScheduler.CanonicalGraphDigest(graph);
         return new JsonObject
         {

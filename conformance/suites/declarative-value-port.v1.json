@@ -11,10 +11,10 @@
   },
   "decisions": [
     {
-      "id": "only-java-embodies-it",
-      "question": "Which kernels hold this operation?",
-      "ruling": "java alone: its mechanic registry binds these platform capabilities to direct DeclarativeMechanics exports; node composes them in its registry and python in its consumer platform, neither as an export a binding can name. The other kernels report it not embodied.",
-      "rationale": "Not embodied is reported as data; the suite is the operation's authority wherever it is embodied."
+      "id": "every-kernel-with-the-mechanic-binds-it",
+      "question": "java alone exposed these mechanics as generic exports its registry binds (DeclarativeMechanics). Is the behavior java's alone?",
+      "ruling": "No: node and python embody it too, so it is a parity gap, closed with java's entries. node's registry composed the declared value and output inline (declarative-value, declarative-output) and python's consumer platform built them behind branches on the capability's identity; each gained the same generic entries (node runtimes/node/declarative-mechanics.mjs, python platform/declarative_mechanics.py: declaredOutcome, declaredOutput, authorityTransformation) and its live sites delegate to them, so the bound entry is what runs. csharp embodies neither the value port nor the state projection: its default registry declares neither, and its only code for them is AdmittedConsumerPlatform.cs, which its build excludes (KV-007). A built-in registry is a default catalog a host extends (KV-011), so csharp is not bound for these two, by this ruling. go's consumer host receives event ports and state projections from the host and embodies none.",
+      "rationale": "A behavior several kernels embody is a parity gap, closed with one entry per kernel; a kernel whose default catalog does not declare a platform capability does not embody it, and the host may add it."
     },
     {
       "id": "aliasing-is-not-observable",

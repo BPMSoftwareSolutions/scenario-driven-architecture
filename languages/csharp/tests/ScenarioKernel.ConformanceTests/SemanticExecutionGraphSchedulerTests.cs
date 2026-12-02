@@ -168,6 +168,7 @@ public sealed class SemanticExecutionGraphSchedulerTests
             ["recurrenceAuthorities"] = new JsonArray(),
             ["requiredProviderSlots"] = new JsonArray()
         };
+        graph = AdmissibleTestGraph.Complete(graph);
         var graphDigest = SemanticExecutionGraphScheduler.CanonicalGraphDigest(graph);
         JsonObject Binding(string cellId) => new()
         {

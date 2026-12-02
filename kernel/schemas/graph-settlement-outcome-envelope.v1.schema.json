@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/graph-settlement-outcome-envelope.v1.schema.json",
+  "title": "SDA graph settlement outcome envelope v1",
+  "description": "A settled graph-v2 leg's outcome as its join settlement carries it: the settling cell's declared outcome contract and the admitted outcome value, or, when the value's compact UTF-8 JSON text is over 16384 bytes, only its canonical digest and that byte length. $defs/settlement is the settlement a leg submits to the shared reduce-completion entry (graph-dispatch-policy.sej.v1) and its declared join cell receives under its slot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractId"],
+  "properties": {
+    "contractId": { "type": ["string", "null"], "minLength": 1, "description": "The settling cell's declared outcome contract; null only for a cell that declares none." },
+    "payload": { "description": "The leg's admitted outcome value, carried whole within the bound." },
+    "payloadRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["digest", "byteLength"],
+      "properties": {
+        "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        "byteLength": { "type": "integer", "minimum": 16385 }
+      }
+    }
+  },
+  "oneOf": [
+    { "required": ["payload"] },
+    { "required": ["payloadRef"] }
+  ],
+  "$defs": {
+    "settlement": {
+      "description": "One terminal leg settlement: the leg's occurrence and slot identities, its disposition, whether it settled after cancellation, and its outcome envelope.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["occurrenceId", "branchId", "slotId", "disposition", "terminal", "afterCancellation", "outcomeEnvelope"],
+      "properties": {
+        "occurrenceId": { "type": "string", "minLength": 1 },
+        "branchId": { "type": "string", "minLength": 1 },
+        "slotId": { "type": "string", "minLength": 1 },
+        "disposition": { "type": "string", "enum": ["completed", "rejected", "failed", "cancelled", "held"] },
+        "terminal": { "const": true },
+        "afterCancellation": { "type": "boolean" },
+        "outcomeEnvelope": { "$ref": "#" }
+      },
+      "examples": [
+        {
+          "occurrenceId": "root-1:cell:a:1",
+          "branchId": "a",
+          "slotId": "a",
+          "disposition": "completed",
+          "terminal": true,
+          "afterCancellation": false,
+          "outcomeEnvelope": { "contractId": "semantic-value.v1", "payload": { "branch": "a" } }
+        }
+      ]
+    }
+  },
+  "examples": [
+    { "contractId": "dispatch-pair-leg-settlement.v1", "payload": { "value": 1 } },
+    { "contractId": "dispatch-pair-leg-settlement.v1", "payloadRef": { "digest": "sha256:890d17a32a4c2d0b2a853d488660fb4bf1e905da08986431a0cc88940b358e66", "byteLength": 16395 } }
+  ]
+}

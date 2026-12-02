@@ -954,13 +954,13 @@ internal sealed class SemanticExecutionGraphValidator
                 continue;
             }
             var kind = edge["kind"]!.GetValue<string>();
-            if (source["outcome"]!["portId"]!.GetValue<string>() != edge["from"]!["portId"]!.GetValue<string>())
+            if (OptionalText(source["outcome"]?["portId"]) != OptionalText(edge["from"]?["portId"]))
                 findings.Add(Finding("EDGE_SOURCE_PORT_MISMATCH", edgeId, "Edge source is not the cell outcome port."));
-            if (kind != "return" && target["input"]!["portId"]!.GetValue<string>() != edge["to"]!["portId"]!.GetValue<string>())
+            if (kind != "return" && OptionalText(target["input"]?["portId"]) != OptionalText(edge["to"]?["portId"]))
                 findings.Add(Finding("EDGE_DESTINATION_PORT_MISMATCH", edgeId, "Edge destination is not the cell input port."));
-            if (kind == "return" && target["outcome"]!["portId"]!.GetValue<string>() != edge["to"]!["portId"]!.GetValue<string>())
+            if (kind == "return" && OptionalText(target["outcome"]?["portId"]) != OptionalText(edge["to"]?["portId"]))
                 findings.Add(Finding("RETURN_PORT_MISMATCH", edgeId, "Return edge must target the parent outcome port."));
-            if (source["outcome"]!["contractId"]!.GetValue<string>() != target["input"]!["contractId"]!.GetValue<string>()
+            if (OptionalText(source["outcome"]?["contractId"]) != OptionalText(target["input"]?["contractId"])
                 && kind != "return" && edge["bindingAuthorityId"] is null)
                 findings.Add(Finding("EDGE_CONTRACT_MISMATCH", edgeId, "Different endpoint contracts require binding authority."));
             var groupId = OptionalText(edge["groupId"]);

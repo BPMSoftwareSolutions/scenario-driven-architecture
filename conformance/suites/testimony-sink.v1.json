@@ -30,6 +30,12 @@
       "ruling": "Yes, at every selected altitude, as the shared mapping's grounds for execution-failure-testimony.v1 declare: a lane-only consumer must be able to explain a failure.",
       "rationale": "The mapping is the specification of the record type and its admission.",
       "evidence": "csharp admitted it; java and python dropped every record without a cell or edge testimony type. Both now admit it."
+    },
+    {
+      "id": "node-is-a-parity-gap-left-with-emission",
+      "question": "node is not bound. Is the sink not node's, or a parity gap?",
+      "ruling": "A parity gap in the entry: node filters testimony by altitude inside its own observation path but has no standalone sink a binding can create. Closing it is node's filtering extracted to the sink entry the others have: an emission change, the emission family's. go emits no observation.",
+      "rationale": "Recorded where it can be closed."
     }
   ],
   "vectors": [

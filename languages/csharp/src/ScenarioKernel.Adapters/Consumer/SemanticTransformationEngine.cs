@@ -49,7 +49,7 @@ public sealed class SemanticTransformationEngine
     /// </summary>
     public static JsonNode? EvaluateDeclaredExpression(JsonObject configuration, JsonNode? input, JsonObject? context) =>
         configuration["expression"] is JsonObject expression
-            ? new SemanticTransformationEngine().Transform(expression, input)
+            ? new SemanticTransformationEngine().Transform(expression, input, context?["rootInput"])
             : throw new InvalidOperationException("AUTHORITY_TRANSFORMATION_EXPRESSION_NOT_RESOLVED");
 
     /// <summary>

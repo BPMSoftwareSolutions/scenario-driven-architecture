@@ -246,6 +246,26 @@
           "path": "input"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-authority-transformation.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Consumer.SemanticTransformationEngine",
+      "providerExport": "EvaluateDeclaredExpression",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "context"
+        }
+      ]
     }
   ]
 }

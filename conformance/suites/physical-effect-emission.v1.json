@@ -19,6 +19,12 @@
       "ruling": "java, whose ExecutionContext is a public record taking its effect sink. node emits the same record from a context its scheduler builds internally, so it is held only through a scheduler run; csharp's GraphExecutionContext and python's scheduler emit no physical-effect record.",
       "rationale": "The record is deterministic (identities and canonical digests, no instant), so it is compared whole; a target that emits none has nothing to hold.",
       "evidence": "java SemanticExecutionGraphScheduler.ExecutionContext.invokePhysicalEffect; node scheduler.js effectSink; csharp GraphExecutionContext.InvokePhysicalEffectAsync emits nothing."
+    },
+    {
+      "id": "a-parity-gap-left-with-emission",
+      "question": "Is the physical-effect record java's alone, or a parity gap?",
+      "ruling": "A parity gap, left open: the record is declared (execution-fact-envelope.v1, the physical-effect record) and node emits it too, from a context only its scheduler builds; csharp's GraphExecutionContext and python's scheduler emit none (docs/testing.md, Defects). Closing it is csharp and python emitting the record and node exposing a constructible context: emission changes, the emission family's.",
+      "rationale": "Recorded where it can be closed."
     }
   ],
   "vectors": [

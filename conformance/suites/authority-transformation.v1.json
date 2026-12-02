@@ -11,15 +11,15 @@
   },
   "decisions": [
     {
-      "id": "only-java-embodies-it",
-      "question": "Which kernels hold this operation?",
-      "ruling": "java alone: its mechanic registry binds these platform capabilities to direct DeclarativeMechanics exports; node composes them in its registry and python in its consumer platform, neither as an export a binding can name. The other kernels report it not embodied.",
-      "rationale": "Not embodied is reported as data; the suite is the operation's authority wherever it is embodied."
+      "id": "every-kernel-with-the-mechanic-binds-it",
+      "question": "java alone exposed the authority transformation as an export a binding can name. Is it java's alone?",
+      "ruling": "No: csharp, node and python embody it, so it is a parity gap, closed. csharp's registry binds SemanticTransformationEngine.EvaluateDeclaredExpression, the same (configuration, input, context) shape, now bound here; it evaluated with the input as root and ignored the invocation's root input that java and node pass, and now reads context.rootInput as root (falling back to the input when the context carries none). node and python gained java's entry (authorityTransformation, authority_transformation) over the evaluator their live sites use. go's consumer host receives its ports from the host and embodies none.",
+      "rationale": "A behavior several kernels embody is a parity gap, closed with one entry per kernel over the evaluator each already runs."
     },
     {
       "id": "the-refusal-has-no-code",
       "question": "java refuses a binding without an expression object with the bare message \"Transformation expression is invalid\". What does the vector declare?",
-      "ruling": "Refusals compare as any: the vector declares TRANSFORMATION_EXPRESSION_INVALID to name the refusal, which java does not carry as a code.",
+      "ruling": "Refusals compare as any: the vector declares TRANSFORMATION_EXPRESSION_INVALID to name the refusal, which no kernel carries as a code (each says the transformation expression is invalid in its own words).",
       "rationale": "A coded refusal is a change to the java mechanic; the suite holds that it refuses."
     }
   ],

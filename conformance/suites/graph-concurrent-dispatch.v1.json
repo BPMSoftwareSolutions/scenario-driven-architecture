@@ -26,8 +26,8 @@
     {
       "id": "the-join-call-holds-the-settlements",
       "question": "The native tests' join provider echoed the settlements it collected; a stub answers declared values, and csharp's settlements also carry an outcomeEnvelope that no other kernel attaches and graph-dispatch-policy.sej.v1 does not declare. How are the collected settlements held?",
-      "ruling": "The join is answered whatever it collects, and each provider call is projected (observeEmissions) to its profile, its context, and each collected slot's identity, disposition and terminal flag, on which every kernel agrees. The outcomeEnvelope difference is recorded under Defects for the owner to rule.",
-      "rationale": "The dispatch law is the order of starts and the settlement of each slot; the envelope is a csharp extension outside the shared dispatch authority."
+      "ruling": "Each provider call is compared whole (observeEmissions selects its profile, input and context), the join's included: every collected settlement with its occurrence, branch and slot identities, disposition, terminal and cancellation flags, and the leg's outcome envelope (graph-join-settlement.v1, held by graph-settlement-outcome-envelope.v1), on which all five kernels agree.",
+      "rationale": "The dispatch law is the order of starts and the settlement of each slot; what the join receives is the declared settlement, now one record in every kernel."
     }
   ],
   "vectors": [
@@ -44,13 +44,8 @@
       "observeEmissions": {
         "provider": [
           "0",
-          "2",
-          "1.0.slotId",
-          "1.0.settlement.disposition",
-          "1.0.settlement.terminal",
-          "1.1.slotId",
-          "1.1.settlement.disposition",
-          "1.1.settlement.terminal"
+          "1",
+          "2"
         ]
       },
       "steps": [
@@ -594,67 +589,88 @@
               "provider": [
                 {
                   "0": "provider:cell:root",
+                  "1": {
+                    "request": 1
+                  },
                   "2": {
                     "cellId": "cell:root",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:a",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:a",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:p",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:p",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:join",
+                  "1": [
+                    {
+                      "slotId": "a",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:a:1",
+                        "branchId": "a",
+                        "slotId": "a",
+                        "disposition": "completed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "branch": "a"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "slotId": "p",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:p:1",
+                        "branchId": "p",
+                        "slotId": "p",
+                        "disposition": "completed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "branch": "p"
+                          }
+                        }
+                      }
+                    }
+                  ],
                   "2": {
                     "cellId": "cell:join",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": "a",
-                  "1.0.settlement.disposition": "completed",
-                  "1.0.settlement.terminal": true,
-                  "1.1.slotId": "p",
-                  "1.1.settlement.disposition": "completed",
-                  "1.1.settlement.terminal": true
+                  }
                 }
               ]
             },
@@ -683,13 +699,8 @@
       "observeEmissions": {
         "provider": [
           "0",
-          "2",
-          "1.0.slotId",
-          "1.0.settlement.disposition",
-          "1.0.settlement.terminal",
-          "1.1.slotId",
-          "1.1.settlement.disposition",
-          "1.1.settlement.terminal"
+          "1",
+          "2"
         ]
       },
       "steps": [
@@ -1452,22 +1463,22 @@
               "provider": [
                 {
                   "0": "provider:cell:root",
+                  "1": {
+                    "request": 1
+                  },
                   "2": {
                     "cellId": "cell:root",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:a",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:a",
                     "rootInput": {
@@ -1476,16 +1487,13 @@
                     "decompositionInput": {
                       "branch": "root"
                     }
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:p",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:p",
                     "rootInput": {
@@ -1494,29 +1502,53 @@
                     "decompositionInput": {
                       "branch": "root"
                     }
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:join",
+                  "1": [
+                    {
+                      "slotId": "a",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:scenario:a:1",
+                        "branchId": "a",
+                        "slotId": "a",
+                        "disposition": "completed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "branch": "a"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "slotId": "p",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:scenario:p:1",
+                        "branchId": "p",
+                        "slotId": "p",
+                        "disposition": "completed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "branch": "p"
+                          }
+                        }
+                      }
+                    }
+                  ],
                   "2": {
                     "cellId": "cell:join",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": "a",
-                  "1.0.settlement.disposition": "completed",
-                  "1.0.settlement.terminal": true,
-                  "1.1.slotId": "p",
-                  "1.1.settlement.disposition": "completed",
-                  "1.1.settlement.terminal": true
+                  }
                 }
               ]
             },
@@ -1545,13 +1577,8 @@
       "observeEmissions": {
         "provider": [
           "0",
-          "2",
-          "1.0.slotId",
-          "1.0.settlement.disposition",
-          "1.0.settlement.terminal",
-          "1.1.slotId",
-          "1.1.settlement.disposition",
-          "1.1.settlement.terminal"
+          "1",
+          "2"
         ]
       },
       "steps": [
@@ -2314,22 +2341,22 @@
               "provider": [
                 {
                   "0": "provider:cell:root",
+                  "1": {
+                    "request": 1
+                  },
                   "2": {
                     "cellId": "cell:root",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:a",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:a",
                     "rootInput": {
@@ -2338,16 +2365,13 @@
                     "decompositionInput": {
                       "branch": "root"
                     }
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:p",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:p",
                     "rootInput": {
@@ -2356,29 +2380,53 @@
                     "decompositionInput": {
                       "branch": "root"
                     }
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:join",
+                  "1": [
+                    {
+                      "slotId": "a",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:scenario:a:1",
+                        "branchId": "a",
+                        "slotId": "a",
+                        "disposition": "completed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "branch": "a"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "slotId": "p",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:scenario:p:1",
+                        "branchId": "p",
+                        "slotId": "p",
+                        "disposition": "completed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "branch": "p"
+                          }
+                        }
+                      }
+                    }
+                  ],
                   "2": {
                     "cellId": "cell:join",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": "a",
-                  "1.0.settlement.disposition": "completed",
-                  "1.0.settlement.terminal": true,
-                  "1.1.slotId": "p",
-                  "1.1.settlement.disposition": "completed",
-                  "1.1.settlement.terminal": true
+                  }
                 }
               ]
             },
@@ -2407,16 +2455,8 @@
       "observeEmissions": {
         "provider": [
           "0",
-          "2",
-          "1.0.slotId",
-          "1.0.settlement.disposition",
-          "1.0.settlement.terminal",
-          "1.1.slotId",
-          "1.1.settlement.disposition",
-          "1.1.settlement.terminal",
-          "1.2.slotId",
-          "1.2.settlement.disposition",
-          "1.2.settlement.terminal"
+          "1",
+          "2"
         ]
       },
       "steps": [
@@ -3094,98 +3134,118 @@
               "provider": [
                 {
                   "0": "provider:cell:root",
+                  "1": {
+                    "request": 1
+                  },
                   "2": {
                     "cellId": "cell:root",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null,
-                  "1.2.slotId": null,
-                  "1.2.settlement.disposition": null,
-                  "1.2.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:a",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:a",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null,
-                  "1.2.slotId": null,
-                  "1.2.settlement.disposition": null,
-                  "1.2.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:b",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:b",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null,
-                  "1.2.slotId": null,
-                  "1.2.settlement.disposition": null,
-                  "1.2.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:c",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:c",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null,
-                  "1.2.slotId": null,
-                  "1.2.settlement.disposition": null,
-                  "1.2.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:join",
+                  "1": [
+                    {
+                      "slotId": "a",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:a:1",
+                        "branchId": "a",
+                        "slotId": "a",
+                        "disposition": "completed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "branch": "a"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "slotId": "b",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:b:1",
+                        "branchId": "b",
+                        "slotId": "b",
+                        "disposition": "completed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "branch": "b"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "slotId": "c",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:c:1",
+                        "branchId": "c",
+                        "slotId": "c",
+                        "disposition": "completed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "branch": "c"
+                          }
+                        }
+                      }
+                    }
+                  ],
                   "2": {
                     "cellId": "cell:join",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": "a",
-                  "1.0.settlement.disposition": "completed",
-                  "1.0.settlement.terminal": true,
-                  "1.1.slotId": "b",
-                  "1.1.settlement.disposition": "completed",
-                  "1.1.settlement.terminal": true,
-                  "1.2.slotId": "c",
-                  "1.2.settlement.disposition": "completed",
-                  "1.2.settlement.terminal": true
+                  }
                 }
               ]
             },
@@ -3216,13 +3276,8 @@
       "observeEmissions": {
         "provider": [
           "0",
-          "2",
-          "1.0.slotId",
-          "1.0.settlement.disposition",
-          "1.0.settlement.terminal",
-          "1.1.slotId",
-          "1.1.settlement.disposition",
-          "1.1.settlement.terminal"
+          "1",
+          "2"
         ]
       },
       "steps": [
@@ -3766,67 +3821,88 @@
               "provider": [
                 {
                   "0": "provider:cell:root",
+                  "1": {
+                    "request": 1
+                  },
                   "2": {
                     "cellId": "cell:root",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:a",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:a",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:p",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:p",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:join",
+                  "1": [
+                    {
+                      "slotId": "a",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:a:1",
+                        "branchId": "a",
+                        "slotId": "a",
+                        "disposition": "completed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "branch": "a"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "slotId": "p",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:p:1",
+                        "branchId": "p",
+                        "slotId": "p",
+                        "disposition": "completed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "branch": "p"
+                          }
+                        }
+                      }
+                    }
+                  ],
                   "2": {
                     "cellId": "cell:join",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": "a",
-                  "1.0.settlement.disposition": "completed",
-                  "1.0.settlement.terminal": true,
-                  "1.1.slotId": "p",
-                  "1.1.settlement.disposition": "completed",
-                  "1.1.settlement.terminal": true
+                  }
                 }
               ]
             },
@@ -3855,13 +3931,8 @@
       "observeEmissions": {
         "provider": [
           "0",
-          "2",
-          "1.0.slotId",
-          "1.0.settlement.disposition",
-          "1.0.settlement.terminal",
-          "1.1.slotId",
-          "1.1.settlement.disposition",
-          "1.1.settlement.terminal"
+          "1",
+          "2"
         ]
       },
       "steps": [
@@ -4398,67 +4469,89 @@
               "provider": [
                 {
                   "0": "provider:cell:root",
+                  "1": {
+                    "request": 1
+                  },
                   "2": {
                     "cellId": "cell:root",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:a",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:a",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:p",
+                  "1": {
+                    "branch": "root"
+                  },
                   "2": {
                     "cellId": "cell:p",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": null,
-                  "1.0.settlement.disposition": null,
-                  "1.0.settlement.terminal": null,
-                  "1.1.slotId": null,
-                  "1.1.settlement.disposition": null,
-                  "1.1.settlement.terminal": null
+                  }
                 },
                 {
                   "0": "provider:cell:join",
+                  "1": [
+                    {
+                      "slotId": "a",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:a:1",
+                        "branchId": "a",
+                        "slotId": "a",
+                        "disposition": "failed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "code": "CELL_EXECUTION_FAILED",
+                            "message": "BRANCH_FAILED: declared failure from a"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "slotId": "p",
+                      "settlement": {
+                        "occurrenceId": "root-1:cell:p:1",
+                        "branchId": "p",
+                        "slotId": "p",
+                        "disposition": "completed",
+                        "terminal": true,
+                        "afterCancellation": false,
+                        "outcomeEnvelope": {
+                          "contractId": "semantic-value.v1",
+                          "payload": {
+                            "branch": "p"
+                          }
+                        }
+                      }
+                    }
+                  ],
                   "2": {
                     "cellId": "cell:join",
                     "rootInput": {
                       "request": 1
                     },
                     "decompositionInput": null
-                  },
-                  "1.0.slotId": "a",
-                  "1.0.settlement.disposition": "failed",
-                  "1.0.settlement.terminal": true,
-                  "1.1.slotId": "p",
-                  "1.1.settlement.disposition": "completed",
-                  "1.1.settlement.terminal": true
+                  }
                 }
               ]
             },

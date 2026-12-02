@@ -15,6 +15,12 @@
       "question": "Which kernels hold this operation?",
       "ruling": "csharp alone: its scheduler sends admitted input and outcome shapes to the observation channel; no other kernel observes shapes. The other kernels report it not embodied.",
       "rationale": "Not embodied is reported as data; the suite is the operation's authority wherever it is embodied."
+    },
+    {
+      "id": "a-parity-gap-left-with-emission",
+      "question": "Is an observed shape csharp's alone, or a parity gap?",
+      "ruling": "A parity gap, left open. The shapes are declared observation evidence (interfaces/sda-api/sda-api-v1.authority.json evidenceMembers inputShape and outcomeShape), and every kernel's observation filter admits them (observation-filter.v1); only csharp's scheduler attaches them to the testimony copies it emits to its observation channel (AttachShapes, with SafeShapePayload's redacted projection of provider values). Closing it is each scheduler attaching the same shapes to what it emits: an emission change, the emission family's. The shape rule alone has no caller in a kernel that emits no shape, so no entry is added without the emission.",
+      "rationale": "A behavior one kernel has is a parity gap when the authority declares it for all; it is recorded where it can be closed rather than given an unused entry."
     }
   ],
   "documents": {

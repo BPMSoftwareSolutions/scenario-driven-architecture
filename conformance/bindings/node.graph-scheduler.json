@@ -235,6 +235,50 @@
           "path": "outcome"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-declarative-value-port.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/declarative-mechanics.mjs",
+      "providerExport": "declaredOutcome",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-declarative-state-projection.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/declarative-mechanics.mjs",
+      "providerExport": "declaredOutput",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-authority-transformation.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/declarative-mechanics.mjs",
+      "providerExport": "authorityTransformation",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "context"
+        }
+      ]
     }
   ]
 }

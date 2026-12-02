@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { bindValueAt, canonicalDigest, canonicalizeValue, createGovernedEffectContext, valueAt } from "./native-mechanic-primitives.mjs";
 import { canonicalApplicationDigest } from "./canonical-application-digest.mjs";
 import { evaluateExpression } from "./semantic-transformation-evaluator.mjs";
+import { declaredOutcome, declaredOutput } from "./declarative-mechanics.mjs";
 import { createSchemaAdmission, createSynchronousSchemaAdmission, matchesSchema } from "./schema-contract-admission-provider.mjs";
 import { observeExternalRepresentation } from "./external-observation-provider.mjs";
 import { nestedExecutionTestimony, invokeGovernedSerialExecution } from "./governed-serial-execution-provider.mjs";
@@ -186,7 +187,7 @@ export function createNodeMechanicRegistry({
     const id = entry.platformCapabilityId;
     if (entry.kind === "composed") {
       if (entry.composition === "declarative-value") {
-        eventPorts.set(id, async (binding) => structuredClone(binding.configuration.outcome));
+        eventPorts.set(id, async (binding) => declaredOutcome(binding.configuration));
         continue;
       }
       if (entry.composition === "external-observation") {
@@ -450,7 +451,7 @@ export function createNodeMechanicRegistry({
   const stateProjections = new Map();
   for (const entry of authority.stateProjections) {
     if (entry.kind === "composed" && entry.composition === "declarative-output") {
-      stateProjections.set(entry.platformCapabilityId, async (binding) => structuredClone(binding.configuration.output));
+      stateProjections.set(entry.platformCapabilityId, async (binding) => declaredOutput(binding.configuration));
       continue;
     }
     const provider = directProviders.get(providerLocal(entry.platformCapabilityId));

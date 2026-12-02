@@ -13,6 +13,7 @@ from scenario_kernel.adapters import (
     SemanticExecutionGraphCompiler,
     canonical_graph_digest,
 )
+from scenario_kernel.adapters.semantic_execution_graph_compiler import normalize_graph
 from scenario_kernel.adapters.semantic_execution_graph_compilation_provider import compilation_sources
 from scenario_kernel.platform.execution_graph import (
     GraphExecutionContext,
@@ -246,6 +247,7 @@ def test_observational_descent_durations_follow_the_injected_monotonic_clock() -
     physical_cell = next(cell for cell in graph["cells"] if cell["cellId"] == "cell:physical")
     physical_cell["parentCellId"] = "cell:provider"
     physical_cell["execution"]["observational"] = True
+    physical_cell["execution"]["primitiveProfileId"] = "primitive:observational-descent"
     del physical_cell["terminal"]
     graph["edges"] = [edge for edge in graph["edges"] if edge["edgeId"] != "edge:mechanic-to-provider"]
     graph["edges"].append({
@@ -257,6 +259,7 @@ def test_observational_descent_durations_follow_the_injected_monotonic_clock() -
         "authorityDigest": "sha256:" + "b" * 64,
         "sourcePointers": ["fixture.json#/edge:return:physical-to-mechanic"],
     })
+    graph = plan["canonicalGraph"] = normalize_graph(graph)
     plan["canonicalGraphDigest"] = digest(graph)
     plan["realizationOverlay"]["canonicalGraphDigest"] = plan["canonicalGraphDigest"]
 
@@ -338,6 +341,7 @@ def _dispatch_edge(
 
 
 def _dispatch_plan(graph: dict[str, Any], *, plan_type: str = "consumer-execution-embodiment-plan.v4") -> dict[str, Any]:
+    graph = normalize_graph(graph)
     graph_digest = digest(graph)
     return {
         "executionEmbodimentPlanType": plan_type,
@@ -543,10 +547,12 @@ def _build_provider_descent_plan(legs: list[str]) -> dict[str, Any]:
     join_edges: list[str] = []
     for leg in legs:
         cells.append(_dispatch_cell(f"cell:provider:{leg}", altitude="provider", authority_id=f"provider:{leg}"))
-        cells.append(_dispatch_cell(
+        physical = _dispatch_cell(
             f"cell:physical:{leg}", altitude="physical",
             parent_cell_id=f"cell:provider:{leg}", authority_id=f"physical:{leg}",
-        ))
+        )
+        physical["execution"]["primitiveProfileId"] = f"primitive:{leg}"
+        cells.append(physical)
         broadcast_edges.append(f"enter-{leg}")
         join_edges.extend([f"settle-{leg}", f"fail-{leg}"])
         edges.append(_dispatch_edge(f"enter-{leg}", "broadcast", "cell:root", f"cell:provider:{leg}", group_id="dispatch-pair"))

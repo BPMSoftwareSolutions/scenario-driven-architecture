@@ -23,6 +23,7 @@ from ..adapters.semantic_contract_catalog_admission import SemanticContractCatal
 from ..contracts import ContractReference, Scenario, ScenarioEvent, ScenarioInput, ScenarioOutcome
 from ..execution import ContractValidator
 from ..kernel import DispositionResolver, ExecuteOptions, ScenarioKernel
+from .declarative_mechanics import authority_transformation, declared_outcome, declared_output
 from .execution_graph import GraphExecutionContext, JsonValue, Provider, SemanticExecutionGraphScheduler
 from .governed_effect_ports import PLATFORM_EFFECT_PORTS, create_governed_effect_context
 
@@ -406,23 +407,23 @@ def _port_handlers(
             raise TypeError("Port configuration is invalid")
         handler: ConsumerHandler
         if capability == "sda-declarative-value-port.v1":
-            declared_outcome = copy.deepcopy(configuration.get("outcome"))
+            declared_configuration = copy.deepcopy(configuration)
 
-            def return_declared_outcome(_input: object, outcome: object = declared_outcome) -> object:
-                return copy.deepcopy(outcome)
+            def return_declared_outcome(_input: object, declared: dict[str, Any] = declared_configuration) -> object:
+                return declared_outcome(declared)
 
             handler = return_declared_outcome
         elif capability == "sda-authority-transformation-port.v1":
             expression = configuration.get("expression")
             if not isinstance(expression, dict):
                 raise TypeError("Transformation expression is invalid")
-            transformation_authority = copy.deepcopy(expression)
+            transformation_configuration = copy.deepcopy(configuration)
 
             def transform(
                 input_value: object,
-                authority: dict[str, object] = transformation_authority,
+                declared: dict[str, Any] = transformation_configuration,
             ) -> object:
-                return SemanticTransformationEngine().transform(authority, input_value, root_input)
+                return authority_transformation(declared, input_value, {"rootInput": root_input})
 
             handler = transform
         else:
@@ -545,12 +546,9 @@ def _project_transition(graph: dict[str, object], transition: dict[str, object],
         raise TypeError("Projection configuration is invalid")
     capability = binding["platformCapabilityId"]
     if capability == "sda-declarative-state-projection.v1":
-        return copy.deepcopy(configuration.get("output"))
+        return declared_output(configuration)
     if capability == "sda-authority-state-projection.v1":
-        expression = configuration.get("expression")
-        if not isinstance(expression, dict):
-            raise TypeError("Projection expression is invalid")
-        return SemanticTransformationEngine().transform(expression, outcome, root_input)
+        return authority_transformation(configuration, outcome, {"rootInput": root_input})
     raise RuntimeError(f"MISSING_SDA_PLATFORM_CAPABILITY: '{capability}'")
 
 

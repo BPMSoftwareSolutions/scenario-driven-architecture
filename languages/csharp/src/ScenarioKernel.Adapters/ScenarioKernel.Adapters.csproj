@@ -6,6 +6,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="ScenarioKernel.ConformanceTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Remove="Consumer\AdmittedConsumerPlatform.cs" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.12.0" />
   </ItemGroup>

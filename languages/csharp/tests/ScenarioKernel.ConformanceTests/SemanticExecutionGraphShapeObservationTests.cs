@@ -74,6 +74,7 @@ public sealed class SemanticExecutionGraphShapeObservationTests
             ["recurrenceAuthorities"] = new JsonArray(),
             ["requiredProviderSlots"] = new JsonArray()
         };
+        graph = AdmissibleTestGraph.Complete(graph, bindDifferentContracts: true);
         var graphDigest = SemanticExecutionGraphScheduler.CanonicalGraphDigest(graph);
         JsonObject Binding(string cellId) => new()
         {
@@ -104,7 +105,7 @@ public sealed class SemanticExecutionGraphShapeObservationTests
         };
         var observed = new List<JsonObject>();
         var scheduler = new SemanticExecutionGraphScheduler(
-            plan, providers, observationSink: entry => observed.Add(entry));
+            plan, providers, projectBinding: (_, value, _) => ValueTask.FromResult(value), observationSink: entry => observed.Add(entry));
         return (scheduler, observed);
     }
 

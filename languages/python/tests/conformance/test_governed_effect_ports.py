@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from scenario_kernel.adapters import create_platform_effect_provider
+from scenario_kernel.adapters.semantic_execution_graph_compiler import normalize_graph
 from scenario_kernel.platform.execution_graph import SemanticExecutionGraphScheduler, digest
 from scenario_kernel.platform.governed_effect_ports import (
     bind_external_credential_reference,
@@ -199,6 +200,13 @@ def _effect_plan() -> dict[str, Any]:
         "recurrenceAuthorities": [],
         "requiredProviderSlots": [],
     }
+    # The scheduler admits the plan through the structural validator: the
+    # physical cell declares its primitive profile and takes the evidence the
+    # provider cell routes to it, and the graph is committed in canonical order.
+    physical = graph["cells"][1]
+    physical["input"]["contractId"] = "governed-http-exchange-evidence.v1"
+    physical["execution"]["primitiveProfileId"] = "primitive:governed-http-exchange"
+    graph = normalize_graph(graph)
     graph_digest = digest(graph)
     return {
         "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",

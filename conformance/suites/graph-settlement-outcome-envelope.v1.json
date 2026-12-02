@@ -5,6 +5,9 @@
   "subject": {
     "meaning": "A branch outcome carried in a join settlement: the cell's declared outcome contract and the payload, or over the settlement bound (16384 bytes of compact UTF-8 JSON) only its canonical digest and byte length."
   },
+  "contracts": {
+    "output": "https://schemas.scenario-driven.dev/kernel/graph-settlement-outcome-envelope.v1.schema.json"
+  },
   "comparison": {
     "value": "json-value",
     "refusal": "code"
@@ -13,7 +16,7 @@
     {
       "id": "every-kernel-carries-the-leg-outcome",
       "question": "Only csharp carried a leg's outcome envelope (outcomeEnvelope) in its join settlement; node, python, java and go settled a leg with its disposition and identities only, so their join cells never received what the legs produced. Which behavior is the contract's?",
-      "ruling": "csharp's, in every kernel. kernel/schemas declares no settlement record: the settlement is the shared reducer's input (graph-dispatch-policy.sej.v1, reduce-completion), which passes the completion whole into the settlements the declared join cell receives, and the reducer's declared vectors (conformance/corpus/sej/graph-dispatch.v1.json) settle legs that carry outcomeEnvelope through reduce and join. Without it a join cell receives only its legs' dispositions and identities and cannot project what they produced into its own outcome contract. node, python, java and go now carry the same envelope in each settlement, through the same entry csharp has (settlementOutcomeEnvelope; python settlement_outcome_envelope; go SettlementOutcomeEnvelope), and every kernel binds it.",
+      "ruling": "csharp's, in every kernel. kernel/schemas declared no settlement record, and graph-dispatch-policy.sej.v1 passes what it receives: the settlement is the shared reducer's input (graph-dispatch-policy.sej.v1, reduce-completion), which passes the completion whole into the settlements the declared join cell receives, and the reducer's declared vectors (conformance/corpus/sej/graph-dispatch.v1.json) settle legs that carry outcomeEnvelope through reduce and join. Without it a join cell receives only its legs' dispositions and identities and cannot project what they produced into its own outcome contract. node, python, java and go now carry the same envelope in each settlement, through the same entry csharp has (settlementOutcomeEnvelope; python settlement_outcome_envelope; go SettlementOutcomeEnvelope), and every kernel binds it. The settlement and its envelope are now declared: graph-settlement-outcome-envelope.v1 (the envelope, this suite's output contract) and its $defs/settlement (the record the join receives, compared whole by graph-concurrent-dispatch.v1).",
       "rationale": "The settlement's shape is what the shared reducer and the join consume; one kernel carrying the legs' outcomes and four dropping them is a divergence, ruled toward the shape the declared reducer vectors hold."
     },
     {
