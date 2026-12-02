@@ -120,6 +120,19 @@
       ]
     },
     {
+      "id": "cli-invocation-contract",
+      "authority": "interfaces/README.md",
+      "statement": "The CLI invocation contract is declared authority: every kernel admits deliveries, requests and vocabulary from it, never from its own copy.",
+      "contracts": [
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/cli-invocation-contract.v1.schema.json",
+          "enforcedBy": [
+            "source"
+          ]
+        }
+      ]
+    },
+    {
       "id": "unenforced-contracts",
       "authority": "docs/testing.md",
       "statement": "Recorded debt: contracts no source, suite, observation or reference enforces yet. An entry leaves when its suite, source or observation lands, or when the contract is retired; the ledger only shrinks.",
@@ -270,12 +283,6 @@
         },
         {
           "schema": "https://schemas.scenario-driven.dev/kernel/cli-application-binding.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/cli-invocation-contract.v1.schema.json",
           "enforcedBy": [
             "ledger"
           ]

@@ -40,15 +40,10 @@ public final class CliInvocationContractConformanceSuite {
         Map<String, Object> contract = object(Conformance.json((String) authorities.get("contractRef")));
 
         suite.run("the corpus and the admitted contract agree", () -> {
-            assertEquals("cli-invocation-contract.v1", contract.get("contractType"), "contractType");
             Map<String, Object> requestSchema = object(Conformance.json("kernel/schemas/cli-invocation-request.v1.schema.json"));
             assertEquals(requestSchema.get("$id"), contract.get("requestSchemaId"), "requestSchemaId");
             List<Object> declaredFields = new ArrayList<>(object(object(contract.get("requestSchema")).get("properties")).keySet());
             Conformance.assertJson(declaredFields, contract.get("requestFields"), "requestFields follow the request schema");
-            // The contract is admitted by its own schema.
-            check(SemanticContractCatalogAdmission.matchesSchema(
-                object(Conformance.json("kernel/schemas/cli-invocation-contract.v1.schema.json")), contract),
-                "the contract is admitted by its own schema");
             CliInvocationContract.contractDocument(contract);
         });
 
@@ -65,76 +60,18 @@ public final class CliInvocationContractConformanceSuite {
                 "the transport members are delivery members");
         });
 
-        for (Object item : array(corpus.get("vectors"))) {
-            Map<String, Object> vector = object(item);
-            String id = (String) vector.get("vectorId");
-            suite.run("carrier admission: " + id, () -> {
-                Map<String, Object> envelope = vector.get("envelope") instanceof Map<?, ?>
-                    ? object(copy(vector.get("envelope")))
-                    : defaultEnvelope(contract, vector);
-                Map<String, Object> expect = object(vector.get("expect"));
-                if ("ADMITTED".equals(expect.get("admission"))) {
-                    Map<String, Object> admitted = CommandCarrier.validateDatabaseCommand(
-                        envelope, operations(authorities), contract);
-                    Map<String, Object> request = object(vector.get("request"));
-                    assertEquals(request.get("object"), admitted.get("object"), id + " object");
-                    assertEquals(request.get("verb"), admitted.get("verb"), id + " verb");
-                } else {
-                    assertEquals(expect.get("refusal"), refusal(envelope, operations(authorities), contract), id);
-                }
-            });
-        }
-
         for (Object item : array(corpus.get("vocabularyVectors"))) {
             Map<String, Object> vector = object(item);
+            if (!vector.containsKey("identity")) continue;
             String id = (String) vector.get("vectorId");
-            suite.run("declared vocabulary: " + id, () -> {
-                Object expect = vector.get("expect");
-                if (vector.containsKey("inputType")) {
-                    assertEquals("OFFERED".equals(expect),
-                        CliInvocationContract.inputTypeOffered(vector.get("inputType"), contract), id);
-                }
-                if (vector.containsKey("observationAltitudes")) {
-                    assertEquals("OFFERED".equals(expect),
-                        CliInvocationContract.observationAltitudesOffered(vector.get("observationAltitudes"), contract), id);
-                }
-                if (vector.containsKey("identity")) {
-                    Map<String, Object> identity = object(vector.get("identity"));
-                    // The declared identity expression is matched from the start of the value.
-                    boolean matched = CliInvocationContract.declaredIdentity(contract, identity.get("object"))
-                        .matcher((String) identity.get("value")).lookingAt();
-                    assertEquals("ADMITTED".equals(expect), matched, id);
-                }
+            suite.run("declared identity: " + id, () -> {
+                Map<String, Object> identity = object(vector.get("identity"));
+                // The declared identity expression is matched from the start of the value.
+                boolean matched = CliInvocationContract.declaredIdentity(contract, identity.get("object"))
+                    .matcher((String) identity.get("value")).lookingAt();
+                assertEquals("ADMITTED".equals(vector.get("expect")), matched, id);
             });
         }
-
-        suite.run("a vocabulary change is a contract edit, never a language change", () -> {
-            // The delivery's members, the request's fields and the entry's input
-            // types follow the declared contract: an edit there is admitted here.
-            Map<String, Object> edited = object(copy(contract));
-            array(edited.get("deliveryMembers")).add("conformanceFrame");
-            Map<String, Object> field = new LinkedHashMap<>();
-            field.put("type", "string");
-            object(object(edited.get("requestSchema")).get("properties")).put("conformanceField", field);
-            array(edited.get("inputTypes")).add("conformance-type");
-            Map<String, Object> request = new LinkedHashMap<>();
-            request.put("object", "capability");
-            request.put("verb", "find");
-            request.put("query", "hello");
-            request.put("conformanceField", "declared");
-            Map<String, Object> envelope = new LinkedHashMap<>();
-            envelope.put("deliveryType", edited.get("deliveryType"));
-            envelope.put("operation", "find");
-            envelope.put("conformanceFrame", "declared");
-            envelope.put("request", request);
-
-            Map<String, Object> admitted = CommandCarrier.validateDatabaseCommand(
-                object(copy(envelope)), operations(authorities), edited);
-            assertEquals("find", admitted.get("verb"), "the edited contract admits the edited envelope");
-            check(CliInvocationContract.inputTypeOffered("conformance-type", edited), "the added input type is offered");
-            assertEquals("DELIVERY_PROTOCOL_REJECTED", refusal(object(copy(envelope)), operations(authorities), contract),
-                "the admitted contract still refuses the undeclared member");
-        });
 
         suite.run("a contract missing a declared member is refused as malformed", () -> {
             Map<String, Object> edited = object(copy(contract));

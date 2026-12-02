@@ -63,6 +63,11 @@
       "schema": "https://schemas.scenario-driven.dev/kernel/host-credential-authority.v1.schema.json",
       "file": "conformance/corpus/declared-provider-credential/host-credential-authority.v1.json",
       "description": "The host credential authority declaration: how a host binds a provider credential, admitted by its declared contract."
+    },
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/cli-invocation-contract.v1.schema.json",
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json",
+      "description": "The CLI invocation contract: the delivery, request and vocabulary every kernel admits, held to its own contract."
     }
   ],
   "suites": [

@@ -64,8 +64,8 @@ a local edit:
 - Carry conformance evidence as data ([docs/testing.md](docs/testing.md)): a
   `conformance-suite.v1` suite whose vectors state values, refusals and digests,
   plus a binding entry per target in `conformance/bindings/`. Never a
-  per-language test file; a rule no schema or vector can express is a guard,
-  registered with the owner's approval before it is written.
+  per-language test file; a rule no schema or vector can express is a guard
+  only when its failure is silent and severe (docs/testing.md rule 9).
 - Never a local hack, and never a specific capability, scenario, contract or
   provider identity named in runtime code.
 

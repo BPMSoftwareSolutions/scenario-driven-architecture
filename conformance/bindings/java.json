@@ -230,6 +230,58 @@
           "path": "record"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-command-envelope-admission.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.kernel.bootstrap.CommandCarrier",
+      "providerExport": "validateDatabaseCommand",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "envelope"
+        },
+        {
+          "from": "configuration",
+          "path": "operations"
+        },
+        {
+          "from": "configuration",
+          "path": "contract"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-input-type-offered.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.kernel.bootstrap.CliInvocationContract",
+      "providerExport": "inputTypeOffered",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "inputType"
+        },
+        {
+          "from": "configuration",
+          "path": "contract"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-observation-altitudes-offered.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.kernel.bootstrap.CliInvocationContract",
+      "providerExport": "observationAltitudesOffered",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "observationAltitudes"
+        },
+        {
+          "from": "configuration",
+          "path": "contract"
+        }
+      ]
     }
   ]
 }

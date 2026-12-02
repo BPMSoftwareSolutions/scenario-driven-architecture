@@ -3,7 +3,14 @@
   "language": "node",
   "moduleRoot": "languages/typescript",
   "bridge": {
-    "build": [],
+    "build": [
+      [
+        "node",
+        "languages/typescript/node_modules/typescript/bin/tsc",
+        "-p",
+        "languages/typescript"
+      ]
+    ],
     "command": [
       "node",
       "languages/typescript/conformance/bridge.mjs"
@@ -204,6 +211,58 @@
         {
           "from": "input",
           "path": "record"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-command-envelope-admission.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/command-carrier.mjs",
+      "providerExport": "validateDatabaseCommand",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "envelope"
+        },
+        {
+          "from": "configuration",
+          "path": "operations"
+        },
+        {
+          "from": "configuration",
+          "path": "contract"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-input-type-offered.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/cli-invocation-contract.mjs",
+      "providerExport": "declaredInputTypeOffered",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "inputType"
+        },
+        {
+          "from": "configuration",
+          "path": "contract"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-observation-altitudes-offered.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/cli-invocation-contract.mjs",
+      "providerExport": "declaredObservationAltitudesOffered",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "observationAltitudes"
+        },
+        {
+          "from": "configuration",
+          "path": "contract"
         }
       ]
     }

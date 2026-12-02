@@ -1,0 +1,69 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/cli-observation-altitudes-offered.v1",
+  "operation": "sda-kernel-cli-observation-altitudes-offered.v1",
+  "subject": {
+    "meaning": "Whether the CLI invocation contract offers every requested observation altitude."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/kernel/cli-invocation-contract.v1.json"
+    },
+    "contract": {
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    }
+  },
+  "configurations": {
+    "admitted": {
+      "contract": {
+        "$document": "contract"
+      }
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "altitudes-declared-offered",
+      "purpose": "altitudes declared offered",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationAltitudes": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.2.observationAltitudes"
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "altitude-undeclared-refused",
+      "purpose": "altitude undeclared refused",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationAltitudes": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.3.observationAltitudes"
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    }
+  ]
+}

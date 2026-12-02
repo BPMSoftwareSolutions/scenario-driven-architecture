@@ -211,8 +211,7 @@ resolver, the one the kernel uses. The harness therefore has no dispatch
 architecture of its own: a conformance run exercises the boundary it tests.
 
 This needs the ADR-0016 profile to exist as a schema (§1.3). Register it as
-`kernel/schemas/provider-resolution-profile.v1.schema.json` (name to ratify;
-`provider-profile.schema.json` is taken by the unreferenced operational profile),
+`kernel/schemas/provider-resolution-profile.v1.schema.json` (`provider-profile.schema.json` is taken by the unreferenced operational profile),
 and validate both the bindings and the six mechanic registries' profile entries
 against it.
 
@@ -305,18 +304,14 @@ per target.
    per-target skip list and no "known failure".
 8. **Tests never reach an estate or a vault**, by default or behind an opt-in
    flag.
-9. **Hand-written checks are guards, registered first.** A guard is behavior no
-   schema or vector can express, whose failure is silent and severe. It enters
-   the register, with the owner's approval and the date, before it is written.
+9. **Hand-written checks are guards, admitted by criteria.** A guard is behavior
+   no schema or vector can express, whose failure is silent and severe. It
+   enters the register with the criterion it meets before it is written.
 
-Guard candidates, each awaiting the owner's approval:
-
-- K030, driven by its declared policy
-  `governance/resolver-boundary-vocabulary.policy.v1.json`. Its scanner was
-  removed with the hand-authored tooling tree on 2026-09-20 (ADR-0015), so
-  re-admitting it as a guard is the owner's call.
-- Installed-closure digests, if they cannot be stated as a suite.
-- Launcher drain under a stalled collector, if it cannot be a multi-step vector.
+Guard candidates were decided against these criteria, with none admitted
+([testing.md §3](testing.md#3-register)): K030 stays written law without a scanner
+(ADR-0015); installed-closure digests are data and move to suites; the launcher
+drain stays a limit recorded outside CI.
 
 ## 6. Migration: where every existing test's rule goes
 
@@ -327,7 +322,7 @@ Guard candidates, each awaiting the owner's approval:
 | C. Schema restatements | Field and shape assertions | Deleted; the schema and the observed contracts hold them | within the same 130 files |
 | D. Guards | Behavior no vector can express | Registered under rule 9 and kept hand-written | expected to be small |
 | E. Invalid | Tests that reach an estate or a database | Removed | starts with `consumer-sql-server-vault-live-wiring.test.mjs` |
-| F. Orphan schemas | Schemas nothing enforces | Registered in a boundary, or retired. Many are `consumer-*` and `consumer-ui-*` platform shapes, so under ADR-0017 this is an ownership question (host or kernel), not a test question. Measured across the whole repository (2026-12-02), every one is still cited by some SDA artifact (the kernel specification, workspace, projection manifests), and 19 are named in the estate's own repositories, so none is retired blind: all sit in the `unenforced-contracts` ledger and leave it as their suites and sources land | 75 unreferenced by code, tests, corpus or other schemas; 144 unenforced |
+| F. Orphan schemas | Schemas nothing enforces | Each sits in the `unenforced-contracts` ledger and leaves it by one rule: a source, suite or observation enforces it, or it is retired once no artifact in SDA or the estate's repositories cites it. Measured across the whole repository (2026-12-02), every one is still cited (the kernel specification, workspace, projection manifests), and 19 are named in the estate's repositories, so none is retired yet | 75 unreferenced by code, tests, corpus or other schemas; 144 unenforced |
 | G. Unread corpus | Documents no test runs | Converted to suites and run, or retired | 20 |
 
 Every removed test is recorded in a "Where the removed tests' rules live now"
@@ -404,8 +399,10 @@ Landed:
   vectors, six targets), the three observation filter corpora (76), the seven SEJ
   corpora (216) with the pinned-loader suite (10) and four host wiring suites (22),
   delivery-observation well-formed (16), scenario output (7), request-named
-  refusals (20, by whole message), released-credential redaction (16). 609
-  vectors on node, python and java; 577 on csharp; 468 on go.
+  refusals (20, by whole message), released-credential redaction (16), and the
+  CLI contract (42). 667 vectors on node, python and java; 647 on csharp; 468 on
+  go. Native suites: csharp 647, java 829, python 869, node 535, go green, with no
+  skips.
 - Protocol additions the families needed, each generic: document references
   (files, base64 bytes, text fragments, merge-patch variants), `construct`,
   `initialize`, `invoke`, byte `encoding`, refusal comparison by `message`, the
@@ -419,9 +416,10 @@ Landed:
 
 Next units, each from the family analyses (smallest addition first):
 
-1. **CLI invocation contract.** Convert the corpus in place (the contract named by
-   a document reference, `edited` as a merge-patch variant); re-point java
-   `EntryHarness` and the delivery runners, which read its `authorities.operations`.
+1. **CLI invocation contract.** Landed 2026-12-02 as three suites that name the
+   corpus and the contract file by reference (the corpus still serves java
+   `EntryHarness` and the delivery runners). Remaining in the runners: cross-member
+   agreement, transport constants and identity patterns.
 2. **Graph symbol table and graph compilation.** Bindable on four and five
    targets; needs an `observe` list of compared members (the compile result
    carries incidental members) and, for the host-invariance vectors, a per-vector
@@ -435,6 +433,7 @@ Next units, each from the family analyses (smallest addition first):
 5. **Declared stub collaborators.** A callable that answers from a declared table
    and records its calls, for the declared-read port, resident delivery, execution
    patterns and the scenario kernel corpus.
-6. **Guards for the owner's approval.** Delivery and channel harness vectors
-   (time, concurrency, a stalled writer), timeline mechanics with an injected clock,
-   wall-clock budgets.
+6. **No guards.** Every candidate is decided in testing.md §3: the harness,
+   timeline and credential-channel cases become vectors through units 4 and 5;
+   wall-clock budgets are dropped; K030 and the launcher drain stay where the law
+   puts them.

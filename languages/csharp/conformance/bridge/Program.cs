@@ -45,7 +45,8 @@ static class Bridge
 {
     // Declared documents may nest deeper than the serializer's default of 64.
     public static readonly JsonDocumentOptions Document = new() { MaxDepth = 1024 };
-    public static readonly JsonSerializerOptions Serializer = new() { MaxDepth = 1024 };
+    // A CLR result crosses as JSON, whose members are camelCase; JSON nodes cross unchanged.
+    public static readonly JsonSerializerOptions Serializer = new() { MaxDepth = 1024, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private static readonly Regex LeadingCode = new("^([A-Z][A-Z0-9_]*[A-Z0-9])(?![a-z])", RegexOptions.CultureInvariant);
 
     public static JsonObject Answer(JsonObject request, Dictionary<string, JsonObject> operations, Dictionary<string, object?> instances)

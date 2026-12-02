@@ -1,0 +1,1075 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/cli-envelope-admission.v1",
+  "operation": "sda-kernel-command-envelope-admission.v1",
+  "subject": {
+    "meaning": "The declared CLI invocation contract: the delivery envelope member set, the request shape carried as the contract's own JSON Schema, the declared vocabularies (input types, observation altitudes, format styles, identity expressions), and per-operation option applicability declared by the selected sda-kernel-command-operations.v1 row. The same authority document, inputs and expected refusals hold in every target.",
+    "rules": [
+      "The contract document is the authority: the delivery member set, the request shape, the vocabularies and the identity expressions come from it, never from language code.",
+      "The request shape is the contract's admitted JSON Schema. A request outside the admitted shape is refused with DATABASE_COMMAND_REJECTED. This includes an undeclared member, a non-boolean display, an empty, duplicate or non-string observation altitude, and an empty string where a non-empty string is required.",
+      "Per-operation option applicability is the contract's declared admission (resolution.admitRequest) over the selected operation row: subject required or refused, query required or refused, scenario, views, formats, display, inputType, observationAltitudes, a declared input type, and input required or rejected. It yields the refusal code of the first rule the request breaks.",
+      "A vocabulary value the contract does not declare is refused by the entry: an input type outside inputTypes, an altitude outside observationAltitudes, and a subject that does not match the declared identity expression for its object.",
+      "A named format is admitted when the contract declares the style or the operation vocabulary declares a named presentation (a row with its own reader); any other name is refused with CAPABILITY_FORMAT_NOT_OFFERED.",
+      "Every target resolves the same contract document and the same operation rows. Vectors compare the admission result or the exact refusal code."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/kernel/cli-invocation-contract.v1.json"
+    },
+    "contract": {
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    },
+    "contract-edited": {
+      "document": "contract",
+      "mergePatch": {
+        "deliveryMembers": [
+          "deliveryType",
+          "operation",
+          "request",
+          "observation",
+          "envelopeId",
+          "conformanceFrame"
+        ],
+        "requestSchema": {
+          "properties": {
+            "conformanceField": {
+              "type": "string"
+            }
+          }
+        },
+        "inputTypes": [
+          "json",
+          "text",
+          "number",
+          "boolean",
+          "conformance-type"
+        ]
+      }
+    }
+  },
+  "configurations": {
+    "admitted": {
+      "operations": {
+        "$document": "corpus",
+        "path": "authorities.operations"
+      },
+      "contract": {
+        "$document": "contract"
+      }
+    },
+    "edited": {
+      "operations": {
+        "$document": "corpus",
+        "path": "authorities.operations"
+      },
+      "contract": {
+        "$document": "contract-edited"
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "a-vocabulary-edit-restates-its-arrays",
+      "question": "How does the edited contract add a delivery member and an input type?",
+      "ruling": "its merge patch restates deliveryMembers and inputTypes whole, with the added entry last",
+      "rationale": "A JSON merge patch replaces an array rather than extending it; restating keeps the edit declarative. A change to the contract's arrays is a change to this variant too."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "admit-observe-named-presentation",
+      "purpose": "admit observe named presentation",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.0.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.0.request"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.0.request"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "admit-observe-declared-style",
+      "purpose": "admit observe declared style",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.1.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.1.request"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.1.request"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "admit-find-query",
+      "purpose": "admit find query",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.2.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.2.request"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.2.request"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "admit-reveal-view",
+      "purpose": "admit reveal view",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.3.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.3.request"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.3.request"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-unknown-member",
+      "purpose": "refuse unknown member",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.4.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.4.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-display-not-boolean",
+      "purpose": "refuse display not boolean",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.5.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.5.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-altitude-empty",
+      "purpose": "refuse altitude empty",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.6.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.6.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-altitude-duplicate",
+      "purpose": "refuse altitude duplicate",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.7.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.7.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-altitude-non-string",
+      "purpose": "refuse altitude non string",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.8.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.8.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-subject-required",
+      "purpose": "refuse subject required",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.9.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.9.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-subject-not-offered",
+      "purpose": "refuse subject not offered",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.10.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.10.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-query-required",
+      "purpose": "refuse query required",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.11.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.11.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-query-not-offered",
+      "purpose": "refuse query not offered",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.12.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.12.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-input-required",
+      "purpose": "refuse input required",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.13.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.13.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "CAPABILITY_INPUT_REQUIRED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-input-rejected",
+      "purpose": "refuse input rejected",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.14.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.14.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "OPERATION_INPUT_NOT_OFFERED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-format-not-offered",
+      "purpose": "refuse format not offered",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.15.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.15.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "CAPABILITY_FORMAT_NOT_OFFERED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-view-not-offered",
+      "purpose": "refuse view not offered",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.16.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.16.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "CAPABILITY_VIEW_NOT_OFFERED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-option-not-applicable-format",
+      "purpose": "refuse option not applicable format",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.17.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.17.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "OPTION_NOT_APPLICABLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-option-not-applicable-display",
+      "purpose": "refuse option not applicable display",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.18.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.18.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "OPTION_NOT_APPLICABLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-operation-not-offered",
+      "purpose": "refuse operation not offered",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.19.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.19.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_OPERATION_NOT_OFFERED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-delivery-type",
+      "purpose": "refuse delivery type",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "$document": "corpus",
+              "path": "vectors.20.envelope"
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-delivery-extra-member",
+      "purpose": "refuse delivery extra member",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "$document": "corpus",
+              "path": "vectors.21.envelope"
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "admit-delivery-observation",
+      "purpose": "admit delivery observation",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "$document": "corpus",
+              "path": "vectors.22.envelope"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.22.request"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-delivery-observation-not-boolean",
+      "purpose": "refuse delivery observation not boolean",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "$document": "corpus",
+              "path": "vectors.23.envelope"
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-delivery-observation-unknown-member",
+      "purpose": "refuse delivery observation unknown member",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "$document": "corpus",
+              "path": "vectors.24.envelope"
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-input-type-undeclared",
+      "purpose": "refuse input type undeclared",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.25.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.25.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "CAPABILITY_INPUT_TYPE_NOT_OFFERED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-prepare-input",
+      "purpose": "refuse prepare input",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.26.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.26.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "PREPARATION_INPUT_NOT_OFFERED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-format-on-retained-view",
+      "purpose": "refuse format on retained view",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.27.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.27.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "CAPABILITY_FORMAT_NOT_OFFERED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-option-not-applicable-scenario",
+      "purpose": "refuse option not applicable scenario",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.28.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.28.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "OPTION_NOT_APPLICABLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-option-not-applicable-view",
+      "purpose": "refuse option not applicable view",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.29.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.29.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "OPTION_NOT_APPLICABLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-option-not-applicable-input-type",
+      "purpose": "refuse option not applicable input type",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.30.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.30.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "OPTION_NOT_APPLICABLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-option-not-applicable-altitudes",
+      "purpose": "refuse option not applicable altitudes",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.31.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.31.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "OPTION_NOT_APPLICABLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "admit-reveal-scenario",
+      "purpose": "admit reveal scenario",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.32.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.32.request"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.32.request"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "admit-declared-crossings",
+      "purpose": "admit declared crossings",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.33.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.33.request"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.33.request"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-crossings-outside-their-shape",
+      "purpose": "refuse crossings outside their shape",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": {
+                "$document": "corpus",
+                "path": "vectors.34.operation"
+              },
+              "request": {
+                "$document": "corpus",
+                "path": "vectors.34.request"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "edited-contract-admits-its-new-members",
+      "purpose": "a delivery member and request field the edited contract declares are admitted: a vocabulary change is a contract edit, never a language change",
+      "configuration": {
+        "$configuration": "edited"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "find",
+              "conformanceFrame": "declared",
+              "request": {
+                "object": "capability",
+                "verb": "find",
+                "query": "hello",
+                "conformanceField": "declared"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "object": "capability",
+              "verb": "find",
+              "query": "hello",
+              "conformanceField": "declared"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "admitted-contract-refuses-the-edited-members",
+      "purpose": "the same delivery is refused under the admitted contract",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "find",
+              "conformanceFrame": "declared",
+              "request": {
+                "object": "capability",
+                "verb": "find",
+                "query": "hello",
+                "conformanceField": "declared"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    }
+  ]
+}

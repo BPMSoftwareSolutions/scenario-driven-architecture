@@ -81,7 +81,7 @@ jobs:
       - name: Node kernel conformance
         run: npm --prefix languages/typescript test
 
-      - name: Go native SEJ, platform, and conformance package
+      - name: Go native platform and conformance packages
         working-directory: languages/go
         run: go test ./platform ./conformance -count=1
 

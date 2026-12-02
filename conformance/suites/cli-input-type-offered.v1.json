@@ -1,0 +1,126 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/cli-input-type-offered.v1",
+  "operation": "sda-kernel-cli-input-type-offered.v1",
+  "subject": {
+    "meaning": "Whether the CLI invocation contract offers an input type."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/kernel/cli-invocation-contract.v1.json"
+    },
+    "contract": {
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    },
+    "contract-edited": {
+      "document": "contract",
+      "mergePatch": {
+        "deliveryMembers": [
+          "deliveryType",
+          "operation",
+          "request",
+          "observation",
+          "envelopeId",
+          "conformanceFrame"
+        ],
+        "requestSchema": {
+          "properties": {
+            "conformanceField": {
+              "type": "string"
+            }
+          }
+        },
+        "inputTypes": [
+          "json",
+          "text",
+          "number",
+          "boolean",
+          "conformance-type"
+        ]
+      }
+    }
+  },
+  "configurations": {
+    "admitted": {
+      "contract": {
+        "$document": "contract"
+      }
+    },
+    "edited": {
+      "contract": {
+        "$document": "contract-edited"
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "a-vocabulary-edit-restates-its-arrays",
+      "question": "How does the edited contract add a delivery member and an input type?",
+      "ruling": "its merge patch restates deliveryMembers and inputTypes whole, with the added entry last",
+      "rationale": "A JSON merge patch replaces an array rather than extending it; restating keeps the edit declarative. A change to the contract's arrays is a change to this variant too."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "input-type-json-offered",
+      "purpose": "input type json offered",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "inputType": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.0.inputType"
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "input-type-yaml-refused",
+      "purpose": "input type yaml refused",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "inputType": {
+              "$document": "corpus",
+              "path": "vocabularyVectors.1.inputType"
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "edited-contract-offers-its-new-input-type",
+      "purpose": "an input type the edited contract declares is offered",
+      "configuration": {
+        "$configuration": "edited"
+      },
+      "steps": [
+        {
+          "input": {
+            "inputType": "conformance-type"
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    }
+  ]
+}
