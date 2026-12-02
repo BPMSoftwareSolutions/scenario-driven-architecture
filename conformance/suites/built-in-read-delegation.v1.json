@@ -1,0 +1,228 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/built-in-read-delegation.v1",
+  "operation": "sda-kernel-built-in-read-delegation.v1",
+  "subject": {
+    "meaning": "Declared-read port rule D14, on the port provider's host: the built-in read step sends its input, a declared-read-request.v1, unchanged to the host's builtInRead and answers what it read as its outcome value; a read the host refuses is the step's refusal, and an input that is not a request object is refused before the host is asked. The host's builtInRead is a declared stub whose answers each vector declares in its configuration."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "decisions": [
+    {
+      "id": "a-separate-operation-for-the-bound-host",
+      "question": "Why is the step on a bound host its own operation rather than more vectors of sda-kernel-built-in-read.v1?",
+      "ruling": "A binding builds its factory argument one way: built-in-read-step.v1 creates the step on the vector configuration as JSON (no host, or a host without a callable builtInRead), and this suite creates it on a host whose builtInRead is a stub collaborator answering from the configuration. sda-kernel-built-in-read-delegation.v1 names the second binding of the same provider.",
+      "rationale": "The bridge protocol fixes each argument's kind per binding; a JSON host can never carry a callable, and a stub host is always bound."
+    },
+    {
+      "id": "csharp-and-java-do-not-bind-the-bound-host",
+      "question": "Which targets hold the bound host?",
+      "ruling": "node and python. csharp creates the step on a CarrierContext, a class whose host member a stub collaborator cannot fill (a stub fills a delegate or an interface parameter), so the suite reports it not embodied; java has no built-in read step (D14 is not in the java kernel; see DeclaredReadDeliveryConformanceSuite's record).",
+      "rationale": "Not embodied is reported as data; the parity entry that closes csharp is a host interface (or a delegate parameter) for builtInRead."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-step-answers-what-the-host-read",
+      "purpose": "The request reaches builtInRead unchanged and its result is the outcome value.",
+      "configuration": {
+        "value": {
+          "builtInRead": [
+            {
+              "match": [
+                {
+                  "readId": "execution-delivery"
+                }
+              ],
+              "value": {
+                "recordsets": [
+                  [
+                    {
+                      "default_target": "built-in-read-target"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:built-in-read",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "readId": "execution-delivery"
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "recordsets": [
+                  [
+                    {
+                      "default_target": "built-in-read-target"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:built-in-read",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            },
+            "calls": {
+              "host.builtInRead": [
+                [
+                  {
+                    "readId": "execution-delivery"
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "every-member-of-the-request-reaches-the-host",
+      "purpose": "The request crosses whole: read id, authority, input and options.",
+      "configuration": {
+        "value": {
+          "builtInRead": [
+            {
+              "value": {
+                "recordsets": [
+                  [
+                    {
+                      "default_target": "built-in-read-target"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:built-in-read",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "readId": "capability-authority",
+            "authorityId": "sda-kernel-boot-data-access.v1",
+            "input": {
+              "capabilityId": "alpha"
+            },
+            "options": {
+              "documents": false,
+              "retainObjects": false
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "recordsets": [
+                  [
+                    {
+                      "default_target": "built-in-read-target"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:built-in-read",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            },
+            "calls": {
+              "host.builtInRead": [
+                [
+                  {
+                    "readId": "capability-authority",
+                    "authorityId": "sda-kernel-boot-data-access.v1",
+                    "input": {
+                      "capabilityId": "alpha"
+                    },
+                    "options": {
+                      "documents": false,
+                      "retainObjects": false
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-read-the-host-refuses-is-the-steps-refusal",
+      "purpose": "The host's refusal crosses unchanged.",
+      "configuration": {
+        "value": {
+          "builtInRead": [
+            {
+              "refusal": "DATA_ACCESS_READ_NOT_DECLARED:capability-closure"
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "readId": "capability-closure"
+          },
+          "expected": {
+            "refusal": "DATA_ACCESS_READ_NOT_DECLARED:capability-closure",
+            "calls": {
+              "host.builtInRead": [
+                [
+                  {
+                    "readId": "capability-closure"
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-input-that-is-not-a-request-is-refused-before-the-host-is-asked",
+      "purpose": "A request that is not an object never reaches the host.",
+      "configuration": {
+        "value": {
+          "builtInRead": [
+            {
+              "value": {
+                "recordsets": [
+                  [
+                    {
+                      "default_target": "built-in-read-target"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:built-in-read",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": [
+            "execution-delivery"
+          ],
+          "expected": {
+            "refusal": "DECLARED_READ_REQUEST_INVALID",
+            "calls": {}
+          }
+        }
+      ]
+    }
+  ]
+}

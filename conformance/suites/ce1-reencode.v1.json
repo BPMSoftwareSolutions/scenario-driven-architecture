@@ -1,0 +1,573 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/ce1-reencode.v1",
+  "operation": "sda-kernel-ce1-reencode.v1",
+  "subject": {
+    "meaning": "Encoding what CE1 bytes decode to gives the declared bytes: the same bytes for a canonical record, and the canonical id for a deprecated enum id.",
+    "authority": [
+      "conformance/corpus/kernel/canonical-encoding.v1.json",
+      "docs/sidefx-protocol-layer-foundations-plan-2026-09-24.md section 4"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/kernel/canonical-encoding.v1.json"
+    }
+  },
+  "configurations": {
+    "any": {
+      "recordType": "any",
+      "recordTypes": {
+        "$document": "corpus",
+        "path": "recordTypes"
+      },
+      "dictionaries": {
+        "$document": "corpus",
+        "path": "dictionaries"
+      }
+    },
+    "timed": {
+      "recordType": "timed",
+      "recordTypes": {
+        "$document": "corpus",
+        "path": "recordTypes"
+      },
+      "dictionaries": {
+        "$document": "corpus",
+        "path": "dictionaries"
+      }
+    },
+    "signalled": {
+      "recordType": "signalled",
+      "recordTypes": {
+        "$document": "corpus",
+        "path": "recordTypes"
+      },
+      "dictionaries": {
+        "$document": "corpus",
+        "path": "dictionaries"
+      }
+    },
+    "observed": {
+      "recordType": "observed",
+      "recordTypes": {
+        "$document": "corpus",
+        "path": "recordTypes"
+      },
+      "dictionaries": {
+        "$document": "corpus",
+        "path": "dictionaries"
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "byte-length-and-digest-restate-the-text",
+      "question": "The corpus declares byteLength and sha256 beside each expected canonical text. Are they compared?",
+      "ruling": "No. The canonical text is compared exactly as a JSON string; its UTF-8 byte length and SHA-256 are functions of that text and are not compared again.",
+      "rationale": "Restated data (testing.md rule 1): a target whose text equals the declared text has the declared length and digest.",
+      "evidence": "conformance/corpus/kernel/canonical-encoding.v1.json vectors[*].expected.byteLength and expected.sha256"
+    },
+    {
+      "id": "the-corpus-counts-are-not-a-check",
+      "question": "The corpus counts its vectors by family and category, and every runner asserted the counts. Is that a conformance check?",
+      "ruling": "No. Every corpus vector is named by path in exactly one suite per law it states; the counts restate the corpus.",
+      "rationale": "A count of declared vectors checks the document, not a kernel."
+    },
+    {
+      "id": "one-operation-per-law",
+      "question": "The corpus families (normalize, roundtrip, decode, refuse) each assert several laws in one vector. How do they become suites of one operation?",
+      "ruling": "Each law is its own operation and suite, and a corpus vector appears in every suite whose law it states, under its own vectorId: canonical-record-normalize (normalize: input to canonical text and the canonical text a fixed point; roundtrip: the fixed point; refuse at normalize: the refusal), canonical-record-normalize-bytes (the refusals declared on input bytes), ce1-encode (normalize and roundtrip: encode(read(text)) = ce1Hex), ce1-decode (normalize and roundtrip: write(decode(ce1Hex)) = canonical; decode: the canonical text or the refusal; refuse at decode: the refusal) and ce1-reencode (decode: encode(decode(ce1Hex)) = reencodedHex; roundtrip: encode(decode(ce1Hex)) = ce1Hex, which only the python runner asserted).",
+      "rationale": "A suite holds one declared operation; the laws L1 (decode of encode), L2 (encode of decode), L3 (equal records, equal bytes) and L6 (an undeclared enum id fails closed) are the same vectors seen through each operation."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "enum-decode-deprecated-id",
+      "purpose": "Deprecated id 4 decodes to its canonical value; re-encoding emits id 2.",
+      "configuration": {
+        "$configuration": "signalled"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.117.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.117.expected.reencodedHex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "enum-decode-deprecated-two-byte-id",
+      "purpose": "Deprecated id 201 decodes to \"stop\" and re-encodes as id 3.",
+      "configuration": {
+        "$configuration": "signalled"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.118.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.118.expected.reencodedHex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "enum-decode-unknown-tag-preserved",
+      "purpose": "The unknown tag decodes to its value and re-encodes identically.",
+      "configuration": {
+        "$configuration": "signalled"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.119.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.119.expected.reencodedHex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "presence-nested-null-roundtrip",
+      "purpose": "A nested member holding null encodes as a key followed by the null tag; absence is not encoded at all.",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.4.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.4.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "presence-typed-nulls-roundtrip",
+      "purpose": "Null at every kind of declared position (timestamp, enum, nested record member) round-trips as 0x00.",
+      "configuration": {
+        "$configuration": "observed"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.11.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.11.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nested-mixed-array-roundtrip",
+      "purpose": "One of every untyped tag in one array.",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.92.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.92.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nested-empties-roundtrip",
+      "purpose": "Empty containers at several depths.",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.93.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.93.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nested-map-in-map-roundtrip",
+      "purpose": "Maps nested in maps and arrays.",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.103.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.103.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "enum-two-byte-id-roundtrip",
+      "purpose": "Id 200 is a two-byte varint (C8 01).",
+      "configuration": {
+        "$configuration": "signalled"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.114.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.114.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "enum-unknown-non-ascii-roundtrip",
+      "purpose": "An unknown value's length counts UTF-8 bytes.",
+      "configuration": {
+        "$configuration": "signalled"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.115.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.115.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "enum-unknown-empty-roundtrip",
+      "purpose": "The empty string is an unknown value like any other.",
+      "configuration": {
+        "$configuration": "signalled"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.116.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.116.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "timestamp-epoch-and-pre-1970-roundtrip",
+      "purpose": "Epoch 0, one millisecond before it (zigzag 1) and a leap day.",
+      "configuration": {
+        "$configuration": "timed"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.127.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.127.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "bounds-zigzag-one-byte",
+      "purpose": "Zigzag values 0..127 fit one byte: 63 -> 7E, -64 -> 7F.",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.136.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.136.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "bounds-zigzag-two-and-three-bytes",
+      "purpose": "64 and -65 need two bytes; 8191/-8192 are the last two-byte values; 8192 needs three.",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.137.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.137.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "bounds-double-roundtrip",
+      "purpose": "Canonical doubles: non-integral values, the integral double 1e+21 and the smallest subnormal, big-endian.",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.138.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.138.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "bounds-string-length-127-128",
+      "purpose": "A 127-byte string has a one-byte length (7F); 128 bytes needs two (80 01).",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.140.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.140.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "bounds-array-count-128",
+      "purpose": "An array of 128 items has a two-byte count.",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.141.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.141.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "bounds-length-counts-utf8-bytes",
+      "purpose": "Lengths count UTF-8 bytes: U+1F600 + U+00E9 is 6 bytes (not 3 UTF-16 units or 2 code points).",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.142.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.142.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "bounds-timestamp-min-max",
+      "purpose": "The first and last canonical timestamps.",
+      "configuration": {
+        "$configuration": "timed"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.143.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.143.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "bounds-map-key-order-utf16-not-utf8",
+      "purpose": "Key bytes follow UTF-16 order (b, U+1F600, U+FFFF) although U+FFFF (EF BF BF) precedes U+1F600 (F0 ...) in UTF-8 byte order.",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.155.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.155.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-wire-dictionary-digest-is-data",
+      "purpose": "A member named dictionaryDigest is an ordinary string member; CE1 pins no dictionary.",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.163.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.163.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-wire-graph-refs-are-data",
+      "purpose": "canonicalGraphDigest, cellRef and occurrence are ordinary members: no graph-local symbol table is consulted.",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.164.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.164.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-wire-frame-member-opaque",
+      "purpose": "A member named frame holding base64 text stays a string; nothing is decoded.",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.166.expected.ce1Hex"
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.166.expected.ce1Hex"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -52,13 +52,6 @@ public final class ProviderRequirementsConformanceSuite {
             suite.run("provider requirements: " + vector.get("vectorId"), () -> replay(vector, sources));
         }
 
-        suite.run("provider requirements: outside a delivery's carrier the port refuses", () -> {
-            SemanticExecutionGraphScheduler.Provider provider = ResidentHarness.providers().get(PORT);
-            IllegalStateException refused = Conformance.expectThrows(IllegalStateException.class,
-                () -> provider.execute(Map.of("capabilityId", "graph-compilation-fixture"), null), "refusal");
-            assertEquals("PROVIDER_REQUIREMENTS_NOT_BOUND", refused.getMessage(), "refusal");
-        });
-
         suite.run("provider requirements: the built-in registry binds the port by its overlay rule", () -> {
             boolean bound = false;
             for (Object rule : array(MechanicRegistry.read(Conformance.root(), null).get("overlayBindings"))) {

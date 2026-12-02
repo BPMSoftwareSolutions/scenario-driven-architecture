@@ -21,7 +21,6 @@ public final class KernelConformanceSuite {
     private record Entry(String label, Area area) {}
 
     private static final List<Entry> AREAS = List.of(
-        new Entry("CANONICAL ENCODING", CanonicalEncodingConformanceSuite::register),
         new Entry("EXECUTION FACT ENVELOPE", ExecutionFactEnvelopeConformanceSuite::register),
         new Entry("EXECUTION PATTERN", ExecutionPatternConformanceSuite::register),
         new Entry("COMPILED PLAN CACHE", CompiledPlanCacheConformanceSuite::register),

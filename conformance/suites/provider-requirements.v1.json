@@ -1,0 +1,43 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/provider-requirements.v1",
+  "operation": "sda-kernel-provider-requirements.v1",
+  "subject": {
+    "meaning": "The kernel's own sda-kernel-provider-requirements.v1 port, created on a delivery's carrier (the vector's configuration), answers what a capability's plan binds before anything executes it. Created outside a delivery's carrier there is no session to compile on, and the port refuses.",
+    "authority": [
+      "kernel/semantic-authority/execution/provider-requirements.semantic-authority.json Q1",
+      "conformance/corpus/provider-requirements/provider-requirements.v1.json"
+    ]
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/provider-requirements-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "decisions": [
+    {
+      "id": "the-corpus-carrier-vectors-stay-native",
+      "question": "The corpus's three vectors create the port on a carrier whose declared reads answer the compile fixture's sources and a run-declared-graph runner. Why are they not vectors of this suite?",
+      "ruling": "They stay in the native runners until every kernel creates the port on a carrier from declared data: the carrier is a different native shape in each kernel (node: a readAuthority function answering authority bundles; python: a DataAccess over a read function answering declared-read results; csharp: a CarrierContext over a DataAccess; java: a DeclaredReads over a declared estate), and the host provider authority is a file path the port reads.",
+      "rationale": "A stub collaborator answers one call shape; four carrier shapes would make the suite restate each kernel. The parity entry that closes this is one carrier built from a declared-read provider (declared-read-request.v1 to declared-read-result.v1) and a host provider authority document in every kernel."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "outside-a-deliverys-carrier-the-port-refuses",
+      "purpose": "Created with no carrier, the port refuses every request PROVIDER_REQUIREMENTS_NOT_BOUND before it reads anything.",
+      "steps": [
+        {
+          "input": {
+            "capabilityId": "graph-compilation-fixture"
+          },
+          "expected": {
+            "refusal": "PROVIDER_REQUIREMENTS_NOT_BOUND"
+          }
+        }
+      ]
+    }
+  ]
+}

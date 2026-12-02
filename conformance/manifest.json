@@ -79,6 +79,11 @@
       "schema": "https://schemas.scenario-driven.dev/kernel/graph-symbol-table.v1.schema.json",
       "file": "conformance/execution-graph/graph-symbol-table.v1.json",
       "description": "The graph symbol table expectation: tables, digests, index assertions and inline projections the graph-symbol-table suite names by reference."
+    },
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/kernel-canonical-encoding-conformance.v1.schema.json",
+      "file": "conformance/corpus/kernel/canonical-encoding.v1.json",
+      "description": "The canonical record and CE1 corpus: the rules, failure codes, test-local declarations and vectors the canonical encoding suites name by path."
     }
   ],
   "suites": [

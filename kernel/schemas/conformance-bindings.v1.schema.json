@@ -167,7 +167,7 @@
       }
     },
     "argument": {
-      "description": "One positional argument of the provider call: a member of the step's input or of the vector's configuration (the whole document when no path is given), or a literal.",
+      "description": "One positional argument of the provider call: a member of the step's input or of the vector's configuration (the whole document when no path is given), a literal, the native result of a nested call, or a declared stub collaborator.",
       "oneOf": [
         {
           "type": "object",
@@ -204,8 +204,157 @@
               "$ref": "#/$defs/encoding"
             }
           }
+        },
+        {
+          "type": "object",
+          "required": [
+            "call"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "call": {
+              "description": "The native result of another export of the same language, evaluated for each step before the call it feeds, so a native value (a parsed record, a declarations object) crosses without a JSON form. providerModule defaults to the operation's own module; providerExport is addressed as an operation's is (python may name a class member, dotted). Its arguments are arguments in this same grammar, so calls nest; absent, it takes none. A refusal inside it is the step's refusal.",
+              "type": "object",
+              "required": [
+                "providerExport"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "providerModule": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "providerExport": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "arguments": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/argument"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "stub"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "stub": {
+              "$ref": "#/$defs/stub"
+            }
+          }
         }
       ]
+    },
+    "stub": {
+      "description": "A declared stub collaborator: a native callable (with answers) or an object of callables (with members) the bridge builds for the parameter it fills, answering from a declared table and recording every call. node: a function, or an object of functions. python: a callable, a coroutine function when async, or an object of them. csharp: a delegate of the parameter's delegate type, returning a Task or ValueTask when that type does; members only for an interface parameter (a dispatch proxy). java: a proxy of the parameter's functional interface, completing a CompletableFuture when the method returns one; members only for an interface parameter. go: a function of the parameter's func type, its error result carrying a refusal; members are not embodied. A parameter the stub cannot fill faults ARGUMENT_NOT_CONVERTIBLE. A stub in factory or initialize arguments lives as long as the instance; one in a step's arguments, for that step. Each call is recorded as the JSON of its arguments (a value without a JSON form, such as a function, is recorded as {\"$native\": true}) under the stub's id, or under <id>.<member> for a member, and the answer reports the calls received while it was answered.",
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "answers": {
+          "$ref": "#/$defs/answers"
+        },
+        "async": {
+          "description": "node and python: the callable is asynchronous (a promise, a coroutine). The typed targets follow the parameter's declared return type instead.",
+          "type": "boolean"
+        },
+        "members": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "answers"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "answers": {
+                "$ref": "#/$defs/answers"
+              },
+              "async": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "answers"
+          ]
+        },
+        {
+          "required": [
+            "members"
+          ]
+        }
+      ]
+    },
+    "answers": {
+      "description": "A stub's answer table, declared here or selected from the step's input or the vector's configuration (so each vector can declare its own). A call is answered by the first entry whose match equals the JSON of its arguments; with none, by the last entry without match; with none, it refuses STUB_UNANSWERED.",
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/answer"
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "from"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "enum": [
+                "input",
+                "configuration"
+              ]
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^[^.]+(?:\\.[^.]+)*$"
+            }
+          }
+        }
+      ]
+    },
+    "answer": {
+      "description": "One entry of a stub's answer table. value: the call returns it, crossing as the target language's JSON value (converted to the declared return type in csharp, java and go). refusal: the call refuses with this message, whose leading code is the refusal's code. Neither: the call returns nothing.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "match": {
+          "description": "The call's arguments as a JSON array, compared as JSON values.",
+          "type": "array"
+        },
+        "value": {},
+        "refusal": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*(?::.*)?$"
+        }
+      },
+      "not": {
+        "required": [
+          "value",
+          "refusal"
+        ]
+      }
     },
     "operation": {
       "type": "object",
@@ -254,15 +403,23 @@
           "description": "With factory: the member of the created instance called for each step. Absent: the instance itself is called.",
           "type": "string",
           "minLength": 1
+        },
+        "result": {
+          "description": "How a byte-array result crosses back as a JSON value. utf-8-text: its strict UTF-8 text (bytes that are not UTF-8 are a fault, never a refusal). hex: its lowercase hexadecimal text. A result that is not bytes faults RESULT_NOT_BYTES. Absent: the result crosses as the target language's JSON value.",
+          "enum": [
+            "utf-8-text",
+            "hex"
+          ]
         }
       }
     },
     "encoding": {
-      "description": "How the selected value crosses into the call. utf-8: a string becomes its UTF-8 bytes. json-text: any JSON value becomes the UTF-8 bytes of its JSON text. base64: a base64 string becomes the bytes it encodes. Absent: the value crosses as the target language's JSON value.",
+      "description": "How the selected value crosses into the call. utf-8: a string becomes its UTF-8 bytes. json-text: any JSON value becomes the UTF-8 bytes of its JSON text. base64: a base64 string becomes the bytes it encodes. hex: a hexadecimal string becomes the bytes it spells. Absent: the value crosses as the target language's JSON value.",
       "enum": [
         "utf-8",
         "json-text",
-        "base64"
+        "base64",
+        "hex"
       ]
     }
   },

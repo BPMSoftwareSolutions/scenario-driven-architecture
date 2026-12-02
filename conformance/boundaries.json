@@ -176,6 +176,45 @@
       ]
     },
     {
+      "id": "canonical-encoding",
+      "authority": "docs/sidefx-protocol-layer-foundations-plan-2026-09-24.md",
+      "statement": "The canonical semantic record and CE1 are declared by one corpus: its rules, failure codes and test-local declarations are authority every kernel's reader, writer and codec answers to, through the canonical encoding suites that name its vectors by path.",
+      "contracts": [
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/kernel-canonical-encoding-conformance.v1.schema.json",
+          "enforcedBy": [
+            "source"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "provider-requirements",
+      "authority": "kernel/semantic-authority/execution/provider-requirements.semantic-authority.json",
+      "statement": "The provider requirements port answers what a capability's plan binds before anything executes it; its request is declared, and every kernel admits it from that contract.",
+      "contracts": [
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/provider-requirements-request.v1.schema.json",
+          "enforcedBy": [
+            "suite-contract"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "declared-read-port",
+      "authority": "docs/decisions/0020-host-authority-is-served-by-a-host-selected-provider.md",
+      "statement": "A delivery's declared reads are served through the declared-read port: the request a read provider admits and the result it returns are declared, and the kernel's built-in read step sends the request it is given to the host unchanged.",
+      "contracts": [
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/declared-read-request.v1.schema.json",
+          "enforcedBy": [
+            "suite-contract"
+          ]
+        }
+      ]
+    },
+    {
       "id": "unenforced-contracts",
       "authority": "docs/testing.md",
       "statement": "Recorded debt: contracts no source, suite, observation or reference enforces yet. An entry leaves when its suite, source or observation lands, or when the contract is retired; the ledger only shrinks.",
@@ -499,12 +538,6 @@
           ]
         },
         {
-          "schema": "https://schemas.scenario-driven.dev/kernel/declared-read-request.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
           "schema": "https://schemas.scenario-driven.dev/kernel/declared-read-result.v1.schema.json",
           "enforcedBy": [
             "ledger"
@@ -619,12 +652,6 @@
           ]
         },
         {
-          "schema": "https://schemas.scenario-driven.dev/kernel/kernel-canonical-encoding-conformance.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
           "schema": "https://schemas.scenario-driven.dev/kernel/language-binding.v1.schema.json",
           "enforcedBy": [
             "ledger"
@@ -686,12 +713,6 @@
         },
         {
           "schema": "https://schemas.scenario-driven.dev/kernel/promised-experience.v2.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/provider-requirements-request.v1.schema.json",
           "enforcedBy": [
             "ledger"
           ]

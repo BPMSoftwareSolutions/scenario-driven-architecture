@@ -12,7 +12,7 @@ import { createDataAccess, DATA_ACCESS_AUTHORITY_GROUND_READ, primeDataAccessAut
 import { bindDeclaredReadProvider, createDeliveryLifetime, DECLARED_READ_PORT_ID, endLifetime, resolveDeclaredReadPort }
   from '../../src/kernel/bootstrap/declared-read-port.mjs';
 import { readKernelBootConfiguration } from '../../src/kernel/bootstrap/runtime-configuration.mjs';
-import { resolvePlatformBinding, resolveSchedulerProviders } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
+import { resolvePlatformBinding } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
 import { randomUUID } from 'node:crypto';
 import { invokeRequestNamedCapability } from '../../runtimes/node/request-named-capability-invocation-provider.mjs';
 import { bindDeclarations, createDeclarationCache, declarationsFor } from '../../src/kernel/bootstrap/declaration-cache.mjs';
@@ -500,14 +500,6 @@ test('a provider the runner and the registry both declare is refused', async () 
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
-});
-
-test('the built-in read step refuses outside the port provider', async () => {
-  // D14: a graph that is not the declared-read port's provider has no
-  // builtInRead, so the step refuses.
-  const step = (await resolveSchedulerProviders(REPOSITORY_ROOT, {}))['sda-kernel-built-in-read.v1'];
-
-  await assert.rejects(step({ readId: 'execution-delivery' }, {}), error => error.message === 'BUILT_IN_READ_NOT_BOUND');
 });
 
 test('a configured capability without a graph source is refused', async () => {
