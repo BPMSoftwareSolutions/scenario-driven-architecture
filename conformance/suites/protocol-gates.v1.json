@@ -1,0 +1,183 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-gates.v1",
+  "operation": "sda-conformance-protocol-gates.v1",
+  "subject": {
+    "meaning": "Two calls of one stub run concurrently and each holds at its own gate: both are recorded before any gate opens, and the gates open in the order the step declares, each once the step is idle; a held call that answers can open another call's gate. The value (each language's concurrent result) is not compared: the sequence is.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-suite.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "tables-by-call-shape",
+      "question": "The concurrent standard-library calls hand the stub different arguments in each language (node's mapping function gets the item and its index, python's and csharp's the item or index, java's suppliers nothing): how does one vector hold each call at its gate?",
+      "ruling": "The step input declares one answer table per call shape (node, byIndex, first and second) and each binding selects the table its call matches. calls are not compared; the sequence is the same in every language.",
+      "rationale": "The suite holds the gate protocol, not the standard-library call, so the per-shape tables are data, like the per-target plans the memory loader suite carries."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "held-calls-open-in-declared-order",
+      "purpose": "Both calls are held before either answers, and the bridge opens the second call's gate before the first's.",
+      "observe": [],
+      "steps": [
+        {
+          "input": {
+            "items": [
+              0,
+              1
+            ],
+            "answers": {
+              "node": [
+                {
+                  "match": [
+                    0,
+                    0
+                  ],
+                  "hold": "first",
+                  "value": "a"
+                },
+                {
+                  "match": [
+                    1,
+                    1
+                  ],
+                  "hold": "second",
+                  "value": "b"
+                }
+              ],
+              "byIndex": [
+                {
+                  "match": [
+                    0
+                  ],
+                  "hold": "first",
+                  "value": "a"
+                },
+                {
+                  "match": [
+                    1
+                  ],
+                  "hold": "second",
+                  "value": "b"
+                }
+              ],
+              "first": [
+                {
+                  "hold": "first",
+                  "value": "a"
+                }
+              ],
+              "second": [
+                {
+                  "hold": "second",
+                  "value": "b"
+                }
+              ]
+            }
+          },
+          "gates": [
+            "second",
+            "first"
+          ],
+          "expected": {
+            "value": {},
+            "sequence": [
+              "visit",
+              "visit",
+              "release:second",
+              "release:first"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-held-call-opens-another-call-gate",
+      "purpose": "The second call holds at its gate and, once that opens, its answer opens the first call's gate: no declared order names the first gate.",
+      "observe": [],
+      "steps": [
+        {
+          "input": {
+            "items": [
+              0,
+              1
+            ],
+            "answers": {
+              "node": [
+                {
+                  "match": [
+                    0,
+                    0
+                  ],
+                  "hold": "first",
+                  "value": "a"
+                },
+                {
+                  "match": [
+                    1,
+                    1
+                  ],
+                  "hold": "second",
+                  "release": [
+                    "first"
+                  ],
+                  "value": "b"
+                }
+              ],
+              "byIndex": [
+                {
+                  "match": [
+                    0
+                  ],
+                  "hold": "first",
+                  "value": "a"
+                },
+                {
+                  "match": [
+                    1
+                  ],
+                  "hold": "second",
+                  "release": [
+                    "first"
+                  ],
+                  "value": "b"
+                }
+              ],
+              "first": [
+                {
+                  "hold": "first",
+                  "value": "a"
+                }
+              ],
+              "second": [
+                {
+                  "hold": "second",
+                  "release": [
+                    "first"
+                  ],
+                  "value": "b"
+                }
+              ]
+            }
+          },
+          "gates": [
+            "second"
+          ],
+          "expected": {
+            "value": {},
+            "sequence": [
+              "visit",
+              "visit",
+              "release:second",
+              "release:first"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

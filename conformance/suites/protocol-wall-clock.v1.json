@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-wall-clock.v1",
+  "operation": "sda-conformance-protocol-wall-clock.v1",
+  "subject": {
+    "meaning": "A declared wall clock (at 2026-01-01T00:00:00Z, step PT1.5S, read as text) answers each reading as the RFC 3339 text of at plus step for each earlier reading, with milliseconds and Z, in every language.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-suite.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "readings-step-from-at",
+      "purpose": "Three readings, one and a half seconds apart.",
+      "steps": [
+        {
+          "input": null,
+          "keep": "clock",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {},
+          "invoke": "read",
+          "expected": {
+            "value": "2026-01-01T00:00:00.000Z"
+          }
+        },
+        {
+          "input": {},
+          "invoke": "read",
+          "expected": {
+            "value": "2026-01-01T00:00:01.500Z"
+          }
+        },
+        {
+          "input": {},
+          "invoke": "read",
+          "expected": {
+            "value": "2026-01-01T00:00:03.000Z"
+          }
+        }
+      ]
+    }
+  ]
+}

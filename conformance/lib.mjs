@@ -237,6 +237,51 @@ export function observe(value, paths) {
   return Object.fromEntries(paths.map(dotted => [dotted, select(dotted)]));
 }
 
+/** The outcome paths a vector compares without order: its own unordered list, else the suite's, else none. */
+export function unorderedPaths(suite, vector) {
+  return vector.unordered ?? suite.unordered;
+}
+
+const canonicalText = value => JSON.stringify(value, (_, member) => member !== null && typeof member === 'object' && !Array.isArray(member)
+  ? Object.fromEntries(Object.keys(member).sort().map(key => [key, member[key]])) : member);
+const byCodeUnits = (left, right) => left < right ? -1 : left > right ? 1 : 0;
+
+/**
+ * An outcome (declared or answered) with every unordered path's array put in
+ * one canonical order: by the canonical JSON text of each item, compared by
+ * UTF-16 code units. A string at the path (a captured stream's text) is its
+ * lines, split at line feeds, in that order. A path segment selects the
+ * longest object member its remaining segments spell (so a member named
+ * <id>.<member> or an observed path is one segment), or an array item by
+ * decimal index; a path that selects nothing leaves the outcome as it is.
+ */
+export function unordered(outcome, paths) {
+  const result = structuredClone(outcome);
+  for (const dotted of paths) {
+    const segments = dotted.split('.');
+    let owner = null;
+    let key = null;
+    let current = result;
+    let index = 0;
+    while (index < segments.length) {
+      let found = false;
+      if (Array.isArray(current) && /^(?:0|[1-9][0-9]*)$/u.test(segments[index]) && Number(segments[index]) < current.length) {
+        owner = current; key = Number(segments[index]); current = current[key]; index += 1; found = true;
+      } else if (current !== null && typeof current === 'object' && !Array.isArray(current)) {
+        for (let end = segments.length; end > index; end -= 1) {
+          const member = segments.slice(index, end).join('.');
+          if (Object.hasOwn(current, member)) { owner = current; key = member; current = current[member]; index = end; found = true; break; }
+        }
+      }
+      if (!found) break;
+    }
+    if (index < segments.length || owner === null) continue;
+    if (Array.isArray(current)) owner[key] = [...current].sort((left, right) => byCodeUnits(canonicalText(left), canonicalText(right)));
+    else if (typeof current === 'string') owner[key] = current.split('\n').sort(byCodeUnits);
+  }
+  return result;
+}
+
 export function formatErrors(errors) {
   return (errors ?? []).map(error => `  ${error.instancePath || '/'} ${error.message}${error.params ? ' ' + JSON.stringify(error.params) : ''}`).join('\n');
 }

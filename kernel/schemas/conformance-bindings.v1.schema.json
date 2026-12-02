@@ -167,8 +167,49 @@
       }
     },
     "argument": {
-      "description": "One positional argument of the provider call: a member of the step's input, of the vector's configuration or a path into one of the vector's fresh directories; a literal; the native result of a nested call; a declared stub collaborator; an observer; or a captured text stream.",
+      "description": "One positional argument of the provider call: a member of the step's input, of the vector's configuration or a path into one of the vector's fresh directories; a native value an earlier step kept; a literal; the native result of a nested call; a declared stub collaborator; an observer; a captured text stream; a declared clock; or a cancellation token.",
       "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "from",
+            "path"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "description": "The native value an earlier step of the vector kept under the name (the suite step's keep), passed back in as itself. A name no step kept faults KEPT_NOT_DECLARED.",
+              "const": "kept"
+            },
+            "path": {
+              "$ref": "#/$defs/name"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "clock"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "clock": {
+              "$ref": "#/$defs/clock"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "cancellation"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "cancellation": {
+              "$ref": "#/$defs/cancellation"
+            }
+          }
+        },
         {
           "type": "object",
           "required": [
@@ -312,7 +353,7 @@
           "$ref": "#/$defs/answers"
         },
         "async": {
-          "description": "node and python: the callable is asynchronous (a promise, a coroutine). The typed targets follow the parameter's declared return type instead.",
+          "description": "node and python: the callable is asynchronous (a promise, a coroutine). The typed targets follow the parameter's declared return type instead (a Task, ValueTask or CompletableFuture is answered without blocking, so a hold holds it without a thread).",
           "type": "boolean"
         },
         "members": {
@@ -358,28 +399,12 @@
           }
         },
         {
-          "type": "object",
-          "required": [
-            "from"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "from": {
-              "enum": [
-                "input",
-                "configuration"
-              ]
-            },
-            "path": {
-              "type": "string",
-              "pattern": "^[^.]+(?:\\.[^.]+)*$"
-            }
-          }
+          "$ref": "#/$defs/selection"
         }
       ]
     },
     "answer": {
-      "description": "One entry of a stub's answer table. value: the call returns it, crossing as the target language's JSON value (converted to the declared return type in csharp, java and go). refusal: the call refuses with this message, whose leading code is the refusal's code. Neither: the call returns nothing. call: the entry answers only the stub's (or member's) call of this 0-based index.",
+      "description": "One entry of a stub's answer table. value: the call returns it, crossing as the target language's JSON value (converted to the declared return type in csharp, java and go). refusal: the call refuses with this message, whose leading code is the refusal's code. invoke: the call answers what a native callable it received answers. Neither: the call returns nothing. call: the entry answers only the stub's (or member's) call of this 0-based index. A call takes effect in this order: it is recorded (calls, sequence); it waits at its hold until that gate opens; the clocks its advance names advance; the gates its release names open; its invoke runs; it answers.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -389,19 +414,314 @@
         },
         "value": {},
         "refusal": {
-          "type": "string",
-          "pattern": "^[A-Z][A-Z0-9_]*(?::.*)?$"
+          "description": "The refusal the call raises: its message (whose leading code is the refusal's code), or an object adding the details and exit code the refusal carries, which a bridge reports when the refusal is the step's.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/refusalMessage"
+            },
+            {
+              "type": "object",
+              "required": [
+                "message"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "$ref": "#/$defs/refusalMessage"
+                },
+                "details": {},
+                "exitCode": {
+                  "type": "integer"
+                }
+              }
+            }
+          ]
         },
         "call": {
           "type": "integer",
           "minimum": 0
+        },
+        "hold": {
+          "description": "A gate: the call is recorded when it happens and answers only once the gate opens. A gate opens when a call's release names it, or when the bridge opens it in the step's declared gates order. Only a step that declares gates (conformance-suite.v1) may hold; a hold elsewhere faults GATE_NOT_DECLARED. node and python hold an asynchronous stub without blocking; a synchronous stub blocks the calling thread (python, csharp, java, go), so a gated step's call runs off the bridge's own thread.",
+          "$ref": "#/$defs/name"
+        },
+        "release": {
+          "description": "Gates the call opens when it answers (after its own hold, so a held call opens them only once its own gate opened), in order. Each gate that opens is listed in the step's sequence as release:<gate>; a gate already open opens nothing.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "advance": {
+          "description": "Declared clocks the call advances when it answers (after its hold), by id: each later reading of that clock is this much later. A duration in milliseconds, or ISO 8601 PT…H…M…S.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/duration"
+          }
+        },
+        "invoke": {
+          "description": "The 0-based index of one of the call's own arguments, a native callable (or, with member, an object whose member is called): the stub calls it with arguments and answers what it answers; its refusal is the stub's. An asynchronous result is awaited where the stub is asynchronous and returned as it is otherwise.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "member": {
+          "description": "With invoke: the member of that argument to call, named as the suite writes it (camelCase); csharp and go also find it with its first letter upper case, python as snake_case.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "arguments": {
+          "description": "With invoke: the arguments of that call, in this same argument grammar (a literal, a member of the step's input, a stub, an observer, a clock...); absent, none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argument"
+          }
         }
       },
-      "not": {
-        "required": [
-          "value",
-          "refusal"
+      "dependentRequired": {
+        "member": [
+          "invoke"
+        ],
+        "arguments": [
+          "invoke"
         ]
+      },
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "value",
+              "refusal"
+            ]
+          }
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "invoke",
+                  "value"
+                ]
+              },
+              {
+                "required": [
+                  "invoke",
+                  "refusal"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "examples": [
+        {
+          "match": [
+            "a"
+          ],
+          "hold": "a",
+          "value": 1
+        },
+        {
+          "release": [
+            "a"
+          ],
+          "advance": {
+            "clock": 50
+          },
+          "value": 2
+        },
+        {
+          "invoke": 1,
+          "member": "register",
+          "arguments": [
+            {
+              "literal": "lease"
+            }
+          ]
+        },
+        {
+          "refusal": {
+            "message": "ENTRY_REFUSED: usage",
+            "details": {
+              "member": "verb"
+            },
+            "exitCode": 2
+          }
+        }
+      ]
+    },
+    "refusalMessage": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*(?::.*)?$"
+    },
+    "name": {
+      "description": "The name of a gate, a kept value or a declared clock.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    },
+    "duration": {
+      "description": "A duration: milliseconds, or ISO 8601 PT…H…M…S.",
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "pattern": "^PT(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?$"
+        }
+      ]
+    },
+    "instant": {
+      "description": "A clock reading as the vector declares it: a number is a monotonic reading in milliseconds (or milliseconds since the epoch where a wall-clock form is read), a string an RFC 3339 instant (or, where a numeric form is read, its milliseconds since the epoch).",
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "format": "date-time"
+        }
+      ]
+    },
+    "clock": {
+      "description": "A declared clock: the native clock reader the parameter takes. Each reading answers the next of instants (the last repeats once they run out), or at plus step for each earlier reading, plus everything a stub's advance added so far. reads names the native form: milliseconds, seconds or nanoseconds (a number in that unit; numeric instants are milliseconds), instant (node Date, python datetime, csharp DateTimeOffset, java Instant, go time.Time), text (the RFC 3339 string). Absent: milliseconds for numeric instants and text for string ones in node and python; the parameter's type in csharp (Func<long>, Func<double>, Func<DateTimeOffset>, Func<DateTime>, Func<string>, TimeProvider), java (LongSupplier, DoubleSupplier, Supplier, InstantSource or java.time.Clock) and go (func() time.Time, func() int64, func() float64, func() time.Duration). A clock object (TimeProvider, java.time.Clock) answers both: its wall reading is the instant, its monotonic timestamp the reading in milliseconds. It lives as long as a stub declared in the same place; its id (default clock) is what a stub's advance names.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/name"
+        },
+        "instants": {
+          "oneOf": [
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/instant"
+              }
+            },
+            {
+              "$ref": "#/$defs/selection"
+            }
+          ]
+        },
+        "at": {
+          "$ref": "#/$defs/instant"
+        },
+        "step": {
+          "$ref": "#/$defs/duration"
+        },
+        "reads": {
+          "enum": [
+            "milliseconds",
+            "seconds",
+            "nanoseconds",
+            "instant",
+            "text"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "instants"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "at"
+                ]
+              },
+              {
+                "required": [
+                  "step"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "at"
+          ],
+          "not": {
+            "required": [
+              "instants"
+            ]
+          }
+        }
+      ],
+      "examples": [
+        {
+          "instants": [
+            0,
+            10,
+            15
+          ]
+        },
+        {
+          "id": "wall",
+          "at": "2026-01-01T00:00:00Z",
+          "step": "PT1S",
+          "reads": "instant"
+        },
+        {
+          "instants": {
+            "from": "input",
+            "path": "clock"
+          },
+          "reads": "seconds"
+        }
+      ]
+    },
+    "cancellation": {
+      "description": "A cancellation token in the language's form: node an AbortSignal, python a token that is called (answering whether it is cancelled) and answers is_set() like an event, csharp a CancellationToken, java a proxy of the parameter's functional interface answering whether it is cancelled (true for a boolean method), go a context.Context. cancelled: already cancelled; live: never cancelled; {gate}: live until that gate opens, then cancelled.",
+      "oneOf": [
+        {
+          "enum": [
+            "cancelled",
+            "live"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "gate"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "gate": {
+              "$ref": "#/$defs/name"
+            }
+          }
+        }
+      ]
+    },
+    "selection": {
+      "description": "A member of the step's input or of the vector's configuration.",
+      "type": "object",
+      "required": [
+        "from"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "enum": [
+            "input",
+            "configuration"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^[^.]+(?:\\.[^.]+)*$"
+        }
       }
     },
     "operation": {
@@ -448,9 +768,47 @@
           }
         },
         "invoke": {
-          "description": "With factory: the member of the created instance called for each step. Absent: the instance itself is called.",
+          "description": "With factory: the member of the created instance called for each step. Absent: the instance itself is called. A member (or an export) that is not callable, a field, property, getter or constant, is read instead, and its value is the answer: a binding reads a static field or constant by naming it as providerExport with no arguments (\"arguments\": []).",
           "type": "string",
           "minLength": 1
+        },
+        "members": {
+          "description": "The members a suite step names with invoke, by that name: the native member called (default the name itself), on what (target, one argument of this grammar, typically a kept value; default the vector's instance, so a factory), with which arguments (absent, none). A step naming a member this table does not declare calls the instance's member of exactly that name with the operation's arguments. A member that is not callable is read (arguments must be empty, else MEMBER_NOT_CALLABLE).",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "member": {
+                "type": "string",
+                "minLength": 1
+              },
+              "target": {
+                "$ref": "#/$defs/argument"
+              },
+              "arguments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/argument"
+                }
+              }
+            }
+          },
+          "examples": [
+            {
+              "close": {
+                "member": "close",
+                "target": {
+                  "from": "kept",
+                  "path": "span"
+                }
+              },
+              "statistics": {
+                "member": "Statistics"
+              }
+            }
+          ]
         },
         "result": {
           "description": "How a byte-array result crosses back as a JSON value. utf-8-text: its strict UTF-8 text (bytes that are not UTF-8 are a fault, never a refusal). hex: its lowercase hexadecimal text. A result that is not bytes faults RESULT_NOT_BYTES. Absent: the result crosses as the target language's JSON value.",

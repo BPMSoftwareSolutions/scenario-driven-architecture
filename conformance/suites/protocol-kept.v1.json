@@ -1,0 +1,77 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-kept.v1",
+  "operation": "sda-conformance-protocol-kept.v1",
+  "subject": {
+    "meaning": "A step keeps its native result, a growable text, and later steps call members of the kept value: two appends, then its text. Only the last step's value is compared; the others answer each language's own result.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-suite.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "append-then-read",
+      "purpose": "The kept value carries what each step appended.",
+      "steps": [
+        {
+          "input": {},
+          "keep": "text",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {
+            "text": "a"
+          },
+          "invoke": "append",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {
+            "text": "bc"
+          },
+          "invoke": "append",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {},
+          "invoke": "read",
+          "expected": {
+            "value": "abc"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-fresh-instance-keeps-its-own",
+      "purpose": "A kept value belongs to its vector's instance: another vector starts from nothing.",
+      "steps": [
+        {
+          "input": {},
+          "keep": "text",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {},
+          "invoke": "read",
+          "expected": {
+            "value": ""
+          }
+        }
+      ]
+    }
+  ]
+}

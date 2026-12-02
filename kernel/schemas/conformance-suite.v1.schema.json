@@ -79,6 +79,10 @@
       "description": "The members of an answer the suite compares, for every vector that does not declare its own. When present, the driver projects the answer's value to an object whose members are these paths, each mapped to the value it selects (null when it selects nothing), before the comparison; every expected value is written in that projected shape, and the authority suite holds it to exactly these members instead of to contracts.output. Absent: the whole value is compared.",
       "$ref": "#/$defs/observe"
     },
+    "unordered": {
+      "description": "The outcome paths every vector that does not declare its own compares without order.",
+      "$ref": "#/$defs/unordered"
+    },
     "configurations": {
       "description": "Named configurations vectors share, referred to by name from a vector's configuration.",
       "type": "object",
@@ -231,6 +235,10 @@
           "description": "The members of an answer this vector compares, overriding the suite's observe.",
           "$ref": "#/$defs/observe"
         },
+        "unordered": {
+          "description": "The outcome paths this vector compares without order, overriding the suite's unordered.",
+          "$ref": "#/$defs/unordered"
+        },
         "environment": {
           "description": "Environment variables the vector's operation runs under: the driver runs the vector in a bridge process started with these variables added to its own environment (one bridge per distinct environment). Either the variables themselves or a document reference to them; documents are resolved before the bridge starts, and the resolved value is an object of string values.",
           "oneOf": [
@@ -279,8 +287,80 @@
         "input": {},
         "expected": {
           "$ref": "#/$defs/outcome"
+        },
+        "observe": {
+          "description": "The members of this step's answer it compares, overriding the vector's and the suite's observe (a member call answering a handle, say, with []).",
+          "$ref": "#/$defs/observe"
+        },
+        "invoke": {
+          "description": "The member this step calls instead of the operation's own call: a name the target's binding declares in its operation's members (which say the native member, its target, a kept value or the vector's instance, and its arguments), else the instance's member of exactly that name. A member that is not callable (a field, property or getter) is read.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "keep": {
+          "description": "The step's native result is kept for the vector's later steps under this name, where a binding argument {\"from\": \"kept\", \"path\": name} passes it back in as itself (a lease, a span, a returned callable, a cached plan). The step still answers the result's JSON form, or {\"$native\": true} when it has none; a later step keeping the same name replaces it, and the instance's release ends every kept value.",
+          "$ref": "#/$defs/name"
+        },
+        "gates": {
+          "description": "The step runs gated: its stubs may hold calls at gates (conformance-bindings.v1 answer hold), and the call runs concurrently with the bridge, which opens these gates in this order, each once the step is idle: the call has not answered, at least one stub call is held at a closed gate, and no call, emission or gate opening has happened for the bridge's quiet interval. A gate a call's release opened is skipped. Every opening is listed in the step's sequence as release:<gate>, so a step compares where each gate opened among the calls, not when. Idle with the order exhausted and a call still held, the step faults GATE_NEVER_RELEASED (and so does a hold that waits past the bridge's bound) instead of hanging. [] declares a gated step whose gates only calls open.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
         }
       }
+    },
+    "name": {
+      "description": "The name of a gate or a kept value.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    },
+    "unordered": {
+      "description": "Paths into a step's outcome whose arrays compare without order, as multisets: each path starts at value (after observe, whose projected members are matched whole), calls, observed, sequence or streams, and then selects object members (a member name may itself contain dots, such as an <id>.<member> key or an observed path) or array items by decimal index. A stream's text at streams.<name> compares as the multiset of its lines (split at line feeds). Both the declared and the answered outcome are reordered the same way before they are compared.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(?:value|calls|observed|sequence|streams)(?:\\..+)?$"
+      }
+    },
+    "refusal": {
+      "description": "The declared refusal: its code, or under message comparison the whole message (CODE:detail). The object form also holds the refusal's details and exit code as JSON values (absent from the answer, never equal); members it does not declare are not compared.",
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*(?::.*)?$"
+        },
+        {
+          "type": "object",
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*(?::.*)?$"
+            },
+            "details": {},
+            "exitCode": {
+              "type": "integer"
+            }
+          }
+        }
+      ],
+      "examples": [
+        "STUB_UNANSWERED",
+        {
+          "code": "ENTRY_REFUSED",
+          "details": {
+            "member": "verb"
+          },
+          "exitCode": 2
+        }
+      ]
     },
     "outcome": {
       "oneOf": [
@@ -314,9 +394,7 @@
           "additionalProperties": false,
           "properties": {
             "refusal": {
-              "type": "string",
-              "pattern": "^[A-Z][A-Z0-9_]*(?::.*)?$",
-              "description": "The declared refusal: its code, or under message comparison the whole message (CODE:detail)."
+              "$ref": "#/$defs/refusal"
             },
             "calls": {
               "$ref": "#/$defs/calls"
@@ -521,7 +599,7 @@
       }
     },
     "sequence": {
-      "description": "Every stub call and observer emission of the step in the order they happened, each named by its id (<id>.<member> for a member), compared as a JSON value when declared; [] declares that none happened.",
+      "description": "Every stub call and observer emission of the step in the order they happened, each named by its id (<id>.<member> for a member), and in a gated step every gate opening as release:<gate>, compared as a JSON value when declared; [] declares that none happened.",
       "type": "array",
       "items": {
         "type": "string",

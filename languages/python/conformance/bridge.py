@@ -22,7 +22,10 @@ import os
 import pathlib
 import re
 import sys
+import threading
+import time
 from collections.abc import Mapping
+from datetime import datetime, timedelta, timezone
 
 ROOT = os.environ["SDA_CONFORMANCE_ROOT"]
 with open(os.environ["SDA_CONFORMANCE_BINDINGS"], encoding="utf-8") as handle:
@@ -31,13 +34,34 @@ sys.path.insert(0, os.path.join(ROOT, BINDINGS["moduleRoot"]))
 OPERATIONS = {operation["providerProfileId"]: operation for operation in BINDINGS["operations"]}
 PROVIDERS: dict = {}
 INSTANCES: dict = {}
-# The collaborators (stubs, observers, out streams) that live as long as an
-# instance: those declared in its factory or initialize arguments.
+# The collaborators (stubs, observers, out streams, clocks) that live as long as
+# an instance: those declared in its factory or initialize arguments.
 INSTANCE_COLLABORATORS: dict = {}
-# Every stub call and observer emission, in order, since the last answer.
+# The native results steps kept, by instance, then by name.
+KEPT: dict = {}
+# Every stub call, observer emission and gate opening, in order, since the last answer.
 SEQUENCE: list = []
 LEADING_CODE = re.compile(r"^([A-Z][A-Z0-9_]*[A-Z0-9])(?![a-z])")
 NATIVE = object()
+MISSING = object()
+# Collaborators record from the provider's own threads in a gated step.
+LOCK = threading.RLock()
+# The step being answered: its request, its operation and its own collaborators;
+# its gates; and a fault a collaborator raised inside the provider (reported
+# instead of its outcome).
+CURRENT: dict = {"request": None, "operation": None, "collaborators": []}
+GATES: dict | None = None
+STEP_FAULT: list = [None]
+# Cancellation tokens waiting for a gate to open, by gate.
+ON_GATE_OPEN: dict = {}
+
+# A gated step opens the next declared gate once it has been idle this long; a
+# hold waits at most HOLD_BOUND; an abandoned call gets ABANDON to unwind.
+QUIET = 0.1
+POLL = 0.005
+ABANDON = 5.0
+HOLD_BOUND = 30.0
+EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
 class Fault(Exception):
@@ -47,11 +71,27 @@ class Fault(Exception):
 
 
 class StubRefusal(RuntimeError):
-    """A declared stub collaborator's refusal; its code is the message's leading code."""
+    """A declared stub collaborator's refusal; its code is the message's leading code,
+    and an object refusal carries its details and exit code."""
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, declared) -> None:
+        message = declared["message"] if isinstance(declared, dict) else declared
         super().__init__(message)
         self.code = re.match(r"^[A-Z][A-Z0-9_]*", message).group(0)
+        if isinstance(declared, dict):
+            if "details" in declared:
+                self.details = copy.deepcopy(declared["details"])
+            if "exitCode" in declared:
+                self.exit_code = declared["exitCode"]
+
+
+def fault_inside(code, message):
+    """A collaborator's fault inside the provider: the step answers it, and the
+    collaborator refuses so the provider unwinds."""
+    with LOCK:
+        if STEP_FAULT[0] is None:
+            STEP_FAULT[0] = Fault(code, message)
+    return StubRefusal(f"{code}: {message}")
 
 
 def select(source, member_path):
@@ -63,6 +103,10 @@ def select(source, member_path):
             return None
         current = current.get(member)
     return current
+
+
+def selected(declared, request):
+    return select(request.get(declared["from"]), declared.get("path"))
 
 
 def encoded(value, encoding):
@@ -125,9 +169,266 @@ def answered_value(value):
     return json_form(value, no_form)
 
 
+def kept_value(value):
+    """A kept result answers its JSON form, or {"$native": true} when it has none."""
+    try:
+        form = answered_value(value)
+        json.dumps(form, allow_nan=False)
+        return form
+    except (Fault, TypeError, ValueError, RecursionError):
+        return {"$native": True}
+
+
 def same_json(left, right) -> bool:
     return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
 
+
+def snake_case(name):
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+
+
+# ---- gates ----
+
+def activity():
+    with LOCK:
+        if GATES is not None:
+            GATES["last"] = time.monotonic()
+
+
+def open_gate(name):
+    with LOCK:
+        fires = ON_GATE_OPEN.pop(name, [])
+    for fire in fires:
+        fire()
+    with LOCK:
+        gates = GATES
+        if gates is None or name in gates["open"]:
+            return
+        gates["open"].add(name)
+        SEQUENCE.append(f"release:{name}")
+        gates["last"] = time.monotonic()
+        gates["events"].setdefault(name, threading.Event()).set()
+
+
+def _held(name):
+    """Registers a hold at a gate of the step: None when the gate is already open."""
+    with LOCK:
+        gates = GATES
+        if gates is None:
+            raise fault_inside("GATE_NOT_DECLARED", f"a call holds at '{name}' in a step that declares no gates")
+        if name in gates["open"]:
+            return None
+        event = gates["events"].setdefault(name, threading.Event())
+        gates["held"].append(name)
+        gates["last"] = time.monotonic()
+        return gates, event
+
+
+def _unheld(gates, name, opened):
+    with LOCK:
+        gates["held"].remove(name)
+        gates["last"] = time.monotonic()
+    if not opened:
+        raise fault_inside("GATE_NEVER_RELEASED", f"'{name}' did not open within {HOLD_BOUND:g} s")
+    if gates["abandoned"]:
+        raise StubRefusal(f"GATE_NEVER_RELEASED: '{name}'")
+
+
+def hold(name):
+    """A synchronous hold: the calling thread waits until the gate opens."""
+    registered = _held(name)
+    if registered is None:
+        return
+    gates, event = registered
+    opened = False
+    try:
+        opened = event.wait(HOLD_BOUND)
+    finally:
+        _unheld(gates, name, opened or event.is_set())
+
+
+async def hold_async(name):
+    """An asynchronous hold: the coroutine waits without blocking its loop."""
+    registered = _held(name)
+    if registered is None:
+        return
+    gates, event = registered
+    deadline = time.monotonic() + HOLD_BOUND
+    try:
+        while not event.is_set() and time.monotonic() < deadline:
+            await asyncio.sleep(POLL)
+    finally:
+        _unheld(gates, name, event.is_set())
+
+
+def gated(request, run):
+    """A gated step: the call runs on its own thread while the bridge opens the
+    declared gates in order, each once the step is idle (the call has not settled,
+    a call is held, and nothing happened for the quiet interval). Idle with the
+    order exhausted and a call still held, the step faults GATE_NEVER_RELEASED."""
+    global GATES
+    gates = {"open": set(), "events": {}, "held": [], "order": list(request["gates"]),
+             "last": time.monotonic(), "abandoned": False}
+    with LOCK:
+        GATES = gates
+    outcome: dict = {}
+
+    def target():
+        try:
+            outcome["value"] = run()
+        except BaseException as error:  # the step's outcome, crossed back to this thread
+            outcome["error"] = error
+
+    worker = threading.Thread(target=target, daemon=True)
+    worker.start()
+    while worker.is_alive():
+        worker.join(POLL)
+        if not worker.is_alive():
+            break
+        with LOCK:
+            if not gates["held"] or time.monotonic() - gates["last"] < QUIET:
+                continue
+            while gates["order"] and gates["order"][0] in gates["open"]:
+                gates["order"].pop(0)
+            following = gates["order"].pop(0) if gates["order"] else None
+            held = list(dict.fromkeys(gates["held"]))
+        if following is not None:
+            open_gate(following)
+            continue
+        with LOCK:
+            if STEP_FAULT[0] is None:
+                STEP_FAULT[0] = Fault("GATE_NEVER_RELEASED", "held at " + ", ".join(f"'{name}'" for name in held))
+            gates["abandoned"] = True
+            events = list(gates["events"].values())
+        for event in events:
+            event.set()
+        worker.join(ABANDON)
+        break
+    # An abandoned call that never unwinds is left behind: the step answers its fault.
+    abandoned = gates["abandoned"] and worker.is_alive()
+    with LOCK:
+        GATES = None
+    if abandoned:
+        return None
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome.get("value")
+
+
+# ---- clocks ----
+
+DURATION = re.compile(r"(\d+(?:\.\d+)?)([HMS])")
+UNIT = {"H": 3_600_000, "M": 60_000, "S": 1000}
+
+
+def milliseconds(duration):
+    if isinstance(duration, (int, float)) and not isinstance(duration, bool):
+        return duration
+    return sum(float(amount) * UNIT[unit] for amount, unit in DURATION.findall(str(duration)))
+
+
+def instant_milliseconds(instant):
+    if isinstance(instant, (int, float)) and not isinstance(instant, bool):
+        return instant
+    parsed = datetime.fromisoformat(str(instant).replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return ((parsed - EPOCH) // timedelta(microseconds=1)) / 1000
+
+
+def wall(now):
+    return EPOCH + timedelta(milliseconds=now)
+
+
+def text_of(now):
+    instant = wall(now)
+    return instant.strftime("%Y-%m-%dT%H:%M:%S.") + f"{instant.microsecond // 1000:03d}Z"
+
+
+def clock_of(declared, request, collaborators):
+    """A declared clock: each reading answers the next instant (the last repeats), or
+    at plus step per earlier reading, plus what stubs advanced it by, in its form."""
+    instants = declared.get("instants")
+    if isinstance(instants, dict):
+        instants = selected(instants, request)
+    if "instants" in declared and (not isinstance(instants, list) or not instants):
+        raise Fault("CLOCK_NOT_DECLARED", "its instants select no list")
+    first = instants[0] if instants is not None else declared.get("at")
+    numeric = isinstance(first, (int, float)) and not isinstance(first, bool)
+    form = declared.get("reads") or ("milliseconds" if numeric else "text")
+    clock = {"kind": "clock", "id": declared.get("id", "clock"), "readings": 0, "advanced": 0}
+    collaborators.append(clock)
+
+    def read(*_, **__):
+        with LOCK:
+            reading = clock["readings"]
+            clock["readings"] += 1
+            advanced = clock["advanced"]
+        if instants is not None:
+            base = instant_milliseconds(instants[min(reading, len(instants) - 1)])
+        else:
+            base = instant_milliseconds(declared["at"]) + reading * milliseconds(declared.get("step", 0))
+        now = base + advanced
+        if form == "seconds":
+            return now / 1000
+        if form == "nanoseconds":
+            return now * 1_000_000
+        if form == "instant":
+            return wall(now)
+        if form == "text":
+            return text_of(now)
+        return now
+    return read
+
+
+def advance_clocks(advance):
+    request = CURRENT["request"] or {}
+    every = INSTANCE_COLLABORATORS.get(request.get("instance"), []) + CURRENT["collaborators"]
+    for clock_id, by in advance.items():
+        clock = next((c for c in every if c["kind"] == "clock" and c["id"] == clock_id), None)
+        if clock is None:
+            raise fault_inside("CLOCK_NOT_DECLARED", f"a stub advances the undeclared clock '{clock_id}'")
+        with LOCK:
+            clock["advanced"] += milliseconds(by)
+
+
+# ---- cancellation ----
+
+class CancellationToken:
+    """A cancellation token: called, it answers whether it is cancelled; it answers
+    is_set() and wait() like an event."""
+
+    def __init__(self, cancelled=False):
+        self._event = threading.Event()
+        if cancelled:
+            self._event.set()
+
+    def __call__(self, *_, **__):
+        return self._event.is_set()
+
+    def is_set(self):
+        return self._event.is_set()
+
+    def set(self):
+        self._event.set()
+
+    def wait(self, timeout=None):
+        return self._event.wait(timeout)
+
+    @property
+    def cancelled(self):
+        return self._event.is_set()
+
+
+def cancellation_of(declared):
+    token = CancellationToken(declared == "cancelled")
+    if isinstance(declared, dict):
+        with LOCK:
+            ON_GATE_OPEN.setdefault(declared["gate"], []).append(token.set)
+    return token
+
+
+# ---- stubs, observers, streams ----
 
 def stub_callable(stub_id, declared, request, collaborators):
     """A declared stub collaborator: answers from its table and records every call."""
@@ -137,12 +438,15 @@ def stub_callable(stub_id, declared, request, collaborators):
     stub = {"kind": "stub", "id": stub_id, "received": [], "count": 0}
     collaborators.append(stub)
 
-    def respond(args):
+    def entry_for(args):
         arguments = recorded(list(args))
-        index = stub["count"]
-        stub["count"] += 1
-        stub["received"].append(arguments)
-        SEQUENCE.append(stub_id)
+        with LOCK:
+            index = stub["count"]
+            stub["count"] += 1
+            stub["received"].append(arguments)
+            SEQUENCE.append(stub_id)
+            if GATES is not None:
+                GATES["last"] = time.monotonic()
 
         def matches(candidate):
             return "match" in candidate and same_json(candidate["match"], arguments)
@@ -153,18 +457,53 @@ def stub_callable(stub_id, declared, request, collaborators):
                  or next((c for c in reversed(answers) if "call" not in c and "match" not in c), None))
         if entry is None:
             raise StubRefusal(f"STUB_UNANSWERED: {stub_id} {json.dumps(arguments)}")
+        return entry
+
+    def settle_entry(entry, args):
+        """After its hold: the entry advances its clocks, opens its gates, then answers
+        its value, its refusal, or what the native callable it names answers."""
+        if "advance" in entry:
+            advance_clocks(entry["advance"])
+        for gate in entry.get("release", []):
+            open_gate(gate)
+        if "invoke" in entry:
+            return invoke_argument(stub_id, entry, args)
         if "refusal" in entry:
             raise StubRefusal(entry["refusal"])
         return copy.deepcopy(entry.get("value"))
 
     if declared.get("async") is True:
         async def answer_async(*args, **_):
-            return respond(args)
+            entry = entry_for(args)
+            if "hold" in entry:
+                await hold_async(entry["hold"])
+            result = settle_entry(entry, args)
+            return await result if inspect.isawaitable(result) else result
         return answer_async
 
     def answer_now(*args, **_):
-        return respond(args)
+        entry = entry_for(args)
+        if "hold" in entry:
+            hold(entry["hold"])
+        return settle_entry(entry, args)
     return answer_now
+
+
+def invoke_argument(stub_id, entry, args):
+    """An answer that calls back into a native callable the stub received (or a member of it)."""
+    index = entry["invoke"]
+    owner = args[index] if index < len(args) else None
+    member = entry.get("member")
+    found = owner
+    if member is not None:
+        found = getattr(owner, member, MISSING)
+        if not callable(found):
+            found = getattr(owner, snake_case(member), MISSING)
+    if not callable(found):
+        raise fault_inside("ARGUMENT_NOT_CALLABLE",
+                           f"{stub_id} invokes argument {index}{'.' + member if member else ''}, which is not callable")
+    return found(*arguments_of(entry.get("arguments", []), CURRENT["request"], None, CURRENT["operation"],
+                               CURRENT["collaborators"]))
 
 
 class CollaboratorObject(dict):
@@ -190,8 +529,12 @@ def observer_callable(observer_id, collaborators):
     collaborators.append(observer)
 
     def emit(*args, **_):
-        observer["received"].append(recorded(args[0] if len(args) == 1 else list(args)))
-        SEQUENCE.append(observer_id)
+        emission = recorded(args[0] if len(args) == 1 else list(args))
+        with LOCK:
+            observer["received"].append(emission)
+            SEQUENCE.append(observer_id)
+            if GATES is not None:
+                GATES["last"] = time.monotonic()
     return emit
 
 
@@ -213,6 +556,8 @@ def stream_of(declared, request, collaborators):
     collaborators.append({"kind": "stream", "id": declared["out"], "stream": written, "taken": 0})
     return written
 
+
+# ---- resolution ----
 
 def export_of(operation_id, module_name, export):
     try:
@@ -236,6 +581,12 @@ def arguments_of(declared, request, fallback, operation, collaborators):
         if "stream" in argument:
             values.append(stream_of(argument["stream"], request, collaborators))
             continue
+        if "clock" in argument:
+            values.append(clock_of(argument["clock"], request, collaborators))
+            continue
+        if "cancellation" in argument:
+            values.append(cancellation_of(argument["cancellation"]))
+            continue
         if "call" in argument:
             call = argument["call"]
             exported = export_of(operation["providerProfileId"], call.get("providerModule", operation["providerModule"]),
@@ -246,6 +597,12 @@ def arguments_of(declared, request, fallback, operation, collaborators):
             continue
         if argument.get("from") == "directory":
             values.append(directory_path(request, argument["path"]))
+            continue
+        if argument.get("from") == "kept":
+            kept = KEPT.get(request.get("instance"), {})
+            if argument["path"] not in kept:
+                raise Fault("KEPT_NOT_DECLARED", argument["path"])
+            values.append(kept[argument["path"]])
             continue
         if "literal" in argument:
             value = copy.deepcopy(argument["literal"])
@@ -285,6 +642,15 @@ def call_unchanged(operation, callable_, arguments):
     return result
 
 
+def read_or_call(operation, found, arguments, label):
+    """A member that is not callable (an attribute, a constant) is read; it takes no arguments."""
+    if callable(found):
+        return call_unchanged(operation, found, arguments)
+    if arguments or found is MISSING:
+        raise Fault("MEMBER_NOT_CALLABLE", label)
+    return found
+
+
 def decoded(operation, result):
     """A declared result decoding turns a byte result into text."""
     decoding = operation.get("result")
@@ -300,28 +666,48 @@ def decoded(operation, result):
         raise Fault("RESULT_NOT_UTF8", f"{operation['providerProfileId']}: {error}") from error
 
 
+def instance_of(request, operation, exported):
+    instance = request["instance"]
+    if instance not in INSTANCES:
+        lasting = INSTANCE_COLLABORATORS.setdefault(instance, [])
+        created = call_unchanged(operation, exported, arguments_of(operation.get("factoryArguments"), request,
+                                                                   {"from": "configuration"}, operation, lasting))
+        initialize = operation.get("initialize")
+        if initialize:
+            call_unchanged(operation, member_of(created, initialize["member"], request["operation"]),
+                           arguments_of(initialize.get("arguments", []), request, None, operation, lasting))
+        INSTANCES[instance] = created
+    return INSTANCES[instance]
+
+
 def invoke(request, collaborators):
+    """The step's native result: the operation's own call, or the member the step invokes."""
     operation, exported = provider_of(request["operation"])
+    CURRENT["operation"] = operation
+    if request.get("invoke") is not None:
+        declared = (operation.get("members") or {}).get(request["invoke"])
+        if declared is not None and "target" in declared:
+            target = arguments_of([declared["target"]], request, None, operation, collaborators)[0]
+        elif operation.get("factory") is True:
+            target = instance_of(request, operation, exported)
+        else:
+            raise Fault("MEMBER_NO_TARGET",
+                        f"{request['operation']}: {request['invoke']} names no target and the operation creates no instance")
+        member = declared.get("member", request["invoke"]) if declared is not None else request["invoke"]
+        arguments = arguments_of(declared.get("arguments", []) if declared is not None else operation.get("arguments"),
+                                 request, {"from": "input"}, operation, collaborators)
+        return read_or_call(operation, getattr(target, member, MISSING), arguments, f"{request['operation']}: {member}")
     # A python class is its own constructor, so construct needs nothing more, with or without factory.
     callable_ = exported
     if operation.get("factory") is True:
-        instance = request["instance"]
-        if instance not in INSTANCES:
-            lasting = INSTANCE_COLLABORATORS.setdefault(instance, [])
-            created = call_unchanged(operation, exported, arguments_of(operation.get("factoryArguments"), request,
-                                                                       {"from": "configuration"}, operation, lasting))
-            initialize = operation.get("initialize")
-            if initialize:
-                call_unchanged(operation, member_of(created, initialize["member"], request["operation"]),
-                               arguments_of(initialize.get("arguments", []), request, None, operation, lasting))
-            INSTANCES[instance] = created
-        callable_ = INSTANCES[instance]
+        callable_ = instance_of(request, operation, exported)
         if operation.get("invoke"):
             callable_ = member_of(callable_, operation["invoke"], request["operation"])
         if not callable(callable_):
             raise Fault("FACTORY_RESULT_NOT_CALLABLE", request["operation"])
     arguments = arguments_of(operation.get("arguments"), request, {"from": "input"}, operation, collaborators)
-    return decoded(operation, call_unchanged(operation, callable_, arguments))
+    # A constant export is read as its value.
+    return read_or_call(operation, callable_, arguments, f"{request['operation']}: {operation['providerExport']}")
 
 
 def code_of(error):
@@ -332,27 +718,42 @@ def code_of(error):
     return leading.group(1) if leading else type(error).__name__
 
 
+def refusal_of(error):
+    """A refusal: its code and message, and the details and exit code it carries."""
+    refusal = {"code": code_of(error), "message": str(error)}
+    details = getattr(error, "details", None)
+    if details is not None and not callable(details):
+        refusal["details"] = recorded(details)
+    exit_code = getattr(error, "exit_code", None)
+    if exit_code is None:
+        exit_code = getattr(error, "exitCode", None)
+    if isinstance(exit_code, int) and not isinstance(exit_code, bool):
+        refusal["exitCode"] = exit_code
+    return refusal
+
+
 def drained(collaborators):
     """What the step's collaborators received while it was answered: calls of its stubs,
     emissions of its observers, the order of both, and the text of its out streams;
     nothing for a kind the step does not have."""
-    order = list(SEQUENCE)
-    SEQUENCE.clear()
-    result: dict = {}
+    with LOCK:
+        order = list(SEQUENCE)
+        SEQUENCE.clear()
+        result: dict = {}
 
-    def received(kind):
-        found = [collaborator for collaborator in collaborators if collaborator["kind"] == kind]
-        if not found:
-            return None
-        by_id: dict = {}
-        for collaborator in found:
-            if collaborator["received"]:
-                by_id.setdefault(collaborator["id"], []).extend(collaborator["received"])
-                collaborator["received"] = []
-        return by_id
+        def received(kind):
+            found = [collaborator for collaborator in collaborators if collaborator["kind"] == kind]
+            if not found:
+                return None
+            by_id: dict = {}
+            for collaborator in found:
+                if collaborator["received"]:
+                    by_id.setdefault(collaborator["id"], []).extend(collaborator["received"])
+                    collaborator["received"] = []
+            return by_id
 
-    calls = received("stub")
-    observed = received("observer")
+        calls = received("stub")
+        observed = received("observer")
     if calls is not None:
         result["calls"] = calls
     if observed is not None:
@@ -372,31 +773,53 @@ def drained(collaborators):
 
 
 def answer(request):
+    global CURRENT
     request_id = request.get("requestId", 1)
     if "release" in request:
         INSTANCES.pop(request["release"], None)
         INSTANCE_COLLABORATORS.pop(request["release"], None)
+        KEPT.pop(request["release"], None)
         return {"requestId": request_id, "released": True}
     collaborators: list = []
+    CURRENT = {"request": request, "operation": None, "collaborators": collaborators}
+    STEP_FAULT[0] = None
 
     def every_collaborator():
         return INSTANCE_COLLABORATORS.get(request.get("instance"), []) + collaborators
 
-    try:
-        value = invoke(request, collaborators)
-    except Fault as fault:
-        SEQUENCE.clear()
+    def faulted(fault):
+        with LOCK:
+            SEQUENCE.clear()
         return {"requestId": request_id, "fault": {"code": fault.fault_code, "message": str(fault)}}
-    except Exception as error:  # every exception the provider raises is its refusal
-        return {"requestId": request_id, "refusal": {"code": code_of(error), "message": str(error)}, **drained(every_collaborator())}
+
+    def run():
+        result = invoke(request, collaborators)
+        if request.get("keep") is not None:
+            KEPT.setdefault(request["instance"], {})[request["keep"]] = result
+        return result
+
     try:
-        value = answered_value(value)
+        result = gated(request, run) if isinstance(request.get("gates"), list) else run()
+        if STEP_FAULT[0] is not None:
+            return faulted(STEP_FAULT[0])
+        operation, _ = provider_of(request["operation"])
+        result = decoded(operation, result)
+    except Fault as fault:
+        return faulted(STEP_FAULT[0] or fault)
+    except Exception as error:  # every exception the provider raises is its refusal
+        if STEP_FAULT[0] is not None:
+            return faulted(STEP_FAULT[0])
+        return {"requestId": request_id, "refusal": refusal_of(error), **drained(every_collaborator())}
+    if request.get("keep") is not None:
+        return {"requestId": request_id, "value": kept_value(result), **drained(every_collaborator())}
+    try:
+        value = answered_value(result)
         json.dumps(value, allow_nan=False)
     except Fault as fault:
-        SEQUENCE.clear()
-        return {"requestId": request_id, "fault": {"code": fault.fault_code, "message": str(fault)}}
+        return faulted(fault)
     except (TypeError, ValueError) as error:
-        SEQUENCE.clear()
+        with LOCK:
+            SEQUENCE.clear()
         return {"requestId": request_id, "fault": {"code": "VALUE_NOT_JSON", "message": str(error)}}
     return {"requestId": request_id, "value": value, **drained(every_collaborator())}
 

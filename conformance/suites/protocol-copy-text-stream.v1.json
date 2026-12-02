@@ -62,6 +62,27 @@
           }
         }
       ]
+    },
+    {
+      "vectorId": "lines-compare-without-order",
+      "purpose": "Declared unordered, the copied text compares as the multiset of its lines (unordered streams.copied): the copy keeps its own order, and the declared lines are written in another.",
+      "observe": [],
+      "unordered": [
+        "streams.copied"
+      ],
+      "steps": [
+        {
+          "input": {
+            "text": "beta\nalpha\ngamma\n"
+          },
+          "expected": {
+            "value": {},
+            "streams": {
+              "copied": "alpha\ngamma\nbeta\n"
+            }
+          }
+        }
+      ]
     }
   ]
 }

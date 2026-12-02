@@ -19,6 +19,21 @@
           "description": "The absolute paths of the vector's fresh directories, by name: the driver creates them for the instance before its first step and removes them after it is released. A binding argument from directory selects one.",
           "type": "object",
           "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "invoke": {
+          "description": "The step's invoke (conformance-suite.v1): the member the step calls instead of the operation's own call.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "keep": {
+          "description": "The step's keep: the name the step's native result is kept under for the instance's later steps.",
+          "$ref": "#/$defs/name"
+        },
+        "gates": {
+          "description": "The step's gates: it runs gated, and the bridge opens these gates in order, each when the step is idle.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/name" }
         }
       }
     },
@@ -40,9 +55,12 @@
       "instance": "conformance/execution-graph/mechanics/length.v1#array-length",
       "input": { "expression": { "op": "length", "value": { "op": "literal", "value": [1, 2, 3] } }, "scope": {} }
     },
-    { "requestId": 2, "release": "conformance/execution-graph/mechanics/length.v1#array-length" }
+    { "requestId": 2, "release": "conformance/execution-graph/mechanics/length.v1#array-length" },
+    { "requestId": 3, "operation": "sda-kernel-graph-scheduler.v1", "instance": "graph-scheduler.v1#broadcast", "input": { "request": 1 }, "gates": ["a", "p"], "keep": "result" },
+    { "requestId": 4, "operation": "sda-kernel-command-timeline.v1", "instance": "command-timeline.v1#spans", "input": {}, "invoke": "close" }
   ],
   "$defs": {
-    "requestId": { "type": "integer", "minimum": 1 }
+    "requestId": { "type": "integer", "minimum": 1 },
+    "name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$" }
   }
 }

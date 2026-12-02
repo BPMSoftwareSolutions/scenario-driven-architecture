@@ -134,10 +134,11 @@ for (const { file, suite } of suites) {
         const expected = resolve(step.expected);
         if (declared.input) holds(declared.input, input, `${label} step ${index} input`);
         if (!('value' in expected)) return;
-        if (paths) {
+        const stepPaths = step.observe ?? paths;
+        if (stepPaths) {
           assert.ok(expected.value !== null && typeof expected.value === 'object' && !Array.isArray(expected.value),
             `${label} step ${index}: an observed expected value is an object of the observed paths`);
-          assert.deepEqual(Object.keys(expected.value).sort(), [...paths].sort(),
+          assert.deepEqual(Object.keys(expected.value).sort(), [...stepPaths].sort(),
             `${label} step ${index}: the expected value names exactly the observed paths`);
         } else if (declared.output) holds(declared.output, expected.value, `${label} step ${index} expected value`);
       });

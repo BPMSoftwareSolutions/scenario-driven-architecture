@@ -6,17 +6,18 @@
 //
 // Go cannot load a function by name at run time, so the functions a binding may
 // name are registered in exports, keyed "<providerModule>.<providerExport>", as
-// the go mechanic registry does. Registration names a function and nothing
-// more: which operation it serves and how it is called are the bindings' data,
-// and every call, including a method of a created instance, is made generically
-// by reflection. The standard-library functions registered beside the kernel's
-// let suites exercise the bridge protocol where no kernel entry takes the
-// collaborator yet.
+// the go mechanic registry does. Registration names a function (or a constant,
+// which a binding reads) and nothing more: which operation it serves and how it
+// is called are the bindings' data, and every call, including a method of a
+// created instance, is made generically by reflection. The standard-library
+// functions registered beside the kernel's let suites exercise the bridge
+// protocol where no kernel entry takes the collaborator yet.
 package main
 
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -28,7 +29,11 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
+	"sync"
+	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/openai/scenario-driven-architecture/languages/go/platform"
@@ -39,7 +44,9 @@ var exports = map[string]any{
 	"platform.NewTransformationProgram":      platform.NewTransformationProgram,
 	"platform.LoadTransformationProgram":     platform.LoadTransformationProgram,
 	"platform.CompileSemanticExecutionGraph": platform.CompileSemanticExecutionGraph,
+	"bytes.NewBufferString":                  bytes.NewBufferString,
 	"io.Copy":                                io.Copy,
+	"math.Pi":                                math.Pi,
 	"os.ReadFile":                            os.ReadFile,
 	"regexp.MustCompile":                     regexp.MustCompile,
 	"strings.FieldsFunc":                     strings.FieldsFunc,
@@ -47,6 +54,15 @@ var exports = map[string]any{
 }
 
 var root = os.Getenv("SDA_CONFORMANCE_ROOT")
+
+// A gated step opens the next declared gate once it has been idle this long; a
+// hold waits at most holdBound, and an abandoned call gets abandonWait to unwind.
+const (
+	quietInterval = 100 * time.Millisecond
+	pollInterval  = 5 * time.Millisecond
+	abandonWait   = 5 * time.Second
+	holdBound     = 30 * time.Second
+)
 
 type nestedCall struct {
 	ProviderModule string     `json:"providerModule"`
@@ -70,15 +86,25 @@ type streamDeclaration struct {
 	Out string          `json:"out"`
 }
 
+type clockDeclaration struct {
+	ID       string          `json:"id"`
+	Instants json.RawMessage `json:"instants"`
+	At       json.RawMessage `json:"at"`
+	Step     json.RawMessage `json:"step"`
+	Reads    string          `json:"reads"`
+}
+
 type argument struct {
-	From     string               `json:"from"`
-	Path     *string              `json:"path"`
-	Literal  json.RawMessage      `json:"literal"`
-	Encoding string               `json:"encoding"`
-	Call     *nestedCall          `json:"call"`
-	Stub     *stubDeclaration     `json:"stub"`
-	Observer *observerDeclaration `json:"observer"`
-	Stream   *streamDeclaration   `json:"stream"`
+	From         string               `json:"from"`
+	Path         *string              `json:"path"`
+	Literal      json.RawMessage      `json:"literal"`
+	Encoding     string               `json:"encoding"`
+	Call         *nestedCall          `json:"call"`
+	Stub         *stubDeclaration     `json:"stub"`
+	Observer     *observerDeclaration `json:"observer"`
+	Stream       *streamDeclaration   `json:"stream"`
+	Clock        *clockDeclaration    `json:"clock"`
+	Cancellation json.RawMessage      `json:"cancellation"`
 }
 
 type initialize struct {
@@ -86,31 +112,47 @@ type initialize struct {
 	Arguments []argument `json:"arguments"`
 }
 
+// memberDeclaration is a member a suite step names with invoke: the native
+// member, what it is called on, and its arguments.
+type memberDeclaration struct {
+	Member    string      `json:"member"`
+	Target    *argument   `json:"target"`
+	Arguments *[]argument `json:"arguments"`
+}
+
 type operation struct {
-	ProviderProfileID    string      `json:"providerProfileId"`
-	EffectClassification string      `json:"effectClassification"`
-	ProviderModule       string      `json:"providerModule"`
-	ProviderExport       string      `json:"providerExport"`
-	Factory              bool        `json:"factory"`
-	Construct            bool        `json:"construct"`
-	Initialize           *initialize `json:"initialize"`
-	Invoke               string      `json:"invoke"`
-	Result               string      `json:"result"`
-	Arguments            *[]argument `json:"arguments"`
-	FactoryArguments     *[]argument `json:"factoryArguments"`
+	ProviderProfileID    string                       `json:"providerProfileId"`
+	EffectClassification string                       `json:"effectClassification"`
+	ProviderModule       string                       `json:"providerModule"`
+	ProviderExport       string                       `json:"providerExport"`
+	Factory              bool                         `json:"factory"`
+	Construct            bool                         `json:"construct"`
+	Initialize           *initialize                  `json:"initialize"`
+	Invoke               string                       `json:"invoke"`
+	Members              map[string]memberDeclaration `json:"members"`
+	Result               string                       `json:"result"`
+	Arguments            *[]argument                  `json:"arguments"`
+	FactoryArguments     *[]argument                  `json:"factoryArguments"`
 }
 
 type fault struct{ code, message string }
 
 func (f *fault) Error() string { return f.message }
 
-// stubRefusal is a declared stub collaborator's refusal; Code is the message's leading code.
+// stubRefusal is a declared stub collaborator's refusal; Code is the message's
+// leading code, and Details and ExitCode what an object refusal declares.
 type stubRefusal struct {
-	Code    string
-	message string
+	Code     string
+	Details  any
+	ExitCode *int
+	message  string
 }
 
 func (r *stubRefusal) Error() string { return r.message }
+
+// collaboratorPanic carries a collaborator's refusal out of a function that has
+// no error result, as a stubRefusal panic does.
+type collaboratorPanic struct{ err error }
 
 var stubCode = regexp.MustCompile(`^[A-Z][A-Z0-9_]*`)
 
@@ -118,7 +160,37 @@ func refusalOf(message string) *stubRefusal {
 	return &stubRefusal{Code: stubCode.FindString(message), message: message}
 }
 
-// collaborator is a declared stub, observer or captured out stream of a step or an instance.
+// declaredRefusal is an answer's refusal: its message, or {message, details?, exitCode?}.
+func declaredRefusal(declared any) *stubRefusal {
+	object, ok := declared.(map[string]any)
+	if !ok {
+		message, _ := declared.(string)
+		return refusalOf(message)
+	}
+	message, _ := object["message"].(string)
+	refusal := refusalOf(message)
+	if details, ok := object["details"]; ok {
+		refusal.Details = generic(details)
+	}
+	if code, ok := object["exitCode"].(float64); ok {
+		exit := int(code)
+		refusal.ExitCode = &exit
+	}
+	return refusal
+}
+
+// clockState is a declared clock: its instants or at plus step, its readings so
+// far and what stubs advanced it by, in milliseconds.
+type clockState struct {
+	instants []any
+	at       any
+	step     float64
+	reads    string
+	readings int
+	advanced float64
+}
+
+// collaborator is a declared stub, observer, captured out stream or clock of a step or an instance.
 type collaborator struct {
 	kind     string
 	id       string
@@ -129,10 +201,38 @@ type collaborator struct {
 	text     *string
 	written  *bytes.Buffer
 	taken    int
+	clock    *clockState
 }
 
-// sequence is every stub call and observer emission, in order, since the last answer.
-var sequence []string
+// gateState is the gates of the step being answered.
+type gateState struct {
+	open      map[string]bool
+	waiters   map[string][]chan struct{}
+	held      []string
+	order     []string
+	last      time.Time
+	abandoned bool
+}
+
+// The bridge's shared state, guarded by mu: every stub call, observer emission
+// and gate opening since the last answer (sequence), the gates of the gated
+// step, a fault a collaborator raised inside the provider, the cancellation
+// tokens waiting for a gate, the native results steps kept, and the step being
+// answered (its request, operation and own collaborators).
+var (
+	mu            sync.Mutex
+	sequence      []string
+	gates         *gateState
+	stepFault     *fault
+	gateListeners = map[string][]func(){}
+	keptValues    = map[string]map[string]any{}
+	current       struct {
+		request       any
+		owner         operation
+		collaborators *[]*collaborator
+		lasting       []*collaborator
+	}
+)
 
 var leadingCode = regexp.MustCompile(`^([A-Z][A-Z0-9_]*[A-Z0-9])(?:[^a-z]|$)`)
 
@@ -183,10 +283,44 @@ func report(requestID int64, kind, code, message string) map[string]any {
 	return map[string]any{"requestId": requestID, kind: map[string]any{"code": code, "message": message}}
 }
 
+// refusalReport is a refusal: its code and message, and the details and exit
+// code it carries in exported fields Details and ExitCode.
+func refusalReport(requestID int64, err error) map[string]any {
+	detail := map[string]any{"code": codeOf(err), "message": err.Error()}
+	target := reflect.ValueOf(err)
+	for target.IsValid() && (target.Kind() == reflect.Pointer || target.Kind() == reflect.Interface) && !target.IsNil() {
+		target = target.Elem()
+	}
+	if target.IsValid() && target.Kind() == reflect.Struct {
+		if details := target.FieldByName("Details"); details.IsValid() && details.CanInterface() && !nilish(details) {
+			detail["details"] = generic(details.Interface())
+		}
+		if exit := target.FieldByName("ExitCode"); exit.IsValid() {
+			for exit.Kind() == reflect.Pointer && !exit.IsNil() {
+				exit = exit.Elem()
+			}
+			if exit.Kind() >= reflect.Int && exit.Kind() <= reflect.Int64 {
+				detail["exitCode"] = exit.Int()
+			}
+		}
+	}
+	return map[string]any{"requestId": requestID, "refusal": detail}
+}
+
+func nilish(value reflect.Value) bool {
+	switch value.Kind() {
+	case reflect.Pointer, reflect.Interface, reflect.Map, reflect.Slice, reflect.Func, reflect.Chan:
+		return value.IsNil()
+	}
+	return false
+}
+
 // drained adds what the step's collaborators received while it was answered: calls of
 // its stubs, emissions of its observers, the order of both, and the text of its out
 // streams; nothing for a kind the step does not have.
 func drained(answer map[string]any, collaborators []*collaborator) map[string]any {
+	mu.Lock()
+	defer mu.Unlock()
 	order := append([]string{}, sequence...)
 	sequence = nil
 	received := func(kind string) map[string]any {
@@ -250,45 +384,486 @@ func (state *bridgeState) answer(line string) map[string]any {
 	number, _ := platform.DecodedField(request, "requestId").(float64)
 	requestID := int64(number)
 	if release, ok := platform.DecodedField(request, "release").(string); ok {
+		mu.Lock()
 		delete(state.instances, release)
 		delete(state.instanceCollaborators, release)
+		delete(keptValues, release)
+		mu.Unlock()
 		return map[string]any{"requestId": requestID, "released": true}
 	}
-	collaborators := []*collaborator{}
-	value, err := state.invoke(request, &collaborators)
 	instance, _ := platform.DecodedField(request, "instance").(string)
+	operationID, _ := platform.DecodedField(request, "operation").(string)
+	collaborators := []*collaborator{}
+	mu.Lock()
+	stepFault = nil
+	current.request = request
+	current.owner = state.operations[operationID]
+	current.collaborators = &collaborators
+	mu.Unlock()
+	var value any
+	if order, gated := gatesOf(request); gated {
+		value, err = state.gated(request, order, &collaborators)
+	} else {
+		value, err = state.invoke(request, &collaborators)
+	}
+	mu.Lock()
 	every := append(append([]*collaborator{}, state.instanceCollaborators[instance]...), collaborators...)
+	inside := stepFault
+	mu.Unlock()
+	faulted := func(code, message string) map[string]any {
+		mu.Lock()
+		sequence = nil
+		mu.Unlock()
+		return report(requestID, "fault", code, message)
+	}
+	if inside != nil {
+		return faulted(inside.code, inside.message)
+	}
 	var declared *fault
 	if errors.As(err, &declared) {
-		sequence = nil
-		return report(requestID, "fault", declared.code, declared.message)
+		return faulted(declared.code, declared.message)
 	}
 	if err != nil {
-		return drained(report(requestID, "refusal", codeOf(err), err.Error()), every)
+		return drained(refusalReport(requestID, err), every)
 	}
-	value = jsonForm(value)
-	if _, err := json.Marshal(value); err != nil {
-		sequence = nil
-		return report(requestID, "fault", "VALUE_NOT_JSON", err.Error())
+	keep, kept := platform.DecodedField(request, "keep").(string)
+	if kept {
+		mu.Lock()
+		if keptValues[instance] == nil {
+			keptValues[instance] = map[string]any{}
+		}
+		keptValues[instance][keep] = value
+		mu.Unlock()
+	}
+	value, err = decoded(state.operations[operationID], value)
+	if errors.As(err, &declared) {
+		return faulted(declared.code, declared.message)
+	}
+	if kept {
+		value = keptForm(value)
+	} else {
+		value = jsonForm(value)
+		if _, err := json.Marshal(value); err != nil {
+			return faulted("VALUE_NOT_JSON", err.Error())
+		}
 	}
 	return drained(map[string]any{"requestId": requestID, "value": value}, every)
 }
 
-// jsonForm applies the bridges' one rule where encoding/json would not: a regular
-// expression crosses as its pattern. A struct crosses as its exported fields, which
-// encoding/json already does; go has no enums, paths are strings.
-func jsonForm(value any) any {
-	switch typed := value.(type) {
-	case *regexp.Regexp:
-		return typed.String()
-	case []any:
-		forms := make([]any, len(typed))
-		for index, item := range typed {
-			forms[index] = jsonForm(item)
-		}
-		return forms
+// gatesOf is the step's declared gate order; a step that declares gates (even none) is gated.
+func gatesOf(request any) ([]string, bool) {
+	declared, ok := platform.DecodedField(request, "gates").([]any)
+	if !ok {
+		return nil, false
 	}
-	return value
+	order := make([]string, 0, len(declared))
+	for _, gate := range declared {
+		if name, ok := gate.(string); ok {
+			order = append(order, name)
+		}
+	}
+	return order, true
+}
+
+// keptForm is a kept result's answer: its JSON form, or {"$native": true} when it has none.
+func keptForm(value any) any {
+	if value != nil {
+		if kind := reflect.TypeOf(value).Kind(); kind == reflect.Func || kind == reflect.Chan {
+			return map[string]any{"$native": true}
+		}
+	}
+	form := jsonForm(value)
+	if _, err := json.Marshal(form); err != nil {
+		return map[string]any{"$native": true}
+	}
+	return form
+}
+
+// ---- gates ----
+
+// activity marks the gated step busy; mu is held.
+func activity() {
+	if gates != nil {
+		gates.last = time.Now()
+	}
+}
+
+// openGateLocked opens a gate of the step and cancels the tokens waiting for it; mu is held.
+func openGateLocked(name string) {
+	for _, fire := range gateListeners[name] {
+		fire()
+	}
+	delete(gateListeners, name)
+	if gates == nil || gates.open[name] {
+		return
+	}
+	gates.open[name] = true
+	sequence = append(sequence, "release:"+name)
+	gates.last = time.Now()
+	for _, waiter := range gates.waiters[name] {
+		close(waiter)
+	}
+	delete(gates.waiters, name)
+}
+
+// faultInside records a collaborator's fault, which the step answers, and is the
+// refusal the collaborator raises so the provider unwinds.
+func faultInside(code, message string) *stubRefusal {
+	mu.Lock()
+	if stepFault == nil {
+		stepFault = &fault{code, message}
+	}
+	mu.Unlock()
+	return refusalOf(code + ": " + message)
+}
+
+// holdAt blocks the calling goroutine until the gate opens, at most holdBound.
+func holdAt(name string) error {
+	mu.Lock()
+	step := gates
+	if step == nil {
+		mu.Unlock()
+		return faultInside("GATE_NOT_DECLARED", "a call holds at '"+name+"' in a step that declares no gates")
+	}
+	if step.open[name] {
+		mu.Unlock()
+		return nil
+	}
+	waiter := make(chan struct{})
+	step.waiters[name] = append(step.waiters[name], waiter)
+	step.held = append(step.held, name)
+	step.last = time.Now()
+	mu.Unlock()
+	timer := time.NewTimer(holdBound)
+	defer timer.Stop()
+	expired := false
+	select {
+	case <-waiter:
+	case <-timer.C:
+		expired = true
+	}
+	mu.Lock()
+	for index, held := range step.held {
+		if held == name {
+			step.held = append(step.held[:index], step.held[index+1:]...)
+			break
+		}
+	}
+	step.last = time.Now()
+	abandoned := step.abandoned
+	mu.Unlock()
+	if expired {
+		return faultInside("GATE_NEVER_RELEASED", "'"+name+"' was held past the bridge's bound")
+	}
+	if abandoned {
+		return refusalOf("GATE_NEVER_RELEASED: '" + name + "'")
+	}
+	return nil
+}
+
+type invocation struct {
+	value any
+	err   error
+}
+
+// gated runs a gated step: the call runs in its own goroutine while this one opens
+// the declared gates in order, each once the step is idle (the call has not
+// settled, a call is held, and nothing happened for the quiet interval). Idle
+// with the order exhausted and a call still held, the step faults GATE_NEVER_RELEASED.
+func (state *bridgeState) gated(request any, order []string, collaborators *[]*collaborator) (any, error) {
+	step := &gateState{open: map[string]bool{}, waiters: map[string][]chan struct{}{}, order: order, last: time.Now()}
+	mu.Lock()
+	gates = step
+	mu.Unlock()
+	done := make(chan invocation, 1)
+	go func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				done <- invocation{err: &fault{"PROVIDER_PANICKED", fmt.Sprint(recovered)}}
+			}
+		}()
+		value, err := state.invoke(request, collaborators)
+		done <- invocation{value, err}
+	}()
+	settled := func(result invocation) (any, error) {
+		mu.Lock()
+		gates = nil
+		mu.Unlock()
+		return result.value, result.err
+	}
+	ticker := time.NewTicker(pollInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case result := <-done:
+			return settled(result)
+		case <-ticker.C:
+		}
+		mu.Lock()
+		if len(step.held) == 0 || time.Since(step.last) < quietInterval {
+			mu.Unlock()
+			continue
+		}
+		for len(step.order) > 0 && step.open[step.order[0]] {
+			step.order = step.order[1:]
+		}
+		if len(step.order) > 0 {
+			next := step.order[0]
+			step.order = step.order[1:]
+			openGateLocked(next)
+			mu.Unlock()
+			continue
+		}
+		if stepFault == nil {
+			held := []string{}
+			seen := map[string]bool{}
+			for _, name := range step.held {
+				if !seen[name] {
+					seen[name] = true
+					held = append(held, "'"+name+"'")
+				}
+			}
+			stepFault = &fault{"GATE_NEVER_RELEASED", "held at " + strings.Join(held, ", ")}
+		}
+		step.abandoned = true
+		for _, waiters := range step.waiters {
+			for _, waiter := range waiters {
+				close(waiter)
+			}
+		}
+		step.waiters = map[string][]chan struct{}{}
+		mu.Unlock()
+		select {
+		case result := <-done:
+			return settled(result)
+		case <-time.After(abandonWait):
+			// An abandoned call that never unwinds is left behind: the step answers its fault.
+			return settled(invocation{})
+		}
+	}
+}
+
+// ---- clocks ----
+
+var durationPart = regexp.MustCompile(`(\d+(?:\.\d+)?)([HMS])`)
+
+// milliseconds is a declared duration: milliseconds, or ISO 8601 PT…H…M…S.
+func milliseconds(duration any) float64 {
+	switch typed := duration.(type) {
+	case float64:
+		return typed
+	case string:
+		total := 0.0
+		for _, part := range durationPart.FindAllStringSubmatch(typed, -1) {
+			amount, _ := strconv.ParseFloat(part[1], 64)
+			total += amount * map[string]float64{"H": 3_600_000, "M": 60_000, "S": 1000}[part[2]]
+		}
+		return total
+	}
+	return 0
+}
+
+// instantMilliseconds is a declared instant: a number of milliseconds, or an RFC 3339 instant's milliseconds since the epoch.
+func instantMilliseconds(instant any) float64 {
+	switch typed := instant.(type) {
+	case float64:
+		return typed
+	case string:
+		parsed, err := time.Parse(time.RFC3339Nano, typed)
+		if err == nil {
+			return float64(parsed.UnixNano()) / 1e6
+		}
+	}
+	return 0
+}
+
+func clockOf(declared *clockDeclaration, request any) (*collaborator, error) {
+	state := &clockState{reads: declared.Reads}
+	if declared.Instants != nil {
+		var instants any
+		if err := json.Unmarshal(declared.Instants, &instants); err != nil {
+			return nil, &fault{"CLOCK_NOT_DECLARED", err.Error()}
+		}
+		if selected, ok := instants.(map[string]any); ok {
+			from, _ := selected["from"].(string)
+			var path *string
+			if text, ok := selected["path"].(string); ok {
+				path = &text
+			}
+			instants = generic(selectFrom(request, from, path))
+		}
+		list, ok := instants.([]any)
+		if !ok || len(list) == 0 {
+			return nil, &fault{"CLOCK_NOT_DECLARED", "its instants select no list"}
+		}
+		state.instants = list
+	} else {
+		if err := json.Unmarshal(declared.At, &state.at); err != nil {
+			return nil, &fault{"CLOCK_NOT_DECLARED", err.Error()}
+		}
+		if declared.Step != nil {
+			var step any
+			json.Unmarshal(declared.Step, &step)
+			state.step = milliseconds(step)
+		}
+	}
+	id := declared.ID
+	if id == "" {
+		id = "clock"
+	}
+	return &collaborator{kind: "clock", id: id, clock: state}, nil
+}
+
+// reading is the clock's next reading in milliseconds: the next instant (the last
+// repeats), or at plus step per earlier reading, plus what stubs advanced it by.
+func (declared *collaborator) reading() float64 {
+	mu.Lock()
+	clock := declared.clock
+	reading := clock.readings
+	clock.readings++
+	advanced := clock.advanced
+	mu.Unlock()
+	if clock.instants != nil {
+		index := reading
+		if index >= len(clock.instants) {
+			index = len(clock.instants) - 1
+		}
+		return instantMilliseconds(clock.instants[index]) + advanced
+	}
+	return instantMilliseconds(clock.at) + float64(reading)*clock.step + advanced
+}
+
+// first is the clock's first declared instant, which decides its default form.
+func (clock *clockState) first() any {
+	if clock.instants != nil {
+		return clock.instants[0]
+	}
+	return clock.at
+}
+
+var (
+	timeType     = reflect.TypeOf(time.Time{})
+	durationType = reflect.TypeOf(time.Duration(0))
+)
+
+// clockFunc is the clock as a function of the parameter's func type, reading in
+// the declared form, else the form its result type decides; a parameter that does
+// not decide (any) takes func() float64 for numeric instants and func() string for text.
+func clockFunc(declared *collaborator, parameter reflect.Type) (reflect.Value, bool) {
+	signature := parameter
+	if parameter.Kind() == reflect.Interface {
+		switch {
+		case declared.clock.reads == "instant":
+			signature = reflect.TypeOf(func() time.Time { return time.Time{} })
+		case declared.clock.reads == "text":
+			signature = reflect.TypeOf(func() string { return "" })
+		default:
+			if _, numeric := declared.clock.first().(float64); numeric || declared.clock.reads != "" {
+				signature = reflect.TypeOf(func() float64 { return 0 })
+			} else {
+				signature = reflect.TypeOf(func() string { return "" })
+			}
+		}
+		if !signature.AssignableTo(parameter) {
+			return reflect.Value{}, false
+		}
+	}
+	if signature.Kind() != reflect.Func || signature.NumIn() != 0 || signature.NumOut() != 1 {
+		return reflect.Value{}, false
+	}
+	out := signature.Out(0)
+	form := declared.clock.reads
+	switch {
+	case out == timeType:
+		form = "instant"
+	case out == durationType:
+		form = "duration"
+	case out.Kind() == reflect.String:
+		form = "text"
+	case out.Kind() >= reflect.Int && out.Kind() <= reflect.Int64, out.Kind() == reflect.Float32, out.Kind() == reflect.Float64:
+		if form == "" || form == "instant" || form == "text" {
+			form = "milliseconds"
+		}
+	default:
+		return reflect.Value{}, false
+	}
+	return reflect.MakeFunc(signature, func([]reflect.Value) []reflect.Value {
+		now := declared.reading()
+		result := reflect.New(out).Elem()
+		switch form {
+		case "instant":
+			result.Set(reflect.ValueOf(time.Unix(0, int64(math.Round(now*1e6))).UTC()))
+		case "text":
+			result.SetString(time.Unix(0, int64(math.Round(now*1e6))).UTC().Format("2006-01-02T15:04:05.000Z"))
+		case "duration":
+			result.SetInt(int64(math.Round(now * 1e6)))
+		default:
+			number := now
+			if form == "seconds" {
+				number = now / 1000
+			} else if form == "nanoseconds" {
+				number = now * 1e6
+			}
+			if out.Kind() == reflect.Float32 || out.Kind() == reflect.Float64 {
+				result.SetFloat(number)
+			} else {
+				result.SetInt(int64(math.Round(number)))
+			}
+		}
+		return []reflect.Value{result}
+	}), true
+}
+
+// advanceClocks advances declared clocks of the step and its instance by id.
+func advanceClocks(advance map[string]any) error {
+	mu.Lock()
+	every := append([]*collaborator{}, current.lasting...)
+	if current.collaborators != nil {
+		every = append(every, *current.collaborators...)
+	}
+	mu.Unlock()
+	for id, by := range advance {
+		var clock *collaborator
+		for _, candidate := range every {
+			if candidate.kind == "clock" && candidate.id == id {
+				clock = candidate
+			}
+		}
+		if clock == nil {
+			return faultInside("CLOCK_NOT_DECLARED", "a stub advances the undeclared clock '"+id+"'")
+		}
+		mu.Lock()
+		clock.clock.advanced += milliseconds(by)
+		mu.Unlock()
+	}
+	return nil
+}
+
+// ---- cancellation ----
+
+// cancellationOf is a context: already cancelled, never cancelled, or cancelled when a gate opens.
+func cancellationOf(raw json.RawMessage) (context.Context, error) {
+	var declared any
+	if err := json.Unmarshal(raw, &declared); err != nil {
+		return nil, &fault{"CANCELLATION_NOT_DECLARED", err.Error()}
+	}
+	switch typed := declared.(type) {
+	case string:
+		if typed == "cancelled" {
+			cancelled, cancel := context.WithCancel(context.Background())
+			cancel()
+			return cancelled, nil
+		}
+		return context.Background(), nil
+	case map[string]any:
+		gate, _ := typed["gate"].(string)
+		live, cancel := context.WithCancel(context.Background())
+		mu.Lock()
+		gateListeners[gate] = append(gateListeners[gate], cancel)
+		mu.Unlock()
+		return live, nil
+	}
+	return nil, &fault{"CANCELLATION_NOT_DECLARED", string(raw)}
 }
 
 func (state *bridgeState) invoke(request any, collaborators *[]*collaborator) (any, error) {
@@ -306,37 +881,13 @@ func (state *bridgeState) invoke(request any, collaborators *[]*collaborator) (a
 	}
 	pure := declared.EffectClassification == "pure"
 	callable := reflect.ValueOf(exported)
+	if member, ok := platform.DecodedField(request, "invoke").(string); ok {
+		return state.invokeMember(request, declared, callable, member, collaborators)
+	}
 	if declared.Factory {
-		instance, _ := platform.DecodedField(request, "instance").(string)
-		created, ok := state.instances[instance]
-		if !ok {
-			lasting := []*collaborator{}
-			factoryArguments, err := argumentsOf(declared.FactoryArguments, request, "configuration", declared, &lasting)
-			state.instanceCollaborators[instance] = lasting
-			if err != nil {
-				return nil, err
-			}
-			result, err := call(callable, factoryArguments, operationID, pure)
-			if err != nil {
-				return nil, err
-			}
-			created = reflect.ValueOf(result)
-			if declared.Initialize != nil {
-				member, err := memberOf(created, declared.Initialize.Member, operationID)
-				if err != nil {
-					return nil, err
-				}
-				specs := declared.Initialize.Arguments
-				initializeArguments, err := argumentsOf(&specs, request, "configuration", declared, &lasting)
-				state.instanceCollaborators[instance] = lasting
-				if err != nil {
-					return nil, err
-				}
-				if _, err := call(member, initializeArguments, operationID, pure); err != nil {
-					return nil, err
-				}
-			}
-			state.instances[instance] = created
+		created, err := state.instanceOf(request, declared, callable)
+		if err != nil {
+			return nil, err
 		}
 		if declared.Invoke != "" {
 			member, err := memberOf(created, declared.Invoke, operationID)
@@ -354,11 +905,189 @@ func (state *bridgeState) invoke(request any, collaborators *[]*collaborator) (a
 	if err != nil {
 		return nil, err
 	}
-	value, err := call(callable, arguments, operationID, pure)
+	// A registered constant is read as its value.
+	if callable.Kind() != reflect.Func {
+		if len(arguments) > 0 {
+			return nil, &fault{"MEMBER_NOT_CALLABLE", operationID + ": " + declared.ProviderExport}
+		}
+		return exported, nil
+	}
+	return call(callable, arguments, operationID, pure)
+}
+
+// instanceOf is the vector's instance, created by the factory with its declared
+// arguments (and initialized) before its first step.
+func (state *bridgeState) instanceOf(request any, declared operation, factory reflect.Value) (reflect.Value, error) {
+	operationID := declared.ProviderProfileID
+	pure := declared.EffectClassification == "pure"
+	instance, _ := platform.DecodedField(request, "instance").(string)
+	mu.Lock()
+	created, ok := state.instances[instance]
+	mu.Unlock()
+	if ok {
+		return created, nil
+	}
+	if factory.Kind() != reflect.Func {
+		return reflect.Value{}, &fault{"MEMBER_NOT_CALLABLE", operationID + ": " + declared.ProviderExport}
+	}
+	lasting := []*collaborator{}
+	keepLasting := func() {
+		mu.Lock()
+		state.instanceCollaborators[instance] = lasting
+		current.lasting = lasting
+		mu.Unlock()
+	}
+	factoryArguments, err := argumentsOf(declared.FactoryArguments, request, "configuration", declared, &lasting)
+	keepLasting()
+	if err != nil {
+		return reflect.Value{}, err
+	}
+	result, err := call(factory, factoryArguments, operationID, pure)
+	if err != nil {
+		return reflect.Value{}, err
+	}
+	created = reflect.ValueOf(result)
+	if declared.Initialize != nil {
+		member, err := memberOf(created, declared.Initialize.Member, operationID)
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		specs := declared.Initialize.Arguments
+		initializeArguments, err := argumentsOf(&specs, request, "configuration", declared, &lasting)
+		keepLasting()
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		if _, err := call(member, initializeArguments, operationID, pure); err != nil {
+			return reflect.Value{}, err
+		}
+	}
+	mu.Lock()
+	state.instances[instance] = created
+	mu.Unlock()
+	return created, nil
+}
+
+// invokeMember calls the member a step names: the binding's declared member on its
+// target (a kept value, typically) with its arguments, else the instance's member
+// of that name with the operation's arguments. A member that is not callable (an
+// exported field) is read.
+func (state *bridgeState) invokeMember(request any, declared operation, factory reflect.Value, name string, collaborators *[]*collaborator) (any, error) {
+	operationID := declared.ProviderProfileID
+	pure := declared.EffectClassification == "pure"
+	memberDeclared, isDeclared := declared.Members[name]
+	var target reflect.Value
+	switch {
+	case isDeclared && memberDeclared.Target != nil:
+		values, err := argumentsOf(&[]argument{*memberDeclared.Target}, request, "", declared, collaborators)
+		if err != nil {
+			return nil, err
+		}
+		if clock, isClock := values[0].(*collaborator); isClock && clock.kind == "clock" {
+			native, ok := clockFunc(clock, reflect.TypeOf((*any)(nil)).Elem())
+			if !ok {
+				return nil, &fault{"ARGUMENT_NOT_CONVERTIBLE", operationID + ": clock " + clock.id + " as a target"}
+			}
+			target = native
+		} else {
+			target = reflect.ValueOf(values[0])
+		}
+	case declared.Factory:
+		created, err := state.instanceOf(request, declared, factory)
+		if err != nil {
+			return nil, err
+		}
+		target = created
+	default:
+		return nil, &fault{"MEMBER_NO_TARGET", operationID + ": " + name + " names no target and the operation creates no instance"}
+	}
+	native := name
+	specs := declared.Arguments
+	if isDeclared {
+		if memberDeclared.Member != "" {
+			native = memberDeclared.Member
+		}
+		specs = memberDeclared.Arguments
+		if specs == nil {
+			specs = &[]argument{}
+		}
+	}
+	arguments, err := argumentsOf(specs, request, "input", declared, collaborators)
 	if err != nil {
 		return nil, err
 	}
-	return decoded(declared, value)
+	if method := methodOf(target, native); method.IsValid() {
+		return call(method, arguments, operationID, pure)
+	}
+	if field := fieldOf(target, native); field.IsValid() {
+		if len(arguments) > 0 {
+			return nil, &fault{"MEMBER_NOT_CALLABLE", operationID + ": " + native}
+		}
+		return field.Interface(), nil
+	}
+	return nil, &fault{"MEMBER_NOT_CALLABLE", operationID + ": " + native}
+}
+
+// methodOf is a method of the value by name, exactly or with its first letter upper
+// case, found on the value or, for an addressable copy, on its pointer.
+func methodOf(value reflect.Value, name string) reflect.Value {
+	for value.IsValid() && value.Kind() == reflect.Interface && !value.IsNil() {
+		value = value.Elem()
+	}
+	if !value.IsValid() {
+		return reflect.Value{}
+	}
+	for _, candidate := range []string{name, upperFirst(name)} {
+		if method := value.MethodByName(candidate); method.IsValid() {
+			return method
+		}
+		if value.Kind() != reflect.Pointer {
+			pointer := reflect.New(value.Type())
+			pointer.Elem().Set(value)
+			if method := pointer.MethodByName(candidate); method.IsValid() {
+				return method
+			}
+		}
+	}
+	return reflect.Value{}
+}
+
+// fieldOf is an exported struct field of the value (through pointers) by name.
+func fieldOf(value reflect.Value, name string) reflect.Value {
+	for value.IsValid() && (value.Kind() == reflect.Pointer || value.Kind() == reflect.Interface) && !value.IsNil() {
+		value = value.Elem()
+	}
+	if !value.IsValid() || value.Kind() != reflect.Struct {
+		return reflect.Value{}
+	}
+	for _, candidate := range []string{name, upperFirst(name)} {
+		if field, ok := value.Type().FieldByName(candidate); ok && field.IsExported() {
+			return value.FieldByIndex(field.Index)
+		}
+	}
+	return reflect.Value{}
+}
+
+func upperFirst(name string) string {
+	first, size := utf8.DecodeRuneInString(name)
+	return string(unicode.ToUpper(first)) + name[size:]
+}
+
+// jsonForm applies the bridges' one rule where encoding/json would not: a regular
+// expression crosses as its pattern. A struct crosses as its exported fields, which
+// encoding/json already does; go has no enums, paths are strings.
+func jsonForm(value any) any {
+	switch typed := value.(type) {
+	case *regexp.Regexp:
+		return typed.String()
+	case []any:
+		forms := make([]any, len(typed))
+		for index, item := range typed {
+			forms[index] = jsonForm(item)
+		}
+		return forms
+	}
+	return value
 }
 
 // decoded turns a byte result into text when the operation declares a result decoding.
@@ -453,6 +1182,31 @@ func argumentsOf(declared *[]argument, request any, fallback string, owner opera
 			}
 			values = append(values, stream)
 			continue
+		case spec.Clock != nil:
+			clock, err := clockOf(spec.Clock, request)
+			if err != nil {
+				return nil, err
+			}
+			*collaborators = append(*collaborators, clock)
+			values = append(values, clock)
+			continue
+		case spec.Cancellation != nil:
+			token, err := cancellationOf(spec.Cancellation)
+			if err != nil {
+				return nil, err
+			}
+			values = append(values, token)
+			continue
+		case spec.From == "kept" && spec.Path != nil:
+			instance, _ := platform.DecodedField(request, "instance").(string)
+			mu.Lock()
+			value, ok := keptValues[instance][*spec.Path]
+			mu.Unlock()
+			if !ok {
+				return nil, &fault{"KEPT_NOT_DECLARED", *spec.Path}
+			}
+			values = append(values, value)
+			continue
 		case spec.From == "directory" && spec.Path != nil:
 			located, err := directoryPath(request, *spec.Path)
 			if err != nil {
@@ -540,11 +1294,15 @@ func streamOf(declared *streamDeclaration, request any) (*collaborator, error) {
 	return &collaborator{kind: "stream", id: "in", text: &text}, nil
 }
 
-func (declared *collaborator) respond(arguments []any) (any, error) {
+// entryFor records a stub call and selects the answer entry that answers it.
+func (declared *collaborator) entryFor(arguments []any) (map[string]any, error) {
+	mu.Lock()
 	index := declared.count
 	declared.count++
 	declared.received = append(declared.received, arguments)
 	sequence = append(sequence, declared.id)
+	activity()
+	mu.Unlock()
 	received := generic(arguments)
 	var byCallAndMatch, byCall, byMatch, unconditional map[string]any
 	for _, candidate := range declared.answers {
@@ -579,20 +1337,93 @@ func (declared *collaborator) respond(arguments []any) (any, error) {
 		encoded, _ := json.Marshal(arguments)
 		return nil, refusalOf("STUB_UNANSWERED: " + declared.id + " " + string(encoded))
 	}
-	if refusal, ok := entry["refusal"].(string); ok {
-		return nil, refusalOf(refusal)
+	return entry, nil
+}
+
+// settle answers a recorded call: it waits at its hold, advances its clocks, opens
+// its gates, then answers its value, its refusal, or what the native callable it
+// names answers.
+func (declared *collaborator) settle(entry map[string]any, native []reflect.Value) (any, error) {
+	if hold, ok := entry["hold"].(string); ok {
+		if err := holdAt(hold); err != nil {
+			return nil, err
+		}
+	}
+	if advance, ok := entry["advance"].(map[string]any); ok {
+		if err := advanceClocks(advance); err != nil {
+			return nil, err
+		}
+	}
+	if release, ok := entry["release"].([]any); ok {
+		mu.Lock()
+		for _, gate := range release {
+			if name, ok := gate.(string); ok {
+				openGateLocked(name)
+			}
+		}
+		mu.Unlock()
+	}
+	if _, ok := entry["invoke"]; ok {
+		return declared.invokeArgument(entry, native)
+	}
+	if refusal, ok := entry["refusal"]; ok {
+		return nil, declaredRefusal(refusal)
 	}
 	return entry["value"], nil
 }
 
+// invokeArgument calls back into a native callable the stub received (or a member
+// of it) with the declared arguments; its result is the stub's answer.
+func (declared *collaborator) invokeArgument(entry map[string]any, native []reflect.Value) (any, error) {
+	position, _ := entry["invoke"].(float64)
+	index := int(position)
+	if index < 0 || index >= len(native) {
+		return nil, faultInside("ARGUMENT_NOT_CALLABLE", fmt.Sprintf("%s invokes argument %d of %d", declared.id, index, len(native)))
+	}
+	target := native[index]
+	var callable reflect.Value
+	if member, ok := entry["member"].(string); ok {
+		callable = methodOf(target, member)
+	} else {
+		callable = target
+		for callable.IsValid() && callable.Kind() == reflect.Interface && !callable.IsNil() {
+			callable = callable.Elem()
+		}
+	}
+	if !callable.IsValid() || callable.Kind() != reflect.Func || callable.IsNil() {
+		return nil, faultInside("ARGUMENT_NOT_CALLABLE", fmt.Sprintf("%s invokes argument %d, which is not callable", declared.id, index))
+	}
+	specs := []argument{}
+	if declaredArguments, ok := entry["arguments"]; ok {
+		encoded, _ := json.Marshal(declaredArguments)
+		if err := json.Unmarshal(encoded, &specs); err != nil {
+			return nil, faultInside("ARGUMENT_NOT_DECLARED", declared.id+": "+err.Error())
+		}
+	}
+	mu.Lock()
+	request, owner, collaborators := current.request, current.owner, current.collaborators
+	mu.Unlock()
+	if collaborators == nil {
+		collaborators = &[]*collaborator{}
+	}
+	arguments, err := argumentsOf(&specs, request, "", owner, collaborators)
+	if err != nil {
+		return nil, err
+	}
+	return callOnce(callable, arguments, owner.ProviderProfileID)
+}
+
 // emit records an observer's emission: one argument as itself, any other number as the array of them.
 func (declared *collaborator) emit(arguments []any) {
+	mu.Lock()
+	defer mu.Unlock()
 	if len(arguments) == 1 {
 		declared.received = append(declared.received, arguments[0])
 	} else {
 		declared.received = append(declared.received, arguments)
 	}
 	sequence = append(sequence, declared.id)
+	activity()
 }
 
 // collaboratorFunc is a function of the parameter's func type: a stub's error result
@@ -613,7 +1444,11 @@ func collaboratorFunc(declared *collaborator, signature reflect.Type) reflect.Va
 			}
 			return results
 		}
-		value, refusal := declared.respond(received)
+		var value any
+		entry, refusal := declared.entryFor(received)
+		if refusal == nil {
+			value, refusal = declared.settle(entry, arguments)
+		}
 		carried := false
 		for index := range results {
 			out := signature.Out(index)
@@ -630,7 +1465,10 @@ func collaboratorFunc(declared *collaborator, signature reflect.Type) reflect.Va
 			results[index] = converted
 		}
 		if refusal != nil && !carried {
-			panic(refusal)
+			if stub, ok := refusal.(*stubRefusal); ok {
+				panic(stub)
+			}
+			panic(collaboratorPanic{refusal})
 		}
 		return results
 	})
@@ -639,6 +1477,11 @@ func collaboratorFunc(declared *collaborator, signature reflect.Type) reflect.Va
 func typed(value any, out reflect.Type) (reflect.Value, error) {
 	if value == nil {
 		return reflect.Zero(out), nil
+	}
+	if reflect.TypeOf(value).AssignableTo(out) {
+		holder := reflect.New(out).Elem()
+		holder.Set(reflect.ValueOf(value))
+		return holder, nil
 	}
 	if out.Kind() == reflect.Interface && reflect.TypeOf(value).Implements(out) {
 		holder := reflect.New(out).Elem()
@@ -705,10 +1548,16 @@ func snapshot(arguments []any) string {
 }
 
 // convertCollaborator turns a collaborator into what the parameter takes: a function of
-// its func type, a reader of the declared text, or a writer whose text is captured.
+// its func type, a clock reader, a reader of the declared text, or a writer whose text is captured.
 func convertCollaborator(declared *collaborator, parameter reflect.Type, index int, operationID string) (reflect.Value, error) {
 	notConvertible := &fault{"ARGUMENT_NOT_CONVERTIBLE", fmt.Sprintf("%s: %s %s as argument %d to %s", operationID, declared.kind, declared.id, index, parameter)}
 	switch declared.kind {
+	case "clock":
+		native, ok := clockFunc(declared, parameter)
+		if !ok {
+			return reflect.Value{}, notConvertible
+		}
+		return native, nil
 	case "stream":
 		if declared.text != nil {
 			reader := strings.NewReader(*declared.text)
@@ -765,11 +1614,14 @@ func callOnce(callable reflect.Value, arguments []any, operationID string) (valu
 	// A stub's refusal from a function without an error result unwinds as a panic: it is the call's refusal.
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			refusal, ok := recovered.(*stubRefusal)
-			if !ok {
+			switch refusal := recovered.(type) {
+			case *stubRefusal:
+				value, err = nil, refusal
+			case collaboratorPanic:
+				value, err = nil, refusal.err
+			default:
 				panic(recovered)
 			}
-			value, err = nil, refusal
 		}
 	}()
 	results := callable.Call(converted)

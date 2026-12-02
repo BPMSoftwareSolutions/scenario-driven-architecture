@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-act-callback.v1",
+  "operation": "sda-conformance-protocol-act-callback.v1",
+  "subject": {
+    "meaning": "A stub answers by calling back into a native callable it received (a resolver, a method caller, a match's member, a function), and its answer is what that callable answered.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-suite.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "the-callback-answers",
+      "purpose": "The callable is called with the step's argument and its answer is the stub's.",
+      "steps": [
+        {
+          "input": {
+            "argument": "a1b2",
+            "pattern": "[0-9]"
+          },
+          "expected": {
+            "value": "a1b2"
+          }
+        }
+      ]
+    }
+  ]
+}

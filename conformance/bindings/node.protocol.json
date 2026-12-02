@@ -108,6 +108,193 @@
           }
         }
       ]
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-gates.v1",
+      "providerModule": "globalThis",
+      "providerExport": "Promise.all",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "globalThis",
+            "providerExport": "Array.from",
+            "arguments": [
+              {
+                "from": "input",
+                "path": "items"
+              },
+              {
+                "stub": {
+                  "id": "visit",
+                  "answers": {
+                    "from": "input",
+                    "path": "answers.node"
+                  },
+                  "async": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-clock.v1",
+      "providerModule": "globalThis",
+      "providerExport": "Object",
+      "arguments": [
+        {
+          "clock": {
+            "instants": {
+              "from": "input",
+              "path": "instants"
+            }
+          }
+        }
+      ],
+      "members": {
+        "read": {
+          "member": "call",
+          "target": {
+            "from": "kept",
+            "path": "clock"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-wall-clock.v1",
+      "providerModule": "globalThis",
+      "providerExport": "Object",
+      "arguments": [
+        {
+          "clock": {
+            "at": "2026-01-01T00:00:00Z",
+            "step": "PT1.5S",
+            "reads": "text"
+          }
+        }
+      ],
+      "members": {
+        "read": {
+          "member": "call",
+          "target": {
+            "from": "kept",
+            "path": "clock"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-cancellation.v1",
+      "providerModule": "globalThis",
+      "providerExport": "Boolean",
+      "members": {
+        "readCancelled": {
+          "member": "aborted",
+          "target": {
+            "cancellation": "cancelled"
+          }
+        },
+        "readLive": {
+          "member": "aborted",
+          "target": {
+            "cancellation": "live"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-kept.v1",
+      "providerModule": "globalThis",
+      "providerExport": "Array.of",
+      "arguments": [],
+      "members": {
+        "append": {
+          "member": "push",
+          "target": {
+            "from": "kept",
+            "path": "text"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "text"
+            }
+          ]
+        },
+        "read": {
+          "member": "join",
+          "target": {
+            "from": "kept",
+            "path": "text"
+          },
+          "arguments": [
+            {
+              "literal": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-constant.v1",
+      "providerModule": "globalThis",
+      "providerExport": "Math.PI",
+      "arguments": []
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-act-callback.v1",
+      "providerModule": "globalThis",
+      "providerExport": "Promise",
+      "construct": true,
+      "arguments": [
+        {
+          "stub": {
+            "id": "callback",
+            "answers": [
+              {
+                "invoke": 0,
+                "arguments": [
+                  {
+                    "from": "input",
+                    "path": "argument"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-refusal-detail.v1",
+      "providerModule": "globalThis",
+      "providerExport": "Array.from",
+      "arguments": [
+        {
+          "literal": [
+            0
+          ]
+        },
+        {
+          "stub": {
+            "id": "refuse",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        }
+      ]
     }
   ]
 }
