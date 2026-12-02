@@ -146,7 +146,16 @@
         "languages/csharp/src/ScenarioKernel/bootstrap/DeclaredChangeRunner.cs",
         "languages/typescript/src/kernel/bootstrap/declared-change-runner.mjs",
         "languages/python/src/scenario_kernel/kernel/bootstrap/declared_change_runner.py",
-        "languages/python/src/scenario_kernel/kernel/bootstrap/run_declared_change.py"
+        "languages/python/src/scenario_kernel/kernel/bootstrap/run_declared_change.py",
+        "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeclaredChange.java",
+        "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/ExecuteDeclaredChange.java",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/execute_declared_change.py",
+        "languages/typescript/src/kernel/bootstrap/execute-declared-change.mjs",
+        "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphDeclaredChangeProvider.cs",
+        "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphDeclaredChangeProvider.java",
+        "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_declared_change_provider.py",
+        "languages/typescript/runtimes/node/semantic-execution-graph-declared-change-provider.mjs",
+        "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/ResidentDelivery.java"
       ],
       "lawRefs": [
         "ADR-0016",
