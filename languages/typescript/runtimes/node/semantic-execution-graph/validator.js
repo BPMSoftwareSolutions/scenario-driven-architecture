@@ -1,4 +1,10 @@
 import { canonicalGraphDigest, normalizeGraph } from "./normalizer.js";
+
+// The canonical entity order is the root collation, pinned by name: with no
+// locale, or with "und", localeCompare resolves to the host default locale,
+// which follows LANG/LC_ALL on POSIX hosts and would move every digest.
+const COLLATION = "en";
+
 function finding(code, subjectId, message) {
     return Object.freeze({ code, subjectId, message });
 }
@@ -217,7 +223,7 @@ export class SemanticExecutionGraphValidator {
         const normalizedTwice = normalizeGraph(normalizedOnce);
         if (JSON.stringify(normalizedOnce) !== JSON.stringify(normalizedTwice))
             findings.push(finding("NON_DETERMINISTIC_GRAPH_NORMALIZATION", graph.graphId, "Graph normalization is not idempotent."));
-        findings.sort((left, right) => left.code.localeCompare(right.code) || left.subjectId.localeCompare(right.subjectId));
+        findings.sort((left, right) => left.code.localeCompare(right.code, COLLATION) || left.subjectId.localeCompare(right.subjectId, COLLATION));
         return Object.freeze({ disposition: findings.length === 0 ? "ADMITTED" : "REJECTED", findings: Object.freeze(findings) });
     }
 }

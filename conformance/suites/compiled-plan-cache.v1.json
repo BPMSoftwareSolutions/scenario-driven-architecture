@@ -1,0 +1,310 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/compiled-plan-cache.v1",
+  "operation": "sda-kernel-compiled-plan-cache.v1",
+  "subject": {
+    "meaning": "The compiled-plan cache (rules P1-P5 of kernel/semantic-authority/execution/compiled-plan-cache.semantic-authority.json): a cache is created with a byte budget, and each step compiles one declared-sources document through it, answering the compile receipt: the served plan's canonical graph digest, the invocation input it carries, and the cache's statistics after the compile.",
+    "authority": "kernel/semantic-authority/execution/compiled-plan-cache.semantic-authority.json",
+    "rules": [
+      "A plan served from the cache is the plan a fresh compile yields, with the envelope's own input.",
+      "A change to the declared sources is another plan.",
+      "The plans held stay within the byte budget (the UTF-8 length of each plan's JSON text), least recently used first out; a plan larger than the budget is compiled and never held."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "fixture": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation.sources.json"
+    },
+    "changed": {
+      "document": "fixture",
+      "mergePatch": {
+        "sources": {
+          "capability": {
+            "capabilityId": "graph-compilation-fixture-changed"
+          }
+        }
+      }
+    },
+    "envelope-1": {
+      "document": "fixture",
+      "mergePatch": {
+        "sources": {
+          "input": {
+            "envelope": 1
+          }
+        }
+      }
+    },
+    "envelope-2": {
+      "document": "fixture",
+      "mergePatch": {
+        "sources": {
+          "input": {
+            "envelope": 2
+          }
+        }
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "the-step-answers-the-compile-receipt",
+      "question": "A compile answers the whole plan, which carries members the conformance comparison cannot hold across targets, and the cache's hits and misses are not part of it. What does a step observe?",
+      "ruling": "Each kernel's cache exposes statistics() as a JSON value and compileReceipt(input) (compile_receipt, CompileReceipt), which compiles through the cache and answers the served plan's canonical graph digest, the carried input and the statistics. The vectors hold the receipt.",
+      "rationale": "The canonical graph digest is the plan's identity, held equal across targets by the host-invariance law; hits, misses, plans held and bytes held are the cache's rules. Before this, no kernel answered them as a JSON value (node getters, python attributes, csharp and java properties and methods)."
+    },
+    {
+      "id": "held-bytes-are-the-plan-json-length",
+      "question": "Are held bytes comparable across targets?",
+      "ruling": "Yes: each kernel measures a plan by the UTF-8 length of its compact JSON text, and the fixture's plans measure the same on every target.",
+      "rationale": "Member order does not change the length, and the fixture carries no character a target escapes differently. A fixture that did would be a ruling here, not a target branch."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-same-sources-are-served-from-the-cache",
+      "purpose": "a second compile of the same declared sources is served from the cache (one miss, one hit, one plan held), carries its own envelope's input, and is the same plan by canonical graph digest (P1, P2)",
+      "configuration": {
+        "value": {
+          "budgetBytes": 1073741824
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "envelope-1",
+            "path": "sources"
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "fixture",
+                "path": "expectedGraphDigest"
+              },
+              "input": {
+                "envelope": 1
+              },
+              "statistics": {
+                "count": 1,
+                "hits": 0,
+                "misses": 1,
+                "heldBytes": 27098
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "$document": "envelope-2",
+            "path": "sources"
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "fixture",
+                "path": "expectedGraphDigest"
+              },
+              "input": {
+                "envelope": 2
+              },
+              "statistics": {
+                "count": 1,
+                "hits": 1,
+                "misses": 1,
+                "heldBytes": 27098
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-change-to-the-sources-is-another-plan",
+      "purpose": "changed declared sources miss the cache and compile to another plan with another canonical graph digest; both are held (P3)",
+      "configuration": {
+        "value": {
+          "budgetBytes": 1073741824
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "fixture",
+            "path": "sources"
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "fixture",
+                "path": "expectedGraphDigest"
+              },
+              "statistics": {
+                "count": 1,
+                "hits": 0,
+                "misses": 1,
+                "heldBytes": 27098
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "$document": "changed",
+            "path": "sources"
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:9bd872ec60e27ff842ff8cb71ef38881550cc522026b02b5eb57fa54959c1973",
+              "statistics": {
+                "count": 2,
+                "hits": 0,
+                "misses": 2,
+                "heldBytes": 54276
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "plans-are-held-within-the-budget-least-recently-used-out",
+      "purpose": "with a budget that holds one plan but not two, the least recently used plan leaves first: a repeated compile hits, and the evicted plan misses again (P4)",
+      "configuration": {
+        "value": {
+          "budgetBytes": 27179
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "fixture",
+            "path": "sources"
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "fixture",
+                "path": "expectedGraphDigest"
+              },
+              "statistics": {
+                "count": 1,
+                "hits": 0,
+                "misses": 1,
+                "heldBytes": 27098
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "$document": "changed",
+            "path": "sources"
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:9bd872ec60e27ff842ff8cb71ef38881550cc522026b02b5eb57fa54959c1973",
+              "statistics": {
+                "count": 1,
+                "hits": 0,
+                "misses": 2,
+                "heldBytes": 27178
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "$document": "changed",
+            "path": "sources"
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:9bd872ec60e27ff842ff8cb71ef38881550cc522026b02b5eb57fa54959c1973",
+              "statistics": {
+                "count": 1,
+                "hits": 1,
+                "misses": 2,
+                "heldBytes": 27178
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "$document": "fixture",
+            "path": "sources"
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "fixture",
+                "path": "expectedGraphDigest"
+              },
+              "statistics": {
+                "count": 1,
+                "hits": 1,
+                "misses": 3,
+                "heldBytes": 27098
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-plan-larger-than-the-budget-is-never-held",
+      "purpose": "a plan larger than the budget is compiled every time and never held, and every compile is the same plan (P5)",
+      "configuration": {
+        "value": {
+          "budgetBytes": 0
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "fixture",
+            "path": "sources"
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "fixture",
+                "path": "expectedGraphDigest"
+              },
+              "statistics": {
+                "count": 0,
+                "hits": 0,
+                "misses": 1,
+                "heldBytes": 0
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "$document": "fixture",
+            "path": "sources"
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "fixture",
+                "path": "expectedGraphDigest"
+              },
+              "statistics": {
+                "count": 0,
+                "hits": 0,
+                "misses": 2,
+                "heldBytes": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

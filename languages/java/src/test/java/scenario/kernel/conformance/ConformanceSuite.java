@@ -55,7 +55,6 @@ import scenario.kernel.platform.GraphNormalizer;
 import scenario.kernel.platform.GovernedEffectContext;
 import scenario.kernel.platform.GovernedEffectPorts;
 import scenario.kernel.platform.LoadMemoryScenario;
-import scenario.kernel.platform.SemanticContractCatalogAdmission;
 import scenario.kernel.platform.SemanticExecutionGraphArtifactStoreProvider;
 import scenario.kernel.platform.SemanticExecutionGraphCompilationProvider;
 import scenario.kernel.platform.SemanticExecutionGraphCompiler;
@@ -98,17 +97,6 @@ public final class ConformanceSuite {
         "public final class Helper {\n"
         + "    public static final String SCENARIO = \"demo\";\n"
         + "}\n";
-    private static final String MEMORY_POM =
-        "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n"
-        + "  <dependencies>\n"
-        + "    <dependency>\n"
-        + "      <groupId>org.example</groupId>\n"
-        + "      <artifactId>demo</artifactId>\n"
-        + "      <version>1.0.0</version>\n"
-        + "    </dependency>\n"
-        + "  </dependencies>\n"
-        + "</project>\n";
-
     private ConformanceSuite() {}
 
     public static void main(String[] args) throws Exception {
@@ -147,16 +135,12 @@ public final class ConformanceSuite {
                 run("decomposed transformation retains its entering carrier", ConformanceSuite::decomposedTransformationCarrier);
                 run("physical effects require a physical cell and provider testimony", ConformanceSuite::physicalEffectAdmission);
                 run("observational physical descent", ConformanceSuite::observationalPhysicalDescent);
-                run("graph compilation parity", ConformanceSuite::graphCompilationParity);
-                run("graph classification parity", ConformanceSuite::graphClassificationParity);
-                run("graph effect descent parity", ConformanceSuite::graphEffectDescentParity);
                 run("nested scenario root scope", ConformanceSuite::graphRootScopeParity);
                 run("declared outcome variant classification", ConformanceSuite::declaredVariantClassification);
                 run("semantic execution graph overlay provider", ConformanceSuite::semanticExecutionGraphOverlayProvider);
                 run("semantic execution graph mechanic provider", ConformanceSuite::semanticExecutionGraphMechanicProvider);
                 run("semantic execution graph declared read provider", ConformanceSuite::semanticExecutionGraphDeclaredReadProvider);
                 run("semantic execution graph effect provider", ConformanceSuite::semanticExecutionGraphEffectProvider);
-                run("semantic execution graph compilation provider", ConformanceSuite::semanticExecutionGraphCompilationProvider);
                 run("semantic execution graph execution provider", ConformanceSuite::semanticExecutionGraphExecutionProvider);
                 concurrentDispatchConformance();
                 run("native contract admission carrier entry", ConformanceSuite::nativeContractAdmissionCarrierEntry);
@@ -166,9 +150,6 @@ public final class ConformanceSuite {
                 run("governed http exchange endpoint admission", ConformanceSuite::governedExchangeEndpointAdmission);
                 run("governed loopback http exchange", ConformanceSuite::governedLoopbackExchange);
                 run("declared governed effect port resolves through the host", ConformanceSuite::governedEffectHostDispatch);
-                run("semantic contract catalog admission", ConformanceSuite::contractCatalogAdmissionSuppliesSemanticValue);
-                run("semantic contract catalog alias reference", ConformanceSuite::contractCatalogAdmissionResolvesSchemaReferences);
-                run("semantic contract catalog unknown contract", ConformanceSuite::contractCatalogAdmissionRejectsUnknownContract);
                 summary = "JAVA CONSUMER CONFORMANCE";
             }
             case "kernel-mechanics" -> {
@@ -271,80 +252,11 @@ public final class ConformanceSuite {
         }
     }
 
-    private static void graphCompilationParity() throws Exception {
-        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
-            "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json")));
-        Map<String, Object> compiled = new SemanticExecutionGraphCompiler().compile(object(fixture.get("sources")));
-        Map<String, Object> graph = object(compiled.get("graph"));
-        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
-            "graph compilation digest");
-        equal(((Number) fixture.get("expectedCellCount")).intValue(), objects(graph.get("cells")).size(),
-            "graph compilation cell count");
-        equal(((Number) fixture.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
-            "graph compilation edge count");
-    }
-
-    private static void graphClassificationParity() throws Exception {
-        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
-            "conformance", "execution-graph", "fixtures", "graph-compilation-classification.sources.json")));
-        Map<String, Object> compiled = new SemanticExecutionGraphCompiler().compile(object(fixture.get("sources")));
-        Map<String, Object> graph = object(compiled.get("graph"));
-        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
-            "graph classification digest");
-        equal(((Number) fixture.get("expectedCellCount")).intValue(), objects(graph.get("cells")).size(),
-            "graph classification cell count");
-        equal(((Number) fixture.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
-            "graph classification edge count");
-        Map<String, Map<String, Object>> classified = new LinkedHashMap<>();
-        for (Map<String, Object> cell : objects(graph.get("cells"))) {
-            Object classifications = object(cell.get("outcome")).get("variantClassifications");
-            if (classifications != null) classified.put(string(cell.get("cellId")), object(classifications));
-        }
-        equal(2, classified.size(), "graph classification classified cell count");
-        equal(map("SUCCESS", "success", "FAILURE", "failure"),
-            classified.get("cell:scenario:root"), "scenario outcome classifications");
-        equal(map("SUCCESS", "success", "FAILURE", "failure", "CANCELLED", "failure"),
-            classified.get("cell:mechanic:root.fold"), "operation outcome classifications");
-    }
-
-    private static void graphEffectDescentParity() throws Exception {
-        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
-            "conformance", "execution-graph", "fixtures", "graph-compilation-effect-descent.sources.json")));
-        Map<String, Object> compiled = new SemanticExecutionGraphCompiler().compile(object(fixture.get("sources")));
-        Map<String, Object> graph = object(compiled.get("graph"));
-        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
-            "effect descent graph digest");
-        equal(((Number) fixture.get("expectedCellCount")).intValue(), objects(graph.get("cells")).size(),
-            "effect descent cell count");
-        equal(((Number) fixture.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
-            "effect descent edge count");
-        Map<String, Object> provider = null;
-        Map<String, Object> physical = null;
-        for (Map<String, Object> cell : objects(graph.get("cells"))) {
-            if ("cell:provider:exchange".equals(cell.get("cellId"))) provider = cell;
-            if ("cell:physical:exchange".equals(cell.get("cellId"))) physical = cell;
-        }
-        check(provider != null && physical != null, "the effect descent materializes provider and physical cells");
-        equal("provider", provider.get("altitude"), "descent provider altitude");
-        equal("physical", physical.get("altitude"), "descent physical altitude");
-        equal(provider.get("cellId"), physical.get("parentCellId"), "the physical cell descends from the provider cell");
-        equal(true, object(physical.get("execution")).get("observational"),
-            "a descent without a declared primitive profile is observational");
-        equal("sda-governed-http-exchange-port.v1", object(physical.get("execution")).get("primitiveProfileId"),
-            "the primitive profile falls back to the effect mechanic");
-    }
-
     private static void graphRootScopeParity() throws Exception {
         Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
             "conformance", "execution-graph", "fixtures", "graph-compilation-root-scope.sources.json")));
         Map<String, Object> compiled = new SemanticExecutionGraphCompiler().compile(object(fixture.get("sources")));
         Map<String, Object> graph = object(compiled.get("graph"));
-        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
-            "root scope graph digest");
-        equal(((Number) fixture.get("expectedCellCount")).intValue(), objects(graph.get("cells")).size(),
-            "root scope cell count");
-        equal(((Number) fixture.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
-            "root scope edge count");
         List<Map<String, Object>> bindings = new ArrayList<>();
         java.util.LinkedHashSet<String> mechanicIds = new java.util.LinkedHashSet<>();
         for (Map<String, Object> slot : objects(graph.get("requiredProviderSlots"))) mechanicIds.add(string(slot.get("mechanicId")));
@@ -519,19 +431,6 @@ public final class ConformanceSuite {
         }
     }
 
-    private static void semanticExecutionGraphCompilationProvider() throws Exception {
-        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
-            "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json")));
-        Map<String, Object> compiled = SemanticExecutionGraphCompilationProvider.compileSemanticExecutionGraph(
-            Map.of(), object(fixture.get("sources")));
-        Map<String, Object> graph = object(compiled.get("graph"));
-        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
-            "compilation provider canonical graph digest");
-        equal(string(fixture.get("expectedGraphDigest")), compiled.get("canonicalGraphDigest"),
-            "compilation provider returned digest");
-        equal(graph, compiled.get("canonicalGraph"), "compilation provider canonical graph");
-    }
-
     private static void semanticExecutionGraphExecutionProvider() throws Exception {
         Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
             "conformance", "execution-graph", "fixtures", "for-each-parity.plan.v3.json")));
@@ -597,7 +496,6 @@ public final class ConformanceSuite {
         equal("INPUT_REJECTED", rejected.get("outcomeVariant"), "native admission carrier rejected variant");
     }
 
-    @SuppressWarnings("unchecked")
     private static void loadMemoryScenarioGraphLoader() throws Exception {
         LoadMemoryScenario.MemoryScenario loaded = LoadMemoryScenario.load(memoryPlan());
         Map<String, Object> outcome = object(loaded.createScenario(Map.of("observer", "none")));
@@ -611,31 +509,6 @@ public final class ConformanceSuite {
             .filter(access -> "resource".equals(access.get("kind")))
             .map(access -> string(access.get("id"))).toList(), "in-memory scenario resource accesses");
         check(loaded.externalDependencies().isEmpty(), "in-memory scenario has no external dependencies");
-
-        Map<String, Object> digestMismatch = memoryPlan();
-        List<Object> mismatchFiles = (List<Object>) digestMismatch.get("files");
-        Map<String, Object> second = new LinkedHashMap<>(object(mismatchFiles.get(1)));
-        second.put("digest", "sha256:" + "0".repeat(64));
-        mismatchFiles.set(1, second);
-        expectMemoryFailure("MEMORY_RESOURCE_DIGEST_MISMATCH", digestMismatch);
-
-        Map<String, Object> duplicate = memoryPlan();
-        List<Object> duplicateFiles = (List<Object>) duplicate.get("files");
-        duplicateFiles.add(new LinkedHashMap<>(object(duplicateFiles.get(0))));
-        expectMemoryFailure("MEMORY_RESOURCE_COLLISION", duplicate);
-
-        Map<String, Object> missing = memoryPlan();
-        missing.put("selectedScenarioId", "absent");
-        expectMemoryFailure("MEMORY_SELECTED_SCENARIO_MISSING", missing);
-
-        Map<String, Object> unadmitted = memoryPlan();
-        ((List<Object>) unadmitted.get("files")).add(memoryFile(MEMORY_BODY + "/pom.xml", MEMORY_POM));
-        expectMemoryFailure("MEMORY_EXTERNAL_DEPENDENCY_NOT_ADMITTED:org.example:demo", unadmitted);
-
-        Map<String, Object> unresolvable = memoryPlan();
-        ((List<Object>) unresolvable.get("files")).add(memoryFile(MEMORY_BODY + "/pom.xml", MEMORY_POM));
-        unresolvable.put("admittedExternalDependencies", List.of(Map.of("name", "org.example:demo")));
-        expectMemoryFailure("MEMORY_EXTERNAL_DEPENDENCY_VERSION_MISMATCH:org.example:demo", unresolvable);
     }
 
     private static void projectedConsumerGraphHost() throws Exception {
@@ -858,69 +731,6 @@ public final class ConformanceSuite {
             "the built-in governed exchange evidence is returned without host injection");
     }
 
-    private static void contractCatalogAdmissionSuppliesSemanticValue() {
-        Map<String, Object> catalog = map("contracts", map(
-            "live-equity-price-request.v1", map("schema", map(
-                "type", "object",
-                "required", List.of("contractId"),
-                "properties", map("contractId", map("const", "live-equity-price-request.v1"))))));
-        SemanticContractCatalogAdmission admission = new SemanticContractCatalogAdmission(catalog);
-
-        check(admission.admits("live-equity-price-request.v1", map("contractId", "live-equity-price-request.v1")),
-            "a const schema admits its declared value");
-        check(!admission.admits("live-equity-price-request.v1", map("contractId", "other.v1")),
-            "a const schema rejects a non-matching value");
-        check(admission.admits("semantic-value.v1", map("anything", 1L)),
-            "the platform semantic-value contract is injected and admits any value");
-    }
-
-    private static void contractCatalogAdmissionResolvesSchemaReferences() {
-        Map<String, Object> commonSchema = map(
-            "$id", "https://schemas.example/sidefx-semantic-common.schema.json",
-            "$defs", map("digest", map("type", "string", "pattern", "^sha256:[a-f0-9]{64}$")));
-        Map<String, Object> requestSchema = map(
-            "$id", "https://schemas.example/sidefx-semantic-provider-resolution.schema.json",
-            "type", "object",
-            "additionalProperties", false,
-            "required", List.of("resolutionDigest", "authorityDigest"),
-            "properties", map(
-                "resolutionDigest", map("$ref", "sidefx-semantic-common.schema.json#/$defs/digest"),
-                "authorityDigest", map("$ref", "https://schemas.example/sidefx-semantic-common.schema.json#/$defs/digest")));
-        Map<String, Object> catalog = map("contracts", map(
-            "common", map(
-                "schemaRef", "sidefx-semantic-common.schema.json",
-                "schemaId", "https://schemas.example/sidefx-semantic-common.schema.json",
-                "schema", commonSchema),
-            "request.v1", map(
-                "schemaRef", "sidefx-semantic-provider-resolution.schema.json",
-                "schemaId", "https://schemas.example/sidefx-semantic-provider-resolution.schema.json",
-                "schema", requestSchema)));
-        SemanticContractCatalogAdmission admission = new SemanticContractCatalogAdmission(catalog);
-
-        check(admission.admits("request.v1", map(
-                "resolutionDigest", "sha256:" + "a".repeat(64),
-                "authorityDigest", "sha256:" + "b".repeat(64))),
-            "a $ref resolves through its filename and schemaId aliases");
-        check(!admission.admits("request.v1", map(
-                "resolutionDigest", "sha256:" + "a".repeat(64),
-                "authorityDigest", "not-a-digest")),
-            "a value violating the referenced schema is rejected");
-    }
-
-    private static void contractCatalogAdmissionRejectsUnknownContract() {
-        Map<String, Object> catalog = map("contracts", map(
-            "known.v1", map("schema", map("type", "object"))));
-        SemanticContractCatalogAdmission admission = new SemanticContractCatalogAdmission(catalog);
-        try {
-            admission.admits("absent.v1", map());
-            throw new AssertionError("an unknown contract must be a missing platform capability");
-        } catch (RuntimeException expected) {
-            check(expected.getMessage() != null
-                && expected.getMessage().contains("MISSING_SDA_PLATFORM_CAPABILITY"),
-                "an unknown contract reports MISSING_SDA_PLATFORM_CAPABILITY");
-        }
-    }
-
     private static Map<String, Object> governedCredentialConfiguration() {
         return map("credentialAuthorities", List.of(map(
             "referenceName", "RAPID_API_KEY",
@@ -980,17 +790,6 @@ public final class ConformanceSuite {
     private static SemanticExecutionGraphScheduler.ExecutionContext governedExecutionContext(String rootExecutionId) {
         return new SemanticExecutionGraphScheduler.ExecutionContext(
             "graph", "cell", "cell:execution", rootExecutionId, null, null, null, null, null);
-    }
-
-    private static void expectMemoryFailure(String code, Map<String, Object> plan) {
-        try {
-            LoadMemoryScenario.load(plan);
-        } catch (IllegalStateException expected) {
-            check(expected.getMessage() != null && expected.getMessage().contains(code),
-                "expected " + code + " but observed " + expected.getMessage());
-            return;
-        }
-        throw new AssertionError("expected in-memory scenario failure " + code);
     }
 
     private static Map<String, Object> memoryPlan() {

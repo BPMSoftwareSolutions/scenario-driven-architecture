@@ -1763,101 +1763,143 @@ public sealed class SemanticExecutionGraphScheduler
     /// execution.authorityId, and the compiled outcome port's variants and
     /// variantClassifications. Raw plan members -- execution configuration,
     /// provider bindings and slots, source pointers and digests, and the
-    /// invocation input -- never enter it.
+    /// invocation input -- never enter it. Every member the record reads is
+    /// required by the canonical cell and edge schemas: a canonical graph that
+    /// does not carry one is malformed and refused by name, never filled,
+    /// omitted or skipped (conformance/suites/execution-graph-captured-record.v1.json).
     /// </summary>
     public static JsonObject PublicProjection(JsonObject canonicalGraph, string canonicalGraphDigest)
     {
+        if (string.IsNullOrEmpty(canonicalGraphDigest)) throw CapturedMemberMissing("graph", "canonicalGraphDigest");
+        if (canonicalGraph["cells"] is not JsonArray graphCells) throw CapturedMemberMissing("graph", "cells");
+        if (canonicalGraph["edges"] is not JsonArray graphEdges) throw CapturedMemberMissing("graph", "edges");
+        var graphId = CapturedRequired("graph", "graphId", canonicalGraph["graphId"]);
         var cells = new JsonArray();
-        foreach (var cell in (canonicalGraph["cells"] as JsonArray)?.OfType<JsonObject>() ?? [])
-            cells.Add(new JsonObject
-            {
-                ["cellId"] = cell["cellId"]?.DeepClone(),
-                ["altitude"] = cell["altitude"]?.DeepClone(),
-                ["kind"] = cell["execution"]?["kind"]?.DeepClone(),
-                ["authorityId"] = DeclaredAuthorityId(cell),
-                ["parentCellId"] = cell["parentCellId"]?.DeepClone(),
-                ["semanticAddress"] = cell["semanticAddress"]?.DeepClone(),
-                ["ports"] = new JsonObject
-                {
-                    ["input"] = PortProjection(cell["input"]),
-                    ["outcome"] = DeclaredOutcomePort(cell)
-                }
-            });
+        for (var index = 0; index < graphCells.Count; index++) cells.Add(CapturedCell(graphCells[index], index));
         var edges = new JsonArray();
-        foreach (var edge in (canonicalGraph["edges"] as JsonArray)?.OfType<JsonObject>() ?? [])
-        {
-            var projected = new JsonObject
-            {
-                ["edgeId"] = edge["edgeId"]?.DeepClone(),
-                ["kind"] = edge["kind"]?.DeepClone(),
-                ["from"] = EndpointProjection(edge["from"]),
-                ["to"] = EndpointProjection(edge["to"])
-            };
-            if (edge["selectsVariant"] is not null) projected["selectsVariant"] = edge["selectsVariant"]!.DeepClone();
-            if (edge["groupId"] is not null) projected["groupId"] = edge["groupId"]!.DeepClone();
-            edges.Add(projected);
-        }
+        for (var index = 0; index < graphEdges.Count; index++) edges.Add(CapturedEdge(graphEdges[index], index));
         return new JsonObject
         {
             ["observationType"] = CapturedObservationType,
-            ["graphId"] = canonicalGraph["graphId"]?.DeepClone(),
+            ["graphId"] = graphId,
             ["canonicalGraphDigest"] = canonicalGraphDigest,
             ["cells"] = cells,
             ["edges"] = edges
         };
     }
 
-    private static JsonObject PortProjection(JsonNode? port) => new()
+    private static InvalidOperationException CapturedMemberMissing(string owner, string member) =>
+        new($"EXECUTION_GRAPH_CAPTURED_MEMBER_MISSING:{owner}:{member}");
+
+    private static JsonNode CapturedRequired(string owner, string member, JsonNode? value) =>
+        value?.DeepClone() ?? throw CapturedMemberMissing(owner, member);
+
+    private static JsonObject CapturedRequiredObject(string owner, string member, JsonNode? value) =>
+        value as JsonObject ?? throw CapturedMemberMissing(owner, member);
+
+    // The owner a refusal names: the declared identity, or the item's position.
+    private static string CapturedOwner(JsonNode? item, string identity, string position) =>
+        item is JsonObject declared && declared[identity] is JsonNode id
+            ? (id is JsonValue value && value.TryGetValue<string>(out var text) ? text : id.ToJsonString())
+            : position;
+
+    private static JsonObject CapturedCell(JsonNode? item, int index)
     {
-        ["portId"] = port?["portId"]?.DeepClone(),
-        ["contractId"] = port?["contractId"]?.DeepClone()
-    };
+        var owner = CapturedOwner(item, "cellId", $"cells/{index}");
+        var cell = CapturedRequiredObject(owner, "cell", item);
+        var cellId = CapturedRequired(owner, "cellId", cell["cellId"]);
+        var altitude = CapturedRequired(owner, "altitude", cell["altitude"]);
+        var execution = CapturedRequiredObject(owner, "execution", cell["execution"]);
+        var kind = CapturedRequired(owner, "execution.kind", execution["kind"]);
+        var authorityId = DeclaredAuthorityId(owner, execution["authorityId"]);
+        // A root cell declares a null parent; an absent parent is not a root.
+        if (!cell.TryGetPropertyValue("parentCellId", out var parentCellId)) throw CapturedMemberMissing(owner, "parentCellId");
+        var semanticAddress = CapturedRequired(owner, "semanticAddress", cell["semanticAddress"]);
+        return new JsonObject
+        {
+            ["cellId"] = cellId,
+            ["altitude"] = altitude,
+            ["kind"] = kind,
+            ["authorityId"] = authorityId,
+            ["parentCellId"] = parentCellId?.DeepClone(),
+            ["semanticAddress"] = semanticAddress,
+            ["ports"] = new JsonObject
+            {
+                ["input"] = PortProjection(owner, "input", cell["input"]),
+                ["outcome"] = DeclaredOutcomePort(owner, cell["outcome"])
+            }
+        };
+    }
+
+    private static JsonObject CapturedEdge(JsonNode? item, int index)
+    {
+        var owner = CapturedOwner(item, "edgeId", $"edges/{index}");
+        var edge = CapturedRequiredObject(owner, "edge", item);
+        var projected = new JsonObject
+        {
+            ["edgeId"] = CapturedRequired(owner, "edgeId", edge["edgeId"]),
+            ["kind"] = CapturedRequired(owner, "kind", edge["kind"]),
+            ["from"] = EndpointProjection(owner, "from", edge["from"]),
+            ["to"] = EndpointProjection(owner, "to", edge["to"])
+        };
+        if (edge["selectsVariant"] is not null) projected["selectsVariant"] = edge["selectsVariant"]!.DeepClone();
+        if (edge["groupId"] is not null) projected["groupId"] = edge["groupId"]!.DeepClone();
+        return projected;
+    }
+
+    private static JsonObject PortProjection(string owner, string member, JsonNode? value)
+    {
+        var port = CapturedRequiredObject(owner, member, value);
+        return new JsonObject
+        {
+            ["portId"] = CapturedRequired(owner, $"{member}.portId", port["portId"]),
+            ["contractId"] = CapturedRequired(owner, $"{member}.contractId", port["contractId"])
+        };
+    }
 
     // The cell's declared execution authority identity, copied verbatim. Every
     // compiled cell declares one; a cell without it is a compile defect that is
     // surfaced here, never filled with a default.
-    private static JsonNode DeclaredAuthorityId(JsonObject cell) =>
-        cell["execution"]?["authorityId"] is JsonValue declared
-            && declared.TryGetValue<string>(out var authorityId) && authorityId.Length > 0
+    private static JsonNode DeclaredAuthorityId(string owner, JsonNode? value) =>
+        value is JsonValue declared && declared.TryGetValue<string>(out var authorityId) && authorityId.Length > 0
             ? declared.DeepClone()
-            : throw new InvalidOperationException(
-                $"EXECUTION_GRAPH_CAPTURED_AUTHORITY_ID_MISSING: '{CellIdText(cell)}'.");
+            : throw new InvalidOperationException($"EXECUTION_GRAPH_CAPTURED_AUTHORITY_ID_MISSING: '{owner}'.");
 
     // The compiled outcome port's identity (portId, contractId) plus its declared
     // variants and variant classifications, each copied verbatim when the
     // compiled port declares it. Only string identities travel: a declared
     // member of any other shape is a compile defect that is surfaced here.
-    private static JsonObject DeclaredOutcomePort(JsonObject cell)
+    private static JsonObject DeclaredOutcomePort(string owner, JsonNode? port)
     {
-        var port = cell["outcome"];
-        var outcome = PortProjection(port);
-        if (port?["variants"] is JsonNode variants)
+        var outcome = PortProjection(owner, "outcome", port);
+        if (port!["variants"] is JsonNode variants)
         {
             if (variants is not JsonArray declared || declared.Any(item =>
                     item is not JsonValue value || !value.TryGetValue<string>(out var variant) || variant.Length == 0))
                 throw new InvalidOperationException(
-                    $"EXECUTION_GRAPH_CAPTURED_OUTCOME_VARIANTS_INVALID: '{CellIdText(cell)}'.");
+                    $"EXECUTION_GRAPH_CAPTURED_OUTCOME_VARIANTS_INVALID: '{owner}'.");
             outcome["variants"] = declared.DeepClone();
         }
-        if (port?["variantClassifications"] is JsonNode classifications)
+        if (port["variantClassifications"] is JsonNode classifications)
         {
             if (classifications is not JsonObject declared || declared.Any(item =>
                     item.Value is not JsonValue value || !value.TryGetValue<string>(out var classification) || classification.Length == 0))
                 throw new InvalidOperationException(
-                    $"EXECUTION_GRAPH_CAPTURED_OUTCOME_CLASSIFICATIONS_INVALID: '{CellIdText(cell)}'.");
+                    $"EXECUTION_GRAPH_CAPTURED_OUTCOME_CLASSIFICATIONS_INVALID: '{owner}'.");
             outcome["variantClassifications"] = declared.DeepClone();
         }
         return outcome;
     }
 
-    private static string CellIdText(JsonObject cell) =>
-        cell["cellId"] is JsonValue id && id.TryGetValue<string>(out var cellId) ? cellId : "<undeclared cellId>";
-
-    private static JsonObject EndpointProjection(JsonNode? endpoint) => new()
+    private static JsonObject EndpointProjection(string owner, string member, JsonNode? value)
     {
-        ["cellId"] = endpoint?["cellId"]?.DeepClone(),
-        ["portId"] = endpoint?["portId"]?.DeepClone()
-    };
+        var endpoint = CapturedRequiredObject(owner, member, value);
+        return new JsonObject
+        {
+            ["cellId"] = CapturedRequired(owner, $"{member}.cellId", endpoint["cellId"]),
+            ["portId"] = CapturedRequired(owner, $"{member}.portId", endpoint["portId"])
+        };
+    }
 
     /// <summary>The realized identity: the canonical graph plus its canonical overlay.</summary>
     public static string RealizedGraphDigest(string canonicalGraphDigest, JsonNode overlay)

@@ -1,0 +1,144 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/canonical-record-normalize-bytes.v1",
+  "operation": "sda-kernel-canonical-record-normalize-bytes.v1",
+  "subject": {
+    "meaning": "A record read from bytes that are not a UTF-8 JSON text (a byte-order mark, a CESU-8 surrogate, an overlong form) is refused with the declared code before anything is normalized.",
+    "authority": [
+      "conformance/corpus/kernel/canonical-encoding.v1.json",
+      "docs/sidefx-protocol-layer-foundations-plan-2026-09-24.md section 4"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/kernel/canonical-encoding.v1.json"
+    }
+  },
+  "configurations": {
+    "any": {
+      "recordType": "any",
+      "recordTypes": {
+        "$document": "corpus",
+        "path": "recordTypes"
+      },
+      "dictionaries": {
+        "$document": "corpus",
+        "path": "dictionaries"
+      }
+    },
+    "timed": {
+      "recordType": "timed",
+      "recordTypes": {
+        "$document": "corpus",
+        "path": "recordTypes"
+      },
+      "dictionaries": {
+        "$document": "corpus",
+        "path": "dictionaries"
+      }
+    },
+    "signalled": {
+      "recordType": "signalled",
+      "recordTypes": {
+        "$document": "corpus",
+        "path": "recordTypes"
+      },
+      "dictionaries": {
+        "$document": "corpus",
+        "path": "dictionaries"
+      }
+    },
+    "observed": {
+      "recordType": "observed",
+      "recordTypes": {
+        "$document": "corpus",
+        "path": "recordTypes"
+      },
+      "dictionaries": {
+        "$document": "corpus",
+        "path": "dictionaries"
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "byte-length-and-digest-restate-the-text",
+      "question": "The corpus declares byteLength and sha256 beside each expected canonical text. Are they compared?",
+      "ruling": "No. The canonical text is compared exactly as a JSON string; its UTF-8 byte length and SHA-256 are functions of that text and are not compared again.",
+      "rationale": "Restated data (testing.md rule 1): a target whose text equals the declared text has the declared length and digest.",
+      "evidence": "conformance/corpus/kernel/canonical-encoding.v1.json vectors[*].expected.byteLength and expected.sha256"
+    },
+    {
+      "id": "the-corpus-counts-are-not-a-check",
+      "question": "The corpus counts its vectors by family and category, and every runner asserted the counts. Is that a conformance check?",
+      "ruling": "No. Every corpus vector is named by path in exactly one suite per law it states; the counts restate the corpus.",
+      "rationale": "A count of declared vectors checks the document, not a kernel."
+    },
+    {
+      "id": "one-operation-per-law",
+      "question": "The corpus families (normalize, roundtrip, decode, refuse) each assert several laws in one vector. How do they become suites of one operation?",
+      "ruling": "Each law is its own operation and suite, and a corpus vector appears in every suite whose law it states, under its own vectorId: canonical-record-normalize (normalize: input to canonical text and the canonical text a fixed point; roundtrip: the fixed point; refuse at normalize: the refusal), canonical-record-normalize-bytes (the refusals declared on input bytes), ce1-encode (normalize and roundtrip: encode(read(text)) = ce1Hex), ce1-decode (normalize and roundtrip: write(decode(ce1Hex)) = canonical; decode: the canonical text or the refusal; refuse at decode: the refusal) and ce1-reencode (decode: encode(decode(ce1Hex)) = reencodedHex; roundtrip: encode(decode(ce1Hex)) = ce1Hex, which only the python runner asserted).",
+      "rationale": "A suite holds one declared operation; the laws L1 (decode of encode), L2 (encode of decode), L3 (equal records, equal bytes) and L6 (an undeclared enum id fails closed) are the same vectors seen through each operation."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "unicode-leading-bom-refused",
+      "purpose": "A byte-order mark before the value is not JSON whitespace (Python json.loads(bytes) and .NET strip it silently).",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.65.inputHex"
+          },
+          "expected": {
+            "refusal": "CANONICAL_RECORD_JSON_MALFORMED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unicode-utf8-encoded-surrogate-refused",
+      "purpose": "ED A0 80 (a CESU-8 surrogate) is not UTF-8 (Python json.loads(bytes) admits it via surrogatepass).",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.71.inputHex"
+          },
+          "expected": {
+            "refusal": "CANONICAL_RECORD_UTF8_INVALID"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unicode-utf8-overlong-refused",
+      "purpose": "C0 AF is an overlong solidus (a lenient decoder substitutes U+FFFD).",
+      "configuration": {
+        "$configuration": "any"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.72.inputHex"
+          },
+          "expected": {
+            "refusal": "CANONICAL_RECORD_UTF8_INVALID"
+          }
+        }
+      ]
+    }
+  ]
+}

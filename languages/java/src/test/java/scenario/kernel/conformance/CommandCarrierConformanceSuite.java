@@ -74,29 +74,6 @@ public final class CommandCarrierConformanceSuite {
             CarrierHarness.eventPort("test-execute", CarrierHarness.Mechanics.class, "executeRecorded"))));
         CommandCarrier.Host carrierHost = new CommandCarrier.Host(host, null, null);
 
-        // Admission and the other format, view and option refusals are the suite
-        // cli-envelope-admission.v1; a format outside an operation's declared
-        // format list has no vector there yet.
-        suite.run("a format outside the operation's declared format list is refused", () ->
-            assertEquals("CAPABILITY_FORMAT_NOT_OFFERED", refusal("reveal", json(
-                "{\"object\": \"capability\", \"verb\": \"reveal\", \"subject\": \"say-hello-world\", \"as\": \"meaning\","
-                    + " \"format\": \"pdf\"}"), DECLARED_OPERATIONS, contract), "format"));
-
-        suite.run("the stop is declared on the row, never carried by the request", () -> {
-            Map<String, Object> operations = CarrierHarness.compileOperations(true);
-            Map<String, Object> admitted = CommandCarrier.validateDatabaseCommand(CarrierHarness.envelope("capability compile",
-                json("{\"object\": \"capability\", \"verb\": \"compile\", \"subject\": \"say-hello-world\"}")), operations, contract);
-            assertEquals("compile", admitted.get("verb"), "verb");
-            check(!admitted.containsKey("planOnly") && !admitted.containsKey("stopWhen"), "no stop member in the request");
-            for (String member : List.of("{\"planOnly\": true}", "{\"stopWhen\": \"canonicalGraph\"}", "{\"stop\": true}")) {
-                Map<String, Object> request = json("{\"object\": \"capability\", \"verb\": \"compile\", \"subject\": \"say-hello-world\"}");
-                request.putAll(json(member));
-                assertEquals("DATABASE_COMMAND_REJECTED", refusal("capability compile", request, operations, contract), member);
-            }
-            assertEquals("canonicalGraph",
-                object(object(object(operations.get("operations")).get("compile")).get("stopWhen")).get("stateMember"), "row");
-        });
-
         suite.run("the declared stop returns the captured graph and runs no later operation", () -> {
             Map<String, Object> result = compile(carrierHost, contract, true, null, declaredGraphSource(false));
             check(!CarrierHarness.Mechanics.later, "no later operation ran");

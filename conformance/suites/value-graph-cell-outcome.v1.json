@@ -1,0 +1,234 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/value-graph-cell-outcome.v1",
+  "operation": "sda-kernel-value-graph-cell-outcome.v1",
+  "subject": {
+    "meaning": "How sda-semantic-value-graph-provider.v1 turns one cell's evaluated expression into the cell's outcome. The mechanics corpus (conformance/execution-graph/mechanics) rules what an expression evaluates to; this fixture rules what the cell answers with that value. Absence is one value: a null, whether declared or an absent path, is the cell's outcome value and never a refusal. Only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE.",
+    "rules": [
+      "Each kernel exposes the cell outcome as a JSON boundary, (expression, input, root) -> outcome value: its scheduler-shaped mechanic provider called once on a fresh cell whose binding carries the expression ({binding: {configuration: {expression}}}), as a realized graph binds sda-authority-transformation-port.v1.",
+      "Absence is one value: a null, whether declared or an absent path, is the cell's outcome value and never a refusal.",
+      "Only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "decisions": [
+    {
+      "id": "null-outcome-variant",
+      "question": "Which variant does a null outcome carry?",
+      "ruling": "Not ruled here. csharp and java name VALUE. node and python name none, so the scheduler infers it: the cell's single declared variant, otherwise SUCCESS, in every scheduler. A value cell declares VALUE, so both reach VALUE. A case states a value or a refusal, never a variant.",
+      "rationale": "A variant is the scheduler's inference from the cell's declared variants, not the cell's outcome value, which is what this suite compares.",
+      "evidence": "csharp SemanticExecutionGraphMechanicProvider.cs, java SemanticExecutionGraphMechanicProvider.java, node semantic-execution-graph-mechanic-provider.mjs, python semantic_execution_graph_mechanic_provider.py; the variant inference in each scheduler (csharp Variant, java inferVariant, python _variant, node scheduler.js)."
+    },
+    {
+      "id": "find-without-match",
+      "question": "Does a find with no match answer the collection recurrence?",
+      "ruling": "Open, so not a case here. csharp and java answer null with VALUE before the collection recurrence. node answers null and continues the recurrence (CONTINUE until the source's length is reached).",
+      "rationale": "The kernels disagree and no declaration settles it; ruling it changes the collection recurrence, not the cell outcome.",
+      "evidence": "Measured on 2026-12-02 with each target's provider over {op: find, from: [1, 2], where: false}."
+    },
+    {
+      "id": "json-boundary",
+      "question": "How is a cell outcome reached in kernels whose provider takes a typed execution context?",
+      "ruling": "Each of csharp, node, python and java exposes valueCellOutcome (ValueCellOutcome, value_cell_outcome) beside its mechanic provider: it builds the fresh cell's context and returns the provider's outcome value. The suite binds that entry in all four.",
+      "rationale": "csharp (GraphExecutionContext), python (GraphExecutionContext) and java (ExecutionContext) take a typed context no bridge can build from JSON; one JSON entry per kernel over the same provider keeps the rule in data, as the task's cross-language request rules."
+    },
+    {
+      "id": "go-not-embodied",
+      "question": "Does go answer these vectors?",
+      "ruling": "Not yet: go binds no entry. Its mechanic provider answers an absent input or root path with false (variant FALSE) and refuses a null literal with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE, which these vectors rule out.",
+      "rationale": "Binding go is fixing its provider to this suite, a kernel change of its own (go/platform/graph_mechanic_provider.go).",
+      "evidence": "go/platform/graph_mechanic_provider.go, read 2026-12-02."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-null-literal-is-a-value",
+      "purpose": "A null literal is a value.",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "literal",
+              "value": null
+            },
+            "input": {
+              "a": 1
+            },
+            "root": {
+              "a": 1
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-absent-input-path-is-a-null-value",
+      "purpose": "An absent input path is a null value.",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "path",
+              "from": "input",
+              "path": "missing"
+            },
+            "input": {
+              "a": 1
+            },
+            "root": {
+              "a": 1
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-absent-root-path-is-a-null-value",
+      "purpose": "An absent root path is a null value.",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "path",
+              "from": "root",
+              "path": "missing"
+            },
+            "input": {
+              "a": 1
+            },
+            "root": {
+              "a": 1
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-if-whose-else-is-null-answers-null",
+      "purpose": "An if whose else is null answers null.",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "literal",
+                "value": false
+              },
+              "then": {
+                "op": "literal",
+                "value": 1
+              },
+              "else": {
+                "op": "literal",
+                "value": null
+              }
+            },
+            "input": {
+              "a": 1
+            },
+            "root": {
+              "a": 1
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-object-with-a-null-member-keeps-it",
+      "purpose": "An object with a null member keeps it (the shape of a host's declared-read answer step).",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "object",
+              "fields": {
+                "documents": {
+                  "op": "literal",
+                  "value": null
+                },
+                "carry": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "a"
+                }
+              }
+            },
+            "input": {
+              "a": 1
+            },
+            "root": {
+              "a": 1
+            }
+          },
+          "expected": {
+            "value": {
+              "documents": null,
+              "carry": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-ordinary-value-is-the-outcome",
+      "purpose": "An ordinary value is the outcome.",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "literal",
+              "value": "x"
+            },
+            "input": {
+              "a": 1
+            },
+            "root": {
+              "a": 1
+            }
+          },
+          "expected": {
+            "value": "x"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-literal-with-no-value-member-is-refused",
+      "purpose": "A literal with no value member is refused.",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "literal"
+            },
+            "input": {
+              "a": 1
+            },
+            "root": {
+              "a": 1
+            }
+          },
+          "expected": {
+            "refusal": "LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE"
+          }
+        }
+      ]
+    }
+  ]
+}

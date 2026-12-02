@@ -1,0 +1,111 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-canonical-record-normalize.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/canonical-encoding/canonical-record.mjs",
+      "providerExport": "normalizeCanonicalRecord",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "from": "configuration"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-canonical-record-normalize-bytes.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/canonical-encoding/canonical-record.mjs",
+      "providerExport": "normalizeCanonicalRecord",
+      "arguments": [
+        {
+          "from": "input",
+          "encoding": "hex"
+        },
+        {
+          "from": "configuration"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-ce1-encode.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/canonical-encoding/ce1.mjs",
+      "providerExport": "encodeCe1",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "runtimes/node/canonical-encoding/canonical-record.mjs",
+            "providerExport": "readCanonicalRecord",
+            "arguments": [
+              {
+                "from": "input"
+              },
+              {
+                "from": "configuration"
+              }
+            ]
+          }
+        },
+        {
+          "from": "configuration"
+        }
+      ],
+      "result": "hex"
+    },
+    {
+      "providerProfileId": "sda-kernel-ce1-decode.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/canonical-encoding/canonical-record.mjs",
+      "providerExport": "writeCanonicalRecord",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "runtimes/node/canonical-encoding/ce1.mjs",
+            "providerExport": "decodeCe1",
+            "arguments": [
+              {
+                "from": "input",
+                "encoding": "hex"
+              },
+              {
+                "from": "configuration"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-ce1-reencode.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/canonical-encoding/ce1.mjs",
+      "providerExport": "encodeCe1",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "runtimes/node/canonical-encoding/ce1.mjs",
+            "providerExport": "decodeCe1",
+            "arguments": [
+              {
+                "from": "input",
+                "encoding": "hex"
+              },
+              {
+                "from": "configuration"
+              }
+            ]
+          }
+        },
+        {
+          "from": "configuration"
+        }
+      ],
+      "result": "hex"
+    }
+  ]
+}

@@ -1,0 +1,233 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "csharp",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-canonical-record-normalize.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Json.CanonicalRecord",
+      "providerExport": "Normalize",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "from": "configuration",
+          "path": "recordType"
+        },
+        {
+          "call": {
+            "providerModule": "ScenarioKernel.Adapters.Json.CanonicalDeclarations",
+            "providerExport": "FromJson",
+            "arguments": [
+              {
+                "from": "configuration",
+                "path": "recordTypes"
+              },
+              {
+                "from": "configuration",
+                "path": "dictionaries"
+              }
+            ]
+          }
+        }
+      ],
+      "result": "utf-8-text"
+    },
+    {
+      "providerProfileId": "sda-kernel-canonical-record-normalize-bytes.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Json.CanonicalRecord",
+      "providerExport": "Normalize",
+      "arguments": [
+        {
+          "from": "input",
+          "encoding": "hex"
+        },
+        {
+          "from": "configuration",
+          "path": "recordType"
+        },
+        {
+          "call": {
+            "providerModule": "ScenarioKernel.Adapters.Json.CanonicalDeclarations",
+            "providerExport": "FromJson",
+            "arguments": [
+              {
+                "from": "configuration",
+                "path": "recordTypes"
+              },
+              {
+                "from": "configuration",
+                "path": "dictionaries"
+              }
+            ]
+          }
+        }
+      ],
+      "result": "utf-8-text"
+    },
+    {
+      "providerProfileId": "sda-kernel-ce1-encode.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Json.Ce1",
+      "providerExport": "Encode",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "ScenarioKernel.Adapters.Json.CanonicalRecord",
+            "providerExport": "Read",
+            "arguments": [
+              {
+                "from": "input"
+              },
+              {
+                "from": "configuration",
+                "path": "recordType"
+              },
+              {
+                "call": {
+                  "providerModule": "ScenarioKernel.Adapters.Json.CanonicalDeclarations",
+                  "providerExport": "FromJson",
+                  "arguments": [
+                    {
+                      "from": "configuration",
+                      "path": "recordTypes"
+                    },
+                    {
+                      "from": "configuration",
+                      "path": "dictionaries"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "from": "configuration",
+          "path": "recordType"
+        },
+        {
+          "call": {
+            "providerModule": "ScenarioKernel.Adapters.Json.CanonicalDeclarations",
+            "providerExport": "FromJson",
+            "arguments": [
+              {
+                "from": "configuration",
+                "path": "recordTypes"
+              },
+              {
+                "from": "configuration",
+                "path": "dictionaries"
+              }
+            ]
+          }
+        }
+      ],
+      "result": "hex"
+    },
+    {
+      "providerProfileId": "sda-kernel-ce1-decode.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Json.CanonicalRecord",
+      "providerExport": "Write",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "ScenarioKernel.Adapters.Json.Ce1",
+            "providerExport": "Decode",
+            "arguments": [
+              {
+                "from": "input",
+                "encoding": "hex"
+              },
+              {
+                "from": "configuration",
+                "path": "recordType"
+              },
+              {
+                "call": {
+                  "providerModule": "ScenarioKernel.Adapters.Json.CanonicalDeclarations",
+                  "providerExport": "FromJson",
+                  "arguments": [
+                    {
+                      "from": "configuration",
+                      "path": "recordTypes"
+                    },
+                    {
+                      "from": "configuration",
+                      "path": "dictionaries"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "result": "utf-8-text"
+    },
+    {
+      "providerProfileId": "sda-kernel-ce1-reencode.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Json.Ce1",
+      "providerExport": "Encode",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "ScenarioKernel.Adapters.Json.Ce1",
+            "providerExport": "Decode",
+            "arguments": [
+              {
+                "from": "input",
+                "encoding": "hex"
+              },
+              {
+                "from": "configuration",
+                "path": "recordType"
+              },
+              {
+                "call": {
+                  "providerModule": "ScenarioKernel.Adapters.Json.CanonicalDeclarations",
+                  "providerExport": "FromJson",
+                  "arguments": [
+                    {
+                      "from": "configuration",
+                      "path": "recordTypes"
+                    },
+                    {
+                      "from": "configuration",
+                      "path": "dictionaries"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "from": "configuration",
+          "path": "recordType"
+        },
+        {
+          "call": {
+            "providerModule": "ScenarioKernel.Adapters.Json.CanonicalDeclarations",
+            "providerExport": "FromJson",
+            "arguments": [
+              {
+                "from": "configuration",
+                "path": "recordTypes"
+              },
+              {
+                "from": "configuration",
+                "path": "dictionaries"
+              }
+            ]
+          }
+        }
+      ],
+      "result": "hex"
+    }
+  ]
+}

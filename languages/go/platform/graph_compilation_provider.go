@@ -2,6 +2,31 @@ package platform
 
 import "fmt"
 
+// The declared sources members are exactly the members the compiler reads. The
+// invocation carrier threads the request input through the graph source as a
+// sibling `input` member; it is execution input, never authority, so the
+// duck-typed fast path normalizes to the declared member set instead of
+// returning the object whole, as every kernel does
+// (conformance/suites/semantic-execution-graph-compile.v1.json).
+var declaredSourcesMembers = []string{
+	"scenarios", "transitions", "executionAuthorities", "interfaceAuthority",
+	"semanticTransformations", "scenarioOutcomes", "edgeGroups", "recurrenceAuthorities",
+	"graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures",
+	"readyArbitration", "sourceRefs", "eventPorts", "mechanicRegistry", "authorityDigest",
+}
+
+func declaredSources(input map[string]any, capability map[string]any) map[string]any {
+	sources := map[string]any{
+		"capability": map[string]any{"capabilityId": capability["capabilityId"], "rootScenarioId": capability["rootScenarioId"]},
+	}
+	for _, member := range declaredSourcesMembers {
+		if value, present := input[member]; present && value != nil {
+			sources[member] = value
+		}
+	}
+	return sources
+}
+
 func CompilationSources(input any) (map[string]any, error) {
 	inputObject, ok := input.(map[string]any)
 	if !ok {
@@ -11,7 +36,7 @@ func CompilationSources(input any) (map[string]any, error) {
 	if capability != nil {
 		if _, declared := capability["capabilityId"].(string); declared {
 			if _, scenarios := inputObject["scenarios"].([]any); scenarios {
-				return inputObject, nil
+				return declaredSources(inputObject, capability), nil
 			}
 		}
 	}
@@ -70,7 +95,11 @@ func CompilationSources(input any) (map[string]any, error) {
 	return sources, nil
 }
 
-func CompileSemanticExecutionGraph(_ any, input any) (map[string]any, error) {
+func CompileSemanticExecutionGraph(_ any, declared any) (map[string]any, error) {
+	// The boundary takes a decoded JSON value in either object representation
+	// of the platform (plain, or declaration-ordered as DecodeJSON yields it)
+	// and compiles a copy, so the caller's value is never changed.
+	input := hostDeepCopy(declared)
 	sources, err := CompilationSources(input)
 	if err != nil {
 		return nil, err

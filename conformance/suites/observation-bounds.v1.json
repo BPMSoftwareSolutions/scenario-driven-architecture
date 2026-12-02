@@ -1,0 +1,323 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/observation-bounds.v1",
+  "operation": "sda-kernel-observation-bounds.v1",
+  "subject": {
+    "meaning": "The observation channel's queue bounds (rule S12) read from the runtime configuration's observation object: host data, each step one declared object.",
+    "rules": [
+      "An absent member keeps its default: queueEvents 512, queueBytes 1048576, drainDeadlineMs 2000.",
+      "queueEvents is an integer from 1 to 100000, queueBytes from 64 to 1073741824, drainDeadlineMs from 1 to 60000.",
+      "An unknown member, a member that is not an integer within its range, or a declaration that is not an object is RUNTIME_CONFIGURATION_REJECTED."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "json-cannot-carry-a-lexical-integer-form",
+      "question": "Is 2.0 an integer bound?",
+      "ruling": "No vector states it: JSON values cross the protocol as values, and 2.0 and 2 are the same value.",
+      "rationale": "A lexical number form is not a JSON value distinction (as in pure-profile.v1); a non-integer value such as 1.5 is the vector."
+    },
+    {
+      "id": "the-bounds-cross-as-their-declared-document",
+      "question": "What value does a target answer?",
+      "ruling": "The bounds as the runtime configuration declares them, every member present with its default filled in. Python's and java's typed bounds answer it through as_document / asDocument; node answers the document and csharp's record crosses with its camelCase members.",
+      "rationale": "The declared member names are the contract; each kernel's typed value is its own."
+    },
+    {
+      "id": "one-step-per-vector",
+      "question": "Why does every vector hold one declaration?",
+      "ruling": "Each vector is one step.",
+      "rationale": "Python and java read the declaration into their typed bounds and answer the document from them, so the declaration is the instance's creation; a vector is one instance."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "declared-bounds-are-read",
+      "purpose": "every declared member within its range is the bound",
+      "steps": [
+        {
+          "input": {
+            "queueEvents": 64,
+            "queueBytes": 2048,
+            "drainDeadlineMs": 100
+          },
+          "expected": {
+            "value": {
+              "queueEvents": 64,
+              "queueBytes": 2048,
+              "drainDeadlineMs": 100
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-absent-member-keeps-its-default-1",
+      "purpose": "an absent member keeps its declared default (512 events, 1 MiB, 2000 ms)",
+      "steps": [
+        {
+          "input": {
+            "queueEvents": 7
+          },
+          "expected": {
+            "value": {
+              "queueEvents": 7,
+              "queueBytes": 1048576,
+              "drainDeadlineMs": 2000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-absent-member-keeps-its-default-2",
+      "purpose": "an absent member keeps its declared default (512 events, 1 MiB, 2000 ms)",
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {
+              "queueEvents": 512,
+              "queueBytes": 1048576,
+              "drainDeadlineMs": 2000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-range-ends-are-admitted-1",
+      "purpose": "each range is inclusive at both ends",
+      "steps": [
+        {
+          "input": {
+            "queueEvents": 1,
+            "queueBytes": 64,
+            "drainDeadlineMs": 1
+          },
+          "expected": {
+            "value": {
+              "queueEvents": 1,
+              "queueBytes": 64,
+              "drainDeadlineMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-range-ends-are-admitted-2",
+      "purpose": "each range is inclusive at both ends",
+      "steps": [
+        {
+          "input": {
+            "queueEvents": 100000,
+            "queueBytes": 1073741824,
+            "drainDeadlineMs": 60000
+          },
+          "expected": {
+            "value": {
+              "queueEvents": 100000,
+              "queueBytes": 1073741824,
+              "drainDeadlineMs": 60000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-outside-its-range-is-refused-1",
+      "purpose": "a member outside its declared range rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "queueEvents": 0
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-outside-its-range-is-refused-2",
+      "purpose": "a member outside its declared range rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "queueEvents": 100001
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-outside-its-range-is-refused-3",
+      "purpose": "a member outside its declared range rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "queueBytes": 63
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-outside-its-range-is-refused-4",
+      "purpose": "a member outside its declared range rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "queueBytes": 1073741825
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-outside-its-range-is-refused-5",
+      "purpose": "a member outside its declared range rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "drainDeadlineMs": 0
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-outside-its-range-is-refused-6",
+      "purpose": "a member outside its declared range rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "drainDeadlineMs": 60001
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-that-is-not-an-integer-is-refused-1",
+      "purpose": "a text, fractional or boolean member rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "queueEvents": "64"
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-that-is-not-an-integer-is-refused-2",
+      "purpose": "a text, fractional or boolean member rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "queueEvents": 1.5
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-that-is-not-an-integer-is-refused-3",
+      "purpose": "a text, fractional or boolean member rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "queueEvents": true
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-that-is-not-an-integer-is-refused-4",
+      "purpose": "a text, fractional or boolean member rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "queueEvents": null
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unknown-member-or-a-non-object-is-refused-1",
+      "purpose": "an undeclared member, an array, text or null rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "queue": 64
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unknown-member-or-a-non-object-is-refused-2",
+      "purpose": "an undeclared member, an array, text or null rejects the configuration",
+      "steps": [
+        {
+          "input": [],
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unknown-member-or-a-non-object-is-refused-3",
+      "purpose": "an undeclared member, an array, text or null rejects the configuration",
+      "steps": [
+        {
+          "input": "bounds",
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unknown-member-or-a-non-object-is-refused-4",
+      "purpose": "an undeclared member, an array, text or null rejects the configuration",
+      "steps": [
+        {
+          "input": null,
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    }
+  ]
+}

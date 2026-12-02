@@ -156,31 +156,6 @@ public final class DeliveryObservationConformanceSuite {
             });
         }
 
-        suite.run("the channel bounds are host configuration with declared ranges", () -> {
-            Map<String, Object> declared = new LinkedHashMap<>();
-            declared.put("queueEvents", 64L);
-            declared.put("queueBytes", 2048L);
-            declared.put("drainDeadlineMs", 100L);
-            assertEquals(new ObservationBounds(64, 2048, 100), ObservationChannel.observationBounds(declared), "declared bounds");
-            assertEquals(new ObservationBounds(7, 1048576, 2000),
-                ObservationChannel.observationBounds(Map.of("queueEvents", 7L)), "an absent member keeps its default");
-            List<Object> refused = new ArrayList<>();
-            refused.add(Map.of("queueEvents", 0L));
-            refused.add(Map.of("queueBytes", 63L));
-            refused.add(Map.of("drainDeadlineMs", 60001L));
-            refused.add(Map.of("queueEvents", "64"));
-            refused.add(Map.of("queueEvents", JsonDocuments.parse("1.5")));
-            refused.add(Map.of("queueEvents", true));
-            refused.add(Map.of("queue", 64L));
-            refused.add(List.of());
-            refused.add(null);
-            for (Object configuration : refused) {
-                IllegalArgumentException rejected = Conformance.expectThrows(IllegalArgumentException.class,
-                    () -> ObservationChannel.observationBounds(configuration), Conformance.render(configuration));
-                assertEquals("RUNTIME_CONFIGURATION_REJECTED", rejected.getMessage(), Conformance.render(configuration));
-            }
-        });
-
         suite.run("an unframed delivery writes no frame and a framed one opens and closes once", () -> {
             List<Object> frames = new ArrayList<>();
             ObservationSinks sinks = new ObservationSinks(value -> true, frames::add);

@@ -797,13 +797,31 @@ public static class InvocationBoot
         JsonObject request, JsonObject cli, JsonObject? graphSource = null, bool bindDeclaredInput = true)
     {
         if (request["input"] is null) return null;
-        var declaredInput = cli["input"] as JsonObject;
-        var inputType = request["inputType"]?.GetValue<string>()
-            ?? declaredInput?["type"]?.GetValue<string>()
-            ?? "json";
+        return CanonicalInputValue(
+            graphSource, cli["input"] as JsonObject, request["inputType"]?.GetValue<string>(), request["input"],
+            new JsonObject { ["bindDeclaredInput"] = bindDeclaredInput });
+    }
+
+    /// <summary>
+    /// One canonical input for the invocation, the entry every kernel carries
+    /// (node <c>canonicalInputValue</c>, python <c>canonical_input_value</c>, java
+    /// <c>canonicalInputValue</c>). A request that names JSON is bound through the
+    /// capability's declared input mapping and admitted by its declared contract;
+    /// a declared scalar type is placed at its declared path; without a declared
+    /// mapping the parsed JSON value (or the typed scalar) passes verbatim. With
+    /// <c>bindDeclaredInput</c> false (a compile-only stop) the parsed value is kept.
+    /// </summary>
+    public static JsonNode? CanonicalInputValue(
+        JsonObject? graphSource, JsonObject? declared, string? inputType, JsonNode? raw, JsonObject? options = null)
+    {
+        if (raw is null) return null;
+        var bindDeclaredInput = options?["bindDeclaredInput"] is not JsonValue bind
+            || !bind.TryGetValue<bool>(out var flag) || flag;
+        var declaredInput = declared;
+        inputType ??= declaredInput?["type"]?.GetValue<string>() ?? "json";
+        var request = new JsonObject { ["input"] = raw.DeepClone() };
         if (inputType == "json")
         {
-            var raw = request["input"]!;
             JsonNode? value;
             if (raw is JsonValue rawScalar && rawScalar.TryGetValue<string>(out var rawText))
             {

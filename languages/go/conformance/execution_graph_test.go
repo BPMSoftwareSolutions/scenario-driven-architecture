@@ -114,35 +114,6 @@ func TestForEachParityExecutesSharedCanonicalPath(t *testing.T) {
 	}
 }
 
-func TestGraphCompilationReproducesCanonicalDigest(t *testing.T) {
-	content, err := os.ReadFile(filepath.Join(repositoryRoot(t), "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var fixture map[string]any
-	if err := json.Unmarshal(content, &fixture); err != nil {
-		t.Fatal(err)
-	}
-	compiled, err := (platform.SemanticExecutionGraphCompiler{}).Compile(fixture["sources"].(map[string]any))
-	if err != nil {
-		t.Fatal(err)
-	}
-	graph := compiled["graph"].(map[string]any)
-	digest, err := platform.CanonicalGraphDigest(graph)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if digest != fixture["expectedGraphDigest"] {
-		t.Fatalf("graph digest: %s != %s", digest, fixture["expectedGraphDigest"])
-	}
-	if len(graph["cells"].([]any)) != int(fixture["expectedCellCount"].(float64)) {
-		t.Fatalf("cells: %d", len(graph["cells"].([]any)))
-	}
-	if len(graph["edges"].([]any)) != int(fixture["expectedEdgeCount"].(float64)) {
-		t.Fatalf("edges: %d", len(graph["edges"].([]any)))
-	}
-}
-
 func TestDecomposedRecurrenceRejoinExecutesSharedFixture(t *testing.T) {
 	content, err := os.ReadFile(filepath.Join(repositoryRoot(t), "conformance", "execution-graph", "fixtures", "decomposed-recurrence-rejoin.plan.v3.json"))
 	if err != nil {

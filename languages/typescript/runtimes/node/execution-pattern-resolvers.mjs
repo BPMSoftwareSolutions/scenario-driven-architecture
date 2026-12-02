@@ -1,3 +1,8 @@
+// The canonical entity order is the root collation, pinned by name: with no
+// locale, or with "und", localeCompare resolves to the host default locale,
+// which follows LANG/LC_ALL on POSIX hosts and would move every digest.
+const COLLATION = "en";
+
 // Execute-mode resolvers for the lowered execution-pattern catalog. Instances
 // carry the frozen ExecutionPattern core plus the declared structured topology:
 // `selection.defaultDecisionId`, `join`, `recurrence`, `decomposition`, and
@@ -140,7 +145,7 @@ export const executeJoin = Object.freeze({
     if (joinCellId === undefined || slotIds.some((slotId) => !buffer.has(slotId))) {
       throw new Error(`JOIN_INPUT_UNSATISFIED: '${instance.patternId}'.`);
     }
-    const joined = Object.fromEntries([...buffer.entries()].sort(([left], [right]) => left.localeCompare(right)));
+    const joined = Object.fromEntries([...buffer.entries()].sort(([left], [right]) => left.localeCompare(right, COLLATION)));
     return context.step(joinCellId, joined);
   }
 });

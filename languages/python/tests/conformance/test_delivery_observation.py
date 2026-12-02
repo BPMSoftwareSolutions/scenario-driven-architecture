@@ -34,7 +34,6 @@ from scenario_kernel.kernel.bootstrap.observation_channel import (
     ObservationBounds,
     ObservationChannel,
     ObservationSinks,
-    observation_bounds,
 )
 from scenario_kernel.kernel.bootstrap.resident_session import ResidentSessionFatal
 
@@ -336,14 +335,3 @@ def test_a_one_shot_delivery_closes_its_stream_before_its_result_or_failure_line
     delivered = json.loads(stdout.getvalue())
     assert (delivered.get("disposition") == "failed") is fails
     assert (exit_code != 0) is fails
-
-
-def test_the_channel_bounds_are_host_configuration_with_declared_ranges() -> None:
-    assert observation_bounds({"queueEvents": 64, "queueBytes": 2048, "drainDeadlineMs": 100}) == ObservationBounds(
-        queue_events=64, queue_bytes=2048, drain_deadline_ms=100
-    )
-    assert observation_bounds({"queueEvents": 7}) == ObservationBounds(queue_events=7)
-    for refused in ({"queueEvents": 0}, {"queueBytes": 63}, {"drainDeadlineMs": 60001}, {"queueEvents": "64"},
-                    {"queueEvents": 1.5}, {"queueEvents": True}, {"queue": 64}, [], None):
-        with pytest.raises(ValueError, match="^RUNTIME_CONFIGURATION_REJECTED$"):
-            observation_bounds(refused)

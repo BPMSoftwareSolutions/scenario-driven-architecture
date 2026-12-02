@@ -1,0 +1,240 @@
+{
+  "observationType": "execution-graph-captured.v1",
+  "graphId": "graph:host-locator-invariance",
+  "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+  "cells": [
+    {
+      "cellId": "cell:mechanic:root.cheque-exchange",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "operation:sda-governed-http-exchange-port.v1",
+      "parentCellId": "cell:scenario:root",
+      "semanticAddress": "host-locator-invariance/scenario/root/operation/cheque-exchange",
+      "ports": {
+        "input": {
+          "portId": "cell:mechanic:root.cheque-exchange:input",
+          "contractId": "binding.v1"
+        },
+        "outcome": {
+          "portId": "cell:mechanic:root.cheque-exchange:outcome",
+          "contractId": "result.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:mechanic:root.hold-credential",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "operation:sda-external-credential-reference-binding-port.v1",
+      "parentCellId": "cell:scenario:root",
+      "semanticAddress": "host-locator-invariance/scenario/root/operation/hold-credential",
+      "ports": {
+        "input": {
+          "portId": "cell:mechanic:root.hold-credential:input",
+          "contractId": "intent.v1"
+        },
+        "outcome": {
+          "portId": "cell:mechanic:root.hold-credential:outcome",
+          "contractId": "binding.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:physical:cheque-exchange",
+      "altitude": "physical",
+      "kind": "physical",
+      "authorityId": "physical:sda-governed-http-exchange-port.v1",
+      "parentCellId": "cell:provider:cheque-exchange",
+      "semanticAddress": "host-locator-invariance/scenario/root/operation/cheque-exchange/physical",
+      "ports": {
+        "input": {
+          "portId": "cell:physical:cheque-exchange:input",
+          "contractId": "result.v1"
+        },
+        "outcome": {
+          "portId": "cell:physical:cheque-exchange:outcome",
+          "contractId": "result.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:physical:hold-credential",
+      "altitude": "physical",
+      "kind": "physical",
+      "authorityId": "physical:sda-external-credential-reference-binding-port.v1",
+      "parentCellId": "cell:provider:hold-credential",
+      "semanticAddress": "host-locator-invariance/scenario/root/operation/hold-credential/physical",
+      "ports": {
+        "input": {
+          "portId": "cell:physical:hold-credential:input",
+          "contractId": "binding.v1"
+        },
+        "outcome": {
+          "portId": "cell:physical:hold-credential:outcome",
+          "contractId": "binding.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:provider:cheque-exchange",
+      "altitude": "provider",
+      "kind": "provider",
+      "authorityId": "provider:sda-governed-http-exchange-port.v1",
+      "parentCellId": "cell:mechanic:root.cheque-exchange",
+      "semanticAddress": "host-locator-invariance/scenario/root/operation/cheque-exchange/provider",
+      "ports": {
+        "input": {
+          "portId": "cell:provider:cheque-exchange:input",
+          "contractId": "binding.v1"
+        },
+        "outcome": {
+          "portId": "cell:provider:cheque-exchange:outcome",
+          "contractId": "result.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:provider:hold-credential",
+      "altitude": "provider",
+      "kind": "provider",
+      "authorityId": "provider:sda-external-credential-reference-binding-port.v1",
+      "parentCellId": "cell:mechanic:root.hold-credential",
+      "semanticAddress": "host-locator-invariance/scenario/root/operation/hold-credential/provider",
+      "ports": {
+        "input": {
+          "portId": "cell:provider:hold-credential:input",
+          "contractId": "intent.v1"
+        },
+        "outcome": {
+          "portId": "cell:provider:hold-credential:outcome",
+          "contractId": "binding.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:scenario:root",
+      "altitude": "scenario",
+      "kind": "scenario",
+      "authorityId": "root.v1",
+      "parentCellId": null,
+      "semanticAddress": "host-locator-invariance/scenario/root",
+      "ports": {
+        "input": {
+          "portId": "cell:scenario:root:input",
+          "contractId": "intent.v1"
+        },
+        "outcome": {
+          "portId": "cell:scenario:root:outcome",
+          "contractId": "result.v1",
+          "variants": [
+            "TERMINAL"
+          ]
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "edgeId": "edge:descent-return:cheque-exchange",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:physical:cheque-exchange",
+        "portId": "cell:physical:cheque-exchange:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.cheque-exchange",
+        "portId": "cell:mechanic:root.cheque-exchange:outcome"
+      }
+    },
+    {
+      "edgeId": "edge:descent-return:hold-credential",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:physical:hold-credential",
+        "portId": "cell:physical:hold-credential:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.hold-credential",
+        "portId": "cell:mechanic:root.hold-credential:outcome"
+      }
+    },
+    {
+      "edgeId": "edge:descent:cheque-exchange",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:provider:cheque-exchange",
+        "portId": "cell:provider:cheque-exchange:outcome"
+      },
+      "to": {
+        "cellId": "cell:physical:cheque-exchange",
+        "portId": "cell:physical:cheque-exchange:input"
+      }
+    },
+    {
+      "edgeId": "edge:descent:hold-credential",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:provider:hold-credential",
+        "portId": "cell:provider:hold-credential:outcome"
+      },
+      "to": {
+        "cellId": "cell:physical:hold-credential",
+        "portId": "cell:physical:hold-credential:input"
+      }
+    },
+    {
+      "edgeId": "edge:return:root",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:mechanic:root.cheque-exchange",
+        "portId": "cell:mechanic:root.cheque-exchange:outcome"
+      },
+      "to": {
+        "cellId": "cell:scenario:root",
+        "portId": "cell:scenario:root:outcome"
+      }
+    },
+    {
+      "edgeId": "edge:sequence:root:1",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.hold-credential",
+        "portId": "cell:mechanic:root.hold-credential:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.cheque-exchange",
+        "portId": "cell:mechanic:root.cheque-exchange:input"
+      }
+    }
+  ]
+}

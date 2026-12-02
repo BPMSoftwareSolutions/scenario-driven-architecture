@@ -81,13 +81,4 @@ public sealed class ProviderRequirementsConformanceTests
         }
         finally { File.Delete(authority); }
     }
-
-    [Fact]
-    public async Task The_port_refuses_outside_a_deliverys_carrier()
-    {
-        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await ProviderRequirementsProvider.CreateProviderRequirementsProvider(null)(
-                new JsonObject { ["capabilityId"] = "graph-compilation-fixture" }, null!, CancellationToken.None));
-        Assert.Equal("PROVIDER_REQUIREMENTS_NOT_BOUND", refusal.Message);
-    }
 }

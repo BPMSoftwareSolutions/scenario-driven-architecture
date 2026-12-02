@@ -9,6 +9,12 @@ import {
 import { canonicalGraphDigest, realizedGraphDigest } from "./normalizer.js";
 import { observedPathDigest } from "./topology-verifier.js";
 import { SemanticExecutionGraphValidator } from "./validator.js";
+
+// The canonical entity order is the root collation, pinned by name: with no
+// locale, or with "und", localeCompare resolves to the host default locale,
+// which follows LANG/LC_ALL on POSIX hosts and would move every digest.
+const COLLATION = "en";
+
 const PROVIDER_EVIDENCE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
 // Only bounded provider-evidence scalars cross into testimony. Headers,
 // bodies, credentials and every other outcome field are never copied.
@@ -186,7 +192,7 @@ export class GraphTokenScheduler {
             outgoing.set(edge.from.cellId, values);
         }
         for (const values of outgoing.values())
-            values.sort((left, right) => left.edgeId.localeCompare(right.edgeId));
+            values.sort((left, right) => left.edgeId.localeCompare(right.edgeId, COLLATION));
         this.#outgoing = outgoing;
         this.#bindingBySlot = new Map(overlay.providerBindings.map((binding) => [binding.slotId, binding]));
         this.#groupById = new Map(graph.edgeGroups.map((group) => [group.groupId, group]));
@@ -385,7 +391,7 @@ export class GraphTokenScheduler {
                         if (!ready)
                             admissionDisposition = "buffered";
                         else {
-                            edgeInput = Object.fromEntries([...buffer.entries()].sort(([left], [right]) => left.localeCompare(right)));
+                            edgeInput = Object.fromEntries([...buffer.entries()].sort(([left], [right]) => left.localeCompare(right, COLLATION)));
                             joinBuffers.delete(bufferKey);
                             if (group.policy === "first-admitted")
                                 completedFirstJoins.add(bufferKey);
@@ -550,8 +556,8 @@ export class GraphTokenScheduler {
             recurrenceCount.set(authority.recurrenceAuthorityId, count);
         }
         if (recurrence.length > 0)
-            return Object.freeze([...recurrence].sort((left, right) => left.edgeId.localeCompare(right.edgeId)));
-        return Object.freeze(candidates.filter((edge) => edge.kind !== "recurrence" || edge.selectsVariant === completed.variant).sort((left, right) => left.edgeId.localeCompare(right.edgeId)));
+            return Object.freeze([...recurrence].sort((left, right) => left.edgeId.localeCompare(right.edgeId, COLLATION)));
+        return Object.freeze(candidates.filter((edge) => edge.kind !== "recurrence" || edge.selectsVariant === completed.variant).sort((left, right) => left.edgeId.localeCompare(right.edgeId, COLLATION)));
     }
     async complete(cell, cellExecutionId, token, completed, selected, canonicalDigest, realizedDigest, sink, logicalOrder, timing) {
         const binding = cell.execution.providerSlotId ? this.#bindingBySlot.get(cell.execution.providerSlotId) : undefined;

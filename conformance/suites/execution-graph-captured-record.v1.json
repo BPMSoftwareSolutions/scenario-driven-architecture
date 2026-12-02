@@ -1,0 +1,1062 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/execution-graph-captured-record.v1",
+  "operation": "sda-kernel-execution-graph-captured-record.v1",
+  "subject": {
+    "meaning": "The public record of a composed execution graph (execution-graph-captured.v1), emitted once at plan capture: from a canonical graph and its canonicalGraphDigest, every language projects the same identity-only record. No execution configuration, provider binding or slot, source pointer, source or authority digest, credential locator or invocation input reaches it.",
+    "rules": [
+      "The record carries identity scalars, cells (id, altitude, kind, execution authorityId, parent, address, ports with declared variants and classifications) and edges (id, kind, endpoints, declared selection and group) only, in the canonical graph's order.",
+      "A cell without a declared execution authorityId, and an outcome variant or classification that is not a declared string, are refused, never surfaced."
+    ]
+  },
+  "contracts": {
+    "output": "https://schemas.scenario-driven.dev/kernel/execution-graph-captured.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "documents": {
+    "for-each-parity": {
+      "file": "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    },
+    "for-each-parity-captured": {
+      "file": "conformance/execution-graph/fixtures/for-each-parity.captured.json"
+    },
+    "cross-target-selection-captured": {
+      "file": "conformance/execution-graph/fixtures/cross-target-selection.captured.json"
+    },
+    "cross-target-selection": {
+      "file": "conformance/execution-graph/fixtures/cross-target-selection.plan.v3.json"
+    },
+    "camelcase-graph": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-camelcase.canonical-graph.json"
+    },
+    "camelcase-sources": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-camelcase.sources.json"
+    },
+    "camelcase-captured": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-camelcase.captured.json"
+    },
+    "host-locator-graph": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-host-locator.canonical-graph.json"
+    },
+    "host-locator-sources": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-host-locator.sources.json"
+    },
+    "host-locator-captured": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-host-locator.captured.json"
+    },
+    "string-order-graph": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-string-order.canonical-graph.json"
+    },
+    "string-order-sources": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-string-order.sources.json"
+    },
+    "string-order-captured": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-string-order.captured.json"
+    },
+    "equity": {
+      "file": "conformance/corpus/performance/equity-observation.v1.json.gz"
+    },
+    "equity-captured": {
+      "file": "conformance/execution-graph/fixtures/equity-observation.captured.json.gz"
+    }
+  },
+  "decisions": [
+    {
+      "id": "whole-record",
+      "question": "How is \"the record carries only the declared public members\" held?",
+      "ruling": "Every value vector compares the whole record, and every expected record is held to execution-graph-captured.v1, which is closed: an extra member, an excluded name or an excluded value cannot be equal to it.",
+      "rationale": "The removed tests scanned the serialized record for 26 member names and 20 values; whole-value equality with a contract-held record is the same rule without a scan, and it holds every language, not one."
+    },
+    {
+      "id": "stored-records",
+      "question": "Why are the expected records files?",
+      "ruling": "for-each-parity.captured.json, cross-target-selection.captured.json, graph-compilation-{host-locator,string-order,camelcase}.captured.json and equity-observation.captured.json.gz are the records every target projects from those canonical graphs, held here; the graph symbol table suite takes the compiled and equity records as input.",
+      "rationale": "A record is derived data of a pinned canonical graph: stored once beside its graph and held, on every target, by this suite, it is also an input the driver can hand the symbol table suite, which has no nested calls."
+    },
+    {
+      "id": "validator-refusals-dropped",
+      "question": "Are the removed tests' checks that the schema refuses a record without authorityId, with an outcome cardinality, or with a camelCase contractId kept?",
+      "ruling": "No.",
+      "rationale": "They test the validator, not a kernel (testing.md rule 1); the contract is enforced by holding every expected record to it."
+    },
+    {
+      "id": "observation-filter-and-emission-order",
+      "question": "Where are \"the record survives the declared observation filter\" and \"the record is emitted before the first testimony\"?",
+      "ruling": "Not here. The filter is the observation-filter suite's operation over any value; emission order is an observed emission (request §10 unit 4).",
+      "rationale": "Neither is this operation's outcome."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "for-each-parity-plan",
+      "purpose": "The for-each-parity plan's canonical graph projects to its public record: identities, altitudes, kinds, execution authority ids, parents, addresses, ports with their declared variants and classifications, and edges, in the compiled order.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "$document": "for-each-parity",
+              "path": "plan.canonicalGraph"
+            },
+            "canonicalGraphDigest": {
+              "$document": "for-each-parity",
+              "path": "plan.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "for-each-parity-captured"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "cross-target-selection-plan",
+      "purpose": "The cross-target-selection plan's canonical graph projects to its public record: identities, altitudes, kinds, execution authority ids, parents, addresses, ports with their declared variants and classifications, and edges, in the compiled order.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "$document": "cross-target-selection",
+              "path": "plan.canonicalGraph"
+            },
+            "canonicalGraphDigest": {
+              "$document": "cross-target-selection",
+              "path": "plan.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "cross-target-selection-captured"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-camelcase",
+      "purpose": "Compiler-minted camelCase field-path identities (cell, port and edge ids) travel into the record verbatim, inside the projection alphabet the record declares.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "$document": "camelcase-graph"
+            },
+            "canonicalGraphDigest": {
+              "$document": "camelcase-sources",
+              "path": "expectedGraphDigest"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "camelcase-captured"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-host-locator",
+      "purpose": "The host-locator canonical graph projects to the record the graph symbol table suite derives from.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "$document": "host-locator-graph"
+            },
+            "canonicalGraphDigest": {
+              "$document": "host-locator-sources",
+              "path": "expectedGraphDigest"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "host-locator-captured"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-string-order",
+      "purpose": "The string-order canonical graph projects to the record the graph symbol table suite derives from.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "$document": "string-order-graph"
+            },
+            "canonicalGraphDigest": {
+              "$document": "string-order-sources",
+              "path": "expectedGraphDigest"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "string-order-captured"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "equity-at-scale",
+      "purpose": "The equity canonical graph (873 cells, 920 edges, 48 groups) projects to one record in every language, in the graph's compiled order.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "$document": "equity",
+              "path": "input.payload.plan.canonicalGraph"
+            },
+            "canonicalGraphDigest": {
+              "$document": "equity",
+              "path": "input.payload.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "equity-captured"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "carries-only-the-declared-public-members",
+      "purpose": "A graph whose cells carry every raw plan member the record excludes (execution configuration, a provider binding and credential locators, provider slots, source pointers and digests, authority digests, protocol refs, port cardinality, the invocation input) projects to exactly the declared public members. The credential port's declared authority id names the port, not a credential, and stays. Variants keep their compiled order; classifications travel only where the outcome port declares them.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "graphId": "graph:projection",
+              "cells": [
+                {
+                  "cellId": "cell:scenario:projection",
+                  "semanticAddress": "projection/scenario/root",
+                  "altitude": "scenario",
+                  "parentCellId": null,
+                  "input": {
+                    "portId": "cell:scenario:projection:input",
+                    "contractId": "objective-request.v1",
+                    "cardinality": "named-product"
+                  },
+                  "execution": {
+                    "kind": "scenario",
+                    "authorityId": "root.v1",
+                    "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "protocolRef": "cell-execution-protocol.v1",
+                    "configuration": {
+                      "binding": {
+                        "storeLocator": "%LOCALAPPDATA%\\sfx\\vault",
+                        "credentialAuthorityId": "credential-authority:vault",
+                        "providerProfileId": "provider:yahoo",
+                        "implementationRef": "module://secret-provider"
+                      }
+                    }
+                  },
+                  "outcome": {
+                    "portId": "cell:scenario:projection:outcome",
+                    "contractId": "market-price-evidence.v1",
+                    "cardinality": "one",
+                    "variants": [
+                      "SUCCESS"
+                    ]
+                  },
+                  "sourcePointers": [
+                    "capability.authority.json#/scenario/root"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                },
+                {
+                  "cellId": "cell:mechanic:invoke",
+                  "semanticAddress": "projection/scenario/root/operation/invoke",
+                  "altitude": "mechanic",
+                  "parentCellId": "cell:scenario:projection",
+                  "input": {
+                    "portId": "cell:mechanic:invoke:input",
+                    "contractId": "equity-request.v1"
+                  },
+                  "execution": {
+                    "kind": "mechanic",
+                    "authorityId": "operation:sda-authority-transformation-port.v1",
+                    "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "providerSlotId": "slot:leak:invoke",
+                    "configuration": {
+                      "input": "What is Broadcom's current market price?"
+                    }
+                  },
+                  "outcome": {
+                    "portId": "cell:mechanic:invoke:outcome",
+                    "contractId": "market-price-evidence.v1",
+                    "variants": [
+                      "SUCCESS"
+                    ]
+                  },
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/0"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                },
+                {
+                  "cellId": "cell:mechanic:bind-credential",
+                  "semanticAddress": "projection/scenario/root/operation/bind-credential",
+                  "altitude": "mechanic",
+                  "parentCellId": "cell:scenario:projection",
+                  "input": {
+                    "portId": "cell:mechanic:bind-credential:input",
+                    "contractId": "semantic-value.v1"
+                  },
+                  "execution": {
+                    "kind": "mechanic",
+                    "authorityId": "operation:sda-external-credential-reference-binding-port.v1",
+                    "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "protocolRef": "cell-execution-protocol.v1",
+                    "providerSlotId": "slot:leak:bind-credential",
+                    "configuration": {
+                      "operationId": "bind-credential",
+                      "kind": "invoke-port",
+                      "portId": "bind-equity-price-provider-credential",
+                      "binding": {
+                        "portId": "bind-equity-price-provider-credential",
+                        "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
+                        "configuration": {
+                          "credentialAuthorities": [
+                            {
+                              "referenceName": "RAPID_API_KEY",
+                              "storeLocator": "%LOCALAPPDATA%\\sfx\\vault",
+                              "source": "vault",
+                              "injectionRule": {
+                                "headerName": "X-RapidAPI-Key",
+                                "id": "rapidapi-x-rapidapi-key.v1"
+                              },
+                              "endpointAuthorityDigests": [
+                                "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                              ]
+                            }
+                          ],
+                          "providerAuthorities": [
+                            {
+                              "providerId": "rapidapi/yahoo-finance-real-time1",
+                              "bindingId": "rapidapi-yahoo-finance-real-time1-market-quotes.v1",
+                              "endpointAuthorityDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "outcome": {
+                    "portId": "cell:mechanic:bind-credential:outcome",
+                    "contractId": "semantic-value.v1",
+                    "variants": [
+                      "SUCCESS",
+                      "DENIED"
+                    ],
+                    "variantClassifications": {
+                      "SUCCESS": "success",
+                      "DENIED": "failure"
+                    }
+                  },
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/1"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                }
+              ],
+              "edges": [
+                {
+                  "edgeId": "edge:root-invoke",
+                  "kind": "sequence",
+                  "from": {
+                    "cellId": "cell:scenario:projection",
+                    "portId": "cell:scenario:projection:outcome"
+                  },
+                  "to": {
+                    "cellId": "cell:mechanic:invoke",
+                    "portId": "cell:mechanic:invoke:input"
+                  },
+                  "edgeContractId": "equity-request.v1",
+                  "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                  "bindingAuthorityId": "binding:edge:root-invoke",
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/0"
+                  ]
+                }
+              ]
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "value": {
+              "observationType": "execution-graph-captured.v1",
+              "graphId": "graph:projection",
+              "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "cells": [
+                {
+                  "cellId": "cell:scenario:projection",
+                  "altitude": "scenario",
+                  "kind": "scenario",
+                  "authorityId": "root.v1",
+                  "parentCellId": null,
+                  "semanticAddress": "projection/scenario/root",
+                  "ports": {
+                    "input": {
+                      "portId": "cell:scenario:projection:input",
+                      "contractId": "objective-request.v1"
+                    },
+                    "outcome": {
+                      "portId": "cell:scenario:projection:outcome",
+                      "contractId": "market-price-evidence.v1",
+                      "variants": [
+                        "SUCCESS"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "cellId": "cell:mechanic:invoke",
+                  "altitude": "mechanic",
+                  "kind": "mechanic",
+                  "authorityId": "operation:sda-authority-transformation-port.v1",
+                  "parentCellId": "cell:scenario:projection",
+                  "semanticAddress": "projection/scenario/root/operation/invoke",
+                  "ports": {
+                    "input": {
+                      "portId": "cell:mechanic:invoke:input",
+                      "contractId": "equity-request.v1"
+                    },
+                    "outcome": {
+                      "portId": "cell:mechanic:invoke:outcome",
+                      "contractId": "market-price-evidence.v1",
+                      "variants": [
+                        "SUCCESS"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "cellId": "cell:mechanic:bind-credential",
+                  "altitude": "mechanic",
+                  "kind": "mechanic",
+                  "authorityId": "operation:sda-external-credential-reference-binding-port.v1",
+                  "parentCellId": "cell:scenario:projection",
+                  "semanticAddress": "projection/scenario/root/operation/bind-credential",
+                  "ports": {
+                    "input": {
+                      "portId": "cell:mechanic:bind-credential:input",
+                      "contractId": "semantic-value.v1"
+                    },
+                    "outcome": {
+                      "portId": "cell:mechanic:bind-credential:outcome",
+                      "contractId": "semantic-value.v1",
+                      "variants": [
+                        "SUCCESS",
+                        "DENIED"
+                      ],
+                      "variantClassifications": {
+                        "SUCCESS": "success",
+                        "DENIED": "failure"
+                      }
+                    }
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "edgeId": "edge:root-invoke",
+                  "kind": "sequence",
+                  "from": {
+                    "cellId": "cell:scenario:projection",
+                    "portId": "cell:scenario:projection:outcome"
+                  },
+                  "to": {
+                    "cellId": "cell:mechanic:invoke",
+                    "portId": "cell:mechanic:invoke:input"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "authority-id-missing-absent",
+      "purpose": "A cell is refused when its execution carries no authorityId: the record never surfaces a cell without its declared authority.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "graphId": "graph:projection",
+              "cells": [
+                {
+                  "cellId": "cell:mechanic:invoke",
+                  "semanticAddress": "projection/scenario/root/operation/invoke",
+                  "altitude": "mechanic",
+                  "parentCellId": "cell:scenario:projection",
+                  "input": {
+                    "portId": "cell:mechanic:invoke:input",
+                    "contractId": "equity-request.v1"
+                  },
+                  "execution": {
+                    "kind": "mechanic",
+                    "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "providerSlotId": "slot:leak:invoke"
+                  },
+                  "outcome": {
+                    "portId": "cell:mechanic:invoke:outcome",
+                    "contractId": "market-price-evidence.v1",
+                    "variants": [
+                      "SUCCESS"
+                    ]
+                  },
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/0"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                }
+              ],
+              "edges": []
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "refusal": "EXECUTION_GRAPH_CAPTURED_AUTHORITY_ID_MISSING: 'cell:mechanic:invoke'."
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "authority-id-missing-empty",
+      "purpose": "A cell is refused when its execution authorityId is empty: the record never surfaces a cell without its declared authority.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "graphId": "graph:projection",
+              "cells": [
+                {
+                  "cellId": "cell:mechanic:invoke",
+                  "semanticAddress": "projection/scenario/root/operation/invoke",
+                  "altitude": "mechanic",
+                  "parentCellId": "cell:scenario:projection",
+                  "input": {
+                    "portId": "cell:mechanic:invoke:input",
+                    "contractId": "equity-request.v1"
+                  },
+                  "execution": {
+                    "kind": "mechanic",
+                    "authorityId": "",
+                    "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "providerSlotId": "slot:leak:invoke"
+                  },
+                  "outcome": {
+                    "portId": "cell:mechanic:invoke:outcome",
+                    "contractId": "market-price-evidence.v1",
+                    "variants": [
+                      "SUCCESS"
+                    ]
+                  },
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/0"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                }
+              ],
+              "edges": []
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "refusal": "EXECUTION_GRAPH_CAPTURED_AUTHORITY_ID_MISSING: 'cell:mechanic:invoke'."
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "authority-id-missing-null",
+      "purpose": "A cell is refused when its execution authorityId is null: the record never surfaces a cell without its declared authority.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "graphId": "graph:projection",
+              "cells": [
+                {
+                  "cellId": "cell:mechanic:invoke",
+                  "semanticAddress": "projection/scenario/root/operation/invoke",
+                  "altitude": "mechanic",
+                  "parentCellId": "cell:scenario:projection",
+                  "input": {
+                    "portId": "cell:mechanic:invoke:input",
+                    "contractId": "equity-request.v1"
+                  },
+                  "execution": {
+                    "kind": "mechanic",
+                    "authorityId": null,
+                    "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "providerSlotId": "slot:leak:invoke"
+                  },
+                  "outcome": {
+                    "portId": "cell:mechanic:invoke:outcome",
+                    "contractId": "market-price-evidence.v1",
+                    "variants": [
+                      "SUCCESS"
+                    ]
+                  },
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/0"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                }
+              ],
+              "edges": []
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "refusal": "EXECUTION_GRAPH_CAPTURED_AUTHORITY_ID_MISSING: 'cell:mechanic:invoke'."
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "cell-without-execution",
+      "purpose": "A cell that carries no execution is malformed and refused by the member it lacks.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "graphId": "graph:projection",
+              "cells": [
+                {
+                  "cellId": "cell:mechanic:invoke",
+                  "semanticAddress": "projection/scenario/root/operation/invoke",
+                  "altitude": "mechanic",
+                  "parentCellId": "cell:scenario:projection",
+                  "input": {
+                    "portId": "cell:mechanic:invoke:input",
+                    "contractId": "equity-request.v1"
+                  },
+                  "outcome": {
+                    "portId": "cell:mechanic:invoke:outcome",
+                    "contractId": "market-price-evidence.v1",
+                    "variants": [
+                      "SUCCESS"
+                    ]
+                  },
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/0"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                }
+              ],
+              "edges": []
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "refusal": "EXECUTION_GRAPH_CAPTURED_MEMBER_MISSING:cell:mechanic:invoke:execution"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "cell-without-execution-kind",
+      "purpose": "A cell whose execution carries no kind is refused by that member, never projected with a null kind.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "graphId": "graph:projection",
+              "cells": [
+                {
+                  "cellId": "cell:mechanic:invoke",
+                  "semanticAddress": "projection/scenario/root/operation/invoke",
+                  "altitude": "mechanic",
+                  "parentCellId": "cell:scenario:projection",
+                  "input": {
+                    "portId": "cell:mechanic:invoke:input",
+                    "contractId": "equity-request.v1"
+                  },
+                  "execution": {
+                    "authorityId": "operation:sda-authority-transformation-port.v1",
+                    "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "providerSlotId": "slot:leak:invoke"
+                  },
+                  "outcome": {
+                    "portId": "cell:mechanic:invoke:outcome",
+                    "contractId": "market-price-evidence.v1",
+                    "variants": [
+                      "SUCCESS"
+                    ]
+                  },
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/0"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                }
+              ],
+              "edges": []
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "refusal": "EXECUTION_GRAPH_CAPTURED_MEMBER_MISSING:cell:mechanic:invoke:execution.kind"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "cell-without-semantic-address",
+      "purpose": "A cell without its semantic address is refused by that member.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "graphId": "graph:projection",
+              "cells": [
+                {
+                  "cellId": "cell:mechanic:bind-credential",
+                  "altitude": "mechanic",
+                  "parentCellId": "cell:scenario:projection",
+                  "input": {
+                    "portId": "cell:mechanic:bind-credential:input",
+                    "contractId": "semantic-value.v1"
+                  },
+                  "execution": {
+                    "kind": "mechanic",
+                    "authorityId": "operation:sda-external-credential-reference-binding-port.v1",
+                    "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "protocolRef": "cell-execution-protocol.v1",
+                    "providerSlotId": "slot:leak:bind-credential"
+                  },
+                  "outcome": {
+                    "portId": "cell:mechanic:bind-credential:outcome",
+                    "contractId": "semantic-value.v1",
+                    "variants": [
+                      "SUCCESS",
+                      "DENIED"
+                    ],
+                    "variantClassifications": {
+                      "SUCCESS": "success",
+                      "DENIED": "failure"
+                    }
+                  },
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/1"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                }
+              ],
+              "edges": []
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "refusal": "EXECUTION_GRAPH_CAPTURED_MEMBER_MISSING:cell:mechanic:bind-credential:semanticAddress"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "cell-without-a-parent-member",
+      "purpose": "A root declares a null parent; a cell with no parentCellId member at all is not a root and is refused.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "graphId": "graph:projection",
+              "cells": [
+                {
+                  "cellId": "cell:scenario:projection",
+                  "semanticAddress": "projection/scenario/root",
+                  "altitude": "scenario",
+                  "input": {
+                    "portId": "cell:scenario:projection:input",
+                    "contractId": "objective-request.v1",
+                    "cardinality": "named-product"
+                  },
+                  "execution": {
+                    "kind": "scenario",
+                    "authorityId": "root.v1",
+                    "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "protocolRef": "cell-execution-protocol.v1"
+                  },
+                  "outcome": {
+                    "portId": "cell:scenario:projection:outcome",
+                    "contractId": "market-price-evidence.v1",
+                    "cardinality": "one",
+                    "variants": [
+                      "SUCCESS"
+                    ]
+                  },
+                  "sourcePointers": [
+                    "capability.authority.json#/scenario/root"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                }
+              ],
+              "edges": []
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "refusal": "EXECUTION_GRAPH_CAPTURED_MEMBER_MISSING:cell:scenario:projection:parentCellId"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "cell-input-port-without-contract",
+      "purpose": "A port without its contract is refused by that member.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "graphId": "graph:projection",
+              "cells": [
+                {
+                  "cellId": "cell:mechanic:invoke",
+                  "semanticAddress": "projection/scenario/root/operation/invoke",
+                  "altitude": "mechanic",
+                  "parentCellId": "cell:scenario:projection",
+                  "input": {
+                    "portId": "cell:mechanic:invoke:input"
+                  },
+                  "execution": {
+                    "kind": "mechanic",
+                    "authorityId": "operation:sda-authority-transformation-port.v1",
+                    "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "providerSlotId": "slot:leak:invoke"
+                  },
+                  "outcome": {
+                    "portId": "cell:mechanic:invoke:outcome",
+                    "contractId": "market-price-evidence.v1",
+                    "variants": [
+                      "SUCCESS"
+                    ]
+                  },
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/0"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                }
+              ],
+              "edges": []
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "refusal": "EXECUTION_GRAPH_CAPTURED_MEMBER_MISSING:cell:mechanic:invoke:input.contractId"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "edge-without-destination",
+      "purpose": "An edge without its destination endpoint is refused by that member.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "graphId": "graph:projection",
+              "cells": [],
+              "edges": [
+                {
+                  "edgeId": "edge:root-invoke",
+                  "kind": "sequence",
+                  "from": {
+                    "cellId": "cell:scenario:projection",
+                    "portId": "cell:scenario:projection:outcome"
+                  },
+                  "edgeContractId": "equity-request.v1",
+                  "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                  "bindingAuthorityId": "binding:edge:root-invoke",
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/0"
+                  ]
+                }
+              ]
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "refusal": "EXECUTION_GRAPH_CAPTURED_MEMBER_MISSING:edge:root-invoke:to"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-without-graph-id",
+      "purpose": "A canonical graph without its graphId is refused.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "cells": [],
+              "edges": []
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "refusal": "EXECUTION_GRAPH_CAPTURED_MEMBER_MISSING:graph:graphId"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "outcome-classifications-not-declared-strings",
+      "purpose": "An outcome classification that is not a declared string (here a nested credential locator) is refused, never copied into the record.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "graphId": "graph:projection",
+              "cells": [
+                {
+                  "cellId": "cell:mechanic:bind-credential",
+                  "semanticAddress": "projection/scenario/root/operation/bind-credential",
+                  "altitude": "mechanic",
+                  "parentCellId": "cell:scenario:projection",
+                  "input": {
+                    "portId": "cell:mechanic:bind-credential:input",
+                    "contractId": "semantic-value.v1"
+                  },
+                  "execution": {
+                    "kind": "mechanic",
+                    "authorityId": "operation:sda-external-credential-reference-binding-port.v1",
+                    "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "protocolRef": "cell-execution-protocol.v1",
+                    "providerSlotId": "slot:leak:bind-credential"
+                  },
+                  "outcome": {
+                    "portId": "cell:mechanic:bind-credential:outcome",
+                    "contractId": "semantic-value.v1",
+                    "variants": [
+                      "SUCCESS",
+                      "DENIED"
+                    ],
+                    "variantClassifications": {
+                      "SUCCESS": {
+                        "storeLocator": "%LOCALAPPDATA%\\sfx\\vault"
+                      },
+                      "DENIED": "failure"
+                    }
+                  },
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/1"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                }
+              ],
+              "edges": []
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "refusal": "EXECUTION_GRAPH_CAPTURED_OUTCOME_CLASSIFICATIONS_INVALID: 'cell:mechanic:bind-credential'."
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "outcome-variants-not-declared-strings",
+      "purpose": "An outcome variant that is not a declared string (here a nested credential reference) is refused, never copied into the record.",
+      "steps": [
+        {
+          "input": {
+            "canonicalGraph": {
+              "graphType": "sda-semantic-execution-graph.v1",
+              "graphId": "graph:projection",
+              "cells": [
+                {
+                  "cellId": "cell:mechanic:bind-credential",
+                  "semanticAddress": "projection/scenario/root/operation/bind-credential",
+                  "altitude": "mechanic",
+                  "parentCellId": "cell:scenario:projection",
+                  "input": {
+                    "portId": "cell:mechanic:bind-credential:input",
+                    "contractId": "semantic-value.v1"
+                  },
+                  "execution": {
+                    "kind": "mechanic",
+                    "authorityId": "operation:sda-external-credential-reference-binding-port.v1",
+                    "authorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "protocolRef": "cell-execution-protocol.v1",
+                    "providerSlotId": "slot:leak:bind-credential"
+                  },
+                  "outcome": {
+                    "portId": "cell:mechanic:bind-credential:outcome",
+                    "contractId": "semantic-value.v1",
+                    "variants": [
+                      "SUCCESS",
+                      {
+                        "referenceName": "RAPID_API_KEY"
+                      }
+                    ],
+                    "variantClassifications": {
+                      "SUCCESS": "success",
+                      "DENIED": "failure"
+                    }
+                  },
+                  "sourcePointers": [
+                    "executionAuthorities/root/operations/1"
+                  ],
+                  "sourceAuthorityDigests": [
+                    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  ]
+                }
+              ],
+              "edges": []
+            },
+            "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "expected": {
+            "refusal": "EXECUTION_GRAPH_CAPTURED_OUTCOME_VARIANTS_INVALID: 'cell:mechanic:bind-credential'."
+          }
+        }
+      ]
+    }
+  ]
+}

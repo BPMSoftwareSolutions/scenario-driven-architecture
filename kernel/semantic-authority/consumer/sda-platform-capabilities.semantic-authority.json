@@ -512,7 +512,7 @@
         "source-lineage-publication"
       ],
       "implementationRef": "languages/typescript/runtimes/node/semantic-execution-graph-compilation-provider.mjs",
-      "conformanceRef": "tools/tests/semantic-execution-graph.test.js"
+      "conformanceRef": "conformance/suites/semantic-execution-graph-compile.v1.json"
     },
     {
       "capabilityId": "sda-governed-tooling-binding-transaction-port.v1",
@@ -1550,7 +1550,7 @@
         "source-lineage-publication"
       ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphCompilationProvider.cs",
-      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/SemanticExecutionGraphCompilerTests.cs"
+      "conformanceRef": "conformance/suites/semantic-execution-graph-compile.v1.json"
     },
     {
       "capabilityId": "sda-semantic-execution-graph-compilation-port.v1",
@@ -1566,7 +1566,7 @@
         "source-lineage-publication"
       ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_compilation_provider.py",
-      "conformanceRef": "languages/python/tests/conformance/test_semantic_execution_graph_compilation.py"
+      "conformanceRef": "conformance/suites/semantic-execution-graph-compile.v1.json"
     },
     {
       "capabilityId": "sda-semantic-execution-graph-compilation-port.v1",
@@ -1582,7 +1582,7 @@
         "source-lineage-publication"
       ],
       "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphCompilationProvider.java",
-      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/BootCompileConformanceSuite.java"
+      "conformanceRef": "conformance/suites/semantic-execution-graph-compile.v1.json"
     },
     {
       "capabilityId": "sda-semantic-execution-graph-execution-port.v1",
