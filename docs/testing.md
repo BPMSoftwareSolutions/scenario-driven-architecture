@@ -148,6 +148,16 @@ Every rule a removed test held is recorded here, so nothing is dropped silently.
 
 ### Defects the conversion exposed
 
+- **Node ordered canonical graphs by the host locale.** Its graph normalizer
+  sorted entities with `localeCompare(..., "und")`, and its projections,
+  scheduler, verifier, validator and pattern join with `localeCompare` and no
+  locale. Both resolve to the host default locale, which on POSIX follows
+  `LANG`/`LC_ALL`: under `cs_CZ` the host-locator graph compiled to another
+  digest. The compile suite's host vectors exposed it on CI's Linux runner.
+  The canonical entity order is the root collation (C# reproduces it, and
+  pinned digests were minted under it), so node now names it (`"en"`) at
+  every site; switching to code-unit order would have moved every digest of a
+  graph with mixed-case identities.
 - **Declared provider programs leaked their resources on refusal** (csharp,
   node, python, java). The interpreter ran a program's `release` steps only
   after the program completed, so a program that refused part way left what it

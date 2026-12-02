@@ -1,6 +1,12 @@
 import { sha256 } from "./canonical-json.js";
+
+// The canonical entity order is the root collation, pinned by name: with no
+// locale, or with "und", localeCompare resolves to the host default locale,
+// which follows LANG/LC_ALL on POSIX hosts and would move every digest.
+const COLLATION = "en";
+
 function by(selector) {
-    return (left, right) => selector(left).localeCompare(selector(right), "und");
+    return (left, right) => selector(left).localeCompare(selector(right), COLLATION);
 }
 export function normalizeGraph(graph) {
     return Object.freeze({
