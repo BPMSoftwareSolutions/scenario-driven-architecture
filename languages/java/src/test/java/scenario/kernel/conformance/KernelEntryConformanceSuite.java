@@ -16,28 +16,22 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import scenario.kernel.adapters.JsonDocuments;
-import scenario.kernel.kernel.bootstrap.DisplayOutput;
 import scenario.kernel.kernel.bootstrap.KernelEntry;
-import scenario.kernel.kernel.bootstrap.KernelObservation;
 import scenario.kernel.kernel.bootstrap.ReleasedCredentials;
 import scenario.kernel.kernel.bootstrap.RuntimeConfiguration;
 
 /**
- * The Java physical entry's carrier contract (python
- * tests/conformance/test_kernel_bootstrap_entry.py): the grammar read from the
- * declared vocabulary and contract, the usage, protocol and configuration
- * refusals and their exits, the help surface, the observation wiring of a
- * one-shot delivery, the process's UTF-8 streams, and the declared display
- * emitter's bytes (python display_output.py's own bytes for the same inputs).
- *
- * <p>The python cases that run a capability against a live estate
- * ({@code @requires_connection}) need a host-bound declared-read provider that
- * serves the estate; they are not replayed here (docs/request-java-kernel-parity.md
- * section 2.3). The input-binding cases (U13) are the invocation boot's.
+ * The Java physical entry's carrier contract: what no suite holds yet. The
+ * grammar is conformance/suites/cli-carrier-arguments.v1.json, the option
+ * surface and delivery-protocol refusals with their exits and streams
+ * kernel-entry.v1, the configuration refusals runtime-configuration.v1 and the
+ * display emitter's bytes the display-*.v1 suites. What remains: help over a
+ * stub delivery, a configuration file rejected through the entry, the java
+ * boot record's own members, the observation wiring of a
+ * one-shot delivery over a stub delivery, and the process's UTF-8 streams.
  */
 public final class KernelEntryConformanceSuite {
     private KernelEntryConformanceSuite() {}
@@ -72,59 +66,6 @@ public final class KernelEntryConformanceSuite {
     public static void register(Conformance suite) throws Exception {
         Map<String, Object> contract = EntryHarness.contract();
 
-        suite.run("the carrier grammar matches the declared command vocabulary", () -> {
-            KernelEntry.ParsedCarrier parsed = KernelEntry.parseCarrier(
-                List.of("capability", "invoke", "say-hello-world", "--input", "{}", "--json"), declaredOperations(), contract);
-            assertEquals("invoke", parsed.verb(), "verb");
-            check(parsed.request() != null, "a request");
-            assertEquals("capability", parsed.request().get("object"), "object");
-            assertEquals("say-hello-world", parsed.request().get("subject"), "subject");
-            assertEquals(Boolean.TRUE, parsed.values().get("json"), "--json");
-            check(!parsed.request().containsKey("input"), "the input is the delivery's, not the grammar's");
-        });
-
-        suite.run("the carrier grammar admits observe altitudes and rejects misuse", () -> {
-            KernelEntry.ParsedCarrier parsed = KernelEntry.parseCarrier(
-                List.of("capability", "observe", "say-hello-world", "--input", "{}", "--trace"), declaredOperations(), contract);
-            assertJson(contract.get("traceObservationAltitudes"), parsed.request().get("observationAltitudes"),
-                "--trace selects the declared trace altitudes");
-            KernelEntry.KernelCarrierError refused = Conformance.expectThrows(KernelEntry.KernelCarrierError.class,
-                () -> KernelEntry.parseCarrier(List.of("capability", "invoke", "say-hello-world", "--trace"),
-                    declaredOperations(), contract), "--trace on invoke");
-            assertEquals("OPTION_NOT_APPLICABLE", refused.code(), "code");
-            assertEquals(2, refused.exitCode(), "exit");
-        });
-
-        suite.run("usage failures exit two without a connection", () -> {
-            KernelEntry entry = new KernelEntry();
-            assertEquals(0, EntryHarness.run(entry, "", "--help").exit(), "--help");
-            EntryHarness.Run unknown = EntryHarness.run(entry, "", "--not-an-option");
-            assertEquals(2, unknown.exit(), "an unknown option");
-            assertEquals("USAGE_ERROR: Unknown option --not-an-option.\n", unknown.stderr(), "the usage diagnostic");
-            KernelEntry.KernelCarrierError missing = Conformance.expectThrows(KernelEntry.KernelCarrierError.class,
-                () -> KernelEntry.parseCarrier(List.of("capability", "invoke"), declaredOperations(), contract), "no identity");
-            assertEquals(2, missing.exitCode(), "no identity exits 2");
-            KernelEntry.KernelCarrierError rejected = Conformance.expectThrows(KernelEntry.KernelCarrierError.class,
-                () -> KernelEntry.parseCarrier(List.of("capability", "fly", "say-hello-world"), declaredOperations(), contract),
-                "an undeclared verb");
-            assertEquals("COMMAND_REJECTED", rejected.code(), "an undeclared verb is refused by its absence");
-        });
-
-        suite.run("the option surface refuses misuse before the vocabulary is read", () -> {
-            EntryHarness.StubDelivery delivery = new EntryHarness.StubDelivery();
-            KernelEntry entry = new KernelEntry(delivery, Map.of());
-            EntryHarness.Run exclusive = EntryHarness.run(entry, "", "--stdin-envelope", "--resident-envelopes");
-            assertEquals(2, exclusive.exit(), "mutually exclusive deliveries");
-            assertEquals("USAGE_ERROR", exclusive.lines().get(0).get("errorCode"), "an envelope delivery's failure line");
-            EntryHarness.Run operands = EntryHarness.run(entry, "", "--stdin-envelope", "capability");
-            assertEquals(2, operands.exit(), "an envelope carries its command");
-            EntryHarness.Run timeout = EntryHarness.run(entry, "", "--stdin-envelope", "--timeout", "0");
-            assertEquals("INVALID_TIMEOUT", timeout.lines().get(0).get("errorCode"), "a timeout below one");
-            EntryHarness.Run missingValue = EntryHarness.run(entry, "", "capability", "invoke", "--input");
-            assertEquals("USAGE_ERROR: Option --input requires a value.\n", missingValue.stderr(), "a value option");
-            assertEquals(0, delivery.vocabularyReads, "nothing was read");
-        });
-
         suite.run("help writes the carrier surface from the declared vocabulary on standard output", () -> {
             EntryHarness.StubDelivery delivery = new EntryHarness.StubDelivery();
             EntryHarness.Run help = EntryHarness.run(new KernelEntry(delivery, Map.of()), "", "--help");
@@ -141,15 +82,6 @@ public final class KernelEntryConformanceSuite {
             check(help.stdout().contains("  <entry> --resident-envelopes [--config FILE] [--timeout MS]\n"), "resident");
             check(KernelEntry.renderHelp(null).contains(
                 "  (the declared operation vocabulary is not reachable; options below)\n"), "an unreachable estate");
-        });
-
-        suite.run("a closed envelope rejects an unknown delivery protocol", () -> {
-            EntryHarness.Run run = EntryHarness.run(new KernelEntry(new EntryHarness.StubDelivery(), Map.of()),
-                "{\"deliveryType\":\"not-the-protocol.v1\",\"operation\":\"invoke\",\"request\":{}}", "--stdin-envelope");
-            assertEquals(2, run.exit(), "exit");
-            Map<String, Object> failure = run.lines().get(0);
-            assertEquals("failed", failure.get("disposition"), "disposition");
-            assertEquals("DELIVERY_PROTOCOL_REJECTED", failure.get("errorCode"), "errorCode");
         });
 
         suite.run("a config rejection reports on standard error with json", () -> {
@@ -180,17 +112,7 @@ public final class KernelEntryConformanceSuite {
             RuntimeConfiguration.KernelBootConfiguration defaults = RuntimeConfiguration.readKernelBootConfiguration();
             check(Files.isDirectory(defaults.sdaRoot().resolve("kernel")), "the kernel's own root");
             assertEquals(null, defaults.observation(), "absent bounds keep the declared defaults");
-            for (String refused : List.of(
-                "{\"configurationType\":\"sfx-database-memory-runtime.v1\",\"connectionEnvironmentVariable\":\"DB\"}",
-                "{\"configurationType\":\"sfx-database-memory-runtime.v1\",\"resident\":{\"concurrentEnvelopes\":65}}",
-                "{\"configurationType\":\"sfx-database-memory-runtime.v1\",\"observation\":{\"queue\":1}}",
-                "{\"configurationType\":\"sfx-database-memory-runtime.v1\",\"requestTimeoutMs\":\"1200\"}",
-                "[]")) {
-                Files.writeString(config, refused);
-                IllegalArgumentException rejected = Conformance.expectThrows(IllegalArgumentException.class,
-                    () -> RuntimeConfiguration.readRuntimeConfiguration(config), refused);
-                assertEquals("RUNTIME_CONFIGURATION_REJECTED", rejected.getMessage(), refused);
-            }
+            // Its refusals are the conformance suite runtime-configuration.v1.
         });
 
         for (String verb : List.of("observe", "unknown-operation")) {
@@ -300,7 +222,6 @@ public final class KernelEntryConformanceSuite {
                 "UTF-8 on standard error");
         });
 
-        registerDisplay(suite);
     }
 
     // The probe spawns the real process main with legacy stream encodings; its
@@ -364,106 +285,5 @@ public final class KernelEntryConformanceSuite {
         public void destroy() {
             process.destroy();
         }
-    }
-
-    // ------------------------------------------------------------------ display
-
-    // The expected bytes are python display_output.py's own output for the same
-    // inputs (emit_document, emit_display, observation_line, StreamClock, scale).
-    private static final String PYTHON_DOCUMENT_TEXT = "Capability résumé\n-----------------\n"
-        + "Scenario say-hello-world  (declared)\nCount 3\nLane\n  ✓ cell:a  (first) admitted  12 ms\n  × cell:b\n"
-        + "  cell:c\nTree\n✓ root\n  – child\n    leaf\n✓ one\ntwo  (n)\nNothing declared.\n{\n"
-        + "  \"message\": \"Hello, World!\",\n  \"nested\": [\n    1,\n    {\n      \"a\": null\n    }\n  ],\n"
-        + "  \"empty\": {},\n  \"list\": []\n}\nplaintext\n12.5\n{\n  \"k\": \"v\"\n}\ntab\tkept[0m\n";
-
-    private static final List<String> PYTHON_OBSERVATION_LINES = List.of(
-        "  ✓ 09:15:42.123 cell:greet  (n)  3 ms",
-        "  · 09:15:42.135 sda.format a/b 12.5 ms (+12.0 ms)",
-        "  ✓ 09:15:43.635 scenario say-hello-world 1.50 s (+1.50 s)",
-        "  ↳ edge:1 admitted 7 ms",
-        "  ✓ scenario child",
-        "  · cell:m",
-        "  . 09:15:44.000 phase-observation.v1 readAuthority completed (+365.0 ms)",
-        "  . x.v1 step-1");
-
-    private static void registerDisplay(Conformance suite) {
-        suite.run("the declared display document emits python's bytes in text and markdown", () -> {
-            Object document = JsonDocuments.parse("""
-                {"documentType":"sfx-display-document.v1","blocks":[
-                 {"type":"heading","text":"Capability r\\u00e9sum\\u00e9"},
-                 {"type":"field","label":"Scenario","value":"say-hello-world","note":"declared"},
-                 {"type":"field","label":"Count","value":3},
-                 {"type":"lane","label":"Lane","entries":[
-                  {"status":"completed","text":"cell:a","note":"first","admission":"admitted","timing":"12 ms"},
-                  {"status":"failed","text":"cell:b"},{"status":"other","text":"cell:c"},"not-an-entry"]},
-                 {"type":"tree","label":"Tree","entries":[{"status":"completed","text":"root","children":[
-                  {"status":"unobserved","text":"child","children":[{"text":"leaf"}]}]}]},
-                 {"type":"list","items":[{"status":"completed","text":"one"},{"text":"two","note":"n"}]},
-                 {"type":"list","items":[],"emptyText":"Nothing declared."},
-                 {"type":"display","as":"json","value":{"message":"Hello, World!","nested":[1,{"a":null}],"empty":{},"list":[]}},
-                 {"type":"display","value":"plain\\u0007text"},
-                 {"type":"display","value":12.5},
-                 {"type":"display","value":{"k":"v"}},
-                 {"type":"line","text":"tab\\tkept\\u001b[0m"},
-                 {"type":"blank"},
-                 {"type":"unknown-block","text":"skipped"},
-                 "not-a-block"]}""");
-            assertEquals(PYTHON_DOCUMENT_TEXT, DisplayOutput.emitDocument(document, null), "text");
-            String markdown = PYTHON_DOCUMENT_TEXT.replace("Capability résumé\n-----------------\n",
-                "## Capability résumé\n");
-            assertEquals(markdown, DisplayOutput.emitDocument(document, "markdown"), "markdown");
-        });
-
-        suite.run("a declared selection, a narrative and an undeclared display emit as python's", () -> {
-            assertEquals("{\n  \"deep\": true,\n  \"n\": 2\n}", DisplayOutput.emitDisplay(JsonDocuments.parse(
-                "{\"result\":{\"a\":{\"b\":[\"x\",{\"deep\":true,\"n\":2}]}},\"display\":{\"select\":\"a.b.1\",\"as\":\"json\"}}"),
-                null), "a json selection");
-            assertEquals("y", DisplayOutput.emitDisplay(JsonDocuments.parse(
-                "{\"result\":{\"a\":{\"b\":[\"x\",\"y\"]}},\"display\":{\"select\":\"a.b.1\"}}"), null), "a scalar selection");
-            assertEquals("", DisplayOutput.emitDisplay(JsonDocuments.parse(
-                "{\"result\":{\"a\":{}},\"display\":{\"select\":\"a.b.9\"}}"), null), "a missing selection");
-            assertEquals("first\nsecond", DisplayOutput.emitDisplay(JsonDocuments.parse(
-                "{\"narrative\":[\"first\",\"sec\\u0007ond\"]}"), null), "a narrative");
-            DisplayOutput.DisplayDocumentNotDeclared undeclared = Conformance.expectThrows(
-                DisplayOutput.DisplayDocumentNotDeclared.class,
-                () -> DisplayOutput.emitDisplay(JsonDocuments.parse("{\"narrative\":[\"x\",1]}"), null), "undeclared");
-            assertEquals("DISPLAY_DOCUMENT_NOT_DECLARED: The capability declares no display document for human output; "
-                + "use --json for the canonical result.", undeclared.getMessage(), "undeclared");
-            assertEquals("DISPLAY_DOCUMENT_NOT_DECLARED", KernelEntry.errorCode(undeclared), "its code");
-            DisplayOutput.DisplayDocumentNotDeclared malformed = Conformance.expectThrows(
-                DisplayOutput.DisplayDocumentNotDeclared.class,
-                () -> DisplayOutput.emitDocument(JsonDocuments.parse("{\"blocks\":\"no\"}"), null), "malformed");
-            assertEquals("DISPLAY_DOCUMENT_MALFORMED: The declared display document carries no blocks.",
-                malformed.getMessage(), "malformed");
-        });
-
-        suite.run("streamed observation lines and the stream clock emit as python's", () -> {
-            List<Object> events = array(JsonDocuments.parse("""
-                [{"observedAt":"2026-11-30T09:15:42.123Z","display":{"entry":{"status":"completed","text":"cell:greet","note":"n","timing":"3 ms"}}},
-                 {"observedAt":"2026-11-30T09:15:42.135Z","semanticRole":"MECHANIC","mechanicId":"sda.format","mechanicPath":"a/b","durationMilliseconds":12.5},
-                 {"observedAt":"2026-11-30T09:15:43.635Z","semanticRole":"SCENARIO_OUTCOME","scenarioId":"say-hello-world","durationMilliseconds":1500},
-                 {"semanticRole":"SCENARIO","edgeId":"edge:1","admissionDisposition":"admitted","durationMilliseconds":7},
-                 {"semanticRole":"SCENARIO","responsibilityKind":"invoke-scenario","childScenarioId":"child"},
-                 {"semanticRole":"MECHANIC","cellId":"cell:m"},
-                 {"observedAt":"2026-11-30T09:15:44.000Z","observationType":"phase-observation.v1","phase":"readAuthority","status":"completed"},
-                 {"observationType":"x.v1","stepId":"step-1"}]"""));
-            DisplayOutput.StreamClock clock = new DisplayOutput.StreamClock();
-            List<String> lines = new ArrayList<>();
-            for (Object event : events) lines.add(DisplayOutput.observationLine(object(event), clock.gap(object(event))));
-            assertJson(PYTHON_OBSERVATION_LINES, lines, "observation lines");
-            assertEquals("1.88 s", clock.total(), "the stream total");
-            DisplayOutput.StreamClock numeric = new DisplayOutput.StreamClock();
-            List<String> gaps = new ArrayList<>();
-            gaps.add(numeric.gap(Map.of("observedAt", 1000.0)));
-            gaps.add(numeric.gap(Map.of("observedAt", 1012.5)));
-            gaps.add(numeric.gap(Map.of("completedAt", 3512.5)));
-            gaps.add(numeric.gap(Map.of("startedAt", 3500L)));
-            assertJson(List.of("", "(+12.5 ms)", "(+2.50 s)", "(-12.5 ms)"), gaps, "numeric gaps");
-            assertEquals("2.50 s", numeric.total(), "numeric total");
-            assertJson(List.of("999.5 ms", "1.00 s", "1.23 s", "125.005 ms", "(-2.50 s)", "", "4 ms"), List.of(
-                DisplayOutput.scale(999.5), DisplayOutput.scale(1000), DisplayOutput.scale(1234.5678),
-                DisplayOutput.scale(0.125 * 1000 + 0.005), DisplayOutput.formatGap(-2500.0), DisplayOutput.duration("x"),
-                DisplayOutput.duration(4L)), "scales");
-        });
     }
 }

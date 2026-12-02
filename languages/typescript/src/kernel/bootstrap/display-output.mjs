@@ -40,8 +40,11 @@ function entryBytes(entry, depth) {
   return `${'  '.repeat(depth)}${glyph ? `${glyph} ` : ''}${entryBody(entry)}`;
 }
 
+const objectValue = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const objectEntries = entries => (Array.isArray(entries) ? entries : []).filter(objectValue);
+
 function* treeBytes(entries, depth) {
-  for (const entry of entries ?? []) {
+  for (const entry of objectEntries(entries)) {
     yield entryBytes(entry, depth);
     yield* treeBytes(entry.children, depth + 1);
   }
@@ -52,10 +55,10 @@ function blockBytes(block, as) {
     case 'heading': return as === 'markdown' ? `## ${safe(block.text)}`
       : `${safe(block.text)}\n${'-'.repeat(safe(block.text).length)}`;
     case 'field': return `${safe(block.label)} ${safe(block.value)}${block.note ? `  (${safe(block.note)})` : ''}`;
-    case 'lane': return [...(block.label ? [safe(block.label)] : []), ...(block.entries ?? []).map(entry => entryBytes(entry, 1))].join('\n');
+    case 'lane': return [...(block.label ? [safe(block.label)] : []), ...objectEntries(block.entries).map(entry => entryBytes(entry, 1))].join('\n');
     case 'tree': return [...(block.label ? [safe(block.label)] : []), ...treeBytes(block.entries ?? [], 0)].join('\n');
-    case 'list': return (block.items ?? []).length
-      ? block.items.map(entry => entryBytes(entry, 0)).join('\n') : safe(block.emptyText);
+    case 'list': return Array.isArray(block.items) && block.items.length
+      ? objectEntries(block.items).map(entry => entryBytes(entry, 0)).join('\n') : safe(block.emptyText);
     case 'display': return block.as === 'json' ? pretty(block.value) : safe(scalar(block.value));
     case 'line': return safe(block.text);
     case 'blank': return '';
@@ -64,9 +67,12 @@ function blockBytes(block, as) {
 }
 
 export function emitDocument(document, { as } = {}) {
+  if (!Array.isArray(document?.blocks)) {
+    throw new Error('DISPLAY_DOCUMENT_MALFORMED: The declared display document carries no blocks.');
+  }
   const lines = [];
-  for (const block of document?.blocks ?? []) {
-    if (!block) continue;
+  for (const block of document.blocks) {
+    if (!objectValue(block)) continue;
     const emitted = blockBytes(block, as);
     if (emitted !== null) lines.push(emitted);
   }

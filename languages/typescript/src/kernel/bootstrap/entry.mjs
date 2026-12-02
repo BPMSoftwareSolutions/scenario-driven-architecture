@@ -130,24 +130,58 @@ async function loadCommandOperationsForEntry(configPath) {
   });
 }
 
+const CARRIER_OPTIONS = Object.freeze({
+  config: { type: 'string' }, 'stdin-envelope': { type: 'boolean' }, 'resident-envelopes': { type: 'boolean' },
+  input: { type: 'string' }, 'input-type': { type: 'string' },
+  display: { type: 'boolean' }, namespace: { type: 'string' },
+  as: { type: 'string' }, format: { type: 'string' }, query: { type: 'string' }, scenario: { type: 'string' },
+  workspace: { type: 'string' }, targets: { type: 'string' }, 'full-mechanics': { type: 'boolean' },
+  'codegen-pattern': { type: 'string', multiple: true },
+  'observation-altitude': { type: 'string', multiple: true },
+  trace: { type: 'boolean' }, json: { type: 'boolean' }, timeout: { type: 'string' },
+  help: { type: 'boolean', short: 'h' },
+});
+
+// The usage refusal every kernel's carrier reports, named by the token that
+// broke the option surface: an option the carrier does not offer, or a value
+// option with no value.
+function usageRefusal(argv, error) {
+  for (let index = 0; index < argv.length; index++) {
+    const token = argv[index];
+    if (token === '--') break;
+    if (!token.startsWith('-') || token === '-') continue;
+    const [option, inline] = token.startsWith('--') ? [token.split('=')[0], token.includes('=')] : [token, false];
+    const declared = option.startsWith('--') ? CARRIER_OPTIONS[option.slice(2)]
+      : Object.values(CARRIER_OPTIONS).find(candidate => `-${candidate.short}` === option);
+    if (declared === undefined) return `Unknown option ${option}.`;
+    if (declared.type === 'string' && !inline) {
+      if (index + 1 >= argv.length) return `Option ${option} requires a value.`;
+      index++;
+    }
+  }
+  return error.message;
+}
+
 function parseCarrierOptions(argv) {
   let parsed;
   try {
-    parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: {
-      config: { type: 'string' }, 'stdin-envelope': { type: 'boolean' }, 'resident-envelopes': { type: 'boolean' },
-      input: { type: 'string' }, 'input-type': { type: 'string' },
-      display: { type: 'boolean' }, namespace: { type: 'string' },
-      as: { type: 'string' }, format: { type: 'string' }, query: { type: 'string' }, scenario: { type: 'string' },
-      workspace: { type: 'string' }, targets: { type: 'string' }, 'full-mechanics': { type: 'boolean' },
-      'codegen-pattern': { type: 'string', multiple: true },
-      'observation-altitude': { type: 'string', multiple: true },
-      trace: { type: 'boolean' }, json: { type: 'boolean' }, timeout: { type: 'string' },
-      help: { type: 'boolean', short: 'h' },
-    } });
+    parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: CARRIER_OPTIONS });
   } catch (error) {
-    throw new KernelCarrierError('USAGE_ERROR', error.message, 2);
+    throw new KernelCarrierError('USAGE_ERROR', usageRefusal(argv, error), 2);
   }
   return parsed;
+}
+
+// The carrier grammar over a declared operation vocabulary and CLI invocation
+// contract: the entry every kernel offers (python parse_carrier, java
+// parseCarrier, csharp ParseCarrier). The entry itself resolves the vocabulary
+// inside its delivery; this takes it as data.
+export function parseDeclaredCarrier(argv, commandOperations, cliInvocationContract) {
+  if (commandOperations === null || typeof commandOperations !== 'object' || commandOperations.operations === null
+    || typeof commandOperations.operations !== 'object' || Array.isArray(commandOperations.operations)) {
+    throw new KernelCarrierError('COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED', 'The declared operation vocabulary is absent.', 2);
+  }
+  return parseCarrier(argv, async () => commandOperations, parseCarrierOptions(argv), cliInvocationContract);
 }
 
 async function parseCarrier(argv, resolveCommandOperations, parsed = parseCarrierOptions(argv), cliInvocationContract) {
@@ -455,6 +489,13 @@ async function runResidentEntry({ values, bootConfiguration, observation, timeou
   return await runResidentDelivery({ stdin, stdout, timeoutMs, executeEnvelope, observation, openSession,
     concurrentEnvelopes: config.resident?.concurrentEnvelopes, detachedDeliveries: config.resident?.detachedDeliveries,
     sdaRoot });
+}
+
+// The entry over the process's three streams, given in the order every kernel's
+// entry takes them as parameters (python run_kernel_entry, csharp
+// RunKernelEntryAsync, java run): the exit is its return value.
+export function runKernelEntryOnStreams(argv, stdin, stdout, stderr) {
+  return runKernelEntry(argv, { stdin, stdout, stderr });
 }
 
 export async function runKernelEntry(argv, { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin,

@@ -386,9 +386,10 @@ public final class DisplayOutput {
     }
 
     /** A computed duration's shortest decimal text, with a fraction as a float carries one. */
+    // A JSON number carries no native type: an integral value renders as an
+    // integer, a fractional one as its shortest decimal.
     private static String number(double value) {
         if (!Double.isFinite(value)) return String.valueOf(value);
-        String plain = new BigDecimal(Double.toString(value)).stripTrailingZeros().toPlainString();
-        return plain.contains(".") ? plain : plain + ".0";
+        return new BigDecimal(Double.toString(value)).stripTrailingZeros().toPlainString();
     }
 }

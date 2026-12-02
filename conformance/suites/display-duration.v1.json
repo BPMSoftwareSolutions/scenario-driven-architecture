@@ -1,0 +1,56 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/display-duration.v1",
+  "operation": "sda-kernel-display-duration.v1",
+  "subject": {
+    "meaning": "A declared duration member as human text; anything that is not a number renders nothing."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "python-bytes",
+      "question": "Which kernel's bytes are the reference?",
+      "ruling": "The expected bytes are python display_output.py's own output for the same inputs, as the java runner pinned them; every kernel reproduces them.",
+      "rationale": "The display emitter is one declared rendering; a kernel whose bytes differ is the divergent one."
+    },
+    {
+      "id": "integral-milliseconds",
+      "question": "python rendered a gap computed from two instants as 12.0 ms (a float) and a declared duration of 4 as 4 ms (an int); java copied it; node and csharp rendered 12 ms. Which is the rendering?",
+      "ruling": "An integral number of milliseconds renders as an integer (12 ms), whatever native type carried it; python and java are fixed.",
+      "rationale": "A JSON number has no native type, so a rendering that depends on one cannot be held across kernels; node cannot tell 12 from 12.0 at all."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "not-a-number",
+      "purpose": "not a number",
+      "steps": [
+        {
+          "input": {
+            "value": "x"
+          },
+          "expected": {
+            "value": ""
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-integer",
+      "purpose": "an integer",
+      "steps": [
+        {
+          "input": {
+            "value": 4
+          },
+          "expected": {
+            "value": "4 ms"
+          }
+        }
+      ]
+    }
+  ]
+}

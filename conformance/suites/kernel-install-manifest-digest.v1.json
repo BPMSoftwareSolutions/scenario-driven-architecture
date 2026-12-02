@@ -1,0 +1,120 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/kernel-install-manifest-digest.v1",
+  "operation": "sda-kernel-install-manifest-digest.v1",
+  "subject": {
+    "meaning": "The install manifest digest: sha256 over the stable JSON (members sorted by name at every depth, compact) of the manifest without its audit fields, manifestDigest and publishedAt."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "digest-pinned",
+      "question": "Where does the expected digest come from?",
+      "ruling": "It is the sha256 of the manifest's stable JSON, computed once when the suite was written and pinned; every kernel reproduces it.",
+      "rationale": "A pinned value in the suite is the authority each kernel is held to (rule 3: digests come from data, not test code)."
+    },
+    {
+      "id": "text-is-utf-8",
+      "question": "python's stable JSON escaped non-ASCII text as \\u escapes; node, java and csharp write the character. Which is the digested form?",
+      "ruling": "The character, as UTF-8; python is fixed.",
+      "rationale": "Three kernels and the manifests they install agree; an escape is another byte sequence for the same text."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-manifest-without-audit-fields",
+      "purpose": "the digest of the digestible members",
+      "steps": [
+        {
+          "input": {
+            "manifest": {
+              "manifestType": "sfx-kernel-install-manifest.v1",
+              "kernelLanguage": "python",
+              "rid": "win-x64",
+              "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "sourceState": "clean",
+              "publishCommand": "publish",
+              "artifactDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "entryPoint": "KernelEntry.py",
+              "entryInterpreter": "python",
+              "entryArgs": [
+                "{installRoot}/KernelEntry.py",
+                "--stdin-envelope"
+              ],
+              "vaultRealization": {
+                "bootCredentialReference": "DB_CONNECTION_STRING",
+                "credentialReferences": [
+                  "DB_CONNECTION_STRING",
+                  "RAPID_API_KEY"
+                ]
+              },
+              "observation": {
+                "status": "OFFERED",
+                "nested": [
+                  2,
+                  {
+                    "d": null,
+                    "c": "xé"
+                  }
+                ]
+              }
+            }
+          },
+          "expected": {
+            "value": "sha256:3fcc1986517ff99e3f6ee224b6428bc1a8252fa37cd2d288881ed083df3c2f49"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-audit-fields-are-excluded",
+      "purpose": "a manifest carrying its digest and publication time digests to the same value",
+      "steps": [
+        {
+          "input": {
+            "manifest": {
+              "manifestType": "sfx-kernel-install-manifest.v1",
+              "kernelLanguage": "python",
+              "rid": "win-x64",
+              "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "sourceState": "clean",
+              "publishCommand": "publish",
+              "artifactDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "entryPoint": "KernelEntry.py",
+              "entryInterpreter": "python",
+              "entryArgs": [
+                "{installRoot}/KernelEntry.py",
+                "--stdin-envelope"
+              ],
+              "vaultRealization": {
+                "bootCredentialReference": "DB_CONNECTION_STRING",
+                "credentialReferences": [
+                  "DB_CONNECTION_STRING",
+                  "RAPID_API_KEY"
+                ]
+              },
+              "observation": {
+                "status": "OFFERED",
+                "nested": [
+                  2,
+                  {
+                    "d": null,
+                    "c": "xé"
+                  }
+                ]
+              },
+              "manifestDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+              "publishedAt": "2026-12-02T00:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": "sha256:3fcc1986517ff99e3f6ee224b6428bc1a8252fa37cd2d288881ed083df3c2f49"
+          }
+        }
+      ]
+    }
+  ]
+}

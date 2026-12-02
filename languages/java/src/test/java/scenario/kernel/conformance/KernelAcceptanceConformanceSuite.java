@@ -172,15 +172,8 @@ public final class KernelAcceptanceConformanceSuite {
             check(KernelInstallConformanceSuite.admitted(RECEIPT_SCHEMA, rejected), "the written REJECTED receipt is admitted");
         });
 
-        suite.run("acceptance environment scrubs every declared credential name", () -> {
-            Map<String, String> source = new LinkedHashMap<>();
-            source.put("PATH", "/bin");
-            source.put("RAPID_API_KEY", "decoy");
-            source.put("db_connection_string", "decoy");
-            KernelAcceptance.ScrubbedEnvironment scrubbed = KernelAcceptance.acceptanceEnvironment(source,
-                List.of("RAPID_API_KEY", "DB_CONNECTION_STRING"));
-            Conformance.assertJson(Map.of("PATH", "/bin"), scrubbed.environment(), "environment");
-            Conformance.assertJson(List.of("RAPID_API_KEY", "db_connection_string"), scrubbed.presentBeforeScrub(), "present");
+        // The scrub is the conformance suite kernel-acceptance-environment.v1.
+        suite.run("acceptance resolves the install root and refuses an unresolved entry", () -> {
             Path root = Files.createTempDirectory("sda-java-resolve");
             Files.writeString(root.resolve(KernelInstall.MANIFEST_NAME), "{}", StandardCharsets.UTF_8);
             KernelInstall.InstallLocation location = KernelInstall.resolveInstallRoot(Map.of("installRoot", root.toString()));

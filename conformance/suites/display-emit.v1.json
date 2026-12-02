@@ -1,0 +1,143 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/display-emit.v1",
+  "operation": "sda-kernel-display-emit.v1",
+  "subject": {
+    "meaning": "The whole human-mode dispatch over a delivered outcome: a declared document owns the reading; a declared selection is applied read-side; a narrative is printed as delivered; nothing else is printed."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "python-bytes",
+      "question": "Which kernel's bytes are the reference?",
+      "ruling": "The expected bytes are python display_output.py's own output for the same inputs, as the java runner pinned them; every kernel reproduces them.",
+      "rationale": "The display emitter is one declared rendering; a kernel whose bytes differ is the divergent one."
+    },
+    {
+      "id": "integral-milliseconds",
+      "question": "python rendered a gap computed from two instants as 12.0 ms (a float) and a declared duration of 4 as 4 ms (an int); java copied it; node and csharp rendered 12 ms. Which is the rendering?",
+      "ruling": "An integral number of milliseconds renders as an integer (12 ms), whatever native type carried it; python and java are fixed.",
+      "rationale": "A JSON number has no native type, so a rendering that depends on one cannot be held across kernels; node cannot tell 12 from 12.0 at all."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-json-selection",
+      "purpose": "a declared selection rendered as json",
+      "steps": [
+        {
+          "input": {
+            "outcome": {
+              "result": {
+                "a": {
+                  "b": [
+                    "x",
+                    {
+                      "deep": true,
+                      "n": 2
+                    }
+                  ]
+                }
+              },
+              "display": {
+                "select": "a.b.1",
+                "as": "json"
+              }
+            }
+          },
+          "expected": {
+            "value": "{\n  \"deep\": true,\n  \"n\": 2\n}"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-scalar-selection",
+      "purpose": "a declared selection of a scalar renders the scalar",
+      "steps": [
+        {
+          "input": {
+            "outcome": {
+              "result": {
+                "a": {
+                  "b": [
+                    "x",
+                    "y"
+                  ]
+                }
+              },
+              "display": {
+                "select": "a.b.1"
+              }
+            }
+          },
+          "expected": {
+            "value": "y"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-missing-selection",
+      "purpose": "a selection that selects nothing renders nothing",
+      "steps": [
+        {
+          "input": {
+            "outcome": {
+              "result": {
+                "a": {}
+              },
+              "display": {
+                "select": "a.b.9"
+              }
+            }
+          },
+          "expected": {
+            "value": ""
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-narrative",
+      "purpose": "a narrative of strings is printed as delivered, control characters removed",
+      "steps": [
+        {
+          "input": {
+            "outcome": {
+              "narrative": [
+                "first",
+                "sec\u0007ond"
+              ]
+            }
+          },
+          "expected": {
+            "value": "first\nsecond"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-display",
+      "purpose": "a narrative that is not all strings declares no display",
+      "steps": [
+        {
+          "input": {
+            "outcome": {
+              "narrative": [
+                "x",
+                1
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "DISPLAY_DOCUMENT_NOT_DECLARED"
+          }
+        }
+      ]
+    }
+  ]
+}

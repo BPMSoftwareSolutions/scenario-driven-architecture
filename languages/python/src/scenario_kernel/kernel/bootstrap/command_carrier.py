@@ -560,3 +560,40 @@ def _outcome_failure_message(outcome: Mapping[str, Any]) -> str | None:
             if isinstance(value, str) and value:
                 return value
     return None
+
+
+def deliver_on_declared_reads(
+    envelope: Mapping[str, Any],
+    command_operations: Mapping[str, Any],
+    cli_invocation_contract: Mapping[str, Any],
+    read: Callable[[str, object], object],
+) -> dict[str, Any]:
+    """One closed command envelope delivered on a declared-read provider alone.
+
+    The entry every kernel offers (node deliverOnDeclaredReads, csharp
+    DeliverOnDeclaredReadsAsync, java deliverOnDeclaredReads). The provider is
+    what a host binds to the declared-read port (ADR-0020), called with each
+    read's identity and input; the delivery has no session of its own, so no
+    read reaches anything but the provider. The vocabulary and the contract are
+    supplied, as a host that resolved them supplies them.
+    """
+
+    from .data_access import create_data_access
+    from .runtime_configuration import SDA_KERNEL_ROOT
+
+    def unbound_session(*_: object, **__: object) -> dict[str, Any]:
+        raise RuntimeError("DECLARED_READ_SESSION_NOT_BOUND")
+
+    def provider(request: Mapping[str, Any], _context: object = None) -> object:
+        return read(request["readId"], request.get("input"))
+
+    return execute_database_command(
+        envelope,
+        sda_root=SDA_KERNEL_ROOT,
+        data_access=create_data_access(query=unbound_session, authority={"reads": []}, declared_read=provider),
+        session_evidence=ReadSessionEvidence(),
+        read_query=unbound_session,
+        command_operations=command_operations,
+        cli_invocation_contract=cli_invocation_contract,
+    )
+

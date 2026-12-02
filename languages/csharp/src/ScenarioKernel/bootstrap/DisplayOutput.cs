@@ -212,13 +212,13 @@ public static class DisplayOutput
         return ruleChar.Length > 0 && width > 0 ? lineSeparator + string.Concat(Enumerable.Repeat(ruleChar, width)) : "";
     }
 
-    private static string Block(JsonObject block, string? format, JsonObject profile)
+    // A block type the declared presentation profile does not admit renders
+    // nothing, as every kernel skips it (display-document.v1).
+    private static string? Block(JsonObject block, string? format, JsonObject profile)
     {
         var lineSeparator = RequiredText(profile, "lineSeparator");
-        var type = block["type"]?.GetValue<string>() ?? "";
-        if (RequiredObject(profile, "blocks")[type] is not JsonObject spec)
-            throw new KernelEntry.CarrierError("DISPLAY_BLOCK_TYPE_NOT_DECLARED",
-                $"The display document uses block type '{type}', which the declared presentation profile does not admit.", 4);
+        var type = block["type"] is JsonValue declaredType && declaredType.TryGetValue<string>(out var typeText) ? typeText : "";
+        if (RequiredObject(profile, "blocks")[type] is not JsonObject spec) return null;
         var kind = spec["kind"]?.GetValue<string>() ?? throw new KernelEntry.CarrierError(
             "DISPLAY_BLOCK_KIND_NOT_DECLARED", $"The declared block type '{type}' names no rendering kind.", 4);
         switch (kind)
@@ -236,7 +236,7 @@ public static class DisplayOutput
             case "field":
             {
                 var label = Safe(block["label"]?.GetValue<string>());
-                var value = Safe(block["value"]?.GetValue<string>());
+                var value = Safe(Scalar(block["value"]));
                 var note = block["note"]?.GetValue<string>() is { Length: > 0 } declared
                     ? Affixed(spec, "affix.note", Safe(declared)) : "";
                 return Template(spec, "template", new Dictionary<string, string>
@@ -310,7 +310,7 @@ public static class DisplayOutput
         foreach (var node in blocks)
         {
             if (node is not JsonObject block) continue;
-            lines.Add(Block(block, format, profile));
+            if (Block(block, format, profile) is { } emitted) lines.Add(emitted);
         }
         return string.Join(RequiredText(profile, "lineSeparator"), lines);
     }
@@ -322,24 +322,21 @@ public static class DisplayOutput
     // Nothing else is printed as an envelope.
     public static string Emit(JsonObject outcome, string? format)
     {
-        if (outcome["display"] is not JsonObject display)
-            throw new KernelEntry.CarrierError("DISPLAY_DOCUMENT_NOT_DECLARED",
-                "The capability declares no display document for human output; use --json for the canonical result.", 4);
-        var profile = display["presentation"] as JsonObject ?? SeedProfile;
-        if (display["document"] is JsonObject document) return EmitDocument(document, format, profile);
-        if (display["select"]?.GetValue<string>() is { Length: > 0 } path)
+        var display = outcome["display"] as JsonObject;
+        var profile = display?["presentation"] as JsonObject ?? SeedProfile;
+        if (display?["document"] is JsonObject document) return EmitDocument(document, format, profile);
+        if (display?["select"]?.GetValue<string>() is { Length: > 0 } path)
         {
             var value = Select(outcome["result"], path);
             return display["as"]?.GetValue<string>() == "json"
                 ? Pretty(value, RequiredText(profile, "lineSeparator")) : Safe(Scalar(value));
         }
-        if (outcome["narrative"] is JsonArray narrative)
-        {
-            var lines = new List<string>();
-            foreach (var line in narrative)
-                if (line is JsonValue value && value.TryGetValue<string>(out var text)) lines.Add(Safe(text));
-            if (lines.Count > 0) return string.Join(RequiredText(profile, "lineSeparator"), lines);
-        }
+        // A narrative is human language the estate composed: printed as
+        // delivered when every line is text, as every kernel prints it.
+        if (outcome["narrative"] is JsonArray narrative
+            && narrative.All(line => line is JsonValue value && value.TryGetValue<string>(out _)))
+            return Safe(string.Join(RequiredText(profile, "lineSeparator"),
+                narrative.Select(line => line!.GetValue<string>())));
         throw new KernelEntry.CarrierError("DISPLAY_DOCUMENT_NOT_DECLARED",
             "The capability declares no display document for human output; use --json for the canonical result.", 4);
     }
@@ -422,8 +419,8 @@ public static class DisplayOutput
     }
 
     public static string Scale(double milliseconds) => Math.Abs(milliseconds) >= 1000
-        ? $"{milliseconds / 1000.0:0.00} s"
-        : $"{milliseconds} ms";
+        ? (milliseconds / 1000.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s"
+        : milliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms";
 
     public static string Duration(JsonNode? value) => value is JsonValue duration
         && duration.TryGetValue<double>(out var milliseconds) ? Scale(milliseconds) : "";

@@ -167,7 +167,7 @@ public static class KernelEntry
         public JsonNode? Details { get; }
     }
 
-    private sealed class Parsed
+    public sealed class Parsed
     {
         public Dictionary<string, JsonNode?> Values { get; } = new(StringComparer.Ordinal);
         public List<string> Positionals { get; } = [];
@@ -264,7 +264,7 @@ public static class KernelEntry
         return parsed;
     }
 
-    private static Parsed ParseCarrier(string[] argv, JsonObject commandOperations, JsonObject cliInvocationContract)
+    public static Parsed ParseCarrier(string[] argv, JsonObject commandOperations, JsonObject cliInvocationContract)
     {
         var parsed = PreflightCarrier(argv);
         if (parsed.HelpRequested || parsed.Envelope) return parsed;

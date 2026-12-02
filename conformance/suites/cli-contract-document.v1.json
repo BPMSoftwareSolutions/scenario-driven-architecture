@@ -1,0 +1,124 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/cli-contract-document.v1",
+  "operation": "sda-kernel-cli-contract-document.v1",
+  "subject": {
+    "meaning": "The CLI invocation contract as the carrier admits it once it is read: every member the carrier applies is declared, or the contract is refused naming the first member that is not.",
+    "rules": [
+      "A contract that is not an object is not declared: CLI_INVOCATION_CONTRACT_NOT_DECLARED with the contract's authority identity.",
+      "A missing member, an empty vocabulary array or a transport without its string members is CLI_INVOCATION_CONTRACT_MALFORMED with the member's name.",
+      "The admitted contract is the declared document, member for member."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "documents": {
+    "contract": {
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    },
+    "without-format-styles": {
+      "document": "contract",
+      "mergePatch": {
+        "formatStyles": null
+      }
+    },
+    "empty-input-types": {
+      "document": "contract",
+      "mergePatch": {
+        "inputTypes": []
+      }
+    },
+    "transport-without-envelope-member": {
+      "document": "contract",
+      "mergePatch": {
+        "transport": {
+          "envelopeIdMember": null
+        }
+      }
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "the-declared-contract-is-admitted",
+      "purpose": "the admitted contract document is the declared one",
+      "steps": [
+        {
+          "input": {
+            "contract": {
+              "$document": "contract"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "contract"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-missing-member-is-named",
+      "purpose": "a contract without its format styles is malformed",
+      "steps": [
+        {
+          "input": {
+            "contract": {
+              "$document": "without-format-styles"
+            }
+          },
+          "expected": {
+            "refusal": "CLI_INVOCATION_CONTRACT_MALFORMED:formatStyles"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-empty-vocabulary-is-named",
+      "purpose": "a declared vocabulary array holds at least one value",
+      "steps": [
+        {
+          "input": {
+            "contract": {
+              "$document": "empty-input-types"
+            }
+          },
+          "expected": {
+            "refusal": "CLI_INVOCATION_CONTRACT_MALFORMED:inputTypes"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-transport-without-its-envelope-member",
+      "purpose": "the transport names its delivery type, observation member and envelope id member",
+      "steps": [
+        {
+          "input": {
+            "contract": {
+              "$document": "transport-without-envelope-member"
+            }
+          },
+          "expected": {
+            "refusal": "CLI_INVOCATION_CONTRACT_MALFORMED:transport"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "no-contract-is-not-declared",
+      "purpose": "a contract that is not an object was never declared",
+      "steps": [
+        {
+          "input": {
+            "contract": null
+          },
+          "expected": {
+            "refusal": "CLI_INVOCATION_CONTRACT_NOT_DECLARED:sda-kernel-cli-invocation-contract.v1"
+          }
+        }
+      ]
+    }
+  ]
+}

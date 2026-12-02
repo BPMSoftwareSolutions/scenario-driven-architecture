@@ -1,0 +1,325 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/display-document.v1",
+  "operation": "sda-kernel-display-document.v1",
+  "subject": {
+    "meaning": "The declared display document emitted as human text: each declared block type renders its declared members, unknown blocks and non-objects are skipped, control characters are removed, and markdown changes only the heading."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "python-bytes",
+      "question": "Which kernel's bytes are the reference?",
+      "ruling": "The expected bytes are python display_output.py's own output for the same inputs, as the java runner pinned them; every kernel reproduces them.",
+      "rationale": "The display emitter is one declared rendering; a kernel whose bytes differ is the divergent one."
+    },
+    {
+      "id": "integral-milliseconds",
+      "question": "python rendered a gap computed from two instants as 12.0 ms (a float) and a declared duration of 4 as 4 ms (an int); java copied it; node and csharp rendered 12 ms. Which is the rendering?",
+      "ruling": "An integral number of milliseconds renders as an integer (12 ms), whatever native type carried it; python and java are fixed.",
+      "rationale": "A JSON number has no native type, so a rendering that depends on one cannot be held across kernels; node cannot tell 12 from 12.0 at all."
+    },
+    {
+      "id": "undeclared-block-type",
+      "question": "csharp refused a block type its declared presentation profile does not admit (DISPLAY_BLOCK_TYPE_NOT_DECLARED); python, node and java skip it. Which holds?",
+      "ruling": "An undeclared block type renders nothing; csharp is fixed.",
+      "rationale": "The pinned python bytes skip it, as three kernels do; a display document is the human reading of an outcome already delivered, not execution authority, so a block a kernel cannot render does not fail the delivery."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "every-block-as-text",
+      "purpose": "every block type in the text style",
+      "steps": [
+        {
+          "input": {
+            "document": {
+              "documentType": "sfx-display-document.v1",
+              "blocks": [
+                {
+                  "type": "heading",
+                  "text": "Capability résumé"
+                },
+                {
+                  "type": "field",
+                  "label": "Scenario",
+                  "value": "say-hello-world",
+                  "note": "declared"
+                },
+                {
+                  "type": "field",
+                  "label": "Count",
+                  "value": 3
+                },
+                {
+                  "type": "lane",
+                  "label": "Lane",
+                  "entries": [
+                    {
+                      "status": "completed",
+                      "text": "cell:a",
+                      "note": "first",
+                      "admission": "admitted",
+                      "timing": "12 ms"
+                    },
+                    {
+                      "status": "failed",
+                      "text": "cell:b"
+                    },
+                    {
+                      "status": "other",
+                      "text": "cell:c"
+                    },
+                    "not-an-entry"
+                  ]
+                },
+                {
+                  "type": "tree",
+                  "label": "Tree",
+                  "entries": [
+                    {
+                      "status": "completed",
+                      "text": "root",
+                      "children": [
+                        {
+                          "status": "unobserved",
+                          "text": "child",
+                          "children": [
+                            {
+                              "text": "leaf"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "list",
+                  "items": [
+                    {
+                      "status": "completed",
+                      "text": "one"
+                    },
+                    {
+                      "text": "two",
+                      "note": "n"
+                    }
+                  ]
+                },
+                {
+                  "type": "list",
+                  "items": [],
+                  "emptyText": "Nothing declared."
+                },
+                {
+                  "type": "display",
+                  "as": "json",
+                  "value": {
+                    "message": "Hello, World!",
+                    "nested": [
+                      1,
+                      {
+                        "a": null
+                      }
+                    ],
+                    "empty": {},
+                    "list": []
+                  }
+                },
+                {
+                  "type": "display",
+                  "value": "plain\u0007text"
+                },
+                {
+                  "type": "display",
+                  "value": 12.5
+                },
+                {
+                  "type": "display",
+                  "value": {
+                    "k": "v"
+                  }
+                },
+                {
+                  "type": "line",
+                  "text": "tab\tkept\u001b[0m"
+                },
+                {
+                  "type": "blank"
+                },
+                {
+                  "type": "unknown-block",
+                  "text": "skipped"
+                },
+                "not-a-block"
+              ]
+            },
+            "options": {}
+          },
+          "expected": {
+            "value": "Capability résumé\n-----------------\nScenario say-hello-world  (declared)\nCount 3\nLane\n  ✓ cell:a  (first) admitted  12 ms\n  × cell:b\n  cell:c\nTree\n✓ root\n  – child\n    leaf\n✓ one\ntwo  (n)\nNothing declared.\n{\n  \"message\": \"Hello, World!\",\n  \"nested\": [\n    1,\n    {\n      \"a\": null\n    }\n  ],\n  \"empty\": {},\n  \"list\": []\n}\nplaintext\n12.5\n{\n  \"k\": \"v\"\n}\ntab\tkept[0m\n"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "every-block-as-markdown",
+      "purpose": "the markdown style renders the heading as a markdown heading and nothing else differently",
+      "steps": [
+        {
+          "input": {
+            "document": {
+              "documentType": "sfx-display-document.v1",
+              "blocks": [
+                {
+                  "type": "heading",
+                  "text": "Capability résumé"
+                },
+                {
+                  "type": "field",
+                  "label": "Scenario",
+                  "value": "say-hello-world",
+                  "note": "declared"
+                },
+                {
+                  "type": "field",
+                  "label": "Count",
+                  "value": 3
+                },
+                {
+                  "type": "lane",
+                  "label": "Lane",
+                  "entries": [
+                    {
+                      "status": "completed",
+                      "text": "cell:a",
+                      "note": "first",
+                      "admission": "admitted",
+                      "timing": "12 ms"
+                    },
+                    {
+                      "status": "failed",
+                      "text": "cell:b"
+                    },
+                    {
+                      "status": "other",
+                      "text": "cell:c"
+                    },
+                    "not-an-entry"
+                  ]
+                },
+                {
+                  "type": "tree",
+                  "label": "Tree",
+                  "entries": [
+                    {
+                      "status": "completed",
+                      "text": "root",
+                      "children": [
+                        {
+                          "status": "unobserved",
+                          "text": "child",
+                          "children": [
+                            {
+                              "text": "leaf"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "list",
+                  "items": [
+                    {
+                      "status": "completed",
+                      "text": "one"
+                    },
+                    {
+                      "text": "two",
+                      "note": "n"
+                    }
+                  ]
+                },
+                {
+                  "type": "list",
+                  "items": [],
+                  "emptyText": "Nothing declared."
+                },
+                {
+                  "type": "display",
+                  "as": "json",
+                  "value": {
+                    "message": "Hello, World!",
+                    "nested": [
+                      1,
+                      {
+                        "a": null
+                      }
+                    ],
+                    "empty": {},
+                    "list": []
+                  }
+                },
+                {
+                  "type": "display",
+                  "value": "plain\u0007text"
+                },
+                {
+                  "type": "display",
+                  "value": 12.5
+                },
+                {
+                  "type": "display",
+                  "value": {
+                    "k": "v"
+                  }
+                },
+                {
+                  "type": "line",
+                  "text": "tab\tkept\u001b[0m"
+                },
+                {
+                  "type": "blank"
+                },
+                {
+                  "type": "unknown-block",
+                  "text": "skipped"
+                },
+                "not-a-block"
+              ]
+            },
+            "options": {
+              "as": "markdown"
+            }
+          },
+          "expected": {
+            "value": "## Capability résumé\nScenario say-hello-world  (declared)\nCount 3\nLane\n  ✓ cell:a  (first) admitted  12 ms\n  × cell:b\n  cell:c\nTree\n✓ root\n  – child\n    leaf\n✓ one\ntwo  (n)\nNothing declared.\n{\n  \"message\": \"Hello, World!\",\n  \"nested\": [\n    1,\n    {\n      \"a\": null\n    }\n  ],\n  \"empty\": {},\n  \"list\": []\n}\nplaintext\n12.5\n{\n  \"k\": \"v\"\n}\ntab\tkept[0m\n"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-document-without-blocks",
+      "purpose": "a declared document that carries no blocks is malformed",
+      "steps": [
+        {
+          "input": {
+            "document": {
+              "blocks": "no"
+            },
+            "options": {}
+          },
+          "expected": {
+            "refusal": "DISPLAY_DOCUMENT_MALFORMED"
+          }
+        }
+      ]
+    }
+  ]
+}

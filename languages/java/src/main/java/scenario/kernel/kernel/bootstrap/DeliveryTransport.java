@@ -15,5 +15,18 @@ public final class DeliveryTransport {
     public static final String ENVELOPE_ID_MEMBER = "envelopeId";
     public static final String ENVELOPE_ID_PATTERN = "^[A-Za-z0-9._:-]{1,128}$";
 
+    /**
+     * The ground as the contract's transport member names it: the entry every
+     * kernel offers, so each is held to the declared contract by one suite.
+     */
+    public static java.util.Map<String, Object> transportGround() {
+        java.util.Map<String, Object> ground = new java.util.LinkedHashMap<>();
+        ground.put("deliveryType", DELIVERY_TYPE);
+        ground.put("observationMember", OBSERVATION_MEMBER);
+        ground.put("envelopeIdMember", ENVELOPE_ID_MEMBER);
+        ground.put("envelopeIdPattern", ENVELOPE_ID_PATTERN);
+        return ground;
+    }
+
     private DeliveryTransport() {}
 }

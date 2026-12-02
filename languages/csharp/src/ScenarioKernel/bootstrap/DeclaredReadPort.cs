@@ -40,6 +40,7 @@ public sealed class DeclaredReadProvider
     private readonly string sdaRoot;
     private readonly string? providerAuthorityPath;
     private readonly Func<JsonObject, Task<JsonNode?>>? answer;
+    private readonly Func<string, JsonNode?, Task<JsonNode?>>? supplied;
     private readonly ConditionalWeakTable<DataAccess, CarrierContext> carriers = new();
 
     internal DeclaredReadProvider(string sdaRoot, string? providerAuthorityPath)
@@ -47,6 +48,19 @@ public sealed class DeclaredReadProvider
         this.sdaRoot = sdaRoot;
         this.providerAuthorityPath = providerAuthorityPath;
     }
+
+    private DeclaredReadProvider(Func<string, JsonNode?, Task<JsonNode?>> read)
+    {
+        sdaRoot = string.Empty;
+        supplied = read;
+    }
+
+    /// <summary>
+    /// A provider the host supplies as a callable rather than binding through
+    /// its provider authority, as node's and python's data access take one:
+    /// it answers each read by its identity and input.
+    /// </summary>
+    public static DeclaredReadProvider Of(Func<string, JsonNode?, Task<JsonNode?>> read) => new(read);
 
     /// <summary>
     /// A provider the host hands the port directly, as node, python and java
@@ -71,6 +85,10 @@ public sealed class DeclaredReadProvider
     /// </summary>
     public async Task<JsonObject> ReadAsync(string readId, JsonNode? input, JsonObject? options, DataAccess withoutPort)
     {
+        if (supplied is not null)
+            return await supplied(readId, input?.DeepClone()) is JsonObject read && read["recordsets"] is JsonArray
+                ? read
+                : throw new InvalidOperationException("DECLARED_READ_RESULT_INVALID:" + readId);
         var request = new JsonObject { ["readId"] = readId };
         if (input is not null) request["input"] = input.DeepClone();
         var bounds = new JsonObject();

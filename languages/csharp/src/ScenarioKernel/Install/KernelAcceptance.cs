@@ -27,6 +27,30 @@ public static class KernelAcceptance
     private static readonly Lazy<SemanticTransformationProgram> AcceptanceProgram = new(() =>
         SemanticTransformationProgram.Load(ReadSejResource("Authority"), ReadSejResource("Profile"), SejBundle));
     private static JsonObject SejBundle => JsonNode.Parse(ReadSejResource("Bundle"))!.AsObject();
+
+    /// <summary>The scrubbed child environment and the declared names it held, sorted ordinally.</summary>
+    public sealed record ScrubbedEnvironment(Dictionary<string, string> Environment, List<string> PresentBeforeScrub);
+
+    /// <summary>
+    /// The child environment with every declared credential name removed: the
+    /// scrub every kernel's acceptance applies (node and java
+    /// <c>acceptanceEnvironment</c>, python <c>acceptance_environment</c>). It is
+    /// case-insensitive, so the same names are absent on every host.
+    /// </summary>
+    public static ScrubbedEnvironment AcceptanceEnvironment(IReadOnlyDictionary<string, string> environment, IEnumerable<string> credentialNames)
+    {
+        var forbidden = new HashSet<string>(credentialNames.Select(name => name.ToUpperInvariant()), StringComparer.Ordinal);
+        var scrubbed = new Dictionary<string, string>(StringComparer.Ordinal);
+        var present = new List<string>();
+        foreach (var (name, value) in environment)
+        {
+            if (forbidden.Contains(name.ToUpperInvariant())) present.Add(name);
+            else scrubbed[name] = value;
+        }
+        present.Sort(StringComparer.Ordinal);
+        return new ScrubbedEnvironment(scrubbed, present);
+    }
+
     public static string SemanticAuthorityDigest => SejBundle["authorityDigest"]!.GetValue<string>();
 
     private static byte[] ReadSejResource(string name, string family = "Acceptance")
@@ -90,19 +114,10 @@ public static class KernelAcceptance
             throw new KernelInstallException("KERNEL_ACCEPTANCE_CREDENTIALS_NOT_DECLARED",
                 "The install manifest's vaultRealization declares no credentialReferences; acceptance cannot prove credential non-disclosure.", 4);
 
-        var childEnvironment = new Dictionary<string, string>(StringComparer.Ordinal);
-        var presentBeforeScrub = new List<string>();
-        var forbidden = new HashSet<string>(credentialNames, StringComparer.OrdinalIgnoreCase);
+        var processEnvironment = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())
-        {
-            var name = (string)entry.Key;
-            if (forbidden.Contains(name))
-            {
-                presentBeforeScrub.Add(name);
-                continue;
-            }
-            childEnvironment[name] = (string?)entry.Value ?? string.Empty;
-        }
+            processEnvironment[(string)entry.Key] = (string?)entry.Value ?? string.Empty;
+        var (childEnvironment, presentBeforeScrub) = AcceptanceEnvironment(processEnvironment, credentialNames);
 
         var suite = ResolveSuite(options, installRoot, command, arguments, childEnvironment, timeoutMs);
         var suiteId = suite["suiteId"]!.GetValue<string>();

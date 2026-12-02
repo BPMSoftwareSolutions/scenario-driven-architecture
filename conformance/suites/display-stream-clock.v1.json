@@ -1,0 +1,191 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/display-stream-clock.v1",
+  "operation": "sda-kernel-display-stream-clock.v1",
+  "subject": {
+    "meaning": "The story stream's clock over consecutive streamed entries of one invocation: each entry's gap from the one before it, read from observedAt, completedAt or startedAt, as an instant or a number."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "python-bytes",
+      "question": "Which kernel's bytes are the reference?",
+      "ruling": "The expected bytes are python display_output.py's own output for the same inputs, as the java runner pinned them; every kernel reproduces them.",
+      "rationale": "The display emitter is one declared rendering; a kernel whose bytes differ is the divergent one."
+    },
+    {
+      "id": "integral-milliseconds",
+      "question": "python rendered a gap computed from two instants as 12.0 ms (a float) and a declared duration of 4 as 4 ms (an int); java copied it; node and csharp rendered 12 ms. Which is the rendering?",
+      "ruling": "An integral number of milliseconds renders as an integer (12 ms), whatever native type carried it; python and java are fixed.",
+      "rationale": "A JSON number has no native type, so a rendering that depends on one cannot be held across kernels; node cannot tell 12 from 12.0 at all."
+    },
+    {
+      "id": "total-is-not-a-step",
+      "question": "The clock also answers the stream's total. Is it compared?",
+      "ruling": "No: a vector calls one member of its instance, the gap.",
+      "rationale": "The total is the scale of the last time minus the first, which the scale suite holds."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-pinned-story",
+      "purpose": "instants: the first entry has no gap, entries without a time have none",
+      "steps": [
+        {
+          "input": {
+            "event": {
+              "observedAt": "2026-11-30T09:15:42.123Z",
+              "display": {
+                "entry": {
+                  "status": "completed",
+                  "text": "cell:greet",
+                  "note": "n",
+                  "timing": "3 ms"
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": ""
+          }
+        },
+        {
+          "input": {
+            "event": {
+              "observedAt": "2026-11-30T09:15:42.135Z",
+              "semanticRole": "MECHANIC",
+              "mechanicId": "sda.format",
+              "mechanicPath": "a/b",
+              "durationMilliseconds": 12.5
+            }
+          },
+          "expected": {
+            "value": "(+12 ms)"
+          }
+        },
+        {
+          "input": {
+            "event": {
+              "observedAt": "2026-11-30T09:15:43.635Z",
+              "semanticRole": "SCENARIO_OUTCOME",
+              "scenarioId": "say-hello-world",
+              "durationMilliseconds": 1500
+            }
+          },
+          "expected": {
+            "value": "(+1.50 s)"
+          }
+        },
+        {
+          "input": {
+            "event": {
+              "semanticRole": "SCENARIO",
+              "edgeId": "edge:1",
+              "admissionDisposition": "admitted",
+              "durationMilliseconds": 7
+            }
+          },
+          "expected": {
+            "value": ""
+          }
+        },
+        {
+          "input": {
+            "event": {
+              "semanticRole": "SCENARIO",
+              "responsibilityKind": "invoke-scenario",
+              "childScenarioId": "child"
+            }
+          },
+          "expected": {
+            "value": ""
+          }
+        },
+        {
+          "input": {
+            "event": {
+              "semanticRole": "MECHANIC",
+              "cellId": "cell:m"
+            }
+          },
+          "expected": {
+            "value": ""
+          }
+        },
+        {
+          "input": {
+            "event": {
+              "observedAt": "2026-11-30T09:15:44.000Z",
+              "observationType": "phase-observation.v1",
+              "phase": "readAuthority",
+              "status": "completed"
+            }
+          },
+          "expected": {
+            "value": "(+365 ms)"
+          }
+        },
+        {
+          "input": {
+            "event": {
+              "observationType": "x.v1",
+              "stepId": "step-1"
+            }
+          },
+          "expected": {
+            "value": ""
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "numeric-times",
+      "purpose": "numeric times, a completion and a start that runs backwards",
+      "steps": [
+        {
+          "input": {
+            "event": {
+              "observedAt": 1000
+            }
+          },
+          "expected": {
+            "value": ""
+          }
+        },
+        {
+          "input": {
+            "event": {
+              "observedAt": 1012.5
+            }
+          },
+          "expected": {
+            "value": "(+12.5 ms)"
+          }
+        },
+        {
+          "input": {
+            "event": {
+              "completedAt": 3512.5
+            }
+          },
+          "expected": {
+            "value": "(+2.50 s)"
+          }
+        },
+        {
+          "input": {
+            "event": {
+              "startedAt": 3500
+            }
+          },
+          "expected": {
+            "value": "(-12.5 ms)"
+          }
+        }
+      ]
+    }
+  ]
+}

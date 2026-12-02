@@ -59,16 +59,11 @@ public final class KernelInstallConformanceSuite {
     }
 
     public static void register(Conformance suite) throws Exception {
-        suite.run("host rid and default roots follow the matrix", () -> {
-            assertEquals("win-x64", KernelInstall.hostRid("Windows", "AMD64"), "windows");
-            assertEquals("osx-arm64", KernelInstall.hostRid("Darwin", "arm64"), "darwin");
-            assertEquals("linux-x64", KernelInstall.hostRid("Linux", "x86_64"), "linux");
+        // The matrix is the conformance suite kernel-install-host-rid.v1; java's own
+        // host spellings and the default roots (a host path's text) stay here.
+        suite.run("java host spellings and default roots follow the matrix", () -> {
             assertEquals("osx-arm64", KernelInstall.hostRid("Mac OS X", "aarch64"), "java spelling");
             assertEquals("win-x64", KernelInstall.hostRid("Windows 11", "amd64"), "java spelling");
-            KernelInstallError refusal = expectThrows(KernelInstallError.class,
-                () -> KernelInstall.hostRid("Plan9", "x64"), "an unknown host");
-            assertEquals("KERNEL_RID_UNSUPPORTED", refusal.code(), "code");
-            assertEquals(2, refusal.exitCode(), "exit");
             check(KernelInstall.defaultInstallRoot(Map.of("LOCALAPPDATA", "C:\\Users\\dev\\AppData\\Local"), "Windows")
                 .toString().replace('\\', '/').endsWith("C:/Users/dev/AppData/Local/sfx/kernel"), "windows root");
             check(KernelInstall.defaultInstallRoot(Map.of("XDG_DATA_HOME", "/data"), "Linux")
@@ -81,10 +76,8 @@ public final class KernelInstallConformanceSuite {
             Map<String, Object> manifest = manifest("sha256:" + "b".repeat(64), "KernelEntry.class", List.of("{installRoot}/classes"));
             assertEquals(KernelInstall.MANIFEST_TYPE, manifest.get("manifestType"), "manifestType");
             assertEquals("java", manifest.get("kernelLanguage"), "kernelLanguage");
+            // The digest rule (stable JSON without the audit fields) is kernel-install-manifest-digest.v1.
             assertEquals(KernelInstall.manifestDigestOf(manifest), manifest.get("manifestDigest"), "manifestDigest");
-            Map<String, Object> withoutAudit = new LinkedHashMap<>(manifest);
-            withoutAudit.remove("publishedAt");
-            assertEquals(manifest.get("manifestDigest"), KernelInstall.manifestDigestOf(withoutAudit), "audit-free digest");
             Thread.sleep(20);
             Map<String, Object> later = manifest("sha256:" + "b".repeat(64), "KernelEntry.class", List.of("{installRoot}/classes"));
             check(!later.get("publishedAt").equals(manifest.get("publishedAt")), "a later build is stamped later");

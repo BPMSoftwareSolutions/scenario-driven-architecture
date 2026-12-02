@@ -81,6 +81,25 @@ public final class CommandCarrier {
     }
 
     /**
+     * One closed command envelope delivered on a declared-read provider alone:
+     * the entry every kernel offers (node {@code deliverOnDeclaredReads}, python
+     * {@code deliver_on_declared_reads}, csharp {@code DeliverOnDeclaredReadsAsync}).
+     * The provider is what a host binds to the declared-read port (ADR-0020),
+     * called with each read's identity and input; the delivery has no session of
+     * its own, so no read reaches anything but the provider. The vocabulary and
+     * the contract are supplied, as a host that resolved them supplies them.
+     */
+    public static Map<String, Object> deliverOnDeclaredReads(
+        Map<String, Object> envelope, Map<String, Object> commandOperations, Map<String, Object> cliInvocationContract,
+        java.util.function.BiFunction<String, Object, Object> read
+    ) throws Exception {
+        DeclaredReadPort.DeclaredReads reads = new DeclaredReadPort.DeclaredReads(
+            (request, context) -> read.apply((String) request.get("readId"), request.get("input")), null);
+        return DELIVERY.execute(envelope, new CommandDelivery.Request(
+            RuntimeConfiguration.sdaKernelRoot(), reads, commandOperations, cliInvocationContract, null, null));
+    }
+
+    /**
      * The declared operation vocabulary. It is a declaration like any other: a
      * resident kernel reads it once per generation and pin, through the
      * envelope's declaration cache.

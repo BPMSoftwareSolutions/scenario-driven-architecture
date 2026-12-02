@@ -1,4 +1,12 @@
-"""The Python physical entry's carrier contract."""
+"""The Python physical entry's carrier contract: what no suite holds yet.
+
+The carrier grammar is conformance/suites/cli-carrier-arguments.v1.json, the
+option-surface and delivery-protocol refusals with their exits and streams are
+conformance/suites/kernel-entry.v1.json, and the observation filter is the
+observation-filter suites (docs/testing.md). What remains: the physical
+process's stream encoding, help over an unreachable estate, a configuration
+file's rejection through the entry and the testimony sink.
+"""
 
 from __future__ import annotations
 
@@ -9,28 +17,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 from scenario_kernel.kernel.bootstrap import entry as bootstrap_entry
 from scenario_kernel.kernel.bootstrap.observation import create_testimony_sink
 
-from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
-
-
-_DECLARED_OPERATIONS = {
-    "operations": {
-        "invoke": {
-            "object": "capability", "subject": True, "input": "required",
-            "inputType": True, "display": True,
-        },
-        "observe": {
-            "object": "capability", "subject": True, "input": "required",
-            "inputType": True, "display": True, "observationAltitudes": True, "formats": True,
-        },
-    },
-    "defaultView": "meaning",
-    "defaultFormat": "text",
-}
+from .repository_paths import REPOSITORY_ROOT
 
 
 def _entry_environment(*, observe: bool = False) -> dict[str, str]:
@@ -96,36 +86,6 @@ def test_testimony_sink_admits_only_selected_altitudes_and_declared_edges() -> N
     assert all(entry.get("observedAt") for entry in observed)
 
 
-def test_carrier_grammar_matches_the_declared_command_vocabulary() -> None:
-    parsed = bootstrap_entry.parse_carrier(
-        ["capability", "invoke", "say-hello-world", "--input", "{}", "--json"],
-        _DECLARED_OPERATIONS,
-        declared_cli_invocation_contract(),
-    )
-    assert parsed.verb == "invoke"
-    assert parsed.request is not None
-    assert parsed.request["object"] == "capability"
-    assert parsed.request["subject"] == "say-hello-world"
-    assert parsed.values["json"] is True
-    assert "input" not in parsed.request
-
-
-def test_carrier_grammar_admits_observe_altitudes_and_rejects_misuse() -> None:
-    parsed = bootstrap_entry.parse_carrier(
-        ["capability", "observe", "say-hello-world", "--input", "{}", "--trace"],
-        _DECLARED_OPERATIONS,
-        declared_cli_invocation_contract(),
-    )
-    assert parsed.request is not None
-    assert parsed.request["observationAltitudes"] == declared_cli_invocation_contract()["traceObservationAltitudes"]
-    with pytest.raises(bootstrap_entry.KernelCarrierError) as error:
-        bootstrap_entry.parse_carrier(
-            ["capability", "invoke", "say-hello-world", "--trace"], _DECLARED_OPERATIONS, declared_cli_invocation_contract()
-        )
-    assert error.value.code == "OPTION_NOT_APPLICABLE"
-    assert error.value.exit_code == 2
-
-
 def _unreachable_configuration(tmp_path: Path) -> str:
     """A boot configuration whose vault is empty: the kernel releases no credential
     and reaches no estate, so a test never touches the host's vault or database."""
@@ -139,17 +99,6 @@ def _unreachable_configuration(tmp_path: Path) -> str:
     return str(configuration)
 
 
-def test_usage_failures_exit_two_without_a_connection(tmp_path: Path) -> None:
-    assert bootstrap_entry.run_kernel_entry(["--help", "--config", _unreachable_configuration(tmp_path)]) == 0
-    assert bootstrap_entry.run_kernel_entry(["--not-an-option"]) == 2
-    with pytest.raises(bootstrap_entry.KernelCarrierError) as error:
-        bootstrap_entry.parse_carrier(["capability", "invoke"], _DECLARED_OPERATIONS, declared_cli_invocation_contract())
-    assert error.value.exit_code == 2
-    with pytest.raises(bootstrap_entry.KernelCarrierError) as rejected:
-        bootstrap_entry.parse_carrier(["capability", "fly", "say-hello-world"], _DECLARED_OPERATIONS, declared_cli_invocation_contract())
-    assert rejected.value.code == "COMMAND_REJECTED"
-
-
 def test_help_writes_the_carrier_surface_on_standard_output(tmp_path: Path) -> None:
     # With no estate to read the declared vocabulary from, help renders the
     # carrier's own option surface.
@@ -161,21 +110,6 @@ def test_help_writes_the_carrier_surface_on_standard_output(tmp_path: Path) -> N
     assert "--stdin-envelope" in stdout.getvalue()
     assert "--resident-envelopes" in stdout.getvalue()
     assert stderr.getvalue() == ""
-
-
-def test_closed_envelope_rejects_an_unknown_delivery_protocol() -> None:
-    stdout = io.StringIO()
-    stderr = io.StringIO()
-    code = bootstrap_entry.run_kernel_entry(
-        ["--stdin-envelope"],
-        stdout=stdout,
-        stderr=stderr,
-        stdin=io.StringIO('{"deliveryType":"not-the-protocol.v1","operation":"invoke","request":{}}'),
-    )
-    assert code == 2
-    failure = json.loads(stdout.getvalue())
-    assert failure["disposition"] == "failed"
-    assert failure["errorCode"] == "DELIVERY_PROTOCOL_REJECTED"
 
 
 def test_config_rejection_reports_on_stderr_with_json(tmp_path: Path) -> None:

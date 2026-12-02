@@ -1,0 +1,70 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/cli-format-style.v1",
+  "operation": "sda-kernel-cli-format-style.v1",
+  "subject": {
+    "meaning": "A named format is a document rendering style exactly when the contract declares it among formatStyles."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "contract": {
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "every-declared-style",
+      "purpose": "each declared style is a style",
+      "steps": [
+        {
+          "input": {
+            "name": {
+              "$document": "contract",
+              "path": "formatStyles.0"
+            },
+            "contract": {
+              "$document": "contract"
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        },
+        {
+          "input": {
+            "name": {
+              "$document": "contract",
+              "path": "formatStyles.1"
+            },
+            "contract": {
+              "$document": "contract"
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-style",
+      "purpose": "a name the contract does not declare is not a style",
+      "steps": [
+        {
+          "input": {
+            "name": "undeclared-style",
+            "contract": {
+              "$document": "contract"
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    }
+  ]
+}
