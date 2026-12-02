@@ -1,0 +1,56 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-built-in-read.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario_kernel.platform.built_in_read_provider",
+      "providerExport": "create_built_in_read_provider",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "from": "configuration"
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-built-in-read-delegation.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario_kernel.platform.built_in_read_provider",
+      "providerExport": "create_built_in_read_provider",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "stub": {
+            "id": "host",
+            "members": {
+              "builtInRead": {
+                "answers": {
+                  "from": "configuration",
+                  "path": "builtInRead"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": null
+        }
+      ]
+    }
+  ]
+}

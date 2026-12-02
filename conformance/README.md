@@ -33,16 +33,34 @@ A binding is the operation's provider profile plus how a step reaches it, all da
 | Member | Meaning |
 | --- | --- |
 | `providerModule`, `providerExport` | The target's own addressing: module and export (node), module and function (python, dotted for a class member), type and method (csharp, java), a registered function (go, cpp) |
-| `arguments`, `factoryArguments` | Positional arguments: `{from: "input" | "configuration", path?}` or `{literal}`, optionally with `encoding` `utf-8`, `json-text` or `base64` when the call takes bytes |
+| `arguments`, `factoryArguments` | Positional arguments: `{from: "input" | "configuration", path?}` or `{literal}`, optionally with `encoding` `utf-8`, `json-text`, `base64` or `hex` when the call takes bytes; `{call: {providerModule?, providerExport, arguments}}`, the native result of another export of the same language (a parsed record, a declarations object); or `{stub: {...}}`, a declared collaborator |
 | `factory`, `construct` | The export creates the vector's instance once (as a constructor with `construct`); steps call the instance |
 | `initialize` | A member of the instance called once, before the first step |
 | `invoke` | The member of the instance each step calls |
+| `result` | `utf-8-text` or `hex`: a byte-array result crosses back as its strict UTF-8 text or its lowercase hex |
 | `effectClassification` | `pure` makes every bridge fault `ARGUMENT_MUTATED` if the call changed its arguments |
+
+A stub collaborator `{stub: {id, answers | members, async?}}` becomes the native
+callable the parameter needs (a function, a delegate of the parameter's delegate
+type, a proxy of its interface, a `func` value), answers each call from a declared
+table (`match` on the call's arguments as JSON, else the last entry without
+`match`, else `STUB_UNANSWERED`), and records every call. `answers` may be
+selected from the step's input or the vector's configuration, so each vector
+declares its own. An answer carries `calls` (by stub id, `<id>.<member>` for a
+member) with what the stubs received during the step, and a suite step's
+`expected.calls`, when declared, is compared with it as a JSON value.
 
 A suite names large or pinned data instead of copying it: `documents` declares
 files (as JSON, or `base64` bytes), text fragments and merge-patch variants, and
 `{"$document": name, "path"?}` stands for one anywhere in a configuration, input
 or expected value. Refusals compare by `code`, by the whole `message`, or `any`.
+
+`observe` (on the suite, or on a vector, which overrides it) lists dotted member
+paths: the driver compares the answer's value projected to those paths (a
+segment selects an object member or an array item by index; a path that selects
+nothing is null), and the expected value is written in that shape. `environment`
+on a vector adds variables to the environment of the bridge process the vector
+runs in; the driver starts one bridge per distinct environment.
 
 ## Admitted conformance tools
 

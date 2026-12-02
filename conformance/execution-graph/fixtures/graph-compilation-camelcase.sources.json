@@ -1,6 +1,7 @@
 {
   "fixtureType": "sda-graph-compilation.fixture.v1",
   "fixtureId": "graph-compilation-camelcase",
+  "meaning": "Compiler-minted camelCase field-path identities: the transformation names its fragment cells from field paths (expression.fields.credentialReference), so cell, port, edge, group, slot and recurrence identities carry camelCase verbatim. Every target compiles it to the same canonical graph (graph-compilation-camelcase.canonical-graph.json), whose execution-graph-captured.v1 record admits the projection alphabet.",
   "sources": {
     "capability": {
       "capabilityId": "graph-compilation-camelcase",
@@ -99,5 +100,8 @@
         ]
       }
     ]
-  }
+  },
+  "expectedGraphDigest": "sha256:2ccb4702372171fca42c3a041eb5f549c7032dda1cdcd44ed9d7a4e8420304f0",
+  "expectedCellCount": 8,
+  "expectedEdgeCount": 8
 }

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "csharp",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-provider-requirements.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "ScenarioKernel.Bootstrap.ProviderRequirementsProvider",
+      "providerExport": "CreateProviderRequirementsProvider",
+      "factoryArguments": [
+        {
+          "from": "configuration"
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ]
+    }
+  ]
+}

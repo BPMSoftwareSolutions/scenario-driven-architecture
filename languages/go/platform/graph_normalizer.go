@@ -1,6 +1,9 @@
 package platform
 
-import "sort"
+import (
+	"sort"
+	"unicode/utf16"
+)
 
 func NormalizeGraph(graph map[string]any) map[string]any {
 	normalized := graphCopyObject(graph)
@@ -122,16 +125,34 @@ func graphCopyObject(source map[string]any) map[string]any {
 	return result
 }
 
+// String-array members (source pointers and digests, outcome variants, entry
+// and exit ids, edge ids, slot ids, profile constraints, source refs) take
+// UTF-16 code-unit (ordinal) order in every language; only graph entities take
+// the collation order (conformance/suites/semantic-execution-graph-compile.v1.json).
 func graphSortTextValues(value any) []any {
 	values := stringSlice(value)
 	sort.SliceStable(values, func(i, j int) bool {
-		return graphLocaleCompare(values[i], values[j]) < 0
+		return graphOrdinalCompare(values[i], values[j]) < 0
 	})
 	result := make([]any, 0, len(values))
 	for _, item := range values {
 		result = append(result, item)
 	}
 	return result
+}
+
+func graphOrdinalCompare(left, right string) int {
+	leftUnits := utf16.Encode([]rune(left))
+	rightUnits := utf16.Encode([]rune(right))
+	for index := 0; index < len(leftUnits) && index < len(rightUnits); index++ {
+		if leftUnits[index] != rightUnits[index] {
+			if leftUnits[index] < rightUnits[index] {
+				return -1
+			}
+			return 1
+		}
+	}
+	return len(leftUnits) - len(rightUnits)
 }
 
 func graphSortBy(values []any, key string) {

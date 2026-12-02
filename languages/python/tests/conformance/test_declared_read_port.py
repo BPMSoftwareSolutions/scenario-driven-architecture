@@ -36,7 +36,7 @@ from scenario_kernel.kernel.bootstrap import resident_session
 from scenario_kernel.kernel.bootstrap.declared_read_port import DECLARED_READ_PORT_ID, resolve_declared_read_port
 from scenario_kernel.kernel.bootstrap.delivery_lifetime import DELIVERY_LIFETIME_MEMBER, DeliveryLifetime
 from scenario_kernel.kernel.bootstrap.delivery_read import read_execution_delivery
-from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_platform_binding, resolve_scheduler_providers
+from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_platform_binding
 from scenario_kernel.kernel.bootstrap.runtime_configuration import KernelBootConfiguration, read_kernel_boot_configuration
 from scenario_kernel.platform.request_named_capability_invocation_provider import invoke_request_named_capability
 
@@ -606,15 +606,6 @@ def test_a_provider_the_runner_and_the_registry_both_declare_is_refused(tmp_path
 
     with pytest.raises(RuntimeError, match="^PROVIDER_AUTHORITY_DUPLICATE:conformance-host-request$"):
         served.read("execution-delivery", None, None)
-
-
-def test_the_built_in_read_step_refuses_outside_the_port_provider() -> None:
-    # D14: a graph that is not the declared-read port's provider has no
-    # builtInRead, so the step refuses.
-    step = resolve_scheduler_providers(REPOSITORY_ROOT, {})["sda-kernel-built-in-read.v1"]
-
-    with pytest.raises(RuntimeError, match="^BUILT_IN_READ_NOT_BOUND$"):
-        step({"readId": "execution-delivery"}, {})
 
 
 def test_a_configured_capability_without_a_graph_source_is_refused(tmp_path: Path, bound: KernelBootConfiguration) -> None:

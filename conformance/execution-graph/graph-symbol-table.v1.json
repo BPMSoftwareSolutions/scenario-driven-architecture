@@ -32,30 +32,30 @@
       "canonicalizer": "sha256(value) in languages/typescript/runtimes/node/semantic-execution-graph/canonical-json.js:14-16 (canonicalize, then JSON.stringify). canonicalGraphDigest uses the same function (normalizer.js:36-38).",
       "order": "[...identities].sort() with no comparator, which is UTF-16 code-unit order. Never localeCompare.",
       "capturedBuilder": "executionGraphCapturedRecord(canonicalGraph, canonicalGraphDigest) in languages/typescript/runtimes/node/semantic-execution-graph/execution-graph-captured.js:114-129",
-      "projectionSource": "compiled: executeDatabaseCommand's compile-only stop, taking outcome.result. Use the harness in languages/typescript/runtimes/node/canonical-graph-host-invariance.conformance.test.mjs: compileViaCommandCarrier (lines 145-159) with readQueryFor (112-132) under withHostEnvironment (50-61).",
+      "projectionSource": "The records conformance/suites/execution-graph-captured-record.v1.json holds on every target: graph-compilation-{host-locator,string-order}.captured.json (compiled) and equity-observation.captured.json.gz (corpus); inline projections from inlineProjections.",
       "corpusRead": "JSON.parse(zlib.gunzipSync(fs.readFileSync(path)))",
-      "test": "languages/typescript/runtimes/node/graph-symbol-table.conformance.test.mjs",
-      "suite": "Append the test to test:sej in languages/typescript/package.json:14, as U3 did."
+      "test": "conformance/suites/graph-symbol-table.v1.json (operation sda-kernel-graph-symbol-table.v1), bound in conformance/bindings/node.execution-graph.json",
+      "suite": "node conformance/run.mjs --target node"
     },
     "python": {
       "derivation": "languages/python/src/scenario_kernel/platform/graph_symbol_table.py: def graph_symbol_table(projection, canonical_graph_digest), returning {\"table\": ..., \"tableDigest\": ...}",
       "canonicalizer": "sha256(value) in languages/python/src/scenario_kernel/adapters/semantic_execution_graph_compiler.py:46-48. canonical_graph_digest uses the same function (:188-189). Import it from the platform module; platform already imports adapters (platform/consumer.py:14).",
       "order": "sorted(identities, key=lambda value: value.encode('utf-16-be')), the key of _sorted_strings (semantic_execution_graph_compiler.py:129-130). Never _collation_key; never bare sorted() (code-point order).",
       "capturedBuilder": "execution_graph_captured_record(canonical_graph, canonical_graph_digest) in languages/python/src/scenario_kernel/platform/execution_graph_captured.py:144-162",
-      "projectionSource": "compiled: execute_database_command's compile-only stop, taking result['outcome']['result']. Use the harness in languages/python/tests/conformance/test_canonical_graph_host_invariance.py: _run_declared_compile (lines 122-163) with _data_access (90-119), _operations (71-87) and monkeypatch.setenv per host.",
+      "projectionSource": "The records conformance/suites/execution-graph-captured-record.v1.json holds on every target: graph-compilation-{host-locator,string-order}.captured.json (compiled) and equity-observation.captured.json.gz (corpus); inline projections from inlineProjections.",
       "corpusRead": "json.loads(gzip.decompress(path.read_bytes()))",
-      "test": "languages/python/tests/conformance/test_graph_symbol_table.py",
-      "suite": "python -m pytest languages/python/tests/conformance -q collects it by name."
+      "test": "conformance/suites/graph-symbol-table.v1.json (operation sda-kernel-graph-symbol-table.v1), bound in conformance/bindings/python.execution-graph.json",
+      "suite": "node conformance/run.mjs --target python"
     },
     "csharp": {
       "derivation": "languages/csharp/src/ScenarioKernel.Adapters/Graph/GraphSymbolTable.cs: public static JsonObject Derive(JsonNode? projection, string? canonicalGraphDigest), returning {\"table\": {...}, \"tableDigest\": \"sha256:...\"}. It goes in the ScenarioKernel.Adapters assembly because GraphCanonical is internal there.",
       "canonicalizer": "GraphCanonical.Sha256(JsonNode) in languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphCompiler.cs:1205-1206. CanonicalGraphDigest uses the same function (:523, :1278). Do not use SemanticExecutionGraphScheduler.Digest; it gives the same bytes on this domain, but it is not the canonicalGraphDigest path.",
       "order": "OrderBy(identity => identity, StringComparer.Ordinal). Never GraphCanonical.CompareCollated.",
       "capturedBuilder": "SemanticExecutionGraphScheduler.PublicProjection(canonicalGraph, canonicalGraphDigest) in languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphScheduler.cs:1768-1808",
-      "projectionSource": "compiled: CommandCarrier.ExecuteDatabaseCommandAsync's compile-only stop, taking outcome.result. Follow CanonicalGraphHostInvarianceTests.RunCompileCommandAsync (languages/csharp/tests/ScenarioKernel.ConformanceTests/CanonicalGraphHostInvarianceTests.cs:194-205) with its DeclaredDataAccessAsync (:433), RunDeclaredGraphSource (:498), CompileVocabulary (:228) and InHostEnvironmentAsync (:382-397). Those helpers are private, so share them or replicate them. The test class joins [Collection(CanonicalGraphHostInvarianceTests.CollectionName)], because it mutates the process environment.",
+      "projectionSource": "The records conformance/suites/execution-graph-captured-record.v1.json holds on every target: graph-compilation-{host-locator,string-order}.captured.json (compiled) and equity-observation.captured.json.gz (corpus); inline projections from inlineProjections.",
       "corpusRead": "JsonNode.Parse(new GZipStream(File.OpenRead(path), CompressionMode.Decompress))",
-      "test": "languages/csharp/tests/ScenarioKernel.ConformanceTests/GraphSymbolTableTests.cs",
-      "suite": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests"
+      "test": "conformance/suites/graph-symbol-table.v1.json (operation sda-kernel-graph-symbol-table.v1), bound in conformance/bindings/csharp.execution-graph.json",
+      "suite": "node conformance/run.mjs --target csharp"
     }
   },
   "projectionSources": {

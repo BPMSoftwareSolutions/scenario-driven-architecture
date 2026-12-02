@@ -1,0 +1,279 @@
+{
+  "observationType": "execution-graph-captured.v1",
+  "graphId": "graph:graph-compilation-camelcase",
+  "canonicalGraphDigest": "sha256:2ccb4702372171fca42c3a041eb5f549c7032dda1cdcd44ed9d7a4e8420304f0",
+  "cells": [
+    {
+      "cellId": "cell:mechanic:root.transform",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "operation:sda-authority-transformation-port.v1",
+      "parentCellId": "cell:scenario:root",
+      "semanticAddress": "graph-compilation-camelcase/scenario/root/operation/root.transform",
+      "ports": {
+        "input": {
+          "portId": "cell:mechanic:root.transform:input",
+          "contractId": "intent.v1"
+        },
+        "outcome": {
+          "portId": "cell:mechanic:root.transform:outcome",
+          "contractId": "result.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:mechanic:root.transform:expression",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "mechanic:object.v1",
+      "parentCellId": "cell:mechanic:root.transform",
+      "semanticAddress": "root-transform-port#/expression",
+      "ports": {
+        "input": {
+          "portId": "cell:mechanic:root.transform:expression:input",
+          "contractId": "semantic-value.v1"
+        },
+        "outcome": {
+          "portId": "cell:mechanic:root.transform:expression:outcome",
+          "contractId": "semantic-value.v1",
+          "variants": [
+            "VALUE"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:mechanic:root.transform:expression.fields.credentialReference",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "mechanic:literal.v1",
+      "parentCellId": "cell:mechanic:root.transform",
+      "semanticAddress": "root-transform-port#/expression/fields/credentialReference",
+      "ports": {
+        "input": {
+          "portId": "cell:mechanic:root.transform:expression.fields.credentialReference:input",
+          "contractId": "semantic-value.v1"
+        },
+        "outcome": {
+          "portId": "cell:mechanic:root.transform:expression.fields.credentialReference:outcome",
+          "contractId": "semantic-value.v1",
+          "variants": [
+            "VALUE"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:mechanic:root.transform:expression.fields.fallbackCompleted",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "mechanic:literal.v1",
+      "parentCellId": "cell:mechanic:root.transform",
+      "semanticAddress": "root-transform-port#/expression/fields/fallbackCompleted",
+      "ports": {
+        "input": {
+          "portId": "cell:mechanic:root.transform:expression.fields.fallbackCompleted:input",
+          "contractId": "semantic-value.v1"
+        },
+        "outcome": {
+          "portId": "cell:mechanic:root.transform:expression.fields.fallbackCompleted:outcome",
+          "contractId": "semantic-value.v1",
+          "variants": [
+            "VALUE"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:mechanic:root.transform:expression.fields.providerCandidates",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "mechanic:map.v1",
+      "parentCellId": "cell:mechanic:root.transform",
+      "semanticAddress": "root-transform-port#/expression/fields/providerCandidates",
+      "ports": {
+        "input": {
+          "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates:input",
+          "contractId": "semantic-value.v1"
+        },
+        "outcome": {
+          "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates:outcome",
+          "contractId": "semantic-value.v1",
+          "variants": [
+            "CONTINUE",
+            "STOP"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:mechanic:root.transform:expression.fields.providerCandidates.from",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "mechanic:literal.v1",
+      "parentCellId": "cell:mechanic:root.transform",
+      "semanticAddress": "root-transform-port#/expression/fields/providerCandidates/from",
+      "ports": {
+        "input": {
+          "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates.from:input",
+          "contractId": "semantic-value.v1"
+        },
+        "outcome": {
+          "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates.from:outcome",
+          "contractId": "semantic-value.v1",
+          "variants": [
+            "VALUE"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:mechanic:root.transform:expression.fields.providerCandidates.value",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "mechanic:literal.v1",
+      "parentCellId": "cell:mechanic:root.transform",
+      "semanticAddress": "root-transform-port#/expression/fields/providerCandidates/value",
+      "ports": {
+        "input": {
+          "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates.value:input",
+          "contractId": "semantic-value.v1"
+        },
+        "outcome": {
+          "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates.value:outcome",
+          "contractId": "semantic-value.v1",
+          "variants": [
+            "VALUE"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:scenario:root",
+      "altitude": "scenario",
+      "kind": "scenario",
+      "authorityId": "root.v1",
+      "parentCellId": null,
+      "semanticAddress": "graph-compilation-camelcase/scenario/root",
+      "ports": {
+        "input": {
+          "portId": "cell:scenario:root:input",
+          "contractId": "intent.v1"
+        },
+        "outcome": {
+          "portId": "cell:scenario:root:outcome",
+          "contractId": "result.v1",
+          "variants": [
+            "FAILURE",
+            "SUCCESS"
+          ]
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "edgeId": "cell:mechanic:root.transform:expression:dependency:1",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.transform:expression.fields.credentialReference",
+        "portId": "cell:mechanic:root.transform:expression.fields.credentialReference:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.transform:expression.fields.fallbackCompleted",
+        "portId": "cell:mechanic:root.transform:expression.fields.fallbackCompleted:input"
+      }
+    },
+    {
+      "edgeId": "cell:mechanic:root.transform:expression:dependency:2",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.transform:expression.fields.fallbackCompleted",
+        "portId": "cell:mechanic:root.transform:expression.fields.fallbackCompleted:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.transform:expression.fields.providerCandidates.from",
+        "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates.from:input"
+      }
+    },
+    {
+      "edgeId": "cell:mechanic:root.transform:expression:dependency:result",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.transform:expression.fields.providerCandidates",
+        "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.transform:expression",
+        "portId": "cell:mechanic:root.transform:expression:input"
+      }
+    },
+    {
+      "edgeId": "cell:mechanic:root.transform:expression.fields.providerCandidates:dependency:1",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.transform:expression.fields.providerCandidates.from",
+        "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates.from:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.transform:expression.fields.providerCandidates.value",
+        "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates.value:input"
+      }
+    },
+    {
+      "edgeId": "cell:mechanic:root.transform:expression.fields.providerCandidates:dependency:result",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.transform:expression.fields.providerCandidates.value",
+        "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates.value:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.transform:expression.fields.providerCandidates",
+        "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates:input"
+      }
+    },
+    {
+      "edgeId": "cell:mechanic:root.transform:expression.fields.providerCandidates:recur",
+      "kind": "recurrence",
+      "from": {
+        "cellId": "cell:mechanic:root.transform:expression.fields.providerCandidates",
+        "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.transform:expression.fields.providerCandidates",
+        "portId": "cell:mechanic:root.transform:expression.fields.providerCandidates:input"
+      },
+      "selectsVariant": "CONTINUE",
+      "groupId": "group:recurrence:root.transform:expression.fields.providerCandidates"
+    },
+    {
+      "edgeId": "edge:return:cell:mechanic:root.transform:expression:cell:mechanic:root.transform:0",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:mechanic:root.transform:expression",
+        "portId": "cell:mechanic:root.transform:expression:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.transform",
+        "portId": "cell:mechanic:root.transform:outcome"
+      }
+    },
+    {
+      "edgeId": "edge:return:root",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:mechanic:root.transform",
+        "portId": "cell:mechanic:root.transform:outcome"
+      },
+      "to": {
+        "cellId": "cell:scenario:root",
+        "portId": "cell:scenario:root:outcome"
+      }
+    }
+  ]
+}

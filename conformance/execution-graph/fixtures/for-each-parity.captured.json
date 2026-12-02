@@ -1,0 +1,97 @@
+{
+  "observationType": "execution-graph-captured.v1",
+  "graphId": "graph:for-each-parity",
+  "canonicalGraphDigest": "sha256:6f291daf20bb2e309a8e545b90dcca72116b9d010a88a1b18359d43c8e1b1f40",
+  "cells": [
+    {
+      "cellId": "cell:mechanic:parity.compare",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "operation:parity-compare",
+      "parentCellId": "cell:scenario:parity",
+      "semanticAddress": "for-each-parity/scenario/parity/operation/parity.compare",
+      "ports": {
+        "input": {
+          "portId": "cell:mechanic:parity.compare:input",
+          "contractId": "parity-body-results.v1"
+        },
+        "outcome": {
+          "portId": "cell:mechanic:parity.compare:outcome",
+          "contractId": "parity-summary.v1",
+          "variants": [
+            "SUCCESS"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:mechanic:parity.fold",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "operation:for-each",
+      "parentCellId": "cell:scenario:parity",
+      "semanticAddress": "for-each-parity/scenario/parity/operation/parity.fold",
+      "ports": {
+        "input": {
+          "portId": "cell:mechanic:parity.fold:input",
+          "contractId": "parity-request.v1"
+        },
+        "outcome": {
+          "portId": "cell:mechanic:parity.fold:outcome",
+          "contractId": "parity-body-results.v1",
+          "variants": [
+            "FAILURE",
+            "SUCCESS"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:scenario:parity",
+      "altitude": "scenario",
+      "kind": "scenario",
+      "authorityId": "authority:parity",
+      "parentCellId": null,
+      "semanticAddress": "for-each-parity/scenario/parity",
+      "ports": {
+        "input": {
+          "portId": "cell:scenario:parity:input",
+          "contractId": "parity-request.v1"
+        },
+        "outcome": {
+          "portId": "cell:scenario:parity:outcome",
+          "contractId": "parity-summary.v1",
+          "variants": [
+            "SUCCESS"
+          ]
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "edgeId": "edge:parity:return",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:mechanic:parity.compare",
+        "portId": "cell:mechanic:parity.compare:outcome"
+      },
+      "to": {
+        "cellId": "cell:scenario:parity",
+        "portId": "cell:scenario:parity:outcome"
+      }
+    },
+    {
+      "edgeId": "edge:parity:sequence",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:parity.fold",
+        "portId": "cell:mechanic:parity.fold:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:parity.compare",
+        "portId": "cell:mechanic:parity.compare:input"
+      }
+    }
+  ]
+}

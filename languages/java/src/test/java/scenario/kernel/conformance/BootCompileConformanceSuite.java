@@ -10,20 +10,20 @@ import static scenario.kernel.conformance.Conformance.string;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import scenario.kernel.adapters.JsonDocuments;
 import scenario.kernel.kernel.bootstrap.CommandCarrier;
-import scenario.kernel.platform.GraphSymbolTable;
 
 /**
  * The declared compile-only stop at the kernel boot (U3): the boot-level vectors
- * of {@code conformance/execution-graph/canonical-graph-host-invariance.v1.json}
- * and the compiled vectors of {@code conformance/execution-graph/graph-symbol-table.v1.json}.
+ * of {@code conformance/execution-graph/canonical-graph-host-invariance.v1.json}.
+ * The compilation boundary itself, the captured record and the graph symbol table
+ * are suites ({@code conformance/suites/semantic-execution-graph-compile.v1.json},
+ * {@code execution-graph-captured-record.v1.json}, {@code graph-symbol-table.v1.json})
+ * run on every target; this suite holds only what needs the boot, until declared
+ * stub collaborators can drive the boot as a suite.
  *
  * <p>The vectors' seam rule: drive the language boot, not only the compiler. The
  * capability-authority read returns the fixture's sources as graph_source, the
@@ -46,7 +46,6 @@ import scenario.kernel.platform.GraphSymbolTable;
  */
 public final class BootCompileConformanceSuite {
     private static final String HOST_INVARIANCE = "conformance/execution-graph/canonical-graph-host-invariance.v1.json";
-    private static final String SYMBOL_TABLE = "conformance/execution-graph/graph-symbol-table.v1.json";
     private static final String RECORDED_COMPILE = "conformance-recorded-compilation-port.v1";
 
     private BootCompileConformanceSuite() {}
@@ -154,33 +153,6 @@ public final class BootCompileConformanceSuite {
                 object(object(result.get("outcome")).get("result")).get("canonicalGraphDigest"), "canonicalGraphDigest");
         });
 
-        // ---------------------------------------------------------- graph symbol table, compiled at the boot
-
-        Map<String, Object> symbolTable = Conformance.corpus(SYMBOL_TABLE, "graph-symbol-table-conformance.v1");
-        Map<String, Object> symbolFixtures = object(symbolTable.get("fixtureRefs"));
-        for (Object item : array(symbolTable.get("vectors"))) {
-            Map<String, Object> entry = object(item);
-            Map<String, Object> source = object(entry.get("source"));
-            if (!"compiled".equals(source.get("kind")) || !GraphSymbolTableConformanceSuite.targeted(entry)) continue;
-            suite.run("graph symbol table: derives:" + entry.get("vectorId") + " (boot compile-only stop)", () -> {
-                Map<String, Object> expected = object(entry.get("expected"));
-                String pin = string(expected.get("canonicalGraphDigest"));
-                Map<String, Object> fixture = object(Conformance.json(string(symbolFixtures.get(string(source.get("fixture"))))));
-                List<Object> inputs = source.get("invocationInputs") instanceof List<?> declared
-                    ? new ArrayList<>(declared) : new ArrayList<>(Collections.singletonList(null));
-                Set<Object> digests = new LinkedHashSet<>();
-                for (Object invocationInput : inputs) {
-                    // The projection is the boot's own compile-only output: the
-                    // captured circuit record the declared stop returns.
-                    Map<String, Object> projection = object(copy(
-                        object(boot.deliver(fixture, invocationInput).get("outcome")).get("result")));
-                    Map<String, Object> derived = GraphSymbolTable.derive(projection, pin);
-                    GraphSymbolTableConformanceSuite.assertDerived(projection, derived, expected);
-                    digests.add(derived.get("tableDigest"));
-                }
-                assertJson(List.of(expected.get("tableDigest")), new ArrayList<>(digests), "distinct tableDigests");
-            });
-        }
     }
 
     /** The compiled plan the recorded compile port answered, and the canonical digest the boot returned. */

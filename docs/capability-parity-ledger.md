@@ -19,7 +19,7 @@ A capability is not a supplier identity. `PARITY` means every obligation target 
 | SUPERSEDED | 1 |
 | TARGET_BOUND | 5 |
 | failures | 0 |
-| evidence debt | 65 |
+| evidence debt | 64 |
 | recorded outside the obligation | 16 |
 
 ## Mandatory mechanics
@@ -231,7 +231,6 @@ Conformance references that do not resolve on disk are recorded debt; they are n
 | CONFORMANCE_REF_MISSING | sda-schema-contract-admission.v1 | node | tools/tests/consumer-projection/platform-capability-admission.test.js |
 | CONFORMANCE_REF_MISSING | sda-schema-contract-admission.v1 | csharp | languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs |
 | CONFORMANCE_REF_MISSING | sda-schema-contract-admission.v1 | python | tools/tests/consumer-projection/python-consumer-projection.test.js |
-| CONFORMANCE_REF_MISSING | sda-semantic-execution-graph-compilation-port.v1 | node | tools/tests/semantic-execution-graph.test.js |
 | CONFORMANCE_REF_MISSING | sda-semantic-vector-index.v1 | node | tools/tests/conformance/semantic-vector-index.test.js |
 | CONFORMANCE_REF_MISSING | sda-wpf-ui.v1 | csharp | tools/tests/consumer-projection/wpf-consumer-projection.test.js |
 
