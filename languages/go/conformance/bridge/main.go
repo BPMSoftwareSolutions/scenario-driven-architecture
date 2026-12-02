@@ -34,6 +34,8 @@ var exports = map[string]any{
 	"platform.NewTransformationProgram":      platform.NewTransformationProgram,
 	"platform.LoadTransformationProgram":     platform.LoadTransformationProgram,
 	"platform.CompileSemanticExecutionGraph": platform.CompileSemanticExecutionGraph,
+	"platform.ExecuteScenario":               platform.ExecuteScenario,
+	"platform.ExecuteGeneratedScenario":      platform.ExecuteGeneratedScenario,
 }
 
 type nestedCall struct {

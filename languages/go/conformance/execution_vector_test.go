@@ -70,13 +70,16 @@ func repositoryRoot(t *testing.T) string {
 	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
 }
 
-func TestSharedExecutionVector(t *testing.T) {
+// The shared fixtures' dispositions, calls and results are the scenario-execution
+// suites (conformance/suites/scenario-execution*.v1.json). What stays here is the
+// observation trace each run emits, until the observer protocol carries emissions.
+func TestSharedExecutionVectorTrace(t *testing.T) {
 	runSharedExecutionVector(t, func(validator execution.ContractValidator, resolver execution.ExecutionAuthorityResolver, executor execution.SemanticExecutor, observer execution.ExecutionObserver) scenarioExecutor {
 		return kernel.New(validator, resolver, executor, kernel.CanonicalDispositionResolver{}, observer)
 	})
 }
 
-func TestGeneratedExecutionVector(t *testing.T) {
+func TestGeneratedExecutionVectorTrace(t *testing.T) {
 	runSharedExecutionVector(t, func(validator execution.ContractValidator, resolver execution.ExecutionAuthorityResolver, executor execution.SemanticExecutor, observer execution.ExecutionObserver) scenarioExecutor {
 		return generatedexecution.New(validator, resolver, executor, kernel.CanonicalDispositionResolver{}, observer)
 	})
@@ -99,7 +102,6 @@ func runSharedExecutionVector(t *testing.T, factory executorFactory) {
 	if len(fixturePaths) != 5 {
 		t.Fatalf("expected all five shared fixtures, got %d", len(fixturePaths))
 	}
-	expectations := loadExpectations(t, root)
 	for _, fixturePath := range fixturePaths {
 		fixturePath := fixturePath
 		t.Run(filepath.Base(fixturePath), func(t *testing.T) {
@@ -132,15 +134,12 @@ func runSharedExecutionVector(t *testing.T, factory executorFactory) {
 			observations := make([]execution.ExecutionStepObservation, 0, 5)
 			observer := observerFunc(func(observation execution.ExecutionStepObservation) { observations = append(observations, observation) })
 			executionId := value.FixtureId + ".execution"
-			result, err := factory(validator, resolver, executor, observer).Execute(
+			_, err := factory(validator, resolver, executor, observer).Execute(
 				context.Background(), value.Scenario,
 				execution.ExecuteOptions{ExecutionId: executionId, RootExecutionId: executionId, Input: value.Input},
 			)
 			if err != nil {
 				t.Fatalf("execute: %v", err)
-			}
-			if result.Disposition != expectations[value.FixtureId] {
-				t.Fatalf("disposition: got %q want %q", result.Disposition, expectations[value.FixtureId])
 			}
 			verifyClosure(t, value.Scenario, executionId, observations)
 		})
@@ -162,63 +161,6 @@ func TestContextCancellationRemainsPhysical(t *testing.T) {
 	if called {
 		t.Fatal("a cancelled execution must not enter the semantic vector")
 	}
-}
-
-func TestAuthorityComesFromScenarioData(t *testing.T) {
-	terminal := true
-	scenario := generated.Scenario{
-		ScenarioId: "authority.scenario",
-		Input:      generated.ScenarioInput{Contract: generated.ContractReference{ContractId: "input.unique"}},
-		Event:      generated.ScenarioEvent{ExecutionAuthorityId: "authority.unique"},
-		Outcome:    generated.ScenarioOutcome{Contract: generated.ContractReference{ContractId: "outcome.unique"}, Terminal: &terminal},
-	}
-	contracts := []string{}
-	authorities := []string{}
-	validator := validatorFunc(func(_ context.Context, contract generated.ContractReference, value any) (any, error) {
-		contracts = append(contracts, contract.ContractId)
-		return value, nil
-	})
-	resolver := resolverFunc(func(_ context.Context, event generated.ScenarioEvent) (execution.ExecutionAuthority, error) {
-		authorities = append(authorities, event.ExecutionAuthorityId)
-		return execution.ExecutionAuthority{ExecutionAuthorityId: event.ExecutionAuthorityId}, nil
-	})
-	result, err := kernel.New(validator, resolver, executorFunc(func(_ context.Context, _ execution.ExecutionAuthority, input any) (any, error) {
-		return input, nil
-	}), kernel.CanonicalDispositionResolver{}, observerFunc(func(execution.ExecutionStepObservation) {})).Execute(
-		context.Background(), scenario, execution.ExecuteOptions{Input: map[string]any{}},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(contracts) != 2 || contracts[0] != "input.unique" || contracts[1] != "outcome.unique" {
-		t.Fatalf("contracts: %v", contracts)
-	}
-	if len(authorities) != 1 || authorities[0] != "authority.unique" {
-		t.Fatalf("authorities: %v", authorities)
-	}
-	if result.Disposition != generated.DispositionTerminated {
-		t.Fatalf("disposition: %s", result.Disposition)
-	}
-}
-
-func loadExpectations(t *testing.T, root string) map[string]generated.Disposition {
-	t.Helper()
-	paths, err := filepath.Glob(filepath.Join(root, "conformance", "expectations", "execution", "*.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	result := map[string]generated.Disposition{}
-	for _, path := range paths {
-		var document struct {
-			FixtureId string `json:"fixtureId"`
-			Expected  struct {
-				Disposition generated.Disposition `json:"disposition"`
-			} `json:"expected"`
-		}
-		decodeFile(t, path, &document)
-		result[document.FixtureId] = document.Expected.Disposition
-	}
-	return result
 }
 
 func decodeFile(t *testing.T, path string, target any) {

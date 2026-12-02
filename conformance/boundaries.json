@@ -116,6 +116,12 @@
           "enforcedBy": [
             "source"
           ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-pattern.v1.schema.json#/$defs/pattern",
+          "enforcedBy": [
+            "suite-contract"
+          ]
         }
       ]
     },
@@ -210,6 +216,61 @@
           "schema": "https://schemas.scenario-driven.dev/kernel/declared-read-request.v1.schema.json",
           "enforcedBy": [
             "suite-contract"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scenario-execution-vector",
+      "authority": "kernel/contracts/execution/scenario-kernel-execution-vector.json",
+      "statement": "The scenario kernel runs one canonical execution vector (admit-input, resolve-event-authority, execute-event-authority, admit-outcome, resolve-disposition) over a declared scenario; the adapter-variable ports are host collaborators and every kernel, hand-written or projected, answers the same fixtures with the same execution.",
+      "contracts": [
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution-vector-fixture.v1.schema.json",
+          "enforcedBy": [
+            "source"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution-vector-expectation.v1.schema.json",
+          "enforcedBy": [
+            "source"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution.v1.schema.json",
+          "enforcedBy": [
+            "suite-contract"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-event.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-input.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-outcome.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/gherkin-binding.v1.schema.json",
+          "enforcedBy": [
+            "reference"
           ]
         }
       ]
@@ -604,12 +665,6 @@
           ]
         },
         {
-          "schema": "https://schemas.scenario-driven.dev/kernel/gherkin-binding.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
           "schema": "https://schemas.scenario-driven.dev/kernel/host-invocation-answer.v1.schema.json",
           "enforcedBy": [
             "ledger"
@@ -742,12 +797,6 @@
           ]
         },
         {
-          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-event.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
           "schema": "https://schemas.scenario-driven.dev/kernel/scenario-event.v2.schema.json",
           "enforcedBy": [
             "ledger"
@@ -773,30 +822,6 @@
         },
         {
           "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution-request.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution-vector-expectation.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution-vector-fixture.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-input.v1.schema.json",
           "enforcedBy": [
             "ledger"
           ]
@@ -856,12 +881,6 @@
           ]
         },
         {
-          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-outcome.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
           "schema": "https://schemas.scenario-driven.dev/kernel/scenario-outcome.v2.schema.json",
           "enforcedBy": [
             "ledger"
@@ -881,12 +900,6 @@
         },
         {
           "schema": "https://schemas.scenario-driven.dev/kernel/scenario-transition.v2.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/scenario.v1.schema.json",
           "enforcedBy": [
             "ledger"
           ]

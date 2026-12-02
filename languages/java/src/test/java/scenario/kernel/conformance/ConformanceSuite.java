@@ -8,18 +8,13 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Queue;
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -30,25 +25,13 @@ import scenario.kernel.adapters.AtomicFilesystemArtifactStore;
 import scenario.kernel.adapters.JsonDocuments;
 import scenario.kernel.adapters.SemanticTransformationEngine;
 import scenario.kernel.adapters.SemanticTransformationRefusalException;
-import scenario.kernel.execution.ContractAdmissionException;
-import scenario.kernel.execution.ContractValidator;
-import scenario.kernel.execution.ExecuteOptions;
 import scenario.kernel.execution.ExecutionAuthority;
-import scenario.kernel.execution.ExecutionAuthorityResolver;
-import scenario.kernel.execution.ExecutionObservationStatus;
-import scenario.kernel.execution.ExecutionObserver;
 import scenario.kernel.execution.ExecutionStepObservation;
-import scenario.kernel.execution.SemanticExecutor;
 import scenario.kernel.generated.ContractReference;
-import scenario.kernel.generated.Disposition;
 import scenario.kernel.generated.Scenario;
 import scenario.kernel.generated.ScenarioEvent;
-import scenario.kernel.generated.ScenarioExecution;
 import scenario.kernel.generated.ScenarioInput;
 import scenario.kernel.generated.ScenarioOutcome;
-import scenario.kernel.generatedexecution.ScenarioKernelExecution;
-import scenario.kernel.kernel.DispositionResolver;
-import scenario.kernel.kernel.ScenarioKernel;
 import scenario.kernel.platform.AdmittedConsumerPlatform;
 import scenario.kernel.platform.GraphDispatchPolicy;
 import scenario.kernel.platform.GraphNormalizer;
@@ -114,20 +97,9 @@ public final class ConformanceSuite {
     public static void main(String[] args) throws Exception {
         tests = 0;
         passed = 0;
-        String suite = args.length == 0 ? "kernel" : args[0];
+        String suite = args.length == 0 ? "consumer" : args[0];
         String summary;
         switch (suite) {
-            case "kernel" -> {
-                sharedExecutionFixtures(false);
-                run("cancellation propagation", ConformanceSuite::cancellationPropagation);
-                run("authority remains canonical data", ConformanceSuite::authorityRemainsCanonicalData);
-                run("fatal JVM errors propagate", ConformanceSuite::fatalErrorsPropagate);
-                summary = "JAVA CONFORMANCE";
-            }
-            case "generated" -> {
-                sharedExecutionFixtures(true);
-                summary = "JAVA GENERATED EXECUTION CONFORMANCE";
-            }
             case "consumer" -> {
                 run("consumer physical mechanics", ConformanceSuite::consumerPhysicalMechanics);
                 run("authority transformation", ConformanceSuite::authorityTransformation);
@@ -167,12 +139,6 @@ public final class ConformanceSuite {
                 run("semantic contract catalog alias reference", ConformanceSuite::contractCatalogAdmissionResolvesSchemaReferences);
                 run("semantic contract catalog unknown contract", ConformanceSuite::contractCatalogAdmissionRejectsUnknownContract);
                 summary = "JAVA CONSUMER CONFORMANCE";
-            }
-            case "kernel-mechanics" -> {
-                run("cancellation propagation", ConformanceSuite::cancellationPropagation);
-                run("authority remains canonical data", ConformanceSuite::authorityRemainsCanonicalData);
-                run("fatal JVM errors propagate", ConformanceSuite::fatalErrorsPropagate);
-                summary = "JAVA KERNEL MECHANICS CONFORMANCE";
             }
             default -> throw new IllegalArgumentException("unknown Java conformance suite: " + suite);
         }
@@ -2214,130 +2180,6 @@ public final class ConformanceSuite {
         }
     }
 
-    private static void sharedExecutionFixtures(boolean generated) throws Exception {
-        Path corpus = Path.of("conformance", "corpus", "execution");
-        Map<String, String> expectations = loadExpectations();
-        List<Path> fixtures;
-        try (var paths = Files.list(corpus)) {
-            fixtures = paths.filter(path -> path.toString().endsWith(".json")).sorted().toList();
-        }
-        equal(5, fixtures.size(), "the Java runner must consume all five shared fixtures");
-        for (Path fixturePath : fixtures) {
-            run("shared fixture " + fixturePath.getFileName(), () -> executeFixture(fixturePath, expectations, generated));
-        }
-    }
-
-    private static void executeFixture(
-        Path fixturePath,
-        Map<String, String> expectations,
-        boolean generated
-    ) throws Exception {
-        Map<String, Object> fixture = object(JsonDocuments.read(fixturePath));
-        String fixtureId = string(fixture.get("fixtureId"));
-        Scenario scenario = scenario(object(fixture.get("scenario")));
-        Queue<Map<String, Object>> admissions = new ArrayDeque<>();
-        admissions.add(object(fixture.get("admitInput")));
-        if (fixture.get("admitOutcome") != null) admissions.add(object(fixture.get("admitOutcome")));
-        List<ExecutionStepObservation> observations = new ArrayList<>();
-        ContractValidator validator = fixtureValidator(admissions);
-        ExecutionAuthorityResolver authority = event -> CompletableFuture.completedFuture(
-            new ExecutionAuthority(event.executionAuthorityId(), event.executionAuthorityId()));
-        SemanticExecutor executor = fixtureExecutor(fixture.get("executeEventAuthority"));
-        String executionId = fixtureId + ".execution";
-        ScenarioExecution result = generated
-            ? new ScenarioKernelExecution(validator, authority, executor, new DispositionResolver(), observations::add)
-                .execute(scenario, new ExecuteOptions(executionId, executionId, fixture.get("input"))).join()
-            : new ScenarioKernel(validator, authority, executor, new DispositionResolver(), observations::add)
-                .execute(scenario, new ExecuteOptions(executionId, executionId, fixture.get("input"))).join();
-        equal(expectations.get(fixtureId), result.disposition().wireValue(), fixtureId + " disposition");
-        verifyClosure(scenario, executionId, observations);
-    }
-
-    private static void cancellationPropagation() {
-        CompletableFuture<Object> activeAdmission = new CompletableFuture<>();
-        Scenario scenario = scenario(
-            "cancellation.scenario",
-            "input.v1",
-            "cancellation.authority.v1",
-            "outcome.v1",
-            false
-        );
-        ScenarioKernel kernel = new ScenarioKernel(
-            (contract, value) -> activeAdmission,
-            event -> CompletableFuture.completedFuture(new ExecutionAuthority(event.executionAuthorityId(), valueIdentity())),
-            (authority, input) -> CompletableFuture.completedFuture(input),
-            new DispositionResolver(),
-            observation -> {}
-        );
-        CompletableFuture<ScenarioExecution> execution = kernel.execute(
-            scenario,
-            new ExecuteOptions("cancel.execution", "cancel.execution", Map.of())
-        );
-        check(execution.cancel(true), "execution should be cancellable");
-        check(activeAdmission.isCancelled(), "cancellation must propagate to the active Java stage");
-
-        List<ExecutionStepObservation> observations = new ArrayList<>();
-        ScenarioKernel cancelledPortKernel = new ScenarioKernel(
-            (contract, value) -> CompletableFuture.completedFuture(value),
-            event -> CompletableFuture.completedFuture(new ExecutionAuthority(event.executionAuthorityId(), valueIdentity())),
-            (authority, input) -> CompletableFuture.failedFuture(new CancellationException("cancelled")),
-            new DispositionResolver(),
-            observations::add
-        );
-        try {
-            cancelledPortKernel.execute(scenario, new ExecuteOptions("port.cancel", "port.cancel", Map.of())).join();
-            throw new AssertionError("port cancellation must escape the kernel");
-        } catch (CancellationException expected) {
-            equal(List.of("admit-input", "resolve-event-authority"),
-                observations.stream().map(ExecutionStepObservation::stepId).toList(),
-                "cancellation is not a semantic vector outcome");
-        }
-    }
-
-    private static void authorityRemainsCanonicalData() {
-        List<String> contracts = new ArrayList<>();
-        List<String> authorities = new ArrayList<>();
-        ContractValidator validator = (contract, value) -> {
-            contracts.add(contract.contractId());
-            return CompletableFuture.completedFuture(value);
-        };
-        ExecutionAuthorityResolver resolver = event -> {
-            authorities.add(event.executionAuthorityId());
-            return CompletableFuture.completedFuture(new ExecutionAuthority(event.executionAuthorityId(), valueIdentity()));
-        };
-        Scenario scenario = scenario("authority.scenario", "input.contract.unique", "authority.unique", "outcome.contract.unique", true);
-        ScenarioExecution result = new ScenarioKernel(
-            validator,
-            resolver,
-            (authority, input) -> CompletableFuture.completedFuture(input),
-            new DispositionResolver(),
-            observation -> {}
-        ).execute(scenario, new ExecuteOptions("authority.execution", "authority.execution", Map.of())).join();
-        equal(List.of("input.contract.unique", "outcome.contract.unique"), contracts,
-            "contract selection must come from scenario input/outcome authority");
-        equal(List.of("authority.unique"), authorities,
-            "execution authority selection must come from scenario event authority");
-        equal(Disposition.TERMINATED, result.disposition(),
-            "terminal disposition must come from scenario outcome authority");
-    }
-
-    private static void fatalErrorsPropagate() {
-        Scenario scenario = scenario("fatal.scenario", "input.v1", "fatal.authority.v1", "outcome.v1", false);
-        ScenarioKernel kernel = new ScenarioKernel(
-            (contract, value) -> CompletableFuture.completedFuture(value),
-            event -> CompletableFuture.completedFuture(new ExecutionAuthority(event.executionAuthorityId(), valueIdentity())),
-            (authority, input) -> CompletableFuture.failedFuture(new AssertionError("fatal")),
-            new DispositionResolver(),
-            observation -> {}
-        );
-        try {
-            kernel.execute(scenario, new ExecuteOptions("fatal.execution", "fatal.execution", Map.of())).join();
-            throw new AssertionError("fatal JVM errors must propagate beyond the scenario outcome model");
-        } catch (java.util.concurrent.CompletionException error) {
-            check(error.getCause() instanceof AssertionError, "fatal JVM error must remain the completion cause");
-        }
-    }
-
     private static void consumerPhysicalMechanics() throws Exception {
         AdmittedConsumerPlatform platform = new AdmittedConsumerPlatform(Map.of(), Map.of());
         Map<String, Object> document = object(platform.readDocument(
@@ -2469,83 +2311,6 @@ public final class ConformanceSuite {
         }
     }
 
-    private static ContractValidator fixtureValidator(Queue<Map<String, Object>> behaviors) {
-        return (contract, value) -> {
-            Map<String, Object> behavior = behaviors.remove();
-            return "reject".equals(behavior.get("outcome"))
-                ? CompletableFuture.failedFuture(new ContractAdmissionException("fixture rejection"))
-                : CompletableFuture.completedFuture(behavior.get("admittedValue"));
-        };
-    }
-
-    private static SemanticExecutor fixtureExecutor(Object encodedBehavior) {
-        return (authority, input) -> {
-            if (encodedBehavior == null) return CompletableFuture.completedFuture(input);
-            Map<String, Object> behavior = object(encodedBehavior);
-            return "throw".equals(behavior.get("outcome"))
-                ? CompletableFuture.failedFuture(new IllegalStateException("fixture execution failure"))
-                : CompletableFuture.completedFuture(behavior.get("candidateOutcome"));
-        };
-    }
-
-    private static void verifyClosure(
-        Scenario scenario,
-        String executionId,
-        List<ExecutionStepObservation> observations
-    ) {
-        check(!observations.isEmpty(), "execution must produce testimony");
-        List<String> observedSteps = observations.stream().map(ExecutionStepObservation::stepId).toList();
-        equal(CANONICAL_STEPS.subList(0, observedSteps.size()), observedSteps, "canonical step prefix");
-        for (int index = 0; index < observations.size(); index++) {
-            ExecutionStepObservation observation = observations.get(index);
-            equal(executionId, observation.executionId(), "execution lineage");
-            equal(executionId, observation.rootExecutionId(), "root lineage");
-            equal(scenario.scenarioId(), observation.scenarioId(), "scenario lineage");
-            equal(index, observation.sequence(), "canonical sequence");
-            boolean stoppedEarly = index == observations.size() - 1 && observations.size() < CANONICAL_STEPS.size();
-            if (stoppedEarly) check(observation.status() != ExecutionObservationStatus.OBSERVED,
-                "an early stop must testify to its terminal status");
-            else equal(ExecutionObservationStatus.OBSERVED, observation.status(), "completed step status");
-        }
-    }
-
-    private static Map<String, String> loadExpectations() throws Exception {
-        Map<String, String> expectations = new HashMap<>();
-        try (var paths = Files.list(Path.of("conformance", "expectations", "execution"))) {
-            for (Path path : paths.filter(item -> item.toString().endsWith(".json")).toList()) {
-                Map<String, Object> document = object(JsonDocuments.read(path));
-                expectations.put(string(document.get("fixtureId")), string(object(document.get("expected")).get("disposition")));
-            }
-        }
-        return expectations;
-    }
-
-    private static Scenario scenario(Map<String, Object> encoded) {
-        Map<String, Object> input = object(encoded.get("input"));
-        Map<String, Object> event = object(encoded.get("event"));
-        Map<String, Object> outcome = object(encoded.get("outcome"));
-        return new Scenario(
-            string(encoded.get("scenarioId")),
-            new ScenarioInput(string(input.get("inputId")), contract(object(input.get("contract"))), (String) input.get("semanticType")),
-            new ScenarioEvent(
-                string(event.get("eventId")),
-                string(event.get("executionAuthorityId")),
-                (String) event.get("executionAuthorityVersion"),
-                (String) event.get("executionAuthorityDigest")
-            ),
-            new ScenarioOutcome(
-                string(outcome.get("outcomeId")),
-                contract(object(outcome.get("contract"))),
-                null,
-                (String) outcome.get("semanticType"),
-                Boolean.TRUE.equals(outcome.get("terminal"))
-            ),
-            (String) encoded.get("name"),
-            (String) encoded.get("description"),
-            null
-        );
-    }
-
     private static Scenario scenario(
         String scenarioId,
         String inputContract,
@@ -2564,15 +2329,6 @@ public final class ConformanceSuite {
         );
     }
 
-    private static ContractReference contract(Map<String, Object> encoded) {
-        return new ContractReference(
-            string(encoded.get("contractId")),
-            (String) encoded.get("schemaId"),
-            (String) encoded.get("version"),
-            (String) encoded.get("digest")
-        );
-    }
-
     private static Map<String, Object> schema(String property) {
         return Map.of(
             "type", "object",
@@ -2580,10 +2336,6 @@ public final class ConformanceSuite {
             "additionalProperties", false,
             "properties", Map.of(property, Map.of("type", "string", "minLength", 1L))
         );
-    }
-
-    private static Function<Object, Object> valueIdentity() {
-        return Function.identity();
     }
 
     @SuppressWarnings("unchecked")

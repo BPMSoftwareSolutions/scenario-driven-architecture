@@ -1,0 +1,157 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/execution-pattern-codegen.v1",
+  "operation": "sda-kernel-execution-pattern-codegen.v1",
+  "subject": {
+    "meaning": "A codegen-mode pattern resolver: emits the target language's code for one pattern instance, referring to each participant's operation by the reference the context resolves."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "emitted-text",
+      "question": "Is the emitted text held here?",
+      "ruling": "No. Each kernel emits its own language, so no one expected text holds every target. What the text must do, run to the execute outcome, needs the emitted code compiled or evaluated, and stays native (python exec, java in-process javac). Only the refusals, which every kernel shares, are vectors.",
+      "rationale": "A whole-text pin per language would restate the emitter, not a rule."
+    },
+    {
+      "id": "dispatcher",
+      "question": "How is a codegen resolver reached?",
+      "ruling": "emitPattern(instance, context) (python, node) or emitPattern(instance, language, operationRef) (csharp, java): the instance's pattern type selects the resolver; a type without one is refused CODEGEN_PATTERN_UNSUPPORTED. The operation reference resolver is a declared stub answering cellId to an expression.",
+      "rationale": "csharp had a dispatcher; python, node and java gained the same one."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "selection-without-a-routing-participant",
+      "purpose": "A selection with no participant to route on is refused at emit time.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:selection-without-a-routing-participant",
+          "patternType": "selection",
+          "participantCellIds": [],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "operationRef": [
+              {
+                "value": "operations.route"
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "SELECTION_BRANCH_UNMATCHED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-without-a-declaration",
+      "purpose": "A recurrence that declares no recurrence is refused at emit time.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-without-a-declaration",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "operationRef": [
+              {
+                "value": "operations.loop"
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "RECURRENCE_BOUND_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unresolved-operation-reference",
+      "purpose": "A participant whose operation reference resolves to nothing is refused.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:unresolved-operation-reference",
+          "patternType": "sequence",
+          "participantCellIds": [
+            "cell:first"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "operationRef": [
+              {
+                "match": [
+                  "cell:first"
+                ],
+                "value": ""
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "CODEGEN_OPERATION_REFERENCE_MISSING"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "pattern-type-without-a-codegen-resolver",
+      "purpose": "A pattern type with no codegen resolver is refused.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:pattern-type-without-a-codegen-resolver",
+          "patternType": "broadcast",
+          "participantCellIds": [
+            "cell:a"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "operationRef": [
+              {
+                "value": "operations.a"
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "CODEGEN_PATTERN_UNSUPPORTED"
+          }
+        }
+      ]
+    }
+  ]
+}

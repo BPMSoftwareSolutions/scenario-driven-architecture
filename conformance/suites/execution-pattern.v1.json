@@ -1,0 +1,3892 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/execution-pattern.v1",
+  "operation": "sda-kernel-execution-pattern.v1",
+  "subject": {
+    "meaning": "An execution-pattern resolver: one declared pattern instance executed through a walker that steps its cells.",
+    "authority": "kernel/schemas/execution-pattern.v1.schema.json"
+  },
+  "contracts": {
+    "configuration": "https://schemas.scenario-driven.dev/kernel/execution-pattern.v1.schema.json#/$defs/pattern"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "walker-protocol",
+      "question": "What does a pattern resolver receive, and what does its walker answer?",
+      "ruling": "executePattern(instance, input, context) in every kernel that embodies patterns. The context is the walker: step(cellId, input, options), with options null unless the resolver declares some (a fold's {iterationId}); stepMany(cellIds, input); cancelled(). Each answers whole outcomes {value, variant?, disposition, routes}. A pattern answers an outcome of that shape.",
+      "rationale": "python had the dispatcher and node had none; csharp's step took a bare iterationId and java's took an options map; python and node omitted the third argument. One fixed-arity step with an options object is what a typed walker can declare and a declared stub can match."
+    },
+    {
+      "id": "declared-walker-members",
+      "question": "A walker without stepMany or cancelled: are the fallbacks (in-order steps, never cancelled) held here?",
+      "ruling": "The stub walker always declares all three members, so a broadcast and an all-required join always step through stepMany, and every recurrence asks cancelled. The fallbacks are not conformance outcomes. java's Context declared them as default methods, which a declared stub cannot answer; they are now abstract.",
+      "rationale": "A fallback for an undeclared member is observable only by the calls a walker receives, never in a pattern's outcome."
+    },
+    {
+      "id": "answer-tables-hold-the-calls",
+      "question": "The native tests asserted which cells were stepped. Why no expected calls?",
+      "ruling": "Every step and stepMany answer matches its exact arguments, so a cell stepped with another input, an unreached cell that is stepped, or an extra iteration is refused STUB_UNANSWERED and fails the vector. Bounds are pinned by a pair of vectors (refused past the maximum; admitted at it). Expected calls are not declared: the typed targets bind the walker as three delegates or as a proxy, so the recorded stub identities differ by target.",
+      "rationale": "The match tables state the same rules the call lists did, for every target."
+    },
+    {
+      "id": "pattern-contract",
+      "question": "Which pattern instances does this suite hold?",
+      "ruling": "Each vector's configuration is a pattern instance held to execution-pattern.v1#/$defs/pattern. Instances outside it (an undeclared pattern type, a join without its join cell) are in execution-pattern-undeclared.v1.",
+      "rationale": "The catalog contract is the authority on what a pattern declares."
+    },
+    {
+      "id": "join-slot-values",
+      "question": "python and java read a join.slotValues member (slot values buffered by the walker). Is it held?",
+      "ruling": "No: the contract's join declares policy, requiredSlotIds and joinCellId and nothing else, and no compiler emits slotValues. It is removed from python and java.",
+      "rationale": "A member the closed contract does not declare is not a pattern's."
+    },
+    {
+      "id": "variant-comparison",
+      "question": "node normalized an outcome variant to a semantic id (lower case, separators) before comparing it with a recurrence's declared variants; csharp, java and python compare exactly.",
+      "ruling": "Variants compare exactly, as declared, in recurrence as in selection (recurrence-variants-compare-exactly). node's normalization, in its execute and codegen resolvers, is removed.",
+      "rationale": "Three kernels and the selection pattern compare exactly; a normalization one kernel applies is not a declared rule."
+    },
+    {
+      "id": "undeclared-topology",
+      "question": "node stepped a join with its last participant when no join cell was declared, a decomposition through its participants when none was declared, and treated a missing recurrence or fold as empty; the other kernels refuse.",
+      "ruling": "A join, recurrence, decomposition or for-each pattern that does not declare its topology is refused (JOIN_INPUT_UNSATISFIED, RECURRENCE_BOUND_EXCEEDED, DECOMPOSITION_BINDING_MISSING, FOR_EACH_BOUND_EXCEEDED); node now refuses too.",
+      "rationale": "Three kernels refuse, and a fallback topology is not declared anywhere."
+    },
+    {
+      "id": "default-decision-order",
+      "question": "When a selection flags a decision default and also names a default decision id, which is chosen?",
+      "ruling": "The flagged decision (selection-flagged-default-precedes-the-default-decision-id). node chose the named one, and named a missing one as no decision even when one was flagged; it now follows csharp, java and python, in its codegen resolver too.",
+      "rationale": "Three kernels agree."
+    },
+    {
+      "id": "mid-run-cancellation",
+      "question": "A walker that becomes cancelled after the first iteration (immediate and route-cancelled policies stop at the next iteration boundary).",
+      "ruling": "Not here: a declared stub answers cancelled() from a table matched by its arguments, which are always empty, so it cannot answer false and then true. Those cases stay native in python and java until stub answers can be selected by call index.",
+      "rationale": "The answer-by-call-index piece of the stub protocol has not landed."
+    },
+    {
+      "id": "go-not-embodied",
+      "question": "go?",
+      "ruling": "go embodies no execution-pattern resolvers, so it binds nothing here.",
+      "rationale": "Parity is measured per mechanic; adding the catalog to go is its own request."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "sequence-threads-input",
+      "purpose": "A sequence steps every participant in order, each with the previous value, and answers the last outcome.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:sequence-threads-input",
+          "patternType": "sequence",
+          "participantCellIds": [
+            "cell:first",
+            "cell:second"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": 1,
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:first",
+                    1,
+                    null
+                  ],
+                  "value": {
+                    "value": 2,
+                    "variant": "next",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:second",
+                    2,
+                    null
+                  ],
+                  "value": {
+                    "value": 4,
+                    "variant": "next",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": 4,
+              "variant": "next",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sequence-answers-the-last-outcome-whole",
+      "purpose": "Only the last participant's outcome is answered; an earlier participant's routes do not carry.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:sequence-answers-the-last-outcome-whole",
+          "patternType": "sequence",
+          "participantCellIds": [
+            "cell:first",
+            "cell:second"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": 1,
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:first",
+                    1,
+                    null
+                  ],
+                  "value": {
+                    "value": 2,
+                    "variant": "next",
+                    "disposition": "completed",
+                    "routes": [
+                      "route:first"
+                    ]
+                  }
+                },
+                {
+                  "match": [
+                    "cell:second",
+                    2,
+                    null
+                  ],
+                  "value": {
+                    "value": 4,
+                    "variant": "next",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": 4,
+              "variant": "next",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sequence-stops-at-a-failed-outcome",
+      "purpose": "A failed outcome ends the sequence: it is answered and no later participant is stepped.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:sequence-stops-at-a-failed-outcome",
+          "patternType": "sequence",
+          "participantCellIds": [
+            "cell:first",
+            "cell:stop",
+            "cell:unreached"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "seed",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:first",
+                    "seed",
+                    null
+                  ],
+                  "value": {
+                    "value": "seed",
+                    "variant": "next",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:stop",
+                    "seed",
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "code": "STOPPED"
+                    },
+                    "variant": "failure",
+                    "disposition": "failed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "code": "STOPPED"
+              },
+              "variant": "failure",
+              "disposition": "failed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sequence-stops-at-a-rejected-outcome",
+      "purpose": "A rejected outcome ends the sequence: it is answered and no later participant is stepped.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:sequence-stops-at-a-rejected-outcome",
+          "patternType": "sequence",
+          "participantCellIds": [
+            "cell:first",
+            "cell:stop",
+            "cell:unreached"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "seed",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:first",
+                    "seed",
+                    null
+                  ],
+                  "value": {
+                    "value": "seed",
+                    "variant": "next",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:stop",
+                    "seed",
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "code": "STOPPED"
+                    },
+                    "variant": "failure",
+                    "disposition": "rejected",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "code": "STOPPED"
+              },
+              "variant": "failure",
+              "disposition": "rejected",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sequence-stops-at-a-cancelled-outcome",
+      "purpose": "A cancelled outcome ends the sequence: it is answered and no later participant is stepped.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:sequence-stops-at-a-cancelled-outcome",
+          "patternType": "sequence",
+          "participantCellIds": [
+            "cell:first",
+            "cell:stop",
+            "cell:unreached"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "seed",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:first",
+                    "seed",
+                    null
+                  ],
+                  "value": {
+                    "value": "seed",
+                    "variant": "next",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:stop",
+                    "seed",
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "code": "STOPPED"
+                    },
+                    "variant": "failure",
+                    "disposition": "cancelled",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "code": "STOPPED"
+              },
+              "variant": "failure",
+              "disposition": "cancelled",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "selection-variant",
+      "purpose": "The routing participant's variant selects the decision whose values hold it; its branch participant is stepped with the routed value and the route is the decision field.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:selection-variant",
+          "patternType": "selection",
+          "participantCellIds": [
+            "cell:route",
+            "cell:admit",
+            "cell:hold"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [
+            {
+              "field": "cell:admit",
+              "values": [
+                "admit"
+              ]
+            },
+            {
+              "field": "cell:hold",
+              "values": [
+                "hold"
+              ]
+            }
+          ],
+          "invariants": [],
+          "dataRefs": [],
+          "selection": {
+            "defaultDecisionId": "cell:hold"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "request": "x"
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:route",
+                    {
+                      "request": "x"
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "request": "routed"
+                    },
+                    "variant": "admit",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:admit",
+                    {
+                      "request": "routed"
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "admitted": true
+                    },
+                    "variant": "success",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "admitted": true
+              },
+              "variant": "success",
+              "disposition": "completed",
+              "routes": [
+                "cell:admit"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "selection-default-decision-id",
+      "purpose": "A variant no decision holds selects the decision the selection names as its default.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:selection-default-decision-id",
+          "patternType": "selection",
+          "participantCellIds": [
+            "cell:route",
+            "cell:admit",
+            "cell:hold"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [
+            {
+              "field": "cell:admit",
+              "values": [
+                "admit"
+              ]
+            },
+            {
+              "field": "cell:hold",
+              "values": [
+                "hold"
+              ]
+            }
+          ],
+          "invariants": [],
+          "dataRefs": [],
+          "selection": {
+            "defaultDecisionId": "cell:hold"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "request": "x"
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:route",
+                    {
+                      "request": "x"
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "request": "x"
+                    },
+                    "variant": "other",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:hold",
+                    {
+                      "request": "x"
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "held": true
+                    },
+                    "variant": "success",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "held": true
+              },
+              "variant": "success",
+              "disposition": "completed",
+              "routes": [
+                "cell:hold"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "selection-flagged-default",
+      "purpose": "With no default decision id, a variant no decision holds selects the decision flagged default.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:selection-flagged-default",
+          "patternType": "selection",
+          "participantCellIds": [
+            "cell:route",
+            "cell:admit",
+            "cell:hold"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [
+            {
+              "field": "cell:admit",
+              "values": [
+                "ADMIT"
+              ]
+            },
+            {
+              "field": "cell:hold",
+              "values": [
+                "HOLD"
+              ],
+              "default": true
+            }
+          ],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "request": "x"
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:route",
+                    {
+                      "request": "x"
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "request": "x"
+                    },
+                    "variant": "OTHER",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:hold",
+                    {
+                      "request": "x"
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "held": true
+                    },
+                    "variant": "SUCCESS",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "held": true
+              },
+              "variant": "SUCCESS",
+              "disposition": "completed",
+              "routes": [
+                "cell:hold"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "selection-flagged-default-precedes-the-default-decision-id",
+      "purpose": "A decision flagged default is chosen before the decision the selection names as its default.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:selection-flagged-default-precedes-the-default-decision-id",
+          "patternType": "selection",
+          "participantCellIds": [
+            "cell:route"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [
+            {
+              "field": "route:left",
+              "values": [
+                "LEFT"
+              ],
+              "default": true
+            },
+            {
+              "field": "route:right",
+              "values": [
+                "RIGHT"
+              ]
+            }
+          ],
+          "invariants": [],
+          "dataRefs": [],
+          "selection": {
+            "defaultDecisionId": "route:right"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {},
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:route",
+                    {},
+                    null
+                  ],
+                  "value": {
+                    "value": {},
+                    "variant": "OTHER",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {},
+              "variant": "OTHER",
+              "disposition": "completed",
+              "routes": [
+                "route:left"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "selection-non-participant-decision",
+      "purpose": "A decision whose field is not a participant routes without a further step: the routed outcome is answered with the decision field as its route.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:selection-non-participant-decision",
+          "patternType": "selection",
+          "participantCellIds": [
+            "cell:route"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [
+            {
+              "field": "route:left",
+              "values": [
+                "LEFT"
+              ]
+            },
+            {
+              "field": "route:right",
+              "values": [
+                "RIGHT"
+              ]
+            }
+          ],
+          "invariants": [],
+          "dataRefs": [],
+          "selection": {
+            "defaultDecisionId": "route:right"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {},
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:route",
+                    {},
+                    null
+                  ],
+                  "value": {
+                    "value": {},
+                    "variant": "OTHER",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {},
+              "variant": "OTHER",
+              "disposition": "completed",
+              "routes": [
+                "route:right"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "selection-branch-routes-follow-the-decision",
+      "purpose": "The branch outcome's own routes follow the decision field.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:selection-branch-routes-follow-the-decision",
+          "patternType": "selection",
+          "participantCellIds": [
+            "cell:route",
+            "cell:admit"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [
+            {
+              "field": "cell:admit",
+              "values": [
+                "admit"
+              ]
+            }
+          ],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "x",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:route",
+                    "x",
+                    null
+                  ],
+                  "value": {
+                    "value": "x",
+                    "variant": "admit",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:admit",
+                    "x",
+                    null
+                  ],
+                  "value": {
+                    "value": "admitted",
+                    "variant": "success",
+                    "disposition": "completed",
+                    "routes": [
+                      "route:admit"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": "admitted",
+              "variant": "success",
+              "disposition": "completed",
+              "routes": [
+                "cell:admit",
+                "route:admit"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "selection-exhaustive-refusal",
+      "purpose": "A variant no decision holds, with no default declared, is refused.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:selection-exhaustive-refusal",
+          "patternType": "selection",
+          "participantCellIds": [
+            "cell:route",
+            "cell:admit"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [
+            {
+              "field": "cell:admit",
+              "values": [
+                "admit"
+              ]
+            }
+          ],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "request": "x"
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:route",
+                    {
+                      "request": "x"
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "request": "x"
+                    },
+                    "variant": "other",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "SELECTION_BRANCH_UNMATCHED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "selection-non-completed-router",
+      "purpose": "A routing outcome that did not complete is answered as it is, without dispatching.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:selection-non-completed-router",
+          "patternType": "selection",
+          "participantCellIds": [
+            "cell:route",
+            "cell:admit"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [
+            {
+              "field": "cell:admit",
+              "values": [
+                "admit"
+              ]
+            }
+          ],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {},
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:route",
+                    {},
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "code": "NO"
+                    },
+                    "variant": "input_rejected",
+                    "disposition": "rejected",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "code": "NO"
+              },
+              "variant": "input_rejected",
+              "disposition": "rejected",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "broadcast-fans-out",
+      "purpose": "A broadcast steps every participant with the same input through the walker's stepMany and answers their values in participant order.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:broadcast-fans-out",
+          "patternType": "broadcast",
+          "participantCellIds": [
+            "cell:a",
+            "cell:b"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "seed": 0
+            },
+            "walker": {
+              "stepMany": [
+                {
+                  "match": [
+                    [
+                      "cell:a",
+                      "cell:b"
+                    ],
+                    {
+                      "seed": 0
+                    }
+                  ],
+                  "value": [
+                    {
+                      "value": {
+                        "seed": 0,
+                        "a": 1
+                      },
+                      "variant": "success",
+                      "disposition": "completed",
+                      "routes": []
+                    },
+                    {
+                      "value": {
+                        "seed": 0,
+                        "b": 2
+                      },
+                      "variant": "success",
+                      "disposition": "completed",
+                      "routes": []
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": [
+                {
+                  "seed": 0,
+                  "a": 1
+                },
+                {
+                  "seed": 0,
+                  "b": 2
+                }
+              ],
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "broadcast-concatenates-routes",
+      "purpose": "A broadcast's routes are every participant's routes, in participant order.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:broadcast-concatenates-routes",
+          "patternType": "broadcast",
+          "participantCellIds": [
+            "cell:a",
+            "cell:b"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": 0,
+            "walker": {
+              "stepMany": [
+                {
+                  "match": [
+                    [
+                      "cell:a",
+                      "cell:b"
+                    ],
+                    0
+                  ],
+                  "value": [
+                    {
+                      "value": 1,
+                      "variant": "success",
+                      "disposition": "completed",
+                      "routes": [
+                        "route:a"
+                      ]
+                    },
+                    {
+                      "value": 2,
+                      "variant": "success",
+                      "disposition": "completed",
+                      "routes": [
+                        "route:b"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": [
+                1,
+                2
+              ],
+              "disposition": "completed",
+              "routes": [
+                "route:a",
+                "route:b"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "join-all-required-buffers",
+      "purpose": "All-required legs are stepped through stepMany; their values fill the required slots in declared order, and the join cell is stepped with the buffer.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:join-all-required-buffers",
+          "patternType": "join",
+          "participantCellIds": [
+            "cell:leg-b",
+            "cell:leg-a",
+            "cell:join"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "join": {
+            "policy": "all-required",
+            "requiredSlotIds": [
+              "b",
+              "a"
+            ],
+            "joinCellId": "cell:join"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "input",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:join",
+                    {
+                      "a": 1,
+                      "b": 2
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "joined": {
+                        "a": 1,
+                        "b": 2
+                      }
+                    },
+                    "variant": "success",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "stepMany": [
+                {
+                  "match": [
+                    [
+                      "cell:leg-b",
+                      "cell:leg-a"
+                    ],
+                    "input"
+                  ],
+                  "value": [
+                    {
+                      "value": 2,
+                      "disposition": "completed",
+                      "routes": []
+                    },
+                    {
+                      "value": 1,
+                      "disposition": "completed",
+                      "routes": []
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "joined": {
+                  "a": 1,
+                  "b": 2
+                }
+              },
+              "variant": "success",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "join-excludes-the-join-cell-from-its-legs",
+      "purpose": "The declared join cell is not one of the legs, wherever it appears among the participants.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:join-excludes-the-join-cell-from-its-legs",
+          "patternType": "join",
+          "participantCellIds": [
+            "cell:leg",
+            "cell:join"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "join": {
+            "policy": "all-required",
+            "requiredSlotIds": [
+              "value"
+            ],
+            "joinCellId": "cell:join"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "input",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:join",
+                    {
+                      "value": 7
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "value": 7
+                    },
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "stepMany": [
+                {
+                  "match": [
+                    [
+                      "cell:leg"
+                    ],
+                    "input"
+                  ],
+                  "value": [
+                    {
+                      "value": 7,
+                      "disposition": "completed",
+                      "routes": []
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "value": 7
+              },
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "join-unsatisfied-required-slot",
+      "purpose": "A required slot no leg delivers is refused, and the join cell is not stepped.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:join-unsatisfied-required-slot",
+          "patternType": "join",
+          "participantCellIds": [
+            "cell:leg"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "join": {
+            "policy": "all-required",
+            "requiredSlotIds": [
+              "a",
+              "b"
+            ],
+            "joinCellId": "cell:join"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "input",
+            "walker": {
+              "stepMany": [
+                {
+                  "match": [
+                    [
+                      "cell:leg"
+                    ],
+                    "input"
+                  ],
+                  "value": [
+                    {
+                      "value": 1,
+                      "disposition": "completed",
+                      "routes": []
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "JOIN_INPUT_UNSATISFIED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "join-non-completed-leg",
+      "purpose": "A leg that did not complete is answered as it is, and the join cell is not stepped.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:join-non-completed-leg",
+          "patternType": "join",
+          "participantCellIds": [
+            "cell:leg"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "join": {
+            "policy": "all-required",
+            "requiredSlotIds": [
+              "a"
+            ],
+            "joinCellId": "cell:join"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "input",
+            "walker": {
+              "stepMany": [
+                {
+                  "match": [
+                    [
+                      "cell:leg"
+                    ],
+                    "input"
+                  ],
+                  "value": [
+                    {
+                      "value": {},
+                      "variant": "INPUT_REJECTED",
+                      "disposition": "rejected",
+                      "routes": []
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {},
+              "variant": "INPUT_REJECTED",
+              "disposition": "rejected",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "join-first-admitted-declared-order",
+      "purpose": "First-admitted steps the first declared leg only and the join cell with its value in the first slot.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:join-first-admitted-declared-order",
+          "patternType": "join",
+          "participantCellIds": [
+            "cell:first",
+            "cell:second",
+            "cell:join"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "join": {
+            "policy": "first-admitted",
+            "requiredSlotIds": [
+              "first",
+              "second"
+            ],
+            "joinCellId": "cell:join"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "input",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:first",
+                    "input",
+                    null
+                  ],
+                  "value": {
+                    "value": "first",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:join",
+                    {
+                      "first": "first"
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "first": "first"
+                    },
+                    "variant": "success",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "first": "first"
+              },
+              "variant": "success",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "join-first-admitted-non-completed-leg",
+      "purpose": "A first-admitted leg that did not complete is answered as it is.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:join-first-admitted-non-completed-leg",
+          "patternType": "join",
+          "participantCellIds": [
+            "cell:first",
+            "cell:second",
+            "cell:join"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "join": {
+            "policy": "first-admitted",
+            "requiredSlotIds": [
+              "first",
+              "second"
+            ],
+            "joinCellId": "cell:join"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "input",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:first",
+                    "input",
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "code": "REJECTED"
+                    },
+                    "variant": "input_rejected",
+                    "disposition": "rejected",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "code": "REJECTED"
+              },
+              "variant": "input_rejected",
+              "disposition": "rejected",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "join-undeclared",
+      "purpose": "A join pattern that declares no join is refused before any step.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:join-undeclared",
+          "patternType": "join",
+          "participantCellIds": [
+            "cell:leg"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "input",
+            "walker": {}
+          },
+          "expected": {
+            "refusal": "JOIN_INPUT_UNSATISFIED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-continue-stop",
+      "purpose": "A recurrence steps its body while the outcome variant is a continuation and answers the outcome whose variant is the stop variant.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-continue-stop",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "count": 0
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 0
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 1
+                    },
+                    "variant": "continue",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 1
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 2
+                    },
+                    "variant": "continue",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 2
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 3
+                    },
+                    "variant": "stop",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "cancelled": [
+                {
+                  "value": false
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "count": 3
+              },
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-every-continuation-variant",
+      "purpose": "Every declared continuation variant continues the recurrence.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-every-continuation-variant",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "retry",
+              "regenerate"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 5,
+            "cancellationPolicy": "immediate"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "step": 0
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "step": 0
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "step": 1
+                    },
+                    "variant": "retry",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "step": 1
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "step": 2
+                    },
+                    "variant": "regenerate",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "step": 2
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "step": 3
+                    },
+                    "variant": "stop",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "cancelled": [
+                {
+                  "value": false
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "step": 3
+              },
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-body-steps-every-participant",
+      "purpose": "A recurrence body is every participant in order, each iteration starting from the previous iteration's value.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-body-steps-every-participant",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:draft",
+            "cell:review"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "seed",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:draft",
+                    "seed",
+                    null
+                  ],
+                  "value": {
+                    "value": "draft-1",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:review",
+                    "draft-1",
+                    null
+                  ],
+                  "value": {
+                    "value": "reviewed-1",
+                    "variant": "continue",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:draft",
+                    "reviewed-1",
+                    null
+                  ],
+                  "value": {
+                    "value": "draft-2",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:review",
+                    "draft-2",
+                    null
+                  ],
+                  "value": {
+                    "value": "reviewed-2",
+                    "variant": "stop",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "cancelled": [
+                {
+                  "value": false
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": "reviewed-2",
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-bound-refusal",
+      "purpose": "A continuation past the declared maximum iterations is refused.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-bound-refusal",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 2,
+            "cancellationPolicy": "immediate"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "count": 0
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 0
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 1
+                    },
+                    "variant": "continue",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 1
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 2
+                    },
+                    "variant": "continue",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 2
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 3
+                    },
+                    "variant": "continue",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "cancelled": [
+                {
+                  "value": false
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "RECURRENCE_BOUND_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-bound-admits-the-declared-maximum",
+      "purpose": "The declared maximum is the number of continuations admitted: the iteration after the last admitted continuation still decides.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-bound-admits-the-declared-maximum",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 2,
+            "cancellationPolicy": "immediate"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "count": 0
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 0
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 1
+                    },
+                    "variant": "continue",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 1
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 2
+                    },
+                    "variant": "continue",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 2
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 3
+                    },
+                    "variant": "stop",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "cancelled": [
+                {
+                  "value": false
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "count": 3
+              },
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-undeclared-variant-ends",
+      "purpose": "An outcome whose variant is neither a continuation nor the stop variant ends the recurrence and is answered.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-undeclared-variant-ends",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "count": 0
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 0
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 1
+                    },
+                    "variant": "other",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "cancelled": [
+                {
+                  "value": false
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "count": 1
+              },
+              "variant": "other",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-variants-compare-exactly",
+      "purpose": "Variants are compared exactly as declared: an outcome variant that differs from a declared continuation only in case is not a continuation.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-variants-compare-exactly",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "count": 0
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 0
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 1
+                    },
+                    "variant": "CONTINUE",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "cancelled": [
+                {
+                  "value": false
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "count": 1
+              },
+              "variant": "CONTINUE",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-non-completed-outcome",
+      "purpose": "An outcome that did not complete ends the recurrence and is answered.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-non-completed-outcome",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "count": 0
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 0
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "code": "NO"
+                    },
+                    "variant": "failure",
+                    "disposition": "failed",
+                    "routes": []
+                  }
+                }
+              ],
+              "cancelled": [
+                {
+                  "value": false
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "code": "NO"
+              },
+              "variant": "failure",
+              "disposition": "failed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-cancellation-immediate",
+      "purpose": "Under immediate cancellation a cancelled walker ends the recurrence before a step, answering the carried value as cancelled.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-cancellation-immediate",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "cancelled": true,
+              "count": 0
+            },
+            "walker": {
+              "cancelled": [
+                {
+                  "value": true
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "cancelled": true,
+                "count": 0
+              },
+              "variant": "CANCELLED",
+              "disposition": "cancelled",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-cancellation-route-cancelled",
+      "purpose": "Under route-cancelled cancellation a cancelled walker ends the recurrence before a step, answering the carried value as cancelled.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-cancellation-route-cancelled",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 3,
+            "cancellationPolicy": "route-cancelled"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "cancelled": true,
+              "count": 0
+            },
+            "walker": {
+              "cancelled": [
+                {
+                  "value": true
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "cancelled": true,
+                "count": 0
+              },
+              "variant": "CANCELLED",
+              "disposition": "cancelled",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-cancellation-complete-current",
+      "purpose": "Under complete-current cancellation the current iteration is stepped through, and its value is answered as cancelled.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-cancellation-complete-current",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 3,
+            "cancellationPolicy": "complete-current"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "cancelled": true,
+              "count": 0
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "cancelled": true,
+                      "count": 0
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 1
+                    },
+                    "variant": "stop",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "cancelled": [
+                {
+                  "value": true
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "count": 1
+              },
+              "variant": "CANCELLED",
+              "disposition": "cancelled",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-undeclared",
+      "purpose": "A recurrence pattern that declares no recurrence is refused before any step.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-undeclared",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "input",
+            "walker": {}
+          },
+          "expected": {
+            "refusal": "RECURRENCE_BOUND_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "return-passthrough",
+      "purpose": "A return steps its participants and answers the outcome to the parent scope.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:return-passthrough",
+          "patternType": "return",
+          "participantCellIds": [
+            "cell:exit"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "child",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:exit",
+                    "child",
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "done": true
+                    },
+                    "variant": "stop",
+                    "disposition": "completed",
+                    "routes": [
+                      "route:exit"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "done": true
+              },
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": [
+                "route:exit"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "return-steps-every-participant",
+      "purpose": "A return steps every participant in order, each with the previous value.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:return-steps-every-participant",
+          "patternType": "return",
+          "participantCellIds": [
+            "cell:first",
+            "cell:exit"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "child",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:first",
+                    "child",
+                    null
+                  ],
+                  "value": {
+                    "value": "shaped",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:exit",
+                    "shaped",
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "done": true
+                    },
+                    "variant": "stop",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "done": true
+              },
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "return-outcome-passthrough",
+      "purpose": "An input that is already an outcome is answered without stepping.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:return-outcome-passthrough",
+          "patternType": "return",
+          "participantCellIds": [
+            "cell:exit"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "value": {
+                "done": true
+              },
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": [
+                "route:exit"
+              ]
+            },
+            "walker": {}
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "done": true
+              },
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": [
+                "route:exit"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "failure-disposition",
+      "purpose": "A failure steps its source and answers the source's value, variant and routes as failed.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:failure-disposition",
+          "patternType": "failure",
+          "participantCellIds": [
+            "cell:source"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "input",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:source",
+                    "input",
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "code": "CELL_EXECUTION_FAILED"
+                    },
+                    "variant": "failure",
+                    "disposition": "rejected",
+                    "routes": [
+                      "route:failure"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "code": "CELL_EXECUTION_FAILED"
+              },
+              "variant": "failure",
+              "disposition": "failed",
+              "routes": [
+                "route:failure"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "failure-of-a-resolved-outcome",
+      "purpose": "An input that is already an outcome is the failure's source, without stepping.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:failure-of-a-resolved-outcome",
+          "patternType": "failure",
+          "participantCellIds": [
+            "cell:source"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "value": {
+                "code": "NO"
+              },
+              "variant": "failure",
+              "disposition": "rejected",
+              "routes": [
+                "route:failure"
+              ]
+            },
+            "walker": {}
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "code": "NO"
+              },
+              "variant": "failure",
+              "disposition": "failed",
+              "routes": [
+                "route:failure"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "cancellation-disposition",
+      "purpose": "A cancellation steps its source and answers the source's value and routes as cancelled.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:cancellation-disposition",
+          "patternType": "cancellation",
+          "participantCellIds": [
+            "cell:source"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "input",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:source",
+                    "input",
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "work": "stopped"
+                    },
+                    "variant": "stop",
+                    "disposition": "completed",
+                    "routes": [
+                      "route:cancel"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "work": "stopped"
+              },
+              "variant": "CANCELLED",
+              "disposition": "cancelled",
+              "routes": [
+                "route:cancel"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "cancellation-of-a-resolved-outcome",
+      "purpose": "An input that is already an outcome is the cancellation's source, without stepping.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:cancellation-of-a-resolved-outcome",
+          "patternType": "cancellation",
+          "participantCellIds": [
+            "cell:source"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "value": {
+                "work": "stopped"
+              },
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": []
+            },
+            "walker": {}
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "work": "stopped"
+              },
+              "variant": "CANCELLED",
+              "disposition": "cancelled",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "decomposition-passthrough",
+      "purpose": "A decomposition steps its declared exit cells and answers the return outcome.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:decomposition-passthrough",
+          "patternType": "decomposition",
+          "participantCellIds": [
+            "cell:exit"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [
+            "binding:return:child"
+          ],
+          "decomposition": {
+            "entryCellIds": [
+              "cell:entry"
+            ],
+            "exitCellIds": [
+              "cell:exit"
+            ],
+            "returnBindingAuthorityId": "binding:return:child"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "child",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:exit",
+                    "child",
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "done": true
+                    },
+                    "variant": "stop",
+                    "disposition": "completed",
+                    "routes": [
+                      "route:exit"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "done": true
+              },
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": [
+                "route:exit"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "decomposition-steps-its-exit-cells",
+      "purpose": "A decomposition steps its declared exit cells, not its participants.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:decomposition-steps-its-exit-cells",
+          "patternType": "decomposition",
+          "participantCellIds": [
+            "cell:entry",
+            "cell:exit"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "decomposition": {
+            "entryCellIds": [
+              "cell:entry"
+            ],
+            "exitCellIds": [
+              "cell:exit"
+            ],
+            "returnBindingAuthorityId": "binding:return:child"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "child",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:exit",
+                    "child",
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "done": true
+                    },
+                    "variant": "stop",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "done": true
+              },
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "decomposition-outcome-passthrough",
+      "purpose": "An input that is already an outcome is answered without stepping.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:decomposition-outcome-passthrough",
+          "patternType": "decomposition",
+          "participantCellIds": [
+            "cell:exit"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [
+            "binding:return:child"
+          ],
+          "decomposition": {
+            "entryCellIds": [
+              "cell:entry"
+            ],
+            "exitCellIds": [
+              "cell:exit"
+            ],
+            "returnBindingAuthorityId": "binding:return:child"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "value": {
+                "done": true
+              },
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": [
+                "route:exit"
+              ]
+            },
+            "walker": {}
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "done": true
+              },
+              "variant": "stop",
+              "disposition": "completed",
+              "routes": [
+                "route:exit"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "decomposition-non-completed-exit",
+      "purpose": "An exit outcome that did not complete is answered as it is.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:decomposition-non-completed-exit",
+          "patternType": "decomposition",
+          "participantCellIds": [
+            "cell:exit"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "decomposition": {
+            "entryCellIds": [
+              "cell:entry"
+            ],
+            "exitCellIds": [
+              "cell:exit"
+            ],
+            "returnBindingAuthorityId": "binding:return:child"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "child",
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:exit",
+                    "child",
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "code": "NO"
+                    },
+                    "variant": "INPUT_REJECTED",
+                    "disposition": "rejected",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "code": "NO"
+              },
+              "variant": "INPUT_REJECTED",
+              "disposition": "rejected",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "decomposition-undeclared",
+      "purpose": "A decomposition pattern that declares no decomposition is refused before any step.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:decomposition-undeclared",
+          "patternType": "decomposition",
+          "participantCellIds": [
+            "cell:exit"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "child",
+            "walker": {}
+          },
+          "expected": {
+            "refusal": "DECOMPOSITION_BINDING_MISSING"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-fold",
+      "purpose": "A fold steps its body once per element of the declared collection, with the element's fold index, and answers the values as a success.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:for-each-fold",
+          "patternType": "for-each",
+          "participantCellIds": [
+            "cell:body"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "forEach": {
+            "collectionValuePath": "/cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 4,
+            "bodyCellId": "cell:body"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "cases": [
+                {
+                  "value": 1
+                },
+                {
+                  "value": 2
+                }
+              ]
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:body",
+                    {
+                      "value": 1
+                    },
+                    {
+                      "iterationId": "fold:0"
+                    }
+                  ],
+                  "value": {
+                    "value": {
+                      "doubled": 2
+                    },
+                    "variant": "success",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:body",
+                    {
+                      "value": 2
+                    },
+                    {
+                      "iterationId": "fold:1"
+                    }
+                  ],
+                  "value": {
+                    "value": {
+                      "doubled": 4
+                    },
+                    "variant": "success",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": [
+                {
+                  "doubled": 2
+                },
+                {
+                  "doubled": 4
+                }
+              ],
+              "variant": "SUCCESS",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-nested-pointer",
+      "purpose": "The collection is read at a nested JSON pointer.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:for-each-nested-pointer",
+          "patternType": "for-each",
+          "participantCellIds": [
+            "cell:body"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "forEach": {
+            "collectionValuePath": "/nested/cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 4,
+            "bodyCellId": "cell:body"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "nested": {
+                "cases": [
+                  1,
+                  2
+                ]
+              }
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:body",
+                    1,
+                    {
+                      "iterationId": "fold:0"
+                    }
+                  ],
+                  "value": {
+                    "value": 10,
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:body",
+                    2,
+                    {
+                      "iterationId": "fold:1"
+                    }
+                  ],
+                  "value": {
+                    "value": 20,
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": [
+                10,
+                20
+              ],
+              "variant": "SUCCESS",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-escaped-pointer",
+      "purpose": "Escaped JSON pointer segments are read as the scheduler reads them.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:for-each-escaped-pointer",
+          "patternType": "for-each",
+          "participantCellIds": [
+            "cell:body"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "forEach": {
+            "collectionValuePath": "/a~1b/c~0d",
+            "elementContractId": "case.v1",
+            "maximumIterations": 4,
+            "bodyCellId": "cell:body"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "a/b": {
+                "c~d": [
+                  1,
+                  2
+                ]
+              }
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:body",
+                    1,
+                    {
+                      "iterationId": "fold:0"
+                    }
+                  ],
+                  "value": {
+                    "value": 10,
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:body",
+                    2,
+                    {
+                      "iterationId": "fold:1"
+                    }
+                  ],
+                  "value": {
+                    "value": 20,
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": [
+                10,
+                20
+              ],
+              "variant": "SUCCESS",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-dotted-path",
+      "purpose": "A collection path that is not a pointer is read as a dotted member path.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:for-each-dotted-path",
+          "patternType": "for-each",
+          "participantCellIds": [
+            "cell:body"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "forEach": {
+            "collectionValuePath": "nested.cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 4,
+            "bodyCellId": "cell:body"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "nested": {
+                "cases": [
+                  1
+                ]
+              }
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:body",
+                    1,
+                    {
+                      "iterationId": "fold:0"
+                    }
+                  ],
+                  "value": {
+                    "value": 10,
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": [
+                10
+              ],
+              "variant": "SUCCESS",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-ignores-data-refs",
+      "purpose": "The structured collection path is read, never the pattern's data references.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:for-each-ignores-data-refs",
+          "patternType": "for-each",
+          "participantCellIds": [
+            "cell:body"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [
+            "other"
+          ],
+          "forEach": {
+            "collectionValuePath": "/cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 2,
+            "bodyCellId": "cell:body"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "cases": [
+                1,
+                2
+              ],
+              "other": [
+                9
+              ]
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:body",
+                    1,
+                    {
+                      "iterationId": "fold:0"
+                    }
+                  ],
+                  "value": {
+                    "value": 2,
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:body",
+                    2,
+                    {
+                      "iterationId": "fold:1"
+                    }
+                  ],
+                  "value": {
+                    "value": 4,
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": [
+                2,
+                4
+              ],
+              "variant": "SUCCESS",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-folds-every-body-value",
+      "purpose": "Every element's body value is folded, whatever the body's disposition.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:for-each-folds-every-body-value",
+          "patternType": "for-each",
+          "participantCellIds": [
+            "cell:body"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "forEach": {
+            "collectionValuePath": "/cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 4,
+            "bodyCellId": "cell:body"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "cases": [
+                1,
+                2
+              ]
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:body",
+                    1,
+                    {
+                      "iterationId": "fold:0"
+                    }
+                  ],
+                  "value": {
+                    "value": 2,
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:body",
+                    2,
+                    {
+                      "iterationId": "fold:1"
+                    }
+                  ],
+                  "value": {
+                    "value": {
+                      "code": "NO"
+                    },
+                    "variant": "failure",
+                    "disposition": "failed",
+                    "routes": []
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": [
+                2,
+                {
+                  "code": "NO"
+                }
+              ],
+              "variant": "SUCCESS",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-empty-collection",
+      "purpose": "An empty collection folds to an empty success without a step.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:for-each-empty-collection",
+          "patternType": "for-each",
+          "participantCellIds": [
+            "cell:body"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "forEach": {
+            "collectionValuePath": "/cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 4,
+            "bodyCellId": "cell:body"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "cases": []
+            },
+            "walker": {}
+          },
+          "expected": {
+            "value": {
+              "value": [],
+              "variant": "SUCCESS",
+              "disposition": "completed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-non-array-refusal",
+      "purpose": "A collection that is not an array is answered as a failed outcome naming the path, without a step.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:for-each-non-array-refusal",
+          "patternType": "for-each",
+          "participantCellIds": [
+            "cell:body"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "forEach": {
+            "collectionValuePath": "/cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 4,
+            "bodyCellId": "cell:body"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "cases": "not-an-array"
+            },
+            "walker": {}
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "code": "FOR_EACH_COLLECTION_REJECTED",
+                "path": "/cases"
+              },
+              "variant": "FAILURE",
+              "disposition": "failed",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-bound-refusal",
+      "purpose": "A collection longer than the declared maximum iterations is refused before any step.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:for-each-bound-refusal",
+          "patternType": "for-each",
+          "participantCellIds": [
+            "cell:body"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "forEach": {
+            "collectionValuePath": "/cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 2,
+            "bodyCellId": "cell:body"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "cases": [
+                1,
+                2,
+                3
+              ]
+            },
+            "walker": {}
+          },
+          "expected": {
+            "refusal": "FOR_EACH_BOUND_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-undeclared",
+      "purpose": "A for-each pattern that declares no fold is refused before any step.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:for-each-undeclared",
+          "patternType": "for-each",
+          "participantCellIds": [
+            "cell:body"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "input",
+            "walker": {}
+          },
+          "expected": {
+            "refusal": "FOR_EACH_BOUND_EXCEEDED"
+          }
+        }
+      ]
+    }
+  ]
+}
