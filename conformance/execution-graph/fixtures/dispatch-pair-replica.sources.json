@@ -1,0 +1,363 @@
+{
+  "graphType": "sda-semantic-execution-graph.v2",
+  "capability": {
+    "capabilityId": "dispatch-pair-replica",
+    "rootScenarioId": "dispatch-pair-replica"
+  },
+  "requiredExecutionFeatures": [
+    "declared-concurrent-dispatch.v1"
+  ],
+  "readyArbitration": "causal-activation-order.v1",
+  "executionBudget": {
+    "maximumInFlightEffects": 2,
+    "deadlineMs": 30000
+  },
+  "dispatchAuthorities": [
+    {
+      "dispatchAuthorityId": "dispatch-pair.v1",
+      "mode": "concurrent",
+      "legCount": 2,
+      "maximumActiveBranches": 2,
+      "maximumInFlightEffects": 2,
+      "readyOrder": "declared-edge-order",
+      "branchFailure": "collect",
+      "ownership": "join-before-return"
+    }
+  ],
+  "edgeGroups": [
+    {
+      "groupId": "dispatch-pair",
+      "kind": "broadcast",
+      "policy": "all",
+      "edgeIds": [
+        "edge:enter-a",
+        "edge:enter-p"
+      ],
+      "dispatchAuthorityId": "dispatch-pair.v1",
+      "completionJoinGroupId": "collect-pair"
+    },
+    {
+      "groupId": "collect-pair",
+      "kind": "join",
+      "policy": "all-required",
+      "edgeIds": [
+        "edge:settle-a",
+        "edge:settle-c"
+      ],
+      "joinCellId": "cell:scenario:dispatch-pair-replica-join",
+      "requiredSlotIds": [
+        "a",
+        "c"
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "scenarioId": "dispatch-pair-replica",
+      "input": {
+        "inputId": "dispatch-pair-replica-request",
+        "contract": {
+          "contractId": "dispatch-pair-demo-request.v1"
+        }
+      },
+      "event": {
+        "eventId": "dispatch-pair-replica-requested",
+        "executionAuthorityId": "dispatch-pair-replica.v1"
+      },
+      "outcome": {
+        "outcomeId": "dispatch-pair-replica-outcome",
+        "contract": {
+          "contractId": "dispatch-pair-demo-request.v1"
+        },
+        "terminal": false
+      }
+    },
+    {
+      "scenarioId": "dispatch-pair-replica-leg-a",
+      "input": {
+        "inputId": "dispatch-pair-replica-leg-a-request",
+        "contract": {
+          "contractId": "dispatch-pair-demo-request.v1"
+        }
+      },
+      "event": {
+        "eventId": "dispatch-pair-replica-leg-a-requested",
+        "executionAuthorityId": "dispatch-pair-replica-leg-a.v1"
+      },
+      "outcome": {
+        "outcomeId": "dispatch-pair-replica-leg-a-outcome",
+        "contract": {
+          "contractId": "dispatch-pair-leg-settlement.v1"
+        },
+        "terminal": false
+      }
+    },
+    {
+      "scenarioId": "dispatch-pair-replica-leg-c",
+      "input": {
+        "inputId": "dispatch-pair-replica-leg-c-request",
+        "contract": {
+          "contractId": "dispatch-pair-demo-request.v1"
+        }
+      },
+      "event": {
+        "eventId": "dispatch-pair-replica-leg-c-requested",
+        "executionAuthorityId": "dispatch-pair-replica-leg-c.v1"
+      },
+      "outcome": {
+        "outcomeId": "dispatch-pair-replica-leg-c-outcome",
+        "contract": {
+          "contractId": "dispatch-pair-leg-settlement.v1"
+        },
+        "terminal": false
+      }
+    },
+    {
+      "scenarioId": "dispatch-pair-replica-join",
+      "input": {
+        "inputId": "dispatch-pair-replica-join-request",
+        "contract": {
+          "contractId": "dispatch-pair-leg-settlement.v1"
+        }
+      },
+      "event": {
+        "eventId": "dispatch-pair-replica-join-requested",
+        "executionAuthorityId": "dispatch-pair-replica-join.v1"
+      },
+      "outcome": {
+        "outcomeId": "dispatch-pair-replica-join-outcome",
+        "contract": {
+          "contractId": "dispatch-pair-leg-settlement.v1"
+        },
+        "terminal": true
+      }
+    }
+  ],
+  "executionAuthorities": [
+    {
+      "id": "dispatch-pair-replica.v1",
+      "owningScenarioId": "dispatch-pair-replica",
+      "operations": [
+        {
+          "kind": "invoke-port",
+          "operationId": "dispatch-pair-replica.root.1",
+          "portId": "replica-root-pass",
+          "providerSlotId": "slot:dispatch-pair-replica.root.1"
+        }
+      ]
+    },
+    {
+      "id": "dispatch-pair-replica-leg-a.v1",
+      "owningScenarioId": "dispatch-pair-replica-leg-a",
+      "operations": [
+        {
+          "kind": "invoke-port",
+          "operationId": "dispatch-pair-replica.leg-a.1",
+          "portId": "replica-build-a",
+          "providerSlotId": "slot:dispatch-pair-replica.leg-a.1"
+        },
+        {
+          "kind": "invoke-port",
+          "operationId": "dispatch-pair-replica.leg-a.2",
+          "portId": "replica-exchange-a",
+          "providerSlotId": "slot:dispatch-pair-replica.leg-a.2"
+        }
+      ]
+    },
+    {
+      "id": "dispatch-pair-replica-leg-c.v1",
+      "owningScenarioId": "dispatch-pair-replica-leg-c",
+      "operations": [
+        {
+          "kind": "invoke-port",
+          "operationId": "dispatch-pair-replica.leg-c.1",
+          "portId": "replica-build-c",
+          "providerSlotId": "slot:dispatch-pair-replica.leg-c.1"
+        },
+        {
+          "kind": "invoke-port",
+          "operationId": "dispatch-pair-replica.leg-c.2",
+          "portId": "replica-exchange-c",
+          "providerSlotId": "slot:dispatch-pair-replica.leg-c.2"
+        }
+      ]
+    },
+    {
+      "id": "dispatch-pair-replica-join.v1",
+      "owningScenarioId": "dispatch-pair-replica-join",
+      "operations": [
+        {
+          "kind": "invoke-port",
+          "operationId": "dispatch-pair-replica.join.1",
+          "portId": "replica-join-collect",
+          "providerSlotId": "slot:dispatch-pair-replica.join.1"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "transitionId": "enter-a",
+      "from": {
+        "scenarioId": "dispatch-pair-replica",
+        "outcomeId": "dispatch-pair-replica-outcome"
+      },
+      "to": {
+        "scenarioId": "dispatch-pair-replica-leg-a",
+        "inputId": "dispatch-pair-replica-leg-a-request",
+        "contractId": "dispatch-pair-demo-request.v1"
+      },
+      "semanticProgress": "declared",
+      "topologyKind": "broadcast",
+      "selectsVariant": "SUCCESS",
+      "edgeGroupId": "dispatch-pair"
+    },
+    {
+      "transitionId": "enter-p",
+      "from": {
+        "scenarioId": "dispatch-pair-replica",
+        "outcomeId": "dispatch-pair-replica-outcome"
+      },
+      "to": {
+        "scenarioId": "dispatch-pair-replica-leg-c",
+        "inputId": "dispatch-pair-replica-leg-c-request",
+        "contractId": "dispatch-pair-demo-request.v1"
+      },
+      "semanticProgress": "declared",
+      "topologyKind": "broadcast",
+      "selectsVariant": "SUCCESS",
+      "edgeGroupId": "dispatch-pair"
+    },
+    {
+      "transitionId": "settle-a",
+      "from": {
+        "scenarioId": "dispatch-pair-replica-leg-a",
+        "outcomeId": "dispatch-pair-replica-leg-a-outcome"
+      },
+      "to": {
+        "scenarioId": "dispatch-pair-replica-join",
+        "inputId": "dispatch-pair-replica-join-request",
+        "contractId": "dispatch-pair-leg-settlement.v1"
+      },
+      "semanticProgress": "declared",
+      "topologyKind": "join",
+      "selectsVariant": "SUCCESS",
+      "edgeGroupId": "collect-pair",
+      "joinSlotId": "a"
+    },
+    {
+      "transitionId": "settle-c",
+      "from": {
+        "scenarioId": "dispatch-pair-replica-leg-c",
+        "outcomeId": "dispatch-pair-replica-leg-c-outcome"
+      },
+      "to": {
+        "scenarioId": "dispatch-pair-replica-join",
+        "inputId": "dispatch-pair-replica-join-request",
+        "contractId": "dispatch-pair-leg-settlement.v1"
+      },
+      "semanticProgress": "declared",
+      "topologyKind": "join",
+      "selectsVariant": "SUCCESS",
+      "edgeGroupId": "collect-pair",
+      "joinSlotId": "c"
+    },
+    {
+      "transitionId": "fail-a",
+      "from": {
+        "scenarioId": "dispatch-pair-replica-leg-a",
+        "outcomeId": "dispatch-pair-replica-leg-a-outcome"
+      },
+      "to": {
+        "scenarioId": "dispatch-pair-replica-join",
+        "inputId": "dispatch-pair-replica-join-request",
+        "contractId": "dispatch-pair-leg-settlement.v1"
+      },
+      "semanticProgress": "declared",
+      "topologyKind": "failure",
+      "selectsVariant": "SUCCESS",
+      "edgeGroupId": "collect-pair",
+      "joinSlotId": "a"
+    },
+    {
+      "transitionId": "fail-c",
+      "from": {
+        "scenarioId": "dispatch-pair-replica-leg-c",
+        "outcomeId": "dispatch-pair-replica-leg-c-outcome"
+      },
+      "to": {
+        "scenarioId": "dispatch-pair-replica-join",
+        "inputId": "dispatch-pair-replica-join-request",
+        "contractId": "dispatch-pair-leg-settlement.v1"
+      },
+      "semanticProgress": "declared",
+      "topologyKind": "failure",
+      "selectsVariant": "SUCCESS",
+      "edgeGroupId": "collect-pair",
+      "joinSlotId": "c"
+    }
+  ],
+  "interfaceAuthority": {
+    "interfaceAuthorityType": "consumer-interface-authority.v1",
+    "portBindings": [
+      {
+        "portId": "replica-root-pass",
+        "platformCapabilityId": "sda-authority-transformation-port.v1",
+        "configuration": {
+          "expression": {
+            "op": "path",
+            "from": "input",
+            "path": ""
+          }
+        }
+      },
+      {
+        "portId": "replica-build-a",
+        "platformCapabilityId": "sda-authority-transformation-port.v1",
+        "configuration": {
+          "expression": {
+            "op": "literal",
+            "value": "leg-a-client"
+          }
+        }
+      },
+      {
+        "portId": "replica-exchange-a",
+        "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+        "configuration": {
+          "endpointAuthorities": [],
+          "credentialInjectionRules": []
+        }
+      },
+      {
+        "portId": "replica-build-c",
+        "platformCapabilityId": "sda-authority-transformation-port.v1",
+        "configuration": {
+          "expression": {
+            "op": "literal",
+            "value": "leg-c-client"
+          }
+        }
+      },
+      {
+        "portId": "replica-exchange-c",
+        "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+        "configuration": {
+          "endpointAuthorities": [],
+          "credentialInjectionRules": []
+        }
+      },
+      {
+        "portId": "replica-join-collect",
+        "platformCapabilityId": "sda-authority-transformation-port.v1",
+        "configuration": {
+          "expression": {
+            "op": "path",
+            "from": "input",
+            "path": ""
+          }
+        }
+      }
+    ]
+  }
+}

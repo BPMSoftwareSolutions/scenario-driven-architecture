@@ -1,0 +1,325 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-dispatch-pair-replica.v1",
+  "operation": "sda-kernel-graph-scheduler.v1",
+  "subject": {
+    "meaning": "The compiled demo-shaped dispatch pair (conformance/execution-graph/fixtures/dispatch-pair-replica.sources.json, compiled to dispatch-pair-replica.plan.v4.json): a graph-v2 concurrent broadcast whose two legs are scenario cells decomposed into transformation fragments and a provider cell with its physical effect, joined all-required under an effect budget of two. Every slot is bound to a harness profile served by the plan entry's one provider operation.",
+    "rule": "Both legs' exchange providers start before either leg settles: each exchange call holds at its own gate, and the step opens leg-c's gate and then leg-a's only once both calls are held."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "plan": {
+      "file": "conformance/execution-graph/fixtures/dispatch-pair-replica.plan.v4.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "the-compiled-plan-is-committed",
+      "question": "The native test compiled the demo sources in the test and ran the result. How is the topology the scheduler receives held?",
+      "ruling": "The compiled plan is committed beside its sources (its canonical graph as the compiler emits it, every required slot bound to harness:<slotId>), and semantic-execution-graph-compile.v1#dispatch-pair-replica-compiles-to-the-committed-plan holds every kernel's compiler to that graph by digest and its dispatch authority and broadcast and join groups by member.",
+      "rationale": "The compile half is the compile suite's; this suite holds what the scheduler does with what the compiler emits."
+    },
+    {
+      "id": "the-sequence-is-the-concurrency",
+      "question": "How is \"both legs start before either settles\" observed without timing?",
+      "ruling": "By the sequence: eight provider calls (the root's two, each leg's two transformation calls and its held exchange) precede release:leg-c, then release:leg-a, then the join's two calls. A scheduler that serialized the legs would reach release:leg-c with only leg-a's exchange held and start leg-c's exchange after release:leg-a.",
+      "rationale": "A gate opens only when the step is idle with a held call, so the position of each opening among the calls is the ordering law, never a clock."
+    },
+    {
+      "id": "the-join-is-answered-whatever-it-collects",
+      "question": "csharp alone attaches an outcomeEnvelope to each settlement it collects (Defects). Does the join's input decide its answer?",
+      "ruling": "No: the join's two calls are answered by the table's last entry, matched on nothing, and calls are compared by profile alone.",
+      "rationale": "The settlement members are graph-concurrent-dispatch.v1's; this suite holds the start order."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "demo-shaped-concurrent-legs-start-before-either-leg-settles",
+      "purpose": "Both exchange providers are held at once; leg-c is released first, then leg-a, and only then does the join run.",
+      "observe": [
+        "disposition",
+        "outcome"
+      ],
+      "unordered": [
+        "calls.provider"
+      ],
+      "observeEmissions": {
+        "provider": [
+          "0"
+        ]
+      },
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "plan"
+            },
+            "input": {
+              "symbol": "MSFT"
+            },
+            "rootExecutionId": "test:root",
+            "answers": [
+              {
+                "match": [
+                  "harness:slot:mechanic:dispatch-pair-replica.root.1:expression",
+                  {
+                    "symbol": "MSFT"
+                  },
+                  {
+                    "cellId": "cell:mechanic:dispatch-pair-replica.root.1:expression",
+                    "rootInput": {
+                      "symbol": "MSFT"
+                    },
+                    "decompositionInput": {
+                      "symbol": "MSFT"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "symbol": "MSFT"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "harness:slot:dispatch-pair-replica.root.1",
+                  {
+                    "symbol": "MSFT"
+                  },
+                  {
+                    "cellId": "cell:mechanic:dispatch-pair-replica.root.1",
+                    "rootInput": {
+                      "symbol": "MSFT"
+                    },
+                    "decompositionInput": {
+                      "symbol": "MSFT"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "symbol": "MSFT"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "harness:slot:mechanic:dispatch-pair-replica.leg-a.1:expression",
+                  {
+                    "symbol": "MSFT"
+                  },
+                  {
+                    "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.1:expression",
+                    "rootInput": {
+                      "symbol": "MSFT"
+                    },
+                    "decompositionInput": {
+                      "symbol": "MSFT"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "symbol": "MSFT"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "harness:slot:mechanic:dispatch-pair-replica.leg-c.1:expression",
+                  {
+                    "symbol": "MSFT"
+                  },
+                  {
+                    "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.1:expression",
+                    "rootInput": {
+                      "symbol": "MSFT"
+                    },
+                    "decompositionInput": {
+                      "symbol": "MSFT"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "symbol": "MSFT"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "harness:slot:dispatch-pair-replica.leg-a.1",
+                  {
+                    "symbol": "MSFT"
+                  },
+                  {
+                    "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.1",
+                    "rootInput": {
+                      "symbol": "MSFT"
+                    },
+                    "decompositionInput": {
+                      "symbol": "MSFT"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "symbol": "MSFT"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "harness:slot:dispatch-pair-replica.leg-c.1",
+                  {
+                    "symbol": "MSFT"
+                  },
+                  {
+                    "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.1",
+                    "rootInput": {
+                      "symbol": "MSFT"
+                    },
+                    "decompositionInput": {
+                      "symbol": "MSFT"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "symbol": "MSFT"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "harness:slot:cell:provider:dispatch-pair-replica.leg-a.2",
+                  {
+                    "symbol": "MSFT"
+                  },
+                  {
+                    "cellId": "cell:provider:dispatch-pair-replica.leg-a.2",
+                    "rootInput": {
+                      "symbol": "MSFT"
+                    },
+                    "decompositionInput": {
+                      "symbol": "MSFT"
+                    }
+                  }
+                ],
+                "hold": "leg-a",
+                "value": {
+                  "outcomeValue": {
+                    "leg": "leg-a"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "harness:slot:cell:provider:dispatch-pair-replica.leg-c.2",
+                  {
+                    "symbol": "MSFT"
+                  },
+                  {
+                    "cellId": "cell:provider:dispatch-pair-replica.leg-c.2",
+                    "rootInput": {
+                      "symbol": "MSFT"
+                    },
+                    "decompositionInput": {
+                      "symbol": "MSFT"
+                    }
+                  }
+                ],
+                "hold": "leg-c",
+                "value": {
+                  "outcomeValue": {
+                    "leg": "leg-c"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "value": {
+                  "outcomeValue": {
+                    "joined": true
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "gates": [
+            "leg-c",
+            "leg-a"
+          ],
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "joined": true
+              }
+            },
+            "calls": {
+              "provider": [
+                {
+                  "0": "harness:slot:mechanic:dispatch-pair-replica.root.1:expression"
+                },
+                {
+                  "0": "harness:slot:dispatch-pair-replica.root.1"
+                },
+                {
+                  "0": "harness:slot:mechanic:dispatch-pair-replica.leg-a.1:expression"
+                },
+                {
+                  "0": "harness:slot:mechanic:dispatch-pair-replica.leg-c.1:expression"
+                },
+                {
+                  "0": "harness:slot:dispatch-pair-replica.leg-a.1"
+                },
+                {
+                  "0": "harness:slot:dispatch-pair-replica.leg-c.1"
+                },
+                {
+                  "0": "harness:slot:cell:provider:dispatch-pair-replica.leg-a.2"
+                },
+                {
+                  "0": "harness:slot:cell:provider:dispatch-pair-replica.leg-c.2"
+                },
+                {
+                  "0": "harness:slot:mechanic:dispatch-pair-replica.join.1:expression"
+                },
+                {
+                  "0": "harness:slot:dispatch-pair-replica.join.1"
+                }
+              ]
+            },
+            "sequence": [
+              "provider",
+              "provider",
+              "provider",
+              "provider",
+              "provider",
+              "provider",
+              "provider",
+              "provider",
+              "release:leg-c",
+              "release:leg-a",
+              "provider",
+              "provider"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

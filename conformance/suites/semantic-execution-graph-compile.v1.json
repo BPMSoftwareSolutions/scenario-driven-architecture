@@ -199,6 +199,12 @@
     },
     "root-scope-graph": {
       "file": "conformance/execution-graph/fixtures/graph-compilation-root-scope.canonical-graph.json"
+    },
+    "dispatch-pair-replica": {
+      "file": "conformance/execution-graph/fixtures/dispatch-pair-replica.sources.json"
+    },
+    "dispatch-pair-replica-plan": {
+      "file": "conformance/execution-graph/fixtures/dispatch-pair-replica.plan.v4.json"
     }
   },
   "decisions": [
@@ -1717,6 +1723,42 @@
           },
           "expected": {
             "refusal": "SEMANTIC_EXECUTION_GRAPH_COMPILATION_INPUT_INVALID"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "dispatch-pair-replica-compiles-to-the-committed-plan",
+      "purpose": "The demo-shaped dispatch pair compiles to the canonical graph its committed plan carries: a graph-v2 broadcast of both legs under the declared dispatch authority, joined all-required by slot.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.graphType",
+        "canonicalGraph.dispatchAuthorities",
+        "canonicalGraph.edgeGroups"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "dispatch-pair-replica"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "dispatch-pair-replica-plan",
+                "path": "canonicalGraphDigest"
+              },
+              "canonicalGraph.graphType": "sda-semantic-execution-graph.v2",
+              "canonicalGraph.dispatchAuthorities": {
+                "$document": "dispatch-pair-replica-plan",
+                "path": "canonicalGraph.dispatchAuthorities"
+              },
+              "canonicalGraph.edgeGroups": {
+                "$document": "dispatch-pair-replica-plan",
+                "path": "canonicalGraph.edgeGroups"
+              }
+            }
           }
         }
       ]

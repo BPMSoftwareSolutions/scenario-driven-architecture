@@ -1,0 +1,1503 @@
+{
+  "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v4",
+  "target": "node",
+  "canonicalGraph": {
+    "graphType": "sda-semantic-execution-graph.v2",
+    "graphId": "graph:dispatch-pair-replica",
+    "graphVersion": "1.0.0",
+    "rootCellId": "cell:scenario:dispatch-pair-replica",
+    "authority": {
+      "capabilityId": "dispatch-pair-replica",
+      "authorityDigest": "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913",
+      "sourceRefs": [
+        "capability.authority.json"
+      ]
+    },
+    "cells": [
+      {
+        "cellId": "cell:mechanic:dispatch-pair-replica.join.1",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica-join/operation/dispatch-pair-replica.join.1",
+        "altitude": "mechanic",
+        "parentCellId": "cell:scenario:dispatch-pair-replica-join",
+        "input": {
+          "portId": "cell:mechanic:dispatch-pair-replica.join.1:input",
+          "contractId": "dispatch-pair-leg-settlement.v1"
+        },
+        "execution": {
+          "kind": "mechanic",
+          "authorityId": "operation:sda-authority-transformation-port.v1",
+          "authorityDigest": "sha256:e013636d9846b6ba11b0d8ff0783e104e9a5d60ec036251d6722f819b6961b4a",
+          "protocolRef": "cell-execution-protocol.v1",
+          "providerSlotId": "slot:dispatch-pair-replica.join.1",
+          "configuration": {
+            "kind": "invoke-port",
+            "operationId": "dispatch-pair-replica.join.1",
+            "portId": "replica-join-collect",
+            "providerSlotId": "slot:dispatch-pair-replica.join.1",
+            "binding": {
+              "portId": "replica-join-collect",
+              "platformCapabilityId": "sda-authority-transformation-port.v1",
+              "configuration": {
+                "expression": {
+                  "op": "path",
+                  "from": "input",
+                  "path": ""
+                }
+              }
+            }
+          }
+        },
+        "outcome": {
+          "portId": "cell:mechanic:dispatch-pair-replica.join.1:outcome",
+          "contractId": "dispatch-pair-leg-settlement.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-join/operations/0"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      },
+      {
+        "cellId": "cell:mechanic:dispatch-pair-replica.join.1:expression",
+        "semanticAddress": "replica-join-collect#/expression",
+        "altitude": "mechanic",
+        "parentCellId": "cell:mechanic:dispatch-pair-replica.join.1",
+        "input": {
+          "portId": "cell:mechanic:dispatch-pair-replica.join.1:expression:input",
+          "contractId": "semantic-value.v1",
+          "cardinality": "one"
+        },
+        "execution": {
+          "kind": "mechanic",
+          "authorityId": "mechanic:path.v1",
+          "authorityDigest": "sha256:db4c21a03c0cb20146452b48565f5144a82d80bf7d79f838e70e3489e5017f66",
+          "protocolRef": "cell-execution-protocol.v1",
+          "providerSlotId": "slot:mechanic:dispatch-pair-replica.join.1:expression",
+          "configuration": {
+            "op": "path",
+            "from": "input",
+            "path": ""
+          }
+        },
+        "outcome": {
+          "portId": "cell:mechanic:dispatch-pair-replica.join.1:expression:outcome",
+          "contractId": "semantic-value.v1",
+          "variants": [
+            "VALUE"
+          ]
+        },
+        "sourcePointers": [
+          "semantic-transformation.authority.json#/expression"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:d9654234a6c004bc3f4afc53d072046a8184fac85b1e52889824b4a265d781b2"
+        ]
+      },
+      {
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.1",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica-leg-a/operation/dispatch-pair-replica.leg-a.1",
+        "altitude": "mechanic",
+        "parentCellId": "cell:scenario:dispatch-pair-replica-leg-a",
+        "input": {
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-a.1:input",
+          "contractId": "dispatch-pair-demo-request.v1"
+        },
+        "execution": {
+          "kind": "mechanic",
+          "authorityId": "operation:sda-authority-transformation-port.v1",
+          "authorityDigest": "sha256:190def60c368e8235f5c4e456f457625933ffd8d31bec2369ce73c09511dd02d",
+          "protocolRef": "cell-execution-protocol.v1",
+          "providerSlotId": "slot:dispatch-pair-replica.leg-a.1",
+          "configuration": {
+            "kind": "invoke-port",
+            "operationId": "dispatch-pair-replica.leg-a.1",
+            "portId": "replica-build-a",
+            "providerSlotId": "slot:dispatch-pair-replica.leg-a.1",
+            "binding": {
+              "portId": "replica-build-a",
+              "platformCapabilityId": "sda-authority-transformation-port.v1",
+              "configuration": {
+                "expression": {
+                  "op": "literal",
+                  "value": "leg-a-client"
+                }
+              }
+            }
+          }
+        },
+        "outcome": {
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-a.1:outcome",
+          "contractId": "semantic-value.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-a/operations/0"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      },
+      {
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.1:expression",
+        "semanticAddress": "replica-build-a#/expression",
+        "altitude": "mechanic",
+        "parentCellId": "cell:mechanic:dispatch-pair-replica.leg-a.1",
+        "input": {
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-a.1:expression:input",
+          "contractId": "semantic-value.v1",
+          "cardinality": "one"
+        },
+        "execution": {
+          "kind": "mechanic",
+          "authorityId": "mechanic:literal.v1",
+          "authorityDigest": "sha256:9941416fee8c9de2f5d0a4f1716dd067f921988fb908ac2296ef5b31767b410a",
+          "protocolRef": "cell-execution-protocol.v1",
+          "providerSlotId": "slot:mechanic:dispatch-pair-replica.leg-a.1:expression",
+          "configuration": {
+            "op": "literal",
+            "value": "leg-a-client"
+          }
+        },
+        "outcome": {
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-a.1:expression:outcome",
+          "contractId": "semantic-value.v1",
+          "variants": [
+            "VALUE"
+          ]
+        },
+        "sourcePointers": [
+          "semantic-transformation.authority.json#/expression"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:0262f9ff869e56524ac0a23b25bb4d66ab380327625f90b2a72ceb9d32f6ada4"
+        ]
+      },
+      {
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.2",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica-leg-a/operation/dispatch-pair-replica.leg-a.2",
+        "altitude": "mechanic",
+        "parentCellId": "cell:scenario:dispatch-pair-replica-leg-a",
+        "input": {
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-a.2:input",
+          "contractId": "semantic-value.v1"
+        },
+        "execution": {
+          "kind": "mechanic",
+          "authorityId": "operation:sda-governed-http-exchange-port.v1",
+          "authorityDigest": "sha256:fbf0dc0f18b4af0a6987eb0865c551c83cb226eed94c96a2c9aea9b69811305a",
+          "protocolRef": "cell-execution-protocol.v1",
+          "providerSlotId": "slot:dispatch-pair-replica.leg-a.2",
+          "configuration": {
+            "kind": "invoke-port",
+            "operationId": "dispatch-pair-replica.leg-a.2",
+            "portId": "replica-exchange-a",
+            "providerSlotId": "slot:dispatch-pair-replica.leg-a.2",
+            "binding": {
+              "portId": "replica-exchange-a",
+              "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+              "configuration": {
+                "endpointAuthorities": [],
+                "credentialInjectionRules": []
+              }
+            }
+          }
+        },
+        "outcome": {
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-a.2:outcome",
+          "contractId": "dispatch-pair-leg-settlement.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-a/operations/1"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      },
+      {
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.1",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica-leg-c/operation/dispatch-pair-replica.leg-c.1",
+        "altitude": "mechanic",
+        "parentCellId": "cell:scenario:dispatch-pair-replica-leg-c",
+        "input": {
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-c.1:input",
+          "contractId": "dispatch-pair-demo-request.v1"
+        },
+        "execution": {
+          "kind": "mechanic",
+          "authorityId": "operation:sda-authority-transformation-port.v1",
+          "authorityDigest": "sha256:33a9e5cd5123d696f0093d4665426c60b6baa6dcf315eaf98d1bcfe34f8a8158",
+          "protocolRef": "cell-execution-protocol.v1",
+          "providerSlotId": "slot:dispatch-pair-replica.leg-c.1",
+          "configuration": {
+            "kind": "invoke-port",
+            "operationId": "dispatch-pair-replica.leg-c.1",
+            "portId": "replica-build-c",
+            "providerSlotId": "slot:dispatch-pair-replica.leg-c.1",
+            "binding": {
+              "portId": "replica-build-c",
+              "platformCapabilityId": "sda-authority-transformation-port.v1",
+              "configuration": {
+                "expression": {
+                  "op": "literal",
+                  "value": "leg-c-client"
+                }
+              }
+            }
+          }
+        },
+        "outcome": {
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-c.1:outcome",
+          "contractId": "semantic-value.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-c/operations/0"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      },
+      {
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.1:expression",
+        "semanticAddress": "replica-build-c#/expression",
+        "altitude": "mechanic",
+        "parentCellId": "cell:mechanic:dispatch-pair-replica.leg-c.1",
+        "input": {
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-c.1:expression:input",
+          "contractId": "semantic-value.v1",
+          "cardinality": "one"
+        },
+        "execution": {
+          "kind": "mechanic",
+          "authorityId": "mechanic:literal.v1",
+          "authorityDigest": "sha256:a43fa933283e5d36a38702862714d053efa0fee5f0fc1cf2fd1ef29edc142e0b",
+          "protocolRef": "cell-execution-protocol.v1",
+          "providerSlotId": "slot:mechanic:dispatch-pair-replica.leg-c.1:expression",
+          "configuration": {
+            "op": "literal",
+            "value": "leg-c-client"
+          }
+        },
+        "outcome": {
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-c.1:expression:outcome",
+          "contractId": "semantic-value.v1",
+          "variants": [
+            "VALUE"
+          ]
+        },
+        "sourcePointers": [
+          "semantic-transformation.authority.json#/expression"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:b7fde93301fe2ebe51bca77e484b73981425b8c8fe6fd6e9ab01863352add1db"
+        ]
+      },
+      {
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.2",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica-leg-c/operation/dispatch-pair-replica.leg-c.2",
+        "altitude": "mechanic",
+        "parentCellId": "cell:scenario:dispatch-pair-replica-leg-c",
+        "input": {
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-c.2:input",
+          "contractId": "semantic-value.v1"
+        },
+        "execution": {
+          "kind": "mechanic",
+          "authorityId": "operation:sda-governed-http-exchange-port.v1",
+          "authorityDigest": "sha256:2e01039fb2a93b2d5a022d04db4609cf58f31301a42e763bf96467b925898dc6",
+          "protocolRef": "cell-execution-protocol.v1",
+          "providerSlotId": "slot:dispatch-pair-replica.leg-c.2",
+          "configuration": {
+            "kind": "invoke-port",
+            "operationId": "dispatch-pair-replica.leg-c.2",
+            "portId": "replica-exchange-c",
+            "providerSlotId": "slot:dispatch-pair-replica.leg-c.2",
+            "binding": {
+              "portId": "replica-exchange-c",
+              "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+              "configuration": {
+                "endpointAuthorities": [],
+                "credentialInjectionRules": []
+              }
+            }
+          }
+        },
+        "outcome": {
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-c.2:outcome",
+          "contractId": "dispatch-pair-leg-settlement.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-c/operations/1"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      },
+      {
+        "cellId": "cell:mechanic:dispatch-pair-replica.root.1",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica/operation/dispatch-pair-replica.root.1",
+        "altitude": "mechanic",
+        "parentCellId": "cell:scenario:dispatch-pair-replica",
+        "input": {
+          "portId": "cell:mechanic:dispatch-pair-replica.root.1:input",
+          "contractId": "dispatch-pair-demo-request.v1"
+        },
+        "execution": {
+          "kind": "mechanic",
+          "authorityId": "operation:sda-authority-transformation-port.v1",
+          "authorityDigest": "sha256:7a4ca944ab26b6a32aaae1e3fe18c0cc5ceeea113e2324aa7e791e79624302c0",
+          "protocolRef": "cell-execution-protocol.v1",
+          "providerSlotId": "slot:dispatch-pair-replica.root.1",
+          "configuration": {
+            "kind": "invoke-port",
+            "operationId": "dispatch-pair-replica.root.1",
+            "portId": "replica-root-pass",
+            "providerSlotId": "slot:dispatch-pair-replica.root.1",
+            "binding": {
+              "portId": "replica-root-pass",
+              "platformCapabilityId": "sda-authority-transformation-port.v1",
+              "configuration": {
+                "expression": {
+                  "op": "path",
+                  "from": "input",
+                  "path": ""
+                }
+              }
+            }
+          }
+        },
+        "outcome": {
+          "portId": "cell:mechanic:dispatch-pair-replica.root.1:outcome",
+          "contractId": "dispatch-pair-demo-request.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica/operations/0"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      },
+      {
+        "cellId": "cell:mechanic:dispatch-pair-replica.root.1:expression",
+        "semanticAddress": "replica-root-pass#/expression",
+        "altitude": "mechanic",
+        "parentCellId": "cell:mechanic:dispatch-pair-replica.root.1",
+        "input": {
+          "portId": "cell:mechanic:dispatch-pair-replica.root.1:expression:input",
+          "contractId": "semantic-value.v1",
+          "cardinality": "one"
+        },
+        "execution": {
+          "kind": "mechanic",
+          "authorityId": "mechanic:path.v1",
+          "authorityDigest": "sha256:db4c21a03c0cb20146452b48565f5144a82d80bf7d79f838e70e3489e5017f66",
+          "protocolRef": "cell-execution-protocol.v1",
+          "providerSlotId": "slot:mechanic:dispatch-pair-replica.root.1:expression",
+          "configuration": {
+            "op": "path",
+            "from": "input",
+            "path": ""
+          }
+        },
+        "outcome": {
+          "portId": "cell:mechanic:dispatch-pair-replica.root.1:expression:outcome",
+          "contractId": "semantic-value.v1",
+          "variants": [
+            "VALUE"
+          ]
+        },
+        "sourcePointers": [
+          "semantic-transformation.authority.json#/expression"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:c918e23059e9a22b778d94394e7725bd004cbfdd190ec7177b52d1b7182a8044"
+        ]
+      },
+      {
+        "cellId": "cell:physical:dispatch-pair-replica.leg-a.2",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica-leg-a/operation/dispatch-pair-replica.leg-a.2/physical",
+        "altitude": "physical",
+        "parentCellId": "cell:provider:dispatch-pair-replica.leg-a.2",
+        "input": {
+          "portId": "cell:physical:dispatch-pair-replica.leg-a.2:input",
+          "contractId": "dispatch-pair-leg-settlement.v1"
+        },
+        "execution": {
+          "kind": "physical",
+          "authorityId": "physical:sda-governed-http-exchange-port.v1",
+          "authorityDigest": "sha256:63a12d3a6886cee7c98716ba0d6dabc5dbd6086e1a53a27775d4e7961f71c973",
+          "protocolRef": "cell-execution-protocol.v1",
+          "primitiveProfileId": "sda-governed-http-exchange-port.v1",
+          "providerSlotId": "slot:cell:physical:dispatch-pair-replica.leg-a.2",
+          "configuration": {
+            "kind": "invoke-port",
+            "operationId": "dispatch-pair-replica.leg-a.2",
+            "portId": "replica-exchange-a",
+            "providerSlotId": "slot:dispatch-pair-replica.leg-a.2",
+            "binding": {
+              "portId": "replica-exchange-a",
+              "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+              "configuration": {
+                "endpointAuthorities": [],
+                "credentialInjectionRules": []
+              }
+            }
+          },
+          "observational": true
+        },
+        "outcome": {
+          "portId": "cell:physical:dispatch-pair-replica.leg-a.2:outcome",
+          "contractId": "dispatch-pair-leg-settlement.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-a/operations/1"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      },
+      {
+        "cellId": "cell:physical:dispatch-pair-replica.leg-c.2",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica-leg-c/operation/dispatch-pair-replica.leg-c.2/physical",
+        "altitude": "physical",
+        "parentCellId": "cell:provider:dispatch-pair-replica.leg-c.2",
+        "input": {
+          "portId": "cell:physical:dispatch-pair-replica.leg-c.2:input",
+          "contractId": "dispatch-pair-leg-settlement.v1"
+        },
+        "execution": {
+          "kind": "physical",
+          "authorityId": "physical:sda-governed-http-exchange-port.v1",
+          "authorityDigest": "sha256:1acfc5536de2956de56a4485cba47e82a6a8c43a0a8bb275f6ff184d1f1ed769",
+          "protocolRef": "cell-execution-protocol.v1",
+          "primitiveProfileId": "sda-governed-http-exchange-port.v1",
+          "providerSlotId": "slot:cell:physical:dispatch-pair-replica.leg-c.2",
+          "configuration": {
+            "kind": "invoke-port",
+            "operationId": "dispatch-pair-replica.leg-c.2",
+            "portId": "replica-exchange-c",
+            "providerSlotId": "slot:dispatch-pair-replica.leg-c.2",
+            "binding": {
+              "portId": "replica-exchange-c",
+              "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+              "configuration": {
+                "endpointAuthorities": [],
+                "credentialInjectionRules": []
+              }
+            }
+          },
+          "observational": true
+        },
+        "outcome": {
+          "portId": "cell:physical:dispatch-pair-replica.leg-c.2:outcome",
+          "contractId": "dispatch-pair-leg-settlement.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-c/operations/1"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      },
+      {
+        "cellId": "cell:provider:dispatch-pair-replica.leg-a.2",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica-leg-a/operation/dispatch-pair-replica.leg-a.2/provider",
+        "altitude": "provider",
+        "parentCellId": "cell:mechanic:dispatch-pair-replica.leg-a.2",
+        "input": {
+          "portId": "cell:provider:dispatch-pair-replica.leg-a.2:input",
+          "contractId": "semantic-value.v1"
+        },
+        "execution": {
+          "kind": "provider",
+          "authorityId": "provider:sda-governed-http-exchange-port.v1",
+          "authorityDigest": "sha256:b4a0be3f20cccdc867db4fbbf50704dd3908b814fb3f71937be89273da20d025",
+          "protocolRef": "cell-execution-protocol.v1",
+          "providerSlotId": "slot:cell:provider:dispatch-pair-replica.leg-a.2",
+          "configuration": {
+            "kind": "invoke-port",
+            "operationId": "dispatch-pair-replica.leg-a.2",
+            "portId": "replica-exchange-a",
+            "providerSlotId": "slot:dispatch-pair-replica.leg-a.2",
+            "binding": {
+              "portId": "replica-exchange-a",
+              "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+              "configuration": {
+                "endpointAuthorities": [],
+                "credentialInjectionRules": []
+              }
+            }
+          }
+        },
+        "outcome": {
+          "portId": "cell:provider:dispatch-pair-replica.leg-a.2:outcome",
+          "contractId": "dispatch-pair-leg-settlement.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-a/operations/1"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      },
+      {
+        "cellId": "cell:provider:dispatch-pair-replica.leg-c.2",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica-leg-c/operation/dispatch-pair-replica.leg-c.2/provider",
+        "altitude": "provider",
+        "parentCellId": "cell:mechanic:dispatch-pair-replica.leg-c.2",
+        "input": {
+          "portId": "cell:provider:dispatch-pair-replica.leg-c.2:input",
+          "contractId": "semantic-value.v1"
+        },
+        "execution": {
+          "kind": "provider",
+          "authorityId": "provider:sda-governed-http-exchange-port.v1",
+          "authorityDigest": "sha256:ca8e2f73fef823d2fea2d1588f563d7b318d1680d3983e6407be4f1320555733",
+          "protocolRef": "cell-execution-protocol.v1",
+          "providerSlotId": "slot:cell:provider:dispatch-pair-replica.leg-c.2",
+          "configuration": {
+            "kind": "invoke-port",
+            "operationId": "dispatch-pair-replica.leg-c.2",
+            "portId": "replica-exchange-c",
+            "providerSlotId": "slot:dispatch-pair-replica.leg-c.2",
+            "binding": {
+              "portId": "replica-exchange-c",
+              "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+              "configuration": {
+                "endpointAuthorities": [],
+                "credentialInjectionRules": []
+              }
+            }
+          }
+        },
+        "outcome": {
+          "portId": "cell:provider:dispatch-pair-replica.leg-c.2:outcome",
+          "contractId": "dispatch-pair-leg-settlement.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-c/operations/1"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      },
+      {
+        "cellId": "cell:scenario:dispatch-pair-replica",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica",
+        "altitude": "scenario",
+        "parentCellId": null,
+        "input": {
+          "portId": "cell:scenario:dispatch-pair-replica:input",
+          "contractId": "dispatch-pair-demo-request.v1"
+        },
+        "execution": {
+          "kind": "scenario",
+          "authorityId": "dispatch-pair-replica.v1",
+          "authorityDigest": "sha256:d282db83a393274b8a9f8752947ddea633bc8da812cac1aaaef1e528fe22e785",
+          "protocolRef": "cell-execution-protocol.v1"
+        },
+        "outcome": {
+          "portId": "cell:scenario:dispatch-pair-replica:outcome",
+          "contractId": "dispatch-pair-demo-request.v1",
+          "variants": [
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "scenarios#/0"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      },
+      {
+        "cellId": "cell:scenario:dispatch-pair-replica-join",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica-join",
+        "altitude": "scenario",
+        "parentCellId": null,
+        "input": {
+          "portId": "cell:scenario:dispatch-pair-replica-join:input",
+          "contractId": "dispatch-pair-leg-settlement.v1",
+          "cardinality": "named-product"
+        },
+        "execution": {
+          "kind": "scenario",
+          "authorityId": "dispatch-pair-replica-join.v1",
+          "authorityDigest": "sha256:caf5d45f23709e51c382e04d1ef5d094be05a326a6666d85e0cf9ea065a13e83",
+          "protocolRef": "cell-execution-protocol.v1"
+        },
+        "outcome": {
+          "portId": "cell:scenario:dispatch-pair-replica-join:outcome",
+          "contractId": "dispatch-pair-leg-settlement.v1",
+          "variants": [
+            "TERMINAL"
+          ]
+        },
+        "sourcePointers": [
+          "scenarios#/3"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ],
+        "terminal": true
+      },
+      {
+        "cellId": "cell:scenario:dispatch-pair-replica-leg-a",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica-leg-a",
+        "altitude": "scenario",
+        "parentCellId": null,
+        "input": {
+          "portId": "cell:scenario:dispatch-pair-replica-leg-a:input",
+          "contractId": "dispatch-pair-demo-request.v1"
+        },
+        "execution": {
+          "kind": "scenario",
+          "authorityId": "dispatch-pair-replica-leg-a.v1",
+          "authorityDigest": "sha256:8a87aafea11cfeaf51dffcb63c271d05b47db095dbc8ea9fd136991dcb79b0b7",
+          "protocolRef": "cell-execution-protocol.v1"
+        },
+        "outcome": {
+          "portId": "cell:scenario:dispatch-pair-replica-leg-a:outcome",
+          "contractId": "dispatch-pair-leg-settlement.v1",
+          "variants": [
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "scenarios#/1"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      },
+      {
+        "cellId": "cell:scenario:dispatch-pair-replica-leg-c",
+        "semanticAddress": "dispatch-pair-replica/scenario/dispatch-pair-replica-leg-c",
+        "altitude": "scenario",
+        "parentCellId": null,
+        "input": {
+          "portId": "cell:scenario:dispatch-pair-replica-leg-c:input",
+          "contractId": "dispatch-pair-demo-request.v1"
+        },
+        "execution": {
+          "kind": "scenario",
+          "authorityId": "dispatch-pair-replica-leg-c.v1",
+          "authorityDigest": "sha256:87c51d63ed74bcf213b3f3185d7c5f46d88fe32567d4df7b3a1bee58bf575e0e",
+          "protocolRef": "cell-execution-protocol.v1"
+        },
+        "outcome": {
+          "portId": "cell:scenario:dispatch-pair-replica-leg-c:outcome",
+          "contractId": "dispatch-pair-leg-settlement.v1",
+          "variants": [
+            "SUCCESS"
+          ]
+        },
+        "sourcePointers": [
+          "scenarios#/2"
+        ],
+        "sourceAuthorityDigests": [
+          "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913"
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "edge:descent-return:dispatch-pair-replica.leg-a.2",
+        "kind": "return",
+        "from": {
+          "cellId": "cell:physical:dispatch-pair-replica.leg-a.2",
+          "portId": "cell:physical:dispatch-pair-replica.leg-a.2:outcome"
+        },
+        "to": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.2",
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-a.2:outcome"
+        },
+        "edgeContractId": "dispatch-pair-leg-settlement.v1",
+        "authorityDigest": "sha256:bc090f694cdfc71b1d93ecce66aa36cf176a84a64ddadee2d417f7ca9354cd93",
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-a/operations/1"
+        ]
+      },
+      {
+        "edgeId": "edge:descent-return:dispatch-pair-replica.leg-c.2",
+        "kind": "return",
+        "from": {
+          "cellId": "cell:physical:dispatch-pair-replica.leg-c.2",
+          "portId": "cell:physical:dispatch-pair-replica.leg-c.2:outcome"
+        },
+        "to": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.2",
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-c.2:outcome"
+        },
+        "edgeContractId": "dispatch-pair-leg-settlement.v1",
+        "authorityDigest": "sha256:95ec8976ec7b4b235a7d693978f675b60a2c1c6e3763800d129fd717fee3ab22",
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-c/operations/1"
+        ]
+      },
+      {
+        "edgeId": "edge:descent:dispatch-pair-replica.leg-a.2",
+        "kind": "sequence",
+        "from": {
+          "cellId": "cell:provider:dispatch-pair-replica.leg-a.2",
+          "portId": "cell:provider:dispatch-pair-replica.leg-a.2:outcome"
+        },
+        "to": {
+          "cellId": "cell:physical:dispatch-pair-replica.leg-a.2",
+          "portId": "cell:physical:dispatch-pair-replica.leg-a.2:input"
+        },
+        "edgeContractId": "dispatch-pair-leg-settlement.v1",
+        "authorityDigest": "sha256:bc090f694cdfc71b1d93ecce66aa36cf176a84a64ddadee2d417f7ca9354cd93",
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-a/operations/1"
+        ]
+      },
+      {
+        "edgeId": "edge:descent:dispatch-pair-replica.leg-c.2",
+        "kind": "sequence",
+        "from": {
+          "cellId": "cell:provider:dispatch-pair-replica.leg-c.2",
+          "portId": "cell:provider:dispatch-pair-replica.leg-c.2:outcome"
+        },
+        "to": {
+          "cellId": "cell:physical:dispatch-pair-replica.leg-c.2",
+          "portId": "cell:physical:dispatch-pair-replica.leg-c.2:input"
+        },
+        "edgeContractId": "dispatch-pair-leg-settlement.v1",
+        "authorityDigest": "sha256:95ec8976ec7b4b235a7d693978f675b60a2c1c6e3763800d129fd717fee3ab22",
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-c/operations/1"
+        ]
+      },
+      {
+        "edgeId": "edge:enter-a",
+        "kind": "broadcast",
+        "from": {
+          "cellId": "cell:scenario:dispatch-pair-replica",
+          "portId": "cell:scenario:dispatch-pair-replica:outcome"
+        },
+        "to": {
+          "cellId": "cell:scenario:dispatch-pair-replica-leg-a",
+          "portId": "cell:scenario:dispatch-pair-replica-leg-a:input"
+        },
+        "edgeContractId": "dispatch-pair-demo-request.v1",
+        "authorityDigest": "sha256:9efb57b01bdeeeb708b2e3a8bc69051270d1c9eb11a10698721dea229e86c829",
+        "sourcePointers": [
+          "transitions#/0"
+        ],
+        "selectsVariant": "SUCCESS",
+        "groupId": "dispatch-pair"
+      },
+      {
+        "edgeId": "edge:enter-p",
+        "kind": "broadcast",
+        "from": {
+          "cellId": "cell:scenario:dispatch-pair-replica",
+          "portId": "cell:scenario:dispatch-pair-replica:outcome"
+        },
+        "to": {
+          "cellId": "cell:scenario:dispatch-pair-replica-leg-c",
+          "portId": "cell:scenario:dispatch-pair-replica-leg-c:input"
+        },
+        "edgeContractId": "dispatch-pair-demo-request.v1",
+        "authorityDigest": "sha256:7416f7a82a0ef59aa0f972729f82dfd2aab5867cdb997c968fb62e569e6422e6",
+        "sourcePointers": [
+          "transitions#/1"
+        ],
+        "selectsVariant": "SUCCESS",
+        "groupId": "dispatch-pair"
+      },
+      {
+        "edgeId": "edge:fail-a",
+        "kind": "failure",
+        "from": {
+          "cellId": "cell:scenario:dispatch-pair-replica-leg-a",
+          "portId": "cell:scenario:dispatch-pair-replica-leg-a:outcome"
+        },
+        "to": {
+          "cellId": "cell:scenario:dispatch-pair-replica-join",
+          "portId": "cell:scenario:dispatch-pair-replica-join:input"
+        },
+        "edgeContractId": "dispatch-pair-leg-settlement.v1",
+        "authorityDigest": "sha256:ae282998b83b932a890a586c2ef33cc47b8bb2df41f9f88bb892fd18d80ddf24",
+        "sourcePointers": [
+          "transitions#/4"
+        ],
+        "selectsVariant": "SUCCESS",
+        "groupId": "collect-pair",
+        "joinSlotId": "a"
+      },
+      {
+        "edgeId": "edge:fail-c",
+        "kind": "failure",
+        "from": {
+          "cellId": "cell:scenario:dispatch-pair-replica-leg-c",
+          "portId": "cell:scenario:dispatch-pair-replica-leg-c:outcome"
+        },
+        "to": {
+          "cellId": "cell:scenario:dispatch-pair-replica-join",
+          "portId": "cell:scenario:dispatch-pair-replica-join:input"
+        },
+        "edgeContractId": "dispatch-pair-leg-settlement.v1",
+        "authorityDigest": "sha256:e898224aad9c9fc3e5d3f5ec30a72531ef83a483e38416e0ee423171ce7a9bed",
+        "sourcePointers": [
+          "transitions#/5"
+        ],
+        "selectsVariant": "SUCCESS",
+        "groupId": "collect-pair",
+        "joinSlotId": "c"
+      },
+      {
+        "edgeId": "edge:return:cell:mechanic:dispatch-pair-replica.join.1:expression:cell:mechanic:dispatch-pair-replica.join.1:0",
+        "kind": "return",
+        "from": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.join.1:expression",
+          "portId": "cell:mechanic:dispatch-pair-replica.join.1:expression:outcome"
+        },
+        "to": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.join.1",
+          "portId": "cell:mechanic:dispatch-pair-replica.join.1:outcome"
+        },
+        "edgeContractId": "dispatch-pair-leg-settlement.v1",
+        "authorityDigest": "sha256:53f0bba79277b6a8d7845efa84e16c04612ad5d4688cd99927d44586112efb0c",
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-join/operations/0"
+        ]
+      },
+      {
+        "edgeId": "edge:return:cell:mechanic:dispatch-pair-replica.leg-a.1:expression:cell:mechanic:dispatch-pair-replica.leg-a.1:0",
+        "kind": "return",
+        "from": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.1:expression",
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-a.1:expression:outcome"
+        },
+        "to": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.1",
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-a.1:outcome"
+        },
+        "edgeContractId": "semantic-value.v1",
+        "authorityDigest": "sha256:63b0f0859741ef9e8a043ddaa2bda63f284ae53f67ba7c2f51d8b9343424baf3",
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-a/operations/0"
+        ]
+      },
+      {
+        "edgeId": "edge:return:cell:mechanic:dispatch-pair-replica.leg-c.1:expression:cell:mechanic:dispatch-pair-replica.leg-c.1:0",
+        "kind": "return",
+        "from": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.1:expression",
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-c.1:expression:outcome"
+        },
+        "to": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.1",
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-c.1:outcome"
+        },
+        "edgeContractId": "semantic-value.v1",
+        "authorityDigest": "sha256:cab6f9bf8210b154aeda852163b6e146f887c10128b64b8057bddc4fdf0c509f",
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-c/operations/0"
+        ]
+      },
+      {
+        "edgeId": "edge:return:cell:mechanic:dispatch-pair-replica.root.1:expression:cell:mechanic:dispatch-pair-replica.root.1:0",
+        "kind": "return",
+        "from": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.root.1:expression",
+          "portId": "cell:mechanic:dispatch-pair-replica.root.1:expression:outcome"
+        },
+        "to": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.root.1",
+          "portId": "cell:mechanic:dispatch-pair-replica.root.1:outcome"
+        },
+        "edgeContractId": "dispatch-pair-demo-request.v1",
+        "authorityDigest": "sha256:2b7e06dae87b5cbdf68951deb420dbed19f47e030c1e0baa1b43739917bf6e9f",
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica/operations/0"
+        ]
+      },
+      {
+        "edgeId": "edge:return:dispatch-pair-replica",
+        "kind": "return",
+        "from": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.root.1",
+          "portId": "cell:mechanic:dispatch-pair-replica.root.1:outcome"
+        },
+        "to": {
+          "cellId": "cell:scenario:dispatch-pair-replica",
+          "portId": "cell:scenario:dispatch-pair-replica:outcome"
+        },
+        "edgeContractId": "dispatch-pair-demo-request.v1",
+        "authorityDigest": "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913",
+        "sourcePointers": [
+          "scenarios#/0"
+        ]
+      },
+      {
+        "edgeId": "edge:return:dispatch-pair-replica-join",
+        "kind": "return",
+        "from": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.join.1",
+          "portId": "cell:mechanic:dispatch-pair-replica.join.1:outcome"
+        },
+        "to": {
+          "cellId": "cell:scenario:dispatch-pair-replica-join",
+          "portId": "cell:scenario:dispatch-pair-replica-join:outcome"
+        },
+        "edgeContractId": "dispatch-pair-leg-settlement.v1",
+        "authorityDigest": "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913",
+        "sourcePointers": [
+          "scenarios#/3"
+        ]
+      },
+      {
+        "edgeId": "edge:return:dispatch-pair-replica-leg-a",
+        "kind": "return",
+        "from": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.2",
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-a.2:outcome"
+        },
+        "to": {
+          "cellId": "cell:scenario:dispatch-pair-replica-leg-a",
+          "portId": "cell:scenario:dispatch-pair-replica-leg-a:outcome"
+        },
+        "edgeContractId": "dispatch-pair-leg-settlement.v1",
+        "authorityDigest": "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913",
+        "sourcePointers": [
+          "scenarios#/1"
+        ]
+      },
+      {
+        "edgeId": "edge:return:dispatch-pair-replica-leg-c",
+        "kind": "return",
+        "from": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.2",
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-c.2:outcome"
+        },
+        "to": {
+          "cellId": "cell:scenario:dispatch-pair-replica-leg-c",
+          "portId": "cell:scenario:dispatch-pair-replica-leg-c:outcome"
+        },
+        "edgeContractId": "dispatch-pair-leg-settlement.v1",
+        "authorityDigest": "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913",
+        "sourcePointers": [
+          "scenarios#/2"
+        ]
+      },
+      {
+        "edgeId": "edge:sequence:dispatch-pair-replica-leg-a:1",
+        "kind": "sequence",
+        "from": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.1",
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-a.1:outcome"
+        },
+        "to": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.2",
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-a.2:input"
+        },
+        "edgeContractId": "semantic-value.v1",
+        "authorityDigest": "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913",
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-a"
+        ]
+      },
+      {
+        "edgeId": "edge:sequence:dispatch-pair-replica-leg-c:1",
+        "kind": "sequence",
+        "from": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.1",
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-c.1:outcome"
+        },
+        "to": {
+          "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.2",
+          "portId": "cell:mechanic:dispatch-pair-replica.leg-c.2:input"
+        },
+        "edgeContractId": "semantic-value.v1",
+        "authorityDigest": "sha256:e0a8e6622241c6d6d8ddd4024b54c3f46c7907562425580120638775ab304913",
+        "sourcePointers": [
+          "executionAuthorities/dispatch-pair-replica-leg-c"
+        ]
+      },
+      {
+        "edgeId": "edge:settle-a",
+        "kind": "join",
+        "from": {
+          "cellId": "cell:scenario:dispatch-pair-replica-leg-a",
+          "portId": "cell:scenario:dispatch-pair-replica-leg-a:outcome"
+        },
+        "to": {
+          "cellId": "cell:scenario:dispatch-pair-replica-join",
+          "portId": "cell:scenario:dispatch-pair-replica-join:input"
+        },
+        "edgeContractId": "dispatch-pair-leg-settlement.v1",
+        "authorityDigest": "sha256:1336a18035150fff8dcf0682b3eb774f31c08a944a56d4bc96b2f87655b5716e",
+        "sourcePointers": [
+          "transitions#/2"
+        ],
+        "selectsVariant": "SUCCESS",
+        "groupId": "collect-pair",
+        "joinSlotId": "a"
+      },
+      {
+        "edgeId": "edge:settle-c",
+        "kind": "join",
+        "from": {
+          "cellId": "cell:scenario:dispatch-pair-replica-leg-c",
+          "portId": "cell:scenario:dispatch-pair-replica-leg-c:outcome"
+        },
+        "to": {
+          "cellId": "cell:scenario:dispatch-pair-replica-join",
+          "portId": "cell:scenario:dispatch-pair-replica-join:input"
+        },
+        "edgeContractId": "dispatch-pair-leg-settlement.v1",
+        "authorityDigest": "sha256:db01973af8260d3ea3f1f1399f7c7f78c8a6740ef5fd024401e19321ca7b3b94",
+        "sourcePointers": [
+          "transitions#/3"
+        ],
+        "selectsVariant": "SUCCESS",
+        "groupId": "collect-pair",
+        "joinSlotId": "c"
+      }
+    ],
+    "decompositions": [
+      {
+        "parentCellId": "cell:mechanic:dispatch-pair-replica.join.1",
+        "entryCellIds": [
+          "cell:mechanic:dispatch-pair-replica.join.1:expression"
+        ],
+        "exitCellIds": [
+          "cell:mechanic:dispatch-pair-replica.join.1:expression"
+        ],
+        "returnBindingAuthorityId": "binding:return:cell:mechanic:dispatch-pair-replica.join.1"
+      },
+      {
+        "parentCellId": "cell:mechanic:dispatch-pair-replica.leg-a.1",
+        "entryCellIds": [
+          "cell:mechanic:dispatch-pair-replica.leg-a.1:expression"
+        ],
+        "exitCellIds": [
+          "cell:mechanic:dispatch-pair-replica.leg-a.1:expression"
+        ],
+        "returnBindingAuthorityId": "binding:return:cell:mechanic:dispatch-pair-replica.leg-a.1"
+      },
+      {
+        "parentCellId": "cell:mechanic:dispatch-pair-replica.leg-a.2",
+        "entryCellIds": [
+          "cell:provider:dispatch-pair-replica.leg-a.2"
+        ],
+        "exitCellIds": [
+          "cell:physical:dispatch-pair-replica.leg-a.2"
+        ],
+        "returnBindingAuthorityId": "binding:return:cell:mechanic:dispatch-pair-replica.leg-a.2"
+      },
+      {
+        "parentCellId": "cell:mechanic:dispatch-pair-replica.leg-c.1",
+        "entryCellIds": [
+          "cell:mechanic:dispatch-pair-replica.leg-c.1:expression"
+        ],
+        "exitCellIds": [
+          "cell:mechanic:dispatch-pair-replica.leg-c.1:expression"
+        ],
+        "returnBindingAuthorityId": "binding:return:cell:mechanic:dispatch-pair-replica.leg-c.1"
+      },
+      {
+        "parentCellId": "cell:mechanic:dispatch-pair-replica.leg-c.2",
+        "entryCellIds": [
+          "cell:provider:dispatch-pair-replica.leg-c.2"
+        ],
+        "exitCellIds": [
+          "cell:physical:dispatch-pair-replica.leg-c.2"
+        ],
+        "returnBindingAuthorityId": "binding:return:cell:mechanic:dispatch-pair-replica.leg-c.2"
+      },
+      {
+        "parentCellId": "cell:mechanic:dispatch-pair-replica.root.1",
+        "entryCellIds": [
+          "cell:mechanic:dispatch-pair-replica.root.1:expression"
+        ],
+        "exitCellIds": [
+          "cell:mechanic:dispatch-pair-replica.root.1:expression"
+        ],
+        "returnBindingAuthorityId": "binding:return:cell:mechanic:dispatch-pair-replica.root.1"
+      },
+      {
+        "parentCellId": "cell:scenario:dispatch-pair-replica",
+        "entryCellIds": [
+          "cell:mechanic:dispatch-pair-replica.root.1"
+        ],
+        "exitCellIds": [
+          "cell:mechanic:dispatch-pair-replica.root.1"
+        ],
+        "returnBindingAuthorityId": "binding:return:dispatch-pair-replica"
+      },
+      {
+        "parentCellId": "cell:scenario:dispatch-pair-replica-join",
+        "entryCellIds": [
+          "cell:mechanic:dispatch-pair-replica.join.1"
+        ],
+        "exitCellIds": [
+          "cell:mechanic:dispatch-pair-replica.join.1"
+        ],
+        "returnBindingAuthorityId": "binding:return:dispatch-pair-replica-join"
+      },
+      {
+        "parentCellId": "cell:scenario:dispatch-pair-replica-leg-a",
+        "entryCellIds": [
+          "cell:mechanic:dispatch-pair-replica.leg-a.1"
+        ],
+        "exitCellIds": [
+          "cell:mechanic:dispatch-pair-replica.leg-a.2"
+        ],
+        "returnBindingAuthorityId": "binding:return:dispatch-pair-replica-leg-a"
+      },
+      {
+        "parentCellId": "cell:scenario:dispatch-pair-replica-leg-c",
+        "entryCellIds": [
+          "cell:mechanic:dispatch-pair-replica.leg-c.1"
+        ],
+        "exitCellIds": [
+          "cell:mechanic:dispatch-pair-replica.leg-c.2"
+        ],
+        "returnBindingAuthorityId": "binding:return:dispatch-pair-replica-leg-c"
+      }
+    ],
+    "edgeGroups": [
+      {
+        "groupId": "collect-pair",
+        "kind": "join",
+        "policy": "all-required",
+        "edgeIds": [
+          "edge:settle-a",
+          "edge:settle-c"
+        ],
+        "joinCellId": "cell:scenario:dispatch-pair-replica-join",
+        "requiredSlotIds": [
+          "a",
+          "c"
+        ]
+      },
+      {
+        "groupId": "dispatch-pair",
+        "kind": "broadcast",
+        "policy": "all",
+        "edgeIds": [
+          "edge:enter-a",
+          "edge:enter-p"
+        ],
+        "dispatchAuthorityId": "dispatch-pair.v1",
+        "completionJoinGroupId": "collect-pair"
+      }
+    ],
+    "recurrenceAuthorities": [],
+    "requiredProviderSlots": [
+      {
+        "slotId": "slot:cell:physical:dispatch-pair-replica.leg-a.2",
+        "cellId": "cell:physical:dispatch-pair-replica.leg-a.2",
+        "mechanicId": "sda-governed-http-exchange-port.v1",
+        "profileConstraints": [
+          "profile-bound"
+        ]
+      },
+      {
+        "slotId": "slot:cell:physical:dispatch-pair-replica.leg-c.2",
+        "cellId": "cell:physical:dispatch-pair-replica.leg-c.2",
+        "mechanicId": "sda-governed-http-exchange-port.v1",
+        "profileConstraints": [
+          "profile-bound"
+        ]
+      },
+      {
+        "slotId": "slot:cell:provider:dispatch-pair-replica.leg-a.2",
+        "cellId": "cell:provider:dispatch-pair-replica.leg-a.2",
+        "mechanicId": "sda-governed-http-exchange-port.v1",
+        "profileConstraints": [
+          "profile-bound"
+        ]
+      },
+      {
+        "slotId": "slot:cell:provider:dispatch-pair-replica.leg-c.2",
+        "cellId": "cell:provider:dispatch-pair-replica.leg-c.2",
+        "mechanicId": "sda-governed-http-exchange-port.v1",
+        "profileConstraints": [
+          "profile-bound"
+        ]
+      },
+      {
+        "slotId": "slot:dispatch-pair-replica.join.1",
+        "cellId": "cell:mechanic:dispatch-pair-replica.join.1",
+        "mechanicId": "sda-authority-transformation-port.v1",
+        "profileConstraints": [
+          "profile-bound"
+        ]
+      },
+      {
+        "slotId": "slot:dispatch-pair-replica.leg-a.1",
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.1",
+        "mechanicId": "sda-authority-transformation-port.v1",
+        "profileConstraints": [
+          "profile-bound"
+        ]
+      },
+      {
+        "slotId": "slot:dispatch-pair-replica.leg-a.2",
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.2",
+        "mechanicId": "sda-governed-http-exchange-port.v1",
+        "profileConstraints": [
+          "profile-bound"
+        ]
+      },
+      {
+        "slotId": "slot:dispatch-pair-replica.leg-c.1",
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.1",
+        "mechanicId": "sda-authority-transformation-port.v1",
+        "profileConstraints": [
+          "profile-bound"
+        ]
+      },
+      {
+        "slotId": "slot:dispatch-pair-replica.leg-c.2",
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.2",
+        "mechanicId": "sda-governed-http-exchange-port.v1",
+        "profileConstraints": [
+          "profile-bound"
+        ]
+      },
+      {
+        "slotId": "slot:dispatch-pair-replica.root.1",
+        "cellId": "cell:mechanic:dispatch-pair-replica.root.1",
+        "mechanicId": "sda-authority-transformation-port.v1",
+        "profileConstraints": [
+          "profile-bound"
+        ]
+      },
+      {
+        "slotId": "slot:mechanic:dispatch-pair-replica.join.1:expression",
+        "cellId": "cell:mechanic:dispatch-pair-replica.join.1:expression",
+        "mechanicId": "path",
+        "profileConstraints": [
+          "deterministic",
+          "target-neutral"
+        ]
+      },
+      {
+        "slotId": "slot:mechanic:dispatch-pair-replica.leg-a.1:expression",
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.1:expression",
+        "mechanicId": "literal",
+        "profileConstraints": [
+          "deterministic",
+          "target-neutral"
+        ]
+      },
+      {
+        "slotId": "slot:mechanic:dispatch-pair-replica.leg-c.1:expression",
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.1:expression",
+        "mechanicId": "literal",
+        "profileConstraints": [
+          "deterministic",
+          "target-neutral"
+        ]
+      },
+      {
+        "slotId": "slot:mechanic:dispatch-pair-replica.root.1:expression",
+        "cellId": "cell:mechanic:dispatch-pair-replica.root.1:expression",
+        "mechanicId": "path",
+        "profileConstraints": [
+          "deterministic",
+          "target-neutral"
+        ]
+      }
+    ],
+    "requiredExecutionFeatures": [
+      "declared-concurrent-dispatch.v1"
+    ],
+    "readyArbitration": "causal-activation-order.v1",
+    "executionBudget": {
+      "maximumInFlightEffects": 2,
+      "deadlineMs": 30000
+    },
+    "dispatchAuthorities": [
+      {
+        "dispatchAuthorityId": "dispatch-pair.v1",
+        "mode": "concurrent",
+        "legCount": 2,
+        "maximumActiveBranches": 2,
+        "maximumInFlightEffects": 2,
+        "readyOrder": "declared-edge-order",
+        "branchFailure": "collect",
+        "ownership": "join-before-return"
+      }
+    ]
+  },
+  "canonicalGraphDigest": "sha256:4dba1d2741ea0041026afe1bd9c64d5fce43b7a8e36ef5476da85912a460fe65",
+  "realizationOverlay": {
+    "overlayType": "execution-graph-realization-overlay.v1",
+    "overlayId": "overlay:graph:dispatch-pair-replica:node",
+    "graphId": "graph:dispatch-pair-replica",
+    "canonicalGraphDigest": "sha256:4dba1d2741ea0041026afe1bd9c64d5fce43b7a8e36ef5476da85912a460fe65",
+    "targetId": "node",
+    "providerBindings": [
+      {
+        "slotId": "slot:cell:physical:dispatch-pair-replica.leg-a.2",
+        "cellId": "cell:physical:dispatch-pair-replica.leg-a.2",
+        "mechanicId": "sda-governed-http-exchange-port.v1",
+        "providerProfileId": "harness:slot:cell:physical:dispatch-pair-replica.leg-a.2",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:cell:physical:dispatch-pair-replica.leg-c.2",
+        "cellId": "cell:physical:dispatch-pair-replica.leg-c.2",
+        "mechanicId": "sda-governed-http-exchange-port.v1",
+        "providerProfileId": "harness:slot:cell:physical:dispatch-pair-replica.leg-c.2",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:cell:provider:dispatch-pair-replica.leg-a.2",
+        "cellId": "cell:provider:dispatch-pair-replica.leg-a.2",
+        "mechanicId": "sda-governed-http-exchange-port.v1",
+        "providerProfileId": "harness:slot:cell:provider:dispatch-pair-replica.leg-a.2",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:cell:provider:dispatch-pair-replica.leg-c.2",
+        "cellId": "cell:provider:dispatch-pair-replica.leg-c.2",
+        "mechanicId": "sda-governed-http-exchange-port.v1",
+        "providerProfileId": "harness:slot:cell:provider:dispatch-pair-replica.leg-c.2",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:dispatch-pair-replica.join.1",
+        "cellId": "cell:mechanic:dispatch-pair-replica.join.1",
+        "mechanicId": "sda-authority-transformation-port.v1",
+        "providerProfileId": "harness:slot:dispatch-pair-replica.join.1",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:dispatch-pair-replica.leg-a.1",
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.1",
+        "mechanicId": "sda-authority-transformation-port.v1",
+        "providerProfileId": "harness:slot:dispatch-pair-replica.leg-a.1",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:dispatch-pair-replica.leg-a.2",
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.2",
+        "mechanicId": "sda-governed-http-exchange-port.v1",
+        "providerProfileId": "harness:slot:dispatch-pair-replica.leg-a.2",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:dispatch-pair-replica.leg-c.1",
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.1",
+        "mechanicId": "sda-authority-transformation-port.v1",
+        "providerProfileId": "harness:slot:dispatch-pair-replica.leg-c.1",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:dispatch-pair-replica.leg-c.2",
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.2",
+        "mechanicId": "sda-governed-http-exchange-port.v1",
+        "providerProfileId": "harness:slot:dispatch-pair-replica.leg-c.2",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:dispatch-pair-replica.root.1",
+        "cellId": "cell:mechanic:dispatch-pair-replica.root.1",
+        "mechanicId": "sda-authority-transformation-port.v1",
+        "providerProfileId": "harness:slot:dispatch-pair-replica.root.1",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:mechanic:dispatch-pair-replica.join.1:expression",
+        "cellId": "cell:mechanic:dispatch-pair-replica.join.1:expression",
+        "mechanicId": "path",
+        "providerProfileId": "harness:slot:mechanic:dispatch-pair-replica.join.1:expression",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:mechanic:dispatch-pair-replica.leg-a.1:expression",
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-a.1:expression",
+        "mechanicId": "literal",
+        "providerProfileId": "harness:slot:mechanic:dispatch-pair-replica.leg-a.1:expression",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:mechanic:dispatch-pair-replica.leg-c.1:expression",
+        "cellId": "cell:mechanic:dispatch-pair-replica.leg-c.1:expression",
+        "mechanicId": "literal",
+        "providerProfileId": "harness:slot:mechanic:dispatch-pair-replica.leg-c.1:expression",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      },
+      {
+        "slotId": "slot:mechanic:dispatch-pair-replica.root.1:expression",
+        "cellId": "cell:mechanic:dispatch-pair-replica.root.1:expression",
+        "mechanicId": "path",
+        "providerProfileId": "harness:slot:mechanic:dispatch-pair-replica.root.1:expression",
+        "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "implementationRef": "dispatch-pair-replica-harness"
+      }
+    ],
+    "physicalCells": [],
+    "physicalEdges": []
+  }
+}

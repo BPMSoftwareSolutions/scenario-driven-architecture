@@ -1,0 +1,61 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-graph-scheduler-monotonic.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario_kernel.platform.execution_graph",
+      "providerExport": "SemanticExecutionGraphScheduler",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "plan"
+        },
+        {
+          "stubs": {
+            "host:effect-provider": {
+              "id": "provider",
+              "answers": {
+                "from": "configuration",
+                "path": "answers"
+              }
+            }
+          }
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        },
+        {
+          "clock": {
+            "id": "monotonic",
+            "instants": [
+              0
+            ]
+          }
+        }
+      ],
+      "invoke": "execute",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "from": "configuration",
+          "path": "rootExecutionId"
+        }
+      ]
+    }
+  ]
+}

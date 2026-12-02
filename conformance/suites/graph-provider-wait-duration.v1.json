@@ -1,0 +1,89 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-provider-wait-duration.v1",
+  "operation": "sda-kernel-graph-scheduler-monotonic.v1",
+  "subject": {
+    "meaning": "A scheduler constructed with a provider per profile and a declared monotonic clock runs the host-effect fixture: a scenario cell decomposed into one operation cell bound to the host effect provider.",
+    "rule": "A cell's durationMilliseconds is the monotonic time from its start to its settlement, and a decomposed parent retains its child's provider wait across the return edge: the provider's 50 ms is the duration of both the operation cell and the scenario cell that encloses it."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "fixture": {
+      "file": "conformance/execution-graph/fixtures/graph-host-effect.plan.v3.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "the-wait-is-a-declared-clock",
+      "question": "node held the provider wait with a hand-written clock the provider advanced. How is it held here?",
+      "ruling": "The monotonic clock is a declared clock that reads 0 until the provider's answer advances it by 50 ms; every other reading repeats, so each duration is the clock's difference across the provider call, never a wall-clock reading.",
+      "rationale": "The scheduler takes its monotonic clock as an injection point in every kernel that stamps durations."
+    },
+    {
+      "id": "kernels-that-stamp-durations",
+      "question": "java and go stamp no timing members on testimony (the contract declares startedAt, completedAt and durationMilliseconds optional). Which kernels bind this?",
+      "ruling": "node, python and csharp, the kernels that stamp durationMilliseconds. java and go are not embodied: a duration they do not stamp cannot be held (Defects, java and go stamp no timing on testimony).",
+      "rationale": "The duration is the subject of the rule; a projection that dropped it would hold nothing."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-decomposed-parent-retains-the-provider-wait",
+      "purpose": "The host effect provider's 50 ms is the duration of its operation cell and of the decomposed scenario cell around it.",
+      "configuration": {
+        "value": {
+          "plan": {
+            "$document": "fixture",
+            "path": "plan"
+          },
+          "rootExecutionId": {
+            "$document": "fixture",
+            "path": "rootExecutionId"
+          },
+          "answers": [
+            {
+              "advance": {
+                "monotonic": 50
+              },
+              "value": {
+                "outcomeValue": {
+                  "value": "graph-host-effect"
+                },
+                "outcomeVariant": "SUCCESS"
+              }
+            }
+          ]
+        }
+      },
+      "observe": [
+        "disposition",
+        "cellTestimony.0.cellId",
+        "cellTestimony.0.durationMilliseconds",
+        "cellTestimony.1.cellId",
+        "cellTestimony.1.durationMilliseconds",
+        "cellTestimony.2"
+      ],
+      "steps": [
+        {
+          "input": {
+            "$document": "fixture",
+            "path": "input"
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "cellTestimony.0.cellId": "cell:operation:invoke-effect",
+              "cellTestimony.0.durationMilliseconds": 50,
+              "cellTestimony.1.cellId": "cell:scenario:graph-host-effect",
+              "cellTestimony.1.durationMilliseconds": 50,
+              "cellTestimony.2": null
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

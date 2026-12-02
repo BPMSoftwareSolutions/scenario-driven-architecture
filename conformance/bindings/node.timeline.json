@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-graph-scheduler-monotonic.v1",
+      "effectClassification": "observation",
+      "providerModule": "runtimes/node/semantic-execution-graph/scheduler.js",
+      "providerExport": "GraphTokenScheduler",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "plan"
+        },
+        {
+          "object": {
+            "providers": {
+              "stubs": {
+                "host:effect-provider": {
+                  "id": "provider",
+                  "answers": {
+                    "from": "configuration",
+                    "path": "answers"
+                  },
+                  "async": true
+                }
+              }
+            },
+            "rootExecutionId": {
+              "from": "configuration",
+              "path": "rootExecutionId"
+            },
+            "monotonic": {
+              "clock": {
+                "id": "monotonic",
+                "instants": [
+                  0
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "invoke": "execute",
+      "arguments": [
+        {
+          "from": "input"
+        }
+      ]
+    }
+  ]
+}
