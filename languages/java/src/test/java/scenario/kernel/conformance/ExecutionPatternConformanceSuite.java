@@ -1,7 +1,5 @@
 package scenario.kernel.conformance;
 
-import static scenario.kernel.conformance.Conformance.array;
-import static scenario.kernel.conformance.Conformance.assertEquals;
 import static scenario.kernel.conformance.Conformance.assertJson;
 import static scenario.kernel.conformance.Conformance.check;
 import static scenario.kernel.conformance.Conformance.expectThrows;
@@ -12,9 +10,7 @@ import java.io.OutputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URI;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,20 +28,15 @@ import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
 import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
-import scenario.kernel.adapters.JsonDocuments;
 import scenario.kernel.platform.ExecutionPatternResolvers;
 import scenario.kernel.platform.ExecutionPatternResolvers.CodegenContext;
-import scenario.kernel.platform.ExecutionPatternResolvers.Resolver;
 
 /**
  * The execution-pattern cases that are not yet vectors. Every other rule of the
  * execute-mode and codegen-mode resolvers is a vector of
  * conformance/suites/execution-pattern*.v1.json, held on every kernel through
- * its bridge. What stays: a walker cancelled after the first iteration (a
- * declared stub cannot answer cancelled() false and then true until stub
- * answers can be selected by call index), and codegen emit-and-run, which
- * compiles the emitted Java with the platform compiler and proves it runs to the
- * execute outcome.
+ * its bridge. What stays is codegen emit-and-run, which compiles the emitted
+ * Java with the platform compiler and proves it runs to the execute outcome.
  */
 public final class ExecutionPatternConformanceSuite {
 
@@ -58,7 +49,6 @@ public final class ExecutionPatternConformanceSuite {
     }
 
     public static void register(Conformance suite) {
-        midRunCancellation(suite);
         codegenResolvers(suite);
     }
 
@@ -186,23 +176,6 @@ public final class ExecutionPatternConformanceSuite {
     private static void refuses(String code, Conformance.Case body) {
         IllegalStateException error = expectThrows(IllegalStateException.class, body, "expected " + code);
         check(String.valueOf(error.getMessage()).contains(code), "expected " + code + ", got " + error.getMessage());
-    }
-
-    private static void midRunCancellation(Conformance suite) {
-        for (String policy : List.of("immediate", "route-cancelled")) {
-            suite.run("recurrence " + policy + " cancellation stops at the iteration boundary", () -> {
-                AtomicBoolean cancelled = new AtomicBoolean(false);
-                FakeContext context = new FakeContext(handlers("cell:loop", (Behavior) (value, options) -> {
-                    cancelled.set(true);
-                    return out(obj("count", 1), "CONTINUE");
-                }), cancelled::get);
-                Map<String, Object> result = ExecutionPatternResolvers.RECURRENCE.apply(pattern("recurrence",
-                    "participantCellIds", list("cell:loop"),
-                    "recurrence", recurrence(list("CONTINUE"), 3, policy)), obj("count", 0), context);
-                assertJson(out(obj("count", 1), "CANCELLED", "cancelled"), result, "outcome");
-                assertEquals(1, context.calls.size(), "calls");
-            });
-        }
     }
 
     // ------------------------------------------------------------------ codegen cases

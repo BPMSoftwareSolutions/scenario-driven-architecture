@@ -63,12 +63,6 @@
       "rationale": "Three kernels agree."
     },
     {
-      "id": "mid-run-cancellation",
-      "question": "A walker that becomes cancelled after the first iteration (immediate and route-cancelled policies stop at the next iteration boundary).",
-      "ruling": "Not here: a declared stub answers cancelled() from a table matched by its arguments, which are always empty, so it cannot answer false and then true. Those cases stay native in python and java until stub answers can be selected by call index.",
-      "rationale": "The answer-by-call-index piece of the stub protocol has not landed."
-    },
-    {
       "id": "go-not-embodied",
       "question": "go?",
       "ruling": "go embodies no execution-pattern resolvers, so it binds nothing here.",
@@ -2540,6 +2534,251 @@
             "value": {
               "value": {
                 "count": 1
+              },
+              "variant": "CANCELLED",
+              "disposition": "cancelled",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-cancelled-after-an-iteration-immediate",
+      "purpose": "Under immediate cancellation a walker cancelled during an iteration ends the recurrence at the next iteration boundary, answering the carried value as cancelled without a further step.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-cancelled-after-an-iteration-immediate",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "count": 0
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 0
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 1
+                    },
+                    "variant": "continue",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "cancelled": [
+                {
+                  "call": 0,
+                  "value": false
+                },
+                {
+                  "call": 1,
+                  "value": true
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "count": 1
+              },
+              "variant": "CANCELLED",
+              "disposition": "cancelled",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-cancelled-after-an-iteration-route-cancelled",
+      "purpose": "Under route-cancelled cancellation a walker cancelled during an iteration ends the recurrence at the next iteration boundary, answering the carried value as cancelled without a further step.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-cancelled-after-an-iteration-route-cancelled",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 3,
+            "cancellationPolicy": "route-cancelled"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "count": 0
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 0
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 1
+                    },
+                    "variant": "continue",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "cancelled": [
+                {
+                  "call": 0,
+                  "value": false
+                },
+                {
+                  "call": 1,
+                  "value": true
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "count": 1
+              },
+              "variant": "CANCELLED",
+              "disposition": "cancelled",
+              "routes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "recurrence-cancelled-after-an-iteration-complete-current",
+      "purpose": "Under complete-current cancellation a walker cancelled during an iteration still steps the next iteration through, and its value is answered as cancelled.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:recurrence-cancelled-after-an-iteration-complete-current",
+          "patternType": "recurrence",
+          "participantCellIds": [
+            "cell:loop"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "recurrence": {
+            "continuationVariants": [
+              "continue"
+            ],
+            "stopVariant": "stop",
+            "maximumIterations": 3,
+            "cancellationPolicy": "complete-current"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "count": 0
+            },
+            "walker": {
+              "step": [
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 0
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 1
+                    },
+                    "variant": "continue",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                },
+                {
+                  "match": [
+                    "cell:loop",
+                    {
+                      "count": 1
+                    },
+                    null
+                  ],
+                  "value": {
+                    "value": {
+                      "count": 2
+                    },
+                    "variant": "stop",
+                    "disposition": "completed",
+                    "routes": []
+                  }
+                }
+              ],
+              "cancelled": [
+                {
+                  "call": 0,
+                  "value": false
+                },
+                {
+                  "call": 1,
+                  "value": true
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "value": {
+                "count": 2
               },
               "variant": "CANCELLED",
               "disposition": "cancelled",

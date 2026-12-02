@@ -2,14 +2,8 @@
 
 Every other rule of the execute-mode and codegen-mode resolvers is a vector of
 conformance/suites/execution-pattern*.v1.json, held on every kernel through its
-bridge. What stays here:
-
-- a walker that becomes cancelled after the first iteration: a declared stub
-  answers cancelled() from a table matched by its (empty) arguments, so it
-  cannot answer false and then true until stub answers can be selected by call
-  index;
-- codegen emit-and-run: the emitted python must be evaluated to show it runs to
-  the execute outcome.
+bridge. What stays here is codegen emit-and-run: the emitted python must be
+evaluated to show it runs to the execute outcome.
 """
 
 from __future__ import annotations
@@ -72,30 +66,6 @@ class _FakeContext(dict[str, Any]):
 
     def _step_many(self, cell_ids: list[str], input_value: Any) -> list[dict[str, Any]]:
         return [self._step(cell_id, input_value) for cell_id in cell_ids]
-
-
-@pytest.mark.parametrize("policy", ["immediate", "route-cancelled"])
-def test_recurrence_cancelled_after_an_iteration_stops_at_the_iteration_boundary(policy: str) -> None:
-    state = {"cancelled": False}
-
-    def loop(value: Any, _: Any) -> dict[str, Any]:
-        state["cancelled"] = True
-        return _outcome({"count": 1}, "continue")
-
-    context = _FakeContext({"cell:loop": loop}, cancelled=lambda: state["cancelled"])
-    instance = _pattern(
-        "recurrence",
-        participantCellIds=["cell:loop"],
-        recurrence={
-            "continuationVariants": ["continue"],
-            "stopVariant": "stop",
-            "maximumIterations": 3,
-            "cancellationPolicy": policy,
-        },
-    )
-    result = execute_recurrence.execute(instance, {"count": 0}, context)
-    assert result == _outcome({"count": 1}, "CANCELLED", "cancelled")
-    assert len(context.calls) == 1
 
 
 def _codegen_ref(cell_id: str) -> str:

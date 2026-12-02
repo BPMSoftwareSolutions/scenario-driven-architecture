@@ -72,7 +72,8 @@ func repositoryRoot(t *testing.T) string {
 
 // The shared fixtures' dispositions, calls and results are the scenario-execution
 // suites (conformance/suites/scenario-execution*.v1.json). What stays here is the
-// observation trace each run emits, until the observer protocol carries emissions.
+// observation trace each run emits: every observation carries ObservedAt, a
+// reading of the kernel's own clock, so it waits on the clock becoming a host port.
 func TestSharedExecutionVectorTrace(t *testing.T) {
 	runSharedExecutionVector(t, func(validator execution.ContractValidator, resolver execution.ExecutionAuthorityResolver, executor execution.SemanticExecutor, observer execution.ExecutionObserver) scenarioExecutor {
 		return kernel.New(validator, resolver, executor, kernel.CanonicalDispositionResolver{}, observer)

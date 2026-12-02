@@ -3,9 +3,10 @@
 Every fixture's execution, its disposition and the calls its ports receive are
 held on every kernel by conformance/suites/scenario-execution*.v1.json. What
 stays here is the trace the kernel emits through its observer (step order,
-lineage, sequence, terminal status), which waits on the observer protocol that
-will carry emissions to the conformance driver. The ports answer as each fixture
-prescribes, through the same JSON entry the suites bind.
+lineage, sequence, terminal status): every observation carries observedAt, a
+reading of the kernel's own clock, so it waits on the clock becoming a host
+port. The ports answer as each fixture prescribes, through the same JSON entry
+the suites bind.
 """
 
 from __future__ import annotations

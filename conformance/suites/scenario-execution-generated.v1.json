@@ -73,8 +73,8 @@
     {
       "id": "observation-trace",
       "question": "The native tests also held each run's observation trace (canonical step order, lineage, sequence, terminal status).",
-      "ruling": "Not here yet: the trace is an emission through the observer port with a clock reading, which the observer protocol (observed emissions, sequence, clock) will carry. The entries accept an observer (python, node and csharp take it as an optional last argument; java and go discard observations) so a binding can pass the sink when it lands. Until then the trace assertions are recorded in docs/testing.md as waiting on it.",
-      "rationale": "Request §10 unit 4 owns emissions."
+      "ruling": "Not here yet: every observation carries observedAt, a reading the kernels take from their own clock (only node takes a clock port), so no declared observed emission can equal it. The trace stays in the native tests, which run through these same entries with an observer (python, node and csharp take it as an optional last argument; java and go discard observations), until the clock is a host port of every kernel; then a binding passes an observer and a clock stub and the trace is the step's observed.",
+      "rationale": "Request §10 unit 4: emission instants need the clock as a host port."
     },
     {
       "id": "cancellation",

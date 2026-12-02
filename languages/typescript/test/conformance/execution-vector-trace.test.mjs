@@ -3,10 +3,11 @@
 // Every fixture's execution, its disposition and the calls its ports receive
 // are held on every kernel by conformance/suites/scenario-execution*.v1.json.
 // What stays here is the trace the kernel emits through its observer (step
-// order, lineage, sequence, terminal status), which waits on the observer
-// protocol that will carry emissions to the conformance driver. The ports answer
-// as each fixture prescribes, through the same JSON entry the suites bind. The
-// node kernel is TypeScript, so this reads its build (npm run build).
+// order, lineage, sequence, terminal status): every observation carries
+// observedAt, a clock reading, so it waits on the clock becoming a host port of
+// every kernel. The ports answer as each fixture prescribes, through the same
+// JSON entry the suites bind. The node kernel is TypeScript, so this reads its
+// build (npm run build).
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
