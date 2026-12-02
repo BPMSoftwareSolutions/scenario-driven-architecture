@@ -1,0 +1,4393 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-scheduler.v1",
+  "operation": "sda-kernel-graph-scheduler.v1",
+  "subject": {
+    "meaning": "The semantic execution graph scheduler executes a materialized consumer-execution-embodiment plan (v3 with a graph v1, v4 with a graph v2) against the providers its realization overlay binds, and answers the run: disposition, outcome, outcome variant, cell and edge testimony, and the observed path digest.",
+    "rules": [
+      "Plan and graph versions pair exactly; a plan whose canonical graph digest is not its graph's is refused before any provider runs.",
+      "Selection, recurrence (bounded and budgeted), failure and cancellation routes, broadcast and first-admitted joins, decomposition and return, the kernel-native for-each and the boolean junction follow the graph's declarations.",
+      "Testimony carries every deterministic member the cell and edge testimony contracts declare, including the provider binding's profile and digest, the iteration, declared variant classifications, semantic address, display entry and bounded redacted provider evidence.",
+      "Graph-v2 admission (required execution features, ready arbitration, declared broadcast authorities) is decided before any provider runs; under collect a failed leg settles failed and terminal without failing its sibling."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "providers-are-one-declared-stub",
+      "question": "How does a suite declare the providers a plan binds, when csharp, java and go cannot take a stub collaborator for a provider map?",
+      "ruling": "Every kernel gained the same plan entry: it binds each provider profile the plan's overlay names to one host provider operation, invokeProvider(providerProfileId, input, context), answering a provider result envelope ({outcomeValue, outcomeVariant?, disposition?}) or a bare value; a refusal of the operation is the cell's failure. context tells the provider what the scheduler tells every provider of the cell it serves and no provider may infer from its input: the executing scenario's root input and the entering decomposition input, null when absent. The vector declares the operation's answer table, one answer per call it makes, matched on the call's arguments.",
+      "rationale": "The provider boundary is the profile identity plus a generic operation (ADR-0016); one operation keyed by the profile is that boundary as data, and every bridge can fill it with a declared stub. The answer tables are the tests' provider functions, evaluated once and written down."
+    },
+    {
+      "id": "wall-clock-members-are-not-compared",
+      "question": "Testimony carries startedAt, completedAt and durationMilliseconds. How are they held?",
+      "ruling": "They are not compared: every vector observes only deterministic members (observe). The clock-injection cases (injected wall and monotonic clocks stamping testimony, the observed path digest unchanged by timing) stay native until a clock collaborator answering by call index exists.",
+      "rationale": "A wall-clock reading is not deterministic, so it is not a conformance outcome (testing.md §3)."
+    },
+    {
+      "id": "the-route-is-observed-cell-by-cell",
+      "question": "How is the route a run took compared?",
+      "ruling": "A routed vector observes the result's disposition, outcome, outcomeVariant and observedPathDigest, every cell and edge testimony's identity in order (and edges' admission dispositions), and the index one past each list, which is null, so the count is held too. Where the test asserted the provider calls, expected.calls holds every call in order.",
+      "rationale": "The observed path digest is the cross-target identity of the route; naming the cells and edges makes each vector readable and localizes a divergence."
+    },
+    {
+      "id": "the-fold-index-is-the-call-order",
+      "question": "The csharp for-each test recorded each body call's fold index. Where is that held?",
+      "ruling": "By the order of the body provider's calls, each with its element: calls are compared in order, and a for-each that called its body out of collection order fails them. The fold index is not part of what the host provider operation is told.",
+      "rationale": "The index of a call in an ordered fold is its position; a provider that needs it is not a declared provider of the fold body."
+    },
+    {
+      "id": "refusals-compare-by-code",
+      "question": "Why are refusals compared by code?",
+      "ruling": "The kernels word the detail of a scheduler refusal differently (quoting, a trailing period, the finding list); the code is the declared refusal. A refused vector also declares calls when the test asserted that no provider ran.",
+      "rationale": "The code is the contract; the detail is diagnostic."
+    },
+    {
+      "id": "testimony-binding-and-iteration-parity",
+      "question": "node, java and go named the provider binding's profileDigest in cell testimony and the recurrence iteration in cell and edge testimony; were the others wrong?",
+      "ruling": "Yes. csharp and python omitted providerProfileDigest, and python's serial loop omitted iterationId from cell and edge testimony and digested the observed path without it, so a recurring run's observed path digest differed from every other kernel's. Both now carry the binding of the cell's provider slot and the iteration, as the testimony contracts declare.",
+      "rationale": "The observed path digest is the cross-target identity of a run; a kernel that drops the iteration names another path.",
+      "evidence": "decomposed-recurrence-restores-the-enclosing-join-scope and testimony-records-carry-every-deterministic-member, which failed on csharp and python before the fix."
+    },
+    {
+      "id": "the-realized-graph-digest-is-pinned-by-the-fixture",
+      "question": "for-each-parity.plan.v3.json declared plan.realizedGraphDigest equal to its canonical graph digest (6f29...), while csharp's native test pinned 3674.... Which is true?",
+      "ruling": "sha256:3674471675e6c438c0d800d884a2a8bb20975f5387bd33cefd7ebec8d737bce2: every kernel computes it from the canonical digest and the normalized overlay, and no kernel reads the plan member. The fixture's stale copy of the canonical digest is corrected, and testimony-names-the-realized-graph-digest holds every kernel to the fixture's value by reference.",
+      "rationale": "A pinned digest lives in the fixture it describes, once (rule 3)."
+    },
+    {
+      "id": "plans-are-data",
+      "question": "The native tests built their graphs in code. Where are they now?",
+      "ruling": "conformance/execution-graph/fixtures/scheduler-routes.plans.json holds each as a materialized plan, the graph normalized so its raw digest is its canonical digest in every kernel; the shared cross-target fixtures are named by reference; plan-pair and topology refusals are merge-patch variants of those plans.",
+      "rationale": "A plan is data; a builder in each language was five copies of it."
+    }
+  ],
+  "documents": {
+    "routes": {
+      "file": "conformance/execution-graph/fixtures/scheduler-routes.plans.json"
+    },
+    "cross-target-selection": {
+      "file": "conformance/execution-graph/fixtures/cross-target-selection.plan.v3.json"
+    },
+    "for-each-parity": {
+      "file": "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    },
+    "decomposed-recurrence-rejoin": {
+      "file": "conformance/execution-graph/fixtures/decomposed-recurrence-rejoin.plan.v3.json"
+    },
+    "graph-host-effect": {
+      "file": "conformance/execution-graph/fixtures/graph-host-effect.plan.v3.json"
+    },
+    "plan-pairs": {
+      "document": "routes",
+      "mergePatch": {
+        "plans": {
+          "dispatch-pair": {
+            "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3"
+          },
+          "v1-single": {
+            "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v4"
+          },
+          "selection": {
+            "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v9"
+          },
+          "classification": {
+            "canonicalGraphDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        }
+      }
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "cross-target-selection-routes-the-declared-variant",
+      "purpose": "The shared cross-target plan selects the LEFT branch from the chooser's declared variant; outcome, route and observed path digest are the fixture's.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "cross-target-selection",
+              "path": "plan"
+            },
+            "input": {
+              "$document": "cross-target-selection",
+              "path": "input"
+            },
+            "rootExecutionId": {
+              "$document": "cross-target-selection",
+              "path": "rootExecutionId"
+            },
+            "answers": [
+              {
+                "match": [
+                  "portable:cell:choose",
+                  {
+                    "requestId": "cross-target-1",
+                    "route": "LEFT"
+                  },
+                  {
+                    "cellId": "cell:choose",
+                    "rootInput": {
+                      "requestId": "cross-target-1",
+                      "route": "LEFT"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "requestId": "cross-target-1",
+                    "route": "LEFT"
+                  },
+                  "outcomeVariant": "LEFT"
+                }
+              },
+              {
+                "match": [
+                  "portable:cell:left",
+                  {
+                    "requestId": "cross-target-1",
+                    "route": "LEFT"
+                  },
+                  {
+                    "cellId": "cell:left",
+                    "rootInput": {
+                      "requestId": "cross-target-1",
+                      "route": "LEFT"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "selected": "LEFT",
+                    "requestId": "cross-target-1"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "selected": "LEFT",
+                "requestId": "cross-target-1"
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:995252b6516eee40c00854f87218ff0b7c15959535e62394779a7c0b8bafb0f2",
+              "cellTestimony.0.cellId": "cell:choose",
+              "cellTestimony.1.cellId": "cell:left",
+              "cellTestimony.2": null,
+              "edgeTestimony.0.edgeId": "edge:left",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1": null
+            },
+            "calls": {
+              "provider": [
+                [
+                  "portable:cell:choose",
+                  {
+                    "requestId": "cross-target-1",
+                    "route": "LEFT"
+                  },
+                  {
+                    "cellId": "cell:choose",
+                    "rootInput": {
+                      "requestId": "cross-target-1",
+                      "route": "LEFT"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "portable:cell:left",
+                  {
+                    "requestId": "cross-target-1",
+                    "route": "LEFT"
+                  },
+                  {
+                    "cellId": "cell:left",
+                    "rootInput": {
+                      "requestId": "cross-target-1",
+                      "route": "LEFT"
+                    },
+                    "decompositionInput": null
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "testimony-records-carry-every-deterministic-member",
+      "purpose": "Every cell and edge testimony record of the cross-target run, every member but its wall-clock instants and duration: identity, digests (canonical, realized, input, outcome, authority, provider profile), route, order, semantic address and display entry.",
+      "observe": [
+        "cellTestimony.0.authorityDigest",
+        "cellTestimony.0.canonicalGraphDigest",
+        "cellTestimony.0.cellAltitude",
+        "cellTestimony.0.cellExecutionId",
+        "cellTestimony.0.cellId",
+        "cellTestimony.0.display",
+        "cellTestimony.0.disposition",
+        "cellTestimony.0.executionAuthorityId",
+        "cellTestimony.0.graphId",
+        "cellTestimony.0.inputContractId",
+        "cellTestimony.0.inputDigest",
+        "cellTestimony.0.logicalOrder",
+        "cellTestimony.0.occurrenceId",
+        "cellTestimony.0.outcomeContractId",
+        "cellTestimony.0.outcomeDigest",
+        "cellTestimony.0.outcomeVariant",
+        "cellTestimony.0.parentCellExecutionId",
+        "cellTestimony.0.providerProfileDigest",
+        "cellTestimony.0.providerProfileId",
+        "cellTestimony.0.realizedGraphDigest",
+        "cellTestimony.0.rootExecutionId",
+        "cellTestimony.0.selectedEdgeIds",
+        "cellTestimony.0.semanticAddress",
+        "cellTestimony.0.testimonyType",
+        "cellTestimony.1.authorityDigest",
+        "cellTestimony.1.canonicalGraphDigest",
+        "cellTestimony.1.cellAltitude",
+        "cellTestimony.1.cellExecutionId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.1.display",
+        "cellTestimony.1.disposition",
+        "cellTestimony.1.executionAuthorityId",
+        "cellTestimony.1.graphId",
+        "cellTestimony.1.inputContractId",
+        "cellTestimony.1.inputDigest",
+        "cellTestimony.1.logicalOrder",
+        "cellTestimony.1.occurrenceId",
+        "cellTestimony.1.outcomeContractId",
+        "cellTestimony.1.outcomeDigest",
+        "cellTestimony.1.outcomeVariant",
+        "cellTestimony.1.parentCellExecutionId",
+        "cellTestimony.1.providerProfileDigest",
+        "cellTestimony.1.providerProfileId",
+        "cellTestimony.1.realizedGraphDigest",
+        "cellTestimony.1.rootExecutionId",
+        "cellTestimony.1.selectedEdgeIds",
+        "cellTestimony.1.semanticAddress",
+        "cellTestimony.1.testimonyType",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.0.canonicalGraphDigest",
+        "edgeTestimony.0.destinationCellId",
+        "edgeTestimony.0.destinationPortId",
+        "edgeTestimony.0.display",
+        "edgeTestimony.0.edgeAuthorityDigest",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.graphId",
+        "edgeTestimony.0.groupId",
+        "edgeTestimony.0.logicalOrder",
+        "edgeTestimony.0.semanticAddress",
+        "edgeTestimony.0.sourceCellExecutionId",
+        "edgeTestimony.0.sourceOutcomeDigest",
+        "edgeTestimony.0.testimonyType"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "cross-target-selection",
+              "path": "plan"
+            },
+            "input": {
+              "$document": "cross-target-selection",
+              "path": "input"
+            },
+            "rootExecutionId": {
+              "$document": "cross-target-selection",
+              "path": "rootExecutionId"
+            },
+            "answers": [
+              {
+                "match": [
+                  "portable:cell:choose",
+                  {
+                    "requestId": "cross-target-1",
+                    "route": "LEFT"
+                  },
+                  {
+                    "cellId": "cell:choose",
+                    "rootInput": {
+                      "requestId": "cross-target-1",
+                      "route": "LEFT"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "requestId": "cross-target-1",
+                    "route": "LEFT"
+                  },
+                  "outcomeVariant": "LEFT"
+                }
+              },
+              {
+                "match": [
+                  "portable:cell:left",
+                  {
+                    "requestId": "cross-target-1",
+                    "route": "LEFT"
+                  },
+                  {
+                    "cellId": "cell:left",
+                    "rootInput": {
+                      "requestId": "cross-target-1",
+                      "route": "LEFT"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "selected": "LEFT",
+                    "requestId": "cross-target-1"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "cellTestimony.0.authorityDigest": "sha256:b3c4e42e6b62782edae009d31b509fcdb5f6d62215b2f56d3b6358953652588b",
+              "cellTestimony.0.canonicalGraphDigest": "sha256:c0851cb6324f493e2cb6241e07afd12a590dd738200228cfcfddfaefe2ec8c8a",
+              "cellTestimony.0.cellAltitude": "mechanic",
+              "cellTestimony.0.cellExecutionId": "cross-target-selection.execution:cell:choose:1",
+              "cellTestimony.0.cellId": "cell:choose",
+              "cellTestimony.0.display": {
+                "entry": {
+                  "status": "completed",
+                  "text": "cross-target-selection/cell:choose"
+                }
+              },
+              "cellTestimony.0.disposition": "completed",
+              "cellTestimony.0.executionAuthorityId": "authority:cell:choose",
+              "cellTestimony.0.graphId": "graph:cross-target-selection",
+              "cellTestimony.0.inputContractId": "cross-target-value.v1",
+              "cellTestimony.0.inputDigest": "sha256:4a326c7e69747983be8a60f583373835cac79d7a9565ecb8a3eac25747d2bada",
+              "cellTestimony.0.logicalOrder": 0,
+              "cellTestimony.0.occurrenceId": "cross-target-selection.execution:cell:choose:1",
+              "cellTestimony.0.outcomeContractId": "cross-target-value.v1",
+              "cellTestimony.0.outcomeDigest": "sha256:4a326c7e69747983be8a60f583373835cac79d7a9565ecb8a3eac25747d2bada",
+              "cellTestimony.0.outcomeVariant": "LEFT",
+              "cellTestimony.0.parentCellExecutionId": null,
+              "cellTestimony.0.providerProfileDigest": "sha256:f70e8cd2b47064ab08672c2db5517236ab126d6601cfb6114981a4b97d0d7465",
+              "cellTestimony.0.providerProfileId": "portable:cell:choose",
+              "cellTestimony.0.realizedGraphDigest": "sha256:07348ee3c87bc26e3870b8c226955e3cb4ae37d7d6adf3cfb7a1b4646aae045b",
+              "cellTestimony.0.rootExecutionId": "cross-target-selection.execution",
+              "cellTestimony.0.selectedEdgeIds": [
+                "edge:left"
+              ],
+              "cellTestimony.0.semanticAddress": "cross-target-selection/cell:choose",
+              "cellTestimony.0.testimonyType": "cell-execution-testimony.v1",
+              "cellTestimony.1.authorityDigest": "sha256:b3c4e42e6b62782edae009d31b509fcdb5f6d62215b2f56d3b6358953652588b",
+              "cellTestimony.1.canonicalGraphDigest": "sha256:c0851cb6324f493e2cb6241e07afd12a590dd738200228cfcfddfaefe2ec8c8a",
+              "cellTestimony.1.cellAltitude": "mechanic",
+              "cellTestimony.1.cellExecutionId": "cross-target-selection.execution:cell:left:1",
+              "cellTestimony.1.cellId": "cell:left",
+              "cellTestimony.1.display": {
+                "entry": {
+                  "status": "completed",
+                  "text": "cross-target-selection/cell:left"
+                }
+              },
+              "cellTestimony.1.disposition": "completed",
+              "cellTestimony.1.executionAuthorityId": "authority:cell:left",
+              "cellTestimony.1.graphId": "graph:cross-target-selection",
+              "cellTestimony.1.inputContractId": "cross-target-value.v1",
+              "cellTestimony.1.inputDigest": "sha256:4a326c7e69747983be8a60f583373835cac79d7a9565ecb8a3eac25747d2bada",
+              "cellTestimony.1.logicalOrder": 2,
+              "cellTestimony.1.occurrenceId": "cross-target-selection.execution:cell:left:1",
+              "cellTestimony.1.outcomeContractId": "cross-target-value.v1",
+              "cellTestimony.1.outcomeDigest": "sha256:cfc0bdeaa72ecb7d3cc773d6a4283dd2dfb2da62600bf81a25d102e1f55493a3",
+              "cellTestimony.1.outcomeVariant": "SUCCESS",
+              "cellTestimony.1.parentCellExecutionId": null,
+              "cellTestimony.1.providerProfileDigest": "sha256:fac08a40ec9c96c40cad02fa904c8a4563f6c6ac1e5fce23356d9d9f803afb78",
+              "cellTestimony.1.providerProfileId": "portable:cell:left",
+              "cellTestimony.1.realizedGraphDigest": "sha256:07348ee3c87bc26e3870b8c226955e3cb4ae37d7d6adf3cfb7a1b4646aae045b",
+              "cellTestimony.1.rootExecutionId": "cross-target-selection.execution",
+              "cellTestimony.1.selectedEdgeIds": [],
+              "cellTestimony.1.semanticAddress": "cross-target-selection/cell:left",
+              "cellTestimony.1.testimonyType": "cell-execution-testimony.v1",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.0.canonicalGraphDigest": "sha256:c0851cb6324f493e2cb6241e07afd12a590dd738200228cfcfddfaefe2ec8c8a",
+              "edgeTestimony.0.destinationCellId": "cell:left",
+              "edgeTestimony.0.destinationPortId": "cell:left:input",
+              "edgeTestimony.0.display": {
+                "entry": {
+                  "status": "completed",
+                  "text": "cross-target-selection/cell:left",
+                  "admission": "admitted"
+                }
+              },
+              "edgeTestimony.0.edgeAuthorityDigest": "sha256:b3c4e42e6b62782edae009d31b509fcdb5f6d62215b2f56d3b6358953652588b",
+              "edgeTestimony.0.edgeId": "edge:left",
+              "edgeTestimony.0.graphId": "graph:cross-target-selection",
+              "edgeTestimony.0.groupId": "group:choice",
+              "edgeTestimony.0.logicalOrder": 1,
+              "edgeTestimony.0.semanticAddress": "cross-target-selection/cell:left",
+              "edgeTestimony.0.sourceCellExecutionId": "cross-target-selection.execution:cell:choose:1",
+              "edgeTestimony.0.sourceOutcomeDigest": "sha256:4a326c7e69747983be8a60f583373835cac79d7a9565ecb8a3eac25747d2bada",
+              "edgeTestimony.0.testimonyType": "edge-execution-testimony.v1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-null-outcome-digests-as-canonical-null",
+      "purpose": "A provider that completes with no outcome value: the cell's outcome digest is the digest of the canonical JSON text null, and the run completes.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.1.cellId",
+        "cellTestimony.1.outcomeDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "cross-target-selection",
+              "path": "plan"
+            },
+            "input": {
+              "$document": "cross-target-selection",
+              "path": "input"
+            },
+            "rootExecutionId": {
+              "$document": "cross-target-selection",
+              "path": "rootExecutionId"
+            },
+            "answers": [
+              {
+                "match": [
+                  "portable:cell:choose",
+                  {
+                    "requestId": "cross-target-1",
+                    "route": "LEFT"
+                  },
+                  {
+                    "cellId": "cell:choose",
+                    "rootInput": {
+                      "requestId": "cross-target-1",
+                      "route": "LEFT"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "requestId": "cross-target-1",
+                    "route": "LEFT"
+                  },
+                  "outcomeVariant": "LEFT"
+                }
+              },
+              {
+                "match": [
+                  "portable:cell:left",
+                  {
+                    "requestId": "cross-target-1",
+                    "route": "LEFT"
+                  },
+                  {
+                    "cellId": "cell:left",
+                    "rootInput": {
+                      "requestId": "cross-target-1",
+                      "route": "LEFT"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": null,
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:995252b6516eee40c00854f87218ff0b7c15959535e62394779a7c0b8bafb0f2",
+              "cellTestimony.1.cellId": "cell:left",
+              "cellTestimony.1.outcomeDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-parity-folds-the-case-set",
+      "purpose": "The shared for-each parity plan folds its case set through the one bound body provider in declared order, then compares; outcome, disposition, route and observed path digest are the fixture's.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2.cellId",
+        "cellTestimony.3",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1.edgeId",
+        "edgeTestimony.1.admissionDisposition",
+        "edgeTestimony.2"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "for-each-parity",
+              "path": "plan"
+            },
+            "input": {
+              "$document": "for-each-parity",
+              "path": "input"
+            },
+            "rootExecutionId": {
+              "$document": "for-each-parity",
+              "path": "rootExecutionId"
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.compare",
+                  [
+                    {
+                      "caseId": "alpha",
+                      "actual": 1,
+                      "expected": 1
+                    },
+                    {
+                      "caseId": "beta",
+                      "actual": 2,
+                      "expected": 2
+                    },
+                    {
+                      "caseId": "gamma",
+                      "actual": 3,
+                      "expected": 3
+                    }
+                  ],
+                  {
+                    "cellId": "cell:mechanic:parity.compare",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "passed": true,
+                    "cases": [
+                      "alpha",
+                      "beta",
+                      "gamma"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "passed": true,
+                "cases": [
+                  "alpha",
+                  "beta",
+                  "gamma"
+                ]
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c",
+              "cellTestimony.0.cellId": "cell:mechanic:parity.fold",
+              "cellTestimony.1.cellId": "cell:mechanic:parity.compare",
+              "cellTestimony.2.cellId": "cell:scenario:parity",
+              "cellTestimony.3": null,
+              "edgeTestimony.0.edgeId": "edge:parity:sequence",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1.edgeId": "edge:parity:return",
+              "edgeTestimony.1.admissionDisposition": "admitted",
+              "edgeTestimony.2": null
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:parity.compare",
+                  [
+                    {
+                      "caseId": "alpha",
+                      "actual": 1,
+                      "expected": 1
+                    },
+                    {
+                      "caseId": "beta",
+                      "actual": 2,
+                      "expected": 2
+                    },
+                    {
+                      "caseId": "gamma",
+                      "actual": 3,
+                      "expected": 3
+                    }
+                  ],
+                  {
+                    "cellId": "cell:mechanic:parity.compare",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "testimony-names-the-realized-graph-digest",
+      "purpose": "Every cell testimony of the for-each parity run names the plan's canonical graph digest and its realized graph digest, the digest of the canonical digest with the normalized overlay, which the fixture pins.",
+      "observe": [
+        "cellTestimony.0.canonicalGraphDigest",
+        "cellTestimony.0.realizedGraphDigest",
+        "cellTestimony.1.canonicalGraphDigest",
+        "cellTestimony.1.realizedGraphDigest",
+        "cellTestimony.2.canonicalGraphDigest",
+        "cellTestimony.2.realizedGraphDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "for-each-parity",
+              "path": "plan"
+            },
+            "input": {
+              "$document": "for-each-parity",
+              "path": "input"
+            },
+            "rootExecutionId": {
+              "$document": "for-each-parity",
+              "path": "rootExecutionId"
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.compare",
+                  [
+                    {
+                      "caseId": "alpha",
+                      "actual": 1,
+                      "expected": 1
+                    },
+                    {
+                      "caseId": "beta",
+                      "actual": 2,
+                      "expected": 2
+                    },
+                    {
+                      "caseId": "gamma",
+                      "actual": 3,
+                      "expected": 3
+                    }
+                  ],
+                  {
+                    "cellId": "cell:mechanic:parity.compare",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "passed": true,
+                    "cases": [
+                      "alpha",
+                      "beta",
+                      "gamma"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "cellTestimony.0.canonicalGraphDigest": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraphDigest"
+              },
+              "cellTestimony.0.realizedGraphDigest": {
+                "$document": "for-each-parity",
+                "path": "plan.realizedGraphDigest"
+              },
+              "cellTestimony.1.canonicalGraphDigest": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraphDigest"
+              },
+              "cellTestimony.1.realizedGraphDigest": {
+                "$document": "for-each-parity",
+                "path": "plan.realizedGraphDigest"
+              },
+              "cellTestimony.2.canonicalGraphDigest": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraphDigest"
+              },
+              "cellTestimony.2.realizedGraphDigest": {
+                "$document": "for-each-parity",
+                "path": "plan.realizedGraphDigest"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "decomposed-recurrence-restores-the-enclosing-join-scope",
+      "purpose": "A recurrence inside a decomposed broadcast leg returns to the enclosing join scope: the first join slot buffers, the second admits, and the join completes with both settlements.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2.cellId",
+        "cellTestimony.3.cellId",
+        "cellTestimony.4.cellId",
+        "cellTestimony.5.cellId",
+        "cellTestimony.6.cellId",
+        "cellTestimony.7",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1.edgeId",
+        "edgeTestimony.1.admissionDisposition",
+        "edgeTestimony.2.edgeId",
+        "edgeTestimony.2.admissionDisposition",
+        "edgeTestimony.3.edgeId",
+        "edgeTestimony.3.admissionDisposition",
+        "edgeTestimony.4.edgeId",
+        "edgeTestimony.4.admissionDisposition",
+        "edgeTestimony.5.edgeId",
+        "edgeTestimony.5.admissionDisposition",
+        "edgeTestimony.6.edgeId",
+        "edgeTestimony.6.admissionDisposition",
+        "edgeTestimony.7"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "decomposed-recurrence-rejoin",
+              "path": "plan"
+            },
+            "input": {
+              "$document": "decomposed-recurrence-rejoin",
+              "path": "input"
+            },
+            "answers": [
+              {
+                "match": [
+                  "portable:cell:scope-root",
+                  {
+                    "count": 0
+                  },
+                  {
+                    "cellId": "cell:scope-root",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "count": 0
+                }
+              },
+              {
+                "match": [
+                  "portable:cell:scope-review",
+                  {
+                    "count": 0
+                  },
+                  {
+                    "cellId": "cell:scope-review",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "review": "AGREE"
+                }
+              },
+              {
+                "match": [
+                  "portable:cell:scope-loop",
+                  {
+                    "count": 0
+                  },
+                  {
+                    "cellId": "cell:scope-loop",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": {
+                      "count": 0
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "count": 1
+                  },
+                  "outcomeVariant": "CONTINUE"
+                }
+              },
+              {
+                "match": [
+                  "portable:cell:scope-loop",
+                  {
+                    "count": 1
+                  },
+                  {
+                    "cellId": "cell:scope-loop",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": {
+                      "count": 0
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "count": 2
+                  },
+                  "outcomeVariant": "STOP"
+                }
+              },
+              {
+                "match": [
+                  "portable:cell:scope-done",
+                  {
+                    "count": 2
+                  },
+                  {
+                    "cellId": "cell:scope-done",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": {
+                      "count": 0
+                    }
+                  }
+                ],
+                "value": {
+                  "findings": []
+                }
+              },
+              {
+                "match": [
+                  "portable:cell:scope-joined",
+                  {
+                    "findings": {
+                      "findings": []
+                    },
+                    "review": {
+                      "review": "AGREE"
+                    }
+                  },
+                  {
+                    "cellId": "cell:scope-joined",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "findings": {
+                    "findings": []
+                  },
+                  "review": {
+                    "review": "AGREE"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "findings": {
+                  "findings": []
+                },
+                "review": {
+                  "review": "AGREE"
+                }
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:3236bd4d2db35b658779cf929e272e6e8cc06df48b804f2cd6c8f7a208184b16",
+              "cellTestimony.0.cellId": "cell:scope-root",
+              "cellTestimony.1.cellId": "cell:scope-review",
+              "cellTestimony.2.cellId": "cell:scope-loop",
+              "cellTestimony.3.cellId": "cell:scope-loop",
+              "cellTestimony.4.cellId": "cell:scope-done",
+              "cellTestimony.5.cellId": "cell:scope-parent",
+              "cellTestimony.6.cellId": "cell:scope-joined",
+              "cellTestimony.7": null,
+              "edgeTestimony.0.edgeId": "edge:scope-broadcast:parent",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1.edgeId": "edge:scope-broadcast:review",
+              "edgeTestimony.1.admissionDisposition": "admitted",
+              "edgeTestimony.2.edgeId": "edge:scope-join:review",
+              "edgeTestimony.2.admissionDisposition": "buffered",
+              "edgeTestimony.3.edgeId": "edge:scope-recur",
+              "edgeTestimony.3.admissionDisposition": "admitted",
+              "edgeTestimony.4.edgeId": "edge:scope-stop",
+              "edgeTestimony.4.admissionDisposition": "admitted",
+              "edgeTestimony.5.edgeId": "edge:scope-return",
+              "edgeTestimony.5.admissionDisposition": "admitted",
+              "edgeTestimony.6.edgeId": "edge:scope-join:findings",
+              "edgeTestimony.6.admissionDisposition": "admitted",
+              "edgeTestimony.7": null
+            },
+            "calls": {
+              "provider": [
+                [
+                  "portable:cell:scope-root",
+                  {
+                    "count": 0
+                  },
+                  {
+                    "cellId": "cell:scope-root",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "portable:cell:scope-review",
+                  {
+                    "count": 0
+                  },
+                  {
+                    "cellId": "cell:scope-review",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "portable:cell:scope-loop",
+                  {
+                    "count": 0
+                  },
+                  {
+                    "cellId": "cell:scope-loop",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": {
+                      "count": 0
+                    }
+                  }
+                ],
+                [
+                  "portable:cell:scope-loop",
+                  {
+                    "count": 1
+                  },
+                  {
+                    "cellId": "cell:scope-loop",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": {
+                      "count": 0
+                    }
+                  }
+                ],
+                [
+                  "portable:cell:scope-done",
+                  {
+                    "count": 2
+                  },
+                  {
+                    "cellId": "cell:scope-done",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": {
+                      "count": 0
+                    }
+                  }
+                ],
+                [
+                  "portable:cell:scope-joined",
+                  {
+                    "findings": {
+                      "findings": []
+                    },
+                    "review": {
+                      "review": "AGREE"
+                    }
+                  },
+                  {
+                    "cellId": "cell:scope-joined",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-v1-plans-run-on-the-serial-token-loop",
+      "purpose": "A graph-v1 plan runs on the serial token loop unchanged by graph-v2 dispatch: the host effect plan completes with its input and the fixture's observed path digest.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "graph-host-effect",
+              "path": "plan"
+            },
+            "input": {
+              "$document": "graph-host-effect",
+              "path": "input"
+            },
+            "rootExecutionId": {
+              "$document": "graph-host-effect",
+              "path": "rootExecutionId"
+            },
+            "answers": [
+              {
+                "match": [
+                  "host:effect-provider",
+                  {
+                    "value": "graph-host-effect"
+                  },
+                  {
+                    "cellId": "cell:operation:invoke-effect",
+                    "rootInput": {
+                      "value": "graph-host-effect"
+                    },
+                    "decompositionInput": {
+                      "value": "graph-host-effect"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "value": "graph-host-effect"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "value": "graph-host-effect"
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:04b89190a3de4aa0f626322a6b00c644792191499b2da686df7f6cff6fe97250",
+              "cellTestimony.0.cellId": "cell:operation:invoke-effect",
+              "cellTestimony.1.cellId": "cell:scenario:graph-host-effect",
+              "cellTestimony.2": null,
+              "edgeTestimony.0.edgeId": "edge:effect:return",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "selection-executes-one-declared-branch",
+      "purpose": "A selection group runs only the branch its declared variant selects.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.selection"
+            },
+            "input": {
+              "request": true
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:choose",
+                  {
+                    "request": true
+                  },
+                  {
+                    "cellId": "cell:choose",
+                    "rootInput": {
+                      "request": true
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "chosen": "left"
+                  },
+                  "outcomeVariant": "LEFT"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:left",
+                  {
+                    "chosen": "left"
+                  },
+                  {
+                    "cellId": "cell:left",
+                    "rootInput": {
+                      "request": true
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "chosen": "left",
+                    "result": "left"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "chosen": "left",
+                "result": "left"
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:de05698e6b6b96b0fd5134eaf82cb312d243b3c61f68e6172e0e2f6fe94a3738",
+              "cellTestimony.0.cellId": "cell:choose",
+              "cellTestimony.1.cellId": "cell:left",
+              "cellTestimony.2": null,
+              "edgeTestimony.0.edgeId": "edge:left",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1": null
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:cell:choose",
+                  {
+                    "request": true
+                  },
+                  {
+                    "cellId": "cell:choose",
+                    "rootInput": {
+                      "request": true
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:cell:left",
+                  {
+                    "chosen": "left"
+                  },
+                  {
+                    "cellId": "cell:left",
+                    "rootInput": {
+                      "request": true
+                    },
+                    "decompositionInput": null
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "boolean-selection-junction-routes-a-truthy-carrier",
+      "purpose": "The kernel-native boolean selection junction routes an object carrier as TRUE without a provider.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.boolean-selection"
+            },
+            "input": {
+              "disposition": "HOLD",
+              "findings": [
+                {
+                  "code": "missing-input"
+                }
+              ]
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:boolean-object-truthy",
+                  {
+                    "disposition": "HOLD",
+                    "findings": [
+                      {
+                        "code": "missing-input"
+                      }
+                    ]
+                  },
+                  {
+                    "cellId": "cell:boolean-object-truthy",
+                    "rootInput": {
+                      "disposition": "HOLD",
+                      "findings": [
+                        {
+                          "code": "missing-input"
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "selected": "truthy",
+                    "value": {
+                      "disposition": "HOLD",
+                      "findings": [
+                        {
+                          "code": "missing-input"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "selected": "truthy",
+                "value": {
+                  "disposition": "HOLD",
+                  "findings": [
+                    {
+                      "code": "missing-input"
+                    }
+                  ]
+                }
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:e9dac49b52972f95b269a545c013a6b64cccf83a197cd2e5d471b5a25988a10a",
+              "cellTestimony.0.cellId": "cell:boolean-object-predicate",
+              "cellTestimony.1.cellId": "cell:boolean-object-truthy",
+              "cellTestimony.2": null,
+              "edgeTestimony.0.edgeId": "edge:boolean-object:true",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1": null
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:cell:boolean-object-truthy",
+                  {
+                    "disposition": "HOLD",
+                    "findings": [
+                      {
+                        "code": "missing-input"
+                      }
+                    ]
+                  },
+                  {
+                    "cellId": "cell:boolean-object-truthy",
+                    "rootInput": {
+                      "disposition": "HOLD",
+                      "findings": [
+                        {
+                          "code": "missing-input"
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "bounded-recurrence-repeats-only-through-the-admitted-edge",
+      "purpose": "A bounded recurrence repeats through its recurrence edge, each iteration named iteration:<authority>:<n>, until the stop variant.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2.cellId",
+        "cellTestimony.3.cellId",
+        "cellTestimony.4",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1.edgeId",
+        "edgeTestimony.1.admissionDisposition",
+        "edgeTestimony.2.edgeId",
+        "edgeTestimony.2.admissionDisposition",
+        "edgeTestimony.3",
+        "edgeTestimony.0.iterationId",
+        "edgeTestimony.1.iterationId"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.recurrence"
+            },
+            "input": {
+              "count": 0
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:loop",
+                  {
+                    "count": 0
+                  },
+                  {
+                    "cellId": "cell:loop",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "count": 1
+                  },
+                  "outcomeVariant": "CONTINUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:loop",
+                  {
+                    "count": 1
+                  },
+                  {
+                    "cellId": "cell:loop",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "count": 2
+                  },
+                  "outcomeVariant": "CONTINUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:loop",
+                  {
+                    "count": 2
+                  },
+                  {
+                    "cellId": "cell:loop",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "count": 3
+                  },
+                  "outcomeVariant": "STOP"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:done",
+                  {
+                    "count": 3
+                  },
+                  {
+                    "cellId": "cell:done",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "count": 3
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "count": 3
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:86c8e910dd38fd4e204a8715f5ad9a5fbb025ffb8f9eb2ad97838cb54265a26b",
+              "cellTestimony.0.cellId": "cell:loop",
+              "cellTestimony.1.cellId": "cell:loop",
+              "cellTestimony.2.cellId": "cell:loop",
+              "cellTestimony.3.cellId": "cell:done",
+              "cellTestimony.4": null,
+              "edgeTestimony.0.edgeId": "edge:recur",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1.edgeId": "edge:recur",
+              "edgeTestimony.1.admissionDisposition": "admitted",
+              "edgeTestimony.2.edgeId": "edge:stop",
+              "edgeTestimony.2.admissionDisposition": "admitted",
+              "edgeTestimony.3": null,
+              "edgeTestimony.0.iterationId": "iteration:recurrence:loop:1",
+              "edgeTestimony.1.iterationId": "iteration:recurrence:loop:2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-recurrence-past-its-bound-is-refused",
+      "purpose": "A recurrence that never stops is refused at its declared maximum iterations.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.recurrence"
+            },
+            "input": {
+              "count": 0
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:loop",
+                  {
+                    "count": 0
+                  },
+                  {
+                    "cellId": "cell:loop",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "count": 1
+                  },
+                  "outcomeVariant": "CONTINUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:loop",
+                  {
+                    "count": 1
+                  },
+                  {
+                    "cellId": "cell:loop",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "count": 2
+                  },
+                  "outcomeVariant": "CONTINUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:loop",
+                  {
+                    "count": 2
+                  },
+                  {
+                    "cellId": "cell:loop",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "count": 3
+                  },
+                  "outcomeVariant": "CONTINUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:loop",
+                  {
+                    "count": 3
+                  },
+                  {
+                    "cellId": "cell:loop",
+                    "rootInput": {
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "count": 4
+                  },
+                  "outcomeVariant": "CONTINUE"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "RECURRENCE_BOUND_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-recurrence-consumes-the-input-budget-across-continuation-variants",
+      "purpose": "The input's declared budget lowers the recurrence bound, and every declared continuation variant consumes it.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.budgeted-recurrence"
+            },
+            "input": {
+              "attemptBudget": 2,
+              "count": 0
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:budgeted-loop",
+                  {
+                    "attemptBudget": 2,
+                    "count": 0
+                  },
+                  {
+                    "cellId": "cell:budgeted-loop",
+                    "rootInput": {
+                      "attemptBudget": 2,
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "attemptBudget": 2,
+                    "count": 1
+                  },
+                  "outcomeVariant": "RETRY"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:budgeted-loop",
+                  {
+                    "attemptBudget": 2,
+                    "count": 1
+                  },
+                  {
+                    "cellId": "cell:budgeted-loop",
+                    "rootInput": {
+                      "attemptBudget": 2,
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "attemptBudget": 2,
+                    "count": 2
+                  },
+                  "outcomeVariant": "REGENERATE"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:budgeted-loop",
+                  {
+                    "attemptBudget": 2,
+                    "count": 2
+                  },
+                  {
+                    "cellId": "cell:budgeted-loop",
+                    "rootInput": {
+                      "attemptBudget": 2,
+                      "count": 0
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "attemptBudget": 2,
+                    "count": 3
+                  },
+                  "outcomeVariant": "RETRY"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "RECURRENCE_BOUND_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-missing-budget-value-is-refused",
+      "purpose": "A recurrence that declares a budget path refuses an input without a positive integer there.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.budgeted-recurrence"
+            },
+            "input": {
+              "count": 0
+            },
+            "answers": []
+          },
+          "expected": {
+            "refusal": "RECURRENCE_BUDGET_VALUE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-failure-follows-its-declared-route",
+      "purpose": "A cell that settles failed follows its declared failure edge to the terminal cell.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.failure-route"
+            },
+            "input": {},
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:failure",
+                  {},
+                  {
+                    "cellId": "cell:failure",
+                    "rootInput": {},
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "routed": "failure"
+                  },
+                  "outcomeVariant": "FAILURE",
+                  "disposition": "failed"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:failure:terminal",
+                  {
+                    "routed": "failure"
+                  },
+                  {
+                    "cellId": "cell:failure:terminal",
+                    "rootInput": {},
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "routed": "failure"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "routed": "failure"
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:e44bf97a31eedbbd118f98aca39a9832b11ea2e0b0a2f190a64cdfa1938195a4",
+              "cellTestimony.0.cellId": "cell:failure",
+              "cellTestimony.1.cellId": "cell:failure:terminal",
+              "cellTestimony.2": null,
+              "edgeTestimony.0.edgeId": "edge:failure",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-cancellation-follows-its-declared-route",
+      "purpose": "A cell that settles cancelled follows its declared cancellation edge to the terminal cell.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.cancellation-route"
+            },
+            "input": {},
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:cancellation",
+                  {},
+                  {
+                    "cellId": "cell:cancellation",
+                    "rootInput": {},
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "routed": "cancellation"
+                  },
+                  "outcomeVariant": "CANCELLED",
+                  "disposition": "cancelled"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:cancellation:terminal",
+                  {
+                    "routed": "cancellation"
+                  },
+                  {
+                    "cellId": "cell:cancellation:terminal",
+                    "rootInput": {},
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "routed": "cancellation"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "routed": "cancellation"
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:efb9fb88d16609ac116a3cf41bb75dbfc3c40ed014208b3f9dc4e9b471329de7",
+              "cellTestimony.0.cellId": "cell:cancellation",
+              "cellTestimony.1.cellId": "cell:cancellation:terminal",
+              "cellTestimony.2": null,
+              "edgeTestimony.0.edgeId": "edge:cancellation",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-first-admitted-join-continues-once",
+      "purpose": "A first-admitted join continues with the first leg to arrive and cancels the later one; the joined cell runs once.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2.cellId",
+        "cellTestimony.3.cellId",
+        "cellTestimony.4",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1.edgeId",
+        "edgeTestimony.1.admissionDisposition",
+        "edgeTestimony.2.edgeId",
+        "edgeTestimony.2.admissionDisposition",
+        "edgeTestimony.3.edgeId",
+        "edgeTestimony.3.admissionDisposition",
+        "edgeTestimony.4"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.first-admitted-join"
+            },
+            "input": "start",
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:first-broadcast",
+                  "start",
+                  {
+                    "cellId": "cell:first-broadcast",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "cell:first-broadcast"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:fast",
+                  "cell:first-broadcast",
+                  {
+                    "cellId": "cell:fast",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "cell:fast"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:slow",
+                  "cell:first-broadcast",
+                  {
+                    "cellId": "cell:slow",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "cell:slow"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:first-joined",
+                  {
+                    "fast": "cell:fast"
+                  },
+                  {
+                    "cellId": "cell:first-joined",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "fast": "cell:fast"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "fast": "cell:fast"
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:cdca787b74dc3e55dbfc55d91eb7ace8c27259314487af9cf486ba6a8b7fb73a",
+              "cellTestimony.0.cellId": "cell:first-broadcast",
+              "cellTestimony.1.cellId": "cell:fast",
+              "cellTestimony.2.cellId": "cell:slow",
+              "cellTestimony.3.cellId": "cell:first-joined",
+              "cellTestimony.4": null,
+              "edgeTestimony.0.edgeId": "edge:first:cell:fast",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1.edgeId": "edge:first:cell:slow",
+              "edgeTestimony.1.admissionDisposition": "admitted",
+              "edgeTestimony.2.edgeId": "edge:first-join:fast",
+              "edgeTestimony.2.admissionDisposition": "admitted",
+              "edgeTestimony.3.edgeId": "edge:first-join:slow",
+              "edgeTestimony.3.admissionDisposition": "cancelled",
+              "edgeTestimony.4": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-nested-decomposition-returns-through-its-parent",
+      "purpose": "A scenario cell decomposes into its child, and the child's return edge completes the parent with the child's outcome.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.nested-decomposition"
+            },
+            "input": {
+              "value": 1
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:child",
+                  {
+                    "value": 1
+                  },
+                  {
+                    "cellId": "cell:child",
+                    "rootInput": {
+                      "value": 1
+                    },
+                    "decompositionInput": {
+                      "value": 1
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "value": 1,
+                    "nested": true
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "value": 1,
+                "nested": true
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:bbf066e546a698195f9d6c898c12fce50281ea602601caab5ee094547b752a1e",
+              "cellTestimony.0.cellId": "cell:child",
+              "cellTestimony.1.cellId": "cell:parent",
+              "cellTestimony.2": null,
+              "edgeTestimony.0.edgeId": "edge:return",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1": null
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:cell:child",
+                  {
+                    "value": 1
+                  },
+                  {
+                    "cellId": "cell:child",
+                    "rootInput": {
+                      "value": 1
+                    },
+                    "decompositionInput": {
+                      "value": 1
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-decomposition-tells-its-leaves-the-entering-carrier",
+      "purpose": "Every leaf of a decomposed scenario is told the carrier that entered the decomposition, whatever the preceding leaf returned.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2.cellId",
+        "cellTestimony.3",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1.edgeId",
+        "edgeTestimony.1.admissionDisposition",
+        "edgeTestimony.2"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.decomposed-entering-carrier"
+            },
+            "input": {
+              "scenarioId": "preserved"
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:lexical-preceding-leaf",
+                  {
+                    "scenarioId": "preserved"
+                  },
+                  {
+                    "cellId": "cell:lexical-preceding-leaf",
+                    "rootInput": {
+                      "scenarioId": "preserved"
+                    },
+                    "decompositionInput": {
+                      "scenarioId": "preserved"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": false
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:lexical-final-expression",
+                  false,
+                  {
+                    "cellId": "cell:lexical-final-expression",
+                    "rootInput": {
+                      "scenarioId": "preserved"
+                    },
+                    "decompositionInput": {
+                      "scenarioId": "preserved"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "enteringCarrier": {
+                      "scenarioId": "preserved"
+                    },
+                    "precedingLeafOutcome": false
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "enteringCarrier": {
+                  "scenarioId": "preserved"
+                },
+                "precedingLeafOutcome": false
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:5b584c11bfd7e9bfac42893123c00b5cbd3c63c9a0f1ef72a79d906c3c7e8b88",
+              "cellTestimony.0.cellId": "cell:lexical-preceding-leaf",
+              "cellTestimony.1.cellId": "cell:lexical-final-expression",
+              "cellTestimony.2.cellId": "cell:lexical-transformation",
+              "cellTestimony.3": null,
+              "edgeTestimony.0.edgeId": "edge:lexical-sequence",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1.edgeId": "edge:lexical-return",
+              "edgeTestimony.1.admissionDisposition": "admitted",
+              "edgeTestimony.2": null
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:cell:lexical-preceding-leaf",
+                  {
+                    "scenarioId": "preserved"
+                  },
+                  {
+                    "cellId": "cell:lexical-preceding-leaf",
+                    "rootInput": {
+                      "scenarioId": "preserved"
+                    },
+                    "decompositionInput": {
+                      "scenarioId": "preserved"
+                    }
+                  }
+                ],
+                [
+                  "provider:cell:lexical-final-expression",
+                  false,
+                  {
+                    "cellId": "cell:lexical-final-expression",
+                    "rootInput": {
+                      "scenarioId": "preserved"
+                    },
+                    "decompositionInput": {
+                      "scenarioId": "preserved"
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-decomposed-parent-executes-once",
+      "purpose": "A decomposed mechanic parent runs its own provider once, on its entering carrier, after its child returns.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.decomposed-parent-once"
+            },
+            "input": {
+              "observedFacts": [
+                {
+                  "semanticIdentity": "interfaces.authority.json"
+                }
+              ]
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:bound-transformation-testimony",
+                  {
+                    "observedFacts": [
+                      {
+                        "semanticIdentity": "interfaces.authority.json"
+                      }
+                    ]
+                  },
+                  {
+                    "cellId": "cell:bound-transformation-testimony",
+                    "rootInput": {
+                      "observedFacts": [
+                        {
+                          "semanticIdentity": "interfaces.authority.json"
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "observedFacts": [
+                        {
+                          "semanticIdentity": "interfaces.authority.json"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "partial-child-value"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:bound-transformation",
+                  {
+                    "observedFacts": [
+                      {
+                        "semanticIdentity": "interfaces.authority.json"
+                      }
+                    ]
+                  },
+                  {
+                    "cellId": "cell:bound-transformation",
+                    "rootInput": {
+                      "observedFacts": [
+                        {
+                          "semanticIdentity": "interfaces.authority.json"
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "observedFacts": [
+                        {
+                          "semanticIdentity": "interfaces.authority.json"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "enteringCarrier": {
+                      "observedFacts": [
+                        {
+                          "semanticIdentity": "interfaces.authority.json"
+                        }
+                      ]
+                    },
+                    "projected": true
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "enteringCarrier": {
+                  "observedFacts": [
+                    {
+                      "semanticIdentity": "interfaces.authority.json"
+                    }
+                  ]
+                },
+                "projected": true
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:b8875412152b2b4e12913f61e29add6cf130d5aad6ce72547e091f746c3d65dc",
+              "cellTestimony.0.cellId": "cell:bound-transformation-testimony",
+              "cellTestimony.1.cellId": "cell:bound-transformation",
+              "cellTestimony.2": null,
+              "edgeTestimony.0.edgeId": "edge:bound-transformation-return",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1": null
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:cell:bound-transformation-testimony",
+                  {
+                    "observedFacts": [
+                      {
+                        "semanticIdentity": "interfaces.authority.json"
+                      }
+                    ]
+                  },
+                  {
+                    "cellId": "cell:bound-transformation-testimony",
+                    "rootInput": {
+                      "observedFacts": [
+                        {
+                          "semanticIdentity": "interfaces.authority.json"
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "observedFacts": [
+                        {
+                          "semanticIdentity": "interfaces.authority.json"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                [
+                  "provider:cell:bound-transformation",
+                  {
+                    "observedFacts": [
+                      {
+                        "semanticIdentity": "interfaces.authority.json"
+                      }
+                    ]
+                  },
+                  {
+                    "cellId": "cell:bound-transformation",
+                    "rootInput": {
+                      "observedFacts": [
+                        {
+                          "semanticIdentity": "interfaces.authority.json"
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "observedFacts": [
+                        {
+                          "semanticIdentity": "interfaces.authority.json"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unmatched-variant-takes-the-default-edge",
+      "purpose": "An outcome whose inferred variant no edge selects takes the group's declared default edge.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.default-route"
+            },
+            "input": {},
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:route",
+                  {},
+                  {
+                    "cellId": "cell:route",
+                    "rootInput": {},
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "disposition": "OTHER"
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:route-left",
+                  {
+                    "disposition": "OTHER"
+                  },
+                  {
+                    "cellId": "cell:route-left",
+                    "rootInput": {},
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "branch": "left",
+                    "input": {
+                      "disposition": "OTHER"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "branch": "left",
+                "input": {
+                  "disposition": "OTHER"
+                }
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:629584d0172b9366b47a3affc7bbe5e335c3fdb6fa173285d9d74259a7497896",
+              "cellTestimony.0.cellId": "cell:route",
+              "cellTestimony.1.cellId": "cell:route-left",
+              "cellTestimony.2": null,
+              "edgeTestimony.0.edgeId": "edge:route-left",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-bare-string-outcome-names-its-declared-variant",
+      "purpose": "A bare string outcome that is a declared variant selects that variant's edge.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.default-route"
+            },
+            "input": {},
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:route",
+                  {},
+                  {
+                    "cellId": "cell:route",
+                    "rootInput": {},
+                    "decompositionInput": null
+                  }
+                ],
+                "value": "RIGHT"
+              },
+              {
+                "match": [
+                  "provider:cell:route-right",
+                  "RIGHT",
+                  {
+                    "cellId": "cell:route-right",
+                    "rootInput": {},
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "branch": "right",
+                    "input": "RIGHT"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "branch": "right",
+                "input": "RIGHT"
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:18b720f8337c03a07695cb916a4bf928ee26d00eae7a8261d6cce3307a8e5510",
+              "cellTestimony.0.cellId": "cell:route",
+              "cellTestimony.1.cellId": "cell:route-right",
+              "cellTestimony.2": null,
+              "edgeTestimony.0.edgeId": "edge:route-right",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-edge-projection-no-host-binds-is-refused",
+      "purpose": "An edge that declares a binding authority refuses the run when the host binds no edge projection.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.undeclared-binding"
+            },
+            "input": {},
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:bind-from",
+                  {},
+                  {
+                    "cellId": "cell:bind-from",
+                    "rootInput": {},
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "value": 1
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "UNDECLARED_EDGE_BINDING_MECHANIC"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "declared-variant-classification-attaches-without-inference",
+      "purpose": "A cell testimony carries the classification its outcome port declares for the variant, none when it declares none, and its semantic address and display entry; the edge testimony names its destination's address.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2.cellId",
+        "cellTestimony.3",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1.edgeId",
+        "edgeTestimony.1.admissionDisposition",
+        "edgeTestimony.2",
+        "cellTestimony.0.outcomeVariant",
+        "cellTestimony.0.disposition",
+        "cellTestimony.0.outcomeClassification",
+        "cellTestimony.0.semanticAddress",
+        "cellTestimony.0.display",
+        "cellTestimony.1.outcomeVariant",
+        "cellTestimony.1.outcomeClassification",
+        "cellTestimony.2.outcomeClassification",
+        "edgeTestimony.0.semanticAddress",
+        "edgeTestimony.0.display"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.classification"
+            },
+            "input": {
+              "request": 1
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:classified-root",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:classified-root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "stage": "root"
+                  },
+                  "outcomeVariant": "FAILURE"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:unclassified",
+                  {
+                    "stage": "root"
+                  },
+                  {
+                    "cellId": "cell:unclassified",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "stage": "unclassified"
+                  },
+                  "outcomeVariant": "FAILURE"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:classified-terminal",
+                  {
+                    "stage": "unclassified"
+                  },
+                  {
+                    "cellId": "cell:classified-terminal",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "stage": "unclassified"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "stage": "unclassified"
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:953e0dc9c4e4299d1ddd460d3ba5909ec15bc090343f2f92c5a717aaeeee7c51",
+              "cellTestimony.0.cellId": "cell:classified-root",
+              "cellTestimony.1.cellId": "cell:unclassified",
+              "cellTestimony.2.cellId": "cell:classified-terminal",
+              "cellTestimony.3": null,
+              "edgeTestimony.0.edgeId": "edge:classified-root",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1.edgeId": "edge:unclassified-terminal",
+              "edgeTestimony.1.admissionDisposition": "admitted",
+              "edgeTestimony.2": null,
+              "cellTestimony.0.outcomeVariant": "FAILURE",
+              "cellTestimony.0.disposition": "completed",
+              "cellTestimony.0.outcomeClassification": "failure",
+              "cellTestimony.0.semanticAddress": "fixture/cell:classified-root",
+              "cellTestimony.0.display": {
+                "entry": {
+                  "status": "failed",
+                  "text": "fixture/cell:classified-root"
+                }
+              },
+              "cellTestimony.1.outcomeVariant": "FAILURE",
+              "cellTestimony.1.outcomeClassification": null,
+              "cellTestimony.2.outcomeClassification": "success",
+              "edgeTestimony.0.semanticAddress": "fixture/cell:unclassified",
+              "edgeTestimony.0.display": {
+                "entry": {
+                  "status": "completed",
+                  "text": "fixture/cell:unclassified",
+                  "admission": "admitted"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "provider-and-physical-testimony-carries-only-redacted-provider-evidence",
+      "purpose": "Provider and physical cells carry the bounded provider evidence members of their outcome and nothing else of it; a mechanic cell carries none; no credential reaches the testimony.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellAltitude",
+        "cellTestimony.0.providerEvidence",
+        "cellTestimony.1.cellAltitude",
+        "cellTestimony.1.providerEvidence",
+        "cellTestimony.2.cellAltitude",
+        "cellTestimony.2.providerEvidence"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.provider-evidence"
+            },
+            "input": {
+              "request": 1
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:mechanic",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:mechanic",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "reachedStage": "response-complete",
+                    "exchangeCount": 1,
+                    "transportDisposition": "completed",
+                    "redactionVerified": true,
+                    "httpStatus": 429,
+                    "authorization": "Bearer super-secret-credential",
+                    "safeHeaders": {
+                      "x-api-key": "super-secret-credential"
+                    },
+                    "requestBodyText": "super-secret-credential",
+                    "responseBodyBytes": "c3VwZXItc2VjcmV0",
+                    "opaqueCredentialBinding": {
+                      "bindingId": "opaque-credential-binding:fixed"
+                    },
+                    "stage": "mechanic"
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:provider",
+                  {
+                    "reachedStage": "response-complete",
+                    "exchangeCount": 1,
+                    "transportDisposition": "completed",
+                    "redactionVerified": true,
+                    "httpStatus": 429,
+                    "authorization": "Bearer super-secret-credential",
+                    "safeHeaders": {
+                      "x-api-key": "super-secret-credential"
+                    },
+                    "requestBodyText": "super-secret-credential",
+                    "responseBodyBytes": "c3VwZXItc2VjcmV0",
+                    "opaqueCredentialBinding": {
+                      "bindingId": "opaque-credential-binding:fixed"
+                    },
+                    "stage": "mechanic"
+                  },
+                  {
+                    "cellId": "cell:provider",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "reachedStage": "response-complete",
+                    "exchangeCount": 1,
+                    "transportDisposition": "completed",
+                    "redactionVerified": true,
+                    "httpStatus": 429,
+                    "authorization": "Bearer super-secret-credential",
+                    "safeHeaders": {
+                      "x-api-key": "super-secret-credential"
+                    },
+                    "requestBodyText": "super-secret-credential",
+                    "responseBodyBytes": "c3VwZXItc2VjcmV0",
+                    "opaqueCredentialBinding": {
+                      "bindingId": "opaque-credential-binding:fixed"
+                    },
+                    "stage": "provider"
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:physical",
+                  {
+                    "reachedStage": "response-complete",
+                    "exchangeCount": 1,
+                    "transportDisposition": "completed",
+                    "redactionVerified": true,
+                    "httpStatus": 429,
+                    "authorization": "Bearer super-secret-credential",
+                    "safeHeaders": {
+                      "x-api-key": "super-secret-credential"
+                    },
+                    "requestBodyText": "super-secret-credential",
+                    "responseBodyBytes": "c3VwZXItc2VjcmV0",
+                    "opaqueCredentialBinding": {
+                      "bindingId": "opaque-credential-binding:fixed"
+                    },
+                    "stage": "provider"
+                  },
+                  {
+                    "cellId": "cell:physical",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "reachedStage": "response-complete",
+                  "exchangeCount": 1,
+                  "transportDisposition": "completed",
+                  "redactionVerified": true,
+                  "httpStatus": 429,
+                  "authorization": "Bearer super-secret-credential",
+                  "safeHeaders": {
+                    "x-api-key": "super-secret-credential"
+                  },
+                  "requestBodyText": "super-secret-credential",
+                  "responseBodyBytes": "c3VwZXItc2VjcmV0",
+                  "opaqueCredentialBinding": {
+                    "bindingId": "opaque-credential-binding:fixed"
+                  },
+                  "stage": "physical"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "reachedStage": "response-complete",
+                "exchangeCount": 1,
+                "transportDisposition": "completed",
+                "redactionVerified": true,
+                "httpStatus": 429,
+                "authorization": "Bearer super-secret-credential",
+                "safeHeaders": {
+                  "x-api-key": "super-secret-credential"
+                },
+                "requestBodyText": "super-secret-credential",
+                "responseBodyBytes": "c3VwZXItc2VjcmV0",
+                "opaqueCredentialBinding": {
+                  "bindingId": "opaque-credential-binding:fixed"
+                },
+                "stage": "physical"
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:fa9c13a99e36a2cd189e9578a1f7bca4aff81dd8cb3f82d94db15b25986405b4",
+              "cellTestimony.0.cellAltitude": "mechanic",
+              "cellTestimony.0.providerEvidence": null,
+              "cellTestimony.1.cellAltitude": "provider",
+              "cellTestimony.1.providerEvidence": {
+                "reachedStage": "response-complete",
+                "exchangeCount": 1,
+                "transportDisposition": "completed",
+                "redactionVerified": true,
+                "httpStatus": 429
+              },
+              "cellTestimony.2.cellAltitude": "physical",
+              "cellTestimony.2.providerEvidence": {
+                "reachedStage": "response-complete",
+                "exchangeCount": 1,
+                "transportDisposition": "completed",
+                "redactionVerified": true,
+                "httpStatus": 429
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "provider-evidence-drops-empty-and-malformed-members",
+      "purpose": "Evidence members of the wrong type or outside the token grammar are dropped, and a cell left with none carries no evidence.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellAltitude",
+        "cellTestimony.0.providerEvidence",
+        "cellTestimony.1.cellAltitude",
+        "cellTestimony.1.providerEvidence",
+        "cellTestimony.2.cellAltitude",
+        "cellTestimony.2.providerEvidence"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.provider-evidence"
+            },
+            "input": {
+              "request": 1
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:mechanic",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:mechanic",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "reachedStage": "response-complete",
+                    "exchangeCount": 1,
+                    "transportDisposition": "completed",
+                    "redactionVerified": true,
+                    "httpStatus": 429,
+                    "authorization": "Bearer super-secret-credential",
+                    "safeHeaders": {
+                      "x-api-key": "super-secret-credential"
+                    },
+                    "requestBodyText": "super-secret-credential",
+                    "responseBodyBytes": "c3VwZXItc2VjcmV0",
+                    "opaqueCredentialBinding": {
+                      "bindingId": "opaque-credential-binding:fixed"
+                    },
+                    "stage": "mechanic"
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:provider",
+                  {
+                    "reachedStage": "response-complete",
+                    "exchangeCount": 1,
+                    "transportDisposition": "completed",
+                    "redactionVerified": true,
+                    "httpStatus": 429,
+                    "authorization": "Bearer super-secret-credential",
+                    "safeHeaders": {
+                      "x-api-key": "super-secret-credential"
+                    },
+                    "requestBodyText": "super-secret-credential",
+                    "responseBodyBytes": "c3VwZXItc2VjcmV0",
+                    "opaqueCredentialBinding": {
+                      "bindingId": "opaque-credential-binding:fixed"
+                    },
+                    "stage": "mechanic"
+                  },
+                  {
+                    "cellId": "cell:provider",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "reachedStage": {
+                      "credential": "super-secret-credential"
+                    },
+                    "transportDisposition": "bad value!",
+                    "exchangeCount": 2,
+                    "redactionVerified": true,
+                    "headers": {
+                      "authorization": "super-secret-credential"
+                    }
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:physical",
+                  {
+                    "reachedStage": {
+                      "credential": "super-secret-credential"
+                    },
+                    "transportDisposition": "bad value!",
+                    "exchangeCount": 2,
+                    "redactionVerified": true,
+                    "headers": {
+                      "authorization": "super-secret-credential"
+                    }
+                  },
+                  {
+                    "cellId": "cell:physical",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "exchangeCount": true
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "exchangeCount": true
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:fa9c13a99e36a2cd189e9578a1f7bca4aff81dd8cb3f82d94db15b25986405b4",
+              "cellTestimony.0.cellAltitude": "mechanic",
+              "cellTestimony.0.providerEvidence": null,
+              "cellTestimony.1.cellAltitude": "provider",
+              "cellTestimony.1.providerEvidence": {
+                "exchangeCount": 2,
+                "redactionVerified": true
+              },
+              "cellTestimony.2.cellAltitude": "physical",
+              "cellTestimony.2.providerEvidence": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "altitude-testimony-classifies-only-declared-variants",
+      "purpose": "Across altitudes, a declared classification attaches to its variant (failure on the mechanic, success on the physical cell) and an undeclared one never is inferred; display entries follow the classification and every display text is the semantic address.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.outcomeVariant",
+        "cellTestimony.0.disposition",
+        "cellTestimony.0.outcomeClassification",
+        "cellTestimony.0.semanticAddress",
+        "cellTestimony.0.display",
+        "cellTestimony.1.outcomeVariant",
+        "cellTestimony.1.disposition",
+        "cellTestimony.1.outcomeClassification",
+        "cellTestimony.1.semanticAddress",
+        "cellTestimony.1.display",
+        "cellTestimony.2.outcomeVariant",
+        "cellTestimony.2.disposition",
+        "cellTestimony.2.outcomeClassification",
+        "cellTestimony.2.semanticAddress",
+        "cellTestimony.2.display",
+        "edgeTestimony.0.semanticAddress",
+        "edgeTestimony.0.display"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.declared-classification"
+            },
+            "input": {
+              "request": 1
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:mechanic",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:mechanic",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "stage": "mechanic"
+                  },
+                  "outcomeVariant": "FAILURE"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:provider",
+                  {
+                    "stage": "mechanic"
+                  },
+                  {
+                    "cellId": "cell:provider",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "stage": "provider"
+                  },
+                  "outcomeVariant": "FAILURE"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:physical",
+                  {
+                    "stage": "provider"
+                  },
+                  {
+                    "cellId": "cell:physical",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "reachedStage": "response-complete",
+                  "exchangeCount": 1,
+                  "transportDisposition": "completed",
+                  "redactionVerified": true,
+                  "httpStatus": 429,
+                  "authorization": "Bearer super-secret-credential",
+                  "safeHeaders": {
+                    "x-api-key": "super-secret-credential"
+                  },
+                  "requestBodyText": "super-secret-credential",
+                  "responseBodyBytes": "c3VwZXItc2VjcmV0",
+                  "opaqueCredentialBinding": {
+                    "bindingId": "opaque-credential-binding:fixed"
+                  },
+                  "stage": "physical"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "reachedStage": "response-complete",
+                "exchangeCount": 1,
+                "transportDisposition": "completed",
+                "redactionVerified": true,
+                "httpStatus": 429,
+                "authorization": "Bearer super-secret-credential",
+                "safeHeaders": {
+                  "x-api-key": "super-secret-credential"
+                },
+                "requestBodyText": "super-secret-credential",
+                "responseBodyBytes": "c3VwZXItc2VjcmV0",
+                "opaqueCredentialBinding": {
+                  "bindingId": "opaque-credential-binding:fixed"
+                },
+                "stage": "physical"
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:b23cdc30bd0d48345b0db763e86ddf90ba76f9baa326e0cd1e57bc6eb0f0f81a",
+              "cellTestimony.0.outcomeVariant": "FAILURE",
+              "cellTestimony.0.disposition": "completed",
+              "cellTestimony.0.outcomeClassification": "failure",
+              "cellTestimony.0.semanticAddress": "fixture/cell:mechanic",
+              "cellTestimony.0.display": {
+                "entry": {
+                  "status": "failed",
+                  "text": "fixture/cell:mechanic"
+                }
+              },
+              "cellTestimony.1.outcomeVariant": "FAILURE",
+              "cellTestimony.1.disposition": "completed",
+              "cellTestimony.1.outcomeClassification": null,
+              "cellTestimony.1.semanticAddress": "fixture/cell:provider",
+              "cellTestimony.1.display": {
+                "entry": {
+                  "status": "completed",
+                  "text": "fixture/cell:provider"
+                }
+              },
+              "cellTestimony.2.outcomeVariant": "SUCCESS",
+              "cellTestimony.2.disposition": "completed",
+              "cellTestimony.2.outcomeClassification": "success",
+              "cellTestimony.2.semanticAddress": "fixture/cell:physical",
+              "cellTestimony.2.display": {
+                "entry": {
+                  "status": "completed",
+                  "text": "fixture/cell:physical"
+                }
+              },
+              "edgeTestimony.0.semanticAddress": "fixture/cell:provider",
+              "edgeTestimony.0.display": {
+                "entry": {
+                  "status": "completed",
+                  "text": "fixture/cell:provider",
+                  "admission": "admitted"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-observational-physical-cell-passes-the-provider-outcome-without-a-second-call",
+      "purpose": "An observational physical cell under a provider cell observes the provider's outcome: its provider is never called, it carries the provider evidence and its classification, and the decomposition returns the provider outcome.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2.cellId",
+        "cellTestimony.3",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1.edgeId",
+        "edgeTestimony.1.admissionDisposition",
+        "edgeTestimony.2",
+        "cellTestimony.1.providerEvidence",
+        "cellTestimony.1.outcomeClassification"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.observational-physical"
+            },
+            "input": {
+              "request": 1
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:provider",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:provider",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": {
+                      "request": 1
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "stage": "provider",
+                    "reachedStage": "response-complete",
+                    "exchangeCount": 1,
+                    "transportDisposition": "completed",
+                    "redactionVerified": true,
+                    "httpStatus": 429
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "stage": "provider",
+                "reachedStage": "response-complete",
+                "exchangeCount": 1,
+                "transportDisposition": "completed",
+                "redactionVerified": true,
+                "httpStatus": 429
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:e308105edc711b868a89a34dd7b5921f463d70ba803fa4b307163879eff1493f",
+              "cellTestimony.0.cellId": "cell:provider",
+              "cellTestimony.1.cellId": "cell:physical",
+              "cellTestimony.2.cellId": "cell:mechanic",
+              "cellTestimony.3": null,
+              "edgeTestimony.0.edgeId": "edge:provider-to-physical",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1.edgeId": "edge:return:physical-to-mechanic",
+              "edgeTestimony.1.admissionDisposition": "admitted",
+              "edgeTestimony.2": null,
+              "cellTestimony.1.providerEvidence": {
+                "reachedStage": "response-complete",
+                "exchangeCount": 1,
+                "transportDisposition": "completed",
+                "redactionVerified": true,
+                "httpStatus": 429
+              },
+              "cellTestimony.1.outcomeClassification": "success"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:cell:provider",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:provider",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": {
+                      "request": 1
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-folds-a-dynamic-collection-in-declared-order",
+      "purpose": "The kernel-native for-each calls its one body provider per element in collection order and completes with the results in that order.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1",
+        "edgeTestimony.0"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.for-each"
+            },
+            "input": {
+              "cases": [
+                {
+                  "value": 1
+                },
+                {
+                  "value": 2
+                },
+                {
+                  "value": 3
+                }
+              ]
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:fold-body",
+                  {
+                    "value": 1
+                  },
+                  {
+                    "cellId": "cell:for-each",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "value": 1
+                        },
+                        {
+                          "value": 2
+                        },
+                        {
+                          "value": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "doubled": 2
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:fold-body",
+                  {
+                    "value": 2
+                  },
+                  {
+                    "cellId": "cell:for-each",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "value": 1
+                        },
+                        {
+                          "value": 2
+                        },
+                        {
+                          "value": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "doubled": 4
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:fold-body",
+                  {
+                    "value": 3
+                  },
+                  {
+                    "cellId": "cell:for-each",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "value": 1
+                        },
+                        {
+                          "value": 2
+                        },
+                        {
+                          "value": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "doubled": 6
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": [
+                {
+                  "doubled": 2
+                },
+                {
+                  "doubled": 4
+                },
+                {
+                  "doubled": 6
+                }
+              ],
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:c6c97632fa7e3f6b775ada34194a58b1e32d9d30322f01da2254c0ca7b3b717d",
+              "cellTestimony.0.cellId": "cell:for-each",
+              "cellTestimony.1": null,
+              "edgeTestimony.0": null
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:fold-body",
+                  {
+                    "value": 1
+                  },
+                  {
+                    "cellId": "cell:for-each",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "value": 1
+                        },
+                        {
+                          "value": 2
+                        },
+                        {
+                          "value": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:fold-body",
+                  {
+                    "value": 2
+                  },
+                  {
+                    "cellId": "cell:for-each",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "value": 1
+                        },
+                        {
+                          "value": 2
+                        },
+                        {
+                          "value": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:fold-body",
+                  {
+                    "value": 3
+                  },
+                  {
+                    "cellId": "cell:for-each",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "value": 1
+                        },
+                        {
+                          "value": 2
+                        },
+                        {
+                          "value": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-refuses-a-collection-over-its-declared-bound",
+      "purpose": "A collection longer than the declared maximum iterations is refused before any element runs.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.for-each"
+            },
+            "input": {
+              "cases": [
+                {
+                  "value": 1
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 1
+                }
+              ]
+            },
+            "answers": []
+          },
+          "expected": {
+            "refusal": "FOR_EACH_BOUND_EXCEEDED",
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "for-each-fails-a-non-collection-input",
+      "purpose": "A value at the collection path that is not an array fails the cell with FOR_EACH_COLLECTION_REJECTED and the declared path.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1",
+        "edgeTestimony.0"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.for-each"
+            },
+            "input": {
+              "cases": "not-an-array"
+            },
+            "answers": []
+          },
+          "expected": {
+            "value": {
+              "disposition": "failed",
+              "outcome": {
+                "code": "FOR_EACH_COLLECTION_REJECTED",
+                "path": "/cases"
+              },
+              "outcomeVariant": "FAILURE",
+              "observedPathDigest": "sha256:76a234762b6794d0b2b768899df28b75834133aefa077f68a5d7d1f7a23c9a53",
+              "cellTestimony.0.cellId": "cell:for-each",
+              "cellTestimony.1": null,
+              "edgeTestimony.0": null
+            },
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-scheduler-requires-plan-v4-dispatch-pair",
+      "purpose": "A graph-v2 graph carried by a plan v3 is refused.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "plan-pairs",
+              "path": "plans.dispatch-pair"
+            },
+            "input": {},
+            "answers": []
+          },
+          "expected": {
+            "refusal": "GRAPH_SCHEDULER_REQUIRES_PLAN_V4",
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-scheduler-requires-plan-v3-v1-single",
+      "purpose": "A graph-v1 graph carried by a plan v4 is refused.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "plan-pairs",
+              "path": "plans.v1-single"
+            },
+            "input": {},
+            "answers": []
+          },
+          "expected": {
+            "refusal": "GRAPH_SCHEDULER_REQUIRES_PLAN_V3",
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-scheduler-requires-plan-v3-selection",
+      "purpose": "A plan type outside v3 and v4 is refused.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "plan-pairs",
+              "path": "plans.selection"
+            },
+            "input": {},
+            "answers": []
+          },
+          "expected": {
+            "refusal": "GRAPH_SCHEDULER_REQUIRES_PLAN_V3",
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "canonical-topology-divergence-classification",
+      "purpose": "A plan whose canonical graph digest is not its graph's is refused before any provider runs.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "plan-pairs",
+              "path": "plans.classification"
+            },
+            "input": {},
+            "answers": []
+          },
+          "expected": {
+            "refusal": "CANONICAL_TOPOLOGY_DIVERGENCE",
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-failed-branch-settles-collect-without-failing-its-sibling",
+      "purpose": "Under the collect branch-failure policy a leg whose provider refuses settles failed and terminal in its join slot, its sibling settles completed, and the run completes.",
+      "observe": [
+        "disposition",
+        "outcomeVariant",
+        "outcome.0.slotId",
+        "outcome.0.settlement.disposition",
+        "outcome.0.settlement.terminal",
+        "outcome.1.slotId",
+        "outcome.1.settlement.disposition",
+        "outcome.1.settlement.terminal",
+        "outcome.2"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.dispatch-collect"
+            },
+            "input": {
+              "request": 1
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:root",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "leg": "provider:cell:root"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:a",
+                  {
+                    "leg": "provider:cell:root"
+                  },
+                  {
+                    "cellId": "cell:a",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "refusal": "LEG_REFUSED: a"
+              },
+              {
+                "match": [
+                  "provider:cell:p",
+                  {
+                    "leg": "provider:cell:root"
+                  },
+                  {
+                    "cellId": "cell:p",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "leg": "provider:cell:p"
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcomeVariant": "SUCCESS",
+              "outcome.0.slotId": "a",
+              "outcome.0.settlement.disposition": "failed",
+              "outcome.0.settlement.terminal": true,
+              "outcome.1.slotId": "p",
+              "outcome.1.settlement.disposition": "completed",
+              "outcome.1.settlement.terminal": true,
+              "outcome.2": null
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,288 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-dispatch-admit.v1",
+  "operation": "sda-kernel-graph-dispatch-admit.v1",
+  "subject": {
+    "meaning": "Each kernel's graph dispatch policy host admits graph-v2 dispatch authorities through the shared SEJ admit-dispatch entry with its own declared host facts: the admitted execution features (declared-concurrent-dispatch.v1) and the capacity ceilings (8 active branches, 8 in-flight effects)."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "host-facts-are-the-subject",
+      "question": "The SEJ suite graph-dispatch.v1 already holds admit, plan, reduce and join. What does this suite add?",
+      "ruling": "The host facts each kernel supplies to admit-dispatch. The corpus declarations are named by reference and rule under this host's facts as the corpus rules them; the feature and ceiling vectors hold the facts themselves. plan, reduce and join pass their input through to the pinned program unchanged in every kernel, so their native replays duplicated graph-dispatch.v1 and are dropped.",
+      "rationale": "A rule is held once, where it is decided: the program's rules by the SEJ suite, the host's facts here."
+    }
+  ],
+  "documents": {
+    "graph-dispatch": {
+      "file": "conformance/corpus/sej/graph-dispatch.v1.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "admits-concurrent-pair",
+      "purpose": "Admits concurrent pair, under this host's declared facts, as the shared policy rules it.",
+      "steps": [
+        {
+          "input": {
+            "dispatchAuthorities": {
+              "$document": "graph-dispatch",
+              "path": "vectors.0.steps.0.input.input.dispatchAuthorities"
+            },
+            "requiredExecutionFeatures": {
+              "$document": "graph-dispatch",
+              "path": "vectors.0.steps.0.input.input.requiredExecutionFeatures"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "graph-dispatch",
+              "path": "vectors.0.steps.0.expected.value"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "admits-serial-single",
+      "purpose": "Admits serial single, under this host's declared facts, as the shared policy rules it.",
+      "steps": [
+        {
+          "input": {
+            "dispatchAuthorities": {
+              "$document": "graph-dispatch",
+              "path": "vectors.1.steps.0.input.input.dispatchAuthorities"
+            },
+            "requiredExecutionFeatures": {
+              "$document": "graph-dispatch",
+              "path": "vectors.1.steps.0.input.input.requiredExecutionFeatures"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "graph-dispatch",
+              "path": "vectors.1.steps.0.expected.value"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-unknown-mode",
+      "purpose": "Refuses unknown mode, under this host's declared facts, as the shared policy rules it.",
+      "steps": [
+        {
+          "input": {
+            "dispatchAuthorities": {
+              "$document": "graph-dispatch",
+              "path": "vectors.3.steps.0.input.input.dispatchAuthorities"
+            },
+            "requiredExecutionFeatures": {
+              "$document": "graph-dispatch",
+              "path": "vectors.3.steps.0.input.input.requiredExecutionFeatures"
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_MODE_UNSUPPORTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-ready-order-not-declared",
+      "purpose": "Refuses ready order not declared, under this host's declared facts, as the shared policy rules it.",
+      "steps": [
+        {
+          "input": {
+            "dispatchAuthorities": {
+              "$document": "graph-dispatch",
+              "path": "vectors.4.steps.0.input.input.dispatchAuthorities"
+            },
+            "requiredExecutionFeatures": {
+              "$document": "graph-dispatch",
+              "path": "vectors.4.steps.0.input.input.requiredExecutionFeatures"
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_READY_ORDER_UNSUPPORTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-branch-failure-not-collect",
+      "purpose": "Refuses branch failure not collect, under this host's declared facts, as the shared policy rules it.",
+      "steps": [
+        {
+          "input": {
+            "dispatchAuthorities": {
+              "$document": "graph-dispatch",
+              "path": "vectors.5.steps.0.input.input.dispatchAuthorities"
+            },
+            "requiredExecutionFeatures": {
+              "$document": "graph-dispatch",
+              "path": "vectors.5.steps.0.input.input.requiredExecutionFeatures"
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_BRANCH_FAILURE_UNSUPPORTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-ownership-not-join-before-return",
+      "purpose": "Refuses ownership not join before return, under this host's declared facts, as the shared policy rules it.",
+      "steps": [
+        {
+          "input": {
+            "dispatchAuthorities": {
+              "$document": "graph-dispatch",
+              "path": "vectors.6.steps.0.input.input.dispatchAuthorities"
+            },
+            "requiredExecutionFeatures": {
+              "$document": "graph-dispatch",
+              "path": "vectors.6.steps.0.input.input.requiredExecutionFeatures"
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_OWNERSHIP_UNSUPPORTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-serial-capacity-not-one",
+      "purpose": "Refuses serial capacity not one, under this host's declared facts, as the shared policy rules it.",
+      "steps": [
+        {
+          "input": {
+            "dispatchAuthorities": {
+              "$document": "graph-dispatch",
+              "path": "vectors.7.steps.0.input.input.dispatchAuthorities"
+            },
+            "requiredExecutionFeatures": {
+              "$document": "graph-dispatch",
+              "path": "vectors.7.steps.0.input.input.requiredExecutionFeatures"
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_BOUNDS_INVALID"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-concurrent-capacity-below-two",
+      "purpose": "Refuses concurrent capacity below two, under this host's declared facts, as the shared policy rules it.",
+      "steps": [
+        {
+          "input": {
+            "dispatchAuthorities": {
+              "$document": "graph-dispatch",
+              "path": "vectors.8.steps.0.input.input.dispatchAuthorities"
+            },
+            "requiredExecutionFeatures": {
+              "$document": "graph-dispatch",
+              "path": "vectors.8.steps.0.input.input.requiredExecutionFeatures"
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_CAPACITY_INSUFFICIENT"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-feature-this-host-does-not-admit-is-refused",
+      "purpose": "A declaration requiring an execution feature outside this host's admitted list is refused DISPATCH_FEATURE_UNSUPPORTED.",
+      "steps": [
+        {
+          "input": {
+            "dispatchAuthorities": {
+              "$document": "graph-dispatch",
+              "path": "vectors.0.steps.0.input.input.dispatchAuthorities"
+            },
+            "requiredExecutionFeatures": [
+              "undeclared-feature.v1"
+            ]
+          },
+          "expected": {
+            "refusal": "DISPATCH_FEATURE_UNSUPPORTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-authority-above-this-host-s-ceilings-is-refused",
+      "purpose": "A dispatch authority declaring more active branches and in-flight effects than this host's declared ceilings (8 and 8) is refused DISPATCH_CAPACITY_INSUFFICIENT.",
+      "steps": [
+        {
+          "input": {
+            "dispatchAuthorities": [
+              {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 9,
+                "maximumInFlightEffects": 9,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              }
+            ],
+            "requiredExecutionFeatures": [
+              "declared-concurrent-dispatch.v1"
+            ]
+          },
+          "expected": {
+            "refusal": "DISPATCH_CAPACITY_INSUFFICIENT"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-authority-at-this-host-s-ceilings-is-admitted",
+      "purpose": "A dispatch authority at this host's declared ceilings (8 and 8) is admitted.",
+      "steps": [
+        {
+          "input": {
+            "dispatchAuthorities": [
+              {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 8,
+                "maximumActiveBranches": 8,
+                "maximumInFlightEffects": 8,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              }
+            ],
+            "requiredExecutionFeatures": [
+              "declared-concurrent-dispatch.v1"
+            ]
+          },
+          "expected": {
+            "value": {
+              "status": "ADMITTED",
+              "admissions": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "capacity": 8,
+                  "effectPermits": 8,
+                  "legCount": 8
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -196,6 +196,9 @@
           }
         }
       }
+    },
+    "root-scope-graph": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-root-scope.canonical-graph.json"
     }
   },
   "decisions": [
@@ -280,9 +283,10 @@
     },
     {
       "vectorId": "graph-compilation-root-scope",
-      "purpose": "The nested-scenario root-scope declaration compiles to its declared canonical graph digest.",
+      "purpose": "The nested-scenario root-scope declaration compiles to its declared canonical graph digest. The canonical graph is the stored graph-compilation-root-scope.canonical-graph.json, which the execution suite runs.",
       "observe": [
-        "canonicalGraphDigest"
+        "canonicalGraphDigest",
+        "canonicalGraph"
       ],
       "steps": [
         {
@@ -297,6 +301,9 @@
               "canonicalGraphDigest": {
                 "$document": "root-scope",
                 "path": "expectedGraphDigest"
+              },
+              "canonicalGraph": {
+                "$document": "root-scope-graph"
               }
             }
           }

@@ -30,10 +30,14 @@ import (
 )
 
 var exports = map[string]any{
-	"platform.TransformInScope":              platform.TransformInScope,
-	"platform.NewTransformationProgram":      platform.NewTransformationProgram,
-	"platform.LoadTransformationProgram":     platform.LoadTransformationProgram,
-	"platform.CompileSemanticExecutionGraph": platform.CompileSemanticExecutionGraph,
+	"platform.TransformInScope":                     platform.TransformInScope,
+	"platform.NewTransformationProgram":             platform.NewTransformationProgram,
+	"platform.LoadTransformationProgram":            platform.LoadTransformationProgram,
+	"platform.BuildSemanticExecutionGraphOverlay":   platform.BuildSemanticExecutionGraphOverlay,
+	"platform.GraphDispatchPolicy.Admit":            platform.GraphDispatchPolicy{}.Admit,
+	"platform.CompileSemanticExecutionGraph":        platform.CompileSemanticExecutionGraph,
+	"platform.ExecuteSemanticExecutionGraphPlan":    platform.ExecuteSemanticExecutionGraphPlan,
+	"platform.ExecuteSemanticExecutionGraphThrough": platform.ExecuteSemanticExecutionGraphThrough,
 }
 
 type nestedCall struct {

@@ -18,6 +18,16 @@ public delegate ValueTask<GraphProviderOutcome> GraphProvider(
     GraphExecutionContext context,
     CancellationToken cancellationToken);
 
+/// <summary>The host's generic provider operation: invoked with a bound provider
+/// profile identity, the cell's input and what it is told of the cell (its
+/// identity, the executing scenario's root input and the entering decomposition
+/// input), it
+/// answers a provider result envelope or a bare value.</summary>
+public delegate ValueTask<JsonNode?> GraphProviderOperation(
+    string providerProfileId,
+    JsonNode? input,
+    JsonObject context);
+
 public delegate ValueTask<JsonNode?> GraphBindingProjector(
     string bindingAuthorityId,
     JsonNode? input,
@@ -452,7 +462,7 @@ public sealed class SemanticExecutionGraphScheduler
                 ["selectedEdgeIds"] = new JsonArray(selected.Select(edge => (JsonNode?)edge["edgeId"]?.DeepClone()).ToArray()),
                 ["logicalOrder"] = logicalOrder++
             };
-            if (profile is not null) cellEntry["providerProfileId"] = profile;
+            AttachProviderBinding(cellEntry, cell, profile);
             if (token.IterationId is not null) cellEntry["iterationId"] = token.IterationId;
             AttachOutcomeClassification(cellEntry, cell, outcome.OutcomeVariant!);
             AttachSemanticAddress(cellEntry, cell);
@@ -519,6 +529,13 @@ public sealed class SemanticExecutionGraphScheduler
                     ["logicalOrder"] = logicalOrder++
                 };
                 if (edge["groupId"] is not null) edgeEntry["groupId"] = edge["groupId"]!.DeepClone();
+                // A projected edge names its binding authority and the digest of
+                // the value it carries, as every target's testimony does.
+                if (edge["bindingAuthorityId"] is JsonValue projected)
+                {
+                    edgeEntry["bindingAuthorityId"] = projected.DeepClone();
+                    edgeEntry["bindingResultDigest"] = Digest(edgeInput);
+                }
                 // The edge's iteration identity: a recurrence edge opens a new
                 // iteration; every other edge stays in the token's iteration.
                 // Node stamps exactly this field into the observed path digest.
@@ -1100,7 +1117,7 @@ public sealed class SemanticExecutionGraphScheduler
             ["selectedEdgeIds"] = new JsonArray(selected.Select(edge => (JsonNode?)edge["edgeId"]?.DeepClone()).ToArray()),
             ["logicalOrder"] = invocation.LogicalOrder++
         };
-        if (profile is not null) cellEntry["providerProfileId"] = profile;
+        AttachProviderBinding(cellEntry, cell, profile);
         if (token.IterationId is not null) cellEntry["iterationId"] = token.IterationId;
         AttachOutcomeClassification(cellEntry, cell, outcome.OutcomeVariant!);
         AttachSemanticAddress(cellEntry, cell);
@@ -1674,6 +1691,19 @@ public sealed class SemanticExecutionGraphScheduler
 
     // The declared per-event address and display entry: the declared status
     // token and the declared semantic address as its text. No prose is composed.
+    // The binding of the cell's provider slot names its profile and digest in the
+    // testimony, as every target's does.
+    private void AttachProviderBinding(JsonObject cellEntry, JsonObject cell, string? profile)
+    {
+        if (cell["execution"]?["providerSlotId"] is JsonValue slot && slot.TryGetValue<string>(out var slotId)
+            && bindings.TryGetValue(slotId, out var binding))
+        {
+            cellEntry["providerProfileId"] = binding["providerProfileId"]?.DeepClone();
+            cellEntry["providerProfileDigest"] = binding["providerProfileDigest"]?.DeepClone();
+        }
+        else if (profile is not null) cellEntry["providerProfileId"] = profile;
+    }
+
     private static void AttachSemanticAddress(JsonObject testimony, JsonObject cell, string? admission = null)
     {
         var address = Text(cell, "semanticAddress");
@@ -1692,20 +1722,27 @@ public sealed class SemanticExecutionGraphScheduler
         var altitude = cell["altitude"] is JsonValue altitudeValue && altitudeValue.TryGetValue<string>(out var name)
             ? name : null;
         if (altitude is not ("provider" or "physical") || outcomeValue is not JsonObject outcome) return;
-        JsonObject? evidence = null;
-        foreach (var field in ProviderEvidenceFields)
-        {
-            if (outcome[field] is not JsonNode value) continue;
-            evidence ??= new JsonObject();
-            evidence[field] = value.DeepClone();
-        }
-        if (outcome["httpStatus"] is JsonValue statusValue && statusValue.TryGetValue<int>(out var httpStatus) && httpStatus >= 0)
-        {
-            evidence ??= new JsonObject();
+        // Only bounded provider-evidence scalars cross into testimony: a stage or
+        // disposition token, a non-negative exchange count and status, the
+        // redaction flag. A member of any other type or shape is dropped.
+        var evidence = new JsonObject();
+        if (EvidenceToken(outcome["reachedStage"]) is { } stage) evidence["reachedStage"] = stage;
+        if (outcome["exchangeCount"] is JsonValue countValue && countValue.GetValueKind() == JsonValueKind.Number
+            && countValue.TryGetValue<long>(out var exchangeCount) && exchangeCount >= 0)
+            evidence["exchangeCount"] = exchangeCount;
+        if (EvidenceToken(outcome["transportDisposition"]) is { } transport) evidence["transportDisposition"] = transport;
+        if (outcome["redactionVerified"] is JsonValue redactionValue && redactionValue.TryGetValue<bool>(out var redactionVerified))
+            evidence["redactionVerified"] = redactionVerified;
+        if (outcome["httpStatus"] is JsonValue statusValue && statusValue.GetValueKind() == JsonValueKind.Number
+            && statusValue.TryGetValue<int>(out var httpStatus) && httpStatus >= 0)
             evidence["httpStatus"] = httpStatus;
-        }
-        if (evidence is not null) testimony["providerEvidence"] = evidence;
+        if (evidence.Count > 0) testimony["providerEvidence"] = evidence;
     }
+
+    private static string? EvidenceToken(JsonNode? value) =>
+        value is JsonValue text && text.TryGetValue<string>(out var token)
+            && System.Text.RegularExpressions.Regex.IsMatch(token, "^[A-Za-z0-9][A-Za-z0-9._:-]*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant)
+            ? token : null;
 
     private static string Variant(JsonNode? value, JsonObject cell)
     {

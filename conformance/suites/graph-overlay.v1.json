@@ -1,0 +1,315 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-overlay.v1",
+  "operation": "sda-kernel-graph-overlay.v1",
+  "subject": {
+    "meaning": "The overlay builder materializes a realization overlay from a canonical graph and a declared binding rule: one provider binding per required provider slot, matched by mechanic, the graph's canonical digest (computed when the input omits it), and the declared or derived overlay identity."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "target-is-declared",
+      "question": "Each kernel defaults targetId to its own language. What do the vectors hold?",
+      "ruling": "Every vector declares targetId, so the overlay is the same in every kernel; the per-language default is not conformance.",
+      "rationale": "A default that names the running language is host realization, not the overlay's authority."
+    }
+  ],
+  "documents": {
+    "for-each-parity": {
+      "file": "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "one-binding-per-required-slot",
+      "purpose": "The overlay binds every required provider slot of the graph, in slot order, to the profile its mechanic's rule declares, and names the graph's canonical digest.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "targetId": "portable",
+              "bindings": [
+                {
+                  "mechanicId": "sda-memory-scenario-loader.v1",
+                  "providerProfileId": "provider:parity.fold:body",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                },
+                {
+                  "mechanicId": "parity-compare",
+                  "providerProfileId": "provider:parity.compare",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                }
+              ]
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraph"
+              },
+              "canonicalGraphDigest": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraphDigest"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "overlayType": "execution-graph-realization-overlay.v1",
+              "overlayId": "overlay:graph:for-each-parity:portable",
+              "graphId": "graph:for-each-parity",
+              "canonicalGraphDigest": "sha256:6f291daf20bb2e309a8e545b90dcca72116b9d010a88a1b18359d43c8e1b1f40",
+              "targetId": "portable",
+              "providerBindings": [
+                {
+                  "slotId": "slot:parity.compare",
+                  "cellId": "cell:mechanic:parity.compare",
+                  "mechanicId": "parity-compare",
+                  "providerProfileId": "provider:parity.compare",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                },
+                {
+                  "slotId": "slot:parity.fold:body",
+                  "cellId": "cell:mechanic:parity.fold",
+                  "mechanicId": "sda-memory-scenario-loader.v1",
+                  "providerProfileId": "provider:parity.fold:body",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                }
+              ],
+              "physicalCells": [],
+              "physicalEdges": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-declared-overlay-identity-is-kept",
+      "purpose": "A rule that names the overlay keeps that identity.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "targetId": "portable",
+              "overlayId": "overlay:declared",
+              "bindings": [
+                {
+                  "mechanicId": "sda-memory-scenario-loader.v1",
+                  "providerProfileId": "provider:parity.fold:body",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                },
+                {
+                  "mechanicId": "parity-compare",
+                  "providerProfileId": "provider:parity.compare",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                }
+              ]
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraph"
+              },
+              "canonicalGraphDigest": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraphDigest"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "overlayType": "execution-graph-realization-overlay.v1",
+              "overlayId": "overlay:declared",
+              "graphId": "graph:for-each-parity",
+              "canonicalGraphDigest": "sha256:6f291daf20bb2e309a8e545b90dcca72116b9d010a88a1b18359d43c8e1b1f40",
+              "targetId": "portable",
+              "providerBindings": [
+                {
+                  "slotId": "slot:parity.compare",
+                  "cellId": "cell:mechanic:parity.compare",
+                  "mechanicId": "parity-compare",
+                  "providerProfileId": "provider:parity.compare",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                },
+                {
+                  "slotId": "slot:parity.fold:body",
+                  "cellId": "cell:mechanic:parity.fold",
+                  "mechanicId": "sda-memory-scenario-loader.v1",
+                  "providerProfileId": "provider:parity.fold:body",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                }
+              ],
+              "physicalCells": [],
+              "physicalEdges": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-missing-digest-is-computed-from-the-graph",
+      "purpose": "A graph handed without its digest is bound to its canonical digest.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "targetId": "portable",
+              "bindings": [
+                {
+                  "mechanicId": "sda-memory-scenario-loader.v1",
+                  "providerProfileId": "provider:parity.fold:body",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                },
+                {
+                  "mechanicId": "parity-compare",
+                  "providerProfileId": "provider:parity.compare",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                }
+              ]
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraph"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "overlayType": "execution-graph-realization-overlay.v1",
+              "overlayId": "overlay:graph:for-each-parity:portable",
+              "graphId": "graph:for-each-parity",
+              "canonicalGraphDigest": "sha256:6f291daf20bb2e309a8e545b90dcca72116b9d010a88a1b18359d43c8e1b1f40",
+              "targetId": "portable",
+              "providerBindings": [
+                {
+                  "slotId": "slot:parity.compare",
+                  "cellId": "cell:mechanic:parity.compare",
+                  "mechanicId": "parity-compare",
+                  "providerProfileId": "provider:parity.compare",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                },
+                {
+                  "slotId": "slot:parity.fold:body",
+                  "cellId": "cell:mechanic:parity.fold",
+                  "mechanicId": "sda-memory-scenario-loader.v1",
+                  "providerProfileId": "provider:parity.fold:body",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                }
+              ],
+              "physicalCells": [],
+              "physicalEdges": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-slot-no-rule-binds-is-refused",
+      "purpose": "A required slot whose mechanic no rule binds is refused.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "targetId": "portable",
+              "bindings": [
+                {
+                  "mechanicId": "sda-memory-scenario-loader.v1",
+                  "providerProfileId": "provider:parity.fold:body",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                }
+              ]
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraph"
+              },
+              "canonicalGraphDigest": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraphDigest"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-rule-without-bindings-is-refused",
+      "purpose": "A rule that declares no bindings array is refused.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "targetId": "portable"
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraph"
+              },
+              "canonicalGraphDigest": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraphDigest"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDINGS_MISSING"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-input-without-a-graph-is-refused",
+      "purpose": "An input that carries no canonical graph is refused.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "targetId": "portable",
+              "bindings": [
+                {
+                  "mechanicId": "sda-memory-scenario-loader.v1",
+                  "providerProfileId": "provider:parity.fold:body",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                },
+                {
+                  "mechanicId": "parity-compare",
+                  "providerProfileId": "provider:parity.compare",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                }
+              ]
+            },
+            "input": {
+              "canonicalGraphDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          },
+          "expected": {
+            "refusal": "SEMANTIC_EXECUTION_GRAPH_OVERLAY_GRAPH_MISSING"
+          }
+        }
+      ]
+    }
+  ]
+}

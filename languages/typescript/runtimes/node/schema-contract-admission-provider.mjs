@@ -82,7 +82,9 @@ function compileContractValidators(contractAuthorities) {
     if (!registered.has(schemaId)) { ajv.addSchema(entry.schema, schemaId); registered.add(schemaId); }
   }
   const validators = Object.fromEntries(Object.entries(contractAuthorities.contracts).map(([contractId, entry]) =>
-    [contractId, ajv.getSchema(entry.schema.$id) ?? ajv.compile(entry.schema)]));
+    // A contract registered under its schema reference (a schema without $id)
+    // is read back under that reference.
+    [contractId, ajv.getSchema(entry.schema.$id ?? entry.schemaRef) ?? ajv.compile(entry.schema)]));
   return { ajv, validators };
 }
 

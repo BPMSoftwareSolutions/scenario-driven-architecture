@@ -209,3 +209,130 @@ func resolveContractAdmission(plan map[string]any, context map[string]any) (func
 		return admitErr == nil && admitted
 	}, nil
 }
+
+// ExecuteSemanticExecutionGraphPlan is the plan entry: it executes a
+// materialized plan whose every bound provider profile is invoked through one
+// host-supplied generic provider operation, invokeProvider(providerProfileID,
+// input, context), answering a provider result envelope ({outcomeValue,
+// outcomeVariant?, disposition?}) or a bare value. A refusal of the operation
+// is the cell's failure, as any provider's is. The host may also bind edge
+// projection, projectBinding(bindingAuthorityID, input), and contract
+// admission, admitContract(contractID, value); a collaborator it does not bind
+// is absent, as it is to the scheduler.
+func ExecuteSemanticExecutionGraphPlan(
+	declaredPlan any,
+	declaredInput any,
+	rootExecutionID string,
+	invokeProvider func(string, any, map[string]any) (any, error),
+	projectBinding func(string, any) (any, error),
+	admitContract func(string, any) bool,
+) (map[string]any, error) {
+	// The boundary takes a decoded JSON value in either object representation
+	// of the platform and executes a copy, so the caller's value is never changed.
+	plan, _ := hostDeepCopy(declaredPlan).(map[string]any)
+	input := hostDeepCopy(declaredInput)
+	providers := map[string]GraphProvider{}
+	for _, binding := range objectSlice(objectValue(plan["realizationOverlay"])["providerBindings"]) {
+		profileID, ok := binding["providerProfileId"].(string)
+		if !ok {
+			continue
+		}
+		providers[profileID] = func(value any, context GraphExecutionContext) (GraphProviderOutcome, error) {
+			result, err := invokeProvider(profileID, value, providerContext(context))
+			if err != nil {
+				return GraphProviderOutcome{}, err
+			}
+			return providerResultEnvelope(hostDeepCopy(result)), nil
+		}
+	}
+	options := GraphSchedulerOptions{Providers: providers, RootExecutionID: rootExecutionID}
+	if projectBinding != nil {
+		options.ProjectBinding = func(bindingAuthorityID string, value any, _ GraphBindingContext) (any, error) {
+			projected, err := projectBinding(bindingAuthorityID, value)
+			return hostDeepCopy(projected), err
+		}
+	}
+	if admitContract != nil {
+		options.AdmitContract = func(contractID string, value any, _ string, _ string) bool {
+			return admitContract(contractID, value)
+		}
+	}
+	scheduler, err := NewSemanticExecutionGraphSchedulerWithOptions(plan, options)
+	if err != nil {
+		return nil, err
+	}
+	return scheduler.Execute(input, rootExecutionID)
+}
+
+// providerContext is what a host provider operation is told of the cell it
+// serves: its identity, the executing scenario's root input and the entering
+// decomposition input, nil when absent.
+func providerContext(context GraphExecutionContext) map[string]any {
+	return map[string]any{
+		"cellId":             nullIfEmpty(context.CellID),
+		"rootInput":          hostDeepCopy(context.RootInput),
+		"decompositionInput": hostDeepCopy(context.DecompositionInput),
+	}
+}
+
+// providerResultEnvelope reads a provider result envelope, which carries its
+// outcomeValue member; any other value is the bare outcome, whose variant the
+// scheduler infers from the cell.
+func providerResultEnvelope(result any) GraphProviderOutcome {
+	envelope, ok := result.(map[string]any)
+	if !ok {
+		return GraphProviderOutcome{OutcomeValue: result}
+	}
+	value, present := envelope["outcomeValue"]
+	if !present {
+		return GraphProviderOutcome{OutcomeValue: result}
+	}
+	variant, _ := envelope["outcomeVariant"].(string)
+	disposition, _ := envelope["disposition"].(string)
+	return GraphProviderOutcome{OutcomeValue: value, OutcomeVariant: variant, Disposition: disposition}
+}
+
+// ExecuteSemanticExecutionGraphThrough is the carrier entry with its providers
+// supplied by one host-supplied generic provider operation: every profile the
+// realized plan binds, except the kernel-native contract admission, is invoked
+// as invokeProvider(providerProfileID, input, context), exactly as the plan entry's are.
+func ExecuteSemanticExecutionGraphThrough(declaredConfiguration any, declaredInput any, declaredContext any, invokeProvider func(string, any, map[string]any) (any, error)) (map[string]any, error) {
+	configuration, _ := hostDeepCopy(declaredConfiguration).(map[string]any)
+	if configuration == nil {
+		configuration = map[string]any{}
+	}
+	context, _ := hostDeepCopy(declaredContext).(map[string]any)
+	if context == nil {
+		context = map[string]any{}
+	}
+	input := hostDeepCopy(declaredInput)
+	// A contract catalog's schema digests are over its declaration order, which
+	// only the platform's ordered object keeps: the catalog rides as declared.
+	for _, carrier := range []struct{ declared, copied any }{{declaredInput, input}, {hostField(declaredInput, "plan"), objectValue(input)["plan"]}} {
+		if catalog := hostField(carrier.declared, "contractCatalog"); catalog != nil {
+			if copied := objectValue(carrier.copied); copied != nil {
+				copied["contractCatalog"] = catalog
+			}
+		}
+	}
+	plan, err := executeGraphPlan(input, configuration)
+	if err != nil {
+		return nil, err
+	}
+	providers := map[string]GraphProvider{}
+	for _, binding := range objectSlice(objectValue(plan["realizationOverlay"])["providerBindings"]) {
+		profileID, ok := binding["providerProfileId"].(string)
+		if !ok || profileID == nativeContractAdmissionID {
+			continue
+		}
+		providers[profileID] = func(value any, context GraphExecutionContext) (GraphProviderOutcome, error) {
+			result, err := invokeProvider(profileID, value, providerContext(context))
+			if err != nil {
+				return GraphProviderOutcome{}, err
+			}
+			return providerResultEnvelope(hostDeepCopy(result)), nil
+		}
+	}
+	context["providers"] = providers
+	return ExecuteSemanticExecutionGraph(configuration, input, context)
+}
