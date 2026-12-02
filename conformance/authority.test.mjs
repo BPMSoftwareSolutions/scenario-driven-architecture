@@ -10,8 +10,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import {
   ROOT, MANIFEST, readJson, loadManifest, filesOf, expandSources, suiteFiles, bindingFiles,
-  createValidator, nonFragmentReferences, documentResolver, vectorConfiguration, vectorEnvironment, observedPaths,
-  formatErrors
+  createValidator, nonFragmentReferences, documentResolver, vectorConfiguration, vectorEnvironment, vectorDirectories,
+  observedPaths, formatErrors
 } from './lib.mjs';
 
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';
@@ -120,6 +120,12 @@ for (const { file, suite } of suites) {
       assert.ok(environment !== null && typeof environment === 'object' && !Array.isArray(environment)
         && Object.entries(environment).every(([name, value]) => /^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && typeof value === 'string'),
         `${label}: the environment does not resolve to an object of string variables`);
+      // Every file of a declared fresh directory resolves to the text the driver writes.
+      for (const [name, files] of Object.entries(vectorDirectories(vector, resolve))) {
+        for (const [file, text] of Object.entries(files)) {
+          assert.equal(typeof text, 'string', `${label}: directory ${name} file ${file} does not resolve to text`);
+        }
+      }
       // An observed vector's expected values are projections: each names exactly
       // the observed paths, and the whole-value output contract does not apply.
       const paths = observedPaths(suite, vector);

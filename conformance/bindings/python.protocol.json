@@ -1,0 +1,247 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-conformance-protocol-copy-text-stream.v1",
+      "effectClassification": "observation",
+      "providerModule": "shutil",
+      "providerExport": "copyfileobj",
+      "arguments": [
+        {
+          "stream": {
+            "in": {
+              "from": "input",
+              "path": "text"
+            }
+          }
+        },
+        {
+          "stream": {
+            "out": "copied"
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-read-repository-file.v1",
+      "effectClassification": "observation",
+      "providerModule": "pathlib",
+      "providerExport": "Path.read_text",
+      "arguments": [
+        {
+          "call": {
+            "providerExport": "Path",
+            "arguments": [
+              {
+                "from": "input",
+                "path": "file",
+                "encoding": "path"
+              }
+            ]
+          }
+        },
+        {
+          "literal": "utf-8"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-read-directory-file.v1",
+      "effectClassification": "observation",
+      "providerModule": "pathlib",
+      "providerExport": "Path.read_text",
+      "arguments": [
+        {
+          "call": {
+            "providerExport": "Path",
+            "arguments": [
+              {
+                "from": "directory",
+                "path": "work/notes/file.txt"
+              }
+            ]
+          }
+        },
+        {
+          "literal": "utf-8"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-path-result.v1",
+      "effectClassification": "observation",
+      "providerModule": "pathlib",
+      "providerExport": "PurePath",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "path"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-pattern-result.v1",
+      "effectClassification": "observation",
+      "providerModule": "re",
+      "providerExport": "compile",
+      "arguments": [
+        {
+          "from": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-record-result.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario_kernel.generated.ui_protocol_v3",
+      "providerExport": "UiCapabilityRequirement",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "capabilityId"
+        },
+        {
+          "call": {
+            "providerExport": "CapabilityCategory",
+            "arguments": [
+              {
+                "from": "input",
+                "path": "category"
+              }
+            ]
+          }
+        },
+        {
+          "from": "input",
+          "path": "sourceRefs"
+        },
+        {
+          "from": "input",
+          "path": "evidenceRequirements"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-replace-matches.v1",
+      "effectClassification": "observation",
+      "providerModule": "re",
+      "providerExport": "sub",
+      "arguments": [
+        {
+          "from": "configuration",
+          "path": "pattern"
+        },
+        {
+          "stub": {
+            "id": "replacement",
+            "answers": {
+              "from": "configuration",
+              "path": "answers"
+            }
+          }
+        },
+        {
+          "from": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-encode-query.v1",
+      "effectClassification": "observation",
+      "providerModule": "urllib.parse",
+      "providerExport": "urlencode",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": false
+        },
+        {
+          "literal": ""
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        },
+        {
+          "stub": {
+            "id": "encoder",
+            "answers": {
+              "from": "configuration",
+              "path": "answers"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-fold.v1",
+      "effectClassification": "observation",
+      "providerModule": "functools",
+      "providerExport": "reduce",
+      "arguments": [
+        {
+          "stub": {
+            "id": "combine",
+            "answers": {
+              "from": "configuration",
+              "path": "answers"
+            }
+          }
+        },
+        {
+          "from": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-run-action.v1",
+      "effectClassification": "observation",
+      "providerModule": "operator",
+      "providerExport": "call",
+      "arguments": [
+        {
+          "observer": {
+            "id": "action"
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-sax-events.v1",
+      "effectClassification": "observation",
+      "providerModule": "xml.sax",
+      "providerExport": "parseString",
+      "arguments": [
+        {
+          "from": "input",
+          "encoding": "utf-8"
+        },
+        {
+          "observer": {
+            "id": "handler",
+            "members": [
+              "setDocumentLocator",
+              "startDocument",
+              "endDocument",
+              "startPrefixMapping",
+              "endPrefixMapping",
+              "startElement",
+              "endElement",
+              "startElementNS",
+              "endElementNS",
+              "characters",
+              "ignorableWhitespace",
+              "processingInstruction",
+              "skippedEntity"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

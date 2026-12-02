@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-split-observed.v1",
+  "operation": "sda-conformance-protocol-split-observed.v1",
+  "subject": {
+    "meaning": "An observer handed over as a predicate records each emission (one argument is itself) and answers the zero value, so nothing splits.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "each-rune",
+      "purpose": "The predicate sees each rune once, in order.",
+      "steps": [
+        {
+          "input": "ab",
+          "expected": {
+            "value": [
+              "ab"
+            ],
+            "observed": {
+              "isSeparator": [
+                97,
+                98
+              ]
+            },
+            "sequence": [
+              "isSeparator",
+              "isSeparator"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

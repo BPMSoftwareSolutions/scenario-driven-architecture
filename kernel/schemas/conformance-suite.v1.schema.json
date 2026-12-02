@@ -255,6 +255,16 @@
           "items": {
             "$ref": "#/$defs/step"
           }
+        },
+        "directories": {
+          "description": "Fresh directories of the vector's instance, by name: the driver creates each as a new temporary directory holding the declared files before the vector's first step, passes their absolute paths with every request of the vector, and removes them when the instance is released. A binding reaches one as {\"from\": \"directory\", \"path\": \"<name>\"} or a file inside it as \"<name>/<relative path>\".",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/directory"
+          }
         }
       }
     },
@@ -284,6 +294,15 @@
             "value": {},
             "calls": {
               "$ref": "#/$defs/calls"
+            },
+            "observed": {
+              "$ref": "#/$defs/observed"
+            },
+            "sequence": {
+              "$ref": "#/$defs/sequence"
+            },
+            "streams": {
+              "$ref": "#/$defs/streams"
             }
           }
         },
@@ -301,6 +320,15 @@
             },
             "calls": {
               "$ref": "#/$defs/calls"
+            },
+            "observed": {
+              "$ref": "#/$defs/observed"
+            },
+            "sequence": {
+              "$ref": "#/$defs/sequence"
+            },
+            "streams": {
+              "$ref": "#/$defs/streams"
             }
           }
         }
@@ -395,9 +423,9 @@
       ]
     },
     "observe": {
-      "description": "Dotted member paths into an answer's value. A segment selects an object member, or an array item by its decimal index; the projected value maps each path, as written, to what it selects.",
+      "description": "Dotted member paths into an answer's value. A segment selects an object member, or an array item by its decimal index; the projected value maps each path, as written, to what it selects. An empty list projects every value to {}: the vector compares that the call answered a value, and whatever else its outcome declares (calls, observed, sequence, streams), but nothing of the value.",
       "type": "array",
-      "minItems": 1,
+      "minItems": 0,
       "uniqueItems": true,
       "items": {
         "type": "string",
@@ -420,6 +448,91 @@
           "type": "string",
           "pattern": "^[^.]+(?:\\.[^.]+)*$"
         }
+      }
+    },
+    "directory": {
+      "type": "object",
+      "required": [
+        "files"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "description": "Files by relative path (slash-separated, no . or .. segment). json: the value is written as its compact UTF-8 JSON text. text: the string is written verbatim as UTF-8. Either may be or contain a document reference, resolved before the file is written.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^(?!\\.\\.?(?:/|$))[^/\\\\]+(?:/(?!\\.\\.?(?:/|$))[^/\\\\]+)*$"
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "json"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "json": {}
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/$defs/documentReference"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "examples": [
+        {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "declaredProviders": []
+              }
+            },
+            "notes/readme.txt": {
+              "text": "hello"
+            }
+          }
+        }
+      ]
+    },
+    "observed": {
+      "description": "What the step's observers received, compared as a JSON value when declared: by observer id (<id>.<member> for a member), each emission in order. An observer that received nothing is not listed; {} declares that none did. Undeclared: not compared.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array"
+      }
+    },
+    "sequence": {
+      "description": "Every stub call and observer emission of the step in the order they happened, each named by its id (<id>.<member> for a member), compared as a JSON value when declared; [] declares that none happened.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "streams": {
+      "description": "The text each captured out stream received during the step, by name, compared as a JSON value when declared. A stream that received nothing is not listed.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
       }
     }
   }

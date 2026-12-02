@@ -1,0 +1,43 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-optional-result.v1",
+  "operation": "sda-conformance-protocol-optional-result.v1",
+  "subject": {
+    "meaning": "An optional result crosses as its value, or null when it is empty.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "present",
+      "purpose": "A present optional is its value.",
+      "steps": [
+        {
+          "input": {
+            "a": 1
+          },
+          "expected": {
+            "value": {
+              "a": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty",
+      "purpose": "An empty optional is null.",
+      "steps": [
+        {
+          "input": null,
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    }
+  ]
+}

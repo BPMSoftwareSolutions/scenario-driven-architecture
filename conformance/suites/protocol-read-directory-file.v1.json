@@ -1,0 +1,124 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-read-directory-file.v1",
+  "operation": "sda-conformance-protocol-read-directory-file.v1",
+  "subject": {
+    "meaning": "A vector's fresh directory holds exactly its declared files: a text file verbatim, a json file as its compact JSON text, either possibly a document reference; a binding reaches a file inside it by the directory's name and the file's relative path.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "fragment": {
+      "text": [
+        "a ",
+        {
+          "repeat": "b",
+          "count": 3
+        }
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "a-text-file",
+      "purpose": "A text file is written verbatim.",
+      "directories": {
+        "work": {
+          "files": {
+            "notes/file.txt": {
+              "text": "hello, directory"
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": "hello, directory"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-json-file",
+      "purpose": "A json file is its compact JSON text.",
+      "directories": {
+        "work": {
+          "files": {
+            "notes/file.txt": {
+              "json": {
+                "a": [
+                  1,
+                  "two"
+                ],
+                "b": null
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": "{\"a\":[1,\"two\"],\"b\":null}"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-document-reference",
+      "purpose": "A file may name a declared document.",
+      "directories": {
+        "work": {
+          "files": {
+            "notes/file.txt": {
+              "text": {
+                "$document": "fragment"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": "a bbb"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "each-step-sees-the-same-directory",
+      "purpose": "The directory lives as long as the vector: every step reads the same file.",
+      "directories": {
+        "work": {
+          "files": {
+            "notes/file.txt": {
+              "text": "kept"
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": "kept"
+          }
+        },
+        {
+          "input": {},
+          "expected": {
+            "value": "kept"
+          }
+        }
+      ]
+    }
+  ]
+}

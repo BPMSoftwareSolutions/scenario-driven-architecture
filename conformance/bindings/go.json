@@ -4,11 +4,17 @@
   "moduleRoot": "languages/go",
   "bridge": {
     "workingDirectory": "languages/go",
-    "build": [],
+    "build": [
+      [
+        "go",
+        "build",
+        "-o",
+        "build/",
+        "./conformance/bridge"
+      ]
+    ],
     "command": [
-      "go",
-      "run",
-      "./conformance/bridge"
+      "build/bridge"
     ]
   },
   "operations": [

@@ -179,6 +179,33 @@ export function vectorConfiguration(suite, vector, resolve) {
 }
 
 /**
+ * The files of a vector's fresh directories, documents resolved: by directory
+ * name, each relative file path mapped to the exact text it holds (a json file
+ * as its compact JSON text, a text file verbatim). None when the vector
+ * declares no directories.
+ */
+export function vectorDirectories(vector, resolve) {
+  return Object.fromEntries(Object.entries(vector.directories ?? {}).map(([name, directory]) => [name,
+    Object.fromEntries(Object.entries(directory.files).map(([file, content]) => {
+      const resolved = resolve(content);
+      return [file, 'json' in resolved ? JSON.stringify(resolved.json) : resolved.text];
+    }))]));
+}
+
+/** Creates a vector's fresh directories under a temporary root; returns their absolute paths by name. */
+export function createDirectories(declared, temporaryRoot) {
+  return Object.fromEntries(Object.entries(declared).map(([name, files]) => {
+    const directory = fs.mkdtempSync(path.join(temporaryRoot, `sda-conformance-${name}-`));
+    for (const [file, text] of Object.entries(files)) {
+      const target = path.join(directory, ...file.split('/'));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, text, 'utf8');
+    }
+    return [name, directory];
+  }));
+}
+
+/**
  * The environment variables a vector's bridge is started with, documents
  * resolved: none when the vector declares no environment.
  */

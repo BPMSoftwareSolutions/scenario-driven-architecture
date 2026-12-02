@@ -14,7 +14,12 @@
         "operation": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$" },
         "instance": { "type": "string", "minLength": 1 },
         "configuration": {},
-        "input": {}
+        "input": {},
+        "directories": {
+          "description": "The absolute paths of the vector's fresh directories, by name: the driver creates them for the instance before its first step and removes them after it is released. A binding argument from directory selects one.",
+          "type": "object",
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        }
       }
     },
     {
