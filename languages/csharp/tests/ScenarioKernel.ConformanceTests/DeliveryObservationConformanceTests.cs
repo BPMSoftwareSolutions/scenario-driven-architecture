@@ -364,42 +364,4 @@ public sealed class DeliveryObservationConformanceTests
         }
         finally { Directory.Delete(root, true); }
     }
-
-    [Fact]
-    public void The_channel_bounds_are_host_configuration_with_declared_ranges()
-    {
-        var root = Path.Combine(Path.GetTempPath(), "sda-observation-bounds-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(root);
-        try
-        {
-            KernelBootConfiguration Read(JsonNode? observation)
-            {
-                var file = Path.Combine(root, "kernel-host.json");
-                var declared = new JsonObject { ["configurationType"] = RuntimeConfiguration.RuntimeConfigurationType };
-                if (observation is not null) declared["observation"] = observation;
-                File.WriteAllText(file, declared.ToJsonString());
-                return RuntimeConfiguration.ReadRuntimeConfiguration(file);
-            }
-
-            Assert.Null(Read(null).Observation);
-            Assert.Equal(new ObservationBounds(64, 2048, 100),
-                Read(new JsonObject { ["queueEvents"] = 64, ["queueBytes"] = 2048, ["drainDeadlineMs"] = 100 }).Observation);
-            Assert.Equal(new ObservationBounds(7), Read(new JsonObject { ["queueEvents"] = 7 }).Observation);
-            foreach (var refused in new JsonNode[]
-                     {
-                         new JsonObject { ["queueEvents"] = 0 },
-                         new JsonObject { ["queueBytes"] = 63 },
-                         new JsonObject { ["drainDeadlineMs"] = 60001 },
-                         new JsonObject { ["queueEvents"] = "64" },
-                         new JsonObject { ["queueEvents"] = 1.5 },
-                         new JsonObject { ["queue"] = 64 },
-                         new JsonArray()
-                     })
-            {
-                var error = Assert.Throws<InvalidOperationException>(() => Read(refused));
-                Assert.Equal("RUNTIME_CONFIGURATION_REJECTED", error.Message);
-            }
-        }
-        finally { Directory.Delete(root, true); }
-    }
 }

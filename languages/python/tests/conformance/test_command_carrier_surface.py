@@ -18,102 +18,16 @@ import pytest
 
 from scenario_kernel.kernel.bootstrap import declared_operation_carrier
 from scenario_kernel.kernel.bootstrap.command_carrier import (
-    DatabaseCommandRejected,
     execute_database_command,
-    validate_database_command,
 )
 from scenario_kernel.kernel.bootstrap.data_access import DataAccess
 from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
 
 from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
 
-_DECLARED_OPERATIONS: dict[str, Any] = {
-    "operations": {
-        "observe": {
-            "object": "capability", "subject": True, "input": "required",
-            "inputType": True, "display": True, "observationAltitudes": True, "formats": True,
-        },
-        "circuit": {
-            "object": "capability", "subject": True, "input": "optional",
-            "reader": "read-capability-circuit",
-        },
-        "reveal": {
-            "object": "capability", "subject": True, "input": "optional",
-            "scenario": True, "views": ["circuit", "meaning"], "formats": ["text", "markdown"],
-            "readers": {"meaning": "read-capability-meaning", "circuit": "read-retained-publication"},
-        },
-        "list": {
-            "object": "capability", "subject": False, "input": "rejected", "reader": "list-capabilities",
-        },
-    },
-    "defaultView": "meaning",
-    "defaultFormat": "text",
-}
-
 
 def _envelope(operation: str, request: Mapping[str, Any]) -> dict[str, Any]:
     return {"deliveryType": "sfx-command-delivery.v1", "operation": operation, "request": dict(request)}
-
-
-def _refusal_code(
-    operation: str, request: Mapping[str, Any], operations: Mapping[str, Any] | None = None
-) -> str:
-    with pytest.raises(DatabaseCommandRejected) as error:
-        validate_database_command(_envelope(operation, request), operations or _DECLARED_OPERATIONS,
-                                  declared_cli_invocation_contract())
-    return str(error.value)
-
-
-def test_declared_boolean_formats_admits_the_named_observation_format() -> None:
-    # `formats: True` declares any named format the carrier offers (the
-    # observation's circuit view); it must validate exactly as a format list.
-    request = validate_database_command(
-        _envelope(
-            "observe",
-            {
-                "object": "capability", "verb": "observe", "subject": "say-hello-world",
-                "input": {}, "format": "circuit", "observationAltitudes": ["scenario"],
-            },
-        ),
-        _DECLARED_OPERATIONS,
-        declared_cli_invocation_contract(),
-    )
-    assert request["format"] == "circuit"
-
-
-def test_undeclared_observation_format_is_refused_specifically() -> None:
-    assert _refusal_code(
-        "observe",
-        {"object": "capability", "verb": "observe", "subject": "say-hello-world",
-         "input": {}, "format": "nonsense", "observationAltitudes": ["scenario"]},
-    ) == "CAPABILITY_FORMAT_NOT_OFFERED"
-    declared_style = validate_database_command(
-        _envelope("observe", {"object": "capability", "verb": "observe", "subject": "say-hello-world",
-                              "input": {}, "format": "markdown", "observationAltitudes": ["scenario"]}),
-        _DECLARED_OPERATIONS,
-        declared_cli_invocation_contract(),
-    )
-    assert declared_style["format"] == "markdown"
-
-
-def test_declared_view_and_format_refusals_carry_their_codes() -> None:
-    assert _refusal_code(
-        "reveal",
-        {"object": "capability", "verb": "reveal", "subject": "say-hello-world", "as": "meaning", "format": "pdf"},
-    ) == "CAPABILITY_FORMAT_NOT_OFFERED"
-    assert _refusal_code(
-        "reveal",
-        {"object": "capability", "verb": "reveal", "subject": "say-hello-world", "as": "nonsense"},
-    ) == "CAPABILITY_VIEW_NOT_OFFERED"
-
-
-def test_declared_option_not_offered_is_not_applicable() -> None:
-    assert _refusal_code(
-        "list", {"object": "capability", "verb": "list", "format": "markdown"}
-    ) == "OPTION_NOT_APPLICABLE"
-    assert _refusal_code(
-        "list", {"object": "capability", "verb": "list", "display": True}
-    ) == "OPTION_NOT_APPLICABLE"
 
 
 # The declared compile-only stop (D4): the stop is data on the operation row
@@ -257,24 +171,6 @@ def test_operation_without_a_declared_stop_executes_fully(monkeypatch: pytest.Mo
     assert outcome["result"]["executed"] == "ran"
     assert outcome["result"]["canonicalGraph"]["graphId"] == "graph:say-hello-world"
     assert outcome["evidence"]["authoritySource"] == "DATABASE"
-
-
-def test_the_stop_is_declared_on_the_row_never_carried_by_the_request() -> None:
-    admitted = validate_database_command(
-        _envelope("capability compile", {"object": "capability", "verb": "compile", "subject": "say-hello-world"}),
-        _compile_operations("canonicalGraph"),
-        declared_cli_invocation_contract(),
-    )
-    assert admitted["verb"] == "compile"
-    assert "planOnly" not in admitted
-    assert "stopWhen" not in admitted
-    for member in ({"planOnly": True}, {"stopWhen": "canonicalGraph"}, {"stop": True}):
-        assert _refusal_code(
-            "capability compile",
-            {"object": "capability", "verb": "compile", "subject": "say-hello-world", **member},
-            _compile_operations("canonicalGraph"),
-        ) == "DATABASE_COMMAND_REJECTED", member
-    assert _compile_operations()["operations"]["compile"]["stopWhen"]["stateMember"] == "canonicalGraph"
 
 
 # U13b (compile-only must not admit invocation input): the U13 binding and

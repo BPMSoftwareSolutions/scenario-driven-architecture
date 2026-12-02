@@ -1,0 +1,108 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "java",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-contract-catalog-admission.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.SemanticContractCatalogAdmission",
+      "providerExport": "SemanticContractCatalogAdmission",
+      "factory": true,
+      "construct": true,
+      "invoke": "admits",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "contractId"
+        },
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-memory-scenario-loader.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.LoadMemoryScenario",
+      "providerExport": "load",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plans.java"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-compiled-plan-cache.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.adapters.CompiledPlanCache",
+      "providerExport": "CompiledPlanCache",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "budgetBytes"
+        }
+      ],
+      "invoke": "compileReceipt"
+    },
+    {
+      "providerProfileId": "sda-kernel-capability-input-binding.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.kernel.bootstrap.InvocationBoot",
+      "providerExport": "canonicalInputValue",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "graphSource"
+        },
+        {
+          "from": "input",
+          "path": "declared"
+        },
+        {
+          "from": "input",
+          "path": "inputType"
+        },
+        {
+          "from": "input",
+          "path": "raw"
+        },
+        {
+          "from": "input",
+          "path": "options"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-observation-bounds.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.kernel.bootstrap.ObservationChannel",
+      "providerExport": "observationBounds",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "from": "input"
+        }
+      ],
+      "invoke": "asDocument",
+      "arguments": []
+    },
+    {
+      "providerProfileId": "sda-kernel-resident-bounds.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.kernel.bootstrap.RuntimeConfiguration",
+      "providerExport": "residentBounds",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "from": "input"
+        }
+      ],
+      "invoke": "asDocument",
+      "arguments": []
+    }
+  ]
+}

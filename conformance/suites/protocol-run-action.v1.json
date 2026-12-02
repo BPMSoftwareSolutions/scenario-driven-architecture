@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-run-action.v1",
+  "operation": "sda-conformance-protocol-run-action.v1",
+  "subject": {
+    "meaning": "An observer handed over as an action is run once: an emission of no arguments is recorded as the empty array, and it answers nothing.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "one-emission",
+      "purpose": "The action runs once.",
+      "observe": [],
+      "steps": [
+        {
+          "input": null,
+          "expected": {
+            "value": {},
+            "observed": {
+              "action": [
+                []
+              ]
+            },
+            "sequence": [
+              "action"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

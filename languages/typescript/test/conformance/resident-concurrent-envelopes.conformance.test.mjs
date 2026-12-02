@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { runResidentDelivery } from '../../src/kernel/bootstrap/resident-delivery.mjs';
 import { DELIVERY_TYPE, ENVELOPE_ID_MEMBER } from '../../src/kernel/bootstrap/delivery-transport.mjs';
-import { residentBounds } from '../../src/kernel/bootstrap/runtime-configuration.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -92,15 +91,6 @@ for (const vector of corpus.vectors) {
     if (vector.expect.sessionsInFlight !== undefined) assert.equal(sessions, vector.expect.sessionsInFlight);
   });
 }
-
-test('resident concurrent envelopes: the bound is host configuration with its declared range', () => {
-  // R2: resident.concurrentEnvelopes, an integer from 1 to 64; absent, one.
-  assert.equal(residentBounds({}).concurrentEnvelopes, 1);
-  assert.equal(residentBounds({ concurrentEnvelopes: 8 }).concurrentEnvelopes, 8);
-  for (const refused of [{ concurrentEnvelopes: 0 }, { concurrentEnvelopes: 65 }, { other: 1 }, { concurrentEnvelopes: '2' }])
-    assert.throws(() => residentBounds(refused), error => error.message === 'RUNTIME_CONFIGURATION_REJECTED');
-});
-
 
 test('resident concurrent envelopes: a provider module\'s state is seen by concurrent envelopes', async () => {
   // R1 under R2: two envelopes in flight at once resolve one host provider

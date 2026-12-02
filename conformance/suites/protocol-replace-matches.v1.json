@@ -1,0 +1,107 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-replace-matches.v1",
+  "operation": "sda-conformance-protocol-replace-matches.v1",
+  "subject": {
+    "meaning": "Each match of a pattern is replaced with what a stub answers for it. The stub answers by call index (a call entry answers only that call, an unconditional entry every other), and the answer lists every call in order.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "answers-by-call-index",
+      "purpose": "Each call takes the entry of its index.",
+      "configuration": {
+        "value": {
+          "pattern": "b",
+          "answers": [
+            {
+              "call": 1,
+              "value": "Y"
+            },
+            {
+              "call": 0,
+              "value": "X"
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": "abab",
+          "expected": {
+            "value": "aXaY",
+            "sequence": [
+              "replacement",
+              "replacement"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unconditional-entry-answers-the-rest",
+      "purpose": "A call no entry names by index takes the last unconditional entry.",
+      "configuration": {
+        "value": {
+          "pattern": "b",
+          "answers": [
+            {
+              "value": "W"
+            },
+            {
+              "call": 0,
+              "value": "X"
+            },
+            {
+              "value": "Z"
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": "ababab",
+          "expected": {
+            "value": "aXaZaZ",
+            "sequence": [
+              "replacement",
+              "replacement",
+              "replacement"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unanswered-call-refuses",
+      "purpose": "A call no entry answers refuses STUB_UNANSWERED, after the calls before it.",
+      "configuration": {
+        "value": {
+          "pattern": "b",
+          "answers": [
+            {
+              "call": 0,
+              "value": "X"
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": "abab",
+          "expected": {
+            "refusal": "STUB_UNANSWERED",
+            "sequence": [
+              "replacement",
+              "replacement"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

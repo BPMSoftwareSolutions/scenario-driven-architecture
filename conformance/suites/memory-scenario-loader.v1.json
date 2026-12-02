@@ -1,0 +1,706 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/memory-scenario-loader.v1",
+  "operation": "sda-kernel-memory-scenario-loader.v1",
+  "subject": {
+    "meaning": "The memory scenario loader admits a scenario body carried as plan.files (relativePath, content, sha256 digest), with receipts naming each scenario and the selected scenario, before it compiles the body in the target language from an in-memory resource map.",
+    "rules": [
+      "Only resources under a /body/ segment are admitted; a path that is absolute, carries a parent segment, a query or a fragment is MEMORY_RESOURCE_PATH_INVALID; two resources at one path are MEMORY_RESOURCE_COLLISION; content that does not hash to its digest is MEMORY_RESOURCE_DIGEST_MISMATCH.",
+      "Every dependency the body's own manifest declares is admitted by the plan's admittedExternalDependencies (else MEMORY_EXTERNAL_DEPENDENCY_NOT_ADMITTED) and installed at the pinned and admitted versions (else MEMORY_EXTERNAL_DEPENDENCY_VERSION_MISMATCH).",
+      "The selected scenario is named by a receipt's plan.scenarioId, else MEMORY_SELECTED_SCENARIO_MISSING.",
+      "The plan is admitted whole before any source is compiled or imported."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "empty": {
+      "text": []
+    },
+    "a-digest-mismatch-is-refused": {
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo"
+      },
+      "document": "empty"
+    },
+    "a-resource-collision-is-refused": {
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo"
+      },
+      "document": "empty"
+    },
+    "a-path-with-a-query-is-refused": {
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt?query=1",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo"
+      },
+      "document": "empty"
+    },
+    "a-parent-segment-is-refused": {
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/../escape.txt",
+            "content": "escape\n",
+            "digest": "sha256:41b20806979a13f9037e99c61a755ce56f9dc5f3e1933605dc68b68170cb0a64"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo"
+      },
+      "document": "empty"
+    },
+    "a-missing-selected-scenario-is-refused": {
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "absent"
+      },
+      "document": "empty"
+    },
+    "a-resource-outside-the-body-is-not-admitted": {
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/receipt.json",
+            "content": "{}",
+            "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "absent"
+      },
+      "document": "empty"
+    },
+    "an-unadmitted-declared-dependency-is-refused-csharp": {
+      "document": "empty",
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/Body.csproj",
+            "content": "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <ItemGroup>\n    <PackageReference Include=\"Sda.Conformance.NotAdmitted\" Version=\"1.0.0\" />\n  </ItemGroup>\n</Project>\n",
+            "digest": "sha256:2b8c10f64fd594af9e21589244970e5e1c5d4ae6cd2beaa17fd8174bf0f086e1"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo"
+      }
+    },
+    "an-unadmitted-declared-dependency-is-refused-java": {
+      "document": "empty",
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/pom.xml",
+            "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <dependencies>\n    <dependency>\n      <groupId>org.sda.conformance</groupId>\n      <artifactId>sda-conformance-not-admitted</artifactId>\n      <version>1.0.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+            "digest": "sha256:4b2981e3888b2e08b7034639a4fdc86c9dafdc02d81a9eb91a6e42fd105bd325"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo"
+      }
+    },
+    "an-unadmitted-declared-dependency-is-refused-node": {
+      "document": "empty",
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/package.json",
+            "content": "{\"private\":true,\"type\":\"module\",\"dependencies\":{\"sda-conformance-not-admitted\":\"1.0.0\"}}",
+            "digest": "sha256:46227d032288b58d6f465b7af7f77210c55c657d542f4c3fe8f753ea514b4864"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo"
+      }
+    },
+    "an-unadmitted-declared-dependency-is-refused-python": {
+      "document": "empty",
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/pyproject.toml",
+            "content": "[project]\ndependencies = [\"sda-conformance-not-admitted==1.0.0\"]\n",
+            "digest": "sha256:d7eba026a08e6a148b8b7f7c1f0eacd518182b463a2853b77b4fab9ef2cfe9da"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo"
+      }
+    },
+    "an-admitted-dependency-must-be-installed-csharp": {
+      "document": "empty",
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/Body.csproj",
+            "content": "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <ItemGroup>\n    <PackageReference Include=\"Sda.Conformance.NotInstalled\" Version=\"1.0.0\" />\n  </ItemGroup>\n</Project>\n",
+            "digest": "sha256:ef853b2967c679800fd46c95ad2e65f26552adb94051dcdfa9f1d7b25f5adb9d"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo",
+        "admittedExternalDependencies": [
+          {
+            "name": "Sda.Conformance.NotInstalled"
+          }
+        ]
+      }
+    },
+    "an-admitted-dependency-must-be-installed-java": {
+      "document": "empty",
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/pom.xml",
+            "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <dependencies>\n    <dependency>\n      <groupId>org.sda.conformance</groupId>\n      <artifactId>sda-conformance-not-installed</artifactId>\n      <version>1.0.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+            "digest": "sha256:98d8dfecef865c0b39f8951846e0b0df5132647f38ccafd0001d6e1b455927ce"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo",
+        "admittedExternalDependencies": [
+          {
+            "name": "org.sda.conformance:sda-conformance-not-installed"
+          }
+        ]
+      }
+    },
+    "an-admitted-dependency-must-be-installed-node": {
+      "document": "empty",
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/package.json",
+            "content": "{\"private\":true,\"type\":\"module\",\"dependencies\":{\"sda-conformance-not-installed\":\"1.0.0\"}}",
+            "digest": "sha256:04a96ec391a5697f0d33e918ae9b03e92a90b463d7e4c6c63fd6f8cc318e2cdb"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo",
+        "admittedExternalDependencies": [
+          {
+            "name": "sda-conformance-not-installed"
+          }
+        ]
+      }
+    },
+    "an-admitted-dependency-must-be-installed-python": {
+      "document": "empty",
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/pyproject.toml",
+            "content": "[project]\ndependencies = [\"sda-conformance-not-installed==1.0.0\"]\n",
+            "digest": "sha256:59349d3ca1d9f9029ac6048445d94d3beaf7e14bcaf8b088dcbb016928d3e6ff"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo",
+        "admittedExternalDependencies": [
+          {
+            "name": "sda-conformance-not-installed"
+          }
+        ]
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "each-target-reads-its-own-plan",
+      "question": "A body is source in the target language and declares its dependencies in that language's manifest. How does one vector hold every target?",
+      "ruling": "Each step input carries one plan per target under plans.<language>, and each target's binding selects its own. Where the body's language does not matter (resource, path and selection refusals) every target reads the same plan; the dependency vectors give each target its own manifest (Body.csproj, pom.xml, package.json, pyproject.toml).",
+      "rationale": "The admission rules are the same in every kernel; only the manifest format is the language's. Selecting by binding keeps the vectors free of any target branch."
+    },
+    {
+      "id": "refusals-by-code",
+      "question": "Why are refusals compared by code only?",
+      "ruling": "The code is compared; the detail after it (a path or a dependency name) is not.",
+      "rationale": "A dependency's name is spelled in its language's manifest vocabulary (a Maven coordinate, a NuGet id, a normalized distribution name), so the detail differs by target by construction."
+    },
+    {
+      "id": "a-loaded-body-is-not-a-json-value",
+      "question": "Why does no vector load a body successfully?",
+      "ruling": "Loading answers the composition's createScenario callable, which is not a JSON value; the vectors hold the plan admission. A successful load stays with the native suites until the protocol can call a returned callable.",
+      "rationale": "A conformance answer is a JSON value."
+    },
+    {
+      "id": "the-documents-are-plans",
+      "question": "Why is each plan a merge patch of an empty document?",
+      "ruling": "A merge patch of an empty text is the plan itself; it lets one named document stand for one plan that several targets read.",
+      "rationale": "Documents are declared once and referenced by name."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-digest-mismatch-is-refused",
+      "purpose": "a body resource whose content does not hash to its declared digest is refused before anything is loaded",
+      "steps": [
+        {
+          "input": {
+            "plans": {
+              "csharp": {
+                "$document": "a-digest-mismatch-is-refused"
+              },
+              "java": {
+                "$document": "a-digest-mismatch-is-refused"
+              },
+              "node": {
+                "$document": "a-digest-mismatch-is-refused"
+              },
+              "python": {
+                "$document": "a-digest-mismatch-is-refused"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "MEMORY_RESOURCE_DIGEST_MISMATCH"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-resource-collision-is-refused",
+      "purpose": "two body resources at one path are a collision",
+      "steps": [
+        {
+          "input": {
+            "plans": {
+              "csharp": {
+                "$document": "a-resource-collision-is-refused"
+              },
+              "java": {
+                "$document": "a-resource-collision-is-refused"
+              },
+              "node": {
+                "$document": "a-resource-collision-is-refused"
+              },
+              "python": {
+                "$document": "a-resource-collision-is-refused"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "MEMORY_RESOURCE_COLLISION"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-path-with-a-query-is-refused",
+      "purpose": "a resource path carrying a query is not a resource identity",
+      "steps": [
+        {
+          "input": {
+            "plans": {
+              "csharp": {
+                "$document": "a-path-with-a-query-is-refused"
+              },
+              "java": {
+                "$document": "a-path-with-a-query-is-refused"
+              },
+              "node": {
+                "$document": "a-path-with-a-query-is-refused"
+              },
+              "python": {
+                "$document": "a-path-with-a-query-is-refused"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "MEMORY_RESOURCE_PATH_INVALID"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-parent-segment-is-refused",
+      "purpose": "a resource path with a parent segment is refused",
+      "steps": [
+        {
+          "input": {
+            "plans": {
+              "csharp": {
+                "$document": "a-parent-segment-is-refused"
+              },
+              "java": {
+                "$document": "a-parent-segment-is-refused"
+              },
+              "node": {
+                "$document": "a-parent-segment-is-refused"
+              },
+              "python": {
+                "$document": "a-parent-segment-is-refused"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "MEMORY_RESOURCE_PATH_INVALID"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-missing-selected-scenario-is-refused",
+      "purpose": "a selected scenario no receipt names is refused before any source is compiled",
+      "steps": [
+        {
+          "input": {
+            "plans": {
+              "csharp": {
+                "$document": "a-missing-selected-scenario-is-refused"
+              },
+              "java": {
+                "$document": "a-missing-selected-scenario-is-refused"
+              },
+              "node": {
+                "$document": "a-missing-selected-scenario-is-refused"
+              },
+              "python": {
+                "$document": "a-missing-selected-scenario-is-refused"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "MEMORY_SELECTED_SCENARIO_MISSING"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-resource-outside-the-body-is-not-admitted",
+      "purpose": "only body resources are admitted: a file outside the body is neither checked nor loaded, so its wrong digest is not the refusal",
+      "steps": [
+        {
+          "input": {
+            "plans": {
+              "csharp": {
+                "$document": "a-resource-outside-the-body-is-not-admitted"
+              },
+              "java": {
+                "$document": "a-resource-outside-the-body-is-not-admitted"
+              },
+              "node": {
+                "$document": "a-resource-outside-the-body-is-not-admitted"
+              },
+              "python": {
+                "$document": "a-resource-outside-the-body-is-not-admitted"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "MEMORY_SELECTED_SCENARIO_MISSING"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unadmitted-declared-dependency-is-refused",
+      "purpose": "a dependency the body's own manifest declares that the plan does not admit is refused",
+      "steps": [
+        {
+          "input": {
+            "plans": {
+              "csharp": {
+                "$document": "an-unadmitted-declared-dependency-is-refused-csharp"
+              },
+              "java": {
+                "$document": "an-unadmitted-declared-dependency-is-refused-java"
+              },
+              "node": {
+                "$document": "an-unadmitted-declared-dependency-is-refused-node"
+              },
+              "python": {
+                "$document": "an-unadmitted-declared-dependency-is-refused-python"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "MEMORY_EXTERNAL_DEPENDENCY_NOT_ADMITTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-admitted-dependency-must-be-installed",
+      "purpose": "an admitted dependency the host has not installed at the declared version is refused",
+      "steps": [
+        {
+          "input": {
+            "plans": {
+              "csharp": {
+                "$document": "an-admitted-dependency-must-be-installed-csharp"
+              },
+              "java": {
+                "$document": "an-admitted-dependency-must-be-installed-java"
+              },
+              "node": {
+                "$document": "an-admitted-dependency-must-be-installed-node"
+              },
+              "python": {
+                "$document": "an-admitted-dependency-must-be-installed-python"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "MEMORY_EXTERNAL_DEPENDENCY_VERSION_MISMATCH"
+          }
+        }
+      ]
+    }
+  ]
+}

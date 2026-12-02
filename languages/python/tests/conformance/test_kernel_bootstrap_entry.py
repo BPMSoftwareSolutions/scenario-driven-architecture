@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from scenario_kernel.kernel.bootstrap import entry as bootstrap_entry
-from scenario_kernel.kernel.bootstrap.observation import create_observation_filter, create_testimony_sink
+from scenario_kernel.kernel.bootstrap.observation import create_testimony_sink
 
 from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
 
@@ -63,33 +63,6 @@ raise SystemExit(entry.main([]))
     assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
     assert result.stdout.decode("utf-8").strip() == "\u2713 \u96ea"
     assert result.stderr.decode("utf-8").strip() == "\u2717 \u96ea"
-
-
-def test_observation_filter_keeps_only_declared_telemetry_members() -> None:
-    authority = {
-        "observationFields": ["observationType", "cellId", "durationMilliseconds"],
-        "entryFields": ["status", "text"],
-        "objectFields": {"display": ["entry"], "providerEvidence": ["reachedStage", "exchangeCount"]},
-    }
-    apply_filter = create_observation_filter(authority)
-    filtered = apply_filter(
-        {
-            "observationType": "cell-execution-testimony.v1",
-            "cellId": "cell:test",
-            "durationMilliseconds": 0.5,
-            "inputDigest": "sha256:secret",
-            "display": {"entry": {"status": "completed", "text": "cell:test", "admission": "admitted"}},
-            "providerEvidence": {"reachedStage": "response-complete", "secret": "credential"},
-        }
-    )
-    assert filtered == {
-        "observationType": "cell-execution-testimony.v1",
-        "cellId": "cell:test",
-        "durationMilliseconds": 0.5,
-        "display": {"entry": {"status": "completed", "text": "cell:test"}},
-        "providerEvidence": {"reachedStage": "response-complete"},
-    }
-    assert "secret" not in json.dumps(filtered)
 
 
 def test_testimony_sink_admits_only_selected_altitudes_and_declared_edges() -> None:
@@ -175,155 +148,6 @@ def test_usage_failures_exit_two_without_a_connection(tmp_path: Path) -> None:
     with pytest.raises(bootstrap_entry.KernelCarrierError) as rejected:
         bootstrap_entry.parse_carrier(["capability", "fly", "say-hello-world"], _DECLARED_OPERATIONS, declared_cli_invocation_contract())
     assert rejected.value.code == "COMMAND_REJECTED"
-
-
-# The host-style JSON input binding (U13): the declared CLI input mapping and
-# the declared input contract admission, mirrored across the three carriers.
-
-HELLO_CONTRACT = "hello-world-request.v1"
-HELLO_SCHEMA = {
-    "$id": "https://schemas.example/hello-world-request.v1.schema.json",
-    "type": "object",
-    "required": ["contractId", "payload"],
-    "additionalProperties": False,
-    "properties": {
-        "contractId": {"const": HELLO_CONTRACT},
-        "payload": {
-            "type": "object",
-            "required": ["name"],
-            "additionalProperties": False,
-            "properties": {"name": {"type": "string", "minLength": 1}},
-        },
-    },
-}
-EQUITY_CONTRACT = "live-equity-price-request.v1"
-EQUITY_SCHEMA = {
-    "$id": "https://schemas.example/live-equity-price-request.v1.schema.json",
-    "type": "object",
-    "required": ["contractId", "payload"],
-    "properties": {
-        "contractId": {"const": EQUITY_CONTRACT},
-        "payload": {
-            "type": "object",
-            "required": ["symbol", "region"],
-            "properties": {"symbol": {"type": "string", "minLength": 1}, "region": {"type": "string", "minLength": 1}},
-        },
-    },
-}
-HELLO_INPUT = {"type": "text", "contract": HELLO_CONTRACT, "path": "payload.name"}
-EQUITY_INPUT = {
-    "type": "text",
-    "contract": EQUITY_CONTRACT,
-    "path": "payload.symbol",
-    "fields": {"payload.region": "US"},
-}
-GREETING_EXPRESSION = {
-    "op": "format",
-    "template": "Hello {name}!",
-    "values": {"name": {"op": "path", "from": "scenarioInput", "path": "payload.name"}},
-}
-
-
-def _graph_source_with_catalog(contract_id: str, schema: object, declared: object | None) -> dict[str, object]:
-    return {
-        "interfaceAuthority": {
-            "interfaces": (
-                [{"kind": "cli", "configuration": {"input": declared}}] if declared is not None else []
-            )
-        },
-        "contractAuthorities": {"contracts": {contract_id: {"schema": schema, "schemaId": schema["$id"]}}},
-    }
-
-
-def _bind_input(declared: object | None, graph_source: object | None, value: object) -> object:
-    from scenario_kernel.kernel.bootstrap.invocation_boot import _canonical_input
-
-    return _canonical_input({"inputType": "json", "input": value}, {"input": declared}, graph_source)
-
-
-def test_json_object_input_binds_through_the_declared_cli_mapping() -> None:
-    from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
-
-    bound = _bind_input(HELLO_INPUT, _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT),
-                        {"name": "Sidney"})
-    assert bound == {"contractId": HELLO_CONTRACT, "payload": {"name": "Sidney"}}
-    assert evaluate(GREETING_EXPRESSION, {"scenarioInput": bound}) == "Hello Sidney!"
-
-
-def test_json_string_input_binds_the_scalar_at_the_declared_leaf() -> None:
-    from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
-
-    source = _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT)
-    parsed = _bind_input(HELLO_INPUT, source, "Sidney")
-    assert parsed == {"contractId": HELLO_CONTRACT, "payload": {"name": "Sidney"}}
-    assert evaluate(GREETING_EXPRESSION, {"scenarioInput": parsed}) == "Hello Sidney!"
-    quoted = _bind_input(HELLO_INPUT, source, '"Sidney"')
-    assert quoted == {"contractId": HELLO_CONTRACT, "payload": {"name": "Sidney"}}
-
-
-def test_json_wrong_shape_is_refused_never_hello_null() -> None:
-    from scenario_kernel.kernel.bootstrap.invocation_boot import CapabilityInputError
-
-    with pytest.raises(CapabilityInputError) as error:
-        _bind_input(HELLO_INPUT, _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT),
-                    {"nome": "Sidney"})
-    assert error.value.args[0].startswith("CAPABILITY_INPUT_JSON_REJECTED")
-
-
-def test_json_empty_object_is_refused_never_hello_null() -> None:
-    from scenario_kernel.kernel.bootstrap.invocation_boot import CapabilityInputError
-
-    with pytest.raises(CapabilityInputError) as error:
-        _bind_input(HELLO_INPUT, _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT), {})
-    assert error.value.args[0].startswith("CAPABILITY_INPUT_JSON_REJECTED")
-
-
-# U13b: the binding and admission gate execution, never compilation. A
-# compile-only invocation (the declared stop) keeps the parsed value verbatim,
-# so an empty or wrong-shaped document neither refuses nor binds.
-
-
-def test_compile_only_keeps_the_parsed_value_without_binding_or_admission() -> None:
-    from scenario_kernel.kernel.bootstrap.invocation_boot import _canonical_input
-
-    source = _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT)
-    for raw, expected in (
-        ({"nome": "Sidney"}, {"nome": "Sidney"}),
-        ({}, {}),
-        ({"name": "Sidney"}, {"name": "Sidney"}),
-    ):
-        bound = _canonical_input(
-            {"inputType": "json", "input": raw}, {"input": HELLO_INPUT}, source, bind_declared_input=False
-        )
-        assert bound == expected
-
-
-def test_compile_only_still_refuses_unparseable_json_text() -> None:
-    from scenario_kernel.kernel.bootstrap.invocation_boot import CapabilityInputError, _canonical_input
-
-    with pytest.raises(CapabilityInputError) as error:
-        _canonical_input(
-            {"inputType": "json", "input": "Sidney"}, {"input": HELLO_INPUT},
-            _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT), bind_declared_input=False
-        )
-    assert error.value.args[0] == "CAPABILITY_INPUT_JSON_REJECTED"
-
-
-def test_json_already_canonical_document_passes_through_unchanged() -> None:
-    canonical = {"contractId": HELLO_CONTRACT, "payload": {"name": "Sidney"}}
-    bound = _bind_input(HELLO_INPUT, _graph_source_with_catalog(HELLO_CONTRACT, HELLO_SCHEMA, HELLO_INPUT), canonical)
-    assert bound == canonical
-
-
-def test_json_declared_fields_merge_at_their_declared_paths() -> None:
-    bound = _bind_input(EQUITY_INPUT, _graph_source_with_catalog(EQUITY_CONTRACT, EQUITY_SCHEMA, EQUITY_INPUT),
-                        {"symbol": "QQQ"})
-    assert bound == {"contractId": EQUITY_CONTRACT, "payload": {"symbol": "QQQ", "region": "US"}}
-
-
-def test_json_without_a_declared_mapping_passes_verbatim() -> None:
-    bound = _bind_input(None, {"interfaceAuthority": {"interfaces": []}}, {"name": "Sidney"})
-    assert bound == {"name": "Sidney"}
 
 
 def test_help_writes_the_carrier_surface_on_standard_output(tmp_path: Path) -> None:

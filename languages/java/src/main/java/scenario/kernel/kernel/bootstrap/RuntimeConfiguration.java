@@ -38,6 +38,14 @@ public final class RuntimeConfiguration {
      */
     public record ResidentBounds(int concurrentEnvelopes, int detachedDeliveries) {
         public static final ResidentBounds DEFAULT = new ResidentBounds(1, 0);
+
+        /** The bounds as the runtime configuration declares them (the node and C# shape). */
+        public Map<String, Object> asDocument() {
+            Map<String, Object> document = new java.util.LinkedHashMap<>();
+            document.put("concurrentEnvelopes", concurrentEnvelopes);
+            document.put("detachedDeliveries", detachedDeliveries);
+            return document;
+        }
     }
 
     /**

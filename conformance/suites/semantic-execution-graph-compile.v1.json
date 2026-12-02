@@ -230,9 +230,9 @@
     {
       "id": "host-environments",
       "question": "How is a host applied, and which of its variables?",
-      "ruling": "A host vector runs in a bridge process started with the host's variables added. The hosts are those of canonical-graph-host-invariance.v1.json (the host authority) with their locale and data-root variables (LANG, LC_ALL, XDG_DATA_HOME); their profile roots (USERPROFILE, HOME, LOCALAPPDATA, APPDATA) are not varied, so the redirected host, which differs from alpha only in profile roots, is alpha here. The corpus's bootConfiguration (credentialVaultLocatorBindings) is boot configuration, which the compilation boundary never receives.",
-      "rationale": "The go bridge is started through go run, whose toolchain derives its build cache and module root from the profile roots, so a bridge process under a host's profile roots cannot start. node, python, csharp and java were measured to pass every vector under the full corpus hosts. At this boundary the profile roots matter only to a compiler that expanded a declared locator, and that expansion is already refused on every host by comparing the whole canonical graph with a stored graph that carries the locators verbatim; the boot seam, where the expansion lived, keeps the full hosts in the native boot runners until declared stub collaborators can drive it. When the go bridge document builds its bridge before starting it, the host vectors take the corpus hosts whole, by reference.",
-      "evidence": "go run under the alpha host: failed to initialize build cache at C:\\Users\\vector-alpha\\AppData\\Local\\go-build: mkdir C:\\Users\\vector-alpha: Access is denied. Measured 2026-12-02."
+      "ruling": "A host vector runs in a bridge process started with the host's whole environment from canonical-graph-host-invariance.v1.json (the host authority), named by reference: its profile roots (USERPROFILE, HOME, LOCALAPPDATA, APPDATA), its data root (XDG_DATA_HOME) and its locale (LANG, LC_ALL). Every corpus host runs, the redirected host among them. The corpus's bootConfiguration (credentialVaultLocatorBindings) is boot configuration, which the compilation boundary never receives.",
+      "rationale": "Every bridge is built before the run and started as a built program (the go bridge document builds the go bridge once rather than starting it through go run, whose toolchain derives its build cache from the profile roots), so a bridge process starts under any host's profile roots. At this boundary the profile roots matter only to a compiler that expanded a declared locator, and that expansion is refused on every host by comparing the whole canonical graph with a stored graph that carries the locators verbatim; the boot seam, where the expansion lived, keeps the full hosts in the native boot runners.",
+      "evidence": "Before the go bridge was built once: go run under the alpha host failed to initialize build cache at C:\\Users\\vector-alpha\\AppData\\Local\\go-build: mkdir C:\\Users\\vector-alpha: Access is denied (measured 2026-12-02). With the built bridge, every target passes every host vector under the whole corpus hosts."
     },
     {
       "id": "realization-may-vary",
@@ -752,7 +752,8 @@
       "vectorId": "host-alpha-graph-compilation-host-locator",
       "purpose": "On host alpha, the host-locator declaration compiles to the same canonical graph, compared whole: neither the host's data root nor its locale enters it, and its entities take the root collation order.",
       "environment": {
-        "XDG_DATA_HOME": "/home/vector-alpha/.local/share"
+        "$document": "host-invariance",
+        "path": "hostEnvironments.0.environment"
       },
       "observe": [
         "canonicalGraphDigest",
@@ -784,7 +785,8 @@
       "vectorId": "host-alpha-graph-compilation-string-order",
       "purpose": "On host alpha, string-array members keep UTF-16 code-unit order and the string-order declaration compiles to the same canonical graph.",
       "environment": {
-        "XDG_DATA_HOME": "/home/vector-alpha/.local/share"
+        "$document": "host-invariance",
+        "path": "hostEnvironments.0.environment"
       },
       "observe": [
         "canonicalGraphDigest",
@@ -816,7 +818,8 @@
       "vectorId": "host-alpha-graph-compilation-capability-shaped-forgets-input-alice",
       "purpose": "On host alpha, the capability-shaped source with an invocation input compiles to the declared digests.",
       "environment": {
-        "XDG_DATA_HOME": "/home/vector-alpha/.local/share"
+        "$document": "host-invariance",
+        "path": "hostEnvironments.0.environment"
       },
       "observe": [
         "canonicalGraphDigest",
@@ -854,7 +857,8 @@
       "vectorId": "host-alpha-graph-compilation-capability-shaped-forgets-input-bob",
       "purpose": "On host alpha, the capability-shaped source with an invocation input compiles to the declared digests.",
       "environment": {
-        "XDG_DATA_HOME": "/home/vector-alpha/.local/share"
+        "$document": "host-invariance",
+        "path": "hostEnvironments.0.environment"
       },
       "observe": [
         "canonicalGraphDigest",
@@ -892,9 +896,8 @@
       "vectorId": "host-beta-graph-compilation-host-locator",
       "purpose": "On host beta, the host-locator declaration compiles to the same canonical graph, compared whole: neither the host's data root nor its locale enters it, and its entities take the root collation order.",
       "environment": {
-        "XDG_DATA_HOME": "/home/vector-beta/.local/share",
-        "LANG": "cs_CZ.UTF-8",
-        "LC_ALL": "cs_CZ.UTF-8"
+        "$document": "host-invariance",
+        "path": "hostEnvironments.1.environment"
       },
       "observe": [
         "canonicalGraphDigest",
@@ -926,9 +929,8 @@
       "vectorId": "host-beta-graph-compilation-string-order",
       "purpose": "On host beta, string-array members keep UTF-16 code-unit order and the string-order declaration compiles to the same canonical graph.",
       "environment": {
-        "XDG_DATA_HOME": "/home/vector-beta/.local/share",
-        "LANG": "cs_CZ.UTF-8",
-        "LC_ALL": "cs_CZ.UTF-8"
+        "$document": "host-invariance",
+        "path": "hostEnvironments.1.environment"
       },
       "observe": [
         "canonicalGraphDigest",
@@ -960,9 +962,8 @@
       "vectorId": "host-beta-graph-compilation-capability-shaped-forgets-input-alice",
       "purpose": "On host beta, the capability-shaped source with an invocation input compiles to the declared digests.",
       "environment": {
-        "XDG_DATA_HOME": "/home/vector-beta/.local/share",
-        "LANG": "cs_CZ.UTF-8",
-        "LC_ALL": "cs_CZ.UTF-8"
+        "$document": "host-invariance",
+        "path": "hostEnvironments.1.environment"
       },
       "observe": [
         "canonicalGraphDigest",
@@ -1000,9 +1001,152 @@
       "vectorId": "host-beta-graph-compilation-capability-shaped-forgets-input-bob",
       "purpose": "On host beta, the capability-shaped source with an invocation input compiles to the declared digests.",
       "environment": {
-        "XDG_DATA_HOME": "/home/vector-beta/.local/share",
-        "LANG": "cs_CZ.UTF-8",
-        "LC_ALL": "cs_CZ.UTF-8"
+        "$document": "host-invariance",
+        "path": "hostEnvironments.1.environment"
+      },
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.authority.authorityDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "capability-shaped-bob",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph.authority.authorityDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.authorityDigest"
+              },
+              "input": {
+                "$document": "host-invariance",
+                "path": "vectors.3.invocationInputs.1"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-redirected-graph-compilation-host-locator",
+      "purpose": "On the redirected host (a redirected LOCALAPPDATA and APPDATA), the host-locator declaration compiles to the same canonical graph, compared whole: neither the host's data root nor its locale enters it, and its entities take the root collation order.",
+      "environment": {
+        "$document": "host-invariance",
+        "path": "hostEnvironments.2.environment"
+      },
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "host-locator",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.0.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph": {
+                "$document": "host-locator-graph"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-redirected-graph-compilation-string-order",
+      "purpose": "On the redirected host (a redirected LOCALAPPDATA and APPDATA), string-array members keep UTF-16 code-unit order and the string-order declaration compiles to the same canonical graph.",
+      "environment": {
+        "$document": "host-invariance",
+        "path": "hostEnvironments.2.environment"
+      },
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "string-order",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.2.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph": {
+                "$document": "string-order-graph"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-redirected-graph-compilation-capability-shaped-forgets-input-alice",
+      "purpose": "On the redirected host (a redirected LOCALAPPDATA and APPDATA), the capability-shaped source with an invocation input compiles to the declared digests.",
+      "environment": {
+        "$document": "host-invariance",
+        "path": "hostEnvironments.2.environment"
+      },
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.authority.authorityDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "capability-shaped-alice",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph.authority.authorityDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.authorityDigest"
+              },
+              "input": {
+                "$document": "host-invariance",
+                "path": "vectors.3.invocationInputs.0"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-redirected-graph-compilation-capability-shaped-forgets-input-bob",
+      "purpose": "On the redirected host (a redirected LOCALAPPDATA and APPDATA), the capability-shaped source with an invocation input compiles to the declared digests.",
+      "environment": {
+        "$document": "host-invariance",
+        "path": "hostEnvironments.2.environment"
       },
       "observe": [
         "canonicalGraphDigest",

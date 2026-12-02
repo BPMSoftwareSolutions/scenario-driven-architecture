@@ -22,7 +22,7 @@ import pytest
 
 from scenario_kernel.kernel.bootstrap import entry as bootstrap_entry
 from scenario_kernel.kernel.bootstrap.delivery_transport import ENVELOPE_ID_MEMBER
-from scenario_kernel.kernel.bootstrap.mechanic_registry import read_python_mechanic_registry, resolve_scheduler_providers
+from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_scheduler_providers
 from scenario_kernel.platform.request_named_capability_invocation_provider import invoke_request_named_capability
 
 from .repository_paths import REPOSITORY_ROOT
@@ -276,12 +276,6 @@ def test_outside_a_resident_delivery_the_host_invocation_port_refuses() -> None:
     providers = resolve_scheduler_providers(REPOSITORY_ROOT, {})
     with pytest.raises(RuntimeError, match="^HOST_INVOCATION_NOT_BOUND$"):
         providers["sda-kernel-host-invocation.v1"]({"language": "node", "envelope": _named("x")}, None)
-
-
-def test_the_built_in_registry_binds_the_host_invocation_port_by_its_overlay_rule() -> None:
-    rules = read_python_mechanic_registry(REPOSITORY_ROOT).get("overlayBindings", [])
-    mechanic = "sda-kernel-host-invocation.v1"
-    assert any(rule.get("mechanicId") == mechanic and rule.get("providerProfileId") == mechanic for rule in rules)
 
 
 def test_a_one_shot_delivery_that_declares_crossings_is_refused_before_it_runs() -> None:

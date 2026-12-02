@@ -70,6 +70,79 @@
       "contract": {
         "$document": "contract-edited"
       }
+    },
+    "declared-surface": {
+      "operations": {
+        "operations": {
+          "observe": {
+            "object": "capability",
+            "subject": true,
+            "input": "required",
+            "inputType": true,
+            "display": true,
+            "observationAltitudes": true,
+            "formats": true
+          },
+          "circuit": {
+            "object": "capability",
+            "subject": true,
+            "input": "optional",
+            "reader": "read-capability-circuit"
+          },
+          "reveal": {
+            "object": "capability",
+            "subject": true,
+            "input": "optional",
+            "scenario": true,
+            "views": [
+              "circuit",
+              "meaning"
+            ],
+            "formats": [
+              "text",
+              "markdown"
+            ],
+            "readers": {
+              "meaning": "read-capability-meaning",
+              "circuit": "read-retained-publication"
+            }
+          },
+          "list": {
+            "object": "capability",
+            "subject": false,
+            "input": "rejected",
+            "reader": "list-capabilities"
+          }
+        },
+        "defaultView": "meaning",
+        "defaultFormat": "text"
+      },
+      "contract": {
+        "$document": "contract"
+      }
+    },
+    "declared-compile-stop": {
+      "operations": {
+        "operations": {
+          "compile": {
+            "object": "capability",
+            "verb": "compile",
+            "subject": true,
+            "execution": "invocation",
+            "subjectField": "capabilityId",
+            "input": "optional",
+            "inputType": true,
+            "stopWhen": {
+              "stateMember": "canonicalGraph"
+            }
+          }
+        },
+        "defaultView": "meaning",
+        "defaultFormat": "text"
+      },
+      "contract": {
+        "$document": "contract"
+      }
     }
   },
   "decisions": [
@@ -1067,6 +1140,270 @@
           },
           "expected": {
             "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "declared-boolean-formats-admit-a-named-format",
+      "purpose": "formats: true declares any named format the carrier offers (the observation's circuit view) and admits a declared style, exactly as a format list would",
+      "configuration": {
+        "$configuration": "declared-surface"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "observe",
+              "request": {
+                "object": "capability",
+                "verb": "observe",
+                "subject": "say-hello-world",
+                "input": {},
+                "format": "circuit",
+                "observationAltitudes": [
+                  "scenario"
+                ]
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "object": "capability",
+              "verb": "observe",
+              "subject": "say-hello-world",
+              "input": {},
+              "format": "circuit",
+              "observationAltitudes": [
+                "scenario"
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "observe",
+              "request": {
+                "object": "capability",
+                "verb": "observe",
+                "subject": "say-hello-world",
+                "input": {},
+                "format": "markdown",
+                "observationAltitudes": [
+                  "scenario"
+                ]
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "object": "capability",
+              "verb": "observe",
+              "subject": "say-hello-world",
+              "input": {},
+              "format": "markdown",
+              "observationAltitudes": [
+                "scenario"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-observation-format-is-refused-specifically",
+      "purpose": "a named format neither the contract's styles nor a declared presentation offers is CAPABILITY_FORMAT_NOT_OFFERED, never a collapsed rejection",
+      "configuration": {
+        "$configuration": "declared-surface"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "observe",
+              "request": {
+                "object": "capability",
+                "verb": "observe",
+                "subject": "say-hello-world",
+                "input": {},
+                "format": "nonsense",
+                "observationAltitudes": [
+                  "scenario"
+                ]
+              }
+            }
+          },
+          "expected": {
+            "refusal": "CAPABILITY_FORMAT_NOT_OFFERED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "declared-view-and-format-refusals-carry-their-codes",
+      "purpose": "a format outside the row's format list and a view outside its view list carry their own codes",
+      "configuration": {
+        "$configuration": "declared-surface"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "reveal",
+              "request": {
+                "object": "capability",
+                "verb": "reveal",
+                "subject": "say-hello-world",
+                "as": "meaning",
+                "format": "pdf"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "CAPABILITY_FORMAT_NOT_OFFERED"
+          }
+        },
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "reveal",
+              "request": {
+                "object": "capability",
+                "verb": "reveal",
+                "subject": "say-hello-world",
+                "as": "nonsense"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "CAPABILITY_VIEW_NOT_OFFERED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-option-the-operation-does-not-offer-is-not-applicable",
+      "purpose": "a declared option the operation row does not offer is OPTION_NOT_APPLICABLE, the code the terminal and the entry report",
+      "configuration": {
+        "$configuration": "declared-surface"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "list",
+              "request": {
+                "object": "capability",
+                "verb": "list",
+                "format": "markdown"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "OPTION_NOT_APPLICABLE"
+          }
+        },
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "list",
+              "request": {
+                "object": "capability",
+                "verb": "list",
+                "display": true
+              }
+            }
+          },
+          "expected": {
+            "refusal": "OPTION_NOT_APPLICABLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-stop-is-declared-on-the-row-never-carried-by-the-request",
+      "purpose": "a compile-only stop is data on the operation row: the admitted request carries no stop member, and a request that carries one is outside the request shape",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "say-hello-world"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "object": "capability",
+              "verb": "compile",
+              "subject": "say-hello-world"
+            }
+          }
+        },
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "say-hello-world",
+                "planOnly": true
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        },
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "say-hello-world",
+                "stopWhen": "canonicalGraph"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        },
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "say-hello-world",
+                "stop": true
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
           }
         }
       ]

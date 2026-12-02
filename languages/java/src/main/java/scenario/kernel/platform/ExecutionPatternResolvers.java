@@ -26,9 +26,7 @@ import java.util.TreeMap;
  * {@code forEach.bodyCellId}. Selection {@code decisions} pair a route
  * {@code field} with the {@code values} that select it and an optional
  * {@code default: true} route. The fold body is {@code forEach.bodyCellId}; a
- * recurrence body is every participant in order. A join whose legs are buffered
- * by the carrier walker supplies the admitted slot values as
- * {@code join.slotValues}; the resolver then only steps the declared join cell.
+ * recurrence body is every participant in order.
  */
 public final class ExecutionPatternResolvers {
     private static final String COMPLETED = "completed";
@@ -36,22 +34,19 @@ public final class ExecutionPatternResolvers {
 
     private ExecutionPatternResolvers() {}
 
-    /** The walker a resolver steps cells through. */
+    /**
+     * The walker a resolver steps cells through: the three members every
+     * kernel's walker declares.
+     */
     public interface Context {
         /** Steps one cell with an input; {@code options} is null when the resolver declares none. */
         Map<String, Object> step(String cellId, Object input, Map<String, Object> options);
 
-        /** Steps several cells with one input; a walker may overlap them, the default steps them in order. */
-        default List<Map<String, Object>> stepMany(List<String> cellIds, Object input) {
-            List<Map<String, Object>> outcomes = new ArrayList<>(cellIds.size());
-            for (String cellId : cellIds) outcomes.add(step(cellId, input, null));
-            return outcomes;
-        }
+        /** Steps several cells with one input, in their order; a walker may overlap them. */
+        List<Map<String, Object>> stepMany(List<String> cellIds, Object input);
 
         /** Whether the walker has been cancelled. */
-        default boolean cancelled() {
-            return false;
-        }
+        boolean cancelled();
     }
 
     @FunctionalInterface
@@ -316,11 +311,6 @@ public final class ExecutionPatternResolvers {
             throw new IllegalStateException("JOIN_INPUT_UNSATISFIED: '" + patternId(instance) + "'.");
         }
         String joinCellId = String.valueOf(declared.get("joinCellId"));
-        if (declared.get("slotValues") instanceof Map<?, ?> supplied) {
-            Map<String, Object> buffered = new TreeMap<>();
-            for (Map.Entry<?, ?> entry : supplied.entrySet()) buffered.put(String.valueOf(entry.getKey()), entry.getValue());
-            return step(context, joinCellId, new LinkedHashMap<>(buffered));
-        }
         List<String> legs = new ArrayList<>();
         for (String cellId : participants(instance)) if (!cellId.equals(joinCellId)) legs.add(cellId);
         List<String> slotIds = strings(declared.get("requiredSlotIds"));
@@ -473,6 +463,15 @@ public final class ExecutionPatternResolvers {
     /** The codegen-mode resolvers, in catalog order. */
     public static final List<CodegenResolver> CODEGEN_EXECUTION_PATTERN_RESOLVERS =
         List.of(CODEGEN_SEQUENCE, CODEGEN_SELECTION, CODEGEN_RECURRENCE);
+
+    /** Emits an instance through its declared pattern type's codegen-mode resolver. */
+    public static String emitPattern(Map<String, Object> instance, String language, OperationReference operationRef) {
+        Object patternType = instance.get("patternType");
+        for (CodegenResolver resolver : CODEGEN_EXECUTION_PATTERN_RESOLVERS) {
+            if (resolver.patternType().equals(patternType)) return resolver.apply(instance, new CodegenContext(language, operationRef));
+        }
+        throw new IllegalStateException("CODEGEN_PATTERN_UNSUPPORTED: '" + patternType + "'.");
+    }
 
     /**
      * The emitted members are two static methods: {@code patternOutcome} and

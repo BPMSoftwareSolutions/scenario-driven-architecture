@@ -1,0 +1,811 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/capability-input-binding.v1",
+  "operation": "sda-kernel-capability-input-binding.v1",
+  "subject": {
+    "meaning": "Host-style capability input binding (U13, U13b): the canonical input of an invocation from the graph source (its contract authorities), the capability's declared CLI input mapping (type, contract, path, fields), the requested input type, the raw input, and options ({bindDeclaredInput}).",
+    "rules": [
+      "A JSON input is parsed; text that does not parse is the scalar itself when a mapping is declared, and is refused (CAPABILITY_INPUT_JSON_REJECTED) when none is or when binding is off.",
+      "With a declared mapping the value is composed into {contractId, ...} at the declared path, the declared fields are set, and the document is admitted by the declared contract through the contract catalog admission; a refused document is CAPABILITY_INPUT_JSON_REJECTED. An object already carrying the contract id passes through.",
+      "Without a declared mapping, or with bindDeclaredInput false (a compile-only stop), the parsed value passes verbatim.",
+      "A typed scalar (text, number, boolean) is coerced and placed at the declared path with the declared fields; no declared mapping is CAPABILITY_INPUT_NOT_DECLARED and an uncoercible type is CAPABILITY_INPUT_TYPE_NOT_OFFERED."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "empty": {
+      "text": []
+    },
+    "hello-source": {
+      "document": "empty",
+      "mergePatch": {
+        "interfaceAuthority": {
+          "interfaces": [
+            {
+              "interfaceId": "hello-cli",
+              "kind": "cli",
+              "configuration": {
+                "input": {
+                  "type": "text",
+                  "contract": "hello-world-request.v1",
+                  "path": "payload.name"
+                }
+              }
+            }
+          ]
+        },
+        "contractAuthorities": {
+          "contracts": {
+            "hello-world-request.v1": {
+              "schemaRef": "https://schemas.example/hello-world-request.v1.schema.json",
+              "schemaId": "https://schemas.example/hello-world-request.v1.schema.json",
+              "schemaDigest": "85ac7b05f61ffaad62b7a231f6b3f29044ac088477140a4a6342384fe9e9c4ec",
+              "schema": {
+                "$id": "https://schemas.example/hello-world-request.v1.schema.json",
+                "type": "object",
+                "required": [
+                  "contractId",
+                  "payload"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "contractId": {
+                    "const": "hello-world-request.v1"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "hello-source-without-digest": {
+      "document": "empty",
+      "mergePatch": {
+        "interfaceAuthority": {
+          "interfaces": [
+            {
+              "interfaceId": "hello-cli",
+              "kind": "cli",
+              "configuration": {
+                "input": {
+                  "type": "text",
+                  "contract": "hello-world-request.v1",
+                  "path": "payload.name"
+                }
+              }
+            }
+          ]
+        },
+        "contractAuthorities": {
+          "contracts": {
+            "hello-world-request.v1": {
+              "schemaRef": "https://schemas.example/hello-world-request.v1.schema.json",
+              "schemaId": "https://schemas.example/hello-world-request.v1.schema.json",
+              "schema": {
+                "$id": "https://schemas.example/hello-world-request.v1.schema.json",
+                "type": "object",
+                "required": [
+                  "contractId",
+                  "payload"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "contractId": {
+                    "const": "hello-world-request.v1"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "equity-source": {
+      "document": "empty",
+      "mergePatch": {
+        "interfaceAuthority": {
+          "interfaces": [
+            {
+              "interfaceId": "hello-cli",
+              "kind": "cli",
+              "configuration": {
+                "input": {
+                  "type": "text",
+                  "contract": "live-equity-price-request.v1",
+                  "path": "payload.symbol",
+                  "fields": {
+                    "payload.region": "US"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "contractAuthorities": {
+          "contracts": {
+            "live-equity-price-request.v1": {
+              "schemaRef": "https://schemas.example/live-equity-price-request.v1.schema.json",
+              "schemaId": "https://schemas.example/live-equity-price-request.v1.schema.json",
+              "schemaDigest": "61c6a30d8030a24c14bcccceb5827c124085b7b607e9e9ec8bf3db0e7e98b3c5",
+              "schema": {
+                "$id": "https://schemas.example/live-equity-price-request.v1.schema.json",
+                "type": "object",
+                "required": [
+                  "contractId",
+                  "payload"
+                ],
+                "properties": {
+                  "contractId": {
+                    "const": "live-equity-price-request.v1"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "required": [
+                      "symbol",
+                      "region"
+                    ],
+                    "properties": {
+                      "symbol": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "region": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "hello-input": {
+      "document": "empty",
+      "mergePatch": {
+        "type": "text",
+        "contract": "hello-world-request.v1",
+        "path": "payload.name"
+      }
+    },
+    "equity-input": {
+      "document": "empty",
+      "mergePatch": {
+        "type": "text",
+        "contract": "live-equity-price-request.v1",
+        "path": "payload.symbol",
+        "fields": {
+          "payload.region": "US"
+        }
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "one-public-entry",
+      "question": "Which entry holds the binding?",
+      "ruling": "canonicalInputValue(graphSource, declared, inputType, raw, options): node's entry, given to python (canonical_input_value), csharp (CanonicalInputValue) and java (canonicalInputValue), each of which held the same law behind a request-and-cli helper.",
+      "rationale": "Parity: one pure entry, the same arguments, on every kernel; the request-shaped helpers delegate to it."
+    },
+    {
+      "id": "the-documents-are-inline-json",
+      "question": "Why is each graph source a merge patch of an empty document?",
+      "ruling": "A merge patch of an empty text is the document itself; naming it once lets several steps read it.",
+      "rationale": "Documents are declared once and referenced by name."
+    },
+    {
+      "id": "refusals-by-code",
+      "question": "Why are refusals compared by code?",
+      "ruling": "The code is compared; CAPABILITY_INPUT_JSON_REJECTED carries the contract id as detail when the contract refused and none when the text did not parse.",
+      "rationale": "The vectors name which refusal; the detail is not part of the binding law."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-json-object-binds-through-the-declared-mapping",
+      "purpose": "a host-style JSON object is composed into the canonical document at the declared path and admitted by the declared contract",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "$document": "hello-source"
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "json",
+            "raw": {
+              "name": "Sidney"
+            }
+          },
+          "expected": {
+            "value": {
+              "contractId": "hello-world-request.v1",
+              "payload": {
+                "name": "Sidney"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "json-text-binds-the-scalar-at-the-declared-leaf",
+      "purpose": "JSON text that does not parse is the scalar itself, and JSON text that parses to a string is that string; either is placed at the declared leaf",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "$document": "hello-source"
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "json",
+            "raw": "Sidney"
+          },
+          "expected": {
+            "value": {
+              "contractId": "hello-world-request.v1",
+              "payload": {
+                "name": "Sidney"
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "graphSource": {
+              "$document": "hello-source"
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "json",
+            "raw": "\"Sidney\""
+          },
+          "expected": {
+            "value": {
+              "contractId": "hello-world-request.v1",
+              "payload": {
+                "name": "Sidney"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-wrong-shaped-object-is-refused",
+      "purpose": "a document the declared contract refuses never reaches the graph (never Hello null!)",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "$document": "hello-source"
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "json",
+            "raw": {
+              "nome": "Sidney"
+            }
+          },
+          "expected": {
+            "refusal": "CAPABILITY_INPUT_JSON_REJECTED"
+          }
+        },
+        {
+          "input": {
+            "graphSource": {
+              "$document": "hello-source"
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "json",
+            "raw": {}
+          },
+          "expected": {
+            "refusal": "CAPABILITY_INPUT_JSON_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-already-canonical-document-passes-through",
+      "purpose": "an object already carrying the declared contract id is the canonical document, admitted and passed through unchanged",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "$document": "hello-source"
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "json",
+            "raw": {
+              "contractId": "hello-world-request.v1",
+              "payload": {
+                "name": "Sidney"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "contractId": "hello-world-request.v1",
+              "payload": {
+                "name": "Sidney"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "declared-fields-merge-at-their-declared-paths",
+      "purpose": "the declared fields are set at their declared paths after the value is placed",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "$document": "equity-source"
+            },
+            "declared": {
+              "$document": "equity-input"
+            },
+            "inputType": "json",
+            "raw": {
+              "symbol": "QQQ"
+            }
+          },
+          "expected": {
+            "value": {
+              "contractId": "live-equity-price-request.v1",
+              "payload": {
+                "symbol": "QQQ",
+                "region": "US"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "without-a-declared-mapping-the-parsed-value-passes-verbatim",
+      "purpose": "a capability that declares no input mapping keeps the parsed JSON value",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "interfaceAuthority": {
+                "interfaces": []
+              }
+            },
+            "declared": null,
+            "inputType": "json",
+            "raw": {
+              "name": "Sidney"
+            }
+          },
+          "expected": {
+            "value": {
+              "name": "Sidney"
+            }
+          }
+        },
+        {
+          "input": {
+            "graphSource": {
+              "interfaceAuthority": {
+                "interfaces": []
+              }
+            },
+            "declared": null,
+            "inputType": "json",
+            "raw": "{\"name\":\"Sidney\"}"
+          },
+          "expected": {
+            "value": {
+              "name": "Sidney"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unparseable-text-without-a-declared-mapping-is-refused",
+      "purpose": "JSON text that does not parse is refused when no mapping declares where a scalar goes",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "interfaceAuthority": {
+                "interfaces": []
+              }
+            },
+            "declared": null,
+            "inputType": "json",
+            "raw": "Sidney"
+          },
+          "expected": {
+            "refusal": "CAPABILITY_INPUT_JSON_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-contract-without-a-declared-digest-binds",
+      "purpose": "a contract authority without a declared digest (the live estate shape) binds and admits",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "$document": "hello-source-without-digest"
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "json",
+            "raw": {
+              "name": "Sidney"
+            }
+          },
+          "expected": {
+            "value": {
+              "contractId": "hello-world-request.v1",
+              "payload": {
+                "name": "Sidney"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "compile-only-keeps-the-parsed-value",
+      "purpose": "with bindDeclaredInput false (a declared compile-only stop) the parsed value is kept verbatim: neither bound nor admitted, so an empty or wrong-shaped document is not refused",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "$document": "hello-source"
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "json",
+            "raw": {
+              "nome": "Sidney"
+            },
+            "options": {
+              "bindDeclaredInput": false
+            }
+          },
+          "expected": {
+            "value": {
+              "nome": "Sidney"
+            }
+          }
+        },
+        {
+          "input": {
+            "graphSource": {
+              "$document": "hello-source"
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "json",
+            "raw": {},
+            "options": {
+              "bindDeclaredInput": false
+            }
+          },
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {
+            "graphSource": {
+              "$document": "hello-source"
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "json",
+            "raw": {
+              "name": "Sidney"
+            },
+            "options": {
+              "bindDeclaredInput": false
+            }
+          },
+          "expected": {
+            "value": {
+              "name": "Sidney"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "compile-only-still-refuses-unparseable-text",
+      "purpose": "a compile-only invocation still refuses JSON text that does not parse",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "$document": "hello-source"
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "json",
+            "raw": "Sidney",
+            "options": {
+              "bindDeclaredInput": false
+            }
+          },
+          "expected": {
+            "refusal": "CAPABILITY_INPUT_JSON_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-typed-scalar-is-placed-at-the-declared-path",
+      "purpose": "a declared text, number or boolean scalar is coerced by its type and placed at the declared path, with the declared fields",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "interfaceAuthority": {
+                "interfaces": []
+              }
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "text",
+            "raw": "Sidney"
+          },
+          "expected": {
+            "value": {
+              "contractId": "hello-world-request.v1",
+              "payload": {
+                "name": "Sidney"
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "graphSource": {
+              "interfaceAuthority": {
+                "interfaces": []
+              }
+            },
+            "declared": {
+              "contract": "counter-request.v1",
+              "path": "payload.count"
+            },
+            "inputType": "number",
+            "raw": "42"
+          },
+          "expected": {
+            "value": {
+              "contractId": "counter-request.v1",
+              "payload": {
+                "count": 42
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "graphSource": {
+              "interfaceAuthority": {
+                "interfaces": []
+              }
+            },
+            "declared": {
+              "contract": "counter-request.v1",
+              "path": "payload.count"
+            },
+            "inputType": "boolean",
+            "raw": "true"
+          },
+          "expected": {
+            "value": {
+              "contractId": "counter-request.v1",
+              "payload": {
+                "count": true
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "graphSource": {
+              "interfaceAuthority": {
+                "interfaces": []
+              }
+            },
+            "declared": {
+              "contract": "counter-request.v1",
+              "path": "payload.count"
+            },
+            "inputType": "boolean",
+            "raw": "yes"
+          },
+          "expected": {
+            "value": {
+              "contractId": "counter-request.v1",
+              "payload": {
+                "count": false
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "graphSource": {
+              "interfaceAuthority": {
+                "interfaces": []
+              }
+            },
+            "declared": {
+              "$document": "equity-input"
+            },
+            "inputType": "text",
+            "raw": "QQQ"
+          },
+          "expected": {
+            "value": {
+              "contractId": "live-equity-price-request.v1",
+              "payload": {
+                "symbol": "QQQ",
+                "region": "US"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-declared-type-applies-when-the-request-names-none",
+      "purpose": "without a requested input type the declared mapping's type applies",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "interfaceAuthority": {
+                "interfaces": []
+              }
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "raw": "Sidney"
+          },
+          "expected": {
+            "value": {
+              "contractId": "hello-world-request.v1",
+              "payload": {
+                "name": "Sidney"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-typed-value-that-is-not-text-passes-verbatim",
+      "purpose": "a typed request whose value is already structured is not coerced",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "interfaceAuthority": {
+                "interfaces": []
+              }
+            },
+            "declared": {
+              "$document": "hello-input"
+            },
+            "inputType": "text",
+            "raw": {
+              "name": "Sidney"
+            }
+          },
+          "expected": {
+            "value": {
+              "name": "Sidney"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-type-no-primitive-coerces-is-refused",
+      "purpose": "a declared mapping with a type no native primitive coerces is refused",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "interfaceAuthority": {
+                "interfaces": []
+              }
+            },
+            "declared": {
+              "contract": "counter-request.v1",
+              "path": "payload.count"
+            },
+            "inputType": "date",
+            "raw": "2026-12-02"
+          },
+          "expected": {
+            "refusal": "CAPABILITY_INPUT_TYPE_NOT_OFFERED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-typed-scalar-without-a-declared-mapping-is-refused",
+      "purpose": "a typed scalar with no declared contract and path has nowhere to go",
+      "steps": [
+        {
+          "input": {
+            "graphSource": {
+              "interfaceAuthority": {
+                "interfaces": []
+              }
+            },
+            "declared": null,
+            "inputType": "text",
+            "raw": "Sidney"
+          },
+          "expected": {
+            "refusal": "CAPABILITY_INPUT_NOT_DECLARED"
+          }
+        }
+      ]
+    }
+  ]
+}

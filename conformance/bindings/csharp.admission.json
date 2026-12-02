@@ -1,0 +1,102 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "csharp",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-contract-catalog-admission.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Schema.SemanticContractCatalogAdmission",
+      "providerExport": "SemanticContractCatalogAdmission",
+      "factory": true,
+      "construct": true,
+      "invoke": "AdmitsAsync",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "contractId"
+        },
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-memory-scenario-loader.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Consumer.LoadMemoryScenario",
+      "providerExport": "Load",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plans.csharp"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-compiled-plan-cache.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Graph.CompiledPlanCache",
+      "providerExport": "CompiledPlanCache",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "budgetBytes"
+        }
+      ],
+      "invoke": "CompileReceipt"
+    },
+    {
+      "providerProfileId": "sda-kernel-capability-input-binding.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Bootstrap.InvocationBoot",
+      "providerExport": "CanonicalInputValue",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "graphSource"
+        },
+        {
+          "from": "input",
+          "path": "declared"
+        },
+        {
+          "from": "input",
+          "path": "inputType"
+        },
+        {
+          "from": "input",
+          "path": "raw"
+        },
+        {
+          "from": "input",
+          "path": "options"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-observation-bounds.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Bootstrap.RuntimeConfiguration",
+      "providerExport": "ReadObservationBounds",
+      "arguments": [
+        {
+          "from": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-resident-bounds.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Bootstrap.RuntimeConfiguration",
+      "providerExport": "ReadResidentBounds",
+      "arguments": [
+        {
+          "from": "input"
+        }
+      ]
+    }
+  ]
+}

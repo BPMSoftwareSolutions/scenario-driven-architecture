@@ -175,35 +175,4 @@ public sealed class ResidentPartsAndDetachedConformanceTests
         Assert.Equal("DELIVERY_PART_NOT_BOUND", part.Message);
         Assert.Equal("DETACHED_DELIVERY_NOT_BOUND", detach.Message);
     }
-
-    [Fact]
-    public void The_built_in_registry_binds_both_ports_by_their_overlay_rules()
-    {
-        var registry = MechanicRegistry.Read(RepositoryPaths.RepositoryRoot);
-        foreach (var mechanic in new[] { "sda-kernel-delivery-part.v1", "sda-kernel-detached-delivery.v1" })
-            Assert.Contains(registry["overlayBindings"]!.AsArray().OfType<JsonObject>(), rule =>
-                rule["mechanicId"]!.GetValue<string>() == mechanic && rule["providerProfileId"]!.GetValue<string>() == mechanic);
-    }
-
-    [Fact]
-    public void The_detached_bound_is_host_configuration_with_its_declared_range()
-    {
-        // R4: resident.detachedDeliveries, an integer from 0 to 256; absent, none offered.
-        var directory = Path.Combine(Path.GetTempPath(), "sda-detached-bounds-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        try
-        {
-            KernelBootConfiguration Read(string resident)
-            {
-                var file = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".json");
-                File.WriteAllText(file, "{\"configurationType\":\"sfx-database-memory-runtime.v1\",\"resident\":" + resident + "}");
-                return RuntimeConfiguration.ReadRuntimeConfiguration(file);
-            }
-            Assert.Equal(0, Read("{}").Resident!.DetachedDeliveries);
-            Assert.Equal(16, Read("{\"detachedDeliveries\":16}").Resident!.DetachedDeliveries);
-            foreach (var refused in new[] { "{\"detachedDeliveries\":-1}", "{\"detachedDeliveries\":257}" })
-                Assert.Equal("RUNTIME_CONFIGURATION_REJECTED", Assert.Throws<InvalidOperationException>(() => Read(refused)).Message);
-        }
-        finally { Directory.Delete(directory, true); }
-    }
 }

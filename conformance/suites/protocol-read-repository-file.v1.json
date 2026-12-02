@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-read-repository-file.v1",
+  "operation": "sda-conformance-protocol-read-repository-file.v1",
+  "subject": {
+    "meaning": "A repository-relative path crosses as the absolute path of that file in the target's native path type, and the file it names is read as UTF-8 text.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "a-declared-fixture",
+      "purpose": "The fixture file is found from the repository root on every target, whatever the bridge's working directory.",
+      "steps": [
+        {
+          "input": {
+            "file": "conformance/corpus/bridge-protocol/declared.txt"
+          },
+          "expected": {
+            "value": "a declared fixture"
+          }
+        }
+      ]
+    }
+  ]
+}

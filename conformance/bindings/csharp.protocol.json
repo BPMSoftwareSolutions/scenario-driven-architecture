@@ -1,0 +1,163 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "csharp",
+  "operations": [
+    {
+      "providerProfileId": "sda-conformance-protocol-copy-text-stream.v1",
+      "effectClassification": "observation",
+      "providerModule": "System.IO.BufferedStream",
+      "providerExport": "BufferedStream",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [
+        {
+          "stream": {
+            "in": {
+              "from": "input",
+              "path": "text"
+            }
+          }
+        }
+      ],
+      "invoke": "CopyTo",
+      "arguments": [
+        {
+          "stream": {
+            "out": "copied"
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-read-repository-file.v1",
+      "effectClassification": "observation",
+      "providerModule": "System.IO.File",
+      "providerExport": "ReadAllText",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "file",
+          "encoding": "path"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-read-directory-file.v1",
+      "effectClassification": "observation",
+      "providerModule": "System.IO.File",
+      "providerExport": "ReadAllText",
+      "arguments": [
+        {
+          "from": "directory",
+          "path": "work/notes/file.txt"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-path-result.v1",
+      "effectClassification": "observation",
+      "providerModule": "System.IO.FileInfo",
+      "providerExport": "FileInfo",
+      "construct": true,
+      "arguments": [
+        {
+          "from": "input",
+          "path": "path"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-pattern-result.v1",
+      "effectClassification": "observation",
+      "providerModule": "System.Text.RegularExpressions.Regex",
+      "providerExport": "Regex",
+      "construct": true,
+      "arguments": [
+        {
+          "from": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-record-result.v1",
+      "effectClassification": "observation",
+      "providerModule": "ScenarioDriven.Generated.UiCapabilityRequirement",
+      "providerExport": "UiCapabilityRequirement",
+      "construct": true,
+      "arguments": [
+        {
+          "from": "input",
+          "path": "capabilityId"
+        },
+        {
+          "from": "input",
+          "path": "category"
+        },
+        {
+          "from": "input",
+          "path": "sourceRefs"
+        },
+        {
+          "from": "input",
+          "path": "evidenceRequirements"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-replace-matches.v1",
+      "effectClassification": "observation",
+      "providerModule": "System.Text.RegularExpressions.Regex",
+      "providerExport": "Replace",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "from": "configuration",
+          "path": "pattern"
+        },
+        {
+          "stub": {
+            "id": "replacement",
+            "answers": {
+              "from": "configuration",
+              "path": "answers"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-run-action.v1",
+      "effectClassification": "observation",
+      "providerModule": "System.Threading.Tasks.Task",
+      "providerExport": "Run",
+      "arguments": [
+        {
+          "observer": {
+            "id": "action"
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-format-provider-observed.v1",
+      "effectClassification": "observation",
+      "providerModule": "System.Int32",
+      "providerExport": "Parse",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "observer": {
+            "id": "provider",
+            "members": [
+              "GetFormat"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

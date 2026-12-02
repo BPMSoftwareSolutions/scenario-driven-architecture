@@ -1,0 +1,41 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-record-result.v1",
+  "operation": "sda-conformance-protocol-record-result.v1",
+  "subject": {
+    "meaning": "A generated record crosses as an object of its public members, and an enum member as its name. Each target constructs the generated UI protocol requirement (sda-ui-presentation-ir.v3) from the step input; member names follow each language (csharp camelCase, java components, python fields), so the vector observes the member every language names alike.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "a-requirement",
+      "purpose": "The record is an object, and its category is the enum constant's name.",
+      "observe": [
+        "category"
+      ],
+      "steps": [
+        {
+          "input": {
+            "capabilityId": "ui.capability.content",
+            "category": "CONTENT",
+            "sourceRefs": [
+              "kernel/schemas/ui-protocol.json"
+            ],
+            "evidenceRequirements": [
+              "OBSERVATION"
+            ]
+          },
+          "expected": {
+            "value": {
+              "category": "CONTENT"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

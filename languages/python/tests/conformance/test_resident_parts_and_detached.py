@@ -19,8 +19,7 @@ import pytest
 
 from scenario_kernel.kernel.bootstrap import entry as bootstrap_entry
 from scenario_kernel.kernel.bootstrap.delivery_transport import ENVELOPE_ID_MEMBER
-from scenario_kernel.kernel.bootstrap.mechanic_registry import read_python_mechanic_registry, resolve_scheduler_providers
-from scenario_kernel.kernel.bootstrap.runtime_configuration import resident_bounds
+from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_scheduler_providers
 
 from .repository_paths import REPOSITORY_ROOT
 
@@ -136,18 +135,3 @@ def test_outside_a_resident_delivery_both_ports_refuse() -> None:
         providers["sda-kernel-delivery-part.v1"]("head", None)
     with pytest.raises(RuntimeError, match="^DETACHED_DELIVERY_NOT_BOUND$"):
         providers["sda-kernel-detached-delivery.v1"]({"envelope": _named("job")}, None)
-
-
-def test_the_built_in_registry_binds_both_ports_by_their_overlay_rules() -> None:
-    rules = read_python_mechanic_registry(REPOSITORY_ROOT).get("overlayBindings", [])
-    for mechanic in ("sda-kernel-delivery-part.v1", "sda-kernel-detached-delivery.v1"):
-        assert any(rule.get("mechanicId") == mechanic and rule.get("providerProfileId") == mechanic for rule in rules), mechanic
-
-
-def test_the_detached_bound_is_host_configuration_with_its_declared_range() -> None:
-    # R4: resident.detachedDeliveries, an integer from 0 to 256; absent, none offered.
-    assert resident_bounds({}).detached_deliveries == 0
-    assert resident_bounds({"detachedDeliveries": 16}).detached_deliveries == 16
-    for refused in ({"detachedDeliveries": -1}, {"detachedDeliveries": 257}):
-        with pytest.raises(ValueError, match="^RUNTIME_CONFIGURATION_REJECTED$"):
-            resident_bounds(refused)

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-scenario-execution.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario_kernel.kernel.scenario_execution_entry",
+      "providerExport": "execute_scenario",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "scenario"
+        },
+        {
+          "from": "input",
+          "path": "options"
+        },
+        {
+          "stub": {
+            "id": "admit",
+            "answers": {
+              "from": "input",
+              "path": "admit"
+            }
+          }
+        },
+        {
+          "stub": {
+            "id": "resolve",
+            "answers": {
+              "from": "input",
+              "path": "resolve"
+            }
+          }
+        },
+        {
+          "stub": {
+            "id": "execute",
+            "answers": {
+              "from": "input",
+              "path": "execute"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-scenario-execution-generated.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario_kernel.kernel.scenario_execution_entry",
+      "providerExport": "execute_generated_scenario",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "scenario"
+        },
+        {
+          "from": "input",
+          "path": "options"
+        },
+        {
+          "stub": {
+            "id": "admit",
+            "answers": {
+              "from": "input",
+              "path": "admit"
+            }
+          }
+        },
+        {
+          "stub": {
+            "id": "resolve",
+            "answers": {
+              "from": "input",
+              "path": "resolve"
+            }
+          }
+        },
+        {
+          "stub": {
+            "id": "execute",
+            "answers": {
+              "from": "input",
+              "path": "execute"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

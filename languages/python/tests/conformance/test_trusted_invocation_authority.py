@@ -133,21 +133,6 @@ def _verify(**overrides: Any) -> dict[str, Any]:
     )
 
 
-def test_the_declared_authority_pins_the_refusal_vocabulary_and_the_trusted_context_member() -> None:
-    assert list(TRUSTED_INVOCATION_REFUSALS) == AUTHORITY["rule"]["refusals"]["vocabulary"]
-    assert AUTHORITY["rule"]["channel"]["member"] == "trustedContext"
-    assert AUTHORITY["rule"]["implementations"]["python"]["entry"] == "verify_trusted_invocation"
-    assert set(TRUSTED_INVOCATION_REFUSALS) == {
-        TRUSTED_CONTEXT_MISSING,
-        TRUSTED_CONTEXT_EXPIRED,
-        TRUSTED_CONTEXT_REVOKED,
-        TRUSTED_CONTEXT_INVALID,
-        TRUSTED_CONTEXT_SCOPE_MISMATCH,
-        TRUSTED_AUTHORITY_STALE,
-        TRUSTED_BUDGET_EXHAUSTED,
-    }
-
-
 def test_a_sealed_context_is_admitted_with_the_declared_binding_and_no_credential_material() -> None:
     decision = _verify()
     assert decision["disposition"] == "allow"

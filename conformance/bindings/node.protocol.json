@@ -1,0 +1,113 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-conformance-protocol-copy-text-stream.v1",
+      "effectClassification": "observation",
+      "providerModule": "node:stream/promises",
+      "providerExport": "pipeline",
+      "arguments": [
+        {
+          "stream": {
+            "in": {
+              "from": "input",
+              "path": "text"
+            }
+          }
+        },
+        {
+          "stream": {
+            "out": "copied"
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-read-repository-file.v1",
+      "effectClassification": "observation",
+      "providerModule": "node:fs",
+      "providerExport": "readFileSync",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "file",
+          "encoding": "path"
+        },
+        {
+          "literal": "utf8"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-read-directory-file.v1",
+      "effectClassification": "observation",
+      "providerModule": "node:fs",
+      "providerExport": "readFileSync",
+      "arguments": [
+        {
+          "from": "directory",
+          "path": "work/notes/file.txt"
+        },
+        {
+          "literal": "utf8"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-encode-query.v1",
+      "effectClassification": "observation",
+      "providerModule": "node:querystring",
+      "providerExport": "stringify",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": "&"
+        },
+        {
+          "literal": "="
+        },
+        {
+          "stub": {
+            "id": "encoder",
+            "members": {
+              "encodeURIComponent": {
+                "answers": {
+                  "from": "configuration",
+                  "path": "answers"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-encode-query-observed.v1",
+      "effectClassification": "observation",
+      "providerModule": "node:querystring",
+      "providerExport": "stringify",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": "&"
+        },
+        {
+          "literal": "="
+        },
+        {
+          "observer": {
+            "id": "encoder",
+            "members": [
+              "encodeURIComponent"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

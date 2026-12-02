@@ -1,0 +1,67 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-copy-text-stream.v1",
+  "operation": "sda-conformance-protocol-copy-text-stream.v1",
+  "subject": {
+    "meaning": "A readable stream holding the declared text is copied into a captured writable one: the text crosses whole, byte for byte, and the answer reports what the out stream received. The value (a count, or nothing) is not compared.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "ascii",
+      "purpose": "A line of ASCII text crosses unchanged.",
+      "observe": [],
+      "steps": [
+        {
+          "input": {
+            "text": "hello, stream\n"
+          },
+          "expected": {
+            "value": {},
+            "streams": {
+              "copied": "hello, stream\n"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unicode-and-lines",
+      "purpose": "Non-ASCII text and several lines cross as their UTF-8 text.",
+      "observe": [],
+      "steps": [
+        {
+          "input": {
+            "text": "π ≈ 3.14 — ✓ 😀\nline two\n"
+          },
+          "expected": {
+            "value": {},
+            "streams": {
+              "copied": "π ≈ 3.14 — ✓ 😀\nline two\n"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nothing-written",
+      "purpose": "An out stream that received nothing is not listed.",
+      "observe": [],
+      "steps": [
+        {
+          "input": {
+            "text": ""
+          },
+          "expected": {
+            "value": {},
+            "streams": {}
+          }
+        }
+      ]
+    }
+  ]
+}
