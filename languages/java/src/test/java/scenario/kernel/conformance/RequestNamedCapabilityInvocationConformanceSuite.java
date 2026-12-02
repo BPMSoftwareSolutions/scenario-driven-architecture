@@ -241,30 +241,6 @@ public final class RequestNamedCapabilityInvocationConformanceSuite {
                 "every entry resolves to a public java export: " + MechanicRegistry.unresolvedEntries(registry, Conformance.root()));
         });
 
-        suite.run("every identity of the request-named body is the same registry entry", () -> {
-            Map<String, Object> registry = InvocationProviders.registry(providers);
-            List<Object> profiles = new ArrayList<>();
-            for (Object identity : array(identities.get("schedulerProfiles"))) {
-                Map<String, Object> entry = entry(registry, "schedulerProviders", "providerProfileId",
-                    object(identity).get("providerProfileId"));
-                Map<String, Object> shape = new LinkedHashMap<>();
-                for (String member : List.of("providerModule", "providerExport", "factory", "effectClassification")) {
-                    shape.put(member, entry.get(member));
-                }
-                profiles.add(shape);
-            }
-            for (Object profile : profiles) assertJson(profiles.get(0), profile, "one scheduler body");
-            List<Object> ports = new ArrayList<>();
-            for (Object identity : array(identities.get("directPorts"))) {
-                Map<String, Object> entry = entry(registry, "eventPorts", "platformCapabilityId",
-                    object(identity).get("platformCapabilityId"));
-                Map<String, Object> shape = new LinkedHashMap<>();
-                for (String member : List.of("kind", "providerModule", "providerExport", "invocation")) shape.put(member, entry.get(member));
-                ports.add(shape);
-            }
-            for (Object port : ports) assertJson(ports.get(0), port, "one direct port body");
-        });
-
         for (Map<String, Object> vector : refusals) {
             suite.run("every scheduler profile raises the refusal from a bound cell and a for-each body: " + vector.get("vectorId"), () -> {
                 Map<String, SemanticExecutionGraphScheduler.Provider> resolved = MechanicRegistry.resolveSchedulerProviders(

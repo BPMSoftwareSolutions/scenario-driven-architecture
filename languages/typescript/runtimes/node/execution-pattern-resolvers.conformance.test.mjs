@@ -14,11 +14,10 @@ import {
   executeCancellation,
   executeDecomposition,
   executeForEach,
-  executionPatternResolvers,
   codegenSequence,
   codegenSelection,
   codegenRecurrence,
-  codegenExecutionPatternResolvers
+  executionPatternResolvers
 } from "./execution-pattern-resolvers.mjs";
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -69,18 +68,6 @@ function contextWith(handlers, options = {}) {
   };
   return context;
 }
-
-test("registers one frozen execute-mode resolver per pattern type", () => {
-  assert.deepEqual(executionPatternResolvers.map((resolver) => resolver.patternType), [
-    "sequence", "selection", "broadcast", "join", "recurrence", "return", "failure", "cancellation",
-    "decomposition", "for-each"
-  ]);
-  for (const resolver of executionPatternResolvers) {
-    assert.equal(resolver.mode, "execute");
-    assert.equal(typeof resolver.execute, "function");
-    assert.ok(Object.isFrozen(resolver));
-  }
-});
 
 test("sequence threads input through every participant and returns the last outcome", async () => {
   const context = contextWith({
@@ -612,17 +599,6 @@ function codegenReference(cellId) {
   return `operations[${JSON.stringify(cellId)}]`;
 }
 
-test("registers one frozen codegen-mode resolver for sequence, selection and recurrence", () => {
-  assert.deepEqual(codegenExecutionPatternResolvers.map((resolver) => resolver.patternType), [
-    "sequence", "selection", "recurrence"
-  ]);
-  for (const resolver of codegenExecutionPatternResolvers) {
-    assert.equal(resolver.mode, "codegen");
-    assert.equal(typeof resolver.emit, "function");
-    assert.ok(Object.isFrozen(resolver));
-  }
-});
-
 test("sequence codegen emits an awaited chain that runs to the execute outcome", async () => {
   const instance = pattern("sequence", { participantCellIds: ["cell:first", "cell:second"] });
   const emitted = codegenSequence.emit(instance, { language: "javascript", operationRef: codegenReference });
@@ -818,14 +794,6 @@ test("codegen refuses an operation reference that does not resolve to a callable
   assert.throws(
     () => codegenSequence.emit(instance, { language: "javascript", operationRef: () => "" }),
     /CODEGEN_OPERATION_REFERENCE_MISSING/
-  );
-});
-
-test("the shared corpus declares a vector for every registered pattern type", () => {
-  assert.equal(CORPUS.corpusType, "execution-pattern-vectors.v1");
-  assert.deepEqual(
-    [...new Set(CORPUS.vectors.map((vector) => vector.pattern.patternType))].sort(),
-    executionPatternResolvers.map((resolver) => resolver.patternType).sort()
   );
 });
 

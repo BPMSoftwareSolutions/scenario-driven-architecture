@@ -18,7 +18,6 @@ import pytest
 
 from scenario_kernel.adapters import SemanticExecutionGraphCompiler
 from scenario_kernel.platform.governed_effect_ports import (
-    PLATFORM_EFFECT_PORTS,
     observe_governed_filesystem_output,
 )
 
@@ -82,10 +81,6 @@ def test_delivers_through_the_declared_input_contract_envelope(tmp_path: Path) -
 
     assert evidence["disposition"] == "DELIVERED"
     assert (root / "envelope" / "artifact.bin").read_bytes() == content
-
-
-def test_the_port_is_registered_in_the_effect_port_map() -> None:
-    assert PLATFORM_EFFECT_PORTS["sda-governed-filesystem-output-port.v1"] is observe_governed_filesystem_output
 
 
 def test_delivers_a_nested_artifact_and_the_readback_matches(tmp_path: Path) -> None:

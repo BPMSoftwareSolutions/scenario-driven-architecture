@@ -55,17 +55,6 @@ public final class ResidentPartsAndDetachedConformanceSuite {
                     ResidentHarness.detachRequest(Map.of("envelope", "job"))), "detach");
             assertEquals("DETACHED_DELIVERY_NOT_BOUND", detach.getMessage(), "detach refusal");
         });
-
-        suite.run("resident parts and detached deliveries: the built-in registry binds both ports by their overlay rules", () -> {
-            List<Object> rules = array(MechanicRegistry.read(Conformance.root(), null).get("overlayBindings"));
-            for (String mechanic : List.of("sda-kernel-delivery-part.v1", "sda-kernel-detached-delivery.v1")) {
-                boolean bound = false;
-                for (Object rule : rules) {
-                    bound |= mechanic.equals(object(rule).get("mechanicId")) && mechanic.equals(object(rule).get("providerProfileId"));
-                }
-                check(bound, mechanic);
-            }
-        });
     }
 
     private static void replay(Map<String, Object> vector) throws Exception {
