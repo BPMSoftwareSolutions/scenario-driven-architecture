@@ -16,6 +16,26 @@
           "path": "sources"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-value-graph-cell-outcome.v1",
+      "effectClassification": "pure",
+      "providerModule": "platform",
+      "providerExport": "ValueCellOutcome",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "expression"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "root"
+        }
+      ]
     }
   ]
 }

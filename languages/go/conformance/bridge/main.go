@@ -50,6 +50,9 @@ var exports = map[string]any{
 	"platform.GraphDispatchPolicy.Admit":            platform.GraphDispatchPolicy{}.Admit,
 	"platform.ExecuteSemanticExecutionGraphPlan":    platform.ExecuteSemanticExecutionGraphPlan,
 	"platform.ExecuteSemanticExecutionGraphThrough": platform.ExecuteSemanticExecutionGraphThrough,
+	"platform.ValueCellOutcome":                     platform.ValueCellOutcome,
+	"platform.NewSemanticContractCatalogAdmission":  platform.NewSemanticContractCatalogAdmission,
+	"platform.LoadMemoryScenarioDocument":           platform.LoadMemoryScenarioDocument,
 }
 
 var root = os.Getenv("SDA_CONFORMANCE_ROOT")

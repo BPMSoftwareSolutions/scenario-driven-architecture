@@ -110,16 +110,6 @@ func LoadMemoryScenario(plan MemoryPlan) (*MemoryScenario, error) {
 		resources = append(resources, memoryResource{file: file, id: id})
 	}
 
-	entry, err := memorySelectedReceipt(plan)
-	if err != nil {
-		return nil, err
-	}
-	entryRelative := entry.Base + "/body/composition.go"
-	entryId := MemoryScenarioOrigin + entryRelative
-	if !seen[entryId] {
-		return nil, fmt.Errorf("MEMORY_RESOURCE_UNAVAILABLE:%s", entryId)
-	}
-
 	workDirectory, err := os.MkdirTemp("", "sda-memory-scenario-*")
 	if err != nil {
 		return nil, err
@@ -168,6 +158,20 @@ func LoadMemoryScenario(plan MemoryPlan) (*MemoryScenario, error) {
 	}
 	accesses = append(accesses, dependencyAccesses...)
 
+	// The plan's files and dependencies are admitted before the selected
+	// scenario is resolved, in the order every kernel refuses them.
+	entry, err := memorySelectedReceipt(plan)
+	if err != nil {
+		os.RemoveAll(workDirectory)
+		return nil, err
+	}
+	entryRelative := entry.Base + "/body/composition.go"
+	entryId := MemoryScenarioOrigin + entryRelative
+	if !seen[entryId] {
+		os.RemoveAll(workDirectory)
+		return nil, fmt.Errorf("MEMORY_RESOURCE_UNAVAILABLE:%s", entryId)
+	}
+
 	entryDirectory := filepath.Dir(filepath.Join(workDirectory, filepath.FromSlash(memoryBodySuffix(entryRelative))))
 	if !memoryPackageDeclaresCreateScenario(entryDirectory) {
 		os.RemoveAll(workDirectory)
@@ -200,6 +204,21 @@ func LoadMemoryScenario(plan MemoryPlan) (*MemoryScenario, error) {
 		Modules:              modules,
 		ExternalDependencies: external,
 	}, nil
+}
+
+// LoadMemoryScenarioDocument loads a plan given as decoded JSON, in either
+// object representation of the platform: the JSON boundary node, python, java
+// and csharp take (conformance/suites/memory-scenario-loader.v1.json).
+func LoadMemoryScenarioDocument(plan any) (*MemoryScenario, error) {
+	encoded, err := json.Marshal(hostDeepCopy(plan))
+	if err != nil {
+		return nil, err
+	}
+	var declared MemoryPlan
+	if err := json.Unmarshal(encoded, &declared); err != nil {
+		return nil, err
+	}
+	return LoadMemoryScenario(declared)
 }
 
 func memoryResourceId(relativePath string) (string, error) {

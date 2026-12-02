@@ -18,6 +18,7 @@ import re
 import time
 from typing import Any, Literal, cast
 
+from ..adapters.semantic_execution_graph_compiler import SemanticExecutionGraphValidator
 from .graph_dispatch_policy import (
     HOST_MAXIMUM_IN_FLIGHT_EFFECTS,
     admit_dispatch,
@@ -327,6 +328,11 @@ class SemanticExecutionGraphScheduler:
             raise ValueError("CANONICAL_TOPOLOGY_DIVERGENCE")
         if self._overlay.get("canonicalGraphDigest") != plan.get("canonicalGraphDigest"):
             raise ValueError("CANONICAL_TOPOLOGY_DIVERGENCE")
+        # The structural validator admits the graph and its overlay before any
+        # dispatch admission or provider runs, as in every kernel.
+        admission = SemanticExecutionGraphValidator().validate(self._graph, self._overlay)
+        if admission["disposition"] != "ADMITTED":
+            raise ValueError(f"GRAPH_SCHEDULER_ADMISSION_REJECTED: {canonical_json(admission['findings'])}")
         self._plan_type = str(plan_type)
         # The graph identity every testimony record carries
         # (cell-execution-testimony and edge-execution-testimony schemas).

@@ -210,6 +210,11 @@ public sealed class SemanticExecutionGraphScheduler
         var digest = Digest(graph);
         if (plan["canonicalGraphDigest"]?.GetValue<string>() != digest || overlay["canonicalGraphDigest"]?.GetValue<string>() != digest)
             throw new InvalidOperationException("CANONICAL_TOPOLOGY_DIVERGENCE");
+        // The structural validator admits the graph and its overlay before any
+        // dispatch admission or provider runs, as in every kernel.
+        var admission = new SemanticExecutionGraphValidator().Validate(graph, overlay);
+        if (admission["disposition"]?.GetValue<string>() != "ADMITTED")
+            throw new InvalidOperationException("GRAPH_SCHEDULER_ADMISSION_REJECTED: " + admission["findings"]!.ToJsonString());
         graphId = Text(graph, "graphId");
         canonicalGraphDigest = digest;
         realizedGraphDigest = RealizedGraphDigest(digest, overlay);

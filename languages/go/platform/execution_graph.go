@@ -177,6 +177,16 @@ func NewSemanticExecutionGraphSchedulerWithOptions(plan map[string]any, options 
 		scenarioInputByExecutionID: map[string]any{}, parentExecutionIDByExecutionID: map[string]string{},
 		cellIDByExecutionID: map[string]string{}, scenarioAncestorByCellID: map[string]string{},
 	}
+	// The structural validator admits the graph and its overlay before any
+	// dispatch admission or provider runs, as in every kernel.
+	admission := (SemanticExecutionGraphValidator{}).Validate(graph, overlay)
+	if admission.Disposition != "ADMITTED" {
+		findings, marshalErr := json.Marshal(admission.Findings)
+		if marshalErr != nil {
+			return nil, fmt.Errorf("GRAPH_SCHEDULER_ADMISSION_REJECTED: []")
+		}
+		return nil, fmt.Errorf("GRAPH_SCHEDULER_ADMISSION_REJECTED: %s", string(findings))
+	}
 	if graphV2 {
 		// Graph-v2 admission is the shared resolver's ruling, computed from
 		// host facts before any provider can run.
@@ -192,14 +202,6 @@ func NewSemanticExecutionGraphSchedulerWithOptions(plan map[string]any, options 
 				return nil, fmt.Errorf("GRAPH_DISPATCH_JOIN_POLICY_UNSUPPORTED")
 			}
 		}
-	}
-	admission := (SemanticExecutionGraphValidator{}).Validate(graph, overlay)
-	if admission.Disposition != "ADMITTED" {
-		findings, marshalErr := json.Marshal(admission.Findings)
-		if marshalErr != nil {
-			return nil, fmt.Errorf("GRAPH_SCHEDULER_ADMISSION_REJECTED: []")
-		}
-		return nil, fmt.Errorf("GRAPH_SCHEDULER_ADMISSION_REJECTED: %s", string(findings))
 	}
 	for _, value := range objectSlice(graph["cells"]) {
 		scheduler.cells[textValue(value["cellId"])] = value

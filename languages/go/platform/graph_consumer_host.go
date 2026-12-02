@@ -351,17 +351,10 @@ func (h *GraphConsumerHost) graphProvider(
 					return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: "VALUE"}, nil
 				}
 				if outcomeValue == nil {
-					pathScope := ""
-					if operation == "path" {
-						pathScope = "input"
-						if from, ok := expressionMap["from"].(string); ok && from != "" {
-							pathScope = from
-						}
+					if lexicalOperandAbsent(operation, expressionMap) {
+						return GraphProviderOutcome{}, fmt.Errorf("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
 					}
-					if pathScope == "input" || pathScope == "root" {
-						return GraphProviderOutcome{OutcomeValue: false, OutcomeVariant: "FALSE"}, nil
-					}
-					return GraphProviderOutcome{}, fmt.Errorf("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
+					return GraphProviderOutcome{OutcomeValue: nil, OutcomeVariant: "VALUE"}, nil
 				}
 				if hostCollectionOperator(operation) {
 					occurrence := collectionOccurrenceByCell[cellID]

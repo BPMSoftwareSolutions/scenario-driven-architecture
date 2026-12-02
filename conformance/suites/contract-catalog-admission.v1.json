@@ -314,6 +314,12 @@
       "ruling": "It copies the one contract entry (with its declared digest) the vectors exercise.",
       "rationale": "The plan is 1.2 MB of unrelated authority; the vectors depend on one contract, and its digest is held by the vectors themselves.",
       "evidence": "conformance/corpus/execution-plans/consumer-execution-plan.node.v3.json contractCatalog.contracts[\"semantic-corpus-artifact-publication-request.v1\"]"
+    },
+    {
+      "id": "patterns-are-ecma-262",
+      "question": "A schema pattern is an ECMA-262 regular expression; go's standard library (RE2) has no lookaround and refused the plan contract's reference pattern as an unsupported mechanic, answering false where the others answer true. Is that a ruling or a defect?",
+      "ruling": "A defect, fixed: go evaluates the JSON Schema idiom of lookaheads at the start of an anchored pattern (^(?!X)(?=Y)rest) as RE2 parts, each lookahead matched at the start of the text and then the rest. Any other construct RE2 cannot compile (lookbehind, a lookahead elsewhere, a backreference) still cannot be judged in go and fails closed, as an unsupported keyword does; no catalog the kernels admit today declares one.",
+      "rationale": "The pattern dialect is the contract's, not the kernel's; go held a narrower dialect and refused a contract every other kernel judges."
     }
   ],
   "vectors": [
@@ -388,6 +394,91 @@
               "repositoryAuthorityRef": "x",
               "repositoryAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
               "artifactKind": "NOT_A_KIND",
+              "artifactBytesBase64": "YQ==",
+              "byteLength": 1,
+              "expectedDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "canonicalizationAuthorityId": "jcs.v1",
+              "canonicalizationAuthorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "leading-lookaheads-are-judged",
+      "purpose": "the reference pattern opens with three ECMA-262 negative lookaheads (no drive letter, no leading separator, no parent segment): a relative path is admitted, and a drive-lettered path, a rooted path and a parent segment are not",
+      "configuration": {
+        "$configuration": "publication-request"
+      },
+      "steps": [
+        {
+          "input": {
+            "contractId": "semantic-corpus-artifact-publication-request.v1",
+            "value": {
+              "contractId": "semantic-corpus-artifact-publication-request.v1",
+              "repositoryAuthorityRef": "records/authority.json",
+              "repositoryAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "artifactKind": "SOURCE_MANIFEST",
+              "artifactBytesBase64": "YQ==",
+              "byteLength": 1,
+              "expectedDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "canonicalizationAuthorityId": "jcs.v1",
+              "canonicalizationAuthorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        },
+        {
+          "input": {
+            "contractId": "semantic-corpus-artifact-publication-request.v1",
+            "value": {
+              "contractId": "semantic-corpus-artifact-publication-request.v1",
+              "repositoryAuthorityRef": "C:/records",
+              "repositoryAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "artifactKind": "SOURCE_MANIFEST",
+              "artifactBytesBase64": "YQ==",
+              "byteLength": 1,
+              "expectedDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "canonicalizationAuthorityId": "jcs.v1",
+              "canonicalizationAuthorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        },
+        {
+          "input": {
+            "contractId": "semantic-corpus-artifact-publication-request.v1",
+            "value": {
+              "contractId": "semantic-corpus-artifact-publication-request.v1",
+              "repositoryAuthorityRef": "/records",
+              "repositoryAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "artifactKind": "SOURCE_MANIFEST",
+              "artifactBytesBase64": "YQ==",
+              "byteLength": 1,
+              "expectedDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "canonicalizationAuthorityId": "jcs.v1",
+              "canonicalizationAuthorityDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        },
+        {
+          "input": {
+            "contractId": "semantic-corpus-artifact-publication-request.v1",
+            "value": {
+              "contractId": "semantic-corpus-artifact-publication-request.v1",
+              "repositoryAuthorityRef": "records/../escape",
+              "repositoryAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "artifactKind": "SOURCE_MANIFEST",
               "artifactBytesBase64": "YQ==",
               "byteLength": 1,
               "expectedDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",

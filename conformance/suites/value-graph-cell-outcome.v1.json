@@ -18,7 +18,7 @@
     {
       "id": "null-outcome-variant",
       "question": "Which variant does a null outcome carry?",
-      "ruling": "Not ruled here. csharp and java name VALUE. node and python name none, so the scheduler infers it: the cell's single declared variant, otherwise SUCCESS, in every scheduler. A value cell declares VALUE, so both reach VALUE. A case states a value or a refusal, never a variant.",
+      "ruling": "Not ruled here. csharp, java and go name VALUE. node and python name none, so the scheduler infers it: the cell's single declared variant, otherwise SUCCESS, in every scheduler. A value cell declares VALUE, so both reach VALUE. A case states a value or a refusal, never a variant.",
       "rationale": "A variant is the scheduler's inference from the cell's declared variants, not the cell's outcome value, which is what this suite compares.",
       "evidence": "csharp SemanticExecutionGraphMechanicProvider.cs, java SemanticExecutionGraphMechanicProvider.java, node semantic-execution-graph-mechanic-provider.mjs, python semantic_execution_graph_mechanic_provider.py; the variant inference in each scheduler (csharp Variant, java inferVariant, python _variant, node scheduler.js)."
     },
@@ -32,15 +32,8 @@
     {
       "id": "json-boundary",
       "question": "How is a cell outcome reached in kernels whose provider takes a typed execution context?",
-      "ruling": "Each of csharp, node, python and java exposes valueCellOutcome (ValueCellOutcome, value_cell_outcome) beside its mechanic provider: it builds the fresh cell's context and returns the provider's outcome value. The suite binds that entry in all four.",
-      "rationale": "csharp (GraphExecutionContext), python (GraphExecutionContext) and java (ExecutionContext) take a typed context no bridge can build from JSON; one JSON entry per kernel over the same provider keeps the rule in data, as the task's cross-language request rules."
-    },
-    {
-      "id": "go-not-embodied",
-      "question": "Does go answer these vectors?",
-      "ruling": "Not yet: go binds no entry. Its mechanic provider answers an absent input or root path with false (variant FALSE) and refuses a null literal with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE, which these vectors rule out.",
-      "rationale": "Binding go is fixing its provider to this suite, a kernel change of its own (go/platform/graph_mechanic_provider.go).",
-      "evidence": "go/platform/graph_mechanic_provider.go, read 2026-12-02."
+      "ruling": "Each of csharp, node, python, java and go exposes valueCellOutcome (ValueCellOutcome, value_cell_outcome) beside its mechanic provider: it builds the fresh cell's context and returns the provider's outcome value. The suite binds that entry in all five.",
+      "rationale": "csharp (GraphExecutionContext), python (GraphExecutionContext), java (ExecutionContext) and go (GraphExecutionContext) take a typed context no bridge can build from JSON; one JSON entry per kernel over the same provider keeps the rule in data, as the task's cross-language request rules. go's provider answered an absent input or root path with false (variant FALSE) and refused a null literal; it now answers both as a null value (variant VALUE, as csharp and java) and refuses only a literal or let without a value member, in its mechanic provider and its consumer host alike."
     }
   ],
   "vectors": [

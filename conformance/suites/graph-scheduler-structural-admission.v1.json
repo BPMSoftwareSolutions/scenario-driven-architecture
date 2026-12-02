@@ -11,16 +11,22 @@
   },
   "decisions": [
     {
-      "id": "python-and-csharp-are-not-embodied",
-      "question": "Which kernels hold structural admission?",
-      "ruling": "node, java and go: their schedulers validate the graph when created. python and csharp have no structural validator, so they do not bind this operation and the run reports it not embodied; the missing validator is a recorded defect (docs/testing.md, Defects). The operation binds the same plan entry as sda-kernel-graph-scheduler.v1.",
-      "rationale": "Not embodied is reported as data; a suite never skips a target that binds it."
+      "id": "every-kernel-validates-at-creation",
+      "question": "Which kernels hold structural admission, and at which point?",
+      "ruling": "All five. Each scheduler runs its structural validator when created, after the plan carrier checks (plan type, plan/graph pairing, graph type, canonical digest) and before the graph-v2 dispatch admission and any provider. python and csharp carried the validator only in their compilers and now run it there too; go ran it after the dispatch admission and now runs it before. The operation binds the same plan entry as sda-kernel-graph-scheduler.v1.",
+      "rationale": "One validator vocabulary at one point in every kernel; which stage refuses an inadmissible plan is then the same everywhere."
     },
     {
       "id": "findings-are-not-compared",
       "question": "The refusal message carries the validator's findings. Are they compared?",
-      "ruling": "No: the refusal compares by code. Each vector's purpose names the finding the graph was built to raise; the three kernels word the finding list differently.",
+      "ruling": "No: the refusal compares by code. Each vector's purpose names the finding the graph was built to raise; the kernels word the finding list differently.",
       "rationale": "The code is the declared refusal; the finding list is diagnostic."
+    },
+    {
+      "id": "the-validator-holds-structure-not-dispatch",
+      "question": "node and csharp validators also refused a graph-v2 graph without required execution features, with another ready arbitration, or with a broadcast naming an undeclared dispatch authority (findings MISSING_REQUIRED_EXECUTION_FEATURES, READY_ARBITRATION_UNSUPPORTED, GRAPH_DISPATCH_AUTHORITY_NOT_DECLARED); java, go and python did not, and python and csharp refused a graph-v2 join group holding its failure and cancellation settlement routes. Which vocabulary is the validator's?",
+      "ruling": "The one node, java and go share: topology, identity, lineage, recurrence, group, decomposition, slot and overlay findings, with graph-v2 failure and cancellation routes admitted as members of their join group. The graph-v2 dispatch declaration is the dispatch admission's, which every scheduler runs next and refuses with its own codes (graph-scheduler-v2-admission.v1); node and csharp no longer repeat it as structural findings, and python and csharp admit the settlement routes.",
+      "rationale": "A rule held in two stages makes the second unreachable in some kernels and not others; each rule has one stage."
     }
   ],
   "documents": {

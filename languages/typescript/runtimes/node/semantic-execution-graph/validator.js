@@ -203,22 +203,10 @@ export class SemanticExecutionGraphValidator {
                 if (canonicalIds.has(id))
                     findings.push(finding("OVERLAY_SEMANTIC_MUTATION", id, "Overlay physical identities cannot replace canonical identities."));
         }
-        // Graph-v2 carries the declared dispatch contract the shared SEJ
-        // policy admits. V1 documents are untouched by these findings.
-        if (graph.graphType === "sda-semantic-execution-graph.v2") {
-            if (!Array.isArray(graph.requiredExecutionFeatures) || graph.requiredExecutionFeatures.length === 0)
-                findings.push(finding("MISSING_REQUIRED_EXECUTION_FEATURES", graph.graphId, "Graph-v2 requires the execution features it declares."));
-            if (graph.readyArbitration !== "causal-activation-order.v1")
-                findings.push(finding("READY_ARBITRATION_UNSUPPORTED", graph.graphId, "Graph-v2 requires the causal-activation-order.v1 ready arbitration."));
-            const declaredDispatchAuthorityIds = new Set((graph.dispatchAuthorities ?? [])
-                .map((authority) => authority?.dispatchAuthorityId)
-                .filter((authorityId) => typeof authorityId === "string" && authorityId.length > 0));
-            for (const group of graph.edgeGroups) {
-                if (group.kind !== "broadcast") continue;
-                if (typeof group.dispatchAuthorityId !== "string" || !declaredDispatchAuthorityIds.has(group.dispatchAuthorityId))
-                    findings.push(finding("GRAPH_DISPATCH_AUTHORITY_NOT_DECLARED", group.groupId, "Every graph-v2 broadcast group requires a declared dispatch authority."));
-            }
-        }
+        // Graph-v2's dispatch declaration (required execution features, ready
+        // arbitration, broadcast dispatch authorities) is not structure: the
+        // scheduler's dispatch admission refuses it with its own codes in
+        // every kernel.
         const normalizedOnce = normalizeGraph(graph);
         const normalizedTwice = normalizeGraph(normalizedOnce);
         if (JSON.stringify(normalizedOnce) !== JSON.stringify(normalizedTwice))

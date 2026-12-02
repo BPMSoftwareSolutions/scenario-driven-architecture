@@ -7,7 +7,7 @@
   },
   "comparison": {
     "value": "json-value",
-    "refusal": "any"
+    "refusal": "code"
   },
   "decisions": [
     {
@@ -18,9 +18,9 @@
     },
     {
       "id": "which-admission-refuses-first",
-      "question": "node, java and go admit every graph through the structural validator before the graph-v2 dispatch admission, so a graph without required execution features is refused GRAPH_SCHEDULER_ADMISSION_REJECTED (finding MISSING_REQUIRED_EXECUTION_FEATURES); python and csharp have no structural validator and refuse REQUIRED_EXECUTION_FEATURE_UNSUPPORTED. Which code does the suite hold?",
-      "ruling": "The refusal itself, before any provider runs: refusals compare as any, each vector names the code of the dispatch admission, and calls {} holds that no provider ran. The missing structural validator in python and csharp is a recorded defect (docs/testing.md, Defects), not a ruling on the codes.",
-      "rationale": "Both are the declared refusal of an inadmissible plan at creation; which admission stage speaks first is the validator parity gap, recorded where it can be closed."
+      "question": "Every scheduler runs the structural validator and then the graph-v2 dispatch admission. Which code does an inadmissible dispatch declaration refuse with?",
+      "ruling": "The dispatch admission's, compared by code: the structural validator holds topology, not the dispatch declaration (graph-scheduler-structural-admission.v1, decision the-validator-holds-structure-not-dispatch), so these graphs pass it in every kernel and the dispatch admission names the refusal. calls {} holds that no provider ran.",
+      "rationale": "Refusals compared as any while node refused GRAPH_SCHEDULER_ADMISSION_REJECTED and the others the dispatch codes; with one validator vocabulary at one point the codes agree and are held."
     }
   ],
   "documents": {

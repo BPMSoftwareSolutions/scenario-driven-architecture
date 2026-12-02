@@ -314,6 +314,37 @@
         "selectedScenarioId": "demo"
       }
     },
+    "an-unadmitted-declared-dependency-is-refused-go": {
+      "document": "empty",
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/go.mod",
+            "content": "module sda.memory/body\n\ngo 1.21\n\nrequire sda.conformance/sda-conformance-not-admitted v1.0.0\n",
+            "digest": "sha256:8f46b528a30842b7fca47211860391a274944913bf1bd2b7470f237c62f44bae"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo"
+      }
+    },
     "an-admitted-dependency-must-be-installed-csharp": {
       "document": "empty",
       "mergePatch": {
@@ -457,13 +488,49 @@
           }
         ]
       }
+    },
+    "an-admitted-dependency-must-be-installed-go": {
+      "document": "empty",
+      "mergePatch": {
+        "files": [
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/composition.txt",
+            "content": "composition\n",
+            "digest": "sha256:e8bc200b20c3f571dd7872c6c87039770c6333ccfe437f6924444ed41162a3f7"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/scenario.txt",
+            "content": "scenario\n",
+            "digest": "sha256:e39327dbc69e749b1eb6704c079c529ab27eca8ef4d502c7f3d665cf8af57251"
+          },
+          {
+            "relativePath": "embodiments/cap-one/scenarios/demo-scenario/conformance/body/go.mod",
+            "content": "module sda.memory/body\n\ngo 1.21\n\nrequire sda.conformance/sda-conformance-not-installed v1.0.0\n",
+            "digest": "sha256:b9e2fdd67bbf70398d9564f6d8181a9333fa03ae444be4f38c4e88434d48ae5b"
+          }
+        ],
+        "receipts": [
+          {
+            "base": "embodiments/cap-one/scenarios/demo-scenario/conformance",
+            "plan": {
+              "scenarioId": "demo"
+            }
+          }
+        ],
+        "selectedScenarioId": "demo",
+        "admittedExternalDependencies": [
+          {
+            "name": "sda.conformance/sda-conformance-not-installed"
+          }
+        ]
+      }
     }
   },
   "decisions": [
     {
       "id": "each-target-reads-its-own-plan",
       "question": "A body is source in the target language and declares its dependencies in that language's manifest. How does one vector hold every target?",
-      "ruling": "Each step input carries one plan per target under plans.<language>, and each target's binding selects its own. Where the body's language does not matter (resource, path and selection refusals) every target reads the same plan; the dependency vectors give each target its own manifest (Body.csproj, pom.xml, package.json, pyproject.toml).",
+      "ruling": "Each step input carries one plan per target under plans.<language>, and each target's binding selects its own. Where the body's language does not matter (resource, path and selection refusals) every target reads the same plan; the dependency vectors give each target its own manifest (Body.csproj, go.mod, pom.xml, package.json, pyproject.toml).",
       "rationale": "The admission rules are the same in every kernel; only the manifest format is the language's. Selecting by binding keeps the vectors free of any target branch."
     },
     {
@@ -475,7 +542,7 @@
     {
       "id": "a-loaded-body-is-not-a-json-value",
       "question": "Why does no vector load a body successfully?",
-      "ruling": "Loading answers the composition's createScenario callable, which is not a JSON value; the vectors hold the plan admission. A successful load stays with the native suites until the protocol can call a returned callable.",
+      "ruling": "Loading answers the composition's createScenario callable, which is not a JSON value; the vectors hold the plan admission. A successful load stays with the native suites (go's too) until the protocol can call a returned callable.",
       "rationale": "A conformance answer is a JSON value."
     },
     {
@@ -504,6 +571,9 @@
               },
               "python": {
                 "$document": "a-digest-mismatch-is-refused"
+              },
+              "go": {
+                "$document": "a-digest-mismatch-is-refused"
               }
             }
           },
@@ -530,6 +600,9 @@
                 "$document": "a-resource-collision-is-refused"
               },
               "python": {
+                "$document": "a-resource-collision-is-refused"
+              },
+              "go": {
                 "$document": "a-resource-collision-is-refused"
               }
             }
@@ -558,6 +631,9 @@
               },
               "python": {
                 "$document": "a-path-with-a-query-is-refused"
+              },
+              "go": {
+                "$document": "a-path-with-a-query-is-refused"
               }
             }
           },
@@ -584,6 +660,9 @@
                 "$document": "a-parent-segment-is-refused"
               },
               "python": {
+                "$document": "a-parent-segment-is-refused"
+              },
+              "go": {
                 "$document": "a-parent-segment-is-refused"
               }
             }
@@ -612,6 +691,9 @@
               },
               "python": {
                 "$document": "a-missing-selected-scenario-is-refused"
+              },
+              "go": {
+                "$document": "a-missing-selected-scenario-is-refused"
               }
             }
           },
@@ -638,6 +720,9 @@
                 "$document": "a-resource-outside-the-body-is-not-admitted"
               },
               "python": {
+                "$document": "a-resource-outside-the-body-is-not-admitted"
+              },
+              "go": {
                 "$document": "a-resource-outside-the-body-is-not-admitted"
               }
             }
@@ -666,6 +751,9 @@
               },
               "python": {
                 "$document": "an-unadmitted-declared-dependency-is-refused-python"
+              },
+              "go": {
+                "$document": "an-unadmitted-declared-dependency-is-refused-go"
               }
             }
           },
@@ -693,6 +781,9 @@
               },
               "python": {
                 "$document": "an-admitted-dependency-must-be-installed-python"
+              },
+              "go": {
+                "$document": "an-admitted-dependency-must-be-installed-go"
               }
             }
           },

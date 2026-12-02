@@ -120,6 +120,41 @@
       ]
     },
     {
+      "providerProfileId": "sda-kernel-graph-scheduler-structural-admission.v1",
+      "effectClassification": "observation",
+      "providerModule": "ScenarioKernel.Adapters.Graph.SemanticExecutionGraphExecutionProvider",
+      "providerExport": "ExecuteSemanticExecutionGraphPlan",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plan"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        },
+        {
+          "stub": {
+            "id": "provider",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
       "providerProfileId": "sda-kernel-graph-execution.v1",
       "effectClassification": "observation",
       "providerModule": "ScenarioKernel.Adapters.Graph.SemanticExecutionGraphExecutionProvider",

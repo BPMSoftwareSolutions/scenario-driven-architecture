@@ -467,7 +467,11 @@ class SemanticExecutionGraphValidator:
                 if str(edge_id) not in edge_by_id:
                     findings.append(_finding("MISSING_GROUP_EDGE", str(group["groupId"]), f"Group edge '{edge_id}' does not exist."))
             members = [edge_by_id[str(edge_id)] for edge_id in cast(Sequence[str], group["edgeIds"]) if str(edge_id) in edge_by_id]
-            if any(edge.get("groupId") != group["groupId"] or edge["kind"] != group["kind"] for edge in members):
+            # Graph-v2 declares success, failure and cancellation settlement
+            # routes into the same named join group; graph-v1 keeps its strict
+            # kind equality.
+            settlement_join = graph.get("graphType") == "sda-semantic-execution-graph.v2" and group["kind"] == "join"
+            if any(edge.get("groupId") != group["groupId"] or (edge["kind"] != group["kind"] and not (settlement_join and edge["kind"] in ("failure", "cancellation"))) for edge in members):
                 findings.append(_finding("EDGE_GROUP_MEMBERSHIP_MISMATCH", str(group["groupId"]), "Group members must name the group and topology kind."))
             if group["kind"] == "selection":
                 if group.get("exhaustive") is not True:

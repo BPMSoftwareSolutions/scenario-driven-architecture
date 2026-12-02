@@ -101,17 +101,6 @@ func TestMechanicProviderEvaluatesExpressionsAndIdentity(t *testing.T) {
 	if identity.OutcomeVariant != "VALUE" || !reflect.DeepEqual(identity.OutcomeValue, map[string]any{"kept": true}) {
 		t.Fatalf("identity: %#v %q", identity.OutcomeValue, identity.OutcomeVariant)
 	}
-
-	missing, err := provider(map[string]any{}, platform.GraphExecutionContext{
-		CellID:        "cell:missing",
-		Configuration: map[string]any{"op": "path", "from": "input", "path": "absent"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if missing.OutcomeVariant != "FALSE" || missing.OutcomeValue != false {
-		t.Fatalf("missing path: %#v %q", missing.OutcomeValue, missing.OutcomeVariant)
-	}
 }
 
 func TestMechanicProviderContinuesCollectionOccurrences(t *testing.T) {

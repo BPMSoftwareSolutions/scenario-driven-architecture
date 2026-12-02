@@ -99,67 +99,6 @@ func TestLoadMemoryScenarioCompilesABodyFromTheResourceMap(t *testing.T) {
 	}
 }
 
-func TestLoadMemoryScenarioRejectsADigestMismatch(t *testing.T) {
-	body := newMemoryScenarioBody(t)
-	plan := body.plan(t)
-	plan.Files[1].Digest = "sha256:" + strings.Repeat("0", 64)
-	_, err := platform.LoadMemoryScenario(plan)
-	if err == nil || !strings.Contains(err.Error(), "MEMORY_RESOURCE_DIGEST_MISMATCH") {
-		t.Fatalf("err: %v", err)
-	}
-}
-
-func TestLoadMemoryScenarioRejectsADuplicateResource(t *testing.T) {
-	body := newMemoryScenarioBody(t)
-	plan := body.plan(t)
-	plan.Files = append(plan.Files, plan.Files[0])
-	_, err := platform.LoadMemoryScenario(plan)
-	if err == nil || !strings.Contains(err.Error(), "MEMORY_RESOURCE_COLLISION") {
-		t.Fatalf("err: %v", err)
-	}
-}
-
-func TestLoadMemoryScenarioRejectsAMissingSelectedScenario(t *testing.T) {
-	body := newMemoryScenarioBody(t)
-	plan := body.plan(t)
-	plan.SelectedScenarioId = "absent"
-	_, err := platform.LoadMemoryScenario(plan)
-	if err == nil || !strings.Contains(err.Error(), "MEMORY_SELECTED_SCENARIO_MISSING") {
-		t.Fatalf("err: %v", err)
-	}
-}
-
-func TestLoadMemoryScenarioRejectsAnUnadmittedDeclaredDependency(t *testing.T) {
-	body := newMemoryScenarioBody(t)
-	plan := body.plan(t)
-	plan.Files = append(plan.Files, goModMemoryScenarioFile(t, body.body, "module sda.memory/body\n\ngo 1.21\n\nrequire example.com/not-admitted v1.0.0\n"))
-	_, err := platform.LoadMemoryScenario(plan)
-	if err == nil || !strings.Contains(err.Error(), "MEMORY_EXTERNAL_DEPENDENCY_NOT_ADMITTED:example.com/not-admitted") {
-		t.Fatalf("err: %v", err)
-	}
-}
-
-func TestLoadMemoryScenarioRequiresTheAdmittedDependencyToBeInstalled(t *testing.T) {
-	body := newMemoryScenarioBody(t)
-	plan := body.plan(t)
-	plan.Files = append(plan.Files, goModMemoryScenarioFile(t, body.body, "module sda.memory/body\n\ngo 1.21\n\nrequire example.com/not-installed v1.0.0\n"))
-	plan.AdmittedExternalDependencies = []platform.MemoryAdmittedDependency{{Name: "example.com/not-installed"}}
-	_, err := platform.LoadMemoryScenario(plan)
-	if err == nil || !strings.Contains(err.Error(), "MEMORY_EXTERNAL_DEPENDENCY_VERSION_MISMATCH:example.com/not-installed") {
-		t.Fatalf("err: %v", err)
-	}
-}
-
-func TestLoadMemoryScenarioRejectsAnInvalidResourcePath(t *testing.T) {
-	body := newMemoryScenarioBody(t)
-	plan := body.plan(t)
-	plan.Files[0].RelativePath = body.body + "/composition.go?query=1"
-	_, err := platform.LoadMemoryScenario(plan)
-	if err == nil || !strings.Contains(err.Error(), "MEMORY_RESOURCE_PATH_INVALID") {
-		t.Fatalf("err: %v", err)
-	}
-}
-
 func TestLoadMemoryScenarioRejectsAMissingCompositionEntry(t *testing.T) {
 	body := newMemoryScenarioBody(t)
 	plan := body.plan(t)
@@ -170,11 +109,6 @@ func TestLoadMemoryScenarioRejectsAMissingCompositionEntry(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "MEMORY_COMPOSITION_ENTRY_MISSING") {
 		t.Fatalf("err: %v", err)
 	}
-}
-
-func goModMemoryScenarioFile(t *testing.T, body string, content string) platform.MemoryFile {
-	t.Helper()
-	return platform.MemoryFile{RelativePath: body + "/go.mod", Content: content, Digest: platform.MemoryScenarioDigest(content)}
 }
 
 func TestGoMechanicRegistryAuthorityParses(t *testing.T) {

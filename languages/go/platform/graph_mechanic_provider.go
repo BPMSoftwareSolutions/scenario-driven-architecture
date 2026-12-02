@@ -30,14 +30,10 @@ func CreateMechanicProvider(_ any) GraphProvider {
 			return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: "VALUE"}, nil
 		}
 		if outcome == nil {
-			pathScope := ""
-			if op == "path" {
-				pathScope, _ = expression["from"].(string)
+			if lexicalOperandAbsent(op, expression) {
+				return GraphProviderOutcome{}, fmt.Errorf("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
 			}
-			if pathScope == "input" || pathScope == "root" {
-				return GraphProviderOutcome{OutcomeValue: false, OutcomeVariant: "FALSE"}, nil
-			}
-			return GraphProviderOutcome{}, fmt.Errorf("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
+			return GraphProviderOutcome{OutcomeValue: nil, OutcomeVariant: "VALUE"}, nil
 		}
 		if graphCollectionOperators[op] {
 			count := occurrences[context.CellID]
@@ -62,6 +58,18 @@ func CreateMechanicProvider(_ any) GraphProvider {
 	}
 }
 
+// Absence is one value: a null, whether declared or an absent path, is the
+// cell's outcome value. Only a literal or let whose value member is absent
+// entirely is the lexical-binding refusal
+// (conformance/suites/value-graph-cell-outcome.v1.json).
+func lexicalOperandAbsent(op string, expression map[string]any) bool {
+	if op != "literal" && op != "let" {
+		return false
+	}
+	_, present := expression["value"]
+	return !present
+}
+
 func safeTransformScoped(expression map[string]any, input any, root any) (any, error) {
 	return safeTransformScopedValue(expression, input, root)
 }
@@ -78,4 +86,21 @@ func safeTransformScopedValue(value any, input any, root any) (outcome any, err 
 		return value, nil
 	}
 	return (SemanticTransformationEngine{}).TransformScoped(expression, input, root)
+}
+
+// ValueCellOutcome is the value one value-graph cell answers for its declared
+// expression, over the cell's input and the root input: the provider the
+// scheduler invokes, called once on a fresh cell whose binding carries the
+// expression as a realized graph binds an authority transformation. The JSON
+// boundary of a value-graph cell's outcome
+// (conformance/suites/value-graph-cell-outcome.v1.json); it takes decoded JSON
+// in either object representation of the platform.
+func ValueCellOutcome(expression any, input any, root any) (any, error) {
+	configuration := map[string]any{"binding": map[string]any{"configuration": map[string]any{"expression": hostDeepCopy(expression)}}}
+	context := GraphExecutionContext{CellID: "value-cell", Configuration: configuration, RootInput: hostDeepCopy(root)}
+	outcome, err := CreateMechanicProvider(nil)(hostDeepCopy(input), context)
+	if err != nil {
+		return nil, err
+	}
+	return outcome.OutcomeValue, nil
 }

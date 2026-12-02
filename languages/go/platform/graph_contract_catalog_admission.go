@@ -281,11 +281,11 @@ func (a *SemanticContractCatalogAdmission) matchesSchema(schema any, value any, 
 			if !ok {
 				return false, nil
 			}
-			compiled, err := regexp.Compile(expression)
+			matches, err := contractPattern(expression)
 			if err != nil {
 				return false, errUnsupportedSchemaMechanic
 			}
-			if !compiled.MatchString(text) {
+			if !matches(text) {
 				return false, nil
 			}
 		}
@@ -518,6 +518,107 @@ func contractNormalize(value any) any {
 	default:
 		return value
 	}
+}
+
+// contractPattern compiles a schema pattern, an ECMA-262 regular expression.
+// Go's RE2 has no lookaround, so the JSON Schema idiom of lookaheads at the
+// start of an anchored pattern, ^(?!X)(?=Y)rest, is evaluated as RE2 parts:
+// each lookahead body matched at the start of the text, then ^rest. Any other
+// construct RE2 cannot compile cannot be judged and fails closed.
+func contractPattern(expression string) (func(string) bool, error) {
+	compiled, err := regexp.Compile(expression)
+	if err == nil {
+		return compiled.MatchString, nil
+	}
+	if !strings.HasPrefix(expression, "^") {
+		return nil, err
+	}
+	type lookahead struct {
+		negative bool
+		body     *regexp.Regexp
+	}
+	lookaheads := []lookahead{}
+	rest := expression[1:]
+	for strings.HasPrefix(rest, "(?!") || strings.HasPrefix(rest, "(?=") {
+		end := contractPatternGroupEnd(rest)
+		if end < 0 {
+			return nil, err
+		}
+		body, bodyErr := regexp.Compile("^(?:" + rest[3:end] + ")")
+		if bodyErr != nil {
+			return nil, bodyErr
+		}
+		lookaheads = append(lookaheads, lookahead{negative: rest[2] == '!', body: body})
+		rest = rest[end+1:]
+	}
+	if len(lookaheads) == 0 || contractPatternHasTopLevelAlternation(rest) {
+		return nil, err
+	}
+	remainder, err := regexp.Compile("^(?:" + rest + ")")
+	if err != nil {
+		return nil, err
+	}
+	return func(text string) bool {
+		for _, condition := range lookaheads {
+			if condition.body.MatchString(text) == condition.negative {
+				return false
+			}
+		}
+		return remainder.MatchString(text)
+	}, nil
+}
+
+// contractPatternGroupEnd is the index of the parenthesis closing the group
+// that opens pattern, skipping escapes and character classes; -1 if none.
+func contractPatternGroupEnd(pattern string) int {
+	depth := 0
+	inClass := false
+	for index := 0; index < len(pattern); index++ {
+		switch character := pattern[index]; {
+		case character == '\\':
+			index++
+		case inClass:
+			if character == ']' {
+				inClass = false
+			}
+		case character == '[':
+			inClass = true
+		case character == '(':
+			depth++
+		case character == ')':
+			depth--
+			if depth == 0 {
+				return index
+			}
+		}
+	}
+	return -1
+}
+
+// contractPatternHasTopLevelAlternation reports a | outside every group and
+// class, where the leading lookaheads would bind to the first alternative only.
+func contractPatternHasTopLevelAlternation(pattern string) bool {
+	depth := 0
+	inClass := false
+	for index := 0; index < len(pattern); index++ {
+		switch character := pattern[index]; {
+		case character == '\\':
+			index++
+		case inClass:
+			if character == ']' {
+				inClass = false
+			}
+		case character == '[':
+			inClass = true
+		case character == '(':
+			depth++
+		case character == ')':
+			depth--
+		case character == '|' && depth == 0:
+			return true
+		}
+	}
+	return false
 }
 
 func contractFileName(reference string) string {

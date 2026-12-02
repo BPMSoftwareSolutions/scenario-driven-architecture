@@ -1013,9 +1013,15 @@ internal sealed class SemanticExecutionGraphValidator
                 if (!edgeById.ContainsKey(edgeId!.GetValue<string>()))
                     findings.Add(Finding("MISSING_GROUP_EDGE", groupId, $"Group edge '{edgeId!.GetValue<string>()}' does not exist."));
             var members = edgeIds.Select(edgeId => edgeById.GetValueOrDefault(edgeId!.GetValue<string>())).Where(edge => edge is not null).Select(edge => edge!).ToList();
-            if (members.Any(edge => OptionalText(edge["groupId"]) != groupId || edge["kind"]!.GetValue<string>() != group["kind"]!.GetValue<string>()))
-                findings.Add(Finding("EDGE_GROUP_MEMBERSHIP_MISMATCH", groupId, "Group members must name the group and topology kind."));
             var kind = group["kind"]!.GetValue<string>();
+            // Graph-v2 declares success, failure and cancellation settlement
+            // routes into the same named join group; graph-v1 keeps its strict
+            // kind equality.
+            var settlementJoin = OptionalText(graph["graphType"]) == "sda-semantic-execution-graph.v2" && kind == "join";
+            if (members.Any(edge => OptionalText(edge["groupId"]) != groupId
+                || (edge["kind"]!.GetValue<string>() != kind
+                    && !(settlementJoin && edge["kind"]!.GetValue<string>() is "failure" or "cancellation"))))
+                findings.Add(Finding("EDGE_GROUP_MEMBERSHIP_MISMATCH", groupId, "Group members must name the group and topology kind."));
             if (kind == "selection")
             {
                 if (group["exhaustive"] is not JsonValue exhaustive || !exhaustive.GetValue<bool>())
@@ -1106,26 +1112,10 @@ internal sealed class SemanticExecutionGraphValidator
                 if (canonicalIds.Contains(identity))
                     findings.Add(Finding("OVERLAY_SEMANTIC_MUTATION", identity, "Overlay physical identities cannot replace canonical identities."));
         }
-        if (OptionalText(graph["graphType"]) == "sda-semantic-execution-graph.v2")
-        {
-            var graphId = graph["graphId"]!.GetValue<string>();
-            if (graph["requiredExecutionFeatures"] is not JsonArray requiredExecutionFeatures || requiredExecutionFeatures.Count == 0)
-                findings.Add(Finding("MISSING_REQUIRED_EXECUTION_FEATURES", graphId, "Graph-v2 requires the execution features it declares."));
-            if (OptionalText(graph["readyArbitration"]) != "causal-activation-order.v1")
-                findings.Add(Finding("READY_ARBITRATION_UNSUPPORTED", graphId, "Graph-v2 requires the causal-activation-order.v1 ready arbitration."));
-            var declaredDispatchAuthorityIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var authority in (graph["dispatchAuthorities"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
-                if (OptionalText(authority["dispatchAuthorityId"]) is { } authorityId)
-                    declaredDispatchAuthorityIds.Add(authorityId);
-            foreach (var group in ((JsonArray)graph["edgeGroups"]!).OfType<JsonObject>())
-            {
-                if (OptionalText(group["kind"]) != "broadcast") continue;
-                var groupId = group["groupId"]!.GetValue<string>();
-                var dispatchAuthorityId = OptionalText(group["dispatchAuthorityId"]);
-                if (dispatchAuthorityId is null || !declaredDispatchAuthorityIds.Contains(dispatchAuthorityId))
-                    findings.Add(Finding("GRAPH_DISPATCH_AUTHORITY_NOT_DECLARED", groupId, "Every graph-v2 broadcast group requires a declared dispatch authority."));
-            }
-        }
+        // Graph-v2's dispatch declaration (required execution features, ready
+        // arbitration, broadcast dispatch authorities) is not structure: the
+        // scheduler's dispatch admission refuses it with its own codes in
+        // every kernel.
         var normalizedOnce = normalized ? graph : GraphCanonical.Normalize(graph);
         var normalizedTwice = GraphCanonical.Normalize(normalizedOnce);
         if (!JsonNode.DeepEquals(normalizedOnce, normalizedTwice))

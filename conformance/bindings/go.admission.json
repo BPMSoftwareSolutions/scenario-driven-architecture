@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "go",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-contract-catalog-admission.v1",
+      "effectClassification": "pure",
+      "providerModule": "platform",
+      "providerExport": "NewSemanticContractCatalogAdmission",
+      "factory": true,
+      "invoke": "Admits",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "contractId"
+        },
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-memory-scenario-loader.v1",
+      "effectClassification": "pure",
+      "providerModule": "platform",
+      "providerExport": "LoadMemoryScenarioDocument",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plans.go"
+        }
+      ]
+    }
+  ]
+}
