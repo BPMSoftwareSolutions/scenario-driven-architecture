@@ -509,6 +509,20 @@ class SemanticExecutionGraphScheduler:
         while queue:
             token = queue.pop(0)
             cell_id = str(token["cellId"])
+            # A cancellation requested before a token runs: a token that entered
+            # by a recurrence follows its authority's declared cancellationPolicy
+            # (route-cancelled settles the cell cancelled and follows its
+            # cancellation route; complete-current runs the cell, then the run
+            # ends cancelled); any other token ends the run cancelled at once. A
+            # token that entered by a cancellation route runs.
+            recurrence_authority = self._recurrences.get(str(token["recurrence"])) if token.get("recurrence") else None
+            cancellation_policy = recurrence_authority.get("cancellationPolicy") if recurrence_authority is not None else None
+            cancellation_requested = not token.get("cancellationRouted") and self._is_cancelled()
+            if cancellation_requested and cancellation_policy not in ("route-cancelled", "complete-current"):
+                return self._serial_result(
+                    "cancelled", final[1] if final is not None else token["input"], "CANCELLED", cell_testimony, edge_testimony)
+            route_cancellation = cancellation_requested and cancellation_policy == "route-cancelled"
+            complete_then_cancel = cancellation_requested and cancellation_policy == "complete-current"
             cell = self._cells[cell_id]
             occurrences[cell_id] = occurrences.get(cell_id, 0) + 1
             execution_id = str(token.get("resume") or f"{root_id}:{cell_id}:{occurrences[cell_id]}")
@@ -524,7 +538,7 @@ class SemanticExecutionGraphScheduler:
             if "resume" in token and execution_id in pending_timings:
                 started_at, started_mono = pending_timings.pop(execution_id)
             decomposition = self._decompositions.get(cell_id)
-            if decomposition is not None and "resume" not in token:
+            if decomposition is not None and "resume" not in token and not route_cancellation:
                 if not self._admit(str(cell["input"]["contractId"]), token["input"]):
                     classification = _outcome_classification(cell, "INPUT_REJECTED")
                     semantic_address = str(cell["semanticAddress"])
@@ -567,7 +581,9 @@ class SemanticExecutionGraphScheduler:
             variant: str
             disposition: Disposition
             profile: str | None
-            if "resume" in token and cell["execution"].get("authorityId") == "operation:sda-authority-transformation-port.v1":
+            if route_cancellation:
+                outcome, variant, disposition, profile = token["input"], "CANCELLED", "cancelled", None
+            elif "resume" in token and cell["execution"].get("authorityId") == "operation:sda-authority-transformation-port.v1":
                 entering_input = cast(JsonValue, token.get("resumeInput", token["input"]))
                 outcome, variant, disposition, profile = self._execute_cell(
                     cell,
@@ -645,6 +661,11 @@ class SemanticExecutionGraphScheduler:
             cell_testimony.append(cell_entry)
             self._emit(cell_entry)
             logical_order += 1
+            if route_cancellation and not selected:
+                raise RuntimeError(
+                    f"RECURRENCE_CANCELLATION_ROUTE_MISSING: '{token['recurrence']}' from '{cell_id}'.")
+            if complete_then_cancel:
+                return self._serial_result("cancelled", outcome, "CANCELLED", cell_testimony, edge_testimony)
             if not selected:
                 final = (disposition, outcome, variant)
                 continue
@@ -713,6 +734,10 @@ class SemanticExecutionGraphScheduler:
                     next_token["decompositionInputs"] = destination_decomposition_inputs
                 if destination_iteration:
                     next_token["iteration"] = destination_iteration
+                if edge["kind"] == "recurrence":
+                    next_token["recurrence"] = edge["recurrenceAuthorityId"]
+                if edge["kind"] == "cancellation":
+                    next_token["cancellationRouted"] = True
                 if edge["kind"] == "return":
                     next_token["returnSourceCellId"] = cell_id
                     next_token["resume"] = token.get("parent") or f"{root_id}:{edge['to']['cellId']}:1"
@@ -726,6 +751,18 @@ class SemanticExecutionGraphScheduler:
             ]
             raise RuntimeError(f"GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME: {canonical_json({'pendingJoins': pending})}")
         disposition, outcome, variant = final
+        return self._serial_result(disposition, outcome, variant, cell_testimony, edge_testimony)
+
+    @staticmethod
+    def _serial_result(
+        disposition: Disposition,
+        outcome: JsonValue,
+        variant: str,
+        cell_testimony: list[dict[str, Any]],
+        edge_testimony: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """The graph-v1 result: the outcome, its testimony and the digest of its
+        observed path."""
         path_subject = {
             "cells": [{key: item[key] for key in ("cellId", "occurrenceId", "outcomeVariant", "disposition")} | {"iterationId": item.get("iterationId")} for item in cell_testimony],
             "edges": [{key: item[key] for key in ("edgeId", "admissionDisposition")} | {"iterationId": item.get("iterationId")} for item in edge_testimony],

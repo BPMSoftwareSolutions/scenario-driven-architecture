@@ -1,0 +1,71 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-graph-scheduler-cancellable.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario_kernel.platform.execution_graph",
+      "providerExport": "SemanticExecutionGraphScheduler",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "plan"
+        },
+        {
+          "stubs": {
+            "provider:cell:a": {
+              "id": "a",
+              "answers": {
+                "from": "configuration",
+                "path": "answers.a"
+              }
+            },
+            "provider:cell:b": {
+              "id": "b",
+              "answers": {
+                "from": "configuration",
+                "path": "answers.b"
+              }
+            },
+            "provider:cell:c": {
+              "id": "c",
+              "answers": {
+                "from": "configuration",
+                "path": "answers.c"
+              }
+            }
+          }
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        },
+        {
+          "cancellation": {
+            "gate": "cancel"
+          }
+        }
+      ],
+      "invoke": "execute",
+      "arguments": [
+        {
+          "from": "input"
+        }
+      ]
+    }
+  ]
+}

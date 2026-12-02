@@ -1,0 +1,290 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-physical-effect.v1",
+  "operation": "sda-kernel-graph-scheduler-effects.v1",
+  "subject": {
+    "meaning": "A graph-v1 scheduler constructed with a provider per profile and an effect sink: a provider runs a physical effect through the execution context the scheduler hands it. Only a physical cell's declared primitive profile runs, once, and emits one physical-effect record to the sink; any other request is refused before the effect runs and fails the cell.",
+    "authority": [
+      "kernel/schemas/physical-effect.v1.schema.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "observeEmissions": {
+    "a": [
+      "0"
+    ]
+  },
+  "observe": [
+    "disposition",
+    "outcome",
+    "outcomeVariant"
+  ],
+  "documents": {
+    "plans": {
+      "file": "conformance/execution-graph/fixtures/scheduler-collaborators.plans.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "the-provider-acts-through-its-context",
+      "question": "The native tests' providers called context.invokePhysicalEffect in code. How does a declared provider do it?",
+      "ruling": "The provider is a declared stub whose answer invokes its second argument's invokePhysicalEffect member (ACT-STUB) with the declared profile, the cell's input and an effect that is itself a declared stub; what the context answers is the provider's answer.",
+      "rationale": "The effect runs through the scheduler-issued context, as a host provider runs it."
+    },
+    {
+      "id": "embodied-where-the-scheduler-takes-an-effect-sink",
+      "question": "Which targets hold it?",
+      "ruling": "node, java and go, whose schedulers take an effect sink and whose contexts emit the physical-effect record (java's context alone is also physical-effect-emission.v1). csharp's GraphExecutionContext.InvokePhysicalEffectAsync takes no effect input and emits nothing, and python's invoke_physical_effect takes the admitted profile from its caller and emits nothing (Defects): neither is bound.",
+      "rationale": "A target that emits no record has nothing to hold."
+    },
+    {
+      "id": "a-refused-effect-fails-the-cell",
+      "question": "What does an undeclared effect answer?",
+      "ruling": "The context's refusal is the provider's refusal, which every scheduler settles as the cell's failure (disposition failed, variant FAILURE, outcome code CELL_EXECUTION_FAILED); the effect never runs and nothing is emitted.",
+      "rationale": "The native go case caught the error and answered a failed outcome itself; the scheduler does the same with a provider refusal."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-declared-physical-effect-runs-once-and-emits-its-record",
+      "purpose": "The physical cell's declared profile runs its effect once; the effect's answer is the cell's outcome and the sink receives one record.",
+      "configuration": {
+        "value": {
+          "plan": {
+            "$document": "plans",
+            "path": "plans.physical-effect"
+          },
+          "answers": {
+            "a": [
+              {
+                "call": 0,
+                "invoke": 1,
+                "member": "invokePhysicalEffect",
+                "arguments": [
+                  {
+                    "literal": "primitive:effect.v1"
+                  },
+                  {
+                    "from": "input"
+                  },
+                  {
+                    "stub": {
+                      "id": "effect",
+                      "answers": [
+                        {
+                          "value": {
+                            "outcomeValue": {
+                              "effected": true
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "question": "effect"
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "effected": true
+              },
+              "outcomeVariant": "SUCCESS"
+            },
+            "calls": {
+              "a": [
+                {
+                  "0": {
+                    "question": "effect"
+                  }
+                }
+              ],
+              "effect": [
+                []
+              ]
+            },
+            "observed": {
+              "effects": [
+                {
+                  "effectId": "execution:graph:physical-effect:cell:a:1:primitive:effect.v1",
+                  "primitiveProfileId": "primitive:effect.v1",
+                  "cellExecutionId": "execution:graph:physical-effect:cell:a:1",
+                  "providerProfileId": "provider:cell:a",
+                  "inputDigest": "sha256:d286d031895ef50f32dca7bb01d57851bee5010292c7525b850cc01b6230a1c4",
+                  "outcomeDigest": "sha256:da4e5791aaef901f052c87593883fe9cf853ba6fc229f71f8329866a85069db8"
+                }
+              ]
+            },
+            "sequence": [
+              "a",
+              "effect",
+              "effects"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-profile-is-refused-before-it-runs",
+      "purpose": "A physical cell asking for a profile it does not declare fails before the effect runs; nothing is emitted.",
+      "configuration": {
+        "value": {
+          "plan": {
+            "$document": "plans",
+            "path": "plans.physical-effect"
+          },
+          "answers": {
+            "a": [
+              {
+                "call": 0,
+                "invoke": 1,
+                "member": "invokePhysicalEffect",
+                "arguments": [
+                  {
+                    "literal": "primitive:other.v1"
+                  },
+                  {
+                    "from": "input"
+                  },
+                  {
+                    "stub": {
+                      "id": "effect",
+                      "answers": [
+                        {
+                          "value": {
+                            "outcomeValue": {
+                              "effected": true
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "observe": [
+        "disposition",
+        "outcomeVariant",
+        "outcome.code"
+      ],
+      "steps": [
+        {
+          "input": {
+            "question": "effect"
+          },
+          "expected": {
+            "value": {
+              "disposition": "failed",
+              "outcomeVariant": "FAILURE",
+              "outcome.code": "CELL_EXECUTION_FAILED"
+            },
+            "calls": {
+              "a": [
+                {
+                  "0": {
+                    "question": "effect"
+                  }
+                }
+              ]
+            },
+            "observed": {},
+            "sequence": [
+              "a"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-cell-that-is-not-physical-runs-no-effect",
+      "purpose": "A mechanic cell declaring a primitive profile is not physical: its effect is refused before it runs; nothing is emitted.",
+      "configuration": {
+        "value": {
+          "plan": {
+            "$document": "plans",
+            "path": "plans.mechanic-effect"
+          },
+          "answers": {
+            "a": [
+              {
+                "call": 0,
+                "invoke": 1,
+                "member": "invokePhysicalEffect",
+                "arguments": [
+                  {
+                    "literal": "primitive:effect.v1"
+                  },
+                  {
+                    "from": "input"
+                  },
+                  {
+                    "stub": {
+                      "id": "effect",
+                      "answers": [
+                        {
+                          "value": {
+                            "outcomeValue": {
+                              "effected": true
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "observe": [
+        "disposition",
+        "outcomeVariant",
+        "outcome.code"
+      ],
+      "steps": [
+        {
+          "input": {
+            "question": "effect"
+          },
+          "expected": {
+            "value": {
+              "disposition": "failed",
+              "outcomeVariant": "FAILURE",
+              "outcome.code": "CELL_EXECUTION_FAILED"
+            },
+            "calls": {
+              "a": [
+                {
+                  "0": {
+                    "question": "effect"
+                  }
+                }
+              ]
+            },
+            "observed": {},
+            "sequence": [
+              "a"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

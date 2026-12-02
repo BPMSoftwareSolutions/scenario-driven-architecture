@@ -56,6 +56,7 @@ var exports = map[string]any{
 	"platform.ExecuteSemanticExecutionGraphPlan":             platform.ExecuteSemanticExecutionGraphPlan,
 	"platform.ExecuteSemanticExecutionGraphThrough":          platform.ExecuteSemanticExecutionGraphThrough,
 	"platform.NewSemanticExecutionGraphSchedulerWithOptions": platform.NewSemanticExecutionGraphSchedulerWithOptions,
+	"platform.NewGraphConsumerHost":                          platform.NewGraphConsumerHost,
 	"bytes.NewBufferString":                                  bytes.NewBufferString,
 	"math.Pi":                                                math.Pi,
 	"platform.ValueCellOutcome":                              platform.ValueCellOutcome,

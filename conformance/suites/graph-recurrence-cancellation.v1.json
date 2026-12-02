@@ -1,0 +1,253 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-recurrence-cancellation.v1",
+  "operation": "sda-kernel-graph-scheduler-cancellable.v1",
+  "subject": {
+    "meaning": "A graph-v1 scheduler constructed with a provider per profile and a cancellation the host requests while a recurring cell runs: the token that re-enters the cell by its recurrence follows the recurrence authority's declared cancellationPolicy.",
+    "rules": [
+      "route-cancelled: the re-entering cell is not run; it settles CANCELLED and the run follows its declared cancellation route, whose target runs although cancellation is requested.",
+      "complete-current: the re-entering cell runs once more, then the run ends cancelled with that cell's outcome.",
+      "Cancellation is read before a token runs, never while a provider runs: the first iteration completes whatever is requested during it."
+    ],
+    "authority": [
+      "kernel/schemas/sda-semantic-execution-graph.v1.schema.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "observeEmissions": {
+    "a": [
+      "0"
+    ],
+    "b": [
+      "0"
+    ],
+    "c": [
+      "0"
+    ]
+  },
+  "documents": {
+    "plans": {
+      "file": "conformance/execution-graph/fixtures/scheduler-collaborators.plans.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "cancellation-requested-while-the-first-iteration-runs",
+      "question": "The native tests answered cancellation by a call count (live on the first check, cancelled after). How is the moment declared?",
+      "ruling": "The cancellation is {cancellation: {gate: cancel}}, live until the gate opens; the loop's first provider call holds at that gate, so the step opens it while the first iteration runs. The kernel's next reading, before the re-entering token runs, sees it cancelled.",
+      "rationale": "Where the request lands among the calls is the outcome, never when: the sequence lists the gate opening between the calls."
+    },
+    {
+      "id": "calls-compare-the-provider-input",
+      "question": "Each kernel passes its own execution context to a provider, a value each records differently. What do the calls hold?",
+      "ruling": "Each call is projected (observeEmissions) to its first argument, the input the cell received.",
+      "rationale": "The input each iteration received is the recurrence; the context is the scheduler-binding suites'."
+    },
+    {
+      "id": "held-on-every-graph-v1-scheduler",
+      "question": "Which kernels hold the declared policies?",
+      "ruling": "csharp, node, python, java and go. csharp and python ignored them (csharp threw at any requested cancellation, python never read it on graph-v1); both now follow the declared policy for a recurrence token as node, java and go do.",
+      "rationale": "A declared cancellationPolicy is graph authority; a scheduler that ignores it diverges."
+    },
+    {
+      "id": "immediate-cancellation-is-not-held-here",
+      "question": "Is a cancellation of any other token (no recurrence policy, or immediate) a vector?",
+      "ruling": "No. node, python, java and go end the run with a cancelled result (the last terminal outcome, or the token's input), while csharp raises the runtime's OperationCanceledException from its CancellationToken. Which is the kernel's answer is an owner ruling recorded under Defects; until then only the declared recurrence policies are held.",
+      "rationale": "A divergence is ruled, not skipped (rule 7): the immediate case is ruled out of this suite until the owner decides the shape."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "route-cancelled-follows-the-declared-cancellation-route",
+      "purpose": "The loop continues once; the re-entering token settles CANCELLED without running, and the cancellation route's target runs.",
+      "configuration": {
+        "value": {
+          "plan": {
+            "$document": "plans",
+            "path": "plans.route-cancelled"
+          },
+          "answers": {
+            "a": [
+              {
+                "call": 0,
+                "hold": "cancel",
+                "value": {
+                  "outcomeValue": {},
+                  "outcomeVariant": "CONTINUE"
+                }
+              }
+            ],
+            "b": [],
+            "c": [
+              {
+                "call": 0,
+                "value": {
+                  "outcomeValue": {
+                    "routedCancellation": true
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.0.outcomeVariant",
+        "cellTestimony.1.cellId",
+        "cellTestimony.1.outcomeVariant",
+        "cellTestimony.1.disposition",
+        "cellTestimony.2.cellId",
+        "cellTestimony.3",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.1.edgeId",
+        "edgeTestimony.2"
+      ],
+      "steps": [
+        {
+          "input": {},
+          "gates": [
+            "cancel"
+          ],
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "routedCancellation": true
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:332ebb0f93a398b017fb1891bc0cd8283ce33bb93deadf441da589986dfafd46",
+              "cellTestimony.0.cellId": "cell:a",
+              "cellTestimony.0.outcomeVariant": "CONTINUE",
+              "cellTestimony.1.cellId": "cell:a",
+              "cellTestimony.1.outcomeVariant": "CANCELLED",
+              "cellTestimony.1.disposition": "cancelled",
+              "cellTestimony.2.cellId": "cell:c",
+              "cellTestimony.3": null,
+              "edgeTestimony.0.edgeId": "edge:recur",
+              "edgeTestimony.1.edgeId": "edge:cancel",
+              "edgeTestimony.2": null
+            },
+            "calls": {
+              "a": [
+                {
+                  "0": {}
+                }
+              ],
+              "c": [
+                {
+                  "0": {}
+                }
+              ]
+            },
+            "sequence": [
+              "a",
+              "release:cancel",
+              "c"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "complete-current-runs-the-current-iteration-then-cancels",
+      "purpose": "The loop continues once; the re-entering token runs once more and the run ends cancelled with its outcome.",
+      "configuration": {
+        "value": {
+          "plan": {
+            "$document": "plans",
+            "path": "plans.complete-current"
+          },
+          "answers": {
+            "a": [
+              {
+                "call": 0,
+                "hold": "cancel",
+                "value": {
+                  "outcomeValue": {
+                    "count": 1
+                  },
+                  "outcomeVariant": "CONTINUE"
+                }
+              },
+              {
+                "call": 1,
+                "value": {
+                  "outcomeValue": {
+                    "count": 2
+                  },
+                  "outcomeVariant": "CONTINUE"
+                }
+              }
+            ],
+            "b": []
+          }
+        }
+      },
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.1.outcomeVariant",
+        "cellTestimony.2",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "count": 0
+          },
+          "gates": [
+            "cancel"
+          ],
+          "expected": {
+            "value": {
+              "disposition": "cancelled",
+              "outcome": {
+                "count": 2
+              },
+              "outcomeVariant": "CANCELLED",
+              "observedPathDigest": "sha256:1354b0a88aa4907d207a7617340472512a0a948ef5a5e7066e974f538d78c8ee",
+              "cellTestimony.0.cellId": "cell:a",
+              "cellTestimony.1.cellId": "cell:a",
+              "cellTestimony.1.outcomeVariant": "CONTINUE",
+              "cellTestimony.2": null,
+              "edgeTestimony.0.edgeId": "edge:recur",
+              "edgeTestimony.1": null
+            },
+            "calls": {
+              "a": [
+                {
+                  "0": {
+                    "count": 0
+                  }
+                },
+                {
+                  "0": {
+                    "count": 1
+                  }
+                }
+              ]
+            },
+            "sequence": [
+              "a",
+              "release:cancel",
+              "a"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

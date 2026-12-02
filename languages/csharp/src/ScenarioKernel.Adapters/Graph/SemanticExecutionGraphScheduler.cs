@@ -98,7 +98,13 @@ public sealed class SemanticExecutionGraphScheduler
         long ActivationOrder = 0,
         // The provider activation whose declared port input this physical cell
         // consumes; it replaces the static-cell lookup used by graph-v1.
-        string? ProviderActivationKey = null);
+        string? ProviderActivationKey = null,
+        // Graph-v1 cancellation: the recurrence authority whose edge the token
+        // entered by, whose declared cancellationPolicy rules a cancellation
+        // requested before it runs, and whether the token entered by a
+        // declared cancellation route (it runs whatever is requested).
+        string? RecurrenceAuthorityId = null,
+        bool CancellationRouted = false);
 
     // Per-invocation graph-v2 state. Port input, broadcast ordinals and join
     // settlements are keyed by activation identity, never by a static cell id,
@@ -333,8 +339,22 @@ public sealed class SemanticExecutionGraphScheduler
         var pendingTimings = new Dictionary<string, (DateTimeOffset Wall, long Monotonic)>(StringComparer.Ordinal);
         while (queue.Count > 0)
         {
-            cancellationToken.ThrowIfCancellationRequested();
             var token = queue.Dequeue();
+            // A cancellation requested before a token runs: a token that entered
+            // by a recurrence follows its authority's declared cancellationPolicy
+            // (route-cancelled settles the cell cancelled and follows its
+            // cancellation route; complete-current runs the cell, then the run
+            // ends cancelled); any other token cancels at once, as the token's
+            // own cancellation. A token that entered by a cancellation route runs.
+            var recurrenceAuthority = token.RecurrenceAuthorityId is { } recurrenceAuthorityId
+                && recurrences.TryGetValue(recurrenceAuthorityId, out var declaredRecurrence) ? declaredRecurrence : null;
+            var cancellationPolicy = recurrenceAuthority?["cancellationPolicy"] is JsonValue policyValue
+                && policyValue.TryGetValue<string>(out var declaredPolicy) ? declaredPolicy : null;
+            var cancellationRequested = !token.CancellationRouted && cancellationToken.IsCancellationRequested;
+            if (cancellationRequested && cancellationPolicy is not ("route-cancelled" or "complete-current"))
+                cancellationToken.ThrowIfCancellationRequested();
+            var routeCancellation = cancellationRequested && cancellationPolicy == "route-cancelled";
+            var completeThenCancel = cancellationRequested && cancellationPolicy == "complete-current";
             if (!cells.TryGetValue(token.CellId, out var cell)) throw new InvalidOperationException($"UNEXPECTED_CELL_EXECUTED: '{token.CellId}'");
             var occurrence = occurrences[token.CellId] = occurrences.GetValueOrDefault(token.CellId) + 1;
             var executionId = token.ReturnExecutionId ?? $"{rootExecutionId}:{token.CellId}:{occurrence}";
@@ -348,7 +368,7 @@ public sealed class SemanticExecutionGraphScheduler
             var cellStartedMono = monotonicClock();
             if (token.ReturnExecutionId is not null && pendingTimings.Remove(executionId, out var entered))
                 (cellStartedAt, cellStartedMono) = entered;
-            if (decompositions.TryGetValue(token.CellId, out var decomposition) && token.ReturnExecutionId is null)
+            if (decompositions.TryGetValue(token.CellId, out var decomposition) && token.ReturnExecutionId is null && !routeCancellation)
             {
                 if (!await Admit(Text(cell["input"]!.AsObject(), "contractId"), token.Input, cancellationToken))
                 {
@@ -400,7 +420,9 @@ public sealed class SemanticExecutionGraphScheduler
             }
             GraphProviderOutcome outcome;
             string? profile = null;
-            if (token.ReturnExecutionId is not null &&
+            if (routeCancellation)
+                outcome = new GraphProviderOutcome(token.Input?.DeepClone(), "CANCELLED", "cancelled");
+            else if (token.ReturnExecutionId is not null &&
                 string.Equals(cell["execution"]?["authorityId"]?.GetValue<string>(), "operation:sda-authority-transformation-port.v1", StringComparison.Ordinal))
             {
                 var enteringInput = token.EnteringInput?.DeepClone() ?? token.Input?.DeepClone();
@@ -476,6 +498,11 @@ public sealed class SemanticExecutionGraphScheduler
             cellTestimony.Add(cellEntry);
             ObserveTestimony(cellEntry, cell, token.Input, outcome.OutcomeValue);
             ObserveFailure(cell, executionId, rootExecutionId, outcome);
+            if (routeCancellation && selected.Count == 0)
+                throw new InvalidOperationException(
+                    $"RECURRENCE_CANCELLATION_ROUTE_MISSING: '{token.RecurrenceAuthorityId}' from '{token.CellId}'.");
+            if (completeThenCancel)
+                return SerialResult(new GraphProviderOutcome(outcome.OutcomeValue?.DeepClone(), "CANCELLED", "cancelled"), cellTestimony, edgeTestimony);
             if (selected.Count == 0)
             {
                 terminal = outcome;
@@ -594,10 +621,19 @@ public sealed class SemanticExecutionGraphScheduler
                     Text(edge, "kind") == "return" && decompositionInputs.Count > 0
                         ? decompositionInputs[^1]?.DeepClone()
                         : null,
-                    Text(edge, "kind") == "return" ? token.CellId : null));
+                    Text(edge, "kind") == "return" ? token.CellId : null,
+                    RecurrenceAuthorityId: Text(edge, "kind") == "recurrence" ? Text(edge, "recurrenceAuthorityId") : null,
+                    CancellationRouted: Text(edge, "kind") == "cancellation"));
             }
         }
         if (terminal is null) throw new InvalidOperationException("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME");
+        return SerialResult(terminal, cellTestimony, edgeTestimony);
+    }
+
+    // The graph-v1 result: the terminal outcome, its testimony and the digest
+    // of its observed path.
+    private static JsonObject SerialResult(GraphProviderOutcome terminal, JsonArray cellTestimony, JsonArray edgeTestimony)
+    {
         var pathCells = new JsonArray(cellTestimony.Select(item => item!.AsObject())
             .OrderBy(item => item["logicalOrder"]?.GetValue<int>() ?? 0)
             .Select(source => (JsonNode)new JsonObject

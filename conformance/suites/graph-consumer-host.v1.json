@@ -1,0 +1,369 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-consumer-host.v1",
+  "operation": "sda-kernel-graph-consumer-host.v1",
+  "subject": {
+    "meaning": "The graph consumer host executes a graph-native plan with the host's event ports: a cell bound to a declared platform capability is dispatched once to the event port the host registry declares for it, after the plan's contract catalog admits the input; an input the contract refuses is rejected before any port runs, and a capability no registry declares fails the graph."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "observeEmissions": {
+    "exchange": [
+      "0.providerCapabilityId",
+      "1",
+      "2.rootExecutionId",
+      "2.rootInput"
+    ]
+  },
+  "documents": {
+    "fixture": {
+      "file": "conformance/execution-graph/fixtures/graph-host-effect.plan.v3.json"
+    },
+    "unordered-catalog": {
+      "document": "fixture",
+      "mergePatch": {
+        "plan": {
+          "contractCatalog": {
+            "contracts": {
+              "graph-host-effect-request.v1": {
+                "schema": null
+              },
+              "semantic-value.v1": {
+                "schema": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "ordered-catalog": {
+      "document": "unordered-catalog",
+      "mergePatch": {
+        "plan": {
+          "contractCatalog": {
+            "contracts": {
+              "graph-host-effect-request.v1": {
+                "schemaDigest": "13eb268d47e3c1f6ea65c60a0ccbd42f466754a5b0609fbc06734ca070390df7",
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "value": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value"
+                  ],
+                  "type": "object"
+                }
+              },
+              "semantic-value.v1": {
+                "schemaDigest": "1a212264a595a8d07a2a1141fd3e2f21fbd9267669041a291883562d74dc4180",
+                "schema": {
+                  "$id": "https://schemas.scenario-driven.dev/kernel/semantic-value.v1.schema.json",
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array"
+                    },
+                    {
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "undeclared": {
+      "document": "ordered-catalog",
+      "mergePatch": {
+        "plan": {
+          "canonicalGraph": {
+            "cells": [
+              {
+                "cellId": "cell:operation:invoke-effect",
+                "semanticAddress": "graph-host-effect/scenario/graph-host-effect/operation/invoke-effect",
+                "altitude": "mechanic",
+                "parentCellId": "cell:scenario:graph-host-effect",
+                "input": {
+                  "portId": "cell:operation:invoke-effect:input",
+                  "contractId": "graph-host-effect-request.v1"
+                },
+                "execution": {
+                  "kind": "mechanic",
+                  "authorityId": "operation:invoke-effect",
+                  "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "protocolRef": "cell-execution-protocol.v1",
+                  "providerSlotId": "slot:invoke-effect",
+                  "configuration": {
+                    "kind": "invoke-port",
+                    "portId": "port:invoke-effect",
+                    "binding": {
+                      "platformCapabilityId": "sda-undeclared-effect-port.v1",
+                      "configuration": {
+                        "exchangeMethod": "GET",
+                        "exchangePath": "/graph-host-effect"
+                      }
+                    }
+                  }
+                },
+                "outcome": {
+                  "portId": "cell:operation:invoke-effect:outcome",
+                  "contractId": "semantic-value.v1",
+                  "variants": [
+                    "SUCCESS"
+                  ]
+                },
+                "sourcePointers": [
+                  "graph-host-effect.authority.json#/scenario/graph-host-effect/operation/invoke-effect"
+                ],
+                "sourceAuthorityDigests": [
+                  "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                ]
+              },
+              {
+                "cellId": "cell:scenario:graph-host-effect",
+                "semanticAddress": "graph-host-effect/scenario/graph-host-effect",
+                "altitude": "scenario",
+                "parentCellId": null,
+                "input": {
+                  "portId": "cell:scenario:graph-host-effect:input",
+                  "contractId": "graph-host-effect-request.v1"
+                },
+                "execution": {
+                  "kind": "scenario",
+                  "authorityId": "authority:graph-host-effect",
+                  "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "protocolRef": "cell-execution-protocol.v1"
+                },
+                "outcome": {
+                  "portId": "cell:scenario:graph-host-effect:outcome",
+                  "contractId": "semantic-value.v1",
+                  "variants": [
+                    "SUCCESS"
+                  ]
+                },
+                "sourcePointers": [
+                  "graph-host-effect.authority.json#/scenario/graph-host-effect"
+                ],
+                "sourceAuthorityDigests": [
+                  "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                ]
+              }
+            ]
+          },
+          "canonicalGraphDigest": "sha256:756b31876ba67c39274d0fa50d5fc6fe109ccb1988a9f52b05a23cd4a51e0d0d",
+          "realizationOverlay": {
+            "canonicalGraphDigest": "sha256:756b31876ba67c39274d0fa50d5fc6fe109ccb1988a9f52b05a23cd4a51e0d0d"
+          }
+        }
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "the-catalog-is-declared-in-member-order",
+      "question": "Every kernel digests a catalog schema's members in their declared order, and the go bridge hands a JSON object to a map[string]any parameter as a Go map, whose order is its sorted keys. How does one catalog verify on every target?",
+      "ruling": "The vectors run the fixture's plan with its contract catalog declared in sorted member order (two merge-patch variants: the schemas removed, then added back with their members sorted and their schemaDigest over those bytes), so the declared order is the order every bridge delivers.",
+      "rationale": "What is held is the host's dispatch and admission, not a member order; the digest still covers exactly the declared bytes."
+    },
+    {
+      "id": "the-event-port-is-a-declared-stub",
+      "question": "The native tests registered an event port function in code. How is it declared?",
+      "ruling": "The host is created with a map of event ports holding one declared stub under the export name the default registry maps the fixture's platform capability to (observeGovernedHttpExchange); its call is projected (observeEmissions) to the binding's capability, the input and the context's root execution and root input.",
+      "rationale": "What the port receives is the dispatch rule; the stub never reaches the governed exchange it stands in for."
+    },
+    {
+      "id": "embodied-where-the-host-is",
+      "question": "Which targets hold it?",
+      "ruling": "go (platform.NewGraphConsumerHost) and java (SemanticExecutionGraphConsumerHost). csharp's and node's counterparts are the admitted and projected consumer platforms KV-007 moves to the host; python has none.",
+      "rationale": "The host entry exists in go and java only."
+    },
+    {
+      "id": "the-undeclared-capability-is-a-merge-patch",
+      "question": "The native tests rewrote the plan in code to bind an undeclared capability. How is it declared?",
+      "ruling": "A merge-patch variant of the fixture whose effect cell's binding names sda-undeclared-effect-port.v1, with both digests recomputed for the changed graph.",
+      "rationale": "The variant is data; the digest is the graph's canonical digest, which go and java compute and check."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-declared-effect-is-dispatched-once",
+      "purpose": "The effect cell's capability is dispatched once to its declared event port with the input and the run's root; the port's answer is the outcome.",
+      "configuration": {
+        "value": {
+          "answers": [
+            {
+              "value": {
+                "observedExchange": {
+                  "value": "graph-host-effect"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "observe": [
+        "disposition",
+        "outcome",
+        "graphExecution.observedPathDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "ordered-catalog",
+                "path": "plan"
+              }
+            },
+            "input": {
+              "$document": "fixture",
+              "path": "input"
+            },
+            "options": {
+              "rootExecutionId": "graph-host-effect.execution"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": {
+                "$document": "fixture",
+                "path": "expected.disposition"
+              },
+              "outcome": {
+                "$document": "fixture",
+                "path": "expected.outcome"
+              },
+              "graphExecution.observedPathDigest": {
+                "$document": "fixture",
+                "path": "expected.observedPathDigest"
+              }
+            },
+            "calls": {
+              "exchange": [
+                {
+                  "1": {
+                    "$document": "fixture",
+                    "path": "input"
+                  },
+                  "0.providerCapabilityId": "sda-governed-http-exchange-port.v1",
+                  "2.rootExecutionId": "graph-host-effect.execution",
+                  "2.rootInput": {
+                    "$document": "fixture",
+                    "path": "input"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-input-the-contract-refuses-dispatches-nothing",
+      "purpose": "An input outside the input contract is rejected before the effect port runs.",
+      "configuration": {
+        "value": {
+          "answers": [
+            {
+              "value": {}
+            }
+          ]
+        }
+      },
+      "observe": [
+        "disposition",
+        "graphExecution.outcomeVariant"
+      ],
+      "steps": [
+        {
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "ordered-catalog",
+                "path": "plan"
+              }
+            },
+            "input": {
+              "value": 42
+            },
+            "options": {
+              "rootExecutionId": "graph-host-effect.execution"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "rejected",
+              "graphExecution.outcomeVariant": "INPUT_REJECTED"
+            },
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-capability-fails-the-graph",
+      "purpose": "A cell bound to a capability no registry declares fails the graph with MISSING_SDA_PLATFORM_CAPABILITY; no port runs.",
+      "configuration": {
+        "value": {
+          "answers": [
+            {
+              "value": {}
+            }
+          ]
+        }
+      },
+      "observe": [
+        "disposition",
+        "outcome.code",
+        "outcome.message"
+      ],
+      "steps": [
+        {
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "undeclared",
+                "path": "plan"
+              }
+            },
+            "input": {
+              "$document": "fixture",
+              "path": "input"
+            },
+            "options": {
+              "rootExecutionId": "graph-host-effect.execution"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "failed",
+              "outcome.code": "CELL_EXECUTION_FAILED",
+              "outcome.message": "MISSING_SDA_PLATFORM_CAPABILITY: 'sda-undeclared-effect-port.v1'."
+            },
+            "calls": {}
+          }
+        }
+      ]
+    }
+  ]
+}
