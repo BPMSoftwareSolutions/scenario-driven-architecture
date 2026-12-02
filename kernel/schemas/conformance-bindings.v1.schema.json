@@ -664,7 +664,7 @@
       ]
     },
     "clock": {
-      "description": "A declared clock: the native clock reader the parameter takes. Each reading answers the next of instants (the last repeats once they run out), or at plus step for each earlier reading, plus everything a stub's advance added so far. reads names the native form: milliseconds, seconds or nanoseconds (a number in that unit; numeric instants are milliseconds), instant (node Date, python datetime, csharp DateTimeOffset, java Instant, go time.Time), text (the RFC 3339 string). Absent: milliseconds for numeric instants and text for string ones in node and python; the parameter's type in csharp (Func<long>, Func<double>, Func<DateTimeOffset>, Func<DateTime>, Func<string>, TimeProvider), java (LongSupplier, DoubleSupplier, Supplier, InstantSource or java.time.Clock) and go (func() time.Time, func() int64, func() float64, func() time.Duration). A clock object (TimeProvider, java.time.Clock) answers both: its wall reading is the instant, its monotonic timestamp the reading in milliseconds. It lives as long as a stub declared in the same place; its id (default clock) is what a stub's advance names.",
+      "description": "A declared clock: the native clock reader the parameter takes. Each reading answers the next of instants (the last repeats once they run out), or at plus step for each earlier reading, plus everything a stub's advance added so far. reads names the native form: milliseconds, seconds or nanoseconds (a number in that unit; numeric instants are milliseconds), timestamp (the runtime's monotonic timestamp units: csharp Stopwatch ticks at Stopwatch.Frequency, nanoseconds elsewhere), instant (node Date, python datetime, csharp DateTimeOffset, java Instant, go time.Time), text (the RFC 3339 string). Absent: milliseconds for numeric instants and text for string ones in node and python; the parameter's type in csharp (Func<long>, Func<double>, Func<DateTimeOffset>, Func<DateTime>, Func<string>, TimeProvider), java (LongSupplier, DoubleSupplier, Supplier, InstantSource or java.time.Clock) and go (func() time.Time, func() int64, func() float64, func() time.Duration). A clock object (TimeProvider, java.time.Clock) answers both: its wall reading is the instant, its monotonic timestamp the reading in milliseconds. It lives as long as a stub declared in the same place; its id (default clock) is what a stub's advance names.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -696,6 +696,7 @@
             "milliseconds",
             "seconds",
             "nanoseconds",
+            "timestamp",
             "instant",
             "text"
           ]

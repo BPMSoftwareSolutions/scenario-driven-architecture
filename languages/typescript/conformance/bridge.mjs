@@ -184,7 +184,7 @@ function clockOf(declared, request, collaborators) {
     const base = instants ? instantMilliseconds(instants[Math.min(reading, instants.length - 1)])
       : instantMilliseconds(declared.at) + reading * milliseconds(declared.step ?? 0);
     const now = base + clock.advanced;
-    return form === 'seconds' ? now / 1000 : form === 'nanoseconds' ? now * 1e6
+    return form === 'seconds' ? now / 1000 : form === 'nanoseconds' || form === 'timestamp' ? now * 1e6
       : form === 'instant' ? new Date(now) : form === 'text' ? new Date(now).toISOString() : now;
   };
 }

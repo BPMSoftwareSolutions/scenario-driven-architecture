@@ -177,6 +177,7 @@ public sealed class ClockSpec(string id, JsonArray? instants, JsonNode? at, doub
     {
         "seconds" => Milliseconds() / 1000,
         "nanoseconds" => Milliseconds() * 1e6,
+        "timestamp" => Milliseconds() * Stopwatch.Frequency / 1000,
         _ => Milliseconds()
     };
 

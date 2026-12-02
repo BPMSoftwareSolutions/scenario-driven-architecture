@@ -40,23 +40,24 @@ import (
 )
 
 var exports = map[string]any{
-	"platform.TransformInScope":                     platform.TransformInScope,
-	"platform.NewTransformationProgram":             platform.NewTransformationProgram,
-	"platform.LoadTransformationProgram":            platform.LoadTransformationProgram,
-	"platform.CompileSemanticExecutionGraph":        platform.CompileSemanticExecutionGraph,
-	"platform.ExecuteScenario":                      platform.ExecuteScenario,
-	"platform.ExecuteGeneratedScenario":             platform.ExecuteGeneratedScenario,
-	"io.Copy":                                       io.Copy,
-	"os.ReadFile":                                   os.ReadFile,
-	"regexp.MustCompile":                            regexp.MustCompile,
-	"strings.FieldsFunc":                            strings.FieldsFunc,
-	"strings.Map":                                   strings.Map,
-	"platform.BuildSemanticExecutionGraphOverlay":   platform.BuildSemanticExecutionGraphOverlay,
-	"platform.GraphDispatchPolicy.Admit":            platform.GraphDispatchPolicy{}.Admit,
-	"platform.ExecuteSemanticExecutionGraphPlan":    platform.ExecuteSemanticExecutionGraphPlan,
-	"platform.ExecuteSemanticExecutionGraphThrough": platform.ExecuteSemanticExecutionGraphThrough,
-	"bytes.NewBufferString":                         bytes.NewBufferString,
-	"math.Pi":                                       math.Pi,
+	"platform.TransformInScope":                              platform.TransformInScope,
+	"platform.NewTransformationProgram":                      platform.NewTransformationProgram,
+	"platform.LoadTransformationProgram":                     platform.LoadTransformationProgram,
+	"platform.CompileSemanticExecutionGraph":                 platform.CompileSemanticExecutionGraph,
+	"platform.ExecuteScenario":                               platform.ExecuteScenario,
+	"platform.ExecuteGeneratedScenario":                      platform.ExecuteGeneratedScenario,
+	"io.Copy":                                                io.Copy,
+	"os.ReadFile":                                            os.ReadFile,
+	"regexp.MustCompile":                                     regexp.MustCompile,
+	"strings.FieldsFunc":                                     strings.FieldsFunc,
+	"strings.Map":                                            strings.Map,
+	"platform.BuildSemanticExecutionGraphOverlay":            platform.BuildSemanticExecutionGraphOverlay,
+	"platform.GraphDispatchPolicy.Admit":                     platform.GraphDispatchPolicy{}.Admit,
+	"platform.ExecuteSemanticExecutionGraphPlan":             platform.ExecuteSemanticExecutionGraphPlan,
+	"platform.ExecuteSemanticExecutionGraphThrough":          platform.ExecuteSemanticExecutionGraphThrough,
+	"platform.NewSemanticExecutionGraphSchedulerWithOptions": platform.NewSemanticExecutionGraphSchedulerWithOptions,
+	"bytes.NewBufferString":                                  bytes.NewBufferString,
+	"math.Pi":                                                math.Pi,
 }
 
 var root = os.Getenv("SDA_CONFORMANCE_ROOT")
@@ -813,7 +814,7 @@ func clockFunc(declared *collaborator, parameter reflect.Type) (reflect.Value, b
 			number := now
 			if form == "seconds" {
 				number = now / 1000
-			} else if form == "nanoseconds" {
+			} else if form == "nanoseconds" || form == "timestamp" {
 				number = now * 1e6
 			}
 			if out.Kind() == reflect.Float32 || out.Kind() == reflect.Float64 {
@@ -1668,6 +1669,12 @@ func nativeFor(argument any, parameter reflect.Type, index int, operationID stri
 	number, isNumber := argument.(float64)
 	if isNumber && parameter.Kind() >= reflect.Int && parameter.Kind() <= reflect.Int64 && number == math.Trunc(number) {
 		return reflect.ValueOf(int64(number)).Convert(parameter), nil
+	}
+	// A JSON object or array crosses into a map, slice or struct parameter through its JSON form.
+	if kind := parameter.Kind(); kind == reflect.Map || kind == reflect.Slice || kind == reflect.Struct {
+		if converted, err := typed(generic(argument), parameter); err == nil {
+			return converted, nil
+		}
 	}
 	return reflect.Value{}, &fault{"ARGUMENT_NOT_CONVERTIBLE", fmt.Sprintf("%s: argument %d to %s", operationID, index, parameter)}
 }

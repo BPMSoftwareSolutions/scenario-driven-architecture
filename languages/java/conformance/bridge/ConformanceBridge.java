@@ -288,7 +288,7 @@ public final class ConformanceBridge {
         // A numeric reading in the declared unit.
         double number() {
             double now = milliseconds();
-            return "seconds".equals(form) ? now / 1000 : "nanoseconds".equals(form) ? now * 1e6 : now;
+            return "seconds".equals(form) ? now / 1000 : "nanoseconds".equals(form) || "timestamp".equals(form) ? now * 1e6 : now;
         }
 
         Instant instant() {
@@ -465,7 +465,7 @@ public final class ConformanceBridge {
     private static Object clockFor(ClockSpec clock, Class<?> parameter) {
         if (parameter != Object.class && parameter.isAssignableFrom(DeclaredClock.class)) return new DeclaredClock(clock);
         Class<?> face = parameter == Object.class
-            ? ("milliseconds".equals(clock.form) || "seconds".equals(clock.form) || "nanoseconds".equals(clock.form) ? DoubleSupplier.class : Supplier.class)
+            ? ("milliseconds".equals(clock.form) || "seconds".equals(clock.form) || "nanoseconds".equals(clock.form) || "timestamp".equals(clock.form) ? DoubleSupplier.class : Supplier.class)
             : parameter;
         Method reader = functionalMethod(face);
         if (reader == null || reader.getParameterCount() != 0) return null;

@@ -371,7 +371,7 @@ def clock_of(declared, request, collaborators):
         now = base + advanced
         if form == "seconds":
             return now / 1000
-        if form == "nanoseconds":
+        if form in ("nanoseconds", "timestamp"):
             return now * 1_000_000
         if form == "instant":
             return wall(now)

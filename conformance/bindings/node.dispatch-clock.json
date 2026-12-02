@@ -1,0 +1,82 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-graph-scheduler-clocked.v1",
+      "effectClassification": "observation",
+      "providerModule": "runtimes/node/semantic-execution-graph/scheduler.js",
+      "providerExport": "GraphTokenScheduler",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "plan"
+        },
+        {
+          "object": {
+            "providers": {
+              "stubs": {
+                "provider:cell:root": {
+                  "id": "root",
+                  "answers": {
+                    "from": "configuration",
+                    "path": "answers.root"
+                  },
+                  "async": true
+                },
+                "provider:cell:a": {
+                  "id": "leg",
+                  "answers": {
+                    "from": "configuration",
+                    "path": "answers.a"
+                  },
+                  "async": true
+                },
+                "provider:cell:b": {
+                  "id": "leg",
+                  "answers": {
+                    "from": "configuration",
+                    "path": "answers.b"
+                  },
+                  "async": true
+                },
+                "provider:cell:c": {
+                  "id": "leg",
+                  "answers": {
+                    "from": "configuration",
+                    "path": "answers.c"
+                  },
+                  "async": true
+                },
+                "provider:cell:join": {
+                  "id": "join",
+                  "answers": {
+                    "from": "configuration",
+                    "path": "answers.join"
+                  },
+                  "async": true
+                }
+              }
+            },
+            "monotonic": {
+              "clock": {
+                "id": "monotonic",
+                "instants": [
+                  0
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "invoke": "execute",
+      "arguments": [
+        {
+          "from": "input"
+        }
+      ]
+    }
+  ]
+}
