@@ -301,8 +301,14 @@ Every rule a removed test held is recorded here, so nothing is dropped silently.
   declared-read requests.
 - **Node answered a lifetime registration after the end with a promise**; the
   other kernels answer nothing. It now answers nothing.
-- **Declared provider programs are not one grammar.** java alone has the
-  `static <class>.<method>` invocation, and csharp alone binds a base64 string
-  to a byte-array parameter; uncached, node rereads the runner's authority with
-  closure and mechanics where java reads its closure once. Recorded, not fixed:
-  each needs a ruling on the grammar or the read pattern first.
+- **Declared provider programs looked like more than one grammar; ruled, none is
+  a divergence.** A program is written for one target language, and its
+  `invocation` names a callable in that language: java names a static member
+  `static <class>.<method>` as python names a module attribute after
+  `import_module`. Each resolver reads its own language's names. csharp
+  binding a JSON string to a `byte[]` parameter by base64 is its typed
+  parameter binding, the one JSON form .NET gives bytes; the other kernels'
+  parameters are untyped or receive bytes from a read. How many times an
+  uncached runner reads its authority is not part of the declared-read
+  contract (the cache is what declares reuse), so node's rereads are not
+  compared.
