@@ -46,7 +46,37 @@
           "path": "budgetBytes"
         }
       ],
-      "invoke": "compile_receipt"
+      "invoke": "compile_receipt",
+      "members": {
+        "compile": {
+          "providerModule": "scenario_kernel.adapters.semantic_execution_graph_compilation_provider",
+          "providerExport": "compile_through",
+          "arguments": [
+            {
+              "from": "instance"
+            },
+            {
+              "from": "input"
+            }
+          ]
+        },
+        "forgetGraphId": {
+          "providerModule": "operator",
+          "providerExport": "delitem",
+          "arguments": [
+            {
+              "from": "kept",
+              "path": "plan.graph"
+            },
+            {
+              "literal": "graphId"
+            }
+          ]
+        },
+        "statistics": {
+          "member": "statistics"
+        }
+      }
     },
     {
       "providerProfileId": "sda-kernel-capability-input-binding.v1",

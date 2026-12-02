@@ -367,9 +367,14 @@ function plainArgument(argument, request, collaborators) {
   if ('call' in argument) throw faultInside('ARGUMENT_NOT_EMBODIED', 'a synchronous stub answer cannot make a nested call');
   if (argument.from === 'directory') return directoryPath(request, argument.path);
   if (argument.from === 'kept') {
+    const [name, ...inside] = argument.path.split('.');
     const kept = keptValues.get(request.instance);
-    if (!kept?.has(argument.path)) throw new Fault('KEPT_NOT_DECLARED', argument.path);
-    return kept.get(argument.path);
+    if (!kept?.has(name)) throw new Fault('KEPT_NOT_DECLARED', name);
+    return inside.reduce((value, member) => value?.[member], kept.get(name));
+  }
+  if (argument.from === 'instance') {
+    if (!instances.has(request.instance)) throw new Fault('INSTANCE_NOT_CREATED', request.instance);
+    return instances.get(request.instance);
   }
   const value = 'literal' in argument ? structuredClone(argument.literal)
     : select(structuredClone(argument.from === 'input' ? request.input : request.configuration), argument.path);
@@ -445,6 +450,14 @@ async function invoke(request, collaborators) {
   const argumentsFrom = (declared, fallback, into) => argumentsOf(declared, request, fallback, operation, into);
   if (request.invoke !== undefined) {
     const declared = operation.members?.[request.invoke];
+    if (operation.factory === true) await instanceOf(request, operation, exported, argumentsFrom);
+    // A member naming another export calls it with the member's arguments.
+    if (declared?.providerExport !== undefined) {
+      const other = await exportOf(operation.providerProfileId, declared.providerModule ?? operation.providerModule, declared.providerExport);
+      const args = await argumentsFrom(declared.arguments ?? [], undefined, collaborators);
+      // The vector's own action, not the provider's: the purity rule holds the provider alone.
+      return readOrCall(other, undefined, args, `${request.operation}: ${declared.providerExport}`)(...args);
+    }
     const target = declared?.target !== undefined ? (await argumentsFrom([declared.target], undefined, collaborators))[0]
       : operation.factory === true ? await instanceOf(request, operation, exported, argumentsFrom)
       : (() => { throw new Fault('MEMBER_NO_TARGET', `${request.operation}: ${request.invoke} names no target and the operation creates no instance`); })();

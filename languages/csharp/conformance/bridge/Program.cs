@@ -282,6 +282,8 @@ static class Bridge
     // The step being answered: its request, its operation, its own collaborators, its gates, and a
     // fault a collaborator raised inside the provider (reported instead of its outcome).
     private static JsonObject? currentRequest;
+    // The vectors' created instances, for an argument from instance.
+    private static Dictionary<string, object?> createdInstances = new(StringComparer.Ordinal);
     private static JsonObject? currentOperation;
     private static List<Collaborator> currentCollaborators = [];
     private static GateState? gates;
@@ -307,6 +309,7 @@ static class Bridge
             return new JsonObject { ["requestId"] = requestId, ["released"] = true };
         }
         var collaborators = new List<Collaborator>();
+        createdInstances = instances;
         lock (Sync)
         {
             currentRequest = request;
@@ -671,6 +674,19 @@ static class Bridge
         {
             var name = invoked.GetValue<string>();
             var declared = operation["members"]?[name] as JsonObject;
+            if (factory) Created();
+            // A member naming another export calls it with the member's arguments: the vector's
+            // own action, not the provider's, so the purity rule does not hold it.
+            if (declared?["providerExport"] is JsonValue otherExport)
+            {
+                var module = declared["providerModule"]?.GetValue<string>() ?? operation["providerModule"]!.GetValue<string>();
+                var otherType = ResolveType(module) ?? throw new Fault("PROVIDER_NOT_RESOLVED", $"{operationId}: type {module}");
+                var exportArguments = ArgumentsOf(declared["arguments"]?.AsArray() ?? [], request, null, operation, collaborators);
+                var exportName = otherExport.GetValue<string>();
+                if (!Methods(otherType, exportName).Any() && StaticValue(otherType, exportName) is { } constant)
+                    return exportArguments.Count == 0 ? constant() : throw new Fault("MEMBER_NOT_CALLABLE", $"{operationId}: {exportName}");
+                return Call(otherType, StaticTarget(otherType, exportName) ? null : Activator.CreateInstance(otherType), exportName, exportArguments, operationId, pure: false);
+            }
             var memberTarget = declared?["target"] is JsonObject targetSpec ? Native(ArgumentsOf(new JsonArray(targetSpec.DeepClone()), request, null, operation, collaborators)[0], operationId)
                 : factory ? Created()
                 : throw new Fault("MEMBER_NO_TARGET", $"{operationId}: {name} names no target and the operation creates no instance");
@@ -1000,10 +1016,25 @@ static class Bridge
             if (spec["from"]?.GetValue<string>() == "directory") { values.Add(DirectoryPath(request, spec["path"]!.GetValue<string>())); continue; }
             if (spec["from"]?.GetValue<string>() == "kept")
             {
-                var name = spec["path"]!.GetValue<string>();
-                if (!Kept.TryGetValue(request["instance"]!.GetValue<string>(), out var kept) || !kept.TryGetValue(name, out var value))
-                    throw new Fault("KEPT_NOT_DECLARED", name);
+                var path = spec["path"]!.GetValue<string>().Split('.');
+                if (!Kept.TryGetValue(request["instance"]!.GetValue<string>(), out var kept) || !kept.TryGetValue(path[0], out var value))
+                    throw new Fault("KEPT_NOT_DECLARED", path[0]);
+                foreach (var member in path.Skip(1))
+                    value = value switch
+                    {
+                        JsonObject node => node[member],
+                        JsonArray items when int.TryParse(member, out var position) => items[position],
+                        null => null,
+                        _ => value.GetType().GetProperty(member)?.GetValue(value)
+                    };
                 values.Add(value);
+                continue;
+            }
+            if (spec["from"]?.GetValue<string>() == "instance")
+            {
+                var instance = request["instance"]!.GetValue<string>();
+                if (!createdInstances.TryGetValue(instance, out var created)) throw new Fault("INSTANCE_NOT_CREATED", instance);
+                values.Add(created);
                 continue;
             }
             JsonNode? selected;

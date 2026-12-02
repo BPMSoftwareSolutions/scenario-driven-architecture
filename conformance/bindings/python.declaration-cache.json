@@ -29,7 +29,22 @@
             }
           }
         }
-      ]
+      ],
+      "members": {
+        "forgetBundleOwner": {
+          "providerModule": "operator",
+          "providerExport": "delitem",
+          "arguments": [
+            {
+              "from": "kept",
+              "path": "receipt.values.0.bundle"
+            },
+            {
+              "literal": "owner"
+            }
+          ]
+        }
+      }
     }
   ]
 }

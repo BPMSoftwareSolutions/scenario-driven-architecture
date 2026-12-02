@@ -62,6 +62,12 @@
       "question": "Are held bytes comparable across targets?",
       "ruling": "Yes: each kernel measures a plan by the UTF-8 length of its compact JSON text, and the fixture's plans measure the same on every target.",
       "rationale": "Member order does not change the length, and the fixture carries no character a target escapes differently. A fixture that did would be a ruling here, not a target branch."
+    },
+    {
+      "id": "caller-ownership-is-a-vector",
+      "question": "Aliasing is not observable as a JSON answer: how is P4 held on every target?",
+      "ruling": "By its consequence: the vector keeps the first served plan, removes a member of its graph through the language's own map operation, then compiles the same sources again and compares the served plan with the pristine one. Whether the removal takes is not compared: node serves frozen plans, so the change cannot take there, and P4 holds either way (python, csharp and java were seen to take it when the vector was written).",
+      "rationale": "docs/testing.md rules the caller-ownership check a vector, not a guard; the kept result and member steps make it expressible."
     }
   ],
   "vectors": [
@@ -301,6 +307,80 @@
                 "misses": 2,
                 "heldBytes": 0
               }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-caller-owns-what-it-receives",
+      "purpose": "P4: a plan the caller received and then changed (its graph loses graphId) does not change what the cache serves next: the second compile of the same sources is served from the cache and answers the pristine plan.",
+      "configuration": {
+        "value": {
+          "budgetBytes": 1073741824
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "fixture",
+            "path": "sources"
+          },
+          "invoke": "compile",
+          "keep": "plan",
+          "observe": [
+            "graph.graphId",
+            "canonicalGraphDigest"
+          ],
+          "expected": {
+            "value": {
+              "graph.graphId": "graph:graph-compilation-fixture",
+              "canonicalGraphDigest": {
+                "$document": "fixture",
+                "path": "expectedGraphDigest"
+              }
+            }
+          }
+        },
+        {
+          "input": {},
+          "invoke": "forgetGraphId",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {
+            "$document": "fixture",
+            "path": "sources"
+          },
+          "invoke": "compile",
+          "observe": [
+            "graph.graphId",
+            "canonicalGraphDigest"
+          ],
+          "expected": {
+            "value": {
+              "graph.graphId": "graph:graph-compilation-fixture",
+              "canonicalGraphDigest": {
+                "$document": "fixture",
+                "path": "expectedGraphDigest"
+              }
+            }
+          }
+        },
+        {
+          "input": {},
+          "invoke": "statistics",
+          "observe": [
+            "hits",
+            "misses"
+          ],
+          "expected": {
+            "value": {
+              "hits": 1,
+              "misses": 1
             }
           }
         }

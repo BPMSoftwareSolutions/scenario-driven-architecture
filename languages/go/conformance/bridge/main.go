@@ -124,9 +124,11 @@ type initialize struct {
 // memberDeclaration is a member a suite step names with invoke: the native
 // member, what it is called on, and its arguments.
 type memberDeclaration struct {
-	Member    string      `json:"member"`
-	Target    *argument   `json:"target"`
-	Arguments *[]argument `json:"arguments"`
+	ProviderModule string      `json:"providerModule"`
+	ProviderExport string      `json:"providerExport"`
+	Member         string      `json:"member"`
+	Target         *argument   `json:"target"`
+	Arguments      *[]argument `json:"arguments"`
 }
 
 type operation struct {
@@ -239,7 +241,9 @@ var (
 	stepFault     *fault
 	gateListeners = map[string][]func(){}
 	keptValues    = map[string]map[string]any{}
-	current       struct {
+	// createdInstances is the vectors' created instances, for an argument from instance.
+	createdInstances map[string]reflect.Value
+	current          struct {
 		request       any
 		owner         operation
 		collaborators *[]*collaborator
@@ -390,6 +394,7 @@ func drained(answer map[string]any, collaborators []*collaborator) map[string]an
 }
 
 func (state *bridgeState) answer(line string) map[string]any {
+	createdInstances = state.instances
 	request, err := platform.DecodeJSON([]byte(line))
 	if err != nil {
 		return report(1, "fault", "REQUEST_NOT_JSON", err.Error())
@@ -989,6 +994,38 @@ func (state *bridgeState) invokeMember(request any, declared operation, factory 
 	operationID := declared.ProviderProfileID
 	pure := declared.EffectClassification == "pure"
 	memberDeclared, isDeclared := declared.Members[name]
+	if declared.Factory {
+		if _, err := state.instanceOf(request, declared, factory); err != nil {
+			return nil, err
+		}
+	}
+	// A member naming another export calls it with the member's arguments: the vector's
+	// own action, not the provider's, so the purity rule does not hold it.
+	if isDeclared && memberDeclared.ProviderExport != "" {
+		module := memberDeclared.ProviderModule
+		if module == "" {
+			module = declared.ProviderModule
+		}
+		other, ok := exports[module+"."+memberDeclared.ProviderExport]
+		if !ok {
+			return nil, &fault{"PROVIDER_NOT_RESOLVED", operationID + ": no registered export " + module + "." + memberDeclared.ProviderExport}
+		}
+		specs := []argument{}
+		if memberDeclared.Arguments != nil {
+			specs = *memberDeclared.Arguments
+		}
+		values, err := argumentsOf(&specs, request, "", declared, collaborators)
+		if err != nil {
+			return nil, err
+		}
+		if reflect.TypeOf(other).Kind() != reflect.Func {
+			if len(values) > 0 {
+				return nil, &fault{"MEMBER_NOT_CALLABLE", operationID + ": " + memberDeclared.ProviderExport}
+			}
+			return other, nil
+		}
+		return call(reflect.ValueOf(other), values, operationID, false)
+	}
 	var target reflect.Value
 	switch {
 	case isDeclared && memberDeclared.Target != nil:
@@ -1234,14 +1271,26 @@ func argumentsOf(declared *[]argument, request any, fallback string, owner opera
 			values = append(values, token)
 			continue
 		case spec.From == "kept" && spec.Path != nil:
+			path := strings.Split(*spec.Path, ".")
 			instance, _ := platform.DecodedField(request, "instance").(string)
 			mu.Lock()
-			value, ok := keptValues[instance][*spec.Path]
+			value, ok := keptValues[instance][path[0]]
 			mu.Unlock()
 			if !ok {
-				return nil, &fault{"KEPT_NOT_DECLARED", *spec.Path}
+				return nil, &fault{"KEPT_NOT_DECLARED", path[0]}
+			}
+			for _, member := range path[1:] {
+				value = platform.DecodedField(value, member)
 			}
 			values = append(values, value)
+			continue
+		case spec.From == "instance":
+			instance, _ := platform.DecodedField(request, "instance").(string)
+			created, ok := createdInstances[instance]
+			if !ok {
+				return nil, &fault{"INSTANCE_NOT_CREATED", instance}
+			}
+			values = append(values, created.Interface())
 			continue
 		case spec.From == "directory" && spec.Path != nil:
 			located, err := directoryPath(request, *spec.Path)

@@ -178,11 +178,25 @@
           "additionalProperties": false,
           "properties": {
             "from": {
-              "description": "The native value an earlier step of the vector kept under the name (the suite step's keep), passed back in as itself. A name no step kept faults KEPT_NOT_DECLARED.",
+              "description": "The native value an earlier step of the vector kept under the name (the suite step's keep), passed back in as itself; a dotted path after the name selects a member of it (an object or map member, an array or list item by index). A name no step kept faults KEPT_NOT_DECLARED.",
               "const": "kept"
             },
             "path": {
-              "$ref": "#/$defs/name"
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*(?:.[^.]+)*$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "from"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "const": "instance",
+              "description": "The vector's instance (the factory's creation, created first when no step has created it yet), passed as an argument: a cache handed to a static entry."
             }
           }
         },
@@ -848,7 +862,7 @@
           "minLength": 1
         },
         "members": {
-          "description": "The members a suite step names with invoke, by that name: the native member called (default the name itself), on what (target, one argument of this grammar, typically a kept value; default the vector's instance, so a factory), with which arguments (absent, none). A step naming a member this table does not declare calls the instance's member of exactly that name with the operation's arguments. A member that is not callable is read (arguments must be empty, else MEMBER_NOT_CALLABLE).",
+          "description": "The members a suite step names with invoke, by that name: the native member called (default the name itself), on what (target, one argument of this grammar, typically a kept value; default the vector's instance, so a factory), with which arguments (absent, none). A step naming a member this table does not declare calls the instance's member of exactly that name with the operation's arguments. A member may instead name another export (providerExport, with providerModule defaulting to the operation's), called with the member's arguments, so a step can hand the instance ({\"from\": \"instance\"}) or a kept value to a static entry. A member that is not callable is read (arguments must be empty, else MEMBER_NOT_CALLABLE).",
           "type": "object",
           "minProperties": 1,
           "additionalProperties": {
@@ -867,7 +881,31 @@
                 "items": {
                   "$ref": "#/$defs/argument"
                 }
+              },
+              "providerModule": {
+                "type": "string",
+                "minLength": 1
+              },
+              "providerExport": {
+                "type": "string",
+                "minLength": 1
               }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "providerExport",
+                    "member"
+                  ]
+                },
+                {
+                  "required": [
+                    "providerExport",
+                    "target"
+                  ]
+                }
+              ]
             }
           },
           "examples": [

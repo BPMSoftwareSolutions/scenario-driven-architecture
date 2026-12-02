@@ -28,7 +28,22 @@
             }
           }
         }
-      ]
+      ],
+      "members": {
+        "forgetBundleOwner": {
+          "providerModule": "globalThis",
+          "providerExport": "Reflect.deleteProperty",
+          "arguments": [
+            {
+              "from": "kept",
+              "path": "receipt.values.0.bundle"
+            },
+            {
+              "literal": "owner"
+            }
+          ]
+        }
+      }
     }
   ]
 }

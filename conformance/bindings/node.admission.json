@@ -44,7 +44,37 @@
           "path": "budgetBytes"
         }
       ],
-      "invoke": "compileReceipt"
+      "invoke": "compileReceipt",
+      "members": {
+        "compile": {
+          "providerModule": "runtimes/node/semantic-execution-graph-compilation-provider.mjs",
+          "providerExport": "compileThrough",
+          "arguments": [
+            {
+              "from": "instance"
+            },
+            {
+              "from": "input"
+            }
+          ]
+        },
+        "forgetGraphId": {
+          "providerModule": "globalThis",
+          "providerExport": "Reflect.deleteProperty",
+          "arguments": [
+            {
+              "from": "kept",
+              "path": "plan.graph"
+            },
+            {
+              "literal": "graphId"
+            }
+          ]
+        },
+        "statistics": {
+          "member": "statistics"
+        }
+      }
     },
     {
       "providerProfileId": "sda-kernel-capability-input-binding.v1",

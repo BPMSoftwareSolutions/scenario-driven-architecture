@@ -609,10 +609,19 @@ def arguments_of(declared, request, fallback, operation, collaborators):
             values.append(directory_path(request, argument["path"]))
             continue
         if argument.get("from") == "kept":
+            name, *inside = argument["path"].split(".")
             kept = KEPT.get(request.get("instance"), {})
-            if argument["path"] not in kept:
-                raise Fault("KEPT_NOT_DECLARED", argument["path"])
-            values.append(kept[argument["path"]])
+            if name not in kept:
+                raise Fault("KEPT_NOT_DECLARED", name)
+            value = kept[name]
+            for member in inside:
+                value = value[int(member)] if isinstance(value, list) else value.get(member) if isinstance(value, dict) else getattr(value, member, None)
+            values.append(value)
+            continue
+        if argument.get("from") == "instance":
+            if request.get("instance") not in INSTANCES:
+                raise Fault("INSTANCE_NOT_CREATED", str(request.get("instance")))
+            values.append(INSTANCES[request["instance"]])
             continue
         if "literal" in argument:
             value = copy.deepcopy(argument["literal"])
@@ -696,6 +705,19 @@ def invoke(request, collaborators):
     CURRENT["operation"] = operation
     if request.get("invoke") is not None:
         declared = (operation.get("members") or {}).get(request["invoke"])
+        if operation.get("factory") is True:
+            instance_of(request, operation, exported)
+        # A member naming another export calls it with the member's arguments: the vector's
+        # own action, not the provider's, so the purity rule does not hold it.
+        if declared is not None and "providerExport" in declared:
+            other = export_of(operation["providerProfileId"], declared.get("providerModule", operation["providerModule"]),
+                              declared["providerExport"])
+            arguments = arguments_of(declared.get("arguments", []), request, None, operation, collaborators)
+            if not callable(other):
+                if arguments:
+                    raise Fault("MEMBER_NOT_CALLABLE", f"{request['operation']}: {declared['providerExport']}")
+                return other
+            return settle(other(*arguments))
         if declared is not None and "target" in declared:
             target = arguments_of([declared["target"]], request, None, operation, collaborators)[0]
         elif operation.get("factory") is True:

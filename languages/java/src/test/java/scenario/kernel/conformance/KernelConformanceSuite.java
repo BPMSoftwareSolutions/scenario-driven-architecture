@@ -23,7 +23,6 @@ public final class KernelConformanceSuite {
     private static final List<Entry> AREAS = List.of(
         new Entry("EXECUTION FACT ENVELOPE", ExecutionFactEnvelopeConformanceSuite::register),
         new Entry("EXECUTION PATTERN", ExecutionPatternConformanceSuite::register),
-        new Entry("COMPILED PLAN CACHE", CompiledPlanCacheConformanceSuite::register),
         new Entry("DELIVERY OBSERVATION", DeliveryObservationConformanceSuite::register),
         new Entry("COMMAND TIMELINE", CommandTimelineConformanceSuite::register),
         new Entry("DECLARED PROVIDER OPERATION", DeclaredProviderOperationConformanceSuite::register),

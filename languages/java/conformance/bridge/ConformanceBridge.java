@@ -94,6 +94,8 @@ public final class ConformanceBridge {
     private static List<Collaborator> currentCollaborators = new ArrayList<>();
     private static GateState gates;
     private static Fault stepFault;
+    // The vectors' created instances, for an argument from instance.
+    private static Map<String, Object> createdInstances = new HashMap<>();
 
     private final Map<String, Map<String, Object>> operations = new HashMap<>();
     private final Map<String, Object> instances = new HashMap<>();
@@ -796,6 +798,7 @@ public final class ConformanceBridge {
         }
         Object value;
         List<Collaborator> collaborators = new ArrayList<>();
+        createdInstances = instances;
         synchronized (SYNC) {
             currentRequest = request;
             currentOperation = operations.get((String) request.get("operation"));
@@ -958,6 +961,24 @@ public final class ConformanceBridge {
         // A step's member call: the member the binding declares for the name, on its target.
         if (request.get("invoke") instanceof String name) {
             Map<String, Object> declared = operation.get("members") instanceof Map<?, ?> members && members.get(name) instanceof Map<?, ?> member ? (Map<String, Object>) member : null;
+            if (factory) created(request, operation, type, export, pure, construct);
+            // A member naming another export calls it with the member's arguments: the vector's
+            // own action, not the provider's, so the purity rule does not hold it.
+            if (declared != null && declared.get("providerExport") instanceof String otherExport) {
+                Object module = declared.get("providerModule") != null ? declared.get("providerModule") : operation.get("providerModule");
+                Class<?> otherType;
+                try {
+                    otherType = Class.forName((String) module);
+                } catch (ClassNotFoundException missing) {
+                    throw new Fault("PROVIDER_NOT_RESOLVED", operationId + ": class " + module);
+                }
+                List<Object> exportArguments = argumentsOf(declared.get("arguments") == null ? List.of() : (List<Object>) declared.get("arguments"), request, null, operation, collaborators);
+                if (methods(otherType, otherExport).isEmpty() && staticField(otherType, otherExport) != null) {
+                    if (!exportArguments.isEmpty()) throw new Fault("MEMBER_NOT_CALLABLE", operationId + ": " + otherExport);
+                    return staticField(otherType, otherExport).get(null);
+                }
+                return call(otherType, null, otherExport, exportArguments, operationId, false);
+            }
             Object target;
             if (declared != null && declared.get("target") != null) target = nativeOf(argumentsOf(List.of(declared.get("target")), request, null, operation, collaborators).get(0));
             else if (factory) target = created(request, operation, type, export, pure, construct);
@@ -1269,9 +1290,21 @@ public final class ConformanceBridge {
                 continue;
             }
             if ("kept".equals(spec.get("from"))) {
+                String[] path = ((String) spec.get("path")).split("[.]");
                 Map<String, Object> kept = KEPT.get((String) request.get("instance"));
-                if (kept == null || !kept.containsKey((String) spec.get("path"))) throw new Fault("KEPT_NOT_DECLARED", (String) spec.get("path"));
-                values.add(kept.get((String) spec.get("path")));
+                if (kept == null || !kept.containsKey(path[0])) throw new Fault("KEPT_NOT_DECLARED", path[0]);
+                Object value = kept.get(path[0]);
+                for (int index = 1; index < path.length; index++) {
+                    value = value instanceof Map<?, ?> members ? members.get(path[index])
+                        : value instanceof List<?> items ? items.get(Integer.parseInt(path[index])) : null;
+                }
+                values.add(value);
+                continue;
+            }
+            if ("instance".equals(spec.get("from"))) {
+                String instance = (String) request.get("instance");
+                if (!createdInstances.containsKey(instance)) throw new Fault("INSTANCE_NOT_CREATED", instance);
+                values.add(createdInstances.get(instance));
                 continue;
             }
             Object value;
