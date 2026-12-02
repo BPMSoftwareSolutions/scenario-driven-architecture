@@ -1,0 +1,989 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/execution-fact-stamp.v1",
+  "operation": "sda-kernel-execution-fact-stamp.v1",
+  "subject": {
+    "meaning": "The producer side of the declared execution-fact envelope: a stamped copy of one emitted fact carries the shared mapping's kind for its own declared record type (observationType, else testimonyType) and occurredAt (the fact's held occurredAt, else its observed-at instant). An unmapped record type gains no kind; the host's stamps are never minted.",
+    "authority": [
+      "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json",
+      "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "kinds": {
+      "file": "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json"
+    },
+    "nested-call": {
+      "file": "conformance/corpus/runtime-facts/nested-call.v1.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "every-fact-has-an-occurred-at",
+      "question": "Does a fact whose record type the shared mapping does not name receive occurredAt?",
+      "ruling": "Yes. Only kind is withheld from an unmapped record type; occurredAt is stamped on every fact.",
+      "rationale": "The envelope declares occurredAt as when the fact occurred at its producer, which every producer holds for every fact it emits; the mapping-gap rule (\"no kind is guessed\") governs kind alone.",
+      "evidence": "node, python and java stamped occurredAt on unmapped facts; csharp returned them untouched and asserted so in ExecutionFactEnvelopeConformanceTests.Unmapped_record_types_are_emitted_untouched. csharp is fixed."
+    },
+    {
+      "id": "stamping-leaves-the-fact",
+      "question": "Does stamping change the fact it is given?",
+      "ruling": "No. Stamping returns a stamped copy; the binding declares the operation pure, so every bridge faults a target that changes its argument.",
+      "rationale": "node, python and java returned copies; csharp stamped its argument in place and five emitters relied on it.",
+      "evidence": "csharp ExecutionFactEnvelope.Stamp now stamps a copy, and its emitters (ingress, correlation, graph capture, testimony sink, nested admission) emit the returned fact."
+    },
+    {
+      "id": "the-mapping-is-read-not-copied",
+      "question": "Where does a target take the kinds from?",
+      "ruling": "From the shared mapping document, read at emission; a target keeps no copy of the rows. The vectors name each row by path, so a row added to the mapping is held on every target with no suite edit.",
+      "rationale": "The mapping is the specification (its status member); a hard-coded copy diverges silently when a row is added.",
+      "evidence": "csharp kept an eight-row dictionary; it now reads the mapping from the nearest kernel root holding it, as java does."
+    },
+    {
+      "id": "the-emission-instant-is-not-a-vector",
+      "question": "How is occurredAt held when the fact carries no observed-at instant?",
+      "ruling": "Not here. Every vector supplies a non-empty observedAt or a held occurredAt; the emission-instant fallback (no or empty observedAt) is a clock reading, not a deterministic outcome, and stays in the native runners until the clock is a host port.",
+      "rationale": "A conformance outcome must be exact; an RFC 3339 shape check is not a declared value."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "mapped-row-0.observation-type",
+      "purpose": "row 0 of the shared mapping, carried as observationType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.0.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.0.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.0.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-0.testimony-type",
+      "purpose": "row 0 of the shared mapping, carried as testimonyType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.0.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.0.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.0.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-1.observation-type",
+      "purpose": "row 1 of the shared mapping, carried as observationType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.1.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.1.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.1.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-1.testimony-type",
+      "purpose": "row 1 of the shared mapping, carried as testimonyType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.1.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.1.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.1.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-2.observation-type",
+      "purpose": "row 2 of the shared mapping, carried as observationType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.2.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.2.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.2.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-2.testimony-type",
+      "purpose": "row 2 of the shared mapping, carried as testimonyType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.2.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.2.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.2.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-3.observation-type",
+      "purpose": "row 3 of the shared mapping, carried as observationType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.3.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.3.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.3.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-3.testimony-type",
+      "purpose": "row 3 of the shared mapping, carried as testimonyType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.3.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.3.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.3.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-4.observation-type",
+      "purpose": "row 4 of the shared mapping, carried as observationType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.4.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.4.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.4.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-4.testimony-type",
+      "purpose": "row 4 of the shared mapping, carried as testimonyType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.4.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.4.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.4.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-5.observation-type",
+      "purpose": "row 5 of the shared mapping, carried as observationType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.5.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.5.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.5.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-5.testimony-type",
+      "purpose": "row 5 of the shared mapping, carried as testimonyType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.5.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.5.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.5.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-6.observation-type",
+      "purpose": "row 6 of the shared mapping, carried as observationType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.6.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.6.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.6.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-6.testimony-type",
+      "purpose": "row 6 of the shared mapping, carried as testimonyType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.6.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.6.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.6.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-7.observation-type",
+      "purpose": "row 7 of the shared mapping, carried as observationType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.7.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.7.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.7.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mapped-row-7.testimony-type",
+      "purpose": "row 7 of the shared mapping, carried as testimonyType, stamps the row's kind and its observed-at instant",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.7.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.7.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.7.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nested-call-fact-1",
+      "purpose": "the nested-call vector's fact 1 keeps its declared payload kind",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": {
+                "$document": "nested-call",
+                "path": "expected.facts.1.recordType"
+              },
+              "rootExecutionId": {
+                "$document": "nested-call",
+                "path": "expected.facts.1.rootExecutionId"
+              },
+              "observedAt": {
+                "$document": "nested-call",
+                "path": "expected.facts.1.occurredAt"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": {
+                "$document": "nested-call",
+                "path": "expected.facts.1.recordType"
+              },
+              "rootExecutionId": {
+                "$document": "nested-call",
+                "path": "expected.facts.1.rootExecutionId"
+              },
+              "observedAt": {
+                "$document": "nested-call",
+                "path": "expected.facts.1.occurredAt"
+              },
+              "kind": {
+                "$document": "nested-call",
+                "path": "expected.facts.1.payloadKind"
+              },
+              "occurredAt": {
+                "$document": "nested-call",
+                "path": "expected.facts.1.occurredAt"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nested-call-fact-3",
+      "purpose": "the nested-call vector's fact 3 keeps its declared payload kind",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "testimonyType": {
+                "$document": "nested-call",
+                "path": "expected.facts.3.recordType"
+              },
+              "rootExecutionId": {
+                "$document": "nested-call",
+                "path": "expected.facts.3.rootExecutionId"
+              },
+              "observedAt": {
+                "$document": "nested-call",
+                "path": "expected.facts.3.occurredAt"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "testimonyType": {
+                "$document": "nested-call",
+                "path": "expected.facts.3.recordType"
+              },
+              "rootExecutionId": {
+                "$document": "nested-call",
+                "path": "expected.facts.3.rootExecutionId"
+              },
+              "observedAt": {
+                "$document": "nested-call",
+                "path": "expected.facts.3.occurredAt"
+              },
+              "kind": {
+                "$document": "nested-call",
+                "path": "expected.facts.3.payloadKind"
+              },
+              "occurredAt": {
+                "$document": "nested-call",
+                "path": "expected.facts.3.occurredAt"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nested-call-fact-4",
+      "purpose": "the nested-call vector's fact 4 keeps its declared payload kind",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "testimonyType": {
+                "$document": "nested-call",
+                "path": "expected.facts.4.recordType"
+              },
+              "rootExecutionId": {
+                "$document": "nested-call",
+                "path": "expected.facts.4.rootExecutionId"
+              },
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "testimonyType": {
+                "$document": "nested-call",
+                "path": "expected.facts.4.recordType"
+              },
+              "rootExecutionId": {
+                "$document": "nested-call",
+                "path": "expected.facts.4.rootExecutionId"
+              },
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "nested-call",
+                "path": "expected.facts.4.payloadKind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "held-occurred-at-is-kept",
+      "purpose": "a fact that holds occurredAt keeps it; its observed-at instant does not replace it",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.3.recordType"
+              },
+              "occurredAt": "2026-10-14T11:59:59.000Z",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.3.recordType"
+              },
+              "occurredAt": "2026-10-14T11:59:59.000Z",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.3.kind"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "held-occurred-at-on-an-unmapped-record",
+      "purpose": "an unmapped record keeps its held occurredAt and gains no kind",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": "delivery-phase",
+              "occurredAt": "2026-10-14T11:59:59.000Z",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "delivery-phase",
+              "occurredAt": "2026-10-14T11:59:59.000Z",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "explicit-null-occurred-at-is-stamped",
+      "purpose": "an explicit null occurredAt is not held: the observed-at instant is stamped",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.2.recordType"
+              },
+              "occurredAt": null,
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.2.recordType"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.2.kind"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unmapped-delivery-phase",
+      "purpose": "a record type the mapping does not name gains no kind, and still its occurredAt",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": "delivery-phase",
+              "phase": "readExecutionDelivery",
+              "status": "started",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "delivery-phase",
+              "phase": "readExecutionDelivery",
+              "status": "started",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unmapped-future-record",
+      "purpose": "an unmapped observation type gains no kind",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": "some-future-record.v1",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "some-future-record.v1",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unmapped-testimony-type",
+      "purpose": "an unmapped testimony type gains no kind",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "testimonyType": "some-future-testimony.v1",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "testimonyType": "some-future-testimony.v1",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "no-record-type",
+      "purpose": "a fact with no declared record type gains no kind, and still its occurredAt",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-type-is-the-record-type",
+      "purpose": "a string observationType is the record type, even beside a mapped testimonyType",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": "delivery-phase",
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.3.recordType"
+              },
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "delivery-phase",
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.3.recordType"
+              },
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-non-string-observation-type-defers-to-testimony-type",
+      "purpose": "an observationType that is not a string is no record type; the testimonyType is",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": 7,
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.3.recordType"
+              },
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": 7,
+              "testimonyType": {
+                "$document": "kinds",
+                "path": "recordTypes.3.recordType"
+              },
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "occurredAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.3.kind"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-stamps-are-never-minted",
+      "purpose": "the producer stamps only kind and occurredAt: no runId, recordedAt, eventId, admissionRef or authorityRevision appears",
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.0.recordType"
+              },
+              "capabilityId": "child-capability",
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.0.recordType"
+              },
+              "capabilityId": "child-capability",
+              "rootExecutionId": "execution:graph:conformance",
+              "observedAt": "2026-10-14T12:00:00.000Z",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.0.kind"
+              },
+              "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

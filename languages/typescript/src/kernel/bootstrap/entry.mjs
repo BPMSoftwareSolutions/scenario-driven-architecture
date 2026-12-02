@@ -13,7 +13,7 @@ import { declarationsFor } from './declaration-cache.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { executeDatabaseCommand, createObservationFilter, declaredOperation, loadCommandOperations } from './command-carrier.mjs';
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
-import { declaredIdentity, declaredInputTypeOffered, declaredObservationAltitudesOffered, declaredTelemetryEnvelope,
+import { declaredIdentityAdmitted, declaredInputTypeOffered, declaredObservationAltitudesOffered, declaredTelemetryEnvelope,
   loadCliInvocationContract }
   from './cli-invocation-contract.mjs';
 import { emitDisplay, observationLine, createStreamClock } from './display-output.mjs';
@@ -190,8 +190,7 @@ async function parseCarrier(argv, resolveCommandOperations, parsed = parseCarrie
   }
   const request = { object, verb: spec.verb ?? operation };
   if (spec.subject) {
-    const identity = declaredIdentity(cliInvocationContract, spec.object);
-    if (operands.length !== 1 || !identity.test(operands[0])) {
+    if (operands.length !== 1 || !declaredIdentityAdmitted(cliInvocationContract, spec.object, operands[0])) {
       throw new KernelCarrierError('USAGE_ERROR', `Supply one ${spec.object} identity for ${object} ${verb}.`, 2);
     }
     request.subject = operands[0];

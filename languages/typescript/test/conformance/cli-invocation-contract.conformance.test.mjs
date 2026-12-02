@@ -2,15 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DELIVERY_TYPE, ENVELOPE_ID_MEMBER, ENVELOPE_ID_PATTERN, OBSERVATION_MEMBER } from '../../src/kernel/bootstrap/delivery-transport.mjs';
-import { declaredIdentity } from '../../src/kernel/bootstrap/cli-invocation-contract.mjs';
 
 // The CLI invocation contract: what no suite holds yet. Carrier admission,
-// offered input types and observation altitudes, and the edited-contract
-// vectors are conformance suites (conformance/suites/cli-*.v1.json); the
-// contract document is a manifest source held to its own schema
-// (docs/testing.md). What remains: the contract's cross-member agreement, the
-// transport ground read before any declared read, and the declared identity
-// patterns, which return a pattern rather than a JSON value.
+// offered input types and observation altitudes, identity admission and the
+// edited-contract vectors are conformance suites
+// (conformance/suites/cli-*.v1.json); the contract document is a manifest
+// source held to its own schema (docs/testing.md). What remains: the
+// contract's cross-member agreement and the transport ground read before any
+// declared read.
 const REPOSITORY_ROOT = new URL('../../../../', import.meta.url);
 const readJson = name => JSON.parse(readFileSync(new URL(name, REPOSITORY_ROOT), 'utf8'));
 
@@ -32,11 +31,4 @@ test('CLI invocation contract: the transport ground is the declared contract\x27
   assert.equal(ENVELOPE_ID_PATTERN, contract.transport.envelopeIdSchema.pattern);
   assert.ok(contract.deliveryMembers.includes(OBSERVATION_MEMBER));
   assert.ok(contract.deliveryMembers.includes(ENVELOPE_ID_MEMBER));
-});
-
-test('CLI invocation contract: declared identity vectors', () => {
-  for (const vector of corpus.vocabularyVectors) {
-    if (vector.identity === undefined) continue;
-    assert.equal(declaredIdentity(contract, vector.identity.object).test(vector.identity.value), vector.expect === 'ADMITTED', vector.vectorId);
-  }
 });

@@ -291,8 +291,8 @@ public static class KernelEntry
         var request = new JsonObject { ["object"] = objectName, ["verb"] = spec["verb"]?.GetValue<string>() ?? operation };
         if (spec["subject"]?.GetValue<bool>() == true)
         {
-            var identity = CliInvocationContract.Identity(contract, spec["object"]?.GetValue<string>());
-            if (operands.Count != 1 || !identity.IsMatch(operands[0]))
+            if (operands.Count != 1
+                || !CliInvocationContract.IdentityAdmitted(contract, spec["object"]?.GetValue<string>(), operands[0]))
                 throw new CarrierError("USAGE_ERROR",
                     $"Supply one {spec["object"]?.GetValue<string>()} identity for {objectName} {verb}.", 2);
             request["subject"] = operands[0];

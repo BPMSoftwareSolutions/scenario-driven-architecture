@@ -13,7 +13,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { ROOT, readJson, loadManifest, suiteFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration, formatErrors } from './lib.mjs';
@@ -92,7 +91,25 @@ function failPending(reason) {
   for (const { reject } of pending.values()) reject(new Error(reason));
   pending.clear();
 }
-readline.createInterface({ input: bridge.stdout }).on('line', line => {
+// A protocol line ends at a line feed and nowhere else: some line readers also
+// break at U+2028 and U+2029, which JSON text may carry raw, so requests escape
+// them and answers are split here by line feed alone.
+const LINE_SEPARATORS = new RegExp(`[${String.fromCharCode(0x2028, 0x2029)}]`, 'gu');
+const protocolLine = message => JSON.stringify(message)
+  .replace(LINE_SEPARATORS, character => `\\u${character.charCodeAt(0).toString(16)}`) + '\n';
+function onLines(stream, listener) {
+  let buffered = '';
+  stream.setEncoding('utf8');
+  stream.on('data', chunk => {
+    buffered += chunk;
+    for (let end = buffered.indexOf('\n'); end >= 0; end = buffered.indexOf('\n')) {
+      const line = buffered.slice(0, end).replace(/\r$/, '');
+      buffered = buffered.slice(end + 1);
+      if (line.trim().length > 0) listener(line);
+    }
+  });
+}
+onLines(bridge.stdout, line => {
   let answer;
   try { answer = JSON.parse(line); } catch { failPending(`BRIDGE_ANSWER_NOT_JSON: ${line.slice(0, 200)}`); return; }
   if (!answerHolds(answer)) { failPending(`BRIDGE_ANSWER_VIOLATES_CONTRACT: ${line.slice(0, 200)}\n${formatErrors(answerHolds.errors)}`); return; }
@@ -114,7 +131,7 @@ function ask(request) {
       reject(new Error(`BRIDGE_ANSWER_TIMEOUT after ${ANSWER_TIMEOUT_MS} ms`));
     }, ANSWER_TIMEOUT_MS);
     pending.set(message.requestId, { resolve, reject, timer });
-    bridge.stdin.write(JSON.stringify(message) + '\n');
+    bridge.stdin.write(protocolLine(message));
   });
 }
 

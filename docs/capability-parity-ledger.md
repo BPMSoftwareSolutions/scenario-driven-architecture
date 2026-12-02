@@ -19,7 +19,7 @@ A capability is not a supplier identity. `PARITY` means every obligation target 
 | SUPERSEDED | 1 |
 | TARGET_BOUND | 5 |
 | failures | 0 |
-| evidence debt | 45 |
+| evidence debt | 65 |
 | recorded outside the obligation | 16 |
 
 ## Mandatory mechanics
@@ -175,6 +175,8 @@ Conformance references that do not resolve on disk are recorded debt; they are n
 | CONFORMANCE_REF_MISSING | sda-authority-transformation-port.v1 | node | tools/tests/consumer-projection/platform-capability-admission.test.js |
 | CONFORMANCE_REF_MISSING | sda-authority-transformation-port.v1 | csharp | languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs |
 | CONFORMANCE_REF_MISSING | sda-authority-transformation-port.v1 | python | tools/tests/consumer-projection/python-consumer-projection.test.js |
+| CONFORMANCE_REF_MISSING | sda-bounded-base64-byte-digest-port.v1 | node | languages/typescript/runtimes/node/bounded-base64-byte-digest-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-canonical-capability-feature-resolution-port.v1 | node | languages/typescript/runtimes/node/canonical-capability-feature-resolution-port.conformance.test.mjs |
 | CONFORMANCE_REF_MISSING | sda-csharp-admitted-consumer-platform.v1 | csharp | languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs |
 | CONFORMANCE_REF_MISSING | sda-csharp-consumer-runtime.v1 | csharp | languages/csharp/tests/ScenarioKernel.ConformanceTests/ExecutionVectorFixtureTests.cs |
 | CONFORMANCE_REF_MISSING | sda-csharp-declarative-consumer-mechanics.v1 | csharp | languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs |
@@ -192,17 +194,35 @@ Conformance references that do not resolve on disk are recorded debt; they are n
 | CONFORMANCE_REF_MISSING | sda-declarative-value-port.v1 | node | tools/tests/consumer-projection/platform-capability-admission.test.js |
 | CONFORMANCE_REF_MISSING | sda-declarative-value-port.v1 | csharp | tools/tests/consumer-projection/csharp-consumer-projection.test.js |
 | CONFORMANCE_REF_MISSING | sda-declarative-value-port.v1 | python | tools/tests/consumer-projection/python-consumer-projection.test.js |
+| CONFORMANCE_REF_MISSING | sda-external-credential-reference-binding-port.v1 | node | languages/typescript/runtimes/node/governed-http-effect-ports.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-external-observation-port.v1 | node | languages/typescript/runtimes/node/external-observation-port.conformance.test.mjs |
 | CONFORMANCE_REF_MISSING | sda-filesystem-artifact-store.v1 | node | tools/tests/consumer-projection/platform-capability-admission.test.js |
 | CONFORMANCE_REF_MISSING | sda-filesystem-artifact-store.v1 | csharp | languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs |
 | CONFORMANCE_REF_MISSING | sda-fixture-contract-validator.v1 | node | tools/tests/consumer-projection/platform-capability-admission.test.js |
 | CONFORMANCE_REF_MISSING | sda-fixture-contract-validator.v1 | csharp | tools/tests/consumer-projection/csharp-consumer-projection.test.js |
 | CONFORMANCE_REF_MISSING | sda-fixture-contract-validator.v1 | python | tools/tests/consumer-projection/python-consumer-projection.test.js |
+| CONFORMANCE_REF_MISSING | sda-generic-llm-connector-port.v1 | node | languages/typescript/runtimes/node/generic-llm-connector-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-governed-disposable-root-lifecycle-port.v1 | node | languages/typescript/runtimes/node/governed-disposable-root-lifecycle-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-governed-external-root-batch-materialization-port.v1 | node | languages/typescript/runtimes/node/governed-external-root-batch-materialization-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-governed-external-root-consumer-projection-port.v1 | node | languages/typescript/runtimes/node/governed-external-root-consumer-projection-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-governed-external-root-observation-port.v1 | node | languages/typescript/runtimes/node/governed-external-root-observation-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-governed-external-root-projected-application-execution-port.v1 | node | languages/typescript/runtimes/node/governed-external-root-projected-application-execution-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-governed-file-system-shaping-port.v2 | node | languages/typescript/runtimes/node/governed-file-system-shaping-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-governed-http-exchange-port.v1 | node | languages/typescript/runtimes/node/governed-http-effect-ports.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-governed-repository-observation-port.v1 | node | languages/typescript/runtimes/node/governed-repository-observation-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-governed-serial-execution-port.v1 | node | languages/typescript/runtimes/node/governed-serial-execution-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-governed-target-execution-observation-port.v1 | node | languages/typescript/runtimes/node/governed-target-execution-observation-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-governed-tooling-binding-transaction-port.v1 | node | languages/typescript/runtimes/node/governed-tooling-binding-transaction-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-governed-tooling-migration-operation-port.v1 | node | languages/typescript/runtimes/node/governed-tooling-migration-operation-port.conformance.test.mjs |
 | CONFORMANCE_REF_MISSING | sda-json-authority-ingestion-port.v1 | node | tools/tests/conformance/json-authority-ingestion.test.js |
 | CONFORMANCE_REF_MISSING | sda-json-cli.v1 | node | tools/tests/consumer-projection/platform-capability-admission.test.js |
 | CONFORMANCE_REF_MISSING | sda-json-cli.v1 | csharp | languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs |
 | CONFORMANCE_REF_MISSING | sda-json-cli.v1 | python | tools/tests/consumer-projection/python-consumer-projection.test.js |
+| CONFORMANCE_REF_MISSING | sda-json-query-cli.v1 | node | languages/typescript/runtimes/node/query-cli.conformance.test.mjs |
 | CONFORMANCE_REF_MISSING | sda-node-consumer-runtime.v1 | node | tools/tests/consumer-projection/platform-capability-admission.test.js |
 | CONFORMANCE_REF_MISSING | sda-os-environment-credential-port.v1 | node | tools/tests/conformance/os-environment-credential.test.js |
+| CONFORMANCE_REF_MISSING | sda-projected-capability-invocation-port.v1 | node | languages/typescript/runtimes/node/projected-capability-invocation-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-projected-capability-invocation-port.v2 | node | languages/typescript/runtimes/node/projected-capability-invocation-port.conformance.test.mjs |
 | CONFORMANCE_REF_MISSING | sda-proof-binding-evaluation-port.v1 | node | tools/tests/conformance/proof-binding-evaluation.test.js |
 | CONFORMANCE_REF_MISSING | sda-python-admitted-consumer-platform.v1 | python | tools/tests/consumer-projection/python-consumer-projection.test.js |
 | CONFORMANCE_REF_MISSING | sda-scenario-semantic-carrier-evaluation-port.v1 | node | tools/tests/conformance/scenario-semantic-carrier-evaluation.test.js |

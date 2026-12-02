@@ -34,9 +34,18 @@ public static class RequestNamedCapabilityInvocationProvider
             return new GraphProviderOutcome(value);
         };
 
+    /// <summary>
+    /// The direct entry, the same shape in every kernel: (configuration, input,
+    /// context). A bound cell's configuration is unwrapped first, and the
+    /// context's <c>invocationChain</c> joins the carrier's in the composition
+    /// cycle refusal. Every declared refusal happens before any authority read,
+    /// so none needs a carrier; executing the named target past them needs the
+    /// carrier that binds the host.
+    /// </summary>
     public static ValueTask<JsonNode?> InvokeRequestNamedCapability(
-        JsonObject configuration, JsonNode? input, JsonObject? context, CarrierContext carrier, CancellationToken cancellationToken) =>
-        InvokeAsync(configuration, input, carrier, cancellationToken);
+        JsonObject? configuration, JsonNode? input, JsonObject? context,
+        CarrierContext? carrier = null, CancellationToken cancellationToken = default) =>
+        InvokeAsync(DeclaredConfiguration(configuration), input, carrier, cancellationToken, context: context);
 
     /// <summary>
     /// The configured-target form (declared-read port rule D13): the binding's
@@ -124,9 +133,15 @@ public static class RequestNamedCapabilityInvocationProvider
     private static JsonObject DeclaredConfiguration(JsonObject? configuration) =>
         configuration?["binding"]?["configuration"] as JsonObject ?? configuration ?? new JsonObject();
 
+    // The invocation chain a JSON context declares: its string members, in order.
+    private static IEnumerable<string> DeclaredInvocationChain(JsonObject? context) =>
+        (context?["invocationChain"] as JsonArray ?? [])
+            .Select(item => item is JsonValue value && value.TryGetValue<string>(out var text) ? text : null)
+            .OfType<string>();
+
     private static async ValueTask<JsonNode?> InvokeAsync(
-        JsonObject configuration, JsonNode? input, CarrierContext carrier, CancellationToken cancellationToken,
-        SessionInvocation? sessionInvocation = null, GraphExecutionContext? invokingCell = null)
+        JsonObject configuration, JsonNode? input, CarrierContext? carrier, CancellationToken cancellationToken,
+        SessionInvocation? sessionInvocation = null, GraphExecutionContext? invokingCell = null, JsonObject? context = null)
     {
         var capabilityIdPath = DeclaredPath(configuration, "capabilityIdPath");
         var requestPath = DeclaredPath(configuration, "requestPath");
@@ -142,8 +157,10 @@ public static class RequestNamedCapabilityInvocationProvider
         var capabilityId = ValueAt(input, capabilityIdPath)?.GetValue<string>();
         if (string.IsNullOrEmpty(capabilityId))
             throw new InvalidOperationException("REQUEST_NAMED_INVOCATION_CAPABILITY_ID_MISSING:" + capabilityIdPath);
-        if (carrier.InvocationChain.Contains(capabilityId, StringComparer.Ordinal))
+        if ((carrier?.InvocationChain ?? []).Concat(DeclaredInvocationChain(context)).Contains(capabilityId, StringComparer.Ordinal))
             throw new InvalidOperationException("ESTATE_COMPOSITION_CYCLE:" + capabilityId);
+        if (carrier is null)
+            throw new InvalidOperationException("REQUEST_NAMED_INVOCATION_CARRIER_REQUIRED");
         // An optional path the configuration does not declare names nothing; it
         // never reads the whole input.
         var namespaceId = OptionalPath(configuration, "namespacePath") is { } namespacePath
@@ -199,8 +216,7 @@ public static class RequestNamedCapabilityInvocationProvider
             };
             if (namespaceId is not null) admission["namespaceId"] = namespaceId;
             if (scenarioId is not null) admission["scenarioId"] = scenarioId;
-            ExecutionFactEnvelope.Stamp(admission);
-            carrier.OnObservation?.Invoke(admission);
+            carrier.OnObservation?.Invoke(ExecutionFactEnvelope.Stamp(admission));
         }
         // The declared request is the target's own CLI input: the direct entry
         // path binds it through the target's declared input mapping and reads,

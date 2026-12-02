@@ -26,7 +26,7 @@ from typing import Any, TextIO
 
 from .cli_invocation_contract import (
     contract_document,
-    declared_identity,
+    declared_identity_admitted,
     input_type_offered,
     observation_altitudes_offered,
     read_cli_invocation_contract,
@@ -297,8 +297,7 @@ def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any],
         raise KernelCarrierError("COMMAND_REJECTED", f"Unknown operation {object_name} {verb}. Run --help.", 2)
     request: dict[str, Any] = {"object": object_name, "verb": spec.get("verb") or operation}
     if spec.get("subject"):
-        identity = declared_identity(contract, spec.get("object"))
-        if len(operands) != 1 or not identity.match(operands[0]):
+        if len(operands) != 1 or not declared_identity_admitted(contract, spec.get("object"), operands[0]):
             raise KernelCarrierError("USAGE_ERROR", f"Supply one {spec.get('object')} identity for {object_name} {verb}.", 2)
         request["subject"] = operands[0]
     elif spec.get("query"):

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "csharp",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-request-named-capability-invocation.v1",
+      "effectClassification": "effect",
+      "providerModule": "ScenarioKernel.Bootstrap.RequestNamedCapabilityInvocationProvider",
+      "providerExport": "InvokeRequestNamedCapability",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "context"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-execution-fact-stamp.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Bootstrap.ExecutionFactEnvelope",
+      "providerExport": "Stamp",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "fact"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-execution-outcome-returned-fact.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Bootstrap.ExecutionFactEnvelope",
+      "providerExport": "OutcomeReturnedFact",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "result"
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-canonical-document-digest.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Consumer.CanonicalDocumentDigest",
+      "providerExport": "Sha256",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "document"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-projected-capability-invocation.v1",
+      "effectClassification": "effect",
+      "providerModule": "ScenarioKernel.Adapters.Consumer.ProjectedCapabilityInvocationProvider",
+      "providerExport": "InvokeProjectedCapability",
+      "arguments": [
+        {
+          "from": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "state"
+        },
+        {
+          "from": "input",
+          "path": "context"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-identity-admitted.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Bootstrap.CliInvocationContract",
+      "providerExport": "IdentityAdmitted",
+      "arguments": [
+        {
+          "from": "configuration",
+          "path": "contract"
+        },
+        {
+          "from": "input",
+          "path": "object"
+        },
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    }
+  ]
+}

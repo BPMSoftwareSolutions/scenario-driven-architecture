@@ -153,6 +153,16 @@ public static class CliInvocationContract
     }
 
     /// <summary>
+    /// Whether the declared identity expression for an addressed object admits a
+    /// value: the entry's subject admission, as a JSON answer. Only a string is an
+    /// identity, and the expression must match all of it.
+    /// </summary>
+    public static bool IdentityAdmitted(JsonObject contract, string? objectName, JsonNode? value) =>
+        value is JsonValue text && text.TryGetValue<string>(out var identity)
+        && Identity(contract, objectName).Match(identity) is { Success: true, Index: 0 } match
+        && match.Length == identity.Length;
+
+    /// <summary>
     /// The declared request admission: the contract's expression yields the
     /// refusal code of the first rule the request breaks, or null. The rules are
     /// data; the transformation engine is the only interpreter.

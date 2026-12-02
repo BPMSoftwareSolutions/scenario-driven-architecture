@@ -744,8 +744,7 @@ public static class InvocationBoot
                 "direct process delivery: no authenticated client and no caller-supplied label are captured at this surface",
             ["callerSuppliedLabel"] = null
         };
-        ExecutionFactEnvelope.Stamp(ingress);
-        observe(ingress);
+        observe(ExecutionFactEnvelope.Stamp(ingress));
         if (trustedDecision?["session"] is JsonValue sessionValue
             && sessionValue.TryGetValue<string>(out var session) && session.Length > 0)
         {
@@ -755,8 +754,7 @@ public static class InvocationBoot
                 ["rootExecutionId"] = rootExecution,
                 ["correlationRef"] = session
             };
-            ExecutionFactEnvelope.Stamp(correlation);
-            observe(correlation);
+            observe(ExecutionFactEnvelope.Stamp(correlation));
         }
         return true;
     }
@@ -779,8 +777,7 @@ public static class InvocationBoot
         record["rootExecutionId"] = string.IsNullOrEmpty(rootExecutionId)
             ? "execution:" + canonicalGraph["graphId"]?.GetValue<string>()
             : rootExecutionId;
-        ExecutionFactEnvelope.Stamp(record);
-        observe(record);
+        observe(ExecutionFactEnvelope.Stamp(record));
         return true;
     }
 

@@ -83,34 +83,12 @@ public final class RequestNamedCapabilityInvocationConformanceSuite {
         Map<String, Object> observation = object(Conformance.json(OBSERVATION_CORPUS));
         Map<String, Object> configuration = object(corpus.get("configuration"));
         List<Map<String, Object>> refusals = family(corpus, "refuse");
-        List<Map<String, Object>> outputs = family(corpus, "scenario-output");
         Path providers = InvocationProviders.hostAuthority("request-named", Map.of());
         Path childBoot = InvocationProviders.hostAuthority("request-named-child-boot", Map.of("eventPorts", List.of(
             CarrierHarness.eventPort("test-compile", ChildMechanics.class, "compileChild"))));
 
-        suite.run("corpus counts match the declared vectors", () -> {
-            Map<String, Object> counts = object(corpus.get("counts"));
-            assertJson(counts.get("total"), array(corpus.get("vectors")).size(), "total");
-            assertJson(counts.get("refuse"), refusals.size(), "refuse");
-            assertJson(counts.get("scenario-output"), outputs.size(), "scenario-output");
-            assertJson(observation.get("counts"), Map.of("total", array(observation.get("vectors")).size()), "observation total");
-        });
-
-        for (Map<String, Object> vector : refusals) {
-            suite.run("refusal vector raises the declared code: " + vector.get("vectorId"), () -> {
-                IllegalStateException refused = expectThrows(IllegalStateException.class,
-                    () -> RequestNamedCapabilityInvocationProvider.invokeRequestNamedCapability(
-                        object(vector.get("configuration")), copy(vector.get("input")), chainHost(vector)), "refusal");
-                assertEquals(vector.get("expectedCode"), refused.getMessage(), "code");
-            });
-        }
-
-        for (Map<String, Object> vector : outputs) {
-            suite.run("scenario-output vector resolves the declared output: " + vector.get("vectorId"), () ->
-                assertJson(vector.get("expectedOutput"),
-                    RequestNamedCapabilityInvocationProvider.scenarioOutput(copy(vector.get("outcome"))), "output"));
-        }
-
+        // The corpus's refusal and scenario-output vectors run in the conformance
+        // suites request-named-invocation-refusals.v1 and scenario-output.v1.
         suite.run("the direct entry binds the declared envelope and threads the selection", () -> {
             CarrierHarness.DeclaredEstate estate = childEstate();
             Object envelope = RequestNamedCapabilityInvocationProvider.invokeRequestNamedCapability(configuration,

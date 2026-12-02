@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { validateDatabaseCommand } from '../../src/kernel/bootstrap/command-carrier.mjs';
-import { CLOSED_FRAME, OPENED_FRAME, admitDeliveryObservation, wellFormedDeliveryObservation }
+import { CLOSED_FRAME, OPENED_FRAME, admitDeliveryObservation }
   from '../../src/kernel/bootstrap/delivery-observation.mjs';
 import { executeResidentEnvelope } from '../../src/kernel/bootstrap/entry.mjs';
 import { createObservationChannel, observationBounds } from '../../src/kernel/bootstrap/observation-channel.mjs';
@@ -12,7 +12,7 @@ import { runResidentDelivery } from '../../src/kernel/bootstrap/resident-deliver
 
 // The shared delivery observation sampling corpus
 // (conformance/corpus/delivery-observation-sampling/vectors.v1.json): the
-// admission decision and the envelope member check (S1, S10); the frames,
+// admission decision and the envelope refusal (S1, S10); the frames,
 // counts, result lines and exits of resident deliveries through the real
 // observation channel (S2-S8); and the channel's asynchronous emission with a
 // stalled writer: execution and results never wait, a full queue drops and
@@ -38,13 +38,15 @@ function observeEnvelope(subject, vector) {
 
 const takeEverything = Object.freeze({ record: () => true, frame: () => {} });
 
-test('delivery observation: the member schema and the admission check agree', () => {
+// The kernel's own verdict on each member is the conformance suite
+// delivery-observation-well-formed.v1; this holds the contract's member schema
+// to the same declared verdicts.
+test('delivery observation: the member schema agrees with the declared verdicts', () => {
   assert.deepEqual(contract.deliveryObservationSchema, readJson('kernel/schemas/delivery-observation.v1.schema.json'));
   assert.ok(contract.deliveryMembers.includes('observation'));
   for (const vector of corpus.admission) {
     if (vector.observationAbsent === true) continue;
     assert.equal(memberSchema(vector.observation), vector.expect.wellFormed, vector.vectorId);
-    assert.equal(wellFormedDeliveryObservation(vector.observation), vector.expect.wellFormed, vector.vectorId);
   }
 });
 

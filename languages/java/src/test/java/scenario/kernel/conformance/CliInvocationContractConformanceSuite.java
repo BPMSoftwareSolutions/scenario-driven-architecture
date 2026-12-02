@@ -60,19 +60,7 @@ public final class CliInvocationContractConformanceSuite {
                 "the transport members are delivery members");
         });
 
-        for (Object item : array(corpus.get("vocabularyVectors"))) {
-            Map<String, Object> vector = object(item);
-            if (!vector.containsKey("identity")) continue;
-            String id = (String) vector.get("vectorId");
-            suite.run("declared identity: " + id, () -> {
-                Map<String, Object> identity = object(vector.get("identity"));
-                // The declared identity expression is matched from the start of the value.
-                boolean matched = CliInvocationContract.declaredIdentity(contract, identity.get("object"))
-                    .matcher((String) identity.get("value")).lookingAt();
-                assertEquals("ADMITTED".equals(vector.get("expect")), matched, id);
-            });
-        }
-
+        // Identity admission is the conformance suite cli-identity-admitted.v1.
         suite.run("a contract missing a declared member is refused as malformed", () -> {
             Map<String, Object> edited = object(copy(contract));
             edited.remove("formatStyles");

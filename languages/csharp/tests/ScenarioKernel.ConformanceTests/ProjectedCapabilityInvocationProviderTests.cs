@@ -291,25 +291,6 @@ public sealed class ProjectedCapabilityInvocationProviderTests
     }
 
     [Fact]
-    public async Task A_reference_form_with_no_resolver_bound_fails_closed()
-    {
-        var child = DeclaredApplication(EchoPlan("child"));
-        var platform = new ProjectedConsumerPlatform();
-        var configuration = new JsonObject
-        {
-            ["applicationRef"] = Reference("fixture:child", child),
-            ["bindingDigest"] = "sha256:" + new string('b', 64),
-            ["capabilityAuthorityDigest"] = AuthorityDigest,
-            ["requestPath"] = "request",
-            ["resultPath"] = "result",
-            ["lineageMode"] = "retain-nested-execution"
-        };
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            platform.InvokeBindingV2Async(configuration, new JsonObject(), "execution:test", CancellationToken.None).AsTask());
-        Assert.Contains("PROJECTED_CAPABILITY_APPLICATION_REFERENCE_MISSING", failure.Message);
-    }
-
-    [Fact]
     public async Task A_port_application_ref_in_a_declared_plan_resolves_through_the_invocation_session()
     {
         var child = DeclaredApplication(EchoPlan("child"));
@@ -358,15 +339,15 @@ public sealed class ProjectedCapabilityInvocationProviderTests
             var child = DeclaredApplication(EchoPlan("child"));
             var request = new JsonObject { ["request"] = corpus["request"]!.DeepClone() };
             var assertion = vector["assertion"]!.GetValue<string>();
+            // The canonical-digest, inline-parity and reference-missing vectors run
+            // in the conformance suites canonical-document-digest.v1 and
+            // projected-capability-invocation.v1; the vectors that need a host
+            // resolver stay here until a suite can declare one.
+            if (assertion is "canonical-digest" or "inline-outcome"
+                || (assertion == "refusal" && vector["refusalCode"]!.GetValue<string>().EndsWith("_REFERENCE_MISSING", StringComparison.Ordinal)))
+                continue;
             switch (assertion)
             {
-                case "inline-outcome":
-                {
-                    var outcome = await new ProjectedConsumerPlatform().InvokeBindingV2Async(
-                        Configuration(child), request.DeepClone(), "execution:test", CancellationToken.None);
-                    Assert.True(JsonNode.DeepEquals(outcome, corpus["inlineOutcome"]), vectorId);
-                    break;
-                }
                 case "reference-equivalence":
                 {
                     var platform = new ProjectedConsumerPlatform(resolveDeclaredApplication: (_, _, _) =>
@@ -425,8 +406,9 @@ public sealed class ProjectedCapabilityInvocationProviderTests
                                 ReferenceConfiguration(Reference("fixture:child", child), BindingDigest(child)),
                                 request.DeepClone(), "execution:test", CancellationToken.None);
                         }
-                        else if (code.EndsWith("_CYCLE", StringComparison.Ordinal))
+                        else
                         {
+                            Assert.EndsWith("_CYCLE", code);
                             var document = DeclaredApplication(EchoPlan("child"), new JsonObject
                             {
                                 ["b.json"] = new JsonObject
@@ -444,21 +426,8 @@ public sealed class ProjectedCapabilityInvocationProviderTests
                                 ReferenceConfiguration(Reference("fixture:a", document), BindingDigest(child)),
                                 request.DeepClone(), "execution:test", CancellationToken.None);
                         }
-                        else
-                        {
-                            Assert.EndsWith("_REFERENCE_MISSING", code);
-                            await new ProjectedConsumerPlatform().InvokeBindingV2Async(
-                                ReferenceConfiguration(Reference("fixture:child", child), BindingDigest(child)),
-                                request.DeepClone(), "execution:test", CancellationToken.None);
-                        }
                     });
                     Assert.Contains(code, failure.Message, StringComparison.Ordinal);
-                    break;
-                }
-                case "canonical-digest":
-                {
-                    var observed = CanonicalDocumentDigest.Sha256(vector["document"]!);
-                    Assert.Equal(vector["digest"]!.GetValue<string>(), observed);
                     break;
                 }
                 default:
@@ -498,18 +467,5 @@ public sealed class ProjectedCapabilityInvocationProviderTests
             new JsonObject { ["request"] = new JsonObject { ["value"] = 5 } }, context, CancellationToken.None);
         Assert.Equal(5, outcome.OutcomeValue!["result"]!["value"]!.GetValue<int>());
         Assert.Equal("fixture:child", resolved.Single().Ref);
-    }
-
-    [Fact]
-    public async Task An_application_ref_combined_with_an_inline_declaration_is_invalid()
-    {
-        var child = DeclaredApplication(EchoPlan("child"));
-        var platform = new ProjectedConsumerPlatform(resolveDeclaredApplication: (_, _, _) =>
-            ValueTask.FromResult<JsonObject?>(child));
-        var configuration = Configuration(child);
-        configuration["applicationRef"] = Reference("fixture:child", child);
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            platform.InvokeBindingV2Async(configuration, new JsonObject(), "execution:test", CancellationToken.None).AsTask());
-        Assert.Contains("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID", failure.Message);
     }
 }

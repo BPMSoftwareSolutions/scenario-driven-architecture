@@ -9,10 +9,25 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 /** Dependency-free canonical JSON mechanics for Java consumers. */
 public final class JsonDocuments {
     private JsonDocuments() {}
+
+    // Keep the integer value model (Long) even for -0. Only this token needs its own
+    // boxed identity: ordinary boxed zero is shared with parsed and computed values.
+    @SuppressWarnings("removal")
+    private static final Long NEGATIVE_ZERO = new Long(0);
+
+    private static final class ParsedDecimal extends BigDecimal {
+        private final String token;
+
+        ParsedDecimal(String token) {
+            super(token);
+            this.token = token;
+        }
+    }
 
     public static Object read(Path path) throws IOException {
         return parse(Files.readString(path));
@@ -28,22 +43,31 @@ public final class JsonDocuments {
 
     public static String canonicalize(Object value) {
         StringBuilder output = new StringBuilder();
-        writeCanonical(value, output, true);
+        write(value, output, true, JsonDocuments::writeString);
         return output.toString();
     }
 
     /** Compact JSON with object members in their own order. */
     public static String compact(Object value) {
+        return compact(value, JsonDocuments::writeString);
+    }
+
+    /** Compact JSON with source number tokens and the consumer's string quoting for keys and values. */
+    public static String compact(Object value, BiConsumer<String, StringBuilder> quote) {
         StringBuilder output = new StringBuilder();
-        writeCanonical(value, output, false);
+        write(value, output, false, quote);
         return output.toString();
     }
 
-    private static void writeCanonical(Object value, StringBuilder output, boolean sorted) {
+    private static void write(Object value, StringBuilder output, boolean canonical, BiConsumer<String, StringBuilder> quote) {
         if (value == null) {
             output.append("null");
         } else if (value instanceof String text) {
-            writeString(text, output);
+            quote.accept(text, output);
+        } else if (!canonical && value == NEGATIVE_ZERO) {
+            output.append("-0");
+        } else if (!canonical && value instanceof ParsedDecimal decimal) {
+            output.append(decimal.token);
         } else if (value instanceof Boolean || value instanceof Byte || value instanceof Short
             || value instanceof Integer || value instanceof Long || value instanceof BigDecimal) {
             output.append(value);
@@ -56,16 +80,16 @@ public final class JsonDocuments {
         } else if (value instanceof Map<?, ?> map) {
             output.append('{');
             List<Map.Entry<?, ?>> entries = new ArrayList<>(map.entrySet());
-            if (sorted) entries.sort(Comparator.comparing(entry -> String.valueOf(entry.getKey())));
+            if (canonical) entries.sort(Comparator.comparing(entry -> String.valueOf(entry.getKey())));
             for (int index = 0; index < entries.size(); index++) {
                 if (index > 0) output.append(',');
                 Map.Entry<?, ?> entry = entries.get(index);
                 if (!(entry.getKey() instanceof String key)) {
                     throw new IllegalArgumentException("JSON object keys must be strings");
                 }
-                writeString(key, output);
+                quote.accept(key, output);
                 output.append(':');
-                writeCanonical(entry.getValue(), output, sorted);
+                write(entry.getValue(), output, canonical, quote);
             }
             output.append('}');
         } else if (value instanceof Iterable<?> values) {
@@ -74,7 +98,7 @@ public final class JsonDocuments {
             for (Object item : values) {
                 if (!first) output.append(',');
                 first = false;
-                writeCanonical(item, output, sorted);
+                write(item, output, canonical, quote);
             }
             output.append(']');
         } else {
@@ -209,13 +233,13 @@ public final class JsonDocuments {
             }
             if (take('e') || take('E')) {
                 decimal = true;
-                take('+');
-                take('-');
+                if (!take('+')) take('-');
                 digits();
             }
             if (start == index) throw error("expected JSON value");
             String encoded = source.substring(start, index);
-            if (decimal) return new BigDecimal(encoded);
+            if (decimal) return new ParsedDecimal(encoded);
+            if (encoded.equals("-0")) return NEGATIVE_ZERO;
             try {
                 return Long.parseLong(encoded);
             } catch (NumberFormatException overflow) {
@@ -227,7 +251,7 @@ public final class JsonDocuments {
 
         private void digits() {
             int start = index;
-            while (!atEnd() && Character.isDigit(source.charAt(index))) index++;
+            while (!atEnd() && source.charAt(index) >= '0' && source.charAt(index) <= '9') index++;
             if (start == index) throw error("expected digit");
         }
 

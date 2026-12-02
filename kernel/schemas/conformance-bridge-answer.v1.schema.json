@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/kernel/conformance-bridge-answer.v1.schema.json",
   "title": "Conformance bridge answer",
-  "description": "One line of newline-delimited JSON a target's bridge writes for each request. value: the provider returned; a language-level absence (undefined) anywhere inside it is encoded as {\"$undefined\": true}, which never equals a declared value. refusal: the provider refused; the code is the refusal's own code member, else the leading upper-case code of its message, else its type name. A value or refusal carries calls when the step declared stub collaborators. released: the instance ended. fault: the bridge could not do what was asked (an unbound operation, a provider that does not resolve, a malformed request); a fault is never a conformance outcome.",
+  "description": "One line of newline-delimited JSON (a line ends at a line feed and nowhere else; U+2028 and U+2029 are written escaped, since some line readers break at them) a target's bridge writes for each request. value: the provider returned; a language-level absence (undefined) anywhere inside it is encoded as {\"$undefined\": true}, which never equals a declared value. refusal: the provider refused; the code is the refusal's own code member, else the leading upper-case code of its message, else its type name. A value or refusal carries calls when the step declared stub collaborators. released: the instance ended. fault: the bridge could not do what was asked (an unbound operation, a provider that does not resolve, a malformed request); a fault is never a conformance outcome.",
   "oneOf": [
     {
       "title": "value",
