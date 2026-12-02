@@ -96,7 +96,7 @@ A native test whose subject is a path a
 [violation ledger](../governance/kernel-violation-ledger.v1.json) entry lists
 is part of that entry's debt. It is decided once, here, for every such test:
 
-- **It is not converted into an SDA suite.** Data access, SQL sessions and
+- **Its host-bound behavior is not converted into an SDA suite.** Data access, SQL sessions and
   grants, credential custody, filesystem and process ports belong to the host
   (ADR-0016, ADR-0019); a suite would make the violation part of SDA's
   conformance.
@@ -109,11 +109,20 @@ is part of that entry's debt. It is decided once, here, for every such test:
 - **A test never run in CI guards nothing.** It is removed with its reason in §4.
 - A test that reaches a ledgered surface only through a resolver path is not
   covered here: its resolver behavior is converted with stub collaborators.
+- **The entry's exit criteria draw the line inside a ledgered file.** What they
+  say SDA keeps is converted like any kernel behavior, even while it lives in a
+  ledgered file: the generic resolver path, result, effect and refusal
+  envelopes, observation and effect classification, provider resolution,
+  credential references and contracts (KV-001: "conformance covers the generic
+  resolver path and refusal envelopes"). The request-named refusal and output
+  suites are that. What moves to the host (SQL sessions and grants, vault
+  custody, filesystem, HTTP and process effects) stays native.
 
 The same surface is the same violation in every language. On 2026-12-02 the
 unledgered twins of KV-001 paths joined KV-001: java `DeclaredChange`,
 `ExecuteDeclaredChange` and `ResidentDelivery`, python `execute_declared_change`,
-node `execute-declared-change`, and the four declared-change graph provider
+node `execute-declared-change`, java `RequestNamedCapabilityInvocationProvider`,
+and the four declared-change graph provider
 adapters, which carry the SQL grant vocabulary (`grantExecuteOn`) into a declared
 change. The resident loop (R1–R6) is therefore ledgered in every kernel that
 embodies it, and its tests are ledgered-surface tests.
