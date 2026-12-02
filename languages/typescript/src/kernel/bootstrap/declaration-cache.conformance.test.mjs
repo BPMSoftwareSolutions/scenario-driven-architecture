@@ -13,10 +13,10 @@ import { createResidentReadSession, DECLARATION_GENERATION_COLUMN, REVERT_IMPERS
 import { invokeDeclaredCapabilityInSession } from './invocation-boot.mjs';
 
 // The resolver's declaration cache (docs/request-declaration-generation-cache.md,
-// section 5): the shared corpus replayed against a counting source double, the
-// evidence shape every language reports, mutation isolation, the resident
-// session's generation source, and cached-versus-uncached equivalence through
-// the declared invocation boot.
+// section 5). The corpus and the cache's own rules are
+// conformance/suites/declaration-cache.v1.json; what stays here is the declared
+// service level's references, the resident session's generation source (KV-001)
+// and cached-versus-uncached equivalence through the declared invocation boot.
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
 const readJson = name => JSON.parse(fs.readFileSync(path.join(REPOSITORY_ROOT, name), 'utf8'));
@@ -94,18 +94,6 @@ test('the declared service level references only declared indicators, population
   }
   const measured = [...JSON.stringify(level).matchAll(/declarations\.([A-Za-z]+)/g)].map(match => match[1]);
   for (const member of measured) assert.ok(member in corpus.evidenceShape, `declarations.${member}`);
-});
-
-test('supplied mechanics are returned as supplied on a hit', async () => {
-  const cache = createDeclarationCache();
-  const source = countingSource();
-  const mechanics = coherent([[]]);
-  for (const _ of [1, 2]) {
-    const query = source.envelopeQuery();
-    bindDeclarations(query, cache.begin({ declarationGeneration: 'g1' }));
-    const bundle = await readAuthority({ capabilityId: 'alpha' }, { query, documents: false, retainObjects: false, mechanics });
-    assert.equal(bundle.mechanics, mechanics);
-  }
 });
 
 // ---- The resident session reports the generation from its reuse row. ----

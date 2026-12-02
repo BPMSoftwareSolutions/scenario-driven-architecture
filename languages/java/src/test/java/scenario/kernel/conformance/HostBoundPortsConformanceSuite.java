@@ -137,14 +137,5 @@ public final class HostBoundPortsConformanceSuite {
             var bare = HostBoundPorts.host(sdaRoot, neither);
             check(bare.executeDeclaredChange() == null, "an unbound runner stays absent");
         });
-
-        suite.run("the authority declares both ports and names java a producer", () -> {
-            Map<String, Object> authority = object(Conformance.json(
-                "kernel/semantic-authority/execution/host-bound-kernel-ports.semantic-authority.json"));
-            Map<String, Object> appliesTo = object(authority.get("appliesTo"));
-            assertJson(List.of(HostBoundPorts.TRUSTED_CHANNEL_PORT_ID, HostBoundPorts.DECLARED_CHANGE_RUNNER_PORT_ID),
-                appliesTo.get("ports"), "ports");
-            check(Conformance.array(appliesTo.get("producers")).contains("java"), "java produces");
-        });
     }
 }

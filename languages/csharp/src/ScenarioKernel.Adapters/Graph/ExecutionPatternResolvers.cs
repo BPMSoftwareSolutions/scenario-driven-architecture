@@ -54,10 +54,14 @@ public sealed record PatternOutcome(
     string Disposition = "completed",
     IReadOnlyList<string>? Routes = null);
 
+/// <summary>
+/// Steps one cell with an input. <paramref name="options"/> is null unless the
+/// resolver declares some (a fold's <c>iterationId</c>).
+/// </summary>
 public delegate ValueTask<PatternOutcome> PatternStep(
     string cellId,
     JsonNode? input,
-    string? iterationId = null);
+    JsonObject? options = null);
 
 public delegate ValueTask<IReadOnlyList<PatternOutcome>> PatternStepMany(
     IReadOnlyList<string> cellIds,
@@ -112,6 +116,29 @@ public static class ExecutionPatternResolvers
             "for-each" => ExecuteForEach(pattern, input, context),
             _ => throw new InvalidOperationException($"UNDECLARED_EXECUTION_PATTERN: '{pattern.PatternType}'.")
         };
+
+    /// <summary>
+    /// Dispatches a declared pattern instance, as its JSON, to its pattern type's
+    /// resolver through a walker's step, stepMany and cancelled, and answers the
+    /// outcome as JSON: value, disposition, routes, and variant when there is one.
+    /// </summary>
+    public static async ValueTask<JsonObject> ExecutePatternAsync(
+        JsonNode? instance,
+        JsonNode? input,
+        PatternStep step,
+        PatternStepMany? stepMany = null,
+        Func<bool>? cancelled = null)
+    {
+        var outcome = await ExecuteAsync(ExecutionPatternJson.Read(instance), input, new ExecutionPatternContext(step, stepMany, cancelled));
+        var json = new JsonObject
+        {
+            ["value"] = outcome.Value?.DeepClone(),
+            ["disposition"] = outcome.Disposition,
+            ["routes"] = new JsonArray((outcome.Routes ?? []).Select(route => (JsonNode?)JsonValue.Create(route)).ToArray())
+        };
+        if (outcome.Variant is not null) json["variant"] = outcome.Variant;
+        return json;
+    }
 
     public static ValueTask<PatternOutcome> ExecuteSequence(
         ExecutionPattern pattern,
@@ -301,7 +328,7 @@ public static class ExecutionPatternResolvers
             var outcome = await context.Step(
                 forEach.BodyCellId,
                 array[index]?.DeepClone(),
-                $"fold:{index}");
+                new JsonObject { ["iterationId"] = $"fold:{index}" });
             results.Add(outcome.Value?.DeepClone());
         }
         return new PatternOutcome(results, "SUCCESS", Completed);
@@ -430,6 +457,10 @@ public static class ExecutionPatternCodegenResolvers
             "recurrence" => EmitRecurrence(pattern, new CodegenPatternContext(language, operationRef)),
             _ => throw new InvalidOperationException($"CODEGEN_PATTERN_UNSUPPORTED: '{pattern.PatternType}'.")
         };
+
+    /// <summary>Emits a declared pattern instance, as its JSON, through its pattern type's codegen resolver.</summary>
+    public static string EmitPattern(JsonNode? instance, string language, Func<string, string> operationRef) =>
+        Emit(ExecutionPatternJson.Read(instance), language, operationRef);
 
     public static string EmitSequence(ExecutionPattern pattern, CodegenPatternContext context)
     {

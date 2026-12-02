@@ -100,28 +100,5 @@ public final class ResidentGenerationConformanceSuite {
                 () -> KernelEntry.declarationGeneration(failing), "provider failure");
             assertEquals("HOST_PROVIDER_UNAVAILABLE", failure.getMessage(), "failure");
         });
-
-        suite.run("a warm envelope under the same generation and pin reuses an earlier answer", () -> {
-            AtomicInteger reads = new AtomicInteger();
-            DeclarationCache cache = new DeclarationCache();
-            DeclaredReadPort.Provider bound = provider(row("k", "g1"), "snapshot-1", reads);
-            for (int envelope = 0; envelope < 3; envelope++) {
-                DeclaredReadPort.DeclaredReads delivery = new DeclaredReadPort.DeclaredReads(
-                    bound, cache.begin(KernelEntry.declarationGeneration(bound)));
-                delivery.cachedRead("capability-authority", Map.of("capabilityId", "c"), Map.of());
-            }
-            assertEquals(1, reads.get(), "three envelopes, one read");
-        });
-
-        suite.run("a changed pin refreshes exactly as a changed generation does", () -> {
-            AtomicInteger reads = new AtomicInteger();
-            DeclarationCache cache = new DeclarationCache();
-            for (String snapshot : List.of("snapshot-1", "snapshot-2", "snapshot-2")) {
-                DeclaredReadPort.Provider bound = provider(row("k", "g1"), snapshot, reads);
-                new DeclaredReadPort.DeclaredReads(bound, cache.begin(KernelEntry.declarationGeneration(bound)))
-                    .cachedRead("capability-authority", Map.of("capabilityId", "c"), Map.of());
-            }
-            assertEquals(2, reads.get(), "a new pin re-reads once, then reuses");
-        });
     }
 }

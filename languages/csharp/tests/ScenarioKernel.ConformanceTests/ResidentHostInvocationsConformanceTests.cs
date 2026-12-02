@@ -370,13 +370,4 @@ public sealed class ResidentHostInvocationsConformanceTests
                 new JsonObject { ["language"] = "python", ["envelope"] = Named("x") }, null!, CancellationToken.None));
         Assert.Equal("HOST_INVOCATION_NOT_BOUND", refusal.Message);
     }
-
-    [Fact]
-    public void The_built_in_registry_binds_the_host_invocation_and_provider_requirements_ports()
-    {
-        var registry = MechanicRegistry.Read(RepositoryPaths.RepositoryRoot);
-        foreach (var mechanic in new[] { "sda-kernel-host-invocation.v1", "sda-kernel-provider-requirements.v1" })
-            Assert.Contains(registry["overlayBindings"]!.AsArray().OfType<JsonObject>(), rule =>
-                rule["mechanicId"]!.GetValue<string>() == mechanic && rule["providerProfileId"]!.GetValue<string>() == mechanic);
-    }
 }

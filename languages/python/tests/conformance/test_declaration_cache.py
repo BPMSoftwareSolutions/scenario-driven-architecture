@@ -1,8 +1,7 @@
 """The resolver's declaration cache (docs/request-declaration-generation-cache.md, section 5).
 
 The corpus and the cache's own rules are conformance/suites/declaration-cache.v1.json.
-What stays here reaches the cache through the authority reader's supplied
-mechanics, the resident session's generation source (KV-001) and the
+What stays here is the resident session's generation source (KV-001) and the
 cached-versus-uncached equivalence through the declared compile seam.
 """
 
@@ -82,19 +81,6 @@ class _CountingSource:
             raise RuntimeError("DECLARATION_CACHE_READ_NOT_DECLARED:" + read_id)
 
         return DataAccess(authority={}, read=read, declarations=declarations)
-
-
-def test_supplied_mechanics_are_returned_as_supplied_on_a_hit() -> None:
-    cache = DeclarationCache()
-    source = _CountingSource()
-    mechanics = {"recordsets": [[]], **_IDENTITY}
-    for _ in range(2):
-        declarations = cache.begin({"declarationGeneration": "g1"})
-        bundle = read_authority(
-            source.data_access(declarations), {"capabilityId": "alpha"},
-            retain_objects=False, documents=False, mechanics=mechanics,
-        )
-        assert bundle.mechanics is mechanics
 
 
 # ---- The resident session reports the generation from its reuse row. ----

@@ -9,9 +9,6 @@
       "conformance/corpus/provider-requirements/provider-requirements.v1.json"
     ]
   },
-  "contracts": {
-    "input": "https://schemas.scenario-driven.dev/kernel/provider-requirements-request.v1.schema.json"
-  },
   "comparison": {
     "value": "json-value",
     "refusal": "code"

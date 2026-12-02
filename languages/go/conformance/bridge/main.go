@@ -39,6 +39,8 @@ var exports = map[string]any{
 	"platform.NewTransformationProgram":      platform.NewTransformationProgram,
 	"platform.LoadTransformationProgram":     platform.LoadTransformationProgram,
 	"platform.CompileSemanticExecutionGraph": platform.CompileSemanticExecutionGraph,
+	"platform.ExecuteScenario":               platform.ExecuteScenario,
+	"platform.ExecuteGeneratedScenario":      platform.ExecuteGeneratedScenario,
 	"io.Copy":                                io.Copy,
 	"os.ReadFile":                            os.ReadFile,
 	"regexp.MustCompile":                     regexp.MustCompile,

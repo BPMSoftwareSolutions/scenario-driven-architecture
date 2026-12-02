@@ -42,8 +42,8 @@
     {
       "id": "served-copies-are-not-observed",
       "question": "A hit serves a copy, so a caller's change to what it was served cannot reach the cache. Is that a vector?",
-      "ruling": "No. A step answers JSON values, which no caller can change; that a hit serves the value its generation first read, whatever the source answers now, is a vector.",
-      "rationale": "Copy isolation is reference identity, not observable as JSON (as the compiled-plan cache's caller ownership)."
+      "ruling": "Not yet. A step answers JSON values, which no caller can change; that a hit serves the value its generation first read, whatever the source answers now, is a vector. A caller changing a served value and the next envelope answering it unchanged needs a kept result, which waits for the kept-result protocol (docs/testing.md section 3, the caller-ownership candidate).",
+      "rationale": "Aliasing is not observable as a JSON answer; its consequence is, once a result can be kept across steps."
     }
   ],
   "vectors": [

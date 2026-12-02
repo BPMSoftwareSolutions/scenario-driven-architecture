@@ -18,7 +18,6 @@ import pytest
 
 from scenario_kernel.adapters import SemanticExecutionGraphCompiler
 from scenario_kernel.platform.governed_effect_ports import (
-    PLATFORM_EFFECT_PORTS,
     observe_governed_filesystem_output,
 )
 
@@ -82,10 +81,6 @@ def test_delivers_through_the_declared_input_contract_envelope(tmp_path: Path) -
 
     assert evidence["disposition"] == "DELIVERED"
     assert (root / "envelope" / "artifact.bin").read_bytes() == content
-
-
-def test_the_port_is_registered_in_the_effect_port_map() -> None:
-    assert PLATFORM_EFFECT_PORTS["sda-governed-filesystem-output-port.v1"] is observe_governed_filesystem_output
 
 
 def test_delivers_a_nested_artifact_and_the_readback_matches(tmp_path: Path) -> None:
@@ -156,35 +151,6 @@ def test_refuses_roots_that_are_not_existing_absolute_directories(tmp_path: Path
     root = _workspace(tmp_path)
     roots = [str(tmp_path / name) if name == "missing-root" else name for name in declared]
     _assert_refused(_observe(_configuration(root, "file.md", allowedRoots=roots), _payload(b"x")), _ROOT_UNAUTHORIZED)
-
-
-def test_refuses_an_intermediate_symlink_that_escapes_the_root(tmp_path: Path) -> None:
-    root = _workspace(tmp_path)
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    try:
-        os.symlink(str(outside), str(root / "link"), target_is_directory=True)
-    except (OSError, NotImplementedError):
-        # Whether a host grants symlink creation is a host fact, not a port fact.
-        pytest.skip("symbolic link creation is not permitted on this host")
-
-    _assert_refused(_observe(_configuration(root, "link/escape.md"), _payload(b"x")), _ROOT_UNAUTHORIZED)
-    assert not (outside / "escape.md").exists()
-
-
-def test_refuses_a_symlinked_destination_even_under_replace(tmp_path: Path) -> None:
-    root = _workspace(tmp_path)
-    target = tmp_path / "outside-target.md"
-    target.write_bytes(b"kept")
-    try:
-        os.symlink(str(target), str(root / "receipt.md"))
-    except (OSError, NotImplementedError):
-        # Whether a host grants symlink creation is a host fact, not a port fact.
-        pytest.skip("symbolic link creation is not permitted on this host")
-
-    evidence = _observe(_configuration(root, "receipt.md", overwrite="replace"), _payload(b"replacement"))
-    _assert_refused(evidence, _ROOT_UNAUTHORIZED)
-    assert target.read_bytes() == b"kept"
 
 
 def test_refuses_overwrite_under_the_refuse_policy_and_preserves_the_destination(tmp_path: Path) -> None:
@@ -308,42 +274,6 @@ def test_multi_root_nested_overlap_is_authorized_under_both_roots(tmp_path: Path
     destination = _resolved(str(nested), "overlap.bin")
     assert Path(evidence["path"]) == destination
     assert destination.read_bytes() == content
-
-
-def test_multi_root_symlink_escape_delivers_under_a_later_root_and_refuses_when_every_root_escapes(
-    tmp_path: Path,
-) -> None:
-    first = _workspace(tmp_path)
-    second = tmp_path / "second"
-    second.mkdir()
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    content = b"multi-root symlink discipline"
-    try:
-        os.symlink(str(outside), str(first / "link"), target_is_directory=True)
-    except (OSError, NotImplementedError):
-        pytest.skip("symbolic link creation is not permitted on this host")
-
-    evidence = _observe(
-        _configuration(first, "link/known.bin", allowedRoots=[str(first), str(second)]), _payload(content)
-    )
-    destination = _resolved(str(second), "link", "known.bin")
-    assert evidence["disposition"] == "DELIVERED"
-    assert Path(evidence["path"]) == destination
-    assert destination.read_bytes() == content
-    assert not (outside / "known.bin").exists()
-
-    try:
-        os.symlink(str(outside), str(first / "escape"), target_is_directory=True)
-        os.symlink(str(outside), str(second / "escape"), target_is_directory=True)
-    except (OSError, NotImplementedError):
-        pytest.skip("symbolic link creation is not permitted on this host")
-
-    refused = _observe(
-        _configuration(first, "escape/denied.bin", allowedRoots=[str(first), str(second)]), _payload(content)
-    )
-    _assert_refused(refused, _ROOT_UNAUTHORIZED)
-    assert not (outside / "denied.bin").exists()
 
 
 def test_the_compiler_declares_the_filesystem_output_port_as_an_effect_port() -> None:

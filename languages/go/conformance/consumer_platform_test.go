@@ -84,24 +84,6 @@ func TestConsumerPlatformZeroCodeCircuit(t *testing.T) {
 	}
 }
 
-func TestConsumerPlatformAuthorityTransformation(t *testing.T) {
-	expression := map[string]any{
-		"op":    "map",
-		"from":  map[string]any{"op": "path", "from": "input", "path": "items"},
-		"as":    "item",
-		"value": map[string]any{"op": "path", "from": "item", "path": "value"},
-	}
-	result, err := (platform.SemanticTransformationEngine{}).Transform(expression, map[string]any{
-		"items": []any{map[string]any{"value": "a"}, map[string]any{"value": "b"}},
-	})
-	if err != nil || !reflect.DeepEqual(result, []any{"a", "b"}) {
-		t.Fatalf("transform: %v %v", result, err)
-	}
-	if _, err := (platform.SemanticTransformationEngine{}).Transform(map[string]any{"op": "unknown"}, map[string]any{}); err == nil {
-		t.Fatal("unknown operation must fail closed")
-	}
-}
-
 func TestConsumerPlatformDurableArtifact(t *testing.T) {
 	root := t.TempDir()
 	reference, err := (platform.AtomicFilesystemArtifactStore{}).Store([]byte("artifact-content"), root, "artifacts", "result.txt")

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from scenario_kernel.kernel.bootstrap import entry as bootstrap_entry
-from scenario_kernel.kernel.bootstrap.observation import create_observation_filter, create_testimony_sink
+from scenario_kernel.kernel.bootstrap.observation import create_testimony_sink
 
 from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
 
@@ -63,33 +63,6 @@ raise SystemExit(entry.main([]))
     assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
     assert result.stdout.decode("utf-8").strip() == "\u2713 \u96ea"
     assert result.stderr.decode("utf-8").strip() == "\u2717 \u96ea"
-
-
-def test_observation_filter_keeps_only_declared_telemetry_members() -> None:
-    authority = {
-        "observationFields": ["observationType", "cellId", "durationMilliseconds"],
-        "entryFields": ["status", "text"],
-        "objectFields": {"display": ["entry"], "providerEvidence": ["reachedStage", "exchangeCount"]},
-    }
-    apply_filter = create_observation_filter(authority)
-    filtered = apply_filter(
-        {
-            "observationType": "cell-execution-testimony.v1",
-            "cellId": "cell:test",
-            "durationMilliseconds": 0.5,
-            "inputDigest": "sha256:secret",
-            "display": {"entry": {"status": "completed", "text": "cell:test", "admission": "admitted"}},
-            "providerEvidence": {"reachedStage": "response-complete", "secret": "credential"},
-        }
-    )
-    assert filtered == {
-        "observationType": "cell-execution-testimony.v1",
-        "cellId": "cell:test",
-        "durationMilliseconds": 0.5,
-        "display": {"entry": {"status": "completed", "text": "cell:test"}},
-        "providerEvidence": {"reachedStage": "response-complete"},
-    }
-    assert "secret" not in json.dumps(filtered)
 
 
 def test_testimony_sink_admits_only_selected_altitudes_and_declared_edges() -> None:

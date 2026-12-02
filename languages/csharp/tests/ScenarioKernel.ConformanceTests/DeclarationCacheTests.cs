@@ -9,9 +9,8 @@ namespace ScenarioKernel.ConformanceTests;
 /// <summary>
 /// The resolver's declaration cache (docs/request-declaration-generation-cache.md,
 /// section 5). The corpus and the cache's own rules are
-/// conformance/suites/declaration-cache.v1.json; what stays here reaches the
-/// cache through the authority reader's supplied mechanics, the resident
-/// session's generation source (KV-001), and cached-versus-uncached
+/// conformance/suites/declaration-cache.v1.json; what stays here is the
+/// resident session's generation source (KV-001) and cached-versus-uncached
 /// equivalence through the declared boot seam.
 /// </summary>
 public sealed class DeclarationCacheTests
@@ -88,25 +87,6 @@ public sealed class DeclarationCacheTests
                 default:
                     throw new InvalidOperationException("DECLARATION_CACHE_READ_NOT_DECLARED:" + statement);
             }
-        }
-    }
-
-    [Fact]
-    public async Task Supplied_mechanics_are_returned_as_supplied_on_a_hit()
-    {
-        var cache = new DeclarationCache();
-        var source = new CountingSource();
-        var generation = new JsonObject { ["declarationGeneration"] = "g1" };
-        var mechanics = new JsonObject { ["recordsets"] = new JsonArray(), ["snapshotId"] = "snapshot:declaration-cache",
-            ["projectionDigest"] = "sha256:" + new string('0', 64), ["viewDefinitionDigest"] = "sha256:" + new string('1', 64) };
-
-        foreach (var _ in new[] { 1, 2 })
-        {
-            var dataAccess = await source.DataAccessAsync();
-            dataAccess.Declarations = cache.Begin((JsonObject)generation.DeepClone());
-            var bundle = await AuthorityRead.ReadAuthorityAsync(dataAccess, new JsonObject { ["capabilityId"] = "alpha" },
-                retainObjects: false, documents: false, mechanics: mechanics);
-            Assert.Same(mechanics, bundle.Mechanics);
         }
     }
 
