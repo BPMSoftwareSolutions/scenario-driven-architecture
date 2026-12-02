@@ -177,8 +177,8 @@ Conformance references that do not resolve on disk are recorded debt; they are n
 | CONFORMANCE_REF_MISSING | sda-authority-transformation-port.v1 | python | tools/tests/consumer-projection/python-consumer-projection.test.js |
 | CONFORMANCE_REF_MISSING | sda-bounded-base64-byte-digest-port.v1 | node | languages/typescript/runtimes/node/bounded-base64-byte-digest-port.conformance.test.mjs |
 | CONFORMANCE_REF_MISSING | sda-canonical-capability-feature-resolution-port.v1 | node | languages/typescript/runtimes/node/canonical-capability-feature-resolution-port.conformance.test.mjs |
+| CONFORMANCE_REF_MISSING | sda-credential-vault-port.v1 | node | languages/typescript/runtimes/node/secret-vault.conformance.test.mjs |
 | CONFORMANCE_REF_MISSING | sda-csharp-admitted-consumer-platform.v1 | csharp | languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs |
-| CONFORMANCE_REF_MISSING | sda-csharp-consumer-runtime.v1 | csharp | languages/csharp/tests/ScenarioKernel.ConformanceTests/ExecutionVectorFixtureTests.cs |
 | CONFORMANCE_REF_MISSING | sda-csharp-declarative-consumer-mechanics.v1 | csharp | languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs |
 | CONFORMANCE_REF_MISSING | sda-csharp-filesystem-artifact-store.v1 | csharp | languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs |
 | CONFORMANCE_REF_MISSING | sda-csharp-in-memory-authority-resolver.v1 | csharp | languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs |

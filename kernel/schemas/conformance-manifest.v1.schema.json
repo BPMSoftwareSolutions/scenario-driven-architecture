@@ -112,6 +112,13 @@
       "items": {
         "$ref": "#/$defs/files"
       }
+    },
+    "copies": {
+      "description": "Documents kept in more than one home, each copy held to be one document with the others.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/copies"
+      }
     }
   },
   "examples": [
@@ -277,6 +284,60 @@
           ]
         }
       }
+    },
+    "copies": {
+      "description": "One document kept in several homes. Every copy, less its marker member, is the same JSON value as the canonical document; with no canonical, every copy is the same JSON value as every other. A declared marker is the member each copy carries naming the canonical's repository path. The group holds at least two documents.",
+      "type": "object",
+      "required": [
+        "copies",
+        "description"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "canonical": {
+          "type": "string",
+          "minLength": 1
+        },
+        "copies": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "marker": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "dependentRequired": {
+        "marker": [
+          "canonical"
+        ]
+      },
+      "examples": [
+        {
+          "canonical": "kernel/schemas/sfx-kernel-acceptance.v1.schema.json",
+          "copies": [
+            "languages/typescript/src/kernel/install/sfx-kernel-acceptance.v1.schema.json"
+          ],
+          "marker": "x-projected-from",
+          "description": "The acceptance receipt schema, projected into the node installer's home."
+        },
+        {
+          "copies": [
+            "languages/python/src/scenario_kernel/kernel/install/sfx-kernel-install-manifest.v1.schema.json",
+            "languages/typescript/src/kernel/install/sfx-kernel-install-manifest.v1.schema.json"
+          ],
+          "description": "The install manifest schema, one document in each installer's home."
+        }
+      ]
     }
   }
 }

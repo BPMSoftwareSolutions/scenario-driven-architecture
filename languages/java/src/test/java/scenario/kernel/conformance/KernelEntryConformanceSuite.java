@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import java.util.function.UnaryOperator;
 import scenario.kernel.adapters.JsonDocuments;
 import scenario.kernel.kernel.bootstrap.DisplayOutput;
 import scenario.kernel.kernel.bootstrap.KernelEntry;
@@ -192,24 +191,6 @@ public final class KernelEntryConformanceSuite {
                     () -> RuntimeConfiguration.readRuntimeConfiguration(config), refused);
                 assertEquals("RUNTIME_CONFIGURATION_REJECTED", rejected.getMessage(), refused);
             }
-        });
-
-        suite.run("the observation filter keeps only declared telemetry members", () -> {
-            Map<String, Object> authority = new LinkedHashMap<>();
-            authority.put("observationFields", List.of("observationType", "cellId", "durationMilliseconds"));
-            authority.put("entryFields", List.of("status", "text"));
-            authority.put("objectFields", Map.of("display", List.of("entry"),
-                "providerEvidence", List.of("reachedStage", "exchangeCount")));
-            UnaryOperator<Map<String, Object>> filter = KernelObservation.createObservationFilter(authority);
-            Map<String, Object> filtered = filter.apply(object(JsonDocuments.parse("""
-                {"observationType":"cell-execution-testimony.v1","cellId":"cell:test","durationMilliseconds":0.5,
-                 "inputDigest":"sha256:secret","display":{"entry":{"status":"completed","text":"cell:test","admission":"admitted"}},
-                 "providerEvidence":{"reachedStage":"response-complete","secret":"credential"}}""")));
-            assertJson(JsonDocuments.parse("""
-                {"observationType":"cell-execution-testimony.v1","cellId":"cell:test","durationMilliseconds":0.5,
-                 "display":{"entry":{"status":"completed","text":"cell:test"}},
-                 "providerEvidence":{"reachedStage":"response-complete"}}"""), filtered, "filtered");
-            check(!JsonDocuments.compact(filtered).contains("secret"), "no undeclared member leaves");
         });
 
         for (String verb : List.of("observe", "unknown-operation")) {

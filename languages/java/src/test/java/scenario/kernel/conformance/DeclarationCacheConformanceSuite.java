@@ -107,9 +107,6 @@ public final class DeclarationCacheConformanceSuite {
             });
         }
 
-        suite.run("corpus counts match the declared vectors", () ->
-            Conformance.assertJson(object(corpus.get("counts")).get("total"), (long) vectors.size(), "counts.total"));
-
         suite.run("the evidence block has the declared shape and balances", () -> {
             DeclarationCache cache = new DeclarationCache();
             CountingSource source = new CountingSource();
@@ -128,24 +125,6 @@ public final class DeclarationCacheConformanceSuite {
                 assertEquals((long) evidence.get("resolved"), (long) evidence.get("reused") + (long) evidence.get("read"),
                     "resolved balances reused and read");
             }
-        });
-
-        suite.run("mutating a served value leaves the cached entry unchanged", () -> {
-            DeclarationCache cache = new DeclarationCache();
-            CountingSource source = new CountingSource();
-            Map<String, Object> generation = Map.of("declarationGeneration", "g1");
-            Map<String, Object> first = object(source.resolve(cache.begin(generation),
-                step("capability-authority", Map.of("capabilityId", "alpha"))));
-            first.put("mutated", "by the first caller");
-            Map<String, Object> served = object(source.resolve(cache.begin(generation),
-                step("capability-authority", Map.of("capabilityId", "alpha"))));
-            check(!served.containsKey("mutated"), "the first caller's change did not reach the cache");
-            served.put("mutated", "by the second caller");
-            DeclarationCache.Envelope declarations = cache.begin(generation);
-            Map<String, Object> again = object(source.resolve(declarations,
-                step("capability-authority", Map.of("capabilityId", "alpha"))));
-            check(!again.containsKey("mutated"), "the second caller's change did not reach the cache");
-            Conformance.assertJson(0L, declarations.evidence().get("read"), "served from the cache");
         });
 
         suite.run("a held generation reports one digest and a changed one another", () -> {

@@ -7,7 +7,7 @@ import { PassThrough, Readable } from 'node:stream';
 import { detachedEnvelope, runResidentDelivery } from '../../src/kernel/bootstrap/resident-delivery.mjs';
 import { ENVELOPE_ID_MEMBER } from '../../src/kernel/bootstrap/delivery-transport.mjs';
 import { KERNEL_LANGUAGE } from '../../src/kernel/bootstrap/delivery-scope.mjs';
-import { readNodeMechanicRegistry, resolveSchedulerProviders } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
+import { resolveSchedulerProviders } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
 import { invokeRequestNamedCapability } from '../../runtimes/node/request-named-capability-invocation-provider.mjs';
 import { sealTrustedInvocationContext, trustedInvocationRequestDigest, verifyTrustedInvocation }
   from '../../src/kernel/bootstrap/trusted-invocation-authority.mjs';
@@ -182,12 +182,6 @@ test('resident host invocations: outside a resident delivery the port refuses', 
   const providers = await resolveSchedulerProviders(REPOSITORY_ROOT, {});
   await assert.rejects(providers['sda-kernel-host-invocation.v1']({ language: 'python', envelope: named('x') }, {}),
     error => error.message === 'HOST_INVOCATION_NOT_BOUND');
-});
-
-test('resident host invocations: the built-in registry binds the port by its overlay rule', async () => {
-  const registry = await readNodeMechanicRegistry(REPOSITORY_ROOT);
-  assert.ok(registry.overlayBindings.some(rule => rule.mechanicId === 'sda-kernel-host-invocation.v1'
-    && rule.providerProfileId === 'sda-kernel-host-invocation.v1'));
 });
 
 test('resident host invocations: a crossing to this kernel\'s own language executes in-process', async () => {

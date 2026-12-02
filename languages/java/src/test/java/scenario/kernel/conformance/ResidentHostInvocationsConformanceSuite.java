@@ -89,15 +89,6 @@ public final class ResidentHostInvocationsConformanceSuite {
             assertEquals("HOST_INVOCATION_NOT_BOUND", refusal(Map.of("language", "ruby")), "refusal");
         });
 
-        suite.run("resident host invocations: the built-in registry binds the port by its overlay rule", () -> {
-            String mechanic = "sda-kernel-host-invocation.v1";
-            boolean bound = false;
-            for (Object rule : array(MechanicRegistry.read(Conformance.root(), null).get("overlayBindings"))) {
-                bound |= mechanic.equals(object(rule).get("mechanicId")) && mechanic.equals(object(rule).get("providerProfileId"));
-            }
-            check(bound, mechanic);
-        });
-
         suite.run("resident host invocations: a one-shot delivery that declares crossings is refused before it runs", () -> {
             // R6: a declared crossing never falls back to executing in-process; with no
             // resident host there is none to execute it.

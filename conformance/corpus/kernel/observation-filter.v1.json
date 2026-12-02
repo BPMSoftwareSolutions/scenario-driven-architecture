@@ -595,6 +595,38 @@
       ]
     },
     {
+      "vectorId": "display-entry-undeclared-member-not-copied",
+      "purpose": "A display entry keeps only its declared entry members; an undeclared member is never copied.",
+      "configuration": {
+        "$configuration": "canonical"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "display": {
+              "entry": {
+                "status": "observed",
+                "text": "resolved",
+                "undeclaredMember": "never copied"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "display": {
+                "entry": {
+                  "status": "observed",
+                  "text": "resolved"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "vectorId": "provider-evidence-nested-admission",
       "purpose": "Inside providerEvidence, strings, numbers, booleans and null are admitted; undeclared members are ignored.",
       "configuration": {

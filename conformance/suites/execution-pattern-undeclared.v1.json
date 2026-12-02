@@ -1,0 +1,86 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/execution-pattern-undeclared.v1",
+  "operation": "sda-kernel-execution-pattern.v1",
+  "subject": {
+    "meaning": "Pattern instances outside the pattern contract: each is refused, never executed by a guess."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "outside-the-contract",
+      "question": "Why are these instances not held to execution-pattern.v1#/$defs/pattern?",
+      "ruling": "They violate it on purpose: the refusal of what the contract does not declare is the rule under test.",
+      "rationale": "execution-pattern.v1 holds the declared instances."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "undeclared-pattern-type",
+      "purpose": "A pattern type the catalog does not declare is refused by the dispatcher.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:undeclared-pattern-type",
+          "patternType": "teleport",
+          "participantCellIds": [
+            "cell:a"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": []
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": 2,
+            "walker": {}
+          },
+          "expected": {
+            "refusal": "UNDECLARED_EXECUTION_PATTERN"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "join-without-a-join-cell",
+      "purpose": "A join that declares no join cell is refused before any step.",
+      "configuration": {
+        "value": {
+          "patternId": "pattern:join-without-a-join-cell",
+          "patternType": "join",
+          "participantCellIds": [
+            "cell:leg"
+          ],
+          "inputContractId": "input.v1",
+          "outputContractId": "output.v1",
+          "decisions": [],
+          "invariants": [],
+          "dataRefs": [],
+          "join": {
+            "policy": "all-required",
+            "requiredSlotIds": [
+              "value"
+            ]
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "input": "input",
+            "walker": {}
+          },
+          "expected": {
+            "refusal": "JOIN_INPUT_UNSATISFIED"
+          }
+        }
+      ]
+    }
+  ]
+}
