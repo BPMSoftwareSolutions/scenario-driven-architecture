@@ -4,8 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createObservationFilter, executeDatabaseCommand } from '../../src/kernel/bootstrap/command-carrier.mjs';
-import { executionFactKind, executionFactKinds, stampExecutionFact }
-  from '../../src/kernel/bootstrap/execution-fact-envelope.mjs';
+import { stampExecutionFact } from '../../src/kernel/bootstrap/execution-fact-envelope.mjs';
 import { DATA_ACCESS_AUTHORITY_GROUND_READ } from '../../src/kernel/bootstrap/data-access.mjs';
 
 // The declared execution-fact envelope
@@ -24,7 +23,6 @@ import { DATA_ACCESS_AUTHORITY_GROUND_READ } from '../../src/kernel/bootstrap/da
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const readJson = name => JSON.parse(fs.readFileSync(path.join(repositoryRoot, name), 'utf8'));
 const kindsCorpus = readJson('conformance/corpus/runtime-facts/execution-fact-kinds.v1.json');
-const nestedCallVector = readJson('conformance/corpus/runtime-facts/nested-call.v1.json');
 const envelopeAuthority = readJson('kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json');
 const CLI_INVOCATION_CONTRACT = readJson('kernel/contracts/cli/cli-invocation-contract.v1.json');
 
@@ -38,57 +36,21 @@ const kindFor = recordType => {
   return entry.kind;
 };
 
-test('the runtime consumes the one shared kind mapping', () => {
+// The stamp itself (every mapped row, the nested-call vector's kinds, unmapped
+// record types, held and null occurredAt, testimony types) is the conformance
+// suite execution-fact-stamp.v1 on every target. This holds the shared mapping
+// to the envelope authority it serves, once.
+test('the shared kind mapping agrees with the envelope authority', () => {
   assert.equal(kindsCorpus.conformanceType, 'kernel-execution-fact-kinds-conformance.v1');
   assert.equal(kindsCorpus.memberName.kindMember, 'kind');
   assert.deepEqual(kindsCorpus.kinds, envelopeAuthority.rule.kindVocabulary);
   assert.ok(kindsCorpus.recordTypes.length > 0);
-  for (const record of kindsCorpus.recordTypes) {
+  for (const record of kindsCorpus.recordTypes)
     assert.ok(envelopeAuthority.rule.kindVocabulary.includes(record.kind), record.recordType);
-    assert.equal(executionFactKind(record.recordType), record.kind, record.recordType);
-  }
-  assert.deepEqual(Object.keys(executionFactKinds()).sort(),
-    kindsCorpus.recordTypes.map(record => record.recordType).sort());
-  assert.equal(executionFactKind('unmapped-record-type.v1'), undefined);
-  assert.equal(executionFactKind(null), undefined);
 });
 
-test('the shared nested-call vector record types keep the declared kinds', () => {
-  const typed = nestedCallVector.expected.facts.filter(fact => fact.recordType !== undefined);
-  assert.ok(typed.length > 0);
-  for (const fact of typed) assert.equal(executionFactKind(fact.recordType), fact.payloadKind, fact.recordType);
-});
-
-test('record types absent from the mapping keep no guessed kind', () => {
-  for (const recordType of ['delivery-phase', 'command-timing.v1', 'some-future-record.v1']) {
-    assert.equal(executionFactKind(recordType), undefined);
-    const source = { observationType: recordType, observedAt: '2026-10-14T00:00:00.000Z' };
-    const stamped = stampExecutionFact(source);
-    assert.equal(Object.hasOwn(stamped, 'kind'), false, recordType);
-    assert.equal(stamped.occurredAt, stamped.observedAt);
-    assert.equal(source.occurredAt, undefined, 'stamping must not mutate the fact it reads');
-  }
-});
-
-test('an emitted testimony record carries the declared kind and occurredAt', () => {
-  const observedAt = '2026-10-14T12:00:01.200Z';
-  const fact = stampExecutionFact({ testimonyType: 'cell-execution-testimony.v1',
-    cellId: 'cell:scenario:say-hello-world', cellAltitude: 'scenario',
-    rootExecutionId: 'execution:graph:say-hello-world', observedAt });
-  assert.equal(fact.kind, kindFor('cell-execution-testimony.v1'));
-  assert.equal(fact.kind, 'testimony');
-  assert.equal(fact.occurredAt, observedAt);
-  assert.equal(fact.testimonyType, 'cell-execution-testimony.v1');
-  assert.equal(fact.rootExecutionId, 'execution:graph:say-hello-world');
-  for (const member of [...HOST_STAMPED, ...NEVER_SYNTHESIZED])
-    assert.equal(Object.hasOwn(fact, member), false, member);
-  const edge = stampExecutionFact({ testimonyType: 'edge-execution-testimony.v1',
-    edgeId: 'edge:scenario:say-hello-world', rootExecutionId: 'execution:graph:say-hello-world',
-    observedAt: '2026-10-14T12:00:01.300Z' });
-  assert.equal(edge.kind, kindFor('edge-execution-testimony.v1'));
-  assert.equal(edge.occurredAt, edge.observedAt);
-});
-
+// The emission instant is a clock reading, not a declared value, so it stays
+// here until the clock is a host port.
 test('a stamped fact without an observed-at instant takes the emission instant', () => {
   const fact = stampExecutionFact({ observationType: 'execution-graph-captured.v1',
     rootExecutionId: 'execution:graph:say-hello-world' });

@@ -222,6 +222,15 @@ public final class CliInvocationContract {
         return Pattern.compile(String.valueOf(pattern));
     }
 
+    /**
+     * Whether the declared identity expression for an addressed object admits a
+     * value, matched from the start of the value: the entry's subject admission,
+     * as a JSON answer. Only a string is an identity.
+     */
+    public static boolean declaredIdentityAdmitted(Map<String, Object> contract, Object objectName, Object value) {
+        return value instanceof String text && declaredIdentity(contract, objectName).matcher(text).lookingAt();
+    }
+
     /** The contract's document rendering styles. */
     public static boolean isFormatStyle(Object name, Map<String, Object> contract) {
         return name instanceof String && ((List<?>) contract.get("formatStyles")).contains(name);

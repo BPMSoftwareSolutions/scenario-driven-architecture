@@ -275,14 +275,6 @@ def test_unresolved_reference_and_divergent_digest_refuse_before_composition() -
             {"request": {}}, _context(configuration, divergent)))
 
 
-def test_reference_form_with_no_resolver_bound_fails_closed() -> None:
-    child = _declared_application(_echo_plan("child"))
-    configuration = _configuration(_reference("fixture:child", child))
-    with pytest.raises(RuntimeError, match="PROJECTED_CAPABILITY_APPLICATION_REFERENCE_MISSING"):
-        asyncio.run(create_projected_capability_invocation_provider({})(
-            {"request": {}}, _context(configuration)))
-
-
 def test_port_application_ref_inside_a_declared_plan_resolves_through_the_session() -> None:
     child = _declared_application(_echo_plan("child"))
     port = {
@@ -333,19 +325,22 @@ def _inline_configuration(declared: dict[str, object]) -> dict[str, object]:
     return configuration
 
 
-@pytest.mark.parametrize("vector", _SHARED_CORPUS["vectors"], ids=lambda vector: vector["vectorId"])
+# The canonical-digest, inline-parity and reference-missing vectors run in the
+# conformance suites canonical-document-digest.v1 and
+# projected-capability-invocation.v1; the vectors that need a host resolver stay
+# here until a suite can declare one.
+_NATIVE_VECTORS = [
+    vector for vector in _SHARED_CORPUS["vectors"]
+    if vector["assertion"] not in ("canonical-digest", "inline-outcome")
+    and not (vector["assertion"] == "refusal" and str(vector["refusalCode"]).endswith("_REFERENCE_MISSING"))
+]
+
+
+@pytest.mark.parametrize("vector", _NATIVE_VECTORS, ids=lambda vector: vector["vectorId"])
 def test_shared_projected_application_reference_corpus(vector: dict[str, object]) -> None:
     child = _declared_application(_echo_plan("child"))
     request = {"request": _SHARED_CORPUS["request"]}
     assertion = vector["assertion"]
-    if assertion == "inline-outcome":
-        result = asyncio.run(create_projected_capability_invocation_provider({})(
-            request, _context(_inline_configuration(child))))
-        assert result["outcomeValue"] == _SHARED_CORPUS["inlineOutcome"]
-        return
-    if assertion == "canonical-digest":
-        assert canonical_application_digest(vector["document"]) == vector["digest"]
-        return
     reference = _reference("fixture:child", child)
     configuration = _configuration(reference)
     configuration["bindingDigest"] = _binding_digest(child)
@@ -396,7 +391,8 @@ def test_shared_projected_application_reference_corpus(vector: dict[str, object]
             return None
 
         awaitable = provider(dict(request), _context(configuration, unresolved))
-    elif code.endswith("_CYCLE"):
+    else:
+        assert code.endswith("_CYCLE")
         document = _declared_application(_echo_plan("child"), {
             "b.json": {"applicationRef": {"ref": "fixture:b", "digest": "sha256:" + "1" * 64}},
         })
@@ -406,9 +402,6 @@ def test_shared_projected_application_reference_corpus(vector: dict[str, object]
             return document
 
         awaitable = provider(dict(request), _context(_configuration(_reference("fixture:a", document)), cyclic))
-    else:
-        assert code.endswith("_REFERENCE_MISSING")
-        awaitable = create_projected_capability_invocation_provider({})(dict(request), _context(configuration))
     with pytest.raises(RuntimeError, match=code):
         asyncio.run(awaitable)
 

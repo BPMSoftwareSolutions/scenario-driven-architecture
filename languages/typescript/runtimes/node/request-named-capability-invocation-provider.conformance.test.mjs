@@ -5,8 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createRequestNamedCapabilityInvocationProvider,
-  invokeRequestNamedCapability,
-  scenarioOutput
+  invokeRequestNamedCapability
 } from "./request-named-capability-invocation-provider.mjs";
 import { resolvePlatformMechanic, resolveSchedulerProviders } from "../../src/kernel/bootstrap/mechanic-registry.mjs";
 import { sealTrustedInvocationContext, trustedInvocationRequestDigest, verifyTrustedInvocation }
@@ -36,35 +35,8 @@ function nestedChildBundle(calls) {
   };
 }
 
-test("the shared corpus declares the vector families and counts", () => {
-  const families = new Map();
-  for (const vector of corpus.vectors) families.set(vector.family, (families.get(vector.family) ?? 0) + 1);
-  assert.equal(corpus.counts.total, corpus.vectors.length);
-  for (const [family, count] of Object.entries(corpus.counts)) {
-    if (family === "total") continue;
-    assert.equal(families.get(family), count, family);
-  }
-});
-
-for (const vector of corpus.vectors) {
-  test(`request-named invocation corpus vector ${vector.vectorId}`, async () => {
-    switch (vector.family) {
-      case "refuse":
-        await assert.rejects(
-          () => invokeRequestNamedCapability(vector.configuration, vector.input,
-            { invocationChain: vector.invocationChain }),
-          error => error.message === vector.expectedCode,
-          `${vector.vectorId}: expected ${vector.expectedCode}`);
-        return;
-      case "scenario-output":
-        assert.deepEqual(scenarioOutput(vector.outcome), vector.expectedOutput, vector.vectorId);
-        return;
-      default:
-        throw new Error(`unknown corpus family '${vector.family}'`);
-    }
-  });
-}
-
+// The corpus's refusal and scenario-output vectors run in the conformance
+// suites request-named-invocation-refusals.v1 and scenario-output.v1.
 test("the direct port entry returns the declared envelope through the declared-operations route", async () => {
   const calls = [];
   const carrier = { capabilityId: "child", input: { greeting: "hello" }, inputType: "json", namespace: "ns", scenario: "sc" };

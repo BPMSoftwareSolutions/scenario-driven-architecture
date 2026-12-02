@@ -202,6 +202,14 @@ def declared_identity(contract: Mapping[str, Any], object_name: object) -> re.Pa
     return re.compile(str(pattern or patterns["capability"]))
 
 
+def declared_identity_admitted(contract: Mapping[str, Any], object_name: object, value: object) -> bool:
+    """Whether the declared identity expression for an addressed object admits a
+    value: the entry's subject admission, as a JSON answer. Only a string is an
+    identity."""
+
+    return isinstance(value, str) and declared_identity(contract, object_name).match(value) is not None
+
+
 def is_format_style(name: object, contract: Mapping[str, Any]) -> bool:
     """The contract's document rendering styles."""
 

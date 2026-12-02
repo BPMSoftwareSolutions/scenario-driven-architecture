@@ -1,9 +1,8 @@
-"""The request-named capability invocation corpus
-(conformance/corpus/request-named-capability-invocation/request-named-invocation.v1.json)
-is the specification for the Python request-named provider: every declared
-refusal vector raises the exact declared code before any authority read, and
-every declared scenario-output vector resolves through ``scenario_output``. The
-same file drives the C# and Node bindings.
+"""The Python request-named provider's wiring: the direct entry's envelope, the
+scheduler factory, nested admission and return facts, and the registry
+identities. The corpus's refusal and scenario-output vectors run in the
+conformance suites ``request-named-invocation-refusals.v1`` and
+``scenario-output.v1``.
 """
 
 from __future__ import annotations
@@ -23,7 +22,6 @@ from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_platform_
 from scenario_kernel.platform.request_named_capability_invocation_provider import (
     create_request_named_capability_invocation_provider,
     invoke_request_named_capability,
-    scenario_output,
 )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
@@ -36,7 +34,6 @@ OBSERVATION_CORPUS = json.loads(
     .read_text(encoding="utf-8")
 )
 REFUSAL_VECTORS = [vector for vector in CORPUS["vectors"] if vector["family"] == "refuse"]
-OUTPUT_VECTORS = [vector for vector in CORPUS["vectors"] if vector["family"] == "scenario-output"]
 
 
 def _fake_data_access(selections: list[dict[str, Any]]) -> DataAccess:
@@ -52,26 +49,6 @@ def _fake_data_access(selections: list[dict[str, Any]]) -> DataAccess:
         return {"recordsets": [[]]}
 
     return DataAccess(authority={"reads": []}, read=read)
-
-
-def test_corpus_counts_match_the_declared_vectors() -> None:
-    counts = CORPUS["counts"]
-    assert counts["total"] == len(CORPUS["vectors"])
-    for family in ("refuse", "scenario-output"):
-        assert counts[family] == len([vector for vector in CORPUS["vectors"] if vector["family"] == family])
-
-
-@pytest.mark.parametrize("vector", REFUSAL_VECTORS, ids=lambda vector: vector["vectorId"])
-def test_refusal_vector_raises_the_declared_code(vector: dict[str, Any]) -> None:
-    host = {"invocationChain": tuple(vector.get("invocationChain") or ())}
-    with pytest.raises(RuntimeError) as refusal:
-        invoke_request_named_capability(vector["configuration"], vector["input"], host)
-    assert str(refusal.value) == vector["expectedCode"]
-
-
-@pytest.mark.parametrize("vector", OUTPUT_VECTORS, ids=lambda vector: vector["vectorId"])
-def test_scenario_output_vector_resolves_the_declared_output(vector: dict[str, Any]) -> None:
-    assert scenario_output(vector["outcome"]) == vector["expectedOutput"]
 
 
 def test_direct_entry_binds_the_declared_envelope_and_threads_selection() -> None:

@@ -32,8 +32,9 @@ import scenario.kernel.kernel.bootstrap.ObservationChannel.ObservationSinks;
  * The shared delivery observation sampling corpus.
  *
  * <p>conformance/corpus/delivery-observation-sampling/vectors.v1.json: the
- * admission decision and the envelope member check (S1, S10) are replayed in
- * full. The channel's asynchronous emission with a stalled writer (S11, S12) is
+ * admission decision and the envelope refusal (S1, S10) are replayed in full;
+ * the member's own well-formedness runs in the conformance suite
+ * delivery-observation-well-formed.v1. The channel's asynchronous emission with a stalled writer (S11, S12) is
  * replayed for the single-delivery channel vectors through the real delivery
  * observation and the real channel, and for every channel vector through the
  * resident delivery. The delivery vectors' frames, counts, result lines and
@@ -74,10 +75,6 @@ public final class DeliveryObservationConformanceSuite {
                 assertEquals(expect.get("framed"), decision.framed(), id + " framed");
                 assertEquals(expect.get("ref"), decision.ref(), id + " ref");
                 assertEquals(decision.sampled(), decision.observe() != null, id + " an unsampled delivery has no sink");
-                if (expect.get("wellFormed") != null) {
-                    assertEquals(expect.get("wellFormed"),
-                        DeliveryObservation.wellFormedDeliveryObservation(envelope.get("observation")), id + " wellFormed");
-                }
             });
             suite.run("envelope validation refuses exactly the malformed members: " + id, () -> {
                 Map<String, Object> envelope = envelope("say-hello-world", vector);

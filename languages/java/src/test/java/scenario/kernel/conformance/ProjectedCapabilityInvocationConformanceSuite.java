@@ -128,13 +128,6 @@ public final class ProjectedCapabilityInvocationConformanceSuite {
             check(divergent.getMessage().startsWith("PROJECTED_CAPABILITY_APPLICATION_DIGEST_MISMATCH"), divergent.getMessage());
         });
 
-        suite.run("the reference form with no resolver bound fails closed", () -> {
-            Map<String, Object> child = declaredApplication(echoPlan("child"), null);
-            IllegalStateException refused = expectThrows(IllegalStateException.class, () -> provider(providers, null)
-                .execute(json("{\"request\": {}}"), context(configuration(reference("fixture:child", child)))), "no resolver");
-            check(refused.getMessage().startsWith("PROJECTED_CAPABILITY_APPLICATION_REFERENCE_MISSING"), refused.getMessage());
-        });
-
         suite.run("a port applicationRef inside a declared plan resolves through the session", () -> {
             Map<String, Object> child = declaredApplication(echoPlan("child"), null);
             Map<String, Object> port = port(Map.of("applicationRef", reference("fixture:child", child)), bindingDigest(child));
@@ -149,8 +142,15 @@ public final class ProjectedCapabilityInvocationConformanceSuite {
             assertJson(List.of("fixture:child"), resolved, "resolved");
         });
 
+        // The canonical-digest, inline-parity and reference-missing vectors run in
+        // the conformance suites canonical-document-digest.v1 and
+        // projected-capability-invocation.v1; the vectors that need a host
+        // resolver stay here until a suite can declare one.
         for (Object raw : array(corpus.get("vectors"))) {
             Map<String, Object> vector = object(raw);
+            Object assertion = vector.get("assertion");
+            if ("canonical-digest".equals(assertion) || "inline-outcome".equals(assertion)) continue;
+            if ("refusal".equals(assertion) && string(vector.get("refusalCode")).endsWith("_REFERENCE_MISSING")) continue;
             suite.run("shared corpus: " + vector.get("vectorId"), () -> sharedVector(corpus, vector, providers));
         }
 
@@ -209,16 +209,6 @@ public final class ProjectedCapabilityInvocationConformanceSuite {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("request", copy(corpus.get("request")));
         String assertion = string(vector.get("assertion"));
-        if ("inline-outcome".equals(assertion)) {
-            assertJson(corpus.get("inlineOutcome"),
-                provider(providers, null).execute(request, context(inlineConfiguration(child))).outcomeValue(), "inline outcome");
-            return;
-        }
-        if ("canonical-digest".equals(assertion)) {
-            assertEquals(vector.get("digest"), ProjectedCapabilityInvocationProvider.canonicalApplicationDigest(vector.get("document")),
-                "digest");
-            return;
-        }
         Map<String, Object> configuration = configuration(reference("fixture:child", child));
         configuration.put("bindingDigest", bindingDigest(child));
         InvocationBoot.DeclaredApplicationResolver resolver = (ref, digest) -> child;
@@ -260,14 +250,11 @@ public final class ProjectedCapabilityInvocationConformanceSuite {
         } else if (code.endsWith("_UNRESOLVED")) {
             provider = provider(providers, (ref, digest) -> null);
             declared = configuration;
-        } else if (code.endsWith("_CYCLE")) {
+        } else {
+            check(code.endsWith("_CYCLE"), "a declared refusal family: " + code);
             Map<String, Object> document = cyclicDocument();
             provider = provider(providers, (ref, digest) -> document);
             declared = configuration(reference("fixture:a", document));
-        } else {
-            check(code.endsWith("_REFERENCE_MISSING"), "a declared refusal family: " + code);
-            provider = provider(providers, null);
-            declared = configuration;
         }
         SemanticExecutionGraphScheduler.Provider refusing = provider;
         IllegalStateException refused = expectThrows(IllegalStateException.class,

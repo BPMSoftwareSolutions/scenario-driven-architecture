@@ -404,8 +404,7 @@ public final class KernelEntry {
         request.put("object", objectName);
         request.put("verb", truthy(spec.get("verb")) ? spec.get("verb") : operationName);
         if (truthy(spec.get("subject"))) {
-            Pattern identity = CliInvocationContract.declaredIdentity(contract, spec.get("object"));
-            if (operands.size() != 1 || !identity.matcher(operands.get(0)).lookingAt()) {
+            if (operands.size() != 1 || !CliInvocationContract.declaredIdentityAdmitted(contract, spec.get("object"), operands.get(0))) {
                 throw new KernelCarrierError("USAGE_ERROR",
                     "Supply one " + spec.get("object") + " identity for " + objectName + " " + verb + ".", 2);
             }

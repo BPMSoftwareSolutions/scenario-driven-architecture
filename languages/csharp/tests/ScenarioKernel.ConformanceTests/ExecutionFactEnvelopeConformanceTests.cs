@@ -29,7 +29,9 @@ namespace ScenarioKernel.ConformanceTests;
 /// emitted JSON when the declared telemetry authority admits them. runId,
 /// recordedAt and eventId are the admitting host's stamps and never appear on
 /// a producer-stamped fact; admissionRef and authorityRevision are absent
-/// because the runtime holds neither.
+/// because the runtime holds neither. The stamp and the return fact as pure
+/// functions are the conformance suites execution-fact-stamp.v1 and
+/// execution-outcome-returned-fact.v1; these cases hold the emitters.
 /// </summary>
 public sealed class ExecutionFactEnvelopeConformanceTests
 {
@@ -49,25 +51,6 @@ public sealed class ExecutionFactEnvelopeConformanceTests
     private static string KindFor(string recordType) =>
         Kinds.Value["recordTypes"]!.AsArray()
             .First(item => item!["recordType"]!.GetValue<string>() == recordType)!["kind"]!.GetValue<string>();
-
-    [Fact]
-    public void The_runtime_kind_mapping_matches_the_shared_corpus()
-    {
-        var vocabulary = Kinds.Value["kinds"]!.AsArray()
-            .Select(item => item!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
-        foreach (var entry in Kinds.Value["recordTypes"]!.AsArray())
-        {
-            var recordType = entry!["recordType"]!.GetValue<string>();
-            var kind = entry["kind"]!.GetValue<string>();
-            Assert.Contains(kind, vocabulary);
-            Assert.Equal(kind, ExecutionFactEnvelope.KindOf(recordType));
-        }
-        // A record type the shared mapping does not name is a mapping gap: the
-        // runtime emits it untouched rather than with a guessed kind.
-        Assert.Null(ExecutionFactEnvelope.KindOf("delivery-phase"));
-        Assert.Null(ExecutionFactEnvelope.KindOf("provider-exchange-shape.v1"));
-        Assert.Null(ExecutionFactEnvelope.KindOf(null));
-    }
 
     [Fact]
     public async Task Emitted_cell_testimony_carries_kind_occurredAt_and_the_run_root()
@@ -311,13 +294,6 @@ public sealed class ExecutionFactEnvelopeConformanceTests
     }
 
     [Fact]
-    public void A_return_fact_refuses_a_root_the_runtime_does_not_hold()
-    {
-        Assert.Null(ExecutionFactEnvelope.OutcomeReturnedFact(DeclaredOutcome(), null));
-        Assert.Null(ExecutionFactEnvelope.OutcomeReturnedFact(DeclaredOutcome(), ""));
-    }
-
-    [Fact]
     public async Task A_failure_path_emits_no_return_fact()
     {
         var observed = new List<JsonObject>();
@@ -358,21 +334,6 @@ public sealed class ExecutionFactEnvelopeConformanceTests
         Assert.Contains("\"outcomeContractId\":\"hello-world-greeting.v1\"", text);
         Assert.Contains("\"disposition\":\"completed\"", text);
         Assert.Contains("\"outcomeVariant\":\"TERMINAL\"", text);
-    }
-
-    [Fact]
-    public void Unmapped_record_types_are_emitted_untouched()
-    {
-        var phase = ExecutionFactEnvelope.Stamp(new JsonObject
-        {
-            ["observationType"] = "delivery-phase",
-            ["phase"] = "readExecutionDelivery",
-            ["status"] = "started",
-            ["observedAt"] = "2026-10-14T12:00:00.000Z"
-        });
-
-        Assert.Null(phase["kind"]);
-        Assert.Null(phase["occurredAt"]);
     }
 
     [Fact]
