@@ -3,19 +3,22 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizeGraph } from "@sda/semantic-execution-graph-resolver";
 import { executeDatabaseCommand } from "../../src/kernel/bootstrap/command-carrier.mjs";
 import { invokeDeclaredCapabilityInSession } from "../../src/kernel/bootstrap/invocation-boot.mjs";
 import { DATA_ACCESS_AUTHORITY_GROUND_READ } from "../../src/kernel/bootstrap/data-access.mjs";
 import { compileSemanticExecutionGraph } from "./semantic-execution-graph-compilation-provider.mjs";
 
-// The U3 vector (conformance/execution-graph/canonical-graph-host-invariance.v1.json):
-// one declaration compiles to one canonicalGraphDigest on every host. The
-// Node harness drives the language boot, not only the compiler: the
-// capability-authority read returns the fixture's `sources` as `graph_source`,
-// the command operation row declares stopWhen.stateMember = canonicalGraph,
-// and the compile port runs the real compilation provider. The invocation boot
-// is covered as the second former expansion site.
+// The U3 vector (conformance/execution-graph/canonical-graph-host-invariance.v1.json)
+// at the boot seam: one declaration compiles to one canonicalGraphDigest on
+// every host through the language boot. The capability-authority read returns
+// the fixture's `sources` as `graph_source`, the command operation row declares
+// stopWhen.stateMember = canonicalGraph, and the compile port runs the real
+// compilation provider. The invocation boot is covered as the second former
+// expansion site. The compilation boundary itself (digests, whole canonical
+// graphs, entity and string order, declared locators, the invocation input) is
+// conformance/suites/semantic-execution-graph-compile.v1.json, run on every
+// target; this runner holds only what needs the boot, until declared stub
+// collaborators can drive the boot as a suite.
 //
 // Host facts (profile and data roots, environment variables, boot locator
 // bindings, OS locale) are realization inputs: they may change which physical
@@ -28,7 +31,6 @@ const readJson = name => JSON.parse(fs.readFileSync(path.join(REPOSITORY_ROOT, n
 const CLI_INVOCATION_CONTRACT = readJson("kernel/contracts/cli/cli-invocation-contract.v1.json");
 const vector = readJson("conformance/execution-graph/canonical-graph-host-invariance.v1.json");
 const hostLocatorFixture = readJson(vector.fixtureRefs.hostLocator);
-const stringOrderFixture = readJson(vector.fixtureRefs.stringOrder);
 const capabilityShapedFixture = readJson(vector.fixtureRefs.capabilityShaped);
 const vectorOf = vectorId => vector.vectors.find(item => item.vectorId === vectorId);
 
@@ -175,33 +177,10 @@ function compileViaInvocationBoot(fixture, host, input = {}) {
   });
 }
 
-function stringMembers(value) {
-  if (typeof value === "string") return [value];
-  if (Array.isArray(value)) return value.flatMap(stringMembers);
-  if (value !== null && typeof value === "object") return Object.values(value).flatMap(stringMembers);
-  return [];
-}
-
-const valueAtPath = (source, dottedPath) => dottedPath.split(".").reduce((value, segment) => value?.[segment], source);
-
-test("one declaration compiles to one canonical digest on every Node host", async () => {
+test("one declaration compiles to one canonical digest through the boot on every Node host", async () => {
   const digestOutcome = vectorOf("declared-locator-one-digest").outcome;
-  const orderOutcome = vectorOf("entity-order-is-host-independent").outcome;
   for (const host of vector.hostEnvironments) {
     await withHostEnvironment(host.environment, async () => {
-      const compiled = await compileSemanticExecutionGraph({}, structuredClone(hostLocatorFixture.sources));
-      assert.equal(compiled.canonicalGraphDigest, digestOutcome.canonicalGraphDigest, `direct compile on ${host.hostId}`);
-      assert.equal(compiled.canonicalGraph.cells.length, digestOutcome.cellCount, `cell count on ${host.hostId}`);
-      assert.equal(compiled.canonicalGraph.edges.length, digestOutcome.edgeCount, `edge count on ${host.hostId}`);
-      assert.equal(compiled.canonicalGraph.authority.authorityDigest, digestOutcome.authorityDigest,
-        `authority digest on ${host.hostId}`);
-      const normalized = normalizeGraph(compiled.canonicalGraph);
-      assert.deepEqual(normalized.cells.map(cell => cell.cellId), orderOutcome.cellOrder, `cell order on ${host.hostId}`);
-      assert.deepEqual(normalized.edges.map(edge => edge.edgeId), orderOutcome.edgeOrder, `edge order on ${host.hostId}`);
-      for (const hostValue of Object.values(host.environment)) {
-        assert.deepEqual(stringMembers(compiled.canonicalGraph).filter(member => member.includes(hostValue)), [],
-          `host value '${hostValue}' must not enter the canonical graph on ${host.hostId}`);
-      }
       const viaCarrier = await compileViaCommandCarrier(hostLocatorFixture, host);
       assert.equal(viaCarrier.outcome.result.canonicalGraphDigest, digestOutcome.canonicalGraphDigest,
         `declared compile-only command on ${host.hostId}`);
@@ -212,50 +191,15 @@ test("one declaration compiles to one canonical digest on every Node host", asyn
   }
 });
 
-test("the canonical graph carries declared vault locators verbatim", async () => {
-  const outcome = vectorOf("declared-locator-one-digest").outcome;
-  const compiled = await compileSemanticExecutionGraph({}, structuredClone(hostLocatorFixture.sources));
-  const cells = new Map(compiled.canonicalGraph.cells.map(cell => [cell.cellId, cell]));
-  for (const cellId of outcome.declaredLocatorsPreserved.cellIds) {
-    const configuration = valueAtPath(cells.get(cellId), outcome.declaredLocatorsPreserved.path);
-    assert.equal(configuration.storeLocator, outcome.declaredLocatorsPreserved.storeLocator, cellId);
-    assert.deepEqual(configuration.credentialAuthorities.map(authority => authority.storeLocator),
-      outcome.declaredLocatorsPreserved["credentialAuthorities[].storeLocator"], cellId);
-  }
-});
-
-test("declared string arrays sort ordinally on every host", async () => {
-  const outcome = vectorOf("string-arrays-are-ordinal").outcome;
-  const compiled = await compileSemanticExecutionGraph({}, structuredClone(stringOrderFixture.sources));
-  assert.equal(compiled.canonicalGraphDigest, outcome.canonicalGraphDigest);
-  assert.equal(compiled.canonicalGraph.cells.length, outcome.cellCount);
-  assert.equal(compiled.canonicalGraph.edges.length, outcome.edgeCount);
-  const variantCell = normalizeGraph(compiled.canonicalGraph).cells.find(cell => Array.isArray(cell.outcome?.variants));
-  assert.deepEqual(variantCell.outcome.variants, outcome.variantOrder);
-});
-
-// U12 (authorityDigest hardening): the capability-shaped graph source is the
-// compilation provider's duck-typed fast path, and the command carrier threads
-// the invocation input through it as a sibling `input` member. The invocation
-// input is execution input, never authority: both inputs must compile to one
-// authorityDigest and one canonicalGraphDigest, through the provider directly
-// and through both boots.
-test("a capability-shaped source forgets the invocation input", async () => {
+// U12 (authorityDigest hardening): the command carrier threads the invocation
+// input through the capability-shaped graph source as a sibling `input` member.
+// The invocation input is execution input, never authority: both inputs
+// compile to one canonicalGraphDigest through both boots.
+test("a capability-shaped source forgets the invocation input through the boots", async () => {
   const vectorCase = vectorOf("capability-shaped-source-forgets-the-invocation-input");
   const outcome = vectorCase.outcome;
   const host = vector.hostEnvironments.find(item => item.hostId === vectorCase.hosts[0]);
   await withHostEnvironment(host.environment, async () => {
-    const compiledByInput = [];
-    for (const input of vectorCase.invocationInputs) {
-      const compiled = await compileSemanticExecutionGraph({}, { ...structuredClone(capabilityShapedFixture.sources), input });
-      assert.deepEqual(compiled.input, input, "the invocation input still threads through the compile result");
-      compiledByInput.push({ authorityDigest: compiled.canonicalGraph.authority.authorityDigest,
-        canonicalGraphDigest: compiled.canonicalGraphDigest });
-    }
-    assert.deepEqual(compiledByInput, vectorCase.invocationInputs.map(() => ({
-      authorityDigest: outcome.authorityDigest, canonicalGraphDigest: outcome.canonicalGraphDigest })));
-    assert.equal(compiledByInput.length, 2);
-
     for (const input of vectorCase.invocationInputs) {
       const viaCarrier = await compileViaCommandCarrier(capabilityShapedFixture, host, input);
       assert.equal(viaCarrier.outcome.result.canonicalGraphDigest, outcome.canonicalGraphDigest,
@@ -302,16 +246,6 @@ function inputContractFixture() {
   } } };
   return { ...capabilityShapedFixture, sources };
 }
-
-test("a compiled for-each operation carries the kernel-native authority", async () => {
-  const fixture = readJson("conformance/execution-graph/fixtures/graph-compilation.sources.json");
-  const compiled = await compileSemanticExecutionGraph({}, structuredClone(fixture.sources));
-  assert.equal(compiled.canonicalGraphDigest, fixture.expectedGraphDigest);
-  const fold = compiled.canonicalGraph.cells.find(cell => cell.cellId === "cell:mechanic:root.fold");
-  assert.equal(fold.execution.authorityId, "operation:for-each");
-  const foldSlot = compiled.canonicalGraph.requiredProviderSlots.find(slot => slot.cellId === "cell:mechanic:root.fold");
-  assert.equal(foldSlot.mechanicId, "sda-memory-scenario-loader.v1");
-});
 
 test("a declared compile-only stop does not admit the invocation input", async () => {
   const host = vector.hostEnvironments.find(item => item.hostId === "alpha");

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "go",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-semantic-execution-graph-compile.v1",
+      "effectClassification": "pure",
+      "providerModule": "platform",
+      "providerExport": "CompileSemanticExecutionGraph",
+      "arguments": [
+        {
+          "literal": null
+        },
+        {
+          "from": "input",
+          "path": "sources"
+        }
+      ]
+    }
+  ]
+}

@@ -10,7 +10,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import {
   ROOT, MANIFEST, readJson, loadManifest, filesOf, expandSources, suiteFiles, bindingFiles,
-  createValidator, nonFragmentReferences, documentResolver, vectorConfiguration, formatErrors
+  createValidator, nonFragmentReferences, documentResolver, vectorConfiguration, vectorEnvironment, observedPaths,
+  formatErrors
 } from './lib.mjs';
 
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';
@@ -114,11 +115,25 @@ for (const { file, suite } of suites) {
       }
       const configuration = vectorConfiguration(suite, vector, resolve);
       if (declared.configuration && vector.configuration) holds(declared.configuration, configuration, `${label} configuration`);
+      // A declared environment resolves to variables a process can be started with.
+      const environment = vectorEnvironment(vector, resolve);
+      assert.ok(environment !== null && typeof environment === 'object' && !Array.isArray(environment)
+        && Object.entries(environment).every(([name, value]) => /^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && typeof value === 'string'),
+        `${label}: the environment does not resolve to an object of string variables`);
+      // An observed vector's expected values are projections: each names exactly
+      // the observed paths, and the whole-value output contract does not apply.
+      const paths = observedPaths(suite, vector);
       vector.steps.forEach((step, index) => {
         const input = resolve(step.input);
         const expected = resolve(step.expected);
         if (declared.input) holds(declared.input, input, `${label} step ${index} input`);
-        if (declared.output && 'value' in expected) holds(declared.output, expected.value, `${label} step ${index} expected value`);
+        if (!('value' in expected)) return;
+        if (paths) {
+          assert.ok(expected.value !== null && typeof expected.value === 'object' && !Array.isArray(expected.value),
+            `${label} step ${index}: an observed expected value is an object of the observed paths`);
+          assert.deepEqual(Object.keys(expected.value).sort(), [...paths].sort(),
+            `${label} step ${index}: the expected value names exactly the observed paths`);
+        } else if (declared.output) holds(declared.output, expected.value, `${label} step ${index} expected value`);
       });
     }
   });

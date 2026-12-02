@@ -1,0 +1,101 @@
+{
+  "observationType": "execution-graph-captured.v1",
+  "graphId": "graph:cross-target-selection",
+  "canonicalGraphDigest": "sha256:c0851cb6324f493e2cb6241e07afd12a590dd738200228cfcfddfaefe2ec8c8a",
+  "cells": [
+    {
+      "cellId": "cell:choose",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "authority:cell:choose",
+      "parentCellId": null,
+      "semanticAddress": "cross-target-selection/cell:choose",
+      "ports": {
+        "input": {
+          "portId": "cell:choose:input",
+          "contractId": "cross-target-value.v1"
+        },
+        "outcome": {
+          "portId": "cell:choose:outcome",
+          "contractId": "cross-target-value.v1",
+          "variants": [
+            "LEFT",
+            "RIGHT"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:left",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "authority:cell:left",
+      "parentCellId": null,
+      "semanticAddress": "cross-target-selection/cell:left",
+      "ports": {
+        "input": {
+          "portId": "cell:left:input",
+          "contractId": "cross-target-value.v1"
+        },
+        "outcome": {
+          "portId": "cell:left:outcome",
+          "contractId": "cross-target-value.v1",
+          "variants": [
+            "SUCCESS"
+          ]
+        }
+      }
+    },
+    {
+      "cellId": "cell:right",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "authority:cell:right",
+      "parentCellId": null,
+      "semanticAddress": "cross-target-selection/cell:right",
+      "ports": {
+        "input": {
+          "portId": "cell:right:input",
+          "contractId": "cross-target-value.v1"
+        },
+        "outcome": {
+          "portId": "cell:right:outcome",
+          "contractId": "cross-target-value.v1",
+          "variants": [
+            "SUCCESS"
+          ]
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "edgeId": "edge:left",
+      "kind": "selection",
+      "from": {
+        "cellId": "cell:choose",
+        "portId": "cell:choose:outcome"
+      },
+      "to": {
+        "cellId": "cell:left",
+        "portId": "cell:left:input"
+      },
+      "selectsVariant": "LEFT",
+      "groupId": "group:choice"
+    },
+    {
+      "edgeId": "edge:right",
+      "kind": "selection",
+      "from": {
+        "cellId": "cell:choose",
+        "portId": "cell:choose:outcome"
+      },
+      "to": {
+        "cellId": "cell:right",
+        "portId": "cell:right:input"
+      },
+      "selectsVariant": "RIGHT",
+      "groupId": "group:choice"
+    }
+  ]
+}

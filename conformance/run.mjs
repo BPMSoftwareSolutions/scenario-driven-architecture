@@ -16,7 +16,10 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
-import { ROOT, readJson, loadManifest, suiteFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration, formatErrors } from './lib.mjs';
+import {
+  ROOT, readJson, loadManifest, suiteFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration,
+  vectorEnvironment, observedPaths, observe, formatErrors
+} from './lib.mjs';
 
 const ANSWER_TIMEOUT_MS = 120_000;
 
@@ -76,46 +79,58 @@ for (const command of bindings.bridge.build) {
   }
 }
 
+// One bridge process per distinct vector environment, started when a vector
+// first needs it: the bridge of a vector that declares no environment runs in
+// the driver's own environment, and a vector's declared variables are added to
+// it for that vector's bridge. Every bridge is ended at the end of the run.
 const [program, ...args] = words(bindings.bridge.command);
-const bridge = spawn(program, args, {
-  cwd: workingDirectory,
-  stdio: ['pipe', 'pipe', 'inherit'],
-  windowsHide: true,
-  env: { ...process.env, SDA_CONFORMANCE_ROOT: ROOT, SDA_CONFORMANCE_BINDINGS: bindingsFile }
-});
-let bridgeEnded = null;
-bridge.on('error', error => { bridgeEnded = `BRIDGE_START_FAILED: ${error.message}`; failPending(bridgeEnded); });
-bridge.on('exit', code => { bridgeEnded = `BRIDGE_EXITED: ${code}`; failPending(bridgeEnded); });
-
-const pending = new Map();
-function failPending(reason) {
-  for (const { reject } of pending.values()) reject(new Error(reason));
-  pending.clear();
-}
-readline.createInterface({ input: bridge.stdout }).on('line', line => {
-  let answer;
-  try { answer = JSON.parse(line); } catch { failPending(`BRIDGE_ANSWER_NOT_JSON: ${line.slice(0, 200)}`); return; }
-  if (!answerHolds(answer)) { failPending(`BRIDGE_ANSWER_VIOLATES_CONTRACT: ${line.slice(0, 200)}\n${formatErrors(answerHolds.errors)}`); return; }
-  const waiter = pending.get(answer.requestId);
-  if (!waiter) { failPending(`BRIDGE_ANSWER_UNREQUESTED: ${answer.requestId}`); return; }
-  pending.delete(answer.requestId);
-  clearTimeout(waiter.timer);
-  waiter.resolve(answer);
-});
-
 let nextRequestId = 1;
-function ask(request) {
-  const message = { requestId: nextRequestId++, ...request };
-  if (!requestHolds(message)) throw new Error(`DRIVER_REQUEST_VIOLATES_CONTRACT\n${formatErrors(requestHolds.errors)}`);
-  if (bridgeEnded) return Promise.reject(new Error(bridgeEnded));
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      pending.delete(message.requestId);
-      reject(new Error(`BRIDGE_ANSWER_TIMEOUT after ${ANSWER_TIMEOUT_MS} ms`));
-    }, ANSWER_TIMEOUT_MS);
-    pending.set(message.requestId, { resolve, reject, timer });
-    bridge.stdin.write(JSON.stringify(message) + '\n');
+const bridges = new Map();
+function bridgeFor(environment) {
+  const key = JSON.stringify(Object.keys(environment).sort().map(name => [name, environment[name]]));
+  if (!bridges.has(key)) bridges.set(key, startBridge(environment));
+  return bridges.get(key);
+}
+
+function startBridge(environment) {
+  const bridge = spawn(program, args, {
+    cwd: workingDirectory,
+    stdio: ['pipe', 'pipe', 'inherit'],
+    windowsHide: true,
+    env: { ...process.env, SDA_CONFORMANCE_ROOT: ROOT, SDA_CONFORMANCE_BINDINGS: bindingsFile, ...environment }
   });
+  let ended = null;
+  const pending = new Map();
+  const failPending = reason => {
+    for (const { reject, timer } of pending.values()) { clearTimeout(timer); reject(new Error(reason)); }
+    pending.clear();
+  };
+  bridge.on('error', error => { ended = `BRIDGE_START_FAILED: ${error.message}`; failPending(ended); });
+  bridge.on('exit', code => { ended = `BRIDGE_EXITED: ${code}`; failPending(ended); });
+  readline.createInterface({ input: bridge.stdout }).on('line', line => {
+    let answer;
+    try { answer = JSON.parse(line); } catch { failPending(`BRIDGE_ANSWER_NOT_JSON: ${line.slice(0, 200)}`); return; }
+    if (!answerHolds(answer)) { failPending(`BRIDGE_ANSWER_VIOLATES_CONTRACT: ${line.slice(0, 200)}\n${formatErrors(answerHolds.errors)}`); return; }
+    const waiter = pending.get(answer.requestId);
+    if (!waiter) { failPending(`BRIDGE_ANSWER_UNREQUESTED: ${answer.requestId}`); return; }
+    pending.delete(answer.requestId);
+    clearTimeout(waiter.timer);
+    waiter.resolve(answer);
+  });
+  const ask = request => {
+    const message = { requestId: nextRequestId++, ...request };
+    if (!requestHolds(message)) throw new Error(`DRIVER_REQUEST_VIOLATES_CONTRACT\n${formatErrors(requestHolds.errors)}`);
+    if (ended) return Promise.reject(new Error(ended));
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(message.requestId);
+        reject(new Error(`BRIDGE_ANSWER_TIMEOUT after ${ANSWER_TIMEOUT_MS} ms`));
+      }, ANSWER_TIMEOUT_MS);
+      pending.set(message.requestId, { resolve, reject, timer });
+      bridge.stdin.write(JSON.stringify(message) + '\n');
+    });
+  };
+  return { ask, end: () => bridge.stdin.end() };
 }
 
 function judge(comparison, expected, answer) {
@@ -134,6 +149,7 @@ const show = answer => 'value' in answer ? JSON.stringify(answer.value)
   : 'fault' in answer ? `fault ${answer.fault.code}${answer.fault.message ? ` (${answer.fault.message.slice(0, 160)})` : ''}`
   : JSON.stringify(answer);
 const declared = expected => 'value' in expected ? JSON.stringify(expected.value) : `refuse ${expected.refusal}`;
+const clipped = text => text.length > 2000 ? `${text.slice(0, 2000)}... (${text.length} characters)` : text;
 
 const report = { target: options.target, suites: 0, notEmbodied: [], vectorsPassed: 0, vectorsFailed: 0, failures: [] };
 for (const { file, suite } of suites) {
@@ -143,6 +159,8 @@ for (const { file, suite } of suites) {
   for (const vector of suite.vectors) {
     const instance = `${suite.suiteId}#${vector.vectorId}`;
     const configuration = vectorConfiguration(suite, vector, resolve);
+    const { ask } = bridgeFor(vectorEnvironment(vector, resolve));
+    const paths = observedPaths(suite, vector);
     const failures = [];
     for (const [index, step] of vector.steps.entries()) {
       const expected = resolve(step.expected);
@@ -152,14 +170,16 @@ for (const { file, suite } of suites) {
       } catch (error) {
         answer = { fault: { code: 'DRIVER', message: error.message } };
       }
-      if (!judge(suite.comparison, expected, answer)) failures.push({ step: index, declared: declared(expected), observed: show(answer) });
+      // An observed vector compares only the declared members of the answer.
+      if (paths && 'value' in answer) answer = { ...answer, value: observe(answer.value, paths) };
+      if (!judge(suite.comparison, expected, answer)) failures.push({ step: index, declared: clipped(declared(expected)), observed: clipped(show(answer)) });
     }
     try { await ask({ release: instance }); } catch { /* the bridge's end is reported by the next request */ }
     if (failures.length) { report.vectorsFailed++; report.failures.push({ file, vectorId: vector.vectorId, failures }); }
     else report.vectorsPassed++;
   }
 }
-bridge.stdin.end();
+for (const bridge of bridges.values()) bridge.end();
 
 console.log(`target              : ${report.target}`);
 console.log(`suites run          : ${report.suites}`);

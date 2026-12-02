@@ -1,0 +1,162 @@
+{
+  "observationType": "execution-graph-captured.v1",
+  "graphId": "graph:string-order-parity",
+  "canonicalGraphDigest": "sha256:85d65af733c0dd2436559c74b92942becf660046c5d4c222477d6eed9fe74f1b",
+  "cells": [
+    {
+      "cellId": "cell:mechanic:root.exchange",
+      "altitude": "mechanic",
+      "kind": "mechanic",
+      "authorityId": "operation:sda-governed-http-exchange-port.v1",
+      "parentCellId": "cell:scenario:root",
+      "semanticAddress": "string-order-parity/scenario/root/operation/exchange",
+      "ports": {
+        "input": {
+          "portId": "cell:mechanic:root.exchange:input",
+          "contractId": "intent.v1"
+        },
+        "outcome": {
+          "portId": "cell:mechanic:root.exchange:outcome",
+          "contractId": "result.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS",
+            "completed",
+            "rejected-endpoint",
+            "retry-now",
+            "retry.later",
+            "retry:queued"
+          ],
+          "variantClassifications": {
+            "rejected-endpoint": "failure",
+            "completed": "success"
+          }
+        }
+      }
+    },
+    {
+      "cellId": "cell:physical:exchange",
+      "altitude": "physical",
+      "kind": "physical",
+      "authorityId": "physical:sda-governed-http-exchange-port.v1",
+      "parentCellId": "cell:provider:exchange",
+      "semanticAddress": "string-order-parity/scenario/root/operation/exchange/physical",
+      "ports": {
+        "input": {
+          "portId": "cell:physical:exchange:input",
+          "contractId": "result.v1"
+        },
+        "outcome": {
+          "portId": "cell:physical:exchange:outcome",
+          "contractId": "result.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS",
+            "completed",
+            "rejected-endpoint",
+            "retry-now",
+            "retry.later",
+            "retry:queued"
+          ],
+          "variantClassifications": {
+            "rejected-endpoint": "failure",
+            "completed": "success"
+          }
+        }
+      }
+    },
+    {
+      "cellId": "cell:provider:exchange",
+      "altitude": "provider",
+      "kind": "provider",
+      "authorityId": "provider:sda-governed-http-exchange-port.v1",
+      "parentCellId": "cell:mechanic:root.exchange",
+      "semanticAddress": "string-order-parity/scenario/root/operation/exchange/provider",
+      "ports": {
+        "input": {
+          "portId": "cell:provider:exchange:input",
+          "contractId": "intent.v1"
+        },
+        "outcome": {
+          "portId": "cell:provider:exchange:outcome",
+          "contractId": "result.v1",
+          "variants": [
+            "CANCELLED",
+            "FAILURE",
+            "SUCCESS",
+            "completed",
+            "rejected-endpoint",
+            "retry-now",
+            "retry.later",
+            "retry:queued"
+          ],
+          "variantClassifications": {
+            "rejected-endpoint": "failure",
+            "completed": "success"
+          }
+        }
+      }
+    },
+    {
+      "cellId": "cell:scenario:root",
+      "altitude": "scenario",
+      "kind": "scenario",
+      "authorityId": "root.v1",
+      "parentCellId": null,
+      "semanticAddress": "string-order-parity/scenario/root",
+      "ports": {
+        "input": {
+          "portId": "cell:scenario:root:input",
+          "contractId": "intent.v1"
+        },
+        "outcome": {
+          "portId": "cell:scenario:root:outcome",
+          "contractId": "result.v1",
+          "variants": [
+            "TERMINAL"
+          ]
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "edgeId": "edge:descent-return:exchange",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:physical:exchange",
+        "portId": "cell:physical:exchange:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.exchange",
+        "portId": "cell:mechanic:root.exchange:outcome"
+      }
+    },
+    {
+      "edgeId": "edge:descent:exchange",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:provider:exchange",
+        "portId": "cell:provider:exchange:outcome"
+      },
+      "to": {
+        "cellId": "cell:physical:exchange",
+        "portId": "cell:physical:exchange:input"
+      }
+    },
+    {
+      "edgeId": "edge:return:root",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:mechanic:root.exchange",
+        "portId": "cell:mechanic:root.exchange:outcome"
+      },
+      "to": {
+        "cellId": "cell:scenario:root",
+        "portId": "cell:scenario:root:outcome"
+      }
+    }
+  ]
+}

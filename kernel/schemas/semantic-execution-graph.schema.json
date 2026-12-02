@@ -10,7 +10,7 @@
     "graphType": { "const": "sda-semantic-execution-graph.v1" },
     "graphId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
     "graphVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-    "rootCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "rootCellId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
     "authority": {
       "type": "object",
       "additionalProperties": false,
@@ -30,10 +30,10 @@
         "additionalProperties": false,
         "required": ["parentCellId", "entryCellIds", "exitCellIds", "returnBindingAuthorityId"],
         "properties": {
-          "parentCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-          "entryCellIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
-          "exitCellIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
-          "returnBindingAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+          "parentCellId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
+          "entryCellIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" } },
+          "exitCellIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" } },
+          "returnBindingAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" }
         }
       }
     },
@@ -44,15 +44,15 @@
         "additionalProperties": false,
         "required": ["groupId", "kind", "edgeIds"],
         "properties": {
-          "groupId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "groupId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
           "kind": { "type": "string", "enum": ["selection", "broadcast", "join", "recurrence", "failure", "cancellation"] },
-          "edgeIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
+          "edgeIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" } },
           "policy": { "type": "string", "enum": ["exactly-one", "all", "all-required", "first-admitted", "bounded", "first-match", "priority"] },
           "exhaustive": { "type": "boolean" },
           "exclusive": { "type": "boolean" },
-          "defaultEdgeId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-          "joinCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-          "requiredSlotIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } }
+          "defaultEdgeId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
+          "joinCellId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
+          "requiredSlotIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" } }
         }
       }
     },
@@ -63,7 +63,7 @@
         "additionalProperties": false,
         "required": ["recurrenceAuthorityId", "continuationVariant", "stopVariant", "maximumIterations", "cancellationPolicy", "authorityDigest"],
         "properties": {
-          "recurrenceAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "recurrenceAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
           "continuationVariant": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
           "continuationVariants": {
             "type": "array",
@@ -87,8 +87,8 @@
         "additionalProperties": false,
         "required": ["slotId", "cellId", "mechanicId", "profileConstraints"],
         "properties": {
-          "slotId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-          "cellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "slotId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
+          "cellId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
           "mechanicId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
           "profileConstraints": { "type": "array", "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
           "equivalenceClassId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }

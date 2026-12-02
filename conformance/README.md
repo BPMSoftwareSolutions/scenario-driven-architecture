@@ -44,6 +44,13 @@ files (as JSON, or `base64` bytes), text fragments and merge-patch variants, and
 `{"$document": name, "path"?}` stands for one anywhere in a configuration, input
 or expected value. Refusals compare by `code`, by the whole `message`, or `any`.
 
+`observe` (on the suite, or on a vector, which overrides it) lists dotted member
+paths: the driver compares the answer's value projected to those paths (a
+segment selects an object member or an array item by index; a path that selects
+nothing is null), and the expected value is written in that shape. `environment`
+on a vector adds variables to the environment of the bridge process the vector
+runs in; the driver starts one bridge per distinct environment.
+
 ## Admitted conformance tools
 
 - **execution-graph/** — graph fixtures and the 38 mechanic suites

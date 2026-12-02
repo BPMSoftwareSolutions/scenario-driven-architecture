@@ -68,6 +68,17 @@
       "schema": "https://schemas.scenario-driven.dev/kernel/cli-invocation-contract.v1.schema.json",
       "file": "kernel/contracts/cli/cli-invocation-contract.v1.json",
       "description": "The CLI invocation contract: the delivery, request and vocabulary every kernel admits, held to its own contract."
+    },
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/sda-semantic-execution-graph.v1.schema.json",
+      "dir": "conformance/execution-graph/fixtures",
+      "match": "^graph-compilation-[a-z-]+\\.canonical-graph\\.json$",
+      "description": "Stored canonical graphs: what every target compiles from a graph-compilation fixture, held whole by the compile suite and taken as input by the captured-record suite."
+    },
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/graph-symbol-table.v1.schema.json",
+      "file": "conformance/execution-graph/graph-symbol-table.v1.json",
+      "description": "The graph symbol table expectation: tables, digests, index assertions and inline projections the graph-symbol-table suite names by reference."
     }
   ],
   "suites": [

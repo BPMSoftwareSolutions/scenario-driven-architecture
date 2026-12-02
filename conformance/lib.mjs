@@ -178,6 +178,38 @@ export function vectorConfiguration(suite, vector, resolve) {
     : vector.configuration.value);
 }
 
+/**
+ * The environment variables a vector's bridge is started with, documents
+ * resolved: none when the vector declares no environment.
+ */
+export function vectorEnvironment(vector, resolve) {
+  return vector.environment === undefined ? {} : resolve(vector.environment);
+}
+
+/** The member paths a vector compares: its own observe list, else the suite's, else none (the whole value). */
+export function observedPaths(suite, vector) {
+  return vector.observe ?? suite.observe;
+}
+
+/**
+ * The observed projection of a value: an object whose members are the declared
+ * dotted paths, each mapped to the value it selects. A segment selects an
+ * object member, or an array item by its decimal index; a path that selects
+ * nothing maps to null.
+ */
+export function observe(value, paths) {
+  const select = dotted => {
+    let selected = value;
+    for (const segment of dotted.split('.')) {
+      if (Array.isArray(selected) && /^(?:0|[1-9][0-9]*)$/u.test(segment)) selected = selected[Number(segment)];
+      else if (selected !== null && typeof selected === 'object' && !Array.isArray(selected) && Object.hasOwn(selected, segment)) selected = selected[segment];
+      else return null;
+    }
+    return selected === undefined ? null : selected;
+  };
+  return Object.fromEntries(paths.map(dotted => [dotted, select(dotted)]));
+}
+
 export function formatErrors(errors) {
   return (errors ?? []).map(error => `  ${error.instancePath || '/'} ${error.message}${error.params ? ' ' + JSON.stringify(error.params) : ''}`).join('\n');
 }

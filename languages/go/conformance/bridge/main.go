@@ -28,9 +28,10 @@ import (
 )
 
 var exports = map[string]any{
-	"platform.TransformInScope":          platform.TransformInScope,
-	"platform.NewTransformationProgram":  platform.NewTransformationProgram,
-	"platform.LoadTransformationProgram": platform.LoadTransformationProgram,
+	"platform.TransformInScope":              platform.TransformInScope,
+	"platform.NewTransformationProgram":      platform.NewTransformationProgram,
+	"platform.LoadTransformationProgram":     platform.LoadTransformationProgram,
+	"platform.CompileSemanticExecutionGraph": platform.CompileSemanticExecutionGraph,
 }
 
 type argument struct {

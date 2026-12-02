@@ -1,0 +1,1574 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/semantic-execution-graph-compile.v1",
+  "operation": "sda-kernel-semantic-execution-graph-compile.v1",
+  "subject": {
+    "meaning": "The compilation boundary of sda-semantic-execution-graph-compilation-port.v1: a declared graph source (the capability-shaped sources document, or the estate's capabilityId plus authorityGraph) compiles to one canonical graph and one canonicalGraphDigest in every language and on every host, and the invocation input threaded beside the source passes through as execution input, never authority.",
+    "rules": [
+      "One declaration compiles to one canonical graph and one canonicalGraphDigest in every language.",
+      "Host facts (profile and data roots, environment variables, OS locale) are realization inputs: they never enter the canonical graph. Declared credential locators ride it verbatim.",
+      "Graph entities (cells, edges, decompositions, groups, recurrences, slots) take the root collation order of the projectionId alphabet; string-array members take UTF-16 code-unit order.",
+      "The capability-shaped fast path normalizes to the declared sources members, so the invocation input changes neither digest."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "observe": [
+    "canonicalGraphDigest"
+  ],
+  "documents": {
+    "parity": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation.sources.json"
+    },
+    "root-scope": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-root-scope.sources.json"
+    },
+    "classification": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-classification.sources.json"
+    },
+    "effect-descent": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-effect-descent.sources.json"
+    },
+    "camelcase": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-camelcase.sources.json"
+    },
+    "host-locator": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-host-locator.sources.json"
+    },
+    "string-order": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-string-order.sources.json"
+    },
+    "capability-shaped": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-capability-shaped.sources.json"
+    },
+    "camelcase-graph": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-camelcase.canonical-graph.json"
+    },
+    "host-locator-graph": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-host-locator.canonical-graph.json"
+    },
+    "string-order-graph": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-string-order.canonical-graph.json"
+    },
+    "host-invariance": {
+      "file": "conformance/execution-graph/canonical-graph-host-invariance.v1.json"
+    },
+    "conformance-query": {
+      "file": "examples/generic-capability/projected/query/conformance-query.json"
+    },
+    "effect-descent-declared-effect-port": {
+      "document": "effect-descent",
+      "mergePatch": {
+        "sources": {
+          "interfaceAuthority": {
+            "portBindings": [
+              {
+                "portId": "exchange-port",
+                "platformCapabilityId": "sda-custom-effect-port.v1",
+                "configuration": {}
+              }
+            ]
+          },
+          "eventPorts": [
+            {
+              "platformCapabilityId": "sda-custom-effect-port.v1",
+              "invocation": "effects"
+            }
+          ]
+        }
+      }
+    },
+    "effect-descent-configuration-port": {
+      "document": "effect-descent",
+      "mergePatch": {
+        "sources": {
+          "interfaceAuthority": {
+            "portBindings": [
+              {
+                "portId": "exchange-port",
+                "platformCapabilityId": "sda-declarative-value-port.v1",
+                "configuration": {}
+              }
+            ]
+          },
+          "eventPorts": [
+            {
+              "platformCapabilityId": "sda-declarative-value-port.v1",
+              "invocation": "configuration"
+            }
+          ]
+        }
+      }
+    },
+    "capability-shaped-alice": {
+      "document": "capability-shaped",
+      "mergePatch": {
+        "sources": {
+          "input": {
+            "name": "alice"
+          }
+        }
+      }
+    },
+    "capability-shaped-bob": {
+      "document": "capability-shaped",
+      "mergePatch": {
+        "sources": {
+          "input": {
+            "name": "bob"
+          }
+        }
+      }
+    },
+    "capability-shaped-input-contract": {
+      "document": "capability-shaped",
+      "mergePatch": {
+        "sources": {
+          "interfaceAuthority": {
+            "interfaces": [
+              {
+                "interfaceId": "hello-cli",
+                "kind": "cli",
+                "configuration": {
+                  "input": {
+                    "type": "text",
+                    "contract": "hello-world-request.v1",
+                    "path": "payload.name"
+                  }
+                }
+              }
+            ]
+          },
+          "contractAuthorities": {
+            "contracts": {
+              "hello-world-request.v1": {
+                "schemaRef": "https://schemas.example/hello-world-request.v1.schema.json",
+                "schemaId": "https://schemas.example/hello-world-request.v1.schema.json",
+                "schema": {
+                  "$id": "https://schemas.example/hello-world-request.v1.schema.json",
+                  "type": "object",
+                  "required": [
+                    "contractId",
+                    "payload"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "contractId": {
+                      "const": "hello-world-request.v1"
+                    },
+                    "payload": {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "capability-shaped-input-contract-empty-input": {
+      "document": "capability-shaped-input-contract",
+      "mergePatch": {
+        "sources": {
+          "input": {}
+        }
+      }
+    },
+    "capability-shaped-input-contract-wrong-input": {
+      "document": "capability-shaped-input-contract",
+      "mergePatch": {
+        "sources": {
+          "input": {
+            "nome": "Sidney"
+          }
+        }
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "observed-members",
+      "question": "Which members of the compile result are compared?",
+      "ruling": "canonicalGraphDigest always, the input it passes through where a vector threads one, and either the whole canonical graph (where a stored canonical graph exists) or the members the removed tests asserted. The result's graph member (the same graph under its compiler name) and sourceMap (compiler source positions) are incidental and not compared.",
+      "rationale": "The digest is computed over the normalized canonical graph, so it pins every member of it; the named members say what each vector is about. All five targets were measured to agree on the whole result (graph, sourceMap, canonicalGraph, canonicalGraphDigest) for every fixture, so nothing is hidden by observing.",
+      "evidence": "Measured 2026-12-02 by comparing the whole compile result of the eight fixtures on csharp, node, python, java and go."
+    },
+    {
+      "id": "counts-restate-the-digest",
+      "question": "Are the fixtures' expectedCellCount and expectedEdgeCount compared?",
+      "ruling": "No. The digest pins the cells and edges; a vector that is about the absence of cells observes the first index past the last cell, which selects nothing (null).",
+      "rationale": "A count restates data the digest already covers (testing.md rule 1)."
+    },
+    {
+      "id": "measured-digests",
+      "question": "Where do the digests of declarations no fixture carried come from?",
+      "ruling": "The camelcase fixture now carries expectedGraphDigest, and the effect-descent port variants and the inline for-each declaration pin their canonicalGraphDigest, each measured identical on all five targets when this suite was written.",
+      "rationale": "The removed tests asserted members of these graphs but no digest; the conformance claim is that every target compiles the same graph, so the shared digest is the expectation."
+    },
+    {
+      "id": "stored-canonical-graphs",
+      "question": "Why do three fixtures have a stored canonical graph?",
+      "ruling": "graph-compilation-{host-locator,string-order,camelcase}.canonical-graph.json are the canonical graphs every target compiles from those fixtures, compared whole here, held to sda-semantic-execution-graph.v1 as manifest sources, and the input of the captured-record suite, whose records are in turn the input of the graph symbol table suite.",
+      "rationale": "The driver has no nested calls, so a derived value a later suite takes as input is stored once and held, on every target, by the suite that derives it."
+    },
+    {
+      "id": "host-environments",
+      "question": "How is a host applied, and which of its variables?",
+      "ruling": "A host vector runs in a bridge process started with the host's variables added. The hosts are those of canonical-graph-host-invariance.v1.json (the host authority) with their locale and data-root variables (LANG, LC_ALL, XDG_DATA_HOME); their profile roots (USERPROFILE, HOME, LOCALAPPDATA, APPDATA) are not varied, so the redirected host, which differs from alpha only in profile roots, is alpha here. The corpus's bootConfiguration (credentialVaultLocatorBindings) is boot configuration, which the compilation boundary never receives.",
+      "rationale": "The go bridge is started through go run, whose toolchain derives its build cache and module root from the profile roots, so a bridge process under a host's profile roots cannot start. node, python, csharp and java were measured to pass every vector under the full corpus hosts. At this boundary the profile roots matter only to a compiler that expanded a declared locator, and that expansion is already refused on every host by comparing the whole canonical graph with a stored graph that carries the locators verbatim; the boot seam, where the expansion lived, keeps the full hosts in the native boot runners until declared stub collaborators can drive it. When the go bridge document builds its bridge before starting it, the host vectors take the corpus hosts whole, by reference.",
+      "evidence": "go run under the alpha host: failed to initialize build cache at C:\\Users\\vector-alpha\\AppData\\Local\\go-build: mkdir C:\\Users\\vector-alpha: Access is denied. Measured 2026-12-02."
+    },
+    {
+      "id": "realization-may-vary",
+      "question": "Is the corpus vector realization-may-vary a vector here?",
+      "ruling": "No. It is dropped.",
+      "rationale": "It declares realizedGraphDigest NOT_ASSERTED_EQUAL and asserts nothing; the realized digest is a function of the canonical digest compared here and of a per-target overlay."
+    },
+    {
+      "id": "canonical-bytes-exclude-host-values",
+      "question": "How is \"no host value appears in the canonical graph\" held?",
+      "ruling": "By comparing the whole canonical graph, on each host, with the stored canonical graph, which carries no host value.",
+      "rationale": "Equality with a host-free graph is the exclusion, without a substring scan."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "graph-compilation-parity",
+      "purpose": "The shared parity declaration compiles to its declared canonical graph digest, and the for-each operation carries the kernel-native authority and its body capability as the fold slot mechanic.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.cells.2.cellId",
+        "canonicalGraph.cells.2.execution.authorityId",
+        "canonicalGraph.requiredProviderSlots.2.cellId",
+        "canonicalGraph.requiredProviderSlots.2.mechanicId"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "parity",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "parity",
+                "path": "expectedGraphDigest"
+              },
+              "canonicalGraph.cells.2.cellId": "cell:mechanic:root.fold",
+              "canonicalGraph.cells.2.execution.authorityId": "operation:for-each",
+              "canonicalGraph.requiredProviderSlots.2.cellId": "cell:mechanic:root.fold",
+              "canonicalGraph.requiredProviderSlots.2.mechanicId": "sda-memory-scenario-loader.v1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-root-scope",
+      "purpose": "The nested-scenario root-scope declaration compiles to its declared canonical graph digest.",
+      "observe": [
+        "canonicalGraphDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "root-scope",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "root-scope",
+                "path": "expectedGraphDigest"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-classification",
+      "purpose": "Declared outcome variant classifications ride the compiled outcome ports of exactly the scenario and the operation that declare them.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.cells.14.cellId",
+        "canonicalGraph.cells.14.outcome.variantClassifications",
+        "canonicalGraph.cells.2.cellId",
+        "canonicalGraph.cells.2.outcome.variantClassifications"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "classification",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "classification",
+                "path": "expectedGraphDigest"
+              },
+              "canonicalGraph.cells.14.cellId": "cell:scenario:root",
+              "canonicalGraph.cells.14.outcome.variantClassifications": {
+                "SUCCESS": "success",
+                "FAILURE": "failure"
+              },
+              "canonicalGraph.cells.2.cellId": "cell:mechanic:root.fold",
+              "canonicalGraph.cells.2.outcome.variantClassifications": {
+                "SUCCESS": "success",
+                "FAILURE": "failure",
+                "CANCELLED": "failure"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-effect-descent",
+      "purpose": "An effect port operation descends into a provider cell and an observational physical cell: the provider cell carries the port mechanic and its slot, the physical cell falls back to the effect mechanic as its primitive profile, and the operation decomposes into the descent.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.cells.2.cellId",
+        "canonicalGraph.cells.2.altitude",
+        "canonicalGraph.cells.2.parentCellId",
+        "canonicalGraph.cells.2.execution.kind",
+        "canonicalGraph.cells.2.execution.authorityId",
+        "canonicalGraph.cells.2.execution.providerSlotId",
+        "canonicalGraph.cells.2.input.contractId",
+        "canonicalGraph.cells.2.outcome.contractId",
+        "canonicalGraph.cells.1.cellId",
+        "canonicalGraph.cells.1.altitude",
+        "canonicalGraph.cells.1.parentCellId",
+        "canonicalGraph.cells.1.execution.kind",
+        "canonicalGraph.cells.1.execution.primitiveProfileId",
+        "canonicalGraph.cells.1.execution.observational",
+        "canonicalGraph.cells.1.execution.providerSlotId",
+        "canonicalGraph.cells.1.input.contractId",
+        "canonicalGraph.cells.1.outcome.contractId",
+        "canonicalGraph.edges.1.edgeId",
+        "canonicalGraph.edges.1.kind",
+        "canonicalGraph.edges.0.edgeId",
+        "canonicalGraph.edges.0.kind",
+        "canonicalGraph.decompositions.0.parentCellId",
+        "canonicalGraph.decompositions.0.entryCellIds",
+        "canonicalGraph.decompositions.0.exitCellIds"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "effect-descent",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "effect-descent",
+                "path": "expectedGraphDigest"
+              },
+              "canonicalGraph.cells.2.cellId": "cell:provider:exchange",
+              "canonicalGraph.cells.2.altitude": "provider",
+              "canonicalGraph.cells.2.parentCellId": "cell:mechanic:root.exchange",
+              "canonicalGraph.cells.2.execution.kind": "provider",
+              "canonicalGraph.cells.2.execution.authorityId": "provider:sda-governed-http-exchange-port.v1",
+              "canonicalGraph.cells.2.execution.providerSlotId": "slot:cell:provider:exchange",
+              "canonicalGraph.cells.2.input.contractId": "intent.v1",
+              "canonicalGraph.cells.2.outcome.contractId": "result.v1",
+              "canonicalGraph.cells.1.cellId": "cell:physical:exchange",
+              "canonicalGraph.cells.1.altitude": "physical",
+              "canonicalGraph.cells.1.parentCellId": "cell:provider:exchange",
+              "canonicalGraph.cells.1.execution.kind": "physical",
+              "canonicalGraph.cells.1.execution.primitiveProfileId": "sda-governed-http-exchange-port.v1",
+              "canonicalGraph.cells.1.execution.observational": true,
+              "canonicalGraph.cells.1.execution.providerSlotId": "slot:cell:physical:exchange",
+              "canonicalGraph.cells.1.input.contractId": "result.v1",
+              "canonicalGraph.cells.1.outcome.contractId": "result.v1",
+              "canonicalGraph.edges.1.edgeId": "edge:descent:exchange",
+              "canonicalGraph.edges.1.kind": "sequence",
+              "canonicalGraph.edges.0.edgeId": "edge:descent-return:exchange",
+              "canonicalGraph.edges.0.kind": "return",
+              "canonicalGraph.decompositions.0.parentCellId": "cell:mechanic:root.exchange",
+              "canonicalGraph.decompositions.0.entryCellIds": [
+                "cell:provider:exchange"
+              ],
+              "canonicalGraph.decompositions.0.exitCellIds": [
+                "cell:physical:exchange"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-declared-effect-port-descends",
+      "purpose": "A port whose platform capability the declaration names as an effects event port descends like a governed effect port, with that capability as the physical primitive profile and an observational physical cell.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.cells.1.cellId",
+        "canonicalGraph.cells.1.execution.primitiveProfileId",
+        "canonicalGraph.cells.1.execution.observational"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "effect-descent-declared-effect-port",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:960cddd526bedd42a56cead51f3d8978c8cb8a2dda3a32454b8597e90e584a82",
+              "canonicalGraph.cells.1.cellId": "cell:physical:exchange",
+              "canonicalGraph.cells.1.execution.primitiveProfileId": "sda-custom-effect-port.v1",
+              "canonicalGraph.cells.1.execution.observational": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-configuration-port-has-no-descent",
+      "purpose": "A port whose capability is a configuration event port compiles no provider or physical descent: two cells (the scenario and its operation) and one edge.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.cells.0.altitude",
+        "canonicalGraph.cells.1.altitude",
+        "canonicalGraph.cells.2",
+        "canonicalGraph.edges.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "effect-descent-configuration-port",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:5cf9ae548af5f10084840f0887d415de885120c893e053e3f784c97c54bb3b1b",
+              "canonicalGraph.cells.0.altitude": "mechanic",
+              "canonicalGraph.cells.1.altitude": "scenario",
+              "canonicalGraph.cells.2": null,
+              "canonicalGraph.edges.1": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-camelcase",
+      "purpose": "Compiler-minted camelCase field-path identities compile to one canonical graph, compared whole, on every target.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "camelcase",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "camelcase",
+                "path": "expectedGraphDigest"
+              },
+              "canonicalGraph": {
+                "$document": "camelcase-graph"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-host-locator",
+      "purpose": "The host-locator declaration compiles to its declared digest and one canonical graph, compared whole: the declared credential locators ride it verbatim, and its entities take the root collation order.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "host-locator",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-locator",
+                "path": "expectedGraphDigest"
+              },
+              "canonicalGraph": {
+                "$document": "host-locator-graph"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-string-order",
+      "purpose": "String-array members (outcome variants, source pointers) take UTF-16 code-unit order, so the string-order declaration compiles to its declared digest and one canonical graph, compared whole.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "string-order",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "string-order",
+                "path": "expectedGraphDigest"
+              },
+              "canonicalGraph": {
+                "$document": "string-order-graph"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-capability-shaped",
+      "purpose": "The capability-shaped graph source (capability object plus top-level scenarios) compiles to the host-locator digests: its declared members are the same.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.authority.authorityDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "capability-shaped",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "capability-shaped",
+                "path": "expectedGraphDigest"
+              },
+              "canonicalGraph.authority.authorityDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.authorityDigest"
+              },
+              "input": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-capability-shaped-forgets-input-alice",
+      "purpose": "The invocation input the carrier threads beside a capability-shaped source is execution input, never authority: it passes through as input and changes neither the authority digest nor the canonical graph digest.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.authority.authorityDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "capability-shaped-alice",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph.authority.authorityDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.authorityDigest"
+              },
+              "input": {
+                "$document": "host-invariance",
+                "path": "vectors.3.invocationInputs.0"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-compilation-capability-shaped-forgets-input-bob",
+      "purpose": "The invocation input the carrier threads beside a capability-shaped source is execution input, never authority: it passes through as input and changes neither the authority digest nor the canonical graph digest.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.authority.authorityDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "capability-shaped-bob",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph.authority.authorityDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.authorityDigest"
+              },
+              "input": {
+                "$document": "host-invariance",
+                "path": "vectors.3.invocationInputs.1"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "input-contract-compiles-without-input",
+      "purpose": "A capability that declares an input contract on its interface compiles without an invocation input.",
+      "observe": [
+        "canonicalGraphDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "capability-shaped-input-contract",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:7cbb00931c3fedcc985377d685d1d033c2b5d56b0d2d0df1ee6fbb107436d965",
+              "input": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "input-contract-is-not-admitted-at-compile-empty-input",
+      "purpose": "Compilation never admits the invocation input against the declared input contract: an empty document compiles to the same canonical graph and passes through as input.",
+      "observe": [
+        "canonicalGraphDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "capability-shaped-input-contract-empty-input",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:7cbb00931c3fedcc985377d685d1d033c2b5d56b0d2d0df1ee6fbb107436d965",
+              "input": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "input-contract-is-not-admitted-at-compile-wrong-input",
+      "purpose": "Compilation never admits the invocation input against the declared input contract: a document the declared contract refuses compiles to the same canonical graph and passes through as input.",
+      "observe": [
+        "canonicalGraphDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "capability-shaped-input-contract-wrong-input",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:7cbb00931c3fedcc985377d685d1d033c2b5d56b0d2d0df1ee6fbb107436d965",
+              "input": {
+                "nome": "Sidney"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-alpha-graph-compilation-host-locator",
+      "purpose": "On host alpha, the host-locator declaration compiles to the same canonical graph, compared whole: neither the host's data root nor its locale enters it, and its entities take the root collation order.",
+      "environment": {
+        "XDG_DATA_HOME": "/home/vector-alpha/.local/share"
+      },
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "host-locator",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.0.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph": {
+                "$document": "host-locator-graph"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-alpha-graph-compilation-string-order",
+      "purpose": "On host alpha, string-array members keep UTF-16 code-unit order and the string-order declaration compiles to the same canonical graph.",
+      "environment": {
+        "XDG_DATA_HOME": "/home/vector-alpha/.local/share"
+      },
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "string-order",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.2.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph": {
+                "$document": "string-order-graph"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-alpha-graph-compilation-capability-shaped-forgets-input-alice",
+      "purpose": "On host alpha, the capability-shaped source with an invocation input compiles to the declared digests.",
+      "environment": {
+        "XDG_DATA_HOME": "/home/vector-alpha/.local/share"
+      },
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.authority.authorityDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "capability-shaped-alice",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph.authority.authorityDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.authorityDigest"
+              },
+              "input": {
+                "$document": "host-invariance",
+                "path": "vectors.3.invocationInputs.0"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-alpha-graph-compilation-capability-shaped-forgets-input-bob",
+      "purpose": "On host alpha, the capability-shaped source with an invocation input compiles to the declared digests.",
+      "environment": {
+        "XDG_DATA_HOME": "/home/vector-alpha/.local/share"
+      },
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.authority.authorityDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "capability-shaped-bob",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph.authority.authorityDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.authorityDigest"
+              },
+              "input": {
+                "$document": "host-invariance",
+                "path": "vectors.3.invocationInputs.1"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-beta-graph-compilation-host-locator",
+      "purpose": "On host beta, the host-locator declaration compiles to the same canonical graph, compared whole: neither the host's data root nor its locale enters it, and its entities take the root collation order.",
+      "environment": {
+        "XDG_DATA_HOME": "/home/vector-beta/.local/share",
+        "LANG": "cs_CZ.UTF-8",
+        "LC_ALL": "cs_CZ.UTF-8"
+      },
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "host-locator",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.0.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph": {
+                "$document": "host-locator-graph"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-beta-graph-compilation-string-order",
+      "purpose": "On host beta, string-array members keep UTF-16 code-unit order and the string-order declaration compiles to the same canonical graph.",
+      "environment": {
+        "XDG_DATA_HOME": "/home/vector-beta/.local/share",
+        "LANG": "cs_CZ.UTF-8",
+        "LC_ALL": "cs_CZ.UTF-8"
+      },
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "string-order",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.2.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph": {
+                "$document": "string-order-graph"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-beta-graph-compilation-capability-shaped-forgets-input-alice",
+      "purpose": "On host beta, the capability-shaped source with an invocation input compiles to the declared digests.",
+      "environment": {
+        "XDG_DATA_HOME": "/home/vector-beta/.local/share",
+        "LANG": "cs_CZ.UTF-8",
+        "LC_ALL": "cs_CZ.UTF-8"
+      },
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.authority.authorityDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "capability-shaped-alice",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph.authority.authorityDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.authorityDigest"
+              },
+              "input": {
+                "$document": "host-invariance",
+                "path": "vectors.3.invocationInputs.0"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "host-beta-graph-compilation-capability-shaped-forgets-input-bob",
+      "purpose": "On host beta, the capability-shaped source with an invocation input compiles to the declared digests.",
+      "environment": {
+        "XDG_DATA_HOME": "/home/vector-beta/.local/share",
+        "LANG": "cs_CZ.UTF-8",
+        "LC_ALL": "cs_CZ.UTF-8"
+      },
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.authority.authorityDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "$document": "capability-shaped-bob",
+              "path": "sources"
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.canonicalGraphDigest"
+              },
+              "canonicalGraph.authority.authorityDigest": {
+                "$document": "host-invariance",
+                "path": "vectors.3.outcome.authorityDigest"
+              },
+              "input": {
+                "$document": "host-invariance",
+                "path": "vectors.3.invocationInputs.1"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "inline-for-each-carries-the-fold-authority",
+      "purpose": "A declared for-each operation compiles to a cell carrying the kernel-native for-each authority, with its body capability as the slot mechanic.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.cells.0.cellId",
+        "canonicalGraph.cells.0.execution.authorityId",
+        "canonicalGraph.requiredProviderSlots.0.mechanicId"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "capability": {
+                "capabilityId": "compiled-for-each",
+                "rootScenarioId": "root"
+              },
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scenarios": [
+                {
+                  "scenarioId": "root",
+                  "input": {
+                    "inputId": "root-input",
+                    "contract": {
+                      "contractId": "request.v1"
+                    }
+                  },
+                  "event": {
+                    "eventId": "root-event",
+                    "executionAuthorityId": "root.v1"
+                  },
+                  "outcome": {
+                    "outcomeId": "root-outcome",
+                    "contract": {
+                      "contractId": "results.v1"
+                    },
+                    "terminal": true
+                  }
+                }
+              ],
+              "transitions": [],
+              "executionAuthorities": [
+                {
+                  "id": "root.v1",
+                  "owningScenarioId": "root",
+                  "operations": [
+                    {
+                      "operationId": "root.fold",
+                      "cellId": "cell:mechanic:root.fold",
+                      "kind": "for-each",
+                      "collectionContractId": "cases.v1",
+                      "collectionValuePath": "/cases",
+                      "elementContractId": "case.v1",
+                      "bodyCapabilityId": "sda-memory-scenario-loader.v1",
+                      "maximumIterations": 3,
+                      "inputContractId": "request.v1",
+                      "outcomeContractId": "results.v1"
+                    }
+                  ]
+                }
+              ],
+              "interfaceAuthority": {
+                "interfaceAuthorityType": "consumer-interface-authority.v1",
+                "contractValidatorCapabilityId": "sda-fixture-contract-validator.v1",
+                "interfaces": [],
+                "portBindings": [],
+                "projectionBindings": []
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:a7cb4bb68efac1669394d1b04514e4012c676e4901a2ca5942aa2db04948b231",
+              "canonicalGraph.cells.0.cellId": "cell:mechanic:root.fold",
+              "canonicalGraph.cells.0.execution.authorityId": "operation:for-each",
+              "canonicalGraph.requiredProviderSlots.0.mechanicId": "sda-memory-scenario-loader.v1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "inline-effect-port-compiles-an-observational-physical-descent",
+      "purpose": "A governed effect port operation compiles a provider cell and, beneath it, an observational physical cell whose primitive profile is the effect mechanic.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.cells.2.cellId",
+        "canonicalGraph.cells.2.parentCellId",
+        "canonicalGraph.cells.2.execution.observational",
+        "canonicalGraph.cells.2.execution.primitiveProfileId"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "capability": {
+                "capabilityId": "effect-descent",
+                "rootScenarioId": "root"
+              },
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scenarios": [
+                {
+                  "scenarioId": "root",
+                  "input": {
+                    "inputId": "root-input",
+                    "contract": {
+                      "contractId": "intent.v1"
+                    }
+                  },
+                  "event": {
+                    "eventId": "root-event",
+                    "executionAuthorityId": "root.v1"
+                  },
+                  "outcome": {
+                    "outcomeId": "root-outcome",
+                    "contract": {
+                      "contractId": "result.v1"
+                    },
+                    "terminal": true
+                  }
+                }
+              ],
+              "transitions": [],
+              "executionAuthorities": [
+                {
+                  "id": "root.v1",
+                  "owningScenarioId": "root",
+                  "operations": [
+                    {
+                      "operationId": "root.exchange",
+                      "kind": "invoke-port",
+                      "portId": "exchange-port",
+                      "inputContractId": "intent.v1",
+                      "outcomeContractId": "exchange-evidence.v1"
+                    },
+                    {
+                      "operationId": "root.settle",
+                      "kind": "invoke-port",
+                      "portId": "settle-port",
+                      "inputContractId": "exchange-evidence.v1",
+                      "outcomeContractId": "result.v1"
+                    }
+                  ]
+                }
+              ],
+              "interfaceAuthority": {
+                "interfaceAuthorityType": "consumer-interface-authority.v1",
+                "contractValidatorCapabilityId": "sda-fixture-contract-validator.v1",
+                "interfaces": [],
+                "portBindings": [
+                  {
+                    "portId": "exchange-port",
+                    "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+                    "configuration": {
+                      "endpointAuthorities": []
+                    }
+                  },
+                  {
+                    "portId": "settle-port",
+                    "platformCapabilityId": "sda-declarative-value-port.v1",
+                    "configuration": {
+                      "outcome": {
+                        "carrierType": "result.v1"
+                      }
+                    }
+                  }
+                ],
+                "projectionBindings": []
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:7e7b1f4959fce540fc02cc8b008f7dc6d25f2166c8a6ac6ec0afcff4dfeccf87",
+              "canonicalGraph.cells.2.cellId": "cell:physical:root.exchange",
+              "canonicalGraph.cells.2.parentCellId": "cell:provider:root.exchange",
+              "canonicalGraph.cells.2.execution.observational": true,
+              "canonicalGraph.cells.2.execution.primitiveProfileId": "sda-governed-http-exchange-port.v1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "inline-declared-effect-event-port-descends",
+      "purpose": "A port capability the declaration names as an effects event port descends to an observational physical cell like a governed effect port.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.cells.2.cellId",
+        "canonicalGraph.cells.2.execution.observational"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "capability": {
+                "capabilityId": "effect-descent",
+                "rootScenarioId": "root"
+              },
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scenarios": [
+                {
+                  "scenarioId": "root",
+                  "input": {
+                    "inputId": "root-input",
+                    "contract": {
+                      "contractId": "intent.v1"
+                    }
+                  },
+                  "event": {
+                    "eventId": "root-event",
+                    "executionAuthorityId": "root.v1"
+                  },
+                  "outcome": {
+                    "outcomeId": "root-outcome",
+                    "contract": {
+                      "contractId": "result.v1"
+                    },
+                    "terminal": true
+                  }
+                }
+              ],
+              "transitions": [],
+              "executionAuthorities": [
+                {
+                  "id": "root.v1",
+                  "owningScenarioId": "root",
+                  "operations": [
+                    {
+                      "operationId": "root.exchange",
+                      "kind": "invoke-port",
+                      "portId": "exchange-port",
+                      "inputContractId": "intent.v1",
+                      "outcomeContractId": "exchange-evidence.v1"
+                    },
+                    {
+                      "operationId": "root.settle",
+                      "kind": "invoke-port",
+                      "portId": "settle-port",
+                      "inputContractId": "exchange-evidence.v1",
+                      "outcomeContractId": "result.v1"
+                    }
+                  ]
+                }
+              ],
+              "interfaceAuthority": {
+                "interfaceAuthorityType": "consumer-interface-authority.v1",
+                "contractValidatorCapabilityId": "sda-fixture-contract-validator.v1",
+                "interfaces": [],
+                "portBindings": [
+                  {
+                    "portId": "exchange-port",
+                    "platformCapabilityId": "sda-custom-effect-port.v1",
+                    "configuration": {
+                      "endpointAuthorities": []
+                    }
+                  },
+                  {
+                    "portId": "settle-port",
+                    "platformCapabilityId": "sda-declarative-value-port.v1",
+                    "configuration": {
+                      "outcome": {
+                        "carrierType": "result.v1"
+                      }
+                    }
+                  }
+                ],
+                "projectionBindings": []
+              },
+              "eventPorts": [
+                {
+                  "platformCapabilityId": "sda-custom-effect-port.v1",
+                  "invocation": "effects"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:6ecd56be327455746eb2d94eaf752bd722af9207cf273060f2352ed3aea48c98",
+              "canonicalGraph.cells.2.cellId": "cell:physical:root.exchange",
+              "canonicalGraph.cells.2.execution.observational": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "inline-value-ports-compile-no-descent",
+      "purpose": "Ports bound to non-effect capabilities compile no provider or physical cells: every cell is a scenario or mechanic cell.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.cells.0.altitude",
+        "canonicalGraph.cells.1.altitude",
+        "canonicalGraph.cells.2.altitude",
+        "canonicalGraph.cells.3"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "capability": {
+                "capabilityId": "effect-descent",
+                "rootScenarioId": "root"
+              },
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scenarios": [
+                {
+                  "scenarioId": "root",
+                  "input": {
+                    "inputId": "root-input",
+                    "contract": {
+                      "contractId": "intent.v1"
+                    }
+                  },
+                  "event": {
+                    "eventId": "root-event",
+                    "executionAuthorityId": "root.v1"
+                  },
+                  "outcome": {
+                    "outcomeId": "root-outcome",
+                    "contract": {
+                      "contractId": "result.v1"
+                    },
+                    "terminal": true
+                  }
+                }
+              ],
+              "transitions": [],
+              "executionAuthorities": [
+                {
+                  "id": "root.v1",
+                  "owningScenarioId": "root",
+                  "operations": [
+                    {
+                      "operationId": "root.exchange",
+                      "kind": "invoke-port",
+                      "portId": "exchange-port",
+                      "inputContractId": "intent.v1",
+                      "outcomeContractId": "exchange-evidence.v1"
+                    },
+                    {
+                      "operationId": "root.settle",
+                      "kind": "invoke-port",
+                      "portId": "settle-port",
+                      "inputContractId": "exchange-evidence.v1",
+                      "outcomeContractId": "result.v1"
+                    }
+                  ]
+                }
+              ],
+              "interfaceAuthority": {
+                "interfaceAuthorityType": "consumer-interface-authority.v1",
+                "contractValidatorCapabilityId": "sda-fixture-contract-validator.v1",
+                "interfaces": [],
+                "portBindings": [
+                  {
+                    "portId": "exchange-port",
+                    "platformCapabilityId": "sda-declarative-value-port.v1",
+                    "configuration": {
+                      "endpointAuthorities": []
+                    }
+                  },
+                  {
+                    "portId": "settle-port",
+                    "platformCapabilityId": "sda-declarative-value-port.v1",
+                    "configuration": {
+                      "outcome": {
+                        "carrierType": "result.v1"
+                      }
+                    }
+                  }
+                ],
+                "projectionBindings": []
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:c230745b273ff4bc75e2e80a0fe35b1baca963b691206e2fbfb7039a8ccd9ce8",
+              "canonicalGraph.cells.0.altitude": "mechanic",
+              "canonicalGraph.cells.1.altitude": "mechanic",
+              "canonicalGraph.cells.2.altitude": "scenario",
+              "canonicalGraph.cells.3": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "inline-referenced-transformation-is-inlined",
+      "purpose": "A port bound to a declared transformation by reference compiles the transformation expression into the operation cell's binding configuration.",
+      "observe": [
+        "canonicalGraphDigest",
+        "canonicalGraph.cells.0.cellId",
+        "canonicalGraph.cells.0.execution.configuration.binding.configuration.expression"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "capability": {
+                "capabilityId": "referenced-transform",
+                "rootScenarioId": "root"
+              },
+              "scenarios": [
+                {
+                  "scenarioId": "root",
+                  "input": {
+                    "inputId": "in",
+                    "contract": {
+                      "contractId": "in.v1"
+                    }
+                  },
+                  "event": {
+                    "eventId": "event",
+                    "executionAuthorityId": "root.v1"
+                  },
+                  "outcome": {
+                    "outcomeId": "out",
+                    "contract": {
+                      "contractId": "out.v1"
+                    },
+                    "terminal": true
+                  }
+                }
+              ],
+              "transitions": [],
+              "executionAuthorities": [
+                {
+                  "id": "root.v1",
+                  "owningScenarioId": "root",
+                  "operations": [
+                    {
+                      "kind": "invoke-port",
+                      "operationId": "root.op",
+                      "cellId": "cell:mechanic:root.op",
+                      "portId": "transform-port",
+                      "providerSlotId": "slot:root.op"
+                    }
+                  ]
+                }
+              ],
+              "interfaceAuthority": {
+                "interfaceAuthorityType": "consumer-interface-authority.v1",
+                "portBindings": [
+                  {
+                    "portId": "transform-port",
+                    "platformCapabilityId": "sda-authority-transformation-port.v1",
+                    "configuration": {
+                      "transformationAuthorityRef": "semantic-transformation.authority.json",
+                      "transformationId": "t.v1"
+                    }
+                  }
+                ]
+              },
+              "semanticTransformations": [
+                {
+                  "id": "t.v1",
+                  "expression": {
+                    "op": "object",
+                    "fields": {
+                      "value": {
+                        "op": "literal",
+                        "value": 1
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:9e029bdb8a66d4f055525e5d68cf7c40f15733819a66ee7ceb923e9b041dba65",
+              "canonicalGraph.cells.0.cellId": "cell:mechanic:root.op",
+              "canonicalGraph.cells.0.execution.configuration.binding.configuration.expression": {
+                "op": "object",
+                "fields": {
+                  "value": {
+                    "op": "literal",
+                    "value": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "declared-authority-document-compiles",
+      "purpose": "The estate's semantic-definition shape (capabilityId plus authorityGraph) compiles through the same boundary, and the invocation input passes through.",
+      "observe": [
+        "canonicalGraphDigest",
+        "input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "capabilityId": {
+                "$document": "conformance-query",
+                "path": "capabilityId"
+              },
+              "authorityGraph": {
+                "$document": "conformance-query",
+                "path": "authorityGraph"
+              },
+              "input": {
+                "case": "alpha"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "canonicalGraphDigest": "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb",
+              "input": {
+                "case": "alpha"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sources-without-a-capability-are-refused",
+      "purpose": "A graph source with no capability identity, root scenario or scenarios is refused at the boundary.",
+      "steps": [
+        {
+          "input": {
+            "sources": {
+              "scenarios": []
+            }
+          },
+          "expected": {
+            "refusal": "SEMANTIC_EXECUTION_GRAPH_COMPILATION_INPUT_INVALID"
+          }
+        }
+      ]
+    }
+  ]
+}
