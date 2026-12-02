@@ -162,29 +162,6 @@ public sealed class ResidentConcurrentEnvelopesConformanceTests
     }
 
     [Fact]
-    public void The_bound_is_host_configuration_with_its_declared_range()
-    {
-        // R2: resident.concurrentEnvelopes, an integer from 1 to 64; absent, one.
-        var directory = Path.Combine(Path.GetTempPath(), "sda-resident-bounds-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        try
-        {
-            KernelBootConfiguration Read(string resident)
-            {
-                var file = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".json");
-                File.WriteAllText(file, "{\"configurationType\":\"sfx-database-memory-runtime.v1\"" + resident + "}");
-                return RuntimeConfiguration.ReadRuntimeConfiguration(file);
-            }
-            Assert.Null(Read("").Resident);
-            Assert.Equal(8, Read(",\"resident\":{\"concurrentEnvelopes\":8}").Resident!.ConcurrentEnvelopes);
-            foreach (var refused in new[] { "{\"concurrentEnvelopes\":0}", "{\"concurrentEnvelopes\":65}", "{\"other\":1}", "{\"concurrentEnvelopes\":\"2\"}" })
-                Assert.Equal("RUNTIME_CONFIGURATION_REJECTED",
-                    Assert.Throws<InvalidOperationException>(() => Read(",\"resident\":" + refused)).Message);
-        }
-        finally { Directory.Delete(directory, true); }
-    }
-
-    [Fact]
     public async Task A_provider_module_s_state_is_seen_by_concurrent_envelopes()
     {
         // R1 under R2: two envelopes in flight at once resolve one host provider

@@ -19,6 +19,82 @@
           "path": "value"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-memory-scenario-loader.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/load-memory-scenario.mjs",
+      "providerExport": "loadMemoryScenario",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plans.node"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-compiled-plan-cache.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/compiled-plan-cache.mjs",
+      "providerExport": "createCompiledPlanCache",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "budgetBytes"
+        }
+      ],
+      "invoke": "compileReceipt"
+    },
+    {
+      "providerProfileId": "sda-kernel-capability-input-binding.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/invocation-boot.mjs",
+      "providerExport": "canonicalInputValue",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "graphSource"
+        },
+        {
+          "from": "input",
+          "path": "declared"
+        },
+        {
+          "from": "input",
+          "path": "inputType"
+        },
+        {
+          "from": "input",
+          "path": "raw"
+        },
+        {
+          "from": "input",
+          "path": "options"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-observation-bounds.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/observation-channel.mjs",
+      "providerExport": "observationBounds",
+      "arguments": [
+        {
+          "from": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-resident-bounds.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/runtime-configuration.mjs",
+      "providerExport": "residentBounds",
+      "arguments": [
+        {
+          "from": "input"
+        }
+      ]
     }
   ]
 }

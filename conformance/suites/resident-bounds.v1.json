@@ -1,0 +1,300 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/resident-bounds.v1",
+  "operation": "sda-kernel-resident-bounds.v1",
+  "subject": {
+    "meaning": "The resident delivery's bounds (R2, R4) read from the runtime configuration's resident object: host data, each step one declared object.",
+    "rules": [
+      "An absent member keeps its default: concurrentEnvelopes 1, detachedDeliveries 0.",
+      "concurrentEnvelopes is an integer from 1 to 64 and detachedDeliveries from 0 to 256.",
+      "An unknown member, a member that is not an integer within its range, or a declaration that is not an object is RUNTIME_CONFIGURATION_REJECTED."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "json-cannot-carry-a-lexical-integer-form",
+      "question": "Is 2.0 an integer bound?",
+      "ruling": "No vector states it: JSON values cross the protocol as values, and 2.0 and 2 are the same value.",
+      "rationale": "A lexical number form is not a JSON value distinction (as in pure-profile.v1); a non-integer value such as 1.5 is the vector."
+    },
+    {
+      "id": "the-bounds-cross-as-their-declared-document",
+      "question": "What value does a target answer?",
+      "ruling": "The bounds as the runtime configuration declares them, every member present with its default filled in. Python's and java's typed bounds answer it through as_document / asDocument; node answers the document and csharp's record crosses with its camelCase members.",
+      "rationale": "The declared member names are the contract; each kernel's typed value is its own."
+    },
+    {
+      "id": "one-step-per-vector",
+      "question": "Why does every vector hold one declaration?",
+      "ruling": "Each vector is one step.",
+      "rationale": "Python and java read the declaration into their typed bounds and answer the document from them, so the declaration is the instance's creation; a vector is one instance."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "an-absent-object-member-keeps-its-default",
+      "purpose": "absent members keep their defaults: one concurrent envelope, no detached delivery",
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {
+              "concurrentEnvelopes": 1,
+              "detachedDeliveries": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "declared-bounds-are-read-1",
+      "purpose": "a declared member within its range is the bound (R2, R4)",
+      "steps": [
+        {
+          "input": {
+            "concurrentEnvelopes": 8
+          },
+          "expected": {
+            "value": {
+              "concurrentEnvelopes": 8,
+              "detachedDeliveries": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "declared-bounds-are-read-2",
+      "purpose": "a declared member within its range is the bound (R2, R4)",
+      "steps": [
+        {
+          "input": {
+            "detachedDeliveries": 16
+          },
+          "expected": {
+            "value": {
+              "concurrentEnvelopes": 1,
+              "detachedDeliveries": 16
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "declared-bounds-are-read-3",
+      "purpose": "a declared member within its range is the bound (R2, R4)",
+      "steps": [
+        {
+          "input": {
+            "concurrentEnvelopes": 64,
+            "detachedDeliveries": 256
+          },
+          "expected": {
+            "value": {
+              "concurrentEnvelopes": 64,
+              "detachedDeliveries": 256
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "declared-bounds-are-read-4",
+      "purpose": "a declared member within its range is the bound (R2, R4)",
+      "steps": [
+        {
+          "input": {
+            "concurrentEnvelopes": 1,
+            "detachedDeliveries": 0
+          },
+          "expected": {
+            "value": {
+              "concurrentEnvelopes": 1,
+              "detachedDeliveries": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-outside-its-range-is-refused-1",
+      "purpose": "concurrentEnvelopes runs from 1 to 64 and detachedDeliveries from 0 to 256",
+      "steps": [
+        {
+          "input": {
+            "concurrentEnvelopes": 0
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-outside-its-range-is-refused-2",
+      "purpose": "concurrentEnvelopes runs from 1 to 64 and detachedDeliveries from 0 to 256",
+      "steps": [
+        {
+          "input": {
+            "concurrentEnvelopes": 65
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-outside-its-range-is-refused-3",
+      "purpose": "concurrentEnvelopes runs from 1 to 64 and detachedDeliveries from 0 to 256",
+      "steps": [
+        {
+          "input": {
+            "detachedDeliveries": -1
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-outside-its-range-is-refused-4",
+      "purpose": "concurrentEnvelopes runs from 1 to 64 and detachedDeliveries from 0 to 256",
+      "steps": [
+        {
+          "input": {
+            "detachedDeliveries": 257
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-that-is-not-an-integer-is-refused-1",
+      "purpose": "a text, fractional or boolean member rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "concurrentEnvelopes": "2"
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-that-is-not-an-integer-is-refused-2",
+      "purpose": "a text, fractional or boolean member rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "concurrentEnvelopes": 1.5
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-that-is-not-an-integer-is-refused-3",
+      "purpose": "a text, fractional or boolean member rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "concurrentEnvelopes": true
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-that-is-not-an-integer-is-refused-4",
+      "purpose": "a text, fractional or boolean member rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "detachedDeliveries": "2"
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-that-is-not-an-integer-is-refused-5",
+      "purpose": "a text, fractional or boolean member rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "detachedDeliveries": true
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unknown-member-or-a-non-object-is-refused-1",
+      "purpose": "an undeclared member, an array, text or null rejects the configuration",
+      "steps": [
+        {
+          "input": {
+            "other": 1
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unknown-member-or-a-non-object-is-refused-2",
+      "purpose": "an undeclared member, an array, text or null rejects the configuration",
+      "steps": [
+        {
+          "input": [],
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unknown-member-or-a-non-object-is-refused-3",
+      "purpose": "an undeclared member, an array, text or null rejects the configuration",
+      "steps": [
+        {
+          "input": "bounds",
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unknown-member-or-a-non-object-is-refused-4",
+      "purpose": "an undeclared member, an array, text or null rejects the configuration",
+      "steps": [
+        {
+          "input": null,
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    }
+  ]
+}

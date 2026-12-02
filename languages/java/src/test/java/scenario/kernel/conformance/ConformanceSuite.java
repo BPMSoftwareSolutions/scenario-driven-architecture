@@ -97,17 +97,6 @@ public final class ConformanceSuite {
         "public final class Helper {\n"
         + "    public static final String SCENARIO = \"demo\";\n"
         + "}\n";
-    private static final String MEMORY_POM =
-        "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n"
-        + "  <dependencies>\n"
-        + "    <dependency>\n"
-        + "      <groupId>org.example</groupId>\n"
-        + "      <artifactId>demo</artifactId>\n"
-        + "      <version>1.0.0</version>\n"
-        + "    </dependency>\n"
-        + "  </dependencies>\n"
-        + "</project>\n";
-
     private ConformanceSuite() {}
 
     public static void main(String[] args) throws Exception {
@@ -595,7 +584,6 @@ public final class ConformanceSuite {
         equal("INPUT_REJECTED", rejected.get("outcomeVariant"), "native admission carrier rejected variant");
     }
 
-    @SuppressWarnings("unchecked")
     private static void loadMemoryScenarioGraphLoader() throws Exception {
         LoadMemoryScenario.MemoryScenario loaded = LoadMemoryScenario.load(memoryPlan());
         Map<String, Object> outcome = object(loaded.createScenario(Map.of("observer", "none")));
@@ -609,31 +597,6 @@ public final class ConformanceSuite {
             .filter(access -> "resource".equals(access.get("kind")))
             .map(access -> string(access.get("id"))).toList(), "in-memory scenario resource accesses");
         check(loaded.externalDependencies().isEmpty(), "in-memory scenario has no external dependencies");
-
-        Map<String, Object> digestMismatch = memoryPlan();
-        List<Object> mismatchFiles = (List<Object>) digestMismatch.get("files");
-        Map<String, Object> second = new LinkedHashMap<>(object(mismatchFiles.get(1)));
-        second.put("digest", "sha256:" + "0".repeat(64));
-        mismatchFiles.set(1, second);
-        expectMemoryFailure("MEMORY_RESOURCE_DIGEST_MISMATCH", digestMismatch);
-
-        Map<String, Object> duplicate = memoryPlan();
-        List<Object> duplicateFiles = (List<Object>) duplicate.get("files");
-        duplicateFiles.add(new LinkedHashMap<>(object(duplicateFiles.get(0))));
-        expectMemoryFailure("MEMORY_RESOURCE_COLLISION", duplicate);
-
-        Map<String, Object> missing = memoryPlan();
-        missing.put("selectedScenarioId", "absent");
-        expectMemoryFailure("MEMORY_SELECTED_SCENARIO_MISSING", missing);
-
-        Map<String, Object> unadmitted = memoryPlan();
-        ((List<Object>) unadmitted.get("files")).add(memoryFile(MEMORY_BODY + "/pom.xml", MEMORY_POM));
-        expectMemoryFailure("MEMORY_EXTERNAL_DEPENDENCY_NOT_ADMITTED:org.example:demo", unadmitted);
-
-        Map<String, Object> unresolvable = memoryPlan();
-        ((List<Object>) unresolvable.get("files")).add(memoryFile(MEMORY_BODY + "/pom.xml", MEMORY_POM));
-        unresolvable.put("admittedExternalDependencies", List.of(Map.of("name", "org.example:demo")));
-        expectMemoryFailure("MEMORY_EXTERNAL_DEPENDENCY_VERSION_MISMATCH:org.example:demo", unresolvable);
     }
 
     private static void projectedConsumerGraphHost() throws Exception {
@@ -915,17 +878,6 @@ public final class ConformanceSuite {
     private static SemanticExecutionGraphScheduler.ExecutionContext governedExecutionContext(String rootExecutionId) {
         return new SemanticExecutionGraphScheduler.ExecutionContext(
             "graph", "cell", "cell:execution", rootExecutionId, null, null, null, null, null);
-    }
-
-    private static void expectMemoryFailure(String code, Map<String, Object> plan) {
-        try {
-            LoadMemoryScenario.load(plan);
-        } catch (IllegalStateException expected) {
-            check(expected.getMessage() != null && expected.getMessage().contains(code),
-                "expected " + code + " but observed " + expected.getMessage());
-            return;
-        }
-        throw new AssertionError("expected in-memory scenario failure " + code);
     }
 
     private static Map<String, Object> memoryPlan() {

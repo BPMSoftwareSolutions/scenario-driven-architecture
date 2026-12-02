@@ -513,10 +513,23 @@ public final class InvocationBoot {
     static Object canonicalInput(Map<String, Object> request, Map<String, Object> cli, Object graphSource,
         boolean bindDeclaredInput) {
         if (!request.containsKey("input")) return null;
-        Object raw = request.get("input");
-        Object declaredInput = cli.get("input");
-        Object inputType = truthy(request.get("inputType")) ? request.get("inputType")
-            : declaredInput instanceof Map<?, ?> declared && truthy(declared.get("type")) ? declared.get("type") : "json";
+        return canonicalInputValue(graphSource, cli.get("input"), request.get("inputType"), request.get("input"),
+            Map.of("bindDeclaredInput", bindDeclaredInput));
+    }
+
+    /**
+     * One canonical input for the invocation, the entry every kernel carries
+     * (node {@code canonicalInputValue}, python {@code canonical_input_value}, C#
+     * {@code CanonicalInputValue}). With {@code bindDeclaredInput} false in the
+     * options (a compile-only stop) the parsed value is kept verbatim.
+     */
+    public static Object canonicalInputValue(Object graphSource, Object declared, Object requestedType, Object raw,
+        Object options) {
+        boolean bindDeclaredInput = !(options instanceof Map<?, ?> declaredOptions
+            && Boolean.FALSE.equals(declaredOptions.get("bindDeclaredInput")));
+        Object declaredInput = declared;
+        Object inputType = truthy(requestedType) ? requestedType
+            : declaredInput instanceof Map<?, ?> declaredMap && truthy(declaredMap.get("type")) ? declaredMap.get("type") : "json";
         boolean mapping = declaredInputMapping(declaredInput);
         if ("json".equals(inputType)) {
             Object value;

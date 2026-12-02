@@ -124,46 +124,49 @@ public static class RuntimeConfiguration
             ProviderAuthorityPath: declared["providerAuthorityPath"]?.GetValue<string>() is { } providerAuthorityPath
                 ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, providerAuthorityPath))
                 : null,
-            Observation: ReadObservationBounds(declared["observation"]),
-            Resident: ReadResidentBounds(declared["resident"]));
+            Observation: declared.TryGetPropertyValue("observation", out var observation) ? ReadObservationBounds(observation) : null,
+            Resident: declared.TryGetPropertyValue("resident", out var resident) ? ReadResidentBounds(resident) : null);
     }
 
     /// <summary>
     /// The resident delivery's bounds are host data (R2): an absent member keeps
     /// its default; an unknown member, or one that is not an integer within its
-    /// range, rejects the configuration.
+    /// range, rejects the configuration. The public pure entry the other
+    /// kernels carry (node <c>residentBounds</c>, python <c>resident_bounds</c>,
+    /// java <c>residentBounds</c>); a declared null is not an object and is refused.
     /// </summary>
-    private static ResidentBounds? ReadResidentBounds(JsonNode? declared)
+    public static ResidentBounds ReadResidentBounds(JsonNode? declared)
     {
-        if (declared is null) return null;
         if (declared is not JsonObject bounds || bounds.Any(item => item.Key is not ("concurrentEnvelopes" or "detachedDeliveries")))
             throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
         return new ResidentBounds(
-            (int)Bound(bounds["concurrentEnvelopes"], ResidentBounds.Default.ConcurrentEnvelopes, 1, 64),
-            (int)Bound(bounds["detachedDeliveries"], ResidentBounds.Default.DetachedDeliveries, 0, 256));
+            (int)Bound(bounds, "concurrentEnvelopes", ResidentBounds.Default.ConcurrentEnvelopes, 1, 64),
+            (int)Bound(bounds, "detachedDeliveries", ResidentBounds.Default.DetachedDeliveries, 0, 256));
     }
 
     /// <summary>
     /// The observation channel's queue bounds are host data (rule S12): an absent
     /// member keeps its default; an unknown member, or one that is not an integer
-    /// within its range, rejects the configuration.
+    /// within its range, rejects the configuration. The public pure entry the
+    /// other kernels carry (node <c>observationBounds</c>, python
+    /// <c>observation_bounds</c>, java <c>observationBounds</c>); a declared null is not an object and is refused.
     /// </summary>
-    private static ObservationBounds? ReadObservationBounds(JsonNode? declared)
+    public static ObservationBounds ReadObservationBounds(JsonNode? declared)
     {
-        if (declared is null) return null;
         if (declared is not JsonObject bounds
             || bounds.Any(item => item.Key is not ("queueEvents" or "queueBytes" or "drainDeadlineMs")))
             throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
         var defaults = ObservationBounds.Default;
         return new ObservationBounds(
-            (int)Bound(bounds["queueEvents"], defaults.QueueEvents, 1, 100000),
-            Bound(bounds["queueBytes"], defaults.QueueBytes, 64, 1073741824),
-            (int)Bound(bounds["drainDeadlineMs"], defaults.DrainDeadlineMs, 1, 60000));
+            (int)Bound(bounds, "queueEvents", defaults.QueueEvents, 1, 100000),
+            Bound(bounds, "queueBytes", defaults.QueueBytes, 64, 1073741824),
+            (int)Bound(bounds, "drainDeadlineMs", defaults.DrainDeadlineMs, 1, 60000));
     }
 
-    private static long Bound(JsonNode? value, long fallback, long minimum, long maximum)
+    // An absent member keeps its default; a member declared null is not an integer.
+    private static long Bound(JsonObject bounds, string member, long fallback, long minimum, long maximum)
     {
-        if (value is null) return fallback;
+        if (!bounds.TryGetPropertyValue(member, out var value)) return fallback;
         if (value is JsonValue number && number.GetValueKind() == JsonValueKind.Number
             && number.TryGetValue<long>(out var bound) && bound >= minimum && bound <= maximum)
             return bound;
