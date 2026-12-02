@@ -36,76 +36,6 @@ func compileEffectDescent(t *testing.T, sources map[string]any) map[string]any {
 	return compiled["graph"].(map[string]any)
 }
 
-func TestGraphCompilationEffectDescentReproducesSharedFixture(t *testing.T) {
-	fixture := effectDescentSources(t)
-	graph := compileEffectDescent(t, fixture["sources"].(map[string]any))
-	digest, err := platform.CanonicalGraphDigest(graph)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if digest != fixture["expectedGraphDigest"] {
-		t.Fatalf("graph digest: %s != %s", digest, fixture["expectedGraphDigest"])
-	}
-	if len(graph["cells"].([]any)) != int(fixture["expectedCellCount"].(float64)) {
-		t.Fatalf("cells: %d", len(graph["cells"].([]any)))
-	}
-	if len(graph["edges"].([]any)) != int(fixture["expectedEdgeCount"].(float64)) {
-		t.Fatalf("edges: %d", len(graph["edges"].([]any)))
-	}
-
-	mechanic := effectDescentCell(t, graph, "cell:mechanic:root.exchange")
-	provider := effectDescentCell(t, graph, "cell:provider:exchange")
-	physical := effectDescentCell(t, graph, "cell:physical:exchange")
-	if provider["altitude"] != "provider" || provider["parentCellId"] != mechanic["cellId"] {
-		t.Fatalf("provider: %#v", provider)
-	}
-	providerExecution := provider["execution"].(map[string]any)
-	if providerExecution["kind"] != "provider" || providerExecution["authorityId"] != "provider:sda-governed-http-exchange-port.v1" {
-		t.Fatalf("provider execution: %#v", providerExecution)
-	}
-	if providerExecution["providerSlotId"] != "slot:cell:provider:exchange" {
-		t.Fatalf("provider slot: %#v", providerExecution)
-	}
-	if provider["input"].(map[string]any)["contractId"] != "intent.v1" || provider["outcome"].(map[string]any)["contractId"] != "result.v1" {
-		t.Fatalf("provider ports: %#v", provider)
-	}
-	if physical["altitude"] != "physical" || physical["parentCellId"] != provider["cellId"] {
-		t.Fatalf("physical: %#v", physical)
-	}
-	physicalExecution := physical["execution"].(map[string]any)
-	if physicalExecution["kind"] != "physical" || physicalExecution["primitiveProfileId"] != "sda-governed-http-exchange-port.v1" {
-		t.Fatalf("physical execution: %#v", physicalExecution)
-	}
-	if physicalExecution["observational"] != true || physicalExecution["providerSlotId"] != "slot:cell:physical:exchange" {
-		t.Fatalf("physical observational: %#v", physicalExecution)
-	}
-	if physical["input"].(map[string]any)["contractId"] != "result.v1" || physical["outcome"].(map[string]any)["contractId"] != "result.v1" {
-		t.Fatalf("physical ports: %#v", physical)
-	}
-
-	kindByEdge := map[string]string{}
-	for _, raw := range graph["edges"].([]any) {
-		edge := raw.(map[string]any)
-		kindByEdge[edge["edgeId"].(string)] = edge["kind"].(string)
-	}
-	if kindByEdge["edge:descent:exchange"] != "sequence" || kindByEdge["edge:descent-return:exchange"] != "return" {
-		t.Fatalf("descent edges: %#v", kindByEdge)
-	}
-	decomposition := map[string]any(nil)
-	for _, raw := range graph["decompositions"].([]any) {
-		item := raw.(map[string]any)
-		if item["parentCellId"] == mechanic["cellId"] {
-			decomposition = item
-		}
-	}
-	if decomposition == nil {
-		t.Fatal("operation decomposition missing")
-	}
-	if !reflect.DeepEqual(decomposition["entryCellIds"], []any{provider["cellId"]}) || !reflect.DeepEqual(decomposition["exitCellIds"], []any{physical["cellId"]}) {
-		t.Fatalf("decomposition: %#v", decomposition)
-	}
-}
-
 func effectDescentWithDeclaredVariants(t *testing.T, primitiveProfileID string) map[string]any {
 	t.Helper()
 	fixture := effectDescentSources(t)
@@ -120,34 +50,6 @@ func effectDescentWithDeclaredVariants(t *testing.T, primitiveProfileID string) 
 		bindings[0].(map[string]any)["configuration"] = map[string]any{"primitiveProfileId": primitiveProfileID}
 	}
 	return compileEffectDescent(t, sources)
-}
-
-func TestGraphCompilationDeclaredEffectPortDescendsWithoutPrimitiveProfile(t *testing.T) {
-	fixture := effectDescentSources(t)
-	sources := graphClone(t, fixture["sources"].(map[string]any))
-	bindings := sources["interfaceAuthority"].(map[string]any)["portBindings"].([]any)
-	bindings[0].(map[string]any)["platformCapabilityId"] = "sda-custom-effect-port.v1"
-	sources["eventPorts"] = []any{map[string]any{"platformCapabilityId": "sda-custom-effect-port.v1", "invocation": "effects"}}
-	graph := compileEffectDescent(t, sources)
-	physical := effectDescentCell(t, graph, "cell:physical:exchange")
-	execution := physical["execution"].(map[string]any)
-	if execution["primitiveProfileId"] != "sda-custom-effect-port.v1" || execution["observational"] != true {
-		t.Fatalf("declared physical: %#v", execution)
-	}
-
-	unchanged := graphClone(t, fixture["sources"].(map[string]any))
-	unchangedBindings := unchanged["interfaceAuthority"].(map[string]any)["portBindings"].([]any)
-	unchangedBindings[0].(map[string]any)["platformCapabilityId"] = "sda-declarative-value-port.v1"
-	unchanged["eventPorts"] = []any{map[string]any{"platformCapabilityId": "sda-declarative-value-port.v1", "invocation": "configuration"}}
-	unchangedGraph := compileEffectDescent(t, unchanged)
-	for _, raw := range unchangedGraph["cells"].([]any) {
-		if altitude := raw.(map[string]any)["altitude"]; altitude == "provider" || altitude == "physical" {
-			t.Fatalf("non-effect altitude: %v", altitude)
-		}
-	}
-	if len(unchangedGraph["cells"].([]any)) != 2 || len(unchangedGraph["edges"].([]any)) != 1 {
-		t.Fatalf("non-effect graph: cells %d edges %d", len(unchangedGraph["cells"].([]any)), len(unchangedGraph["edges"].([]any)))
-	}
 }
 
 func TestSchedulerObservationalEffectDescentInvokesProviderOnce(t *testing.T) {

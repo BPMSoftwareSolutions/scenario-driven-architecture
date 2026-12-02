@@ -1,0 +1,516 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-symbol-table.v1",
+  "operation": "sda-kernel-graph-symbol-table.v1",
+  "subject": {
+    "meaning": "One pinned canonical graph yields one graph-local symbol table and one tableDigest in every language, on every host and for every invocation input. The table is derived from the public projection (execution-graph-captured.v1) under the pinned canonicalGraphDigest. Each typed table is re-sorted explicitly in UTF-16 code-unit order of the identity string and then digested with the canonical JSON the kernel already uses for canonicalGraphDigest. The projection's arrival (collation) order is never the index order.",
+    "specification": "kernel/schemas/graph-symbol-table.v1.schema.json",
+    "rules": [
+      "DP0-a: provider identities are keyed by cellId. There is no providerSlotId table, and P0 makes no projection change.",
+      "DP0-b: the tables are identity-only and typed (cells, edges, ports, groups), 0-based, with ports and group links deduped. Order is UTF-16 code units. The table is derived from the public projection and explicitly re-sorted; projection (collation) order is never used. tableDigest is sha256 over the canonical JSON the kernel already uses for canonicalGraphDigest.",
+      "DP1-e: zero recorded-digest drift. This vector changes no existing expectation and no execution-graph-captured.v1 byte."
+    ]
+  },
+  "contracts": {
+    "output": "https://schemas.scenario-driven.dev/kernel/graph-symbol-table.v1.schema.json#/$defs/derivationOutput"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/execution-graph/graph-symbol-table.v1.json"
+    },
+    "host-locator-captured": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-host-locator.captured.json"
+    },
+    "string-order-captured": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-string-order.captured.json"
+    },
+    "equity-captured": {
+      "file": "conformance/execution-graph/fixtures/equity-observation.captured.json.gz"
+    }
+  },
+  "decisions": [
+    {
+      "id": "corpus-is-the-expectation",
+      "question": "Where do the expected tables, digests and refusals come from?",
+      "ruling": "From conformance/execution-graph/graph-symbol-table.v1.json by reference: its tables, digests, index assertions and inline projections. Refusals compare the whole CODE:detail message.",
+      "rationale": "The corpus is the declared expectation; the suite names it instead of copying it."
+    },
+    {
+      "id": "projections-from-held-records",
+      "question": "Where do the compiled and corpus projections come from?",
+      "ruling": "From the records the captured-record suite holds on every target: graph-compilation-{host-locator,string-order}.captured.json, compiled from the fixtures by the compile suite, and equity-observation.captured.json.gz, projected from the equity corpus's canonical graph.",
+      "rationale": "The driver has no nested calls; each link of compile, capture and derive is held on every target by its own suite."
+    },
+    {
+      "id": "hosts-and-inputs",
+      "question": "Where are \"one table on every host\" and \"both invocation inputs give one table\"?",
+      "ruling": "In the compile suite. A table is a function of the projection alone, and the compile suite holds the projection's canonical graph equal on every host and for every invocation input (capability-shaped-both-inputs-one-table compiles to the host-locator graph, so its table is the host-locator vector's). That corpus vector is not repeated here.",
+      "rationale": "Every check runs once (testing.md rule 6)."
+    },
+    {
+      "id": "arrival-counts",
+      "question": "Are positionsDiffering and the counts compared?",
+      "ruling": "Not as numbers. Counts are held by the first index past each table, which selects nothing; arrival differences by the table index of each identity. positionsDiffering counts a property of the input projection, not of the derivation, and the pinned tableDigest already refuses a table kept in arrival order.",
+      "rationale": "The derivation's outcome is the table; the projection's arrival order is input data."
+    },
+    {
+      "id": "digest-and-purity",
+      "question": "Are \"tableDigest is the canonical sha256 of the table\" and \"the derivation does not mutate its projection\" kept?",
+      "ruling": "The first is held by the pinned tableDigest of every vector; the second by the bridges' purity check on this pure operation.",
+      "rationale": "A recomputation of the digest in test code restates the derivation."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "host-locator",
+      "purpose": "The U3 host-locator declaration gives one table and one tableDigest in every language.",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "host-locator-captured"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "vectors.0.expected.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "value": {
+              "table": {
+                "$document": "corpus",
+                "path": "vectors.0.expected.table"
+              },
+              "tableDigest": {
+                "$document": "corpus",
+                "path": "vectors.0.expected.tableDigest"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "string-order",
+      "purpose": "The U3 string-order declaration gives one table and one tableDigest in every language.",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "string-order-captured"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "vectors.1.expected.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "value": {
+              "table": {
+                "$document": "corpus",
+                "path": "vectors.1.expected.table"
+              },
+              "tableDigest": {
+                "$document": "corpus",
+                "path": "vectors.1.expected.tableDigest"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "typed-minimal-inline",
+      "purpose": "A small projection that makes every rule visible. It has punctuation and case variants where collation order and UTF-16 order disagree, cell:-prefixed edge ids, two edges linking one group (the link is deduped), a second group, and endpoint references deduped into declared ports. It arrives in collation order.",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "corpus",
+              "path": "inlineProjections.typedMinimal"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "vectors.5.expected.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "value": {
+              "table": {
+                "$document": "corpus",
+                "path": "vectors.5.expected.table"
+              },
+              "tableDigest": {
+                "$document": "corpus",
+                "path": "vectors.5.expected.tableDigest"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "pair-base-derives",
+      "purpose": "The refusal base derives cleanly, so each refusal below is caused by exactly the fault it names.",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "corpus",
+              "path": "inlineProjections.pair"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "vectors.6.expected.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "value": {
+              "table": {
+                "$document": "corpus",
+                "path": "vectors.6.expected.table"
+              },
+              "tableDigest": {
+                "$document": "corpus",
+                "path": "vectors.6.expected.tableDigest"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "equity-at-scale",
+      "purpose": "The equity graph (873 cells, 920 edges) gives one table and one tableDigest in every language.",
+      "observe": [
+        "tableDigest",
+        "table.canonicalGraphDigest",
+        "table.cells.0",
+        "table.cells.872",
+        "table.edges.0",
+        "table.edges.919",
+        "table.ports.0",
+        "table.ports.1745",
+        "table.groups.0",
+        "table.groups.47",
+        "table.cells.873",
+        "table.edges.920",
+        "table.ports.1746",
+        "table.groups.48",
+        "table.ports.465",
+        "table.edges.53",
+        "table.groups.2"
+      ],
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "equity-captured"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "vectors.3.expected.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "value": {
+              "tableDigest": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.tableDigest"
+              },
+              "table.canonicalGraphDigest": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.canonicalGraphDigest"
+              },
+              "table.cells.0": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.index.0.identity"
+              },
+              "table.cells.872": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.index.1.identity"
+              },
+              "table.edges.0": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.index.2.identity"
+              },
+              "table.edges.919": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.index.3.identity"
+              },
+              "table.ports.0": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.index.4.identity"
+              },
+              "table.ports.1745": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.index.5.identity"
+              },
+              "table.groups.0": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.index.6.identity"
+              },
+              "table.groups.47": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.index.7.identity"
+              },
+              "table.cells.873": null,
+              "table.edges.920": null,
+              "table.ports.1746": null,
+              "table.groups.48": null,
+              "table.ports.465": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.ports.0.portId"
+              },
+              "table.edges.53": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.groupLinks.0.edgeId"
+              },
+              "table.groups.2": {
+                "$document": "corpus",
+                "path": "vectors.3.expected.groupLinks.0.groupId"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "collation-order-is-not-identity-order",
+      "purpose": "The equity projection arrives in the graph's collation order, and identity (UTF-16) order differs from it at hundreds of positions. The table must re-sort explicitly (DP0-b).",
+      "observe": [
+        "tableDigest",
+        "table.cells.226",
+        "table.edges.221",
+        "table.ports.464",
+        "table.groups.2"
+      ],
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "equity-captured"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "vectors.4.expected.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "value": {
+              "tableDigest": {
+                "$document": "corpus",
+                "path": "vectors.4.expected.tableDigest"
+              },
+              "table.cells.226": {
+                "$document": "corpus",
+                "path": "vectors.4.expected.arrivalDifferences.0.identity"
+              },
+              "table.edges.221": {
+                "$document": "corpus",
+                "path": "vectors.4.expected.arrivalDifferences.1.identity"
+              },
+              "table.ports.464": {
+                "$document": "corpus",
+                "path": "vectors.4.expected.arrivalDifferences.2.identity"
+              },
+              "table.groups.2": {
+                "$document": "corpus",
+                "path": "vectors.4.expected.arrivalDifferences.3.identity"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "duplicate-cell-identity",
+      "purpose": "A cellId listed twice is refused, not deduped. The copy also repeats its ports, but cells are checked first.",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "corpus",
+              "path": "inlineProjections.duplicateCell"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "refusals.0.input.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "refusal": "GRAPH_SYMBOL_TABLE_IDENTITY_DUPLICATE:cells:cell:mechanic:root.exchange"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "duplicate-edge-identity",
+      "purpose": "An edgeId listed twice is refused.",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "corpus",
+              "path": "inlineProjections.duplicateEdge"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "refusals.1.input.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "refusal": "GRAPH_SYMBOL_TABLE_IDENTITY_DUPLICATE:edges:edge:return:root"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "duplicate-port-identity",
+      "purpose": "A portId declared by two cells is refused. Declared ports are identities; only endpoint references dedupe.",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "corpus",
+              "path": "inlineProjections.duplicatePort"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "refusals.2.input.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "refusal": "GRAPH_SYMBOL_TABLE_IDENTITY_DUPLICATE:ports:cell:mechanic:root.exchange:input"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "pinned-digest-missing",
+      "purpose": "No pinned canonicalGraphDigest: the table has no graph to be local to (law 1).",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "corpus",
+              "path": "inlineProjections.pair"
+            }
+          },
+          "expected": {
+            "refusal": "GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISSING:pinned"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "projection-digest-missing",
+      "purpose": "The projection carries no canonicalGraphDigest.",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "corpus",
+              "path": "inlineProjections.projectionDigestMissing"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "refusals.4.input.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "refusal": "GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISSING:projection"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "projection-digest-mismatch",
+      "purpose": "The projection belongs to another graph than the pin (here the pin is the host-locator digest).",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "corpus",
+              "path": "inlineProjections.pair"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "refusals.5.input.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "refusal": "GRAPH_SYMBOL_TABLE_CANONICAL_GRAPH_DIGEST_MISMATCH"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "identity-outside-alphabet",
+      "purpose": "A non-ASCII identity would make the three canonicalizers emit different bytes. It is refused identically instead.",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "corpus",
+              "path": "inlineProjections.outsideAlphabet"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "refusals.6.input.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "refusal": "GRAPH_SYMBOL_TABLE_IDENTITY_OUTSIDE_ALPHABET:cells:cell:mechanic:root.échange"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "endpoint-undeclared",
+      "purpose": "An edge endpoint names a port its cell does not declare. No index is invented for it (law 3).",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "corpus",
+              "path": "inlineProjections.endpointUndeclared"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "refusals.7.input.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "refusal": "GRAPH_SYMBOL_TABLE_ENDPOINT_UNDECLARED:edge:return:root:to"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "not-a-captured-projection",
+      "purpose": "Only an execution-graph-captured.v1 record is derivable (law 4).",
+      "steps": [
+        {
+          "input": {
+            "projection": {
+              "$document": "corpus",
+              "path": "inlineProjections.notCaptured"
+            },
+            "canonicalGraphDigest": {
+              "$document": "corpus",
+              "path": "refusals.8.input.canonicalGraphDigest"
+            }
+          },
+          "expected": {
+            "refusal": "GRAPH_SYMBOL_TABLE_PROJECTION_INVALID:observationType"
+          }
+        }
+      ]
+    }
+  ]
+}

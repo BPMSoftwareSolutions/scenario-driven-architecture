@@ -1,0 +1,693 @@
+{
+  "graphType": "sda-semantic-execution-graph.v1",
+  "graphId": "graph:host-locator-invariance",
+  "graphVersion": "1.0.0",
+  "rootCellId": "cell:scenario:root",
+  "authority": {
+    "capabilityId": "host-locator-invariance",
+    "authorityDigest": "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0",
+    "sourceRefs": [
+      "capability.authority.json"
+    ]
+  },
+  "cells": [
+    {
+      "cellId": "cell:mechanic:root.cheque-exchange",
+      "semanticAddress": "host-locator-invariance/scenario/root/operation/cheque-exchange",
+      "altitude": "mechanic",
+      "parentCellId": "cell:scenario:root",
+      "input": {
+        "portId": "cell:mechanic:root.cheque-exchange:input",
+        "contractId": "binding.v1"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "operation:sda-governed-http-exchange-port.v1",
+        "authorityDigest": "sha256:3721d226ea174d3084135db82d9c3af3904d02a5ef1a07093e3b0091fc928c64",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:cell:mechanic:root.cheque-exchange",
+        "configuration": {
+          "operationId": "cheque-exchange",
+          "cellId": "cell:mechanic:root.cheque-exchange",
+          "kind": "invoke-port",
+          "portId": "cheque-exchange-port",
+          "inputContractId": "binding.v1",
+          "outcomeContractId": "result.v1",
+          "binding": {
+            "portId": "cheque-exchange-port",
+            "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+            "configuration": {}
+          }
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:root.cheque-exchange:outcome",
+        "contractId": "result.v1",
+        "variants": [
+          "CANCELLED",
+          "FAILURE",
+          "SUCCESS"
+        ]
+      },
+      "sourcePointers": [
+        "executionAuthorities/root/operations/1"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:root.hold-credential",
+      "semanticAddress": "host-locator-invariance/scenario/root/operation/hold-credential",
+      "altitude": "mechanic",
+      "parentCellId": "cell:scenario:root",
+      "input": {
+        "portId": "cell:mechanic:root.hold-credential:input",
+        "contractId": "intent.v1"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "operation:sda-external-credential-reference-binding-port.v1",
+        "authorityDigest": "sha256:88b0f3c9282e7def5841430e425b02d18e77f3a84107d5698e3cc6f158fc9002",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:cell:mechanic:root.hold-credential",
+        "configuration": {
+          "operationId": "hold-credential",
+          "cellId": "cell:mechanic:root.hold-credential",
+          "kind": "invoke-port",
+          "portId": "hold-credential-port",
+          "inputContractId": "intent.v1",
+          "outcomeContractId": "binding.v1",
+          "binding": {
+            "portId": "hold-credential-port",
+            "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
+            "configuration": {
+              "storeLocator": "%LOCALAPPDATA%\\sfx\\vault",
+              "maximumSecretBytes": 4096,
+              "credentialAuthorities": [
+                {
+                  "referenceName": "VECTOR_KEY_WINDOWS",
+                  "source": "vault",
+                  "storeLocator": "%LOCALAPPDATA%\\sfx\\vault",
+                  "requestingCapabilityIds": [
+                    "host-locator-invariance"
+                  ],
+                  "endpointAuthorityDigests": [
+                    "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                  ],
+                  "effectScopes": [
+                    "ONE_BOUNDED_HTTPS_EXCHANGE"
+                  ],
+                  "lifetimeMilliseconds": 120000,
+                  "injectionRule": {
+                    "id": "vector-header.v1",
+                    "headerName": "x-vector-key"
+                  }
+                },
+                {
+                  "referenceName": "VECTOR_KEY_MACOS",
+                  "source": "vault",
+                  "storeLocator": "~/Library/Application Support/sfx/vault",
+                  "requestingCapabilityIds": [
+                    "host-locator-invariance"
+                  ],
+                  "endpointAuthorityDigests": [
+                    "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                  ],
+                  "effectScopes": [
+                    "ONE_BOUNDED_HTTPS_EXCHANGE"
+                  ],
+                  "lifetimeMilliseconds": 120000,
+                  "injectionRule": {
+                    "id": "vector-header.v1",
+                    "headerName": "x-vector-key"
+                  }
+                },
+                {
+                  "referenceName": "VECTOR_KEY_LINUX",
+                  "source": "vault",
+                  "storeLocator": "${XDG_DATA_HOME:-~/.local/share}/sfx/vault",
+                  "requestingCapabilityIds": [
+                    "host-locator-invariance"
+                  ],
+                  "endpointAuthorityDigests": [
+                    "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                  ],
+                  "effectScopes": [
+                    "ONE_BOUNDED_HTTPS_EXCHANGE"
+                  ],
+                  "lifetimeMilliseconds": 120000,
+                  "injectionRule": {
+                    "id": "vector-header.v1",
+                    "headerName": "x-vector-key"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:root.hold-credential:outcome",
+        "contractId": "binding.v1",
+        "variants": [
+          "CANCELLED",
+          "FAILURE",
+          "SUCCESS"
+        ]
+      },
+      "sourcePointers": [
+        "executionAuthorities/root/operations/0"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0"
+      ]
+    },
+    {
+      "cellId": "cell:physical:cheque-exchange",
+      "semanticAddress": "host-locator-invariance/scenario/root/operation/cheque-exchange/physical",
+      "altitude": "physical",
+      "parentCellId": "cell:provider:cheque-exchange",
+      "input": {
+        "portId": "cell:physical:cheque-exchange:input",
+        "contractId": "result.v1"
+      },
+      "execution": {
+        "kind": "physical",
+        "authorityId": "physical:sda-governed-http-exchange-port.v1",
+        "authorityDigest": "sha256:1ffbefbd2ad55ee6f2478a43a1082ce8f1595a98f046cef83e380bff461fb3b1",
+        "protocolRef": "cell-execution-protocol.v1",
+        "primitiveProfileId": "sda-governed-http-exchange-port.v1",
+        "providerSlotId": "slot:cell:physical:cheque-exchange",
+        "configuration": {
+          "operationId": "cheque-exchange",
+          "cellId": "cell:mechanic:root.cheque-exchange",
+          "kind": "invoke-port",
+          "portId": "cheque-exchange-port",
+          "inputContractId": "binding.v1",
+          "outcomeContractId": "result.v1",
+          "binding": {
+            "portId": "cheque-exchange-port",
+            "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+            "configuration": {}
+          }
+        },
+        "observational": true
+      },
+      "outcome": {
+        "portId": "cell:physical:cheque-exchange:outcome",
+        "contractId": "result.v1",
+        "variants": [
+          "CANCELLED",
+          "FAILURE",
+          "SUCCESS"
+        ]
+      },
+      "sourcePointers": [
+        "executionAuthorities/root/operations/1"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0"
+      ]
+    },
+    {
+      "cellId": "cell:physical:hold-credential",
+      "semanticAddress": "host-locator-invariance/scenario/root/operation/hold-credential/physical",
+      "altitude": "physical",
+      "parentCellId": "cell:provider:hold-credential",
+      "input": {
+        "portId": "cell:physical:hold-credential:input",
+        "contractId": "binding.v1"
+      },
+      "execution": {
+        "kind": "physical",
+        "authorityId": "physical:sda-external-credential-reference-binding-port.v1",
+        "authorityDigest": "sha256:7c5aec1aec3bda82951e5a4e7b14432c3bef3be0d750ace759c8b5042e2154a1",
+        "protocolRef": "cell-execution-protocol.v1",
+        "primitiveProfileId": "sda-external-credential-reference-binding-port.v1",
+        "providerSlotId": "slot:cell:physical:hold-credential",
+        "configuration": {
+          "operationId": "hold-credential",
+          "cellId": "cell:mechanic:root.hold-credential",
+          "kind": "invoke-port",
+          "portId": "hold-credential-port",
+          "inputContractId": "intent.v1",
+          "outcomeContractId": "binding.v1",
+          "binding": {
+            "portId": "hold-credential-port",
+            "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
+            "configuration": {
+              "storeLocator": "%LOCALAPPDATA%\\sfx\\vault",
+              "maximumSecretBytes": 4096,
+              "credentialAuthorities": [
+                {
+                  "referenceName": "VECTOR_KEY_WINDOWS",
+                  "source": "vault",
+                  "storeLocator": "%LOCALAPPDATA%\\sfx\\vault",
+                  "requestingCapabilityIds": [
+                    "host-locator-invariance"
+                  ],
+                  "endpointAuthorityDigests": [
+                    "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                  ],
+                  "effectScopes": [
+                    "ONE_BOUNDED_HTTPS_EXCHANGE"
+                  ],
+                  "lifetimeMilliseconds": 120000,
+                  "injectionRule": {
+                    "id": "vector-header.v1",
+                    "headerName": "x-vector-key"
+                  }
+                },
+                {
+                  "referenceName": "VECTOR_KEY_MACOS",
+                  "source": "vault",
+                  "storeLocator": "~/Library/Application Support/sfx/vault",
+                  "requestingCapabilityIds": [
+                    "host-locator-invariance"
+                  ],
+                  "endpointAuthorityDigests": [
+                    "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                  ],
+                  "effectScopes": [
+                    "ONE_BOUNDED_HTTPS_EXCHANGE"
+                  ],
+                  "lifetimeMilliseconds": 120000,
+                  "injectionRule": {
+                    "id": "vector-header.v1",
+                    "headerName": "x-vector-key"
+                  }
+                },
+                {
+                  "referenceName": "VECTOR_KEY_LINUX",
+                  "source": "vault",
+                  "storeLocator": "${XDG_DATA_HOME:-~/.local/share}/sfx/vault",
+                  "requestingCapabilityIds": [
+                    "host-locator-invariance"
+                  ],
+                  "endpointAuthorityDigests": [
+                    "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                  ],
+                  "effectScopes": [
+                    "ONE_BOUNDED_HTTPS_EXCHANGE"
+                  ],
+                  "lifetimeMilliseconds": 120000,
+                  "injectionRule": {
+                    "id": "vector-header.v1",
+                    "headerName": "x-vector-key"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "observational": true
+      },
+      "outcome": {
+        "portId": "cell:physical:hold-credential:outcome",
+        "contractId": "binding.v1",
+        "variants": [
+          "CANCELLED",
+          "FAILURE",
+          "SUCCESS"
+        ]
+      },
+      "sourcePointers": [
+        "executionAuthorities/root/operations/0"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0"
+      ]
+    },
+    {
+      "cellId": "cell:provider:cheque-exchange",
+      "semanticAddress": "host-locator-invariance/scenario/root/operation/cheque-exchange/provider",
+      "altitude": "provider",
+      "parentCellId": "cell:mechanic:root.cheque-exchange",
+      "input": {
+        "portId": "cell:provider:cheque-exchange:input",
+        "contractId": "binding.v1"
+      },
+      "execution": {
+        "kind": "provider",
+        "authorityId": "provider:sda-governed-http-exchange-port.v1",
+        "authorityDigest": "sha256:d50bb5a214f0c2e6e1a2b62863983cc12e7a7cca283767682a3530e067f186c6",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:cell:provider:cheque-exchange",
+        "configuration": {
+          "operationId": "cheque-exchange",
+          "cellId": "cell:mechanic:root.cheque-exchange",
+          "kind": "invoke-port",
+          "portId": "cheque-exchange-port",
+          "inputContractId": "binding.v1",
+          "outcomeContractId": "result.v1",
+          "binding": {
+            "portId": "cheque-exchange-port",
+            "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+            "configuration": {}
+          }
+        }
+      },
+      "outcome": {
+        "portId": "cell:provider:cheque-exchange:outcome",
+        "contractId": "result.v1",
+        "variants": [
+          "CANCELLED",
+          "FAILURE",
+          "SUCCESS"
+        ]
+      },
+      "sourcePointers": [
+        "executionAuthorities/root/operations/1"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0"
+      ]
+    },
+    {
+      "cellId": "cell:provider:hold-credential",
+      "semanticAddress": "host-locator-invariance/scenario/root/operation/hold-credential/provider",
+      "altitude": "provider",
+      "parentCellId": "cell:mechanic:root.hold-credential",
+      "input": {
+        "portId": "cell:provider:hold-credential:input",
+        "contractId": "intent.v1"
+      },
+      "execution": {
+        "kind": "provider",
+        "authorityId": "provider:sda-external-credential-reference-binding-port.v1",
+        "authorityDigest": "sha256:9446a57c680c7dbc901b8e3c06e2d8854698aeefbd4af20110e351dc743a5207",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:cell:provider:hold-credential",
+        "configuration": {
+          "operationId": "hold-credential",
+          "cellId": "cell:mechanic:root.hold-credential",
+          "kind": "invoke-port",
+          "portId": "hold-credential-port",
+          "inputContractId": "intent.v1",
+          "outcomeContractId": "binding.v1",
+          "binding": {
+            "portId": "hold-credential-port",
+            "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
+            "configuration": {
+              "storeLocator": "%LOCALAPPDATA%\\sfx\\vault",
+              "maximumSecretBytes": 4096,
+              "credentialAuthorities": [
+                {
+                  "referenceName": "VECTOR_KEY_WINDOWS",
+                  "source": "vault",
+                  "storeLocator": "%LOCALAPPDATA%\\sfx\\vault",
+                  "requestingCapabilityIds": [
+                    "host-locator-invariance"
+                  ],
+                  "endpointAuthorityDigests": [
+                    "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                  ],
+                  "effectScopes": [
+                    "ONE_BOUNDED_HTTPS_EXCHANGE"
+                  ],
+                  "lifetimeMilliseconds": 120000,
+                  "injectionRule": {
+                    "id": "vector-header.v1",
+                    "headerName": "x-vector-key"
+                  }
+                },
+                {
+                  "referenceName": "VECTOR_KEY_MACOS",
+                  "source": "vault",
+                  "storeLocator": "~/Library/Application Support/sfx/vault",
+                  "requestingCapabilityIds": [
+                    "host-locator-invariance"
+                  ],
+                  "endpointAuthorityDigests": [
+                    "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                  ],
+                  "effectScopes": [
+                    "ONE_BOUNDED_HTTPS_EXCHANGE"
+                  ],
+                  "lifetimeMilliseconds": 120000,
+                  "injectionRule": {
+                    "id": "vector-header.v1",
+                    "headerName": "x-vector-key"
+                  }
+                },
+                {
+                  "referenceName": "VECTOR_KEY_LINUX",
+                  "source": "vault",
+                  "storeLocator": "${XDG_DATA_HOME:-~/.local/share}/sfx/vault",
+                  "requestingCapabilityIds": [
+                    "host-locator-invariance"
+                  ],
+                  "endpointAuthorityDigests": [
+                    "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                  ],
+                  "effectScopes": [
+                    "ONE_BOUNDED_HTTPS_EXCHANGE"
+                  ],
+                  "lifetimeMilliseconds": 120000,
+                  "injectionRule": {
+                    "id": "vector-header.v1",
+                    "headerName": "x-vector-key"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "outcome": {
+        "portId": "cell:provider:hold-credential:outcome",
+        "contractId": "binding.v1",
+        "variants": [
+          "CANCELLED",
+          "FAILURE",
+          "SUCCESS"
+        ]
+      },
+      "sourcePointers": [
+        "executionAuthorities/root/operations/0"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0"
+      ]
+    },
+    {
+      "cellId": "cell:scenario:root",
+      "semanticAddress": "host-locator-invariance/scenario/root",
+      "altitude": "scenario",
+      "parentCellId": null,
+      "input": {
+        "portId": "cell:scenario:root:input",
+        "contractId": "intent.v1"
+      },
+      "execution": {
+        "kind": "scenario",
+        "authorityId": "root.v1",
+        "authorityDigest": "sha256:1851c84882931b22a23caa19031cba5678383a5f6cce0a1848b74007fc1499fb",
+        "protocolRef": "cell-execution-protocol.v1"
+      },
+      "outcome": {
+        "portId": "cell:scenario:root:outcome",
+        "contractId": "result.v1",
+        "variants": [
+          "TERMINAL"
+        ]
+      },
+      "sourcePointers": [
+        "scenarios#/0"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0"
+      ],
+      "terminal": true
+    }
+  ],
+  "edges": [
+    {
+      "edgeId": "edge:descent-return:cheque-exchange",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:physical:cheque-exchange",
+        "portId": "cell:physical:cheque-exchange:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.cheque-exchange",
+        "portId": "cell:mechanic:root.cheque-exchange:outcome"
+      },
+      "edgeContractId": "result.v1",
+      "authorityDigest": "sha256:24843b485059c122fa0ea87dfc4707b5ea17999e8dbf9b2ab006f9af639af34e",
+      "sourcePointers": [
+        "executionAuthorities/root/operations/1"
+      ]
+    },
+    {
+      "edgeId": "edge:descent-return:hold-credential",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:physical:hold-credential",
+        "portId": "cell:physical:hold-credential:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.hold-credential",
+        "portId": "cell:mechanic:root.hold-credential:outcome"
+      },
+      "edgeContractId": "binding.v1",
+      "authorityDigest": "sha256:516ca3f01e858bde349959a45a086ceaeacfa1dd1e94a80147f84f60100a089d",
+      "sourcePointers": [
+        "executionAuthorities/root/operations/0"
+      ]
+    },
+    {
+      "edgeId": "edge:descent:cheque-exchange",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:provider:cheque-exchange",
+        "portId": "cell:provider:cheque-exchange:outcome"
+      },
+      "to": {
+        "cellId": "cell:physical:cheque-exchange",
+        "portId": "cell:physical:cheque-exchange:input"
+      },
+      "edgeContractId": "result.v1",
+      "authorityDigest": "sha256:24843b485059c122fa0ea87dfc4707b5ea17999e8dbf9b2ab006f9af639af34e",
+      "sourcePointers": [
+        "executionAuthorities/root/operations/1"
+      ]
+    },
+    {
+      "edgeId": "edge:descent:hold-credential",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:provider:hold-credential",
+        "portId": "cell:provider:hold-credential:outcome"
+      },
+      "to": {
+        "cellId": "cell:physical:hold-credential",
+        "portId": "cell:physical:hold-credential:input"
+      },
+      "edgeContractId": "binding.v1",
+      "authorityDigest": "sha256:516ca3f01e858bde349959a45a086ceaeacfa1dd1e94a80147f84f60100a089d",
+      "sourcePointers": [
+        "executionAuthorities/root/operations/0"
+      ]
+    },
+    {
+      "edgeId": "edge:return:root",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:mechanic:root.cheque-exchange",
+        "portId": "cell:mechanic:root.cheque-exchange:outcome"
+      },
+      "to": {
+        "cellId": "cell:scenario:root",
+        "portId": "cell:scenario:root:outcome"
+      },
+      "edgeContractId": "result.v1",
+      "authorityDigest": "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0",
+      "sourcePointers": [
+        "scenarios#/0"
+      ]
+    },
+    {
+      "edgeId": "edge:sequence:root:1",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.hold-credential",
+        "portId": "cell:mechanic:root.hold-credential:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.cheque-exchange",
+        "portId": "cell:mechanic:root.cheque-exchange:input"
+      },
+      "edgeContractId": "binding.v1",
+      "authorityDigest": "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0",
+      "sourcePointers": [
+        "executionAuthorities/root"
+      ]
+    }
+  ],
+  "decompositions": [
+    {
+      "parentCellId": "cell:mechanic:root.cheque-exchange",
+      "entryCellIds": [
+        "cell:provider:cheque-exchange"
+      ],
+      "exitCellIds": [
+        "cell:physical:cheque-exchange"
+      ],
+      "returnBindingAuthorityId": "binding:return:cell:mechanic:root.cheque-exchange"
+    },
+    {
+      "parentCellId": "cell:mechanic:root.hold-credential",
+      "entryCellIds": [
+        "cell:provider:hold-credential"
+      ],
+      "exitCellIds": [
+        "cell:physical:hold-credential"
+      ],
+      "returnBindingAuthorityId": "binding:return:cell:mechanic:root.hold-credential"
+    },
+    {
+      "parentCellId": "cell:scenario:root",
+      "entryCellIds": [
+        "cell:mechanic:root.hold-credential"
+      ],
+      "exitCellIds": [
+        "cell:mechanic:root.cheque-exchange"
+      ],
+      "returnBindingAuthorityId": "binding:return:root"
+    }
+  ],
+  "edgeGroups": [],
+  "recurrenceAuthorities": [],
+  "requiredProviderSlots": [
+    {
+      "slotId": "slot:cell:mechanic:root.cheque-exchange",
+      "cellId": "cell:mechanic:root.cheque-exchange",
+      "mechanicId": "sda-governed-http-exchange-port.v1",
+      "profileConstraints": [
+        "profile-bound"
+      ]
+    },
+    {
+      "slotId": "slot:cell:mechanic:root.hold-credential",
+      "cellId": "cell:mechanic:root.hold-credential",
+      "mechanicId": "sda-external-credential-reference-binding-port.v1",
+      "profileConstraints": [
+        "profile-bound"
+      ]
+    },
+    {
+      "slotId": "slot:cell:physical:cheque-exchange",
+      "cellId": "cell:physical:cheque-exchange",
+      "mechanicId": "sda-governed-http-exchange-port.v1",
+      "profileConstraints": [
+        "profile-bound"
+      ]
+    },
+    {
+      "slotId": "slot:cell:physical:hold-credential",
+      "cellId": "cell:physical:hold-credential",
+      "mechanicId": "sda-external-credential-reference-binding-port.v1",
+      "profileConstraints": [
+        "profile-bound"
+      ]
+    },
+    {
+      "slotId": "slot:cell:provider:cheque-exchange",
+      "cellId": "cell:provider:cheque-exchange",
+      "mechanicId": "sda-governed-http-exchange-port.v1",
+      "profileConstraints": [
+        "profile-bound"
+      ]
+    },
+    {
+      "slotId": "slot:cell:provider:hold-credential",
+      "cellId": "cell:provider:hold-credential",
+      "mechanicId": "sda-external-credential-reference-binding-port.v1",
+      "profileConstraints": [
+        "profile-bound"
+      ]
+    }
+  ]
+}

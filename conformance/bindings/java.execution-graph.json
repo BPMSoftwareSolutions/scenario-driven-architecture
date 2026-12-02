@@ -1,0 +1,73 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "java",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-semantic-execution-graph-compile.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.SemanticExecutionGraphCompilationProvider",
+      "providerExport": "compileSemanticExecutionGraph",
+      "arguments": [
+        {
+          "literal": null
+        },
+        {
+          "from": "input",
+          "path": "sources"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-symbol-table.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.GraphSymbolTable",
+      "providerExport": "derive",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "projection"
+        },
+        {
+          "from": "input",
+          "path": "canonicalGraphDigest"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-execution-graph-captured-record.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.ExecutionGraphCaptured",
+      "providerExport": "record",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "canonicalGraph"
+        },
+        {
+          "from": "input",
+          "path": "canonicalGraphDigest"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-value-graph-cell-outcome.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.SemanticExecutionGraphMechanicProvider",
+      "providerExport": "valueCellOutcome",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "expression"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "root"
+        }
+      ]
+    }
+  ]
+}

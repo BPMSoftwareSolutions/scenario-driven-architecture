@@ -23,9 +23,7 @@ public final class KernelConformanceSuite {
     private static final List<Entry> AREAS = List.of(
         new Entry("EXECUTION FACT ENVELOPE", ExecutionFactEnvelopeConformanceSuite::register),
         new Entry("EXECUTION PATTERN", ExecutionPatternConformanceSuite::register),
-        new Entry("GRAPH SYMBOL TABLE", GraphSymbolTableConformanceSuite::register),
         new Entry("COMPILED PLAN CACHE", CompiledPlanCacheConformanceSuite::register),
-        new Entry("CANONICAL GRAPH HOST INVARIANCE", CanonicalGraphHostInvarianceSuite::register),
         new Entry("CLI INVOCATION CONTRACT", CliInvocationContractConformanceSuite::register),
         new Entry("DECLARATION CACHE", DeclarationCacheConformanceSuite::register),
         new Entry("DELIVERY OBSERVATION", DeliveryObservationConformanceSuite::register),

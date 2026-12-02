@@ -133,6 +133,49 @@
       ]
     },
     {
+      "id": "execution-graph",
+      "authority": "docs/decisions/0014-admit-one-versioned-execution-graph-bootstrap-compiler.md",
+      "statement": "One declaration compiles to one canonical execution graph in every language and on every host; its public record and graph-local symbol table are derived from it identically in every language.",
+      "contracts": [
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/sda-semantic-execution-graph.v1.schema.json",
+          "enforcedBy": [
+            "source"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-cell.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-edge.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-graph-captured.v1.schema.json",
+          "enforcedBy": [
+            "suite-contract"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/graph-symbol-table.v1.schema.json",
+          "enforcedBy": [
+            "source"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/graph-symbol-table.v1.schema.json#/$defs/derivationOutput",
+          "enforcedBy": [
+            "suite-contract"
+          ]
+        }
+      ]
+    },
+    {
       "id": "canonical-encoding",
       "authority": "docs/sidefx-protocol-layer-foundations-plan-2026-09-24.md",
       "statement": "The canonical semantic record and CE1 are declared by one corpus: its rules, failure codes and test-local declarations are authority every kernel's reader, writer and codec answers to, through the canonical encoding suites that name its vectors by path.",
@@ -531,25 +574,7 @@
           ]
         },
         {
-          "schema": "https://schemas.scenario-driven.dev/kernel/execution-cell.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
           "schema": "https://schemas.scenario-driven.dev/kernel/execution-display-entry.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/execution-edge.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/execution-graph-captured.v1.schema.json",
           "enforcedBy": [
             "ledger"
           ]
@@ -580,12 +605,6 @@
         },
         {
           "schema": "https://schemas.scenario-driven.dev/kernel/gherkin-binding.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/graph-symbol-table.v1.schema.json",
           "enforcedBy": [
             "ledger"
           ]
@@ -916,12 +935,6 @@
         },
         {
           "schema": "https://schemas.scenario-driven.dev/kernel/sda-platform-mechanic-parity.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
-          "schema": "https://schemas.scenario-driven.dev/kernel/sda-semantic-execution-graph.v1.schema.json",
           "enforcedBy": [
             "ledger"
           ]

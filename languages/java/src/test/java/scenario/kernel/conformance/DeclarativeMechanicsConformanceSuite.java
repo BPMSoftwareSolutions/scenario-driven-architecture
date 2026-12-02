@@ -50,22 +50,6 @@ public final class DeclarativeMechanicsConformanceSuite {
     }
 
     public static void register(Conformance suite) throws Exception {
-        // conformance/execution-graph/value-graph-cell-outcomes.v1.json, replayed by every kernel.
-        for (Object raw : Conformance.array(Conformance.object(Conformance.json(
-            "conformance/execution-graph/value-graph-cell-outcomes.v1.json")).get("cases"))) {
-            Map<String, Object> declared = Conformance.object(raw);
-            Map<String, Object> outcome = Conformance.object(declared.get("outcome"));
-            suite.run("value-graph cell: " + declared.get("label"), () -> {
-                Map<String, Object> expression = Conformance.object(Conformance.copy(declared.get("expression")));
-                if (outcome.get("notAdmitted") instanceof String code) {
-                    assertEquals(code, expectThrows(IllegalStateException.class,
-                        () -> valueCell(expression, declared.get("input")), "refused").getMessage(), "refusal");
-                    return;
-                }
-                assertJson(outcome.get("value"), valueCell(expression, declared.get("input")).outcomeValue(), "value");
-            });
-        }
-
         suite.run("value-graph mechanic: a null outcome is a declared value, as in csharp and node", () -> {
             Map<String, Object> nullLiteral = new LinkedHashMap<>();
             nullLiteral.put("op", "literal");

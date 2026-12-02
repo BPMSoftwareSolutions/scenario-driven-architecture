@@ -148,16 +148,12 @@ public final class ConformanceSuite {
                 run("decomposed transformation retains its entering carrier", ConformanceSuite::decomposedTransformationCarrier);
                 run("physical effects require a physical cell and provider testimony", ConformanceSuite::physicalEffectAdmission);
                 run("observational physical descent", ConformanceSuite::observationalPhysicalDescent);
-                run("graph compilation parity", ConformanceSuite::graphCompilationParity);
-                run("graph classification parity", ConformanceSuite::graphClassificationParity);
-                run("graph effect descent parity", ConformanceSuite::graphEffectDescentParity);
                 run("nested scenario root scope", ConformanceSuite::graphRootScopeParity);
                 run("declared outcome variant classification", ConformanceSuite::declaredVariantClassification);
                 run("semantic execution graph overlay provider", ConformanceSuite::semanticExecutionGraphOverlayProvider);
                 run("semantic execution graph mechanic provider", ConformanceSuite::semanticExecutionGraphMechanicProvider);
                 run("semantic execution graph declared read provider", ConformanceSuite::semanticExecutionGraphDeclaredReadProvider);
                 run("semantic execution graph effect provider", ConformanceSuite::semanticExecutionGraphEffectProvider);
-                run("semantic execution graph compilation provider", ConformanceSuite::semanticExecutionGraphCompilationProvider);
                 run("semantic execution graph execution provider", ConformanceSuite::semanticExecutionGraphExecutionProvider);
                 concurrentDispatchConformance();
                 run("native contract admission carrier entry", ConformanceSuite::nativeContractAdmissionCarrierEntry);
@@ -273,80 +269,11 @@ public final class ConformanceSuite {
         }
     }
 
-    private static void graphCompilationParity() throws Exception {
-        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
-            "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json")));
-        Map<String, Object> compiled = new SemanticExecutionGraphCompiler().compile(object(fixture.get("sources")));
-        Map<String, Object> graph = object(compiled.get("graph"));
-        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
-            "graph compilation digest");
-        equal(((Number) fixture.get("expectedCellCount")).intValue(), objects(graph.get("cells")).size(),
-            "graph compilation cell count");
-        equal(((Number) fixture.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
-            "graph compilation edge count");
-    }
-
-    private static void graphClassificationParity() throws Exception {
-        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
-            "conformance", "execution-graph", "fixtures", "graph-compilation-classification.sources.json")));
-        Map<String, Object> compiled = new SemanticExecutionGraphCompiler().compile(object(fixture.get("sources")));
-        Map<String, Object> graph = object(compiled.get("graph"));
-        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
-            "graph classification digest");
-        equal(((Number) fixture.get("expectedCellCount")).intValue(), objects(graph.get("cells")).size(),
-            "graph classification cell count");
-        equal(((Number) fixture.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
-            "graph classification edge count");
-        Map<String, Map<String, Object>> classified = new LinkedHashMap<>();
-        for (Map<String, Object> cell : objects(graph.get("cells"))) {
-            Object classifications = object(cell.get("outcome")).get("variantClassifications");
-            if (classifications != null) classified.put(string(cell.get("cellId")), object(classifications));
-        }
-        equal(2, classified.size(), "graph classification classified cell count");
-        equal(map("SUCCESS", "success", "FAILURE", "failure"),
-            classified.get("cell:scenario:root"), "scenario outcome classifications");
-        equal(map("SUCCESS", "success", "FAILURE", "failure", "CANCELLED", "failure"),
-            classified.get("cell:mechanic:root.fold"), "operation outcome classifications");
-    }
-
-    private static void graphEffectDescentParity() throws Exception {
-        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
-            "conformance", "execution-graph", "fixtures", "graph-compilation-effect-descent.sources.json")));
-        Map<String, Object> compiled = new SemanticExecutionGraphCompiler().compile(object(fixture.get("sources")));
-        Map<String, Object> graph = object(compiled.get("graph"));
-        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
-            "effect descent graph digest");
-        equal(((Number) fixture.get("expectedCellCount")).intValue(), objects(graph.get("cells")).size(),
-            "effect descent cell count");
-        equal(((Number) fixture.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
-            "effect descent edge count");
-        Map<String, Object> provider = null;
-        Map<String, Object> physical = null;
-        for (Map<String, Object> cell : objects(graph.get("cells"))) {
-            if ("cell:provider:exchange".equals(cell.get("cellId"))) provider = cell;
-            if ("cell:physical:exchange".equals(cell.get("cellId"))) physical = cell;
-        }
-        check(provider != null && physical != null, "the effect descent materializes provider and physical cells");
-        equal("provider", provider.get("altitude"), "descent provider altitude");
-        equal("physical", physical.get("altitude"), "descent physical altitude");
-        equal(provider.get("cellId"), physical.get("parentCellId"), "the physical cell descends from the provider cell");
-        equal(true, object(physical.get("execution")).get("observational"),
-            "a descent without a declared primitive profile is observational");
-        equal("sda-governed-http-exchange-port.v1", object(physical.get("execution")).get("primitiveProfileId"),
-            "the primitive profile falls back to the effect mechanic");
-    }
-
     private static void graphRootScopeParity() throws Exception {
         Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
             "conformance", "execution-graph", "fixtures", "graph-compilation-root-scope.sources.json")));
         Map<String, Object> compiled = new SemanticExecutionGraphCompiler().compile(object(fixture.get("sources")));
         Map<String, Object> graph = object(compiled.get("graph"));
-        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
-            "root scope graph digest");
-        equal(((Number) fixture.get("expectedCellCount")).intValue(), objects(graph.get("cells")).size(),
-            "root scope cell count");
-        equal(((Number) fixture.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
-            "root scope edge count");
         List<Map<String, Object>> bindings = new ArrayList<>();
         java.util.LinkedHashSet<String> mechanicIds = new java.util.LinkedHashSet<>();
         for (Map<String, Object> slot : objects(graph.get("requiredProviderSlots"))) mechanicIds.add(string(slot.get("mechanicId")));
@@ -519,19 +446,6 @@ public final class ConformanceSuite {
         } catch (IllegalStateException expected) {
             check(expected.getMessage().contains("MISSING_SDA_PLATFORM_CAPABILITY"), "missing platform capability code");
         }
-    }
-
-    private static void semanticExecutionGraphCompilationProvider() throws Exception {
-        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
-            "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json")));
-        Map<String, Object> compiled = SemanticExecutionGraphCompilationProvider.compileSemanticExecutionGraph(
-            Map.of(), object(fixture.get("sources")));
-        Map<String, Object> graph = object(compiled.get("graph"));
-        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
-            "compilation provider canonical graph digest");
-        equal(string(fixture.get("expectedGraphDigest")), compiled.get("canonicalGraphDigest"),
-            "compilation provider returned digest");
-        equal(graph, compiled.get("canonicalGraph"), "compilation provider canonical graph");
     }
 
     private static void semanticExecutionGraphExecutionProvider() throws Exception {

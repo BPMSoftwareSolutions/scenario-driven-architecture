@@ -1,0 +1,73 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-semantic-execution-graph-compile.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.adapters.semantic_execution_graph_compilation_provider",
+      "providerExport": "compile_semantic_execution_graph",
+      "arguments": [
+        {
+          "literal": null
+        },
+        {
+          "from": "input",
+          "path": "sources"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-symbol-table.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.platform.graph_symbol_table",
+      "providerExport": "graph_symbol_table",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "projection"
+        },
+        {
+          "from": "input",
+          "path": "canonicalGraphDigest"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-execution-graph-captured-record.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.platform.execution_graph_captured",
+      "providerExport": "execution_graph_captured_record",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "canonicalGraph"
+        },
+        {
+          "from": "input",
+          "path": "canonicalGraphDigest"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-value-graph-cell-outcome.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.adapters.semantic_execution_graph_mechanic_provider",
+      "providerExport": "value_cell_outcome",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "expression"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "root"
+        }
+      ]
+    }
+  ]
+}

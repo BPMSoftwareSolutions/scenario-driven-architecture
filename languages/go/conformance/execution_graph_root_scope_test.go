@@ -15,19 +15,6 @@ func TestNestedScenarioRootIsTheExecutingScenarioInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	graph := compiled["graph"].(map[string]any)
-	digest, err := platform.CanonicalGraphDigest(graph)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if digest != fixture["expectedGraphDigest"] {
-		t.Fatalf("graph digest: %s != %s", digest, fixture["expectedGraphDigest"])
-	}
-	if len(graph["cells"].([]any)) != int(fixture["expectedCellCount"].(float64)) {
-		t.Fatalf("cells: %d", len(graph["cells"].([]any)))
-	}
-	if len(graph["edges"].([]any)) != int(fixture["expectedEdgeCount"].(float64)) {
-		t.Fatalf("edges: %d", len(graph["edges"].([]any)))
-	}
 	seen := map[string]bool{}
 	rule := []any{}
 	for _, raw := range graph["requiredProviderSlots"].([]any) {

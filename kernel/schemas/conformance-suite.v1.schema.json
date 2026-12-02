@@ -75,13 +75,17 @@
         }
       }
     },
+    "observe": {
+      "description": "The members of an answer the suite compares, for every vector that does not declare its own. When present, the driver projects the answer's value to an object whose members are these paths, each mapped to the value it selects (null when it selects nothing), before the comparison; every expected value is written in that projected shape, and the authority suite holds it to exactly these members instead of to contracts.output. Absent: the whole value is compared.",
+      "$ref": "#/$defs/observe"
+    },
     "configurations": {
       "description": "Named configurations vectors share, referred to by name from a vector's configuration.",
       "type": "object",
       "additionalProperties": true
     },
     "documents": {
-      "description": "Named documents a suite refers to instead of copying them. Anywhere in a configuration, a step input or an expected value, {\"$document\": name} (with an optional dotted path into it) stands for the named document; the driver substitutes it before a bridge sees it, and the authority suite resolves it before holding values to declared contracts. A pinned authority is named by its file, never copied.",
+      "description": "Named documents a suite refers to instead of copying them. Anywhere in a configuration, a step input or an expected value, {\"$document\": name} (with an optional dotted path into it, whose segments select object members or array items by decimal index) stands for the named document; the driver substitutes it before a bridge sees it, and the authority suite resolves it before holding values to declared contracts. A pinned authority is named by its file, never copied.",
       "type": "object",
       "additionalProperties": {
         "$ref": "#/$defs/document"
@@ -220,6 +224,27 @@
               "properties": {
                 "value": {}
               }
+            }
+          ]
+        },
+        "observe": {
+          "description": "The members of an answer this vector compares, overriding the suite's observe.",
+          "$ref": "#/$defs/observe"
+        },
+        "environment": {
+          "description": "Environment variables the vector's operation runs under: the driver runs the vector in a bridge process started with these variables added to its own environment (one bridge per distinct environment). Either the variables themselves or a document reference to them; documents are resolved before the bridge starts, and the resolved value is an object of string values.",
+          "oneOf": [
+            {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            {
+              "$ref": "#/$defs/documentReference"
             }
           ]
         },
@@ -368,6 +393,34 @@
           }
         }
       ]
+    },
+    "observe": {
+      "description": "Dotted member paths into an answer's value. A segment selects an object member, or an array item by its decimal index; the projected value maps each path, as written, to what it selects.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[^.]+(?:\\.[^.]+)*$"
+      }
+    },
+    "documentReference": {
+      "description": "{\"$document\": name, \"path\"?}: stands for a named document of the suite, or the value at a dotted path into it.",
+      "type": "object",
+      "required": [
+        "$document"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "$document": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^[^.]+(?:\\.[^.]+)*$"
+        }
+      }
     }
   }
 }
