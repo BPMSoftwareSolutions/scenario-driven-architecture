@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "java",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-declaration-cache.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "scenario.kernel.kernel.bootstrap.DeclarationCache",
+      "providerExport": "DeclarationCache",
+      "construct": true,
+      "factoryArguments": [],
+      "invoke": "envelopeReceipt",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "generation"
+        },
+        {
+          "from": "input",
+          "path": "resolutions"
+        },
+        {
+          "stub": {
+            "id": "read",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

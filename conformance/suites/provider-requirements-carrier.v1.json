@@ -1,0 +1,453 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/provider-requirements-carrier.v1",
+  "operation": "sda-kernel-provider-requirements-carrier.v1",
+  "subject": {
+    "meaning": "The kernel's own sda-kernel-provider-requirements.v1 port, created on a delivery's carrier, answers what a capability's plan binds before anything executes it: it compiles the capability as a delivery does through the declared graph runner, stops at the compiled plan, realizes its overlay with the runner's execution configuration and the registry's rules, and answers each binding and each bound profile's declared languages, or fails as the delivery would. The carrier is each kernel's declared-read carrier: every declared read is answered by the vector's declared-read stub, and its host provider authority is the vector's host/provider-authority.json.",
+    "authority": [
+      "kernel/semantic-authority/execution/provider-requirements.semantic-authority.json Q1",
+      "conformance/corpus/provider-requirements/provider-requirements.v1.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "observe": [
+    "outcomeValue"
+  ],
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/provider-requirements/provider-requirements.v1.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "one-carrier-from-a-declared-read-provider",
+      "question": "Each kernel carried the port on its own native carrier (node a readAuthority function answering bundles, python a DataAccess over a read function, csharp a CarrierContext over a test-only compile harness, java a DeclaredReads over a test estate). How does one vector create the port on a carrier in every kernel?",
+      "ruling": "Every kernel gained the same entry, declaredReadCarrier(read, providerAuthorityPath, sdaRoot) (python declared_read_carrier, csharp DeclaredReadCarrier.CreateAsync, java DeclaredReadPort.declaredReadCarrier): a delivery's carrier whose every declared read is one declared-read-request.v1 answered by read with its declared-read-result.v1, no built-in source serving anything (D1), and whose registry merges the host provider authority at the path. csharp's declared-read provider, until now bound only through the registry, also takes one the host hands it directly, as the other kernels' do.",
+      "rationale": "A delivery's reads are one generic operation on the declared-read port (ADR-0020), so the carrier's only collaborator is that operation; a stub answers it from data."
+    },
+    {
+      "id": "the-reads-are-answered-by-request",
+      "question": "Which declared reads does the stub answer, and how?",
+      "ruling": "The capability-authority read of the fixture capability answers the compile fixture's sources, and of run-declared-graph the vector's runner (compile, then run with the vector's runOverlayBindings and runProviders), each as one root row whose graph_source is the JSON text of the sources; every other read answers an empty recordset. Every answer carries the same snapshot, projection and view identity. The requests are matched whole, as declared-read-request.v1 (readId, input, options).",
+      "rationale": "graph_source is a column of JSON text, so the answer carries the fixture's sources as text generated from conformance/execution-graph/fixtures/graph-compilation.sources.json; the canonical graph digest in each expected answer pins what it compiles to."
+    },
+    {
+      "id": "the-read-sequence-is-not-compared",
+      "question": "Every kernel sends the same first five requests (the execution delivery, the capability's authority, closure and mechanics, the runner's authority). Are the stub's calls compared?",
+      "ruling": "No. Uncached, the kernels then read the runner differently: node reads its authority again with closure and mechanics, java its closure only. Each request crosses as declared-read-request.v1 with only rowLimit and retainObjects as options in every kernel.",
+      "rationale": "How often a kernel rereads a declaration outside an envelope's cache is not a rule of the port; within a delivery the declaration cache serves the repeats (declaration-cache.v1)."
+    },
+    {
+      "id": "refusals-compare-by-code",
+      "question": "The corpus declares expect.errorCode for a refusal. How is it compared?",
+      "ruling": "By code, as the corpus declares only the code.",
+      "rationale": "The detail after the code names kernel-specific values."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-answer-is-the-overlay-a-delivery-realizes-with-each-profiles-declared-languages",
+      "purpose": "The corpus vector the-answer-is-the-overlay-a-delivery-realizes-with-each-profiles-declared-languages: the port, created on a carrier whose every declared read the declared-read stub answers and whose host provider authority declares the vector's hostDeclaredProviders, answers its request.",
+      "configuration": {
+        "value": {
+          "reads": [
+            {
+              "match": [
+                {
+                  "readId": "execution-delivery",
+                  "options": {
+                    "rowLimit": 100,
+                    "retainObjects": false
+                  }
+                }
+              ],
+              "value": {
+                "recordsets": [
+                  [
+                    {
+                      "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                      "provider_id": "provider-requirements"
+                    }
+                  ],
+                  [
+                    {
+                      "default_target": "provider-requirements-target"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:provider-requirements",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            },
+            {
+              "match": [
+                {
+                  "readId": "capability-authority",
+                  "input": {
+                    "capabilityId": "graph-compilation-fixture",
+                    "target": "provider-requirements-target",
+                    "includeDocuments": 0
+                  },
+                  "options": {
+                    "rowLimit": 100000,
+                    "retainObjects": false
+                  }
+                }
+              ],
+              "value": {
+                "recordsets": [
+                  [
+                    {
+                      "scenario_id": "root",
+                      "graph_source": "{\"capability\":{\"capabilityId\":\"graph-compilation-fixture\",\"rootScenarioId\":\"root\"},\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}},{\"scenarioId\":\"child\",\"input\":{\"inputId\":\"child-input\",\"contract\":{\"contractId\":\"case.v1\"}},\"event\":{\"eventId\":\"child-event\",\"executionAuthorityId\":\"child.v1\"},\"outcome\":{\"outcomeId\":\"child-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":false}},{\"scenarioId\":\"close\",\"input\":{\"inputId\":\"close-input\",\"contract\":{\"contractId\":\"result.v1\"}},\"event\":{\"eventId\":\"close-event\",\"executionAuthorityId\":\"close.v1\"},\"outcome\":{\"outcomeId\":\"close-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[{\"transitionId\":\"child-to-close\",\"from\":{\"scenarioId\":\"child\",\"outcomeId\":\"child-outcome\",\"contractId\":\"result.v1\"},\"to\":{\"scenarioId\":\"close\",\"inputId\":\"close-input\",\"contractId\":\"result.v1\"},\"topologyKind\":\"sequence\"}],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"root.fold\",\"cellId\":\"cell:mechanic:root.fold\",\"kind\":\"for-each\",\"collectionContractId\":\"cases.v1\",\"collectionValuePath\":\"/cases\",\"elementContractId\":\"case.v1\",\"bodyCapabilityId\":\"sda-memory-scenario-loader.v1\",\"maximumIterations\":16,\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"result.v1\",\"dependsOnOperationIds\":[],\"sourcePointer\":\"executionAuthorities/root/operations/0\"},{\"operationId\":\"root.transform\",\"cellId\":\"cell:mechanic:root.transform\",\"kind\":\"invoke-port\",\"portId\":\"root-transform-port\",\"providerSlotId\":\"slot:root.transform\",\"inputContractId\":\"result.v1\",\"outcomeContractId\":\"result.v1\",\"dependsOnOperationIds\":[],\"sourcePointer\":\"executionAuthorities/root/operations/1\"},{\"operationId\":\"root.invoke\",\"cellId\":\"cell:mechanic:root.invoke\",\"kind\":\"invoke-scenario\",\"scenarioId\":\"child\",\"inputContractId\":\"result.v1\",\"outcomeContractId\":\"result.v1\",\"dependsOnOperationIds\":[],\"sourcePointer\":\"executionAuthorities/root/operations/2\"}]},{\"id\":\"child.v1\",\"owningScenarioId\":\"child\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"child-port\"}]},{\"id\":\"close.v1\",\"owningScenarioId\":\"close\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"close-port\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-fixture-contract-validator.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"root-transform-port\",\"platformCapabilityId\":\"sda-authority-transformation-port.v1\",\"configuration\":{\"expression\":{\"op\":\"if\",\"when\":{\"op\":\"path\",\"from\":\"input\",\"path\":\"ok\"},\"then\":{\"op\":\"map\",\"from\":{\"op\":\"path\",\"from\":\"input\",\"path\":\"cases\"},\"as\":\"item\",\"body\":{\"op\":\"literal\",\"value\":1}},\"else\":{\"op\":\"literal\",\"value\":0}}}},{\"portId\":\"child-port\",\"platformCapabilityId\":\"sda-declarative-value-port.v1\",\"configuration\":{\"outcome\":{\"carrierType\":\"result.v1\"}}},{\"portId\":\"close-port\",\"platformCapabilityId\":\"sda-declarative-value-port.v1\",\"configuration\":{\"outcome\":{\"carrierType\":\"result.v1\"}}}],\"projectionBindings\":[]},\"scenarioOutcomes\":[{\"scenarioId\":\"root\",\"variants\":[\"SUCCESS\",\"FAILURE\"]}]}"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:provider-requirements",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            },
+            {
+              "match": [
+                {
+                  "readId": "capability-authority",
+                  "input": {
+                    "capabilityId": "run-declared-graph",
+                    "target": "provider-requirements-target",
+                    "includeDocuments": 0
+                  },
+                  "options": {
+                    "rowLimit": 100000,
+                    "retainObjects": false
+                  }
+                }
+              ],
+              "value": {
+                "recordsets": [
+                  [
+                    {
+                      "scenario_id": "run-declared-graph",
+                      "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"run-declared-graph\",\"executionAuthorities\":[{\"owningScenarioId\":\"run-declared-graph\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"},{\"kind\":\"invoke-port\",\"portId\":\"run\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}},{\"portId\":\"run\",\"platformCapabilityId\":\"sda-semantic-execution-graph-execution-port.v1\",\"configuration\":{\"overlayBindings\":[{\"mechanicId\":\"sda-declarative-value-port.v1\",\"providerProfileId\":\"fixture-value\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-value\"},{\"mechanicId\":\"sda-memory-scenario-loader.v1\",\"providerProfileId\":\"fixture-loader\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-loader\"},{\"mechanicId\":\"invoke-scenario\",\"providerProfileId\":\"fixture-invoke\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-invoke\"},{\"mechanicId\":\"identity\",\"providerProfileId\":\"fixture-expression\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-expression\"},{\"mechanicId\":\"literal\",\"providerProfileId\":\"fixture-expression\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-expression\"},{\"mechanicId\":\"map\",\"providerProfileId\":\"fixture-expression\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-expression\"},{\"mechanicId\":\"path\",\"providerProfileId\":\"fixture-expression\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-expression\"},{\"mechanicId\":\"sda-authority-transformation-port.v1\",\"providerProfileId\":\"sda-kernel-delivery-part.v1\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:sda-kernel-delivery-part.v1\"}],\"providers\":[{\"providerProfileId\":\"fixture-value\",\"language\":\"node\",\"module\":\"node:module\",\"export\":\"createRequire\"},{\"providerProfileId\":\"fixture-value\",\"language\":\"python\",\"module\":\"importlib\",\"export\":\"import_module\"},{\"providerProfileId\":\"fixture-loader\",\"language\":\"csharp\",\"type\":\"System.Object\",\"method\":\".ctor\"},{\"providerProfileId\":\"fixture-expression\",\"language\":\"csharp\",\"type\":\"System.Object\",\"method\":\".ctor\"},{\"providerProfileId\":\"fixture-expression\",\"language\":\"node\",\"module\":\"node:module\",\"export\":\"createRequire\"},{\"providerProfileId\":\"fixture-expression\",\"language\":\"python\",\"module\":\"importlib\",\"export\":\"import_module\"}]}}]}}"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:provider-requirements",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            },
+            {
+              "value": {
+                "recordsets": [
+                  []
+                ],
+                "snapshotId": "snapshot:provider-requirements",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            }
+          ]
+        }
+      },
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "declaredProviders": {
+                  "$document": "corpus",
+                  "path": "vectors.0.hostDeclaredProviders"
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.0.request"
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "$document": "corpus",
+                "path": "vectors.0.expect.answer"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-mechanic-no-rule-binds-fails-as-the-delivery-would",
+      "purpose": "The corpus vector a-mechanic-no-rule-binds-fails-as-the-delivery-would: the port, created on a carrier whose every declared read the declared-read stub answers and whose host provider authority declares the vector's hostDeclaredProviders, answers its request.",
+      "configuration": {
+        "value": {
+          "reads": [
+            {
+              "match": [
+                {
+                  "readId": "execution-delivery",
+                  "options": {
+                    "rowLimit": 100,
+                    "retainObjects": false
+                  }
+                }
+              ],
+              "value": {
+                "recordsets": [
+                  [
+                    {
+                      "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                      "provider_id": "provider-requirements"
+                    }
+                  ],
+                  [
+                    {
+                      "default_target": "provider-requirements-target"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:provider-requirements",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            },
+            {
+              "match": [
+                {
+                  "readId": "capability-authority",
+                  "input": {
+                    "capabilityId": "graph-compilation-fixture",
+                    "target": "provider-requirements-target",
+                    "includeDocuments": 0
+                  },
+                  "options": {
+                    "rowLimit": 100000,
+                    "retainObjects": false
+                  }
+                }
+              ],
+              "value": {
+                "recordsets": [
+                  [
+                    {
+                      "scenario_id": "root",
+                      "graph_source": "{\"capability\":{\"capabilityId\":\"graph-compilation-fixture\",\"rootScenarioId\":\"root\"},\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}},{\"scenarioId\":\"child\",\"input\":{\"inputId\":\"child-input\",\"contract\":{\"contractId\":\"case.v1\"}},\"event\":{\"eventId\":\"child-event\",\"executionAuthorityId\":\"child.v1\"},\"outcome\":{\"outcomeId\":\"child-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":false}},{\"scenarioId\":\"close\",\"input\":{\"inputId\":\"close-input\",\"contract\":{\"contractId\":\"result.v1\"}},\"event\":{\"eventId\":\"close-event\",\"executionAuthorityId\":\"close.v1\"},\"outcome\":{\"outcomeId\":\"close-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[{\"transitionId\":\"child-to-close\",\"from\":{\"scenarioId\":\"child\",\"outcomeId\":\"child-outcome\",\"contractId\":\"result.v1\"},\"to\":{\"scenarioId\":\"close\",\"inputId\":\"close-input\",\"contractId\":\"result.v1\"},\"topologyKind\":\"sequence\"}],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"root.fold\",\"cellId\":\"cell:mechanic:root.fold\",\"kind\":\"for-each\",\"collectionContractId\":\"cases.v1\",\"collectionValuePath\":\"/cases\",\"elementContractId\":\"case.v1\",\"bodyCapabilityId\":\"sda-memory-scenario-loader.v1\",\"maximumIterations\":16,\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"result.v1\",\"dependsOnOperationIds\":[],\"sourcePointer\":\"executionAuthorities/root/operations/0\"},{\"operationId\":\"root.transform\",\"cellId\":\"cell:mechanic:root.transform\",\"kind\":\"invoke-port\",\"portId\":\"root-transform-port\",\"providerSlotId\":\"slot:root.transform\",\"inputContractId\":\"result.v1\",\"outcomeContractId\":\"result.v1\",\"dependsOnOperationIds\":[],\"sourcePointer\":\"executionAuthorities/root/operations/1\"},{\"operationId\":\"root.invoke\",\"cellId\":\"cell:mechanic:root.invoke\",\"kind\":\"invoke-scenario\",\"scenarioId\":\"child\",\"inputContractId\":\"result.v1\",\"outcomeContractId\":\"result.v1\",\"dependsOnOperationIds\":[],\"sourcePointer\":\"executionAuthorities/root/operations/2\"}]},{\"id\":\"child.v1\",\"owningScenarioId\":\"child\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"child-port\"}]},{\"id\":\"close.v1\",\"owningScenarioId\":\"close\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"close-port\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-fixture-contract-validator.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"root-transform-port\",\"platformCapabilityId\":\"sda-authority-transformation-port.v1\",\"configuration\":{\"expression\":{\"op\":\"if\",\"when\":{\"op\":\"path\",\"from\":\"input\",\"path\":\"ok\"},\"then\":{\"op\":\"map\",\"from\":{\"op\":\"path\",\"from\":\"input\",\"path\":\"cases\"},\"as\":\"item\",\"body\":{\"op\":\"literal\",\"value\":1}},\"else\":{\"op\":\"literal\",\"value\":0}}}},{\"portId\":\"child-port\",\"platformCapabilityId\":\"sda-declarative-value-port.v1\",\"configuration\":{\"outcome\":{\"carrierType\":\"result.v1\"}}},{\"portId\":\"close-port\",\"platformCapabilityId\":\"sda-declarative-value-port.v1\",\"configuration\":{\"outcome\":{\"carrierType\":\"result.v1\"}}}],\"projectionBindings\":[]},\"scenarioOutcomes\":[{\"scenarioId\":\"root\",\"variants\":[\"SUCCESS\",\"FAILURE\"]}]}"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:provider-requirements",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            },
+            {
+              "match": [
+                {
+                  "readId": "capability-authority",
+                  "input": {
+                    "capabilityId": "run-declared-graph",
+                    "target": "provider-requirements-target",
+                    "includeDocuments": 0
+                  },
+                  "options": {
+                    "rowLimit": 100000,
+                    "retainObjects": false
+                  }
+                }
+              ],
+              "value": {
+                "recordsets": [
+                  [
+                    {
+                      "scenario_id": "run-declared-graph",
+                      "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"run-declared-graph\",\"executionAuthorities\":[{\"owningScenarioId\":\"run-declared-graph\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"},{\"kind\":\"invoke-port\",\"portId\":\"run\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}},{\"portId\":\"run\",\"platformCapabilityId\":\"sda-semantic-execution-graph-execution-port.v1\",\"configuration\":{\"overlayBindings\":[{\"mechanicId\":\"sda-declarative-value-port.v1\",\"providerProfileId\":\"fixture-value\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-value\"},{\"mechanicId\":\"sda-memory-scenario-loader.v1\",\"providerProfileId\":\"fixture-loader\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-loader\"},{\"mechanicId\":\"invoke-scenario\",\"providerProfileId\":\"fixture-invoke\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-invoke\"},{\"mechanicId\":\"identity\",\"providerProfileId\":\"fixture-expression\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-expression\"},{\"mechanicId\":\"literal\",\"providerProfileId\":\"fixture-expression\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-expression\"},{\"mechanicId\":\"map\",\"providerProfileId\":\"fixture-expression\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-expression\"},{\"mechanicId\":\"sda-authority-transformation-port.v1\",\"providerProfileId\":\"sda-kernel-delivery-part.v1\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:sda-kernel-delivery-part.v1\"}],\"providers\":[{\"providerProfileId\":\"fixture-value\",\"language\":\"node\",\"module\":\"node:module\",\"export\":\"createRequire\"},{\"providerProfileId\":\"fixture-value\",\"language\":\"python\",\"module\":\"importlib\",\"export\":\"import_module\"},{\"providerProfileId\":\"fixture-loader\",\"language\":\"csharp\",\"type\":\"System.Object\",\"method\":\".ctor\"},{\"providerProfileId\":\"fixture-expression\",\"language\":\"csharp\",\"type\":\"System.Object\",\"method\":\".ctor\"},{\"providerProfileId\":\"fixture-expression\",\"language\":\"node\",\"module\":\"node:module\",\"export\":\"createRequire\"},{\"providerProfileId\":\"fixture-expression\",\"language\":\"python\",\"module\":\"importlib\",\"export\":\"import_module\"}]}}]}}"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:provider-requirements",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            },
+            {
+              "value": {
+                "recordsets": [
+                  []
+                ],
+                "snapshotId": "snapshot:provider-requirements",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            }
+          ]
+        }
+      },
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "declaredProviders": {
+                  "$document": "corpus",
+                  "path": "vectors.1.hostDeclaredProviders"
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.1.request"
+          },
+          "expected": {
+            "refusal": "SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-request-outside-its-schema-is-refused",
+      "purpose": "The corpus vector a-request-outside-its-schema-is-refused: the port, created on a carrier whose every declared read the declared-read stub answers and whose host provider authority declares the vector's hostDeclaredProviders, answers its request.",
+      "configuration": {
+        "value": {
+          "reads": [
+            {
+              "match": [
+                {
+                  "readId": "execution-delivery",
+                  "options": {
+                    "rowLimit": 100,
+                    "retainObjects": false
+                  }
+                }
+              ],
+              "value": {
+                "recordsets": [
+                  [
+                    {
+                      "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                      "provider_id": "provider-requirements"
+                    }
+                  ],
+                  [
+                    {
+                      "default_target": "provider-requirements-target"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:provider-requirements",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            },
+            {
+              "match": [
+                {
+                  "readId": "capability-authority",
+                  "input": {
+                    "capabilityId": "graph-compilation-fixture",
+                    "target": "provider-requirements-target",
+                    "includeDocuments": 0
+                  },
+                  "options": {
+                    "rowLimit": 100000,
+                    "retainObjects": false
+                  }
+                }
+              ],
+              "value": {
+                "recordsets": [
+                  [
+                    {
+                      "scenario_id": "root",
+                      "graph_source": "{\"capability\":{\"capabilityId\":\"graph-compilation-fixture\",\"rootScenarioId\":\"root\"},\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}},{\"scenarioId\":\"child\",\"input\":{\"inputId\":\"child-input\",\"contract\":{\"contractId\":\"case.v1\"}},\"event\":{\"eventId\":\"child-event\",\"executionAuthorityId\":\"child.v1\"},\"outcome\":{\"outcomeId\":\"child-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":false}},{\"scenarioId\":\"close\",\"input\":{\"inputId\":\"close-input\",\"contract\":{\"contractId\":\"result.v1\"}},\"event\":{\"eventId\":\"close-event\",\"executionAuthorityId\":\"close.v1\"},\"outcome\":{\"outcomeId\":\"close-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[{\"transitionId\":\"child-to-close\",\"from\":{\"scenarioId\":\"child\",\"outcomeId\":\"child-outcome\",\"contractId\":\"result.v1\"},\"to\":{\"scenarioId\":\"close\",\"inputId\":\"close-input\",\"contractId\":\"result.v1\"},\"topologyKind\":\"sequence\"}],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"root.fold\",\"cellId\":\"cell:mechanic:root.fold\",\"kind\":\"for-each\",\"collectionContractId\":\"cases.v1\",\"collectionValuePath\":\"/cases\",\"elementContractId\":\"case.v1\",\"bodyCapabilityId\":\"sda-memory-scenario-loader.v1\",\"maximumIterations\":16,\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"result.v1\",\"dependsOnOperationIds\":[],\"sourcePointer\":\"executionAuthorities/root/operations/0\"},{\"operationId\":\"root.transform\",\"cellId\":\"cell:mechanic:root.transform\",\"kind\":\"invoke-port\",\"portId\":\"root-transform-port\",\"providerSlotId\":\"slot:root.transform\",\"inputContractId\":\"result.v1\",\"outcomeContractId\":\"result.v1\",\"dependsOnOperationIds\":[],\"sourcePointer\":\"executionAuthorities/root/operations/1\"},{\"operationId\":\"root.invoke\",\"cellId\":\"cell:mechanic:root.invoke\",\"kind\":\"invoke-scenario\",\"scenarioId\":\"child\",\"inputContractId\":\"result.v1\",\"outcomeContractId\":\"result.v1\",\"dependsOnOperationIds\":[],\"sourcePointer\":\"executionAuthorities/root/operations/2\"}]},{\"id\":\"child.v1\",\"owningScenarioId\":\"child\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"child-port\"}]},{\"id\":\"close.v1\",\"owningScenarioId\":\"close\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"close-port\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-fixture-contract-validator.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"root-transform-port\",\"platformCapabilityId\":\"sda-authority-transformation-port.v1\",\"configuration\":{\"expression\":{\"op\":\"if\",\"when\":{\"op\":\"path\",\"from\":\"input\",\"path\":\"ok\"},\"then\":{\"op\":\"map\",\"from\":{\"op\":\"path\",\"from\":\"input\",\"path\":\"cases\"},\"as\":\"item\",\"body\":{\"op\":\"literal\",\"value\":1}},\"else\":{\"op\":\"literal\",\"value\":0}}}},{\"portId\":\"child-port\",\"platformCapabilityId\":\"sda-declarative-value-port.v1\",\"configuration\":{\"outcome\":{\"carrierType\":\"result.v1\"}}},{\"portId\":\"close-port\",\"platformCapabilityId\":\"sda-declarative-value-port.v1\",\"configuration\":{\"outcome\":{\"carrierType\":\"result.v1\"}}}],\"projectionBindings\":[]},\"scenarioOutcomes\":[{\"scenarioId\":\"root\",\"variants\":[\"SUCCESS\",\"FAILURE\"]}]}"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:provider-requirements",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            },
+            {
+              "match": [
+                {
+                  "readId": "capability-authority",
+                  "input": {
+                    "capabilityId": "run-declared-graph",
+                    "target": "provider-requirements-target",
+                    "includeDocuments": 0
+                  },
+                  "options": {
+                    "rowLimit": 100000,
+                    "retainObjects": false
+                  }
+                }
+              ],
+              "value": {
+                "recordsets": [
+                  [
+                    {
+                      "scenario_id": "run-declared-graph",
+                      "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"run-declared-graph\",\"executionAuthorities\":[{\"owningScenarioId\":\"run-declared-graph\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"},{\"kind\":\"invoke-port\",\"portId\":\"run\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}},{\"portId\":\"run\",\"platformCapabilityId\":\"sda-semantic-execution-graph-execution-port.v1\",\"configuration\":{\"overlayBindings\":[{\"mechanicId\":\"sda-declarative-value-port.v1\",\"providerProfileId\":\"fixture-value\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-value\"},{\"mechanicId\":\"sda-memory-scenario-loader.v1\",\"providerProfileId\":\"fixture-loader\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-loader\"},{\"mechanicId\":\"invoke-scenario\",\"providerProfileId\":\"fixture-invoke\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-invoke\"},{\"mechanicId\":\"identity\",\"providerProfileId\":\"fixture-expression\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-expression\"},{\"mechanicId\":\"literal\",\"providerProfileId\":\"fixture-expression\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-expression\"},{\"mechanicId\":\"map\",\"providerProfileId\":\"fixture-expression\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-expression\"},{\"mechanicId\":\"path\",\"providerProfileId\":\"fixture-expression\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:fixture-expression\"},{\"mechanicId\":\"sda-authority-transformation-port.v1\",\"providerProfileId\":\"sda-kernel-delivery-part.v1\",\"providerProfileDigest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"implementationRef\":\"fixture:sda-kernel-delivery-part.v1\"}],\"providers\":[{\"providerProfileId\":\"fixture-value\",\"language\":\"node\",\"module\":\"node:module\",\"export\":\"createRequire\"},{\"providerProfileId\":\"fixture-value\",\"language\":\"python\",\"module\":\"importlib\",\"export\":\"import_module\"},{\"providerProfileId\":\"fixture-loader\",\"language\":\"csharp\",\"type\":\"System.Object\",\"method\":\".ctor\"},{\"providerProfileId\":\"fixture-expression\",\"language\":\"csharp\",\"type\":\"System.Object\",\"method\":\".ctor\"},{\"providerProfileId\":\"fixture-expression\",\"language\":\"node\",\"module\":\"node:module\",\"export\":\"createRequire\"},{\"providerProfileId\":\"fixture-expression\",\"language\":\"python\",\"module\":\"importlib\",\"export\":\"import_module\"}]}}]}}"
+                    }
+                  ]
+                ],
+                "snapshotId": "snapshot:provider-requirements",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            },
+            {
+              "value": {
+                "recordsets": [
+                  []
+                ],
+                "snapshotId": "snapshot:provider-requirements",
+                "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            }
+          ]
+        }
+      },
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "declaredProviders": {
+                  "$document": "corpus",
+                  "path": "vectors.2.hostDeclaredProviders"
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "corpus",
+            "path": "vectors.2.request"
+          },
+          "expected": {
+            "refusal": "PROVIDER_REQUIREMENTS_REQUEST_INVALID"
+          }
+        }
+      ]
+    }
+  ]
+}

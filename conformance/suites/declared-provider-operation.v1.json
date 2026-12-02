@@ -1,0 +1,1260 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/declared-provider-operation.v1",
+  "operation": "sda-kernel-declared-provider-operation.v1",
+  "subject": {
+    "meaning": "The generic resolver's declared provider operation (ADR-0016, ADR-0019): a provider entry names its language's module and export (node, python) or type (csharp, java), and its first operation's program binds parameters from the input (or a credential from the input's data source), invokes the module's members in order, releases what it bound last first, and answers its result as the provider outcome's value. The vector's instance is the provider the resolver creates from the entry for the target's own language; each step invokes it with an input and no graph context.",
+    "authority": [
+      "docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md",
+      "docs/decisions/0019-the-profile-schema-is-the-architecture-boundary.md",
+      "conformance/declared-read-port/pinned-document-at-the-port.v1.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "observe": [
+    "outcomeValue"
+  ],
+  "documents": {
+    "pinned": {
+      "file": "conformance/declared-read-port/pinned-document-at-the-port.v1.json"
+    }
+  },
+  "configurations": {
+    "pinned-document-read": {
+      "node": {
+        "providerProfileId": "pinned-document-read",
+        "language": "node",
+        "module": "node:module",
+        "export": "createRequire",
+        "operations": [
+          {
+            "operationId": "read-document",
+            "parameters": {
+              "$document": "pinned",
+              "path": "readDocument.parameters"
+            },
+            "program": {
+              "$document": "pinned",
+              "path": "programs.node.program"
+            },
+            "result": {
+              "$document": "pinned",
+              "path": "readDocument.result"
+            }
+          }
+        ]
+      },
+      "python": {
+        "providerProfileId": "pinned-document-read",
+        "language": "python",
+        "module": "importlib",
+        "export": "import_module",
+        "operations": [
+          {
+            "operationId": "read-document",
+            "parameters": {
+              "$document": "pinned",
+              "path": "readDocument.parameters"
+            },
+            "program": {
+              "$document": "pinned",
+              "path": "programs.python.program"
+            },
+            "result": {
+              "$document": "pinned",
+              "path": "readDocument.result"
+            }
+          }
+        ]
+      },
+      "csharp": {
+        "providerProfileId": "pinned-document-read",
+        "language": "csharp",
+        "type": "System.IO.FileStream",
+        "method": ".ctor",
+        "assembly": "System.Private.CoreLib",
+        "factory": true,
+        "operations": [
+          {
+            "operationId": "read-document",
+            "parameters": {
+              "$document": "pinned",
+              "path": "readDocument.parameters"
+            },
+            "program": {
+              "$document": "pinned",
+              "path": "programs.csharp.program"
+            },
+            "result": {
+              "$document": "pinned",
+              "path": "readDocument.result"
+            }
+          }
+        ]
+      },
+      "java": {
+        "providerProfileId": "pinned-document-read",
+        "language": "java",
+        "type": "java.security.MessageDigest",
+        "operations": [
+          {
+            "operationId": "read-document",
+            "parameters": {
+              "$document": "pinned",
+              "path": "readDocument.parameters"
+            },
+            "program": {
+              "$document": "pinned",
+              "path": "programs.java.program"
+            },
+            "result": {
+              "$document": "pinned",
+              "path": "readDocument.result"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "one-entry-per-target-language",
+      "question": "A declared provider names its own language's module and its program invokes that language's members, so no one entry runs in every kernel. How does one vector hold every target to the same rule?",
+      "ruling": "The vector's configuration carries one entry per target language under the target's name, and each target's binding selects its own. Every entry declares the same parameters and result; the program is its language's, taken from the shared fixture where one exists (pinned-document-at-the-port.v1.json programs).",
+      "rationale": "The rule under test is the resolver's: parameters, program order, releases and the result mapping. The members a program invokes are the language's own standard library, which the fixture already declares once per language."
+    },
+    {
+      "id": "the-graph-context-is-absent",
+      "question": "A provider is invoked with an input and the invoking cell's graph context. Which context do the vectors pass?",
+      "ruling": "None (null). A configuration parameter therefore finds no binding configuration and refuses DECLARED_PROVIDER_CONFIGURATION_ABSENT, which is the for-each body rule at the resolver. A cell's own binding configuration reaching its provider is the scheduler's wiring, held by the graph execution vectors.",
+      "rationale": "Each kernel's graph context is its own native type (a csharp record, a java record, a python object read by attribute, a node object); only its absence crosses every bridge as the same JSON value."
+    },
+    {
+      "id": "documents-are-repository-files",
+      "question": "The pinned-document program opens a file by the path its input names, and a vector's fresh directories reach a call only as a separate argument. Where are the documents it reads?",
+      "ruling": "Committed beside the fixture, byte for byte (conformance/declared-read-port/documents: pinned-document.json is document.text as UTF-8; not-utf8.json is document.notUtf8.base64 decoded), and named by their repository-relative path. Every bridge runs from the repository root, which its bindings document declares as its working directory.",
+      "rationale": "The input is the provider's whole argument, so its path cannot be a fresh directory. The files carry no line terminator and are marked -text, so a checkout cannot change the bytes under their pins."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-pinned-document-answers-its-text-under-its-pin",
+      "purpose": "The program opens the file, hashes its bytes, finds the input's pin among the digests it computed, decodes the bytes strictly as UTF-8 and answers {carry, text}; what it opened is released.",
+      "configuration": {
+        "$configuration": "pinned-document-read"
+      },
+      "steps": [
+        {
+          "input": {
+            "path": "conformance/declared-read-port/documents/pinned-document.json",
+            "sha256Base64": {
+              "$document": "pinned",
+              "path": "document.sha256Base64"
+            },
+            "carry": "carried"
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "carry": "carried",
+                "text": {
+                  "$document": "pinned",
+                  "path": "document.text"
+                }
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "path": "conformance/declared-read-port/documents/pinned-document.json",
+            "sha256Base64": {
+              "$document": "pinned",
+              "path": "document.sha256Base64"
+            },
+            "carry": "again"
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "carry": "again",
+                "text": {
+                  "$document": "pinned",
+                  "path": "document.text"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-document-under-another-pin-leaves-match-unbound",
+      "purpose": "The digest the input pins is not the file's, so the computed lookup binds nothing to match and the next instruction, on match, refuses by name.",
+      "configuration": {
+        "$configuration": "pinned-document-read"
+      },
+      "steps": [
+        {
+          "input": {
+            "path": "conformance/declared-read-port/documents/pinned-document.json",
+            "sha256Base64": {
+              "$document": "pinned",
+              "path": "document.notUtf8.sha256Base64"
+            },
+            "carry": "carried"
+          },
+          "expected": {
+            "refusal": "DECLARED_PROVIDER_TARGET_MISSING:match"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-credential-resolves-from-the-inputs-data-source",
+      "purpose": "A credential parameter reads the connection member of the data source its idPath selects in the input; no resolver is consulted.",
+      "configuration": {
+        "value": {
+          "node": {
+            "providerProfileId": "credential-from-input",
+            "language": "node",
+            "module": "node:module",
+            "export": "createRequire",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "connectionString",
+                    "source": "credential",
+                    "dataSource": {
+                      "idPath": "dataSource"
+                    },
+                    "connectionPath": "connection"
+                  }
+                ],
+                "result": {
+                  "from": "connectionString"
+                }
+              }
+            ]
+          },
+          "python": {
+            "providerProfileId": "credential-from-input",
+            "language": "python",
+            "module": "importlib",
+            "export": "import_module",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "connectionString",
+                    "source": "credential",
+                    "dataSource": {
+                      "idPath": "dataSource"
+                    },
+                    "connectionPath": "connection"
+                  }
+                ],
+                "result": {
+                  "from": "connectionString"
+                }
+              }
+            ]
+          },
+          "csharp": {
+            "providerProfileId": "credential-from-input",
+            "language": "csharp",
+            "type": "System.IO.FileStream",
+            "method": ".ctor",
+            "assembly": "System.Private.CoreLib",
+            "factory": true,
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "connectionString",
+                    "source": "credential",
+                    "dataSource": {
+                      "idPath": "dataSource"
+                    },
+                    "connectionPath": "connection"
+                  }
+                ],
+                "result": {
+                  "from": "connectionString"
+                }
+              }
+            ]
+          },
+          "java": {
+            "providerProfileId": "credential-from-input",
+            "language": "java",
+            "type": "java.security.MessageDigest",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "connectionString",
+                    "source": "credential",
+                    "dataSource": {
+                      "idPath": "dataSource"
+                    },
+                    "connectionPath": "connection"
+                  }
+                ],
+                "result": {
+                  "from": "connectionString"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "dataSource": {
+              "connection": "secret-connection"
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": "secret-connection"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-credential-the-input-does-not-carry-needs-the-contexts-resolver",
+      "purpose": "Without a connection in the input's data source and without a resolver in the resolver's context, the credential parameter refuses by its name; the kernel holds no credential store (KV-005).",
+      "configuration": {
+        "value": {
+          "node": {
+            "providerProfileId": "credential-without-resolver",
+            "language": "node",
+            "module": "node:module",
+            "export": "createRequire",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "token",
+                    "source": "credential"
+                  }
+                ],
+                "result": {
+                  "from": "token"
+                }
+              }
+            ]
+          },
+          "python": {
+            "providerProfileId": "credential-without-resolver",
+            "language": "python",
+            "module": "importlib",
+            "export": "import_module",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "token",
+                    "source": "credential"
+                  }
+                ],
+                "result": {
+                  "from": "token"
+                }
+              }
+            ]
+          },
+          "csharp": {
+            "providerProfileId": "credential-without-resolver",
+            "language": "csharp",
+            "type": "System.IO.FileStream",
+            "method": ".ctor",
+            "assembly": "System.Private.CoreLib",
+            "factory": true,
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "token",
+                    "source": "credential"
+                  }
+                ],
+                "result": {
+                  "from": "token"
+                }
+              }
+            ]
+          },
+          "java": {
+            "providerProfileId": "credential-without-resolver",
+            "language": "java",
+            "type": "java.security.MessageDigest",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "token",
+                    "source": "credential"
+                  }
+                ],
+                "result": {
+                  "from": "token"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "DECLARED_PROVIDER_CREDENTIAL_RESOLVER_MISSING:token"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-input-parameter-binds-the-value-at-its-path",
+      "purpose": "An input parameter binds the input's value at its dotted path, and the empty path binds the whole input.",
+      "configuration": {
+        "value": {
+          "node": {
+            "providerProfileId": "input-path",
+            "language": "node",
+            "module": "node:module",
+            "export": "createRequire",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "selected",
+                    "source": "input",
+                    "path": "a.b"
+                  }
+                ],
+                "result": {
+                  "from": "selected"
+                }
+              }
+            ]
+          },
+          "python": {
+            "providerProfileId": "input-path",
+            "language": "python",
+            "module": "importlib",
+            "export": "import_module",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "selected",
+                    "source": "input",
+                    "path": "a.b"
+                  }
+                ],
+                "result": {
+                  "from": "selected"
+                }
+              }
+            ]
+          },
+          "csharp": {
+            "providerProfileId": "input-path",
+            "language": "csharp",
+            "type": "System.IO.FileStream",
+            "method": ".ctor",
+            "assembly": "System.Private.CoreLib",
+            "factory": true,
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "selected",
+                    "source": "input",
+                    "path": "a.b"
+                  }
+                ],
+                "result": {
+                  "from": "selected"
+                }
+              }
+            ]
+          },
+          "java": {
+            "providerProfileId": "input-path",
+            "language": "java",
+            "type": "java.security.MessageDigest",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "selected",
+                    "source": "input",
+                    "path": "a.b"
+                  }
+                ],
+                "result": {
+                  "from": "selected"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "a": {
+              "b": [
+                1,
+                "two",
+                {
+                  "three": null
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": [
+                1,
+                "two",
+                {
+                  "three": null
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-json-text-parameter-binds-the-compact-text-of-its-value",
+      "purpose": "A parameter declared json-text binds the compact JSON text of a value that is not already text, keeping member order; a text value is bound as it is.",
+      "configuration": {
+        "value": {
+          "node": {
+            "providerProfileId": "json-text-parameter",
+            "language": "node",
+            "module": "node:module",
+            "export": "createRequire",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "text",
+                    "source": "input",
+                    "path": "value",
+                    "encoding": "json-text"
+                  }
+                ],
+                "result": {
+                  "from": "text"
+                }
+              }
+            ]
+          },
+          "python": {
+            "providerProfileId": "json-text-parameter",
+            "language": "python",
+            "module": "importlib",
+            "export": "import_module",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "text",
+                    "source": "input",
+                    "path": "value",
+                    "encoding": "json-text"
+                  }
+                ],
+                "result": {
+                  "from": "text"
+                }
+              }
+            ]
+          },
+          "csharp": {
+            "providerProfileId": "json-text-parameter",
+            "language": "csharp",
+            "type": "System.IO.FileStream",
+            "method": ".ctor",
+            "assembly": "System.Private.CoreLib",
+            "factory": true,
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "text",
+                    "source": "input",
+                    "path": "value",
+                    "encoding": "json-text"
+                  }
+                ],
+                "result": {
+                  "from": "text"
+                }
+              }
+            ]
+          },
+          "java": {
+            "providerProfileId": "json-text-parameter",
+            "language": "java",
+            "type": "java.security.MessageDigest",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "text",
+                    "source": "input",
+                    "path": "value",
+                    "encoding": "json-text"
+                  }
+                ],
+                "result": {
+                  "from": "text"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "value": {
+              "z": [
+                1,
+                true,
+                null
+              ],
+              "a": "x"
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": "{\"z\":[1,true,null],\"a\":\"x\"}"
+            }
+          }
+        },
+        {
+          "input": {
+            "value": "already text"
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": "already text"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-json-text-result-answers-the-value-its-text-spells",
+      "purpose": "A result declared json-text answers the JSON value its text spells.",
+      "configuration": {
+        "value": {
+          "node": {
+            "providerProfileId": "json-text-result",
+            "language": "node",
+            "module": "node:module",
+            "export": "createRequire",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "text",
+                    "source": "input",
+                    "path": "text"
+                  }
+                ],
+                "result": {
+                  "from": "text",
+                  "encoding": "json-text"
+                }
+              }
+            ]
+          },
+          "python": {
+            "providerProfileId": "json-text-result",
+            "language": "python",
+            "module": "importlib",
+            "export": "import_module",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "text",
+                    "source": "input",
+                    "path": "text"
+                  }
+                ],
+                "result": {
+                  "from": "text",
+                  "encoding": "json-text"
+                }
+              }
+            ]
+          },
+          "csharp": {
+            "providerProfileId": "json-text-result",
+            "language": "csharp",
+            "type": "System.IO.FileStream",
+            "method": ".ctor",
+            "assembly": "System.Private.CoreLib",
+            "factory": true,
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "text",
+                    "source": "input",
+                    "path": "text"
+                  }
+                ],
+                "result": {
+                  "from": "text",
+                  "encoding": "json-text"
+                }
+              }
+            ]
+          },
+          "java": {
+            "providerProfileId": "json-text-result",
+            "language": "java",
+            "type": "java.security.MessageDigest",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "text",
+                    "source": "input",
+                    "path": "text"
+                  }
+                ],
+                "result": {
+                  "from": "text",
+                  "encoding": "json-text"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "text": "{\"answer\":[1,\"two\"]}"
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "answer": [
+                  1,
+                  "two"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-configuration-parameter-without-a-binding-configuration-is-absent",
+      "purpose": "A configuration parameter reads only the invoking cell's binding configuration; with none (as for a for-each body) it refuses by its name.",
+      "configuration": {
+        "value": {
+          "node": {
+            "providerProfileId": "configuration-absent",
+            "language": "node",
+            "module": "node:module",
+            "export": "createRequire",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "statement",
+                    "source": "configuration"
+                  }
+                ],
+                "result": {
+                  "from": "statement"
+                }
+              }
+            ]
+          },
+          "python": {
+            "providerProfileId": "configuration-absent",
+            "language": "python",
+            "module": "importlib",
+            "export": "import_module",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "statement",
+                    "source": "configuration"
+                  }
+                ],
+                "result": {
+                  "from": "statement"
+                }
+              }
+            ]
+          },
+          "csharp": {
+            "providerProfileId": "configuration-absent",
+            "language": "csharp",
+            "type": "System.IO.FileStream",
+            "method": ".ctor",
+            "assembly": "System.Private.CoreLib",
+            "factory": true,
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "statement",
+                    "source": "configuration"
+                  }
+                ],
+                "result": {
+                  "from": "statement"
+                }
+              }
+            ]
+          },
+          "java": {
+            "providerProfileId": "configuration-absent",
+            "language": "java",
+            "type": "java.security.MessageDigest",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "statement",
+                    "source": "configuration"
+                  }
+                ],
+                "result": {
+                  "from": "statement"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": "trail",
+          "expected": {
+            "refusal": "DECLARED_PROVIDER_CONFIGURATION_ABSENT:statement"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-parameter-source-is-refused",
+      "purpose": "A parameter source outside input, configuration and credential is refused by its name.",
+      "configuration": {
+        "value": {
+          "node": {
+            "providerProfileId": "undeclared-source",
+            "language": "node",
+            "module": "node:module",
+            "export": "createRequire",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "value",
+                    "source": "environment"
+                  }
+                ],
+                "result": {
+                  "from": "value"
+                }
+              }
+            ]
+          },
+          "python": {
+            "providerProfileId": "undeclared-source",
+            "language": "python",
+            "module": "importlib",
+            "export": "import_module",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "value",
+                    "source": "environment"
+                  }
+                ],
+                "result": {
+                  "from": "value"
+                }
+              }
+            ]
+          },
+          "csharp": {
+            "providerProfileId": "undeclared-source",
+            "language": "csharp",
+            "type": "System.IO.FileStream",
+            "method": ".ctor",
+            "assembly": "System.Private.CoreLib",
+            "factory": true,
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "value",
+                    "source": "environment"
+                  }
+                ],
+                "result": {
+                  "from": "value"
+                }
+              }
+            ]
+          },
+          "java": {
+            "providerProfileId": "undeclared-source",
+            "language": "java",
+            "type": "java.security.MessageDigest",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [],
+                "parameters": [
+                  {
+                    "name": "value",
+                    "source": "environment"
+                  }
+                ],
+                "result": {
+                  "from": "value"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "DECLARED_PROVIDER_PARAMETER_SOURCE_UNSUPPORTED:environment"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-expression-is-refused",
+      "purpose": "An argument expression outside path, literal, array and join is refused by its op before anything is invoked.",
+      "configuration": {
+        "value": {
+          "node": {
+            "providerProfileId": "undeclared-expression",
+            "language": "node",
+            "module": "node:module",
+            "export": "createRequire",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [
+                  {
+                    "bind": "result",
+                    "invocation": "value.toString",
+                    "arguments": [
+                      {
+                        "op": "concat",
+                        "value": []
+                      }
+                    ]
+                  }
+                ],
+                "parameters": [
+                  {
+                    "name": "value",
+                    "source": "input",
+                    "path": ""
+                  }
+                ],
+                "result": {
+                  "from": "result"
+                }
+              }
+            ]
+          },
+          "python": {
+            "providerProfileId": "undeclared-expression",
+            "language": "python",
+            "module": "importlib",
+            "export": "import_module",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [
+                  {
+                    "bind": "result",
+                    "invocation": "value.toString",
+                    "arguments": [
+                      {
+                        "op": "concat",
+                        "value": []
+                      }
+                    ]
+                  }
+                ],
+                "parameters": [
+                  {
+                    "name": "value",
+                    "source": "input",
+                    "path": ""
+                  }
+                ],
+                "result": {
+                  "from": "result"
+                }
+              }
+            ]
+          },
+          "csharp": {
+            "providerProfileId": "undeclared-expression",
+            "language": "csharp",
+            "type": "System.IO.FileStream",
+            "method": ".ctor",
+            "assembly": "System.Private.CoreLib",
+            "factory": true,
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [
+                  {
+                    "bind": "result",
+                    "invocation": "value.toString",
+                    "arguments": [
+                      {
+                        "op": "concat",
+                        "value": []
+                      }
+                    ]
+                  }
+                ],
+                "parameters": [
+                  {
+                    "name": "value",
+                    "source": "input",
+                    "path": ""
+                  }
+                ],
+                "result": {
+                  "from": "result"
+                }
+              }
+            ]
+          },
+          "java": {
+            "providerProfileId": "undeclared-expression",
+            "language": "java",
+            "type": "java.security.MessageDigest",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [
+                  {
+                    "bind": "result",
+                    "invocation": "value.toString",
+                    "arguments": [
+                      {
+                        "op": "concat",
+                        "value": []
+                      }
+                    ]
+                  }
+                ],
+                "parameters": [
+                  {
+                    "name": "value",
+                    "source": "input",
+                    "path": ""
+                  }
+                ],
+                "result": {
+                  "from": "result"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": "text",
+          "expected": {
+            "refusal": "DECLARED_PROVIDER_EXPRESSION_UNSUPPORTED:concat"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-member-of-an-unbound-name-is-refused",
+      "purpose": "An invocation on a name the program has not bound is refused by that name.",
+      "configuration": {
+        "value": {
+          "node": {
+            "providerProfileId": "unbound-target",
+            "language": "node",
+            "module": "node:module",
+            "export": "createRequire",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [
+                  {
+                    "bind": "result",
+                    "invocation": "nothing.call"
+                  }
+                ],
+                "result": {
+                  "from": "result"
+                }
+              }
+            ]
+          },
+          "python": {
+            "providerProfileId": "unbound-target",
+            "language": "python",
+            "module": "importlib",
+            "export": "import_module",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [
+                  {
+                    "bind": "result",
+                    "invocation": "nothing.call"
+                  }
+                ],
+                "result": {
+                  "from": "result"
+                }
+              }
+            ]
+          },
+          "csharp": {
+            "providerProfileId": "unbound-target",
+            "language": "csharp",
+            "type": "System.IO.FileStream",
+            "method": ".ctor",
+            "assembly": "System.Private.CoreLib",
+            "factory": true,
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [
+                  {
+                    "bind": "result",
+                    "invocation": "nothing.call"
+                  }
+                ],
+                "result": {
+                  "from": "result"
+                }
+              }
+            ]
+          },
+          "java": {
+            "providerProfileId": "unbound-target",
+            "language": "java",
+            "type": "java.security.MessageDigest",
+            "operations": [
+              {
+                "operationId": "read",
+                "program": [
+                  {
+                    "bind": "result",
+                    "invocation": "nothing.call"
+                  }
+                ],
+                "result": {
+                  "from": "result"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "DECLARED_PROVIDER_TARGET_MISSING:nothing"
+          }
+        }
+      ]
+    }
+  ]
+}

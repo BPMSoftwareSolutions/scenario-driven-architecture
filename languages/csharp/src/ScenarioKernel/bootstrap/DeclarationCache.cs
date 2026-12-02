@@ -48,6 +48,29 @@ public sealed class DeclarationCache
         return new DeclarationEnvelope(this, key, reused);
     }
 
+    /// <summary>
+    /// One envelope at the JSON boundary: begins it under the generation,
+    /// resolves each declared <c>{entry, scope?}</c> in order (in the scoped view
+    /// a scope names) through the host's reader, and answers the envelope's
+    /// evidence and the values it served.
+    /// </summary>
+    public async Task<JsonObject> EnvelopeReceiptAsync(JsonObject? generation, JsonArray? resolutions, Func<JsonNode?, JsonNode?> read)
+    {
+        var declarations = Begin(generation);
+        var values = new JsonArray();
+        foreach (var resolution in resolutions ?? [])
+        {
+            var view = resolution?["scope"] is JsonValue scope && scope.TryGetValue<string>(out var name)
+                ? declarations.Scoped(name)
+                : declarations;
+            var entry = resolution?["entry"]?.DeepClone();
+            var value = await view.ResolveAsync<JsonNode>(
+                entry!, () => Task.FromResult(read(entry?.DeepClone())!), node => node?.DeepClone()!);
+            values.Add(value?.DeepClone());
+        }
+        return new JsonObject { ["evidence"] = declarations.ToJson(), ["values"] = values };
+    }
+
     internal bool TryGet(string generation, string entryKey, out object? value)
     {
         lock (gate)

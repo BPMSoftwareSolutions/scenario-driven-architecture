@@ -1,0 +1,185 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/declared-provider-operation-failure.v1",
+  "operation": "sda-kernel-declared-provider-operation.v1",
+  "subject": {
+    "meaning": "The generic resolver's declared provider operation (ADR-0016, ADR-0019): a provider entry names its language's module and export (node, python) or type (csharp, java), and its first operation's program binds parameters from the input (or a credential from the input's data source), invokes the module's members in order, releases what it bound last first, and answers its result as the provider outcome's value. The vector's instance is the provider the resolver creates from the entry for the target's own language; each step invokes it with an input and no graph context. A member the program invokes may fail; its failure is the provider's, whatever the language names it.",
+    "authority": [
+      "docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md",
+      "docs/decisions/0019-the-profile-schema-is-the-architecture-boundary.md",
+      "conformance/declared-read-port/pinned-document-at-the-port.v1.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
+  "documents": {
+    "pinned": {
+      "file": "conformance/declared-read-port/pinned-document-at-the-port.v1.json"
+    }
+  },
+  "configurations": {
+    "pinned-document-read": {
+      "node": {
+        "providerProfileId": "pinned-document-read",
+        "language": "node",
+        "module": "node:module",
+        "export": "createRequire",
+        "operations": [
+          {
+            "operationId": "read-document",
+            "parameters": {
+              "$document": "pinned",
+              "path": "readDocument.parameters"
+            },
+            "program": {
+              "$document": "pinned",
+              "path": "programs.node.program"
+            },
+            "result": {
+              "$document": "pinned",
+              "path": "readDocument.result"
+            }
+          }
+        ]
+      },
+      "python": {
+        "providerProfileId": "pinned-document-read",
+        "language": "python",
+        "module": "importlib",
+        "export": "import_module",
+        "operations": [
+          {
+            "operationId": "read-document",
+            "parameters": {
+              "$document": "pinned",
+              "path": "readDocument.parameters"
+            },
+            "program": {
+              "$document": "pinned",
+              "path": "programs.python.program"
+            },
+            "result": {
+              "$document": "pinned",
+              "path": "readDocument.result"
+            }
+          }
+        ]
+      },
+      "csharp": {
+        "providerProfileId": "pinned-document-read",
+        "language": "csharp",
+        "type": "System.IO.FileStream",
+        "method": ".ctor",
+        "assembly": "System.Private.CoreLib",
+        "factory": true,
+        "operations": [
+          {
+            "operationId": "read-document",
+            "parameters": {
+              "$document": "pinned",
+              "path": "readDocument.parameters"
+            },
+            "program": {
+              "$document": "pinned",
+              "path": "programs.csharp.program"
+            },
+            "result": {
+              "$document": "pinned",
+              "path": "readDocument.result"
+            }
+          }
+        ]
+      },
+      "java": {
+        "providerProfileId": "pinned-document-read",
+        "language": "java",
+        "type": "java.security.MessageDigest",
+        "operations": [
+          {
+            "operationId": "read-document",
+            "parameters": {
+              "$document": "pinned",
+              "path": "readDocument.parameters"
+            },
+            "program": {
+              "$document": "pinned",
+              "path": "programs.java.program"
+            },
+            "result": {
+              "$document": "pinned",
+              "path": "readDocument.result"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "one-entry-per-target-language",
+      "question": "A declared provider names its own language's module and its program invokes that language's members, so no one entry runs in every kernel. How does one vector hold every target to the same rule?",
+      "ruling": "The vector's configuration carries one entry per target language under the target's name, and each target's binding selects its own. Every entry declares the same parameters and result; the program is its language's, taken from the shared fixture where one exists (pinned-document-at-the-port.v1.json programs).",
+      "rationale": "The rule under test is the resolver's: parameters, program order, releases and the result mapping. The members a program invokes are the language's own standard library, which the fixture already declares once per language."
+    },
+    {
+      "id": "the-graph-context-is-absent",
+      "question": "A provider is invoked with an input and the invoking cell's graph context. Which context do the vectors pass?",
+      "ruling": "None (null). A configuration parameter therefore finds no binding configuration and refuses DECLARED_PROVIDER_CONFIGURATION_ABSENT, which is the for-each body rule at the resolver. A cell's own binding configuration reaching its provider is the scheduler's wiring, held by the graph execution vectors.",
+      "rationale": "Each kernel's graph context is its own native type (a csharp record, a java record, a python object read by attribute, a node object); only its absence crosses every bridge as the same JSON value."
+    },
+    {
+      "id": "a-members-failure-is-the-languages",
+      "question": "A strict UTF-8 decode of bytes that are not UTF-8, or an open of a missing file, fails inside a standard-library member. What does the suite compare?",
+      "ruling": "That the provider refuses (comparison any). The failure is the language's own (MalformedInputException, UnicodeDecodeError, DecoderFallbackException, a node TypeError; FileNotFoundException, FileNotFoundError, ENOENT), so its code is not the resolver's to declare.",
+      "rationale": "The resolver neither catches nor renames a member's failure; what every kernel must do is refuse rather than answer."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "bytes-that-are-not-utf-8-fail-the-decode",
+      "purpose": "The bytes match their pin, and the strict decode refuses them.",
+      "configuration": {
+        "$configuration": "pinned-document-read"
+      },
+      "steps": [
+        {
+          "input": {
+            "path": "conformance/declared-read-port/documents/not-utf8.json",
+            "sha256Base64": {
+              "$document": "pinned",
+              "path": "document.notUtf8.sha256Base64"
+            },
+            "carry": "carried"
+          },
+          "expected": {
+            "refusal": "DECLARED_PROVIDER_MEMBER_FAILED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-missing-file-fails-the-open",
+      "purpose": "The program's first member opens a file that does not exist.",
+      "configuration": {
+        "$configuration": "pinned-document-read"
+      },
+      "steps": [
+        {
+          "input": {
+            "path": "conformance/declared-read-port/documents/missing.json",
+            "sha256Base64": {
+              "$document": "pinned",
+              "path": "document.sha256Base64"
+            },
+            "carry": "carried"
+          },
+          "expected": {
+            "refusal": "DECLARED_PROVIDER_MEMBER_FAILED"
+          }
+        }
+      ]
+    }
+  ]
+}

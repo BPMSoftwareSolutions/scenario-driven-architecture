@@ -118,18 +118,6 @@ public final class DeliveryLifetimeConformanceSuite {
             });
         }
 
-        for (Object raw : array(fixture.get("lifetime"))) {
-            Map<String, Object> declared = object(raw);
-            suite.run("D18 lifetime: " + declared.get("caseId"), () -> {
-                List<String> released = new ArrayList<>();
-                DeliveryLifetime lifetime = new DeliveryLifetime();
-                for (Object name : array(declared.get("register"))) lifetime.accept(release(String.valueOf(name), released));
-                lifetime.end();
-                if (Boolean.TRUE.equals(declared.get("endTwice"))) lifetime.end();
-                for (Object name : declared.get("registerAfterEnd") == null ? List.of() : array(declared.get("registerAfterEnd"))) lifetime.accept(release(String.valueOf(name), released));
-                assertJson(declared.get("released"), released, "released");
-            });
-        }
 
         suite.run("D18: a request-named child on the parent's reads gives the parent's lifetime to its ports", () -> {
             LifetimeChild.SEEN.clear();
@@ -201,14 +189,6 @@ public final class DeliveryLifetimeConformanceSuite {
     }
 
     /** A release that records its name, or fails when the name starts with '!'. */
-    private static AutoCloseable release(String name, List<String> released) {
-        return () -> {
-            if (name.startsWith("!")) throw new IllegalStateException("RELEASE_FAILED:" + name);
-            released.add(name);
-        };
-    }
-
-    /** The pinned-document host authority with its runner carried and its document provider replaced by the probe. */
     private static Path probedAtThePort(Map<String, Object> atThePort) throws Exception {
         Map<String, Object> configured = new LinkedHashMap<>();
         configured.put("graphSource", copy(atThePort.get("hostCapability")));

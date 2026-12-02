@@ -4,14 +4,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readNodeMechanicRegistry } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
 import { createProviderRequirementsProvider } from '../../runtimes/node/provider-requirements-provider.mjs';
 
-// Provider requirements Q1, as every kernel replays them
-// (conformance/corpus/provider-requirements/provider-requirements.v1.json): the
-// kernel compiles a capability as a delivery does, stops at the compiled plan,
-// realizes its overlay with a delivery's rules, and answers each provider
-// binding and each bound profile's declared languages. The carrier's
+// Provider requirements Q1. The corpus vectors are
+// conformance/suites/provider-requirements-carrier.v1.json; what stays here is
+// node's plan capture on its own carrier (onState), which no other kernel's
+// carrier exposes. The carrier's
 // capability-authority read answers the compile fixture's sources and a
 // run-declared-graph runner of two operations, compile then run; the compile
 // port is the kernel's own compilation provider, resolved from the registry.
@@ -44,32 +42,12 @@ function bundle(sources, scenarioId) {
 
 function carrier(vector, providerAuthorityPath) {
   const reads = [];
-  return { reads, sdaRoot: REPOSITORY_ROOT, providerAuthorityPath,
+  return { reads, sdaRoot: REPOSITORY_ROOT, providerAuthorityPath, deliveryTarget: 'provider-requirements-target',
     readAuthority: async selection => {
       reads.push(selection.capabilityId);
       return selection.capabilityId === RUNNER ? bundle(runnerSource(vector), RUNNER)
         : bundle(fixture.sources, rootScenarioId(fixture.sources));
     } };
-}
-
-const codeOf = error => error?.code ?? /^[A-Z][A-Z0-9_]+(?=:|$)/.exec(error?.message ?? '')?.[0] ?? 'SIDEFX_FAILURE';
-
-for (const vector of corpus.vectors) {
-  test(`provider requirements: ${vector.vectorId}`, async () => {
-    const directory = mkdtempSync(path.join(tmpdir(), 'sda-provider-requirements-'));
-    try {
-      const authority = path.join(directory, 'provider-authority.json');
-      writeFileSync(authority, JSON.stringify({ declaredProviders: vector.hostDeclaredProviders }));
-      const provider = createProviderRequirementsProvider(carrier(vector, authority));
-      if (vector.expect.answer !== undefined) {
-        const { outcomeValue } = await provider(structuredClone(vector.request), {});
-        assert.deepEqual(outcomeValue, vector.expect.answer);
-      } else {
-        await assert.rejects(provider(structuredClone(vector.request), {}),
-          error => { assert.equal(codeOf(error), vector.expect.errorCode, error.message); return true; });
-      }
-    } finally { rmSync(directory, { recursive: true, force: true }); }
-  });
 }
 
 test('provider requirements: the compile stop runs no cell and the delivery\'s own plan capture sees nothing', async () => {
@@ -86,8 +64,3 @@ test('provider requirements: the compile stop runs no cell and the delivery\'s o
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-test('provider requirements: the built-in registry binds the port by its overlay rule', async () => {
-  const registry = await readNodeMechanicRegistry(REPOSITORY_ROOT);
-  assert.ok(registry.overlayBindings.some(rule => rule.mechanicId === 'sda-kernel-provider-requirements.v1'
-    && rule.providerProfileId === 'sda-kernel-provider-requirements.v1'));
-});

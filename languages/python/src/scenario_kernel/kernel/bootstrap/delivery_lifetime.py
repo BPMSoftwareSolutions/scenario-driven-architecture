@@ -51,3 +51,24 @@ def _run(release: Release) -> None:
         release()
     except Exception:  # noqa: BLE001 - a release cannot change the delivery's disposition
         pass
+
+
+def delivery_lifetime_receipt(
+    registered: list[str] | None,
+    endings: int,
+    registered_after_end: list[str] | None,
+    release: Callable[[str], object],
+) -> None:
+    """One delivery's lifetime at the JSON boundary (D18): a provider registers
+    one release per name, calling ``release(name)``; the kernel ends the
+    delivery ``endings`` times; a provider then registers the late names. The
+    releases' calls are what the delivery did."""
+
+    lifetime = DeliveryLifetime()
+    for name in registered or []:
+        lifetime(lambda name=name: release(name))
+    for _ in range(endings):
+        lifetime.end()
+    for name in registered_after_end or []:
+        lifetime(lambda name=name: release(name))
+    return None

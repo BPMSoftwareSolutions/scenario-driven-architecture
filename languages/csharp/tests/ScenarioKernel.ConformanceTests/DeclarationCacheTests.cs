@@ -8,9 +8,9 @@ namespace ScenarioKernel.ConformanceTests;
 
 /// <summary>
 /// The resolver's declaration cache (docs/request-declaration-generation-cache.md,
-/// section 5): the shared corpus replayed against a counting source double,
-/// the evidence shape every language reports, mutation isolation, the
-/// resident session's generation source, and cached-versus-uncached
+/// section 5). The corpus and the cache's own rules are
+/// conformance/suites/declaration-cache.v1.json; what stays here is the
+/// resident session's generation source (KV-001) and cached-versus-uncached
 /// equivalence through the declared boot seam.
 /// </summary>
 public sealed class DeclarationCacheTests
@@ -19,18 +19,6 @@ public sealed class DeclarationCacheTests
     private const string ClosureStatement = "SELECT declaration-cache-capability-closure";
     private const string MechanicStatement = "SELECT declaration-cache-mechanic-definitions";
     private const string DeliveryStatement = "SELECT declaration-cache-execution-delivery";
-
-    private static readonly Lazy<JsonObject> Corpus = new(() =>
-        JsonNode.Parse(File.ReadAllText(Path.Combine(
-            RepositoryPaths.RepositoryRoot, "conformance", "corpus", "declaration-cache", "vectors.v1.json")))!.AsObject());
-
-    public static TheoryData<string> VectorIds()
-    {
-        var ids = new TheoryData<string>();
-        foreach (var vector in Corpus.Value["vectors"]!.AsArray())
-            ids.Add(vector!["vectorId"]!.GetValue<string>());
-        return ids;
-    }
 
     // The counting source double: it answers the declared reads and counts the
     // capability-authority and execution-delivery reads it actually serves.
@@ -101,83 +89,6 @@ public sealed class DeclarationCacheTests
             }
         }
     }
-
-    private static async Task ResolveAsync(DataAccess dataAccess, JsonObject step)
-    {
-        if (step["read"]!.GetValue<string>() == "execution-delivery")
-        {
-            await DeliveryRead.ReadExecutionDeliveryAsync(dataAccess);
-            return;
-        }
-        var options = step["options"] as JsonObject;
-        await AuthorityRead.ReadAuthorityAsync(
-            dataAccess,
-            (JsonObject)step["selection"]!.DeepClone(),
-            retainObjects: options?["retainObjects"]?.GetValue<bool>() ?? false,
-            resolution: options?["resolution"]?.GetValue<string>() ?? "closure",
-            documents: options?["documents"]?.GetValue<bool>() ?? false);
-    }
-
-    [Theory]
-    [MemberData(nameof(VectorIds))]
-    public async Task Corpus_vector_reports_the_declared_evidence(string vectorId)
-    {
-        var vector = Corpus.Value["vectors"]!.AsArray()
-            .Single(item => item!["vectorId"]!.GetValue<string>() == vectorId)!;
-        var cache = new DeclarationCache();
-        var source = new CountingSource();
-        var index = 0;
-        foreach (var envelope in vector["envelopes"]!.AsArray())
-        {
-            var dataAccess = await source.DataAccessAsync();
-            dataAccess.Declarations = cache.Begin(envelope!["generation"]?.DeepClone() as JsonObject);
-            source.SourceReads = 0;
-            foreach (var step in envelope["resolve"]!.AsArray()) await ResolveAsync(dataAccess, step!.AsObject());
-            var evidence = dataAccess.Declarations.ToJson();
-            var expect = envelope["expect"]!.AsObject();
-            var label = $"{vectorId}[{index++}]";
-            Assert.True(JsonNode.DeepEquals(expect["generationReused"], evidence["generationReused"]), label + " generationReused");
-            Assert.Equal(expect["resolved"]!.GetValue<int>(), evidence["resolved"]!.GetValue<int>());
-            Assert.Equal(expect["reused"]!.GetValue<int>(), evidence["reused"]!.GetValue<int>());
-            Assert.Equal(expect["read"]!.GetValue<int>(), evidence["read"]!.GetValue<int>());
-            Assert.Equal(expect["sourceReads"]!.GetValue<int>(), source.SourceReads);
-            Assert.Equal(envelope["generation"] is null, evidence["generationDigest"] is null);
-        }
-    }
-
-    [Fact]
-    public async Task Evidence_block_has_the_declared_shape_and_balances()
-    {
-        var cache = new DeclarationCache();
-        var source = new CountingSource();
-        var generation = new JsonObject { ["declarationGeneration"] = "g1", ["snapshotId"] = "s1" };
-        foreach (var declared in new JsonObject?[] { generation, (JsonObject)generation.DeepClone(), null })
-        {
-            var dataAccess = await source.DataAccessAsync();
-            dataAccess.Declarations = cache.Begin(declared);
-            await AuthorityRead.ReadAuthorityAsync(dataAccess, new JsonObject { ["capabilityId"] = "alpha" },
-                retainObjects: false, documents: false);
-            var evidence = dataAccess.Declarations.ToJson();
-            var shape = Corpus.Value["evidenceShape"]!.AsObject();
-            Assert.Equal(shape.Select(member => member.Key).Order(StringComparer.Ordinal),
-                evidence.Select(member => member.Key).Order(StringComparer.Ordinal));
-            foreach (var (member, types) in shape)
-                Assert.True(Conforms(evidence[member], types!.AsArray().Select(type => type!.GetValue<string>())),
-                    member + " has an undeclared type");
-            Assert.Equal(evidence["resolved"]!.GetValue<int>(),
-                evidence["reused"]!.GetValue<int>() + evidence["read"]!.GetValue<int>());
-        }
-    }
-
-    private static bool Conforms(JsonNode? value, IEnumerable<string> types) => types.Any(type => type switch
-    {
-        "null" => value is null,
-        "boolean" => value?.GetValueKind() is JsonValueKind.True or JsonValueKind.False,
-        "string" => value?.GetValueKind() == JsonValueKind.String,
-        "integer" => value?.GetValueKind() == JsonValueKind.Number && Regex.IsMatch(value.ToJsonString(), "^-?[0-9]+$"),
-        "number" => value?.GetValueKind() == JsonValueKind.Number,
-        _ => false
-    });
 
     // ---- The resident session reports the generation from its reuse row. ----
 

@@ -94,63 +94,6 @@ def test_declared_provider_may_not_duplicate_a_registry_provider() -> None:
         )
 
 
-def test_declared_provider_credential_resolves_from_the_input_data_source() -> None:
-    entry = {
-        "providerProfileId": "credential-profile",
-        "language": "python",
-        "module": "conformance/execution-graph/providers/declared_provider_fixture.py",
-        "export": "connect",
-        "factory": True,
-        "operations": [{
-            "operationId": "read",
-            "parameters": [{
-                "name": "connectionString",
-                "source": "credential",
-                "dataSource": {"idPath": "dataSource"},
-                "connectionPath": "connection",
-            }],
-            "program": [
-                {
-                    "bind": "client",
-                    "invocation": "connect",
-                    "arguments": [{"op": "path", "from": "scope", "path": "connectionString"}],
-                },
-                {"bind": "value", "invocation": "client.read_prefix"},
-            ],
-            "result": {"from": "value"},
-        }],
-    }
-    provider = resolve_declared_provider(entry, {}, {"sdaRoot": str(_REPOSITORY_ROOT)})
-
-    outcome = provider({"dataSource": {"connection": "secret-connection"}}, None)
-
-    assert outcome["outcomeValue"] == "secret-connection"
-
-
-def test_declared_provider_resolves_an_installed_python_package() -> None:
-    entry = {
-        "providerProfileId": "pymysql-converters",
-        "language": "python",
-        "module": "pymysql.converters",
-        "export": "escape_string",
-        "operations": [{
-            "operationId": "escape",
-            "parameters": [{"name": "value", "source": "input", "path": "value"}],
-            "program": [{
-                "bind": "value",
-                "invocation": "escape_string",
-                "arguments": [{"op": "path", "from": "scope", "path": "value"}],
-            }],
-            "result": {"from": "value"},
-        }],
-    }
-    provider = resolve_declared_provider(entry, {}, {})
-
-    outcome = provider({"value": "O'R"}, None)
-
-    assert outcome["outcomeValue"] == "O\\'R"
-
-
 def _configuration_for(profile_id: str) -> tuple[dict, dict]:
     configuration, input_value = _configuration()
     for binding in input_value["plan"]["realizationOverlay"]["providerBindings"]:
