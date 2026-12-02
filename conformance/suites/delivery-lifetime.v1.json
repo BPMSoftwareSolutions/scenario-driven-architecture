@@ -1,0 +1,198 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/delivery-lifetime.v1",
+  "operation": "sda-kernel-delivery-lifetime.v1",
+  "subject": {
+    "meaning": "Declared-read port rule D18: each delivery has one lifetime. A provider registers releases with it; when the delivery ends, the kernel runs every registered release once, last first, whatever the delivery's disposition. A failing release does not change the outcome, a second end does nothing, and a release registered after the end runs at once. Each step is one delivery: its providers register one release per name, the kernel ends it, and late names are registered after the end; every release calls the release stub with its name.",
+    "authority": [
+      "kernel/semantic-authority/execution/declared-read-port.semantic-authority.json D18",
+      "conformance/declared-read-port/delivery-lifetime.v1.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "documents": {
+    "lifetime": {
+      "file": "conformance/declared-read-port/delivery-lifetime.v1.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "a-release-names-itself",
+      "question": "A release is a callable the provider hands the lifetime, and the stub protocol names a collaborator by its binding. How does a vector see which release ran when?",
+      "ruling": "Each kernel gained the same JSON-boundary entry (node deliveryLifetimeReceipt, python delivery_lifetime_receipt, csharp DeliveryLifetime.ReceiptAsync, java DeliveryLifetime.receipt): it registers one release per declared name, each calling the one release stub with its name, ends the lifetime the declared number of times, then registers the late names. The stub's calls are the releases in the order they ran; a name the stub refuses is a failing release.",
+      "rationale": "A step calls one member, and a lifetime is driven by two parties: the providers that register and the kernel that ends it. The entry is that delivery, with the providers' releases as data."
+    },
+    {
+      "id": "registration-answers-nothing",
+      "question": "Node answered a registration after the end with the release's promise; csharp, python and java answer nothing. Which is the rule?",
+      "ruling": "Registration answers nothing in every kernel, and a release registered after the end starts at once. Node now discards the promise, as csharp discards its task.",
+      "rationale": "What a provider sees is a registration, not the release's completion; a provider that could await it could also observe that the delivery had ended."
+    },
+    {
+      "id": "only-the-kernel-ends-a-lifetime",
+      "question": "csharp, python and java end a lifetime through a member of the lifetime; node through a module function (endLifetime). Must node gain the member?",
+      "ruling": "No. Node's lifetime is the provider-facing registration function, and keeping its end off that function is the D18 rule that only the kernel ends a lifetime. The suite ends lifetimes through each kernel's entry, so the shapes need not match.",
+      "rationale": "Adding an end member to the function a provider receives would let a provider end its delivery's lifetime."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "last-first",
+      "purpose": "delivery-lifetime.v1.json lifetime case last-first: the releases a delivery ran are the release stub's calls; those released are the calls that did not refuse ([\"c\",\"b\",\"a\"]).",
+      "steps": [
+        {
+          "input": {
+            "registered": {
+              "$document": "lifetime",
+              "path": "lifetime.0.register"
+            },
+            "endings": 1,
+            "registeredAfterEnd": [],
+            "answers": [
+              {
+                "match": [
+                  "!fail"
+                ],
+                "refusal": "RELEASE_FAILED:!fail"
+              },
+              {}
+            ]
+          },
+          "expected": {
+            "value": null,
+            "calls": {
+              "release": [
+                [
+                  "c"
+                ],
+                [
+                  "b"
+                ],
+                [
+                  "a"
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-failing-release",
+      "purpose": "delivery-lifetime.v1.json lifetime case a-failing-release: the releases a delivery ran are the release stub's calls; those released are the calls that did not refuse ([\"c\",\"a\"]).",
+      "steps": [
+        {
+          "input": {
+            "registered": {
+              "$document": "lifetime",
+              "path": "lifetime.1.register"
+            },
+            "endings": 1,
+            "registeredAfterEnd": [],
+            "answers": [
+              {
+                "match": [
+                  "!fail"
+                ],
+                "refusal": "RELEASE_FAILED:!fail"
+              },
+              {}
+            ]
+          },
+          "expected": {
+            "value": null,
+            "calls": {
+              "release": [
+                [
+                  "c"
+                ],
+                [
+                  "!fail"
+                ],
+                [
+                  "a"
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "ended-twice",
+      "purpose": "delivery-lifetime.v1.json lifetime case ended-twice: the releases a delivery ran are the release stub's calls; those released are the calls that did not refuse ([\"a\"]).",
+      "steps": [
+        {
+          "input": {
+            "registered": {
+              "$document": "lifetime",
+              "path": "lifetime.2.register"
+            },
+            "endings": 2,
+            "registeredAfterEnd": [],
+            "answers": [
+              {
+                "match": [
+                  "!fail"
+                ],
+                "refusal": "RELEASE_FAILED:!fail"
+              },
+              {}
+            ]
+          },
+          "expected": {
+            "value": null,
+            "calls": {
+              "release": [
+                [
+                  "a"
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "registered-after-the-end",
+      "purpose": "delivery-lifetime.v1.json lifetime case registered-after-the-end: the releases a delivery ran are the release stub's calls; those released are the calls that did not refuse ([\"late\"]).",
+      "steps": [
+        {
+          "input": {
+            "registered": {
+              "$document": "lifetime",
+              "path": "lifetime.3.register"
+            },
+            "endings": 1,
+            "registeredAfterEnd": {
+              "$document": "lifetime",
+              "path": "lifetime.3.registerAfterEnd"
+            },
+            "answers": [
+              {
+                "match": [
+                  "!fail"
+                ],
+                "refusal": "RELEASE_FAILED:!fail"
+              },
+              {}
+            ]
+          },
+          "expected": {
+            "value": null,
+            "calls": {
+              "release": [
+                [
+                  "late"
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

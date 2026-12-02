@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "csharp",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-declared-provider-operation.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "ScenarioKernel.Adapters.Graph.DeclaredProviderResolver",
+      "providerExport": "ResolveProvider",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "csharp"
+        },
+        {
+          "literal": {}
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-declared-provider-merge.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Graph.DeclaredProviderResolver",
+      "providerExport": "ResolveDeclaredProviders",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "csharp"
+        },
+        {
+          "literal": {}
+        },
+        {
+          "literal": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1773 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/declaration-cache.v1",
+  "operation": "sda-kernel-declaration-cache.v1",
+  "subject": {
+    "meaning": "The resolver's declaration cache (docs/request-declaration-generation-cache.md): a resident kernel resolves each declared selection once per declared generation. The vector's instance is one cache; each step is one envelope, begun under the generation its authority source reports (null reports none), resolving its declarations in order through the host's reader, and answering the envelope's evidence and the values it served. The reader is a declared stub, so the declarations that reach the source are its calls. Memory only: no session, provider or source is involved.",
+    "authority": [
+      "docs/request-declaration-generation-cache.md",
+      "conformance/corpus/declaration-cache/vectors.v1.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "observe": [
+    "evidence.generationDigest",
+    "evidence.generationReused",
+    "evidence.resolved",
+    "evidence.reused",
+    "evidence.read",
+    "values"
+  ],
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/declaration-cache/vectors.v1.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "the-readers-declaration-keys",
+      "question": "The corpus resolves through the authority reader (capability-authority) and the delivery reader (execution-delivery). What does a step resolve?",
+      "ruling": "The declaration each reader keys its read by: the authority reader {read: capability-authority, selection, retainObjects, resolution, documents, mechanicsSupplied} with the corpus's options (documents false, retainObjects false, resolution closure unless the step says otherwise; no supplied mechanics), and the delivery reader {read: execution-delivery}. The corpus's selections, generations and expectations are named by path.",
+      "rationale": "The cache keys whatever declaration a reader hands it; each reader's read runs through the delivery's data access, which is not the cache's. The source double's sourceReads is the reader stub's calls, compared whole, not counted."
+    },
+    {
+      "id": "the-duration-is-not-compared",
+      "question": "The evidence also reports resolveMilliseconds. Is it compared?",
+      "ruling": "No: the vectors observe the generation digest, reuse and the three counts, and the values served.",
+      "rationale": "A duration is a clock reading, not a deterministic outcome. resolved equals reused plus read in every expected value."
+    },
+    {
+      "id": "served-copies-are-not-observed",
+      "question": "A hit serves a copy, so a caller's change to what it was served cannot reach the cache. Is that a vector?",
+      "ruling": "No. A step answers JSON values, which no caller can change; that a hit serves the value its generation first read, whatever the source answers now, is a vector.",
+      "rationale": "Copy isolation is reference identity, not observable as JSON (as the compiled-plan cache's caller ownership)."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "unchanged-generation-reuses",
+      "purpose": "The corpus vector unchanged-generation-reuses (conformance case 1): each step is one envelope; the declarations that reach the source are the reader's calls, which the corpus counts as sourceReads.",
+      "steps": [
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.0.envelopes.0.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.0.envelopes.0.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:56a57eab242535745c0cbcf53b523eae5b327b99c2a84c5fcb698bb78fc9512a",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.0.envelopes.0.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.0.envelopes.0.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.0.envelopes.0.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.0.envelopes.0.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.0.envelopes.0.resolve.0.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.0.envelopes.1.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.0.envelopes.1.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:56a57eab242535745c0cbcf53b523eae5b327b99c2a84c5fcb698bb78fc9512a",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.0.envelopes.1.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.0.envelopes.1.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.0.envelopes.1.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.0.envelopes.1.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "changed-generation-rereads",
+      "purpose": "The corpus vector changed-generation-rereads (conformance case 2): each step is one envelope; the declarations that reach the source are the reader's calls, which the corpus counts as sourceReads.",
+      "steps": [
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.1.envelopes.0.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.1.envelopes.0.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              },
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.1.envelopes.0.resolve.1.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:56a57eab242535745c0cbcf53b523eae5b327b99c2a84c5fcb698bb78fc9512a",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.1.envelopes.0.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.1.envelopes.0.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.1.envelopes.0.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.1.envelopes.0.expect.read"
+              },
+              "values": [
+                "declared",
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.1.envelopes.0.resolve.0.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ],
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.1.envelopes.0.resolve.1.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.1.envelopes.1.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.1.envelopes.1.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              },
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.1.envelopes.1.resolve.1.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:52faa6dc2e27e0a046b25bf94e9e2b6206cf8adfe348ca65bd3344b989db11c9",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.1.envelopes.1.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.1.envelopes.1.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.1.envelopes.1.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.1.envelopes.1.expect.read"
+              },
+              "values": [
+                "declared",
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.1.envelopes.1.resolve.0.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ],
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.1.envelopes.1.resolve.1.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "changed-pin-refreshes",
+      "purpose": "The corpus vector changed-pin-refreshes (conformance case 3): each step is one envelope; the declarations that reach the source are the reader's calls, which the corpus counts as sourceReads.",
+      "steps": [
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.2.envelopes.0.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.2.envelopes.0.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:56a57eab242535745c0cbcf53b523eae5b327b99c2a84c5fcb698bb78fc9512a",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.2.envelopes.0.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.2.envelopes.0.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.2.envelopes.0.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.2.envelopes.0.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.2.envelopes.0.resolve.0.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.2.envelopes.1.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.2.envelopes.1.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:a70fb667c08482803afb26d181befe1683cd12e21c77a73180db04422941da81",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.2.envelopes.1.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.2.envelopes.1.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.2.envelopes.1.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.2.envelopes.1.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.2.envelopes.1.resolve.0.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "no-generation-never-caches",
+      "purpose": "The corpus vector no-generation-never-caches (conformance case 4): each step is one envelope; the declarations that reach the source are the reader's calls, which the corpus counts as sourceReads.",
+      "steps": [
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.3.envelopes.0.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.3.envelopes.0.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": null,
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.3.envelopes.0.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.3.envelopes.0.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.3.envelopes.0.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.3.envelopes.0.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.3.envelopes.0.resolve.0.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.3.envelopes.1.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.3.envelopes.1.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": null,
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.3.envelopes.1.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.3.envelopes.1.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.3.envelopes.1.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.3.envelopes.1.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.3.envelopes.1.resolve.0.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "new-selection-under-held-generation",
+      "purpose": "The corpus vector new-selection-under-held-generation (conformance case 8): each step is one envelope; the declarations that reach the source are the reader's calls, which the corpus counts as sourceReads.",
+      "steps": [
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.4.envelopes.0.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.4.envelopes.0.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:56a57eab242535745c0cbcf53b523eae5b327b99c2a84c5fcb698bb78fc9512a",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.4.envelopes.0.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.4.envelopes.0.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.4.envelopes.0.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.4.envelopes.0.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.4.envelopes.0.resolve.0.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.4.envelopes.1.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.4.envelopes.1.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              },
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.4.envelopes.1.resolve.1.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:56a57eab242535745c0cbcf53b523eae5b327b99c2a84c5fcb698bb78fc9512a",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.4.envelopes.1.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.4.envelopes.1.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.4.envelopes.1.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.4.envelopes.1.expect.read"
+              },
+              "values": [
+                "declared",
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.4.envelopes.1.resolve.1.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.4.envelopes.2.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.4.envelopes.2.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:56a57eab242535745c0cbcf53b523eae5b327b99c2a84c5fcb698bb78fc9512a",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.4.envelopes.2.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.4.envelopes.2.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.4.envelopes.2.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.4.envelopes.2.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "member-order-and-read-options",
+      "purpose": "The corpus vector member-order-and-read-options (conformance case 9): each step is one envelope; the declarations that reach the source are the reader's calls, which the corpus counts as sourceReads.",
+      "steps": [
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.5.envelopes.0.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.5.envelopes.0.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:56a57eab242535745c0cbcf53b523eae5b327b99c2a84c5fcb698bb78fc9512a",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.5.envelopes.0.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.5.envelopes.0.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.5.envelopes.0.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.5.envelopes.0.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.5.envelopes.0.resolve.0.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.5.envelopes.1.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.5.envelopes.1.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:56a57eab242535745c0cbcf53b523eae5b327b99c2a84c5fcb698bb78fc9512a",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.5.envelopes.1.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.5.envelopes.1.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.5.envelopes.1.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.5.envelopes.1.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {}
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.5.envelopes.2.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.5.envelopes.2.resolve.0.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": true,
+                  "mechanicsSupplied": false
+                }
+              },
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "$document": "corpus",
+                    "path": "vectors.5.envelopes.2.resolve.1.selection"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:56a57eab242535745c0cbcf53b523eae5b327b99c2a84c5fcb698bb78fc9512a",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.5.envelopes.2.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.5.envelopes.2.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.5.envelopes.2.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.5.envelopes.2.expect.read"
+              },
+              "values": [
+                "declared",
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.5.envelopes.2.resolve.0.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": true,
+                    "mechanicsSupplied": false
+                  }
+                ],
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "$document": "corpus",
+                      "path": "vectors.5.envelopes.2.resolve.1.selection"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "delivery-read-follows-the-generation",
+      "purpose": "The corpus vector delivery-read-follows-the-generation (conformance case 1): each step is one envelope; the declarations that reach the source are the reader's calls, which the corpus counts as sourceReads.",
+      "steps": [
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.6.envelopes.0.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "execution-delivery"
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:56a57eab242535745c0cbcf53b523eae5b327b99c2a84c5fcb698bb78fc9512a",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.6.envelopes.0.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.6.envelopes.0.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.6.envelopes.0.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.6.envelopes.0.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "execution-delivery"
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.6.envelopes.1.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "execution-delivery"
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:56a57eab242535745c0cbcf53b523eae5b327b99c2a84c5fcb698bb78fc9512a",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.6.envelopes.1.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.6.envelopes.1.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.6.envelopes.1.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.6.envelopes.1.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {}
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "$document": "corpus",
+              "path": "vectors.6.envelopes.2.generation"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "execution-delivery"
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": "declared"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:52faa6dc2e27e0a046b25bf94e9e2b6206cf8adfe348ca65bd3344b989db11c9",
+              "evidence.generationReused": {
+                "$document": "corpus",
+                "path": "vectors.6.envelopes.2.expect.generationReused"
+              },
+              "evidence.resolved": {
+                "$document": "corpus",
+                "path": "vectors.6.envelopes.2.expect.resolved"
+              },
+              "evidence.reused": {
+                "$document": "corpus",
+                "path": "vectors.6.envelopes.2.expect.reused"
+              },
+              "evidence.read": {
+                "$document": "corpus",
+                "path": "vectors.6.envelopes.2.expect.read"
+              },
+              "values": [
+                "declared"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "execution-delivery"
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-held-generation-reports-one-digest-and-a-changed-one-another",
+      "purpose": "The generation digest is the digest of the generation's stable form: held, it is the same and reused; a changed pin or declared generation is another digest, never reused; no generation reports neither.",
+      "steps": [
+        {
+          "input": {
+            "generation": {
+              "declarationGeneration": "declaration-generation-1",
+              "snapshotId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "resolutions": [],
+            "answers": []
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:fbb0531f71a351a777b3389929adcffed22269d0aa4fe026e5054efb58f4c489",
+              "evidence.generationReused": false,
+              "evidence.resolved": 0,
+              "evidence.reused": 0,
+              "evidence.read": 0,
+              "values": []
+            },
+            "calls": {}
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "snapshotId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "declarationGeneration": "declaration-generation-1"
+            },
+            "resolutions": [],
+            "answers": []
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:fbb0531f71a351a777b3389929adcffed22269d0aa4fe026e5054efb58f4c489",
+              "evidence.generationReused": true,
+              "evidence.resolved": 0,
+              "evidence.reused": 0,
+              "evidence.read": 0,
+              "values": []
+            },
+            "calls": {}
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "declarationGeneration": "declaration-generation-1",
+              "snapshotId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            },
+            "resolutions": [],
+            "answers": []
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:955d1157b5b00216db580c2b1225a6a30a495aa304a35d463c3ab6c0abe910a4",
+              "evidence.generationReused": false,
+              "evidence.resolved": 0,
+              "evidence.reused": 0,
+              "evidence.read": 0,
+              "values": []
+            },
+            "calls": {}
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "declarationGeneration": "declaration-generation-2",
+              "snapshotId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            },
+            "resolutions": [],
+            "answers": []
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:7325b2e329036736e8b704df61cd99a5c59a4a33408d0a6fb1ff3e8191268e6a",
+              "evidence.generationReused": false,
+              "evidence.resolved": 0,
+              "evidence.reused": 0,
+              "evidence.read": 0,
+              "values": []
+            },
+            "calls": {}
+          }
+        },
+        {
+          "input": {
+            "generation": null,
+            "resolutions": [],
+            "answers": []
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": null,
+              "evidence.generationReused": null,
+              "evidence.resolved": 0,
+              "evidence.reused": 0,
+              "evidence.read": 0,
+              "values": []
+            },
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-hit-serves-what-its-generation-first-read",
+      "purpose": "A held generation serves the value its first read answered, whatever the source would answer now; a changed generation reads again and serves the new answer.",
+      "steps": [
+        {
+          "input": {
+            "generation": {
+              "declarationGeneration": "g1"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "capabilityId": "alpha"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": {
+                  "served": "first"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:ac28e587dd538dfcbdab13676387141edcc440004026fd828cdb447c9148f9d9",
+              "evidence.generationReused": false,
+              "evidence.resolved": 1,
+              "evidence.reused": 0,
+              "evidence.read": 1,
+              "values": [
+                {
+                  "served": "first"
+                }
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "capabilityId": "alpha"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "declarationGeneration": "g1"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "capabilityId": "alpha"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              },
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "capabilityId": "alpha"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": {
+                  "served": "second"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:ac28e587dd538dfcbdab13676387141edcc440004026fd828cdb447c9148f9d9",
+              "evidence.generationReused": true,
+              "evidence.resolved": 2,
+              "evidence.reused": 2,
+              "evidence.read": 0,
+              "values": [
+                {
+                  "served": "first"
+                },
+                {
+                  "served": "first"
+                }
+              ]
+            },
+            "calls": {}
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "declarationGeneration": "g2"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "capabilityId": "alpha"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "value": {
+                  "served": "third"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:046052abd13875b2c57507c7bc3788b68cc127e1af6e491e9a20dbdc0ee7d43e",
+              "evidence.generationReused": false,
+              "evidence.resolved": 1,
+              "evidence.reused": 0,
+              "evidence.read": 1,
+              "values": [
+                {
+                  "served": "third"
+                }
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "capabilityId": "alpha"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "no-generation-reads-every-resolution",
+      "purpose": "An envelope under no generation reads each resolution, even one it resolved before in the same envelope.",
+      "steps": [
+        {
+          "input": {
+            "generation": null,
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "capabilityId": "alpha"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              },
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "capabilityId": "alpha"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": [
+              {
+                "call": 0,
+                "value": "one"
+              },
+              {
+                "call": 1,
+                "value": "two"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": null,
+              "evidence.generationReused": null,
+              "evidence.resolved": 2,
+              "evidence.reused": 0,
+              "evidence.read": 2,
+              "values": [
+                "one",
+                "two"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "capabilityId": "alpha"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ],
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "capabilityId": "alpha"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-scoped-view-keeps-its-own-keys-and-shares-the-envelopes-counts",
+      "purpose": "A scoped view (another source of the same declarations) keys its own entries, so the same declaration is read once for it and once for the envelope, and counts in the envelope's evidence; under the held generation the scoped entry is reused under its own key.",
+      "steps": [
+        {
+          "input": {
+            "generation": {
+              "declarationGeneration": "g1"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "capabilityId": "alpha"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              },
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "capabilityId": "alpha"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                },
+                "scope": "without-port"
+              }
+            ],
+            "answers": [
+              {
+                "call": 0,
+                "value": "through the port"
+              },
+              {
+                "call": 1,
+                "value": "without the port"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:ac28e587dd538dfcbdab13676387141edcc440004026fd828cdb447c9148f9d9",
+              "evidence.generationReused": false,
+              "evidence.resolved": 2,
+              "evidence.reused": 0,
+              "evidence.read": 2,
+              "values": [
+                "through the port",
+                "without the port"
+              ]
+            },
+            "calls": {
+              "read": [
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "capabilityId": "alpha"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ],
+                [
+                  {
+                    "read": "capability-authority",
+                    "selection": {
+                      "capabilityId": "alpha"
+                    },
+                    "retainObjects": false,
+                    "resolution": "closure",
+                    "documents": false,
+                    "mechanicsSupplied": false
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "generation": {
+              "declarationGeneration": "g1"
+            },
+            "resolutions": [
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "capabilityId": "alpha"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                },
+                "scope": "without-port"
+              },
+              {
+                "entry": {
+                  "read": "capability-authority",
+                  "selection": {
+                    "capabilityId": "alpha"
+                  },
+                  "retainObjects": false,
+                  "resolution": "closure",
+                  "documents": false,
+                  "mechanicsSupplied": false
+                }
+              }
+            ],
+            "answers": []
+          },
+          "expected": {
+            "value": {
+              "evidence.generationDigest": "sha256:ac28e587dd538dfcbdab13676387141edcc440004026fd828cdb447c9148f9d9",
+              "evidence.generationReused": true,
+              "evidence.resolved": 2,
+              "evidence.reused": 2,
+              "evidence.read": 0,
+              "values": [
+                "without the port",
+                "through the port"
+              ]
+            },
+            "calls": {}
+          }
+        }
+      ]
+    }
+  ]
+}

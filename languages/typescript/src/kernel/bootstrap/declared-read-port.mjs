@@ -70,8 +70,9 @@ export function declaredReadProviderFor(query) {
 // of its own on its identity. When the delivery ends, the kernel runs every
 // release once, last first, awaiting each, whatever the delivery's
 // disposition. A release that fails does not change the outcome, and one
-// registered after the end runs at once. Only the kernel ends a lifetime, so
-// the function a provider sees has no way to end it.
+// registered after the end starts at once. Registering answers nothing, as in
+// every kernel. Only the kernel ends a lifetime, so the function a provider
+// sees has no way to end it.
 const endings = new WeakMap();
 
 export function createDeliveryLifetime() {
@@ -79,7 +80,10 @@ export function createDeliveryLifetime() {
   let ended = false;
   const lifetime = release => {
     if (typeof release !== 'function') return undefined;
-    if (ended) return runRelease(release);
+    if (ended) {
+      void runRelease(release);
+      return undefined;
+    }
     releases.push(release);
     return undefined;
   };
@@ -93,6 +97,18 @@ export function createDeliveryLifetime() {
 
 async function runRelease(release) {
   try { await release(); } catch { /* A release cannot change the delivery's disposition. */ }
+}
+
+// One delivery's lifetime at the JSON boundary (D18): a provider registers one
+// release per name, calling `release(name)`; the kernel ends the delivery
+// `endings` times; a provider then registers the late names. The releases'
+// calls are what the delivery did.
+export async function deliveryLifetimeReceipt(registered, endings, registeredAfterEnd, release) {
+  const lifetime = createDeliveryLifetime();
+  for (const name of Array.isArray(registered) ? registered : []) lifetime(() => release(name));
+  for (let ending = 0; ending < endings; ending += 1) await endLifetime(lifetime);
+  for (const name of Array.isArray(registeredAfterEnd) ? registeredAfterEnd : []) lifetime(() => release(name));
+  return null;
 }
 
 // Ends a lifetime. A second end does nothing.

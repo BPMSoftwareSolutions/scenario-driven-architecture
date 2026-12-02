@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-declared-provider-operation.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "runtimes/node/declared-provider-operation.mjs",
+      "providerExport": "resolveDeclaredProvider",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "node"
+        },
+        {
+          "literal": {}
+        },
+        {
+          "literal": {}
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-declared-provider-merge.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/declared-provider-operation.mjs",
+      "providerExport": "resolveDeclaredProviders",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "node"
+        },
+        {
+          "literal": {}
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ]
+    }
+  ]
+}

@@ -82,16 +82,31 @@ export function createDeclarationCache() {
     get: (generation, key) => generation === generationKey ? entries.get(key) : undefined,
     store: (generation, key, value) => { if (generation === generationKey) entries.set(key, value); }
   };
+  const begin = generation => {
+    if (generation === null || generation === undefined) return uncachedDeclarations();
+    const key = stableDeclarationKey(generation);
+    const reused = key === generationKey;
+    if (!reused) {
+      entries.clear();
+      generationKey = key;
+    }
+    return declarationEnvelope(cache, key, reused);
+  };
   return {
-    begin(generation) {
-      if (generation === null || generation === undefined) return uncachedDeclarations();
-      const key = stableDeclarationKey(generation);
-      const reused = key === generationKey;
-      if (!reused) {
-        entries.clear();
-        generationKey = key;
+    begin,
+    // One envelope at the JSON boundary: begins it under the generation,
+    // resolves each declared {entry, scope?} in order (in the scoped view a
+    // scope names) through the host's reader, and answers the envelope's
+    // evidence and the values it served.
+    async envelopeReceipt(generation, resolutions, read) {
+      const declarations = begin(generation);
+      const values = [];
+      for (const resolution of Array.isArray(resolutions) ? resolutions : []) {
+        const view = typeof resolution?.scope === 'string' ? declarations.scoped(resolution.scope) : declarations;
+        const entry = resolution?.entry;
+        values.push(await view.resolve(entry, () => read(structuredClone(entry))));
       }
-      return declarationEnvelope(cache, key, reused);
+      return { evidence: declarations.evidence(), values };
     }
   };
 }

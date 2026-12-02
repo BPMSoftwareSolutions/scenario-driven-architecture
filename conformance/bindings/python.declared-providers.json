@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-declared-provider-operation.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "scenario_kernel.adapters.declared_provider_operation",
+      "providerExport": "resolve_declared_provider",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "python"
+        },
+        {
+          "literal": {}
+        },
+        {
+          "literal": {}
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-declared-provider-merge.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.adapters.declared_provider_operation",
+      "providerExport": "resolve_declared_providers",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "python"
+        },
+        {
+          "literal": {}
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ]
+    }
+  ]
+}

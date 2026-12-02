@@ -9,6 +9,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import scenario.kernel.adapters.JsonDocuments;
@@ -46,6 +47,28 @@ public final class DeclarationCache {
             }
         }
         return new Envelope(this, key, reused, null, new Counts());
+    }
+
+    /**
+     * One envelope at the JSON boundary: begins it under the generation, resolves
+     * each declared {@code {entry, scope?}} in order (in the scoped view a scope
+     * names) through the host's reader, and answers the envelope's evidence and
+     * the values it served.
+     */
+    public Map<String, Object> envelopeReceipt(
+        Map<String, Object> declaredGeneration, List<Object> resolutions, Function<Object, Object> read) {
+        Envelope declarations = begin(declaredGeneration);
+        List<Object> values = new ArrayList<>();
+        for (Object item : resolutions == null ? List.of() : resolutions) {
+            Map<?, ?> resolution = item instanceof Map<?, ?> map ? map : Map.of();
+            Envelope view = resolution.get("scope") instanceof String scope ? declarations.scoped(scope) : declarations;
+            Object entry = resolution.get("entry");
+            values.add(view.resolve(entry, () -> read.apply(copyJson(entry)), DeclarationCache::copyJson));
+        }
+        Map<String, Object> receipt = new LinkedHashMap<>();
+        receipt.put("evidence", declarations.evidence());
+        receipt.put("values", values);
+        return receipt;
     }
 
     public static Envelope uncachedDeclarations() {

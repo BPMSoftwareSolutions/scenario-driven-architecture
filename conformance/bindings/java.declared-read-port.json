@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "java",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-delivery-lifetime.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario.kernel.kernel.bootstrap.DeliveryLifetime",
+      "providerExport": "receipt",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "registered"
+        },
+        {
+          "from": "input",
+          "path": "endings"
+        },
+        {
+          "from": "input",
+          "path": "registeredAfterEnd"
+        },
+        {
+          "stub": {
+            "id": "release",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
