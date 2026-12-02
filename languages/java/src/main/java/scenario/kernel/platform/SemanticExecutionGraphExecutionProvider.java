@@ -6,6 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
 import scenario.kernel.adapters.DeclaredProviderOperation;
 
 public final class SemanticExecutionGraphExecutionProvider {
@@ -16,7 +18,93 @@ public final class SemanticExecutionGraphExecutionProvider {
         SemanticExecutionGraphScheduler.Provider resolve(Map<String, Object> binding, Map<String, Object> configuration) throws Exception;
     }
 
+    /** The host's generic provider operation: a bound provider profile identity, the cell's input and what it is told of the cell in, a provider result envelope or a bare value out. */
+    @FunctionalInterface
+    public interface ProviderOperation {
+        Object invoke(String providerProfileId, Object input, Map<String, Object> context) throws Exception;
+    }
+
     private SemanticExecutionGraphExecutionProvider() {}
+
+    /**
+     * The plan entry: executes a materialized plan whose every bound provider profile is invoked through one
+     * host-supplied generic provider operation, invokeProvider(providerProfileId, input, context), answering a provider
+     * result envelope ({outcomeValue, outcomeVariant?, disposition?}) or a bare value. A refusal of the operation
+     * is the cell's failure, as any provider's is. The host may also bind edge projection,
+     * projectBinding(bindingAuthorityId, input), and contract admission, admitContract(contractId, value); a
+     * collaborator it does not bind is absent, as it is to the scheduler.
+     */
+    public static Map<String, Object> executeSemanticExecutionGraphPlan(
+        Map<String, Object> plan,
+        Object input,
+        String rootExecutionId,
+        ProviderOperation invokeProvider,
+        BiFunction<String, Object, Object> projectBinding,
+        BiPredicate<String, Object> admitContract
+    ) throws Exception {
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        if (plan.get("realizationOverlay") instanceof Map<?, ?> overlay && overlay.get("providerBindings") instanceof List<?> bindings) {
+            for (Object binding : bindings) {
+                if (binding instanceof Map<?, ?> declared && declared.get("providerProfileId") instanceof String profileId) {
+                    providers.put(profileId, (value, context) -> providerResult(invokeProvider.invoke(profileId, value, providerContext(context))));
+                }
+            }
+        }
+        SemanticExecutionGraphScheduler.Options options = SemanticExecutionGraphScheduler.Options.builder(providers)
+            .projectBinding(projectBinding == null ? null : (bindingAuthorityId, value, context) -> projectBinding.apply(bindingAuthorityId, value))
+            .admitContract(admitContract == null ? null : (contractId, value, direction, cellId) -> admitContract.test(contractId, value))
+            .build();
+        return new SemanticExecutionGraphScheduler(plan, options).execute(input, rootExecutionId);
+    }
+
+    /**
+     * The carrier entry with its providers supplied by one host-supplied generic provider operation: every profile
+     * the realized plan binds, except the kernel-native contract admission, is invoked as
+     * invokeProvider(providerProfileId, input, context), exactly as the plan entry's are.
+     */
+    public static Map<String, Object> executeSemanticExecutionGraphThrough(
+        Map<String, Object> configuration,
+        Object input,
+        Map<String, Object> context,
+        ProviderOperation invokeProvider
+    ) throws Exception {
+        Map<String, Object> resolvedConfiguration = configuration == null ? Map.of() : configuration;
+        Map<String, Object> declaredContext = context == null ? Map.of() : context;
+        Map<String, Object> plan = resolvePlan(input, resolvedConfiguration, declaredContext);
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        if (plan.get("realizationOverlay") instanceof Map<?, ?> overlay && overlay.get("providerBindings") instanceof List<?> bindings) {
+            for (Object binding : bindings) {
+                if (binding instanceof Map<?, ?> declared && declared.get("providerProfileId") instanceof String profileId
+                    && !NATIVE_CONTRACT_ADMISSION_ID.equals(profileId)) {
+                    providers.put(profileId, (value, executionContext) -> providerResult(invokeProvider.invoke(profileId, value, providerContext(executionContext))));
+                }
+            }
+        }
+        Map<String, Object> withProviders = new LinkedHashMap<>(declaredContext);
+        withProviders.put("providers", providers);
+        return executeSemanticExecutionGraph(resolvedConfiguration, input, withProviders);
+    }
+
+    // What a host provider operation is told of the cell it serves: its identity, the executing scenario's root
+    // input and the entering decomposition input, null when absent.
+    private static Map<String, Object> providerContext(SemanticExecutionGraphScheduler.ExecutionContext context) {
+        Map<String, Object> told = new LinkedHashMap<>();
+        told.put("cellId", context == null ? null : context.cellId());
+        told.put("rootInput", context == null ? null : context.rootInput());
+        told.put("decompositionInput", context == null ? null : context.decompositionInput());
+        return told;
+    }
+
+    // A provider result envelope carries its outcomeValue member; any other value is the bare outcome.
+    private static SemanticExecutionGraphScheduler.ProviderOutcome providerResult(Object result) {
+        if (!(result instanceof Map<?, ?> envelope) || !envelope.containsKey("outcomeValue")) {
+            return new SemanticExecutionGraphScheduler.ProviderOutcome(result);
+        }
+        return new SemanticExecutionGraphScheduler.ProviderOutcome(
+            envelope.get("outcomeValue"),
+            envelope.get("outcomeVariant") instanceof String variant ? variant : null,
+            envelope.get("disposition") instanceof String disposition ? disposition : "completed");
+    }
 
     public static Map<String, Object> executeSemanticExecutionGraph(
         Map<String, Object> configuration,

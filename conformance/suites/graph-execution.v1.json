@@ -1,0 +1,2323 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-execution.v1",
+  "operation": "sda-kernel-graph-execution.v1",
+  "subject": {
+    "meaning": "The carrier entry of sda-semantic-execution-graph-execution-port.v1: it resolves the plan from its carrier (a plan, a compile result, or a graph with its input), realizes a missing overlay from the declared binding rule, backfills a missing overlay digest, threads the case input (the carrier's input member, else the context's root input), resolves the kernel-native contract admission from the plan catalog, and runs the scheduler."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "providers-are-one-declared-stub",
+      "question": "How are the carrier's providers declared?",
+      "ruling": "Every kernel gained the same carrier entry with its providers supplied by one host provider operation, invokeProvider(providerProfileId, input, context), as the plan entry's are (graph-scheduler.v1, decision providers-are-one-declared-stub): every profile the realized plan binds except the kernel-native contract admission is that operation; the native admission stays the kernel's own.",
+      "rationale": "The carrier's other provider sources (configuration.providers modules, a resolveProvider callback, a native provider map) name language-specific code; the host operation is the one boundary every bridge fills with a declared stub."
+    },
+    {
+      "id": "root-scope-answers-are-the-mechanic-s",
+      "question": "The root-scope tests ran the kernel's pure mechanic provider. How does a stub hold the root scope?",
+      "ruling": "The provider is told each cell's root input (context.rootInput), so the calls hold that the nested scenario's cells are told the nested scenario's input; the answers are what the pure mechanic provider computes for each call, recorded once, and the outcome and observed path digest are the fixture's by reference. The mechanic's own evaluation of a root-scoped expression is value-graph-cell-outcome.v1's.",
+      "rationale": "The scheduler owns which root a cell is told; the mechanic owns what it computes from it. Each is held where it is decided."
+    },
+    {
+      "id": "declared-provider-modules-stay-native",
+      "question": "Several tests ran providers declared in configuration.providers (a python module, a node module, a csharp type).",
+      "ruling": "They stay native: a declared provider module is per-language data (G6), so one suite cannot declare it for every target. Their plan resolution (overlay rule, digest backfill, compile result) is held here with stub providers.",
+      "rationale": "The provider-module resolution is the declared-provider family's; the carrier's plan resolution is this suite's."
+    }
+  ],
+  "documents": {
+    "for-each-parity": {
+      "file": "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    },
+    "for-each-parity-without-overlay": {
+      "document": "for-each-parity",
+      "mergePatch": {
+        "plan": {
+          "realizationOverlay": null
+        }
+      }
+    },
+    "for-each-parity-without-overlay-digest": {
+      "document": "for-each-parity",
+      "mergePatch": {
+        "plan": {
+          "realizationOverlay": {
+            "canonicalGraphDigest": null
+          }
+        }
+      }
+    },
+    "root-scope": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-root-scope.sources.json"
+    },
+    "root-scope-graph": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-root-scope.canonical-graph.json"
+    },
+    "graph-host-effect": {
+      "file": "conformance/execution-graph/fixtures/graph-host-effect.plan.v3.json"
+    },
+    "routes": {
+      "file": "conformance/execution-graph/fixtures/scheduler-routes.plans.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "the-carrier-entry-executes-a-declared-plan",
+      "purpose": "The carrier entry runs a plan it is handed whole, with the run identity from its context: the for-each parity plan completes with the fixture's outcome and observed path digest.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "observedPathDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "configuration": {},
+            "input": {
+              "plan": {
+                "$document": "for-each-parity",
+                "path": "plan"
+              },
+              "input": {
+                "$document": "for-each-parity",
+                "path": "input"
+              }
+            },
+            "context": {
+              "rootExecutionId": {
+                "$document": "for-each-parity",
+                "path": "rootExecutionId"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.compare",
+                  [
+                    {
+                      "caseId": "alpha",
+                      "actual": 1,
+                      "expected": 1
+                    },
+                    {
+                      "caseId": "beta",
+                      "actual": 2,
+                      "expected": 2
+                    },
+                    {
+                      "caseId": "gamma",
+                      "actual": 3,
+                      "expected": 3
+                    }
+                  ],
+                  {
+                    "cellId": "cell:mechanic:parity.compare",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "passed": true,
+                    "cases": [
+                      "alpha",
+                      "beta",
+                      "gamma"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": {
+                "$document": "for-each-parity",
+                "path": "expected.disposition"
+              },
+              "outcome": {
+                "$document": "for-each-parity",
+                "path": "expected.outcome"
+              },
+              "observedPathDigest": {
+                "$document": "for-each-parity",
+                "path": "expected.observedPathDigest"
+              }
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:parity.compare",
+                  [
+                    {
+                      "caseId": "alpha",
+                      "actual": 1,
+                      "expected": 1
+                    },
+                    {
+                      "caseId": "beta",
+                      "actual": 2,
+                      "expected": 2
+                    },
+                    {
+                      "caseId": "gamma",
+                      "actual": 3,
+                      "expected": 3
+                    }
+                  ],
+                  {
+                    "cellId": "cell:mechanic:parity.compare",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-carrier-entry-builds-the-overlay-from-the-declared-binding-rule",
+      "purpose": "A plan without a realization overlay is realized from configuration.overlayBindings, one binding per required slot by mechanic, and runs as the shared plan does.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "observedPathDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "rootExecutionId": {
+                "$document": "for-each-parity",
+                "path": "rootExecutionId"
+              },
+              "overlayBindings": [
+                {
+                  "mechanicId": "sda-memory-scenario-loader.v1",
+                  "providerProfileId": "provider:parity.fold:body",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                },
+                {
+                  "mechanicId": "parity-compare",
+                  "providerProfileId": "provider:parity.compare",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                }
+              ]
+            },
+            "input": {
+              "plan": {
+                "$document": "for-each-parity-without-overlay",
+                "path": "plan"
+              },
+              "input": {
+                "$document": "for-each-parity",
+                "path": "input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.compare",
+                  [
+                    {
+                      "caseId": "alpha",
+                      "actual": 1,
+                      "expected": 1
+                    },
+                    {
+                      "caseId": "beta",
+                      "actual": 2,
+                      "expected": 2
+                    },
+                    {
+                      "caseId": "gamma",
+                      "actual": 3,
+                      "expected": 3
+                    }
+                  ],
+                  {
+                    "cellId": "cell:mechanic:parity.compare",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "passed": true,
+                    "cases": [
+                      "alpha",
+                      "beta",
+                      "gamma"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": {
+                "$document": "for-each-parity",
+                "path": "expected.disposition"
+              },
+              "outcome": {
+                "$document": "for-each-parity",
+                "path": "expected.outcome"
+              },
+              "observedPathDigest": {
+                "$document": "for-each-parity",
+                "path": "expected.observedPathDigest"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-carrier-entry-backfills-a-missing-overlay-digest",
+      "purpose": "An overlay that omits its canonical graph digest is bound to the plan's, and the plan runs as declared.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "observedPathDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "rootExecutionId": {
+                "$document": "for-each-parity",
+                "path": "rootExecutionId"
+              }
+            },
+            "input": {
+              "plan": {
+                "$document": "for-each-parity-without-overlay-digest",
+                "path": "plan"
+              },
+              "input": {
+                "$document": "for-each-parity",
+                "path": "input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.compare",
+                  [
+                    {
+                      "caseId": "alpha",
+                      "actual": 1,
+                      "expected": 1
+                    },
+                    {
+                      "caseId": "beta",
+                      "actual": 2,
+                      "expected": 2
+                    },
+                    {
+                      "caseId": "gamma",
+                      "actual": 3,
+                      "expected": 3
+                    }
+                  ],
+                  {
+                    "cellId": "cell:mechanic:parity.compare",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "passed": true,
+                    "cases": [
+                      "alpha",
+                      "beta",
+                      "gamma"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": {
+                "$document": "for-each-parity",
+                "path": "expected.disposition"
+              },
+              "outcome": {
+                "$document": "for-each-parity",
+                "path": "expected.outcome"
+              },
+              "observedPathDigest": {
+                "$document": "for-each-parity",
+                "path": "expected.observedPathDigest"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-carrier-entry-accepts-a-compile-result-and-threads-its-input",
+      "purpose": "A compile result is a carrier: its graph realizes through the declared binding rule and its input member is the run's input.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "observedPathDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "rootExecutionId": {
+                "$document": "for-each-parity",
+                "path": "rootExecutionId"
+              },
+              "overlayBindings": [
+                {
+                  "mechanicId": "sda-memory-scenario-loader.v1",
+                  "providerProfileId": "provider:parity.fold:body",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                },
+                {
+                  "mechanicId": "parity-compare",
+                  "providerProfileId": "provider:parity.compare",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                }
+              ]
+            },
+            "input": {
+              "graph": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraph"
+              },
+              "canonicalGraph": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraph"
+              },
+              "canonicalGraphDigest": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraphDigest"
+              },
+              "sourceMap": {},
+              "input": {
+                "$document": "for-each-parity",
+                "path": "input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.compare",
+                  [
+                    {
+                      "caseId": "alpha",
+                      "actual": 1,
+                      "expected": 1
+                    },
+                    {
+                      "caseId": "beta",
+                      "actual": 2,
+                      "expected": 2
+                    },
+                    {
+                      "caseId": "gamma",
+                      "actual": 3,
+                      "expected": 3
+                    }
+                  ],
+                  {
+                    "cellId": "cell:mechanic:parity.compare",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "passed": true,
+                    "cases": [
+                      "alpha",
+                      "beta",
+                      "gamma"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": {
+                "$document": "for-each-parity",
+                "path": "expected.disposition"
+              },
+              "outcome": {
+                "$document": "for-each-parity",
+                "path": "expected.outcome"
+              },
+              "observedPathDigest": {
+                "$document": "for-each-parity",
+                "path": "expected.observedPathDigest"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-compile-result-without-input-runs-the-context-root-input",
+      "purpose": "A compile result without an input member runs the root input its context declares.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "observedPathDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "rootExecutionId": {
+                "$document": "for-each-parity",
+                "path": "rootExecutionId"
+              },
+              "overlayBindings": [
+                {
+                  "mechanicId": "sda-memory-scenario-loader.v1",
+                  "providerProfileId": "provider:parity.fold:body",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                },
+                {
+                  "mechanicId": "parity-compare",
+                  "providerProfileId": "provider:parity.compare",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture"
+                }
+              ]
+            },
+            "input": {
+              "graph": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraph"
+              },
+              "canonicalGraph": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraph"
+              },
+              "canonicalGraphDigest": {
+                "$document": "for-each-parity",
+                "path": "plan.canonicalGraphDigest"
+              },
+              "sourceMap": {}
+            },
+            "context": {
+              "rootInput": {
+                "$document": "for-each-parity",
+                "path": "input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "alpha",
+                    "actual": 1,
+                    "expected": 1
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "beta",
+                    "actual": 2,
+                    "expected": 2
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.fold:body",
+                  {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  },
+                  {
+                    "cellId": "cell:mechanic:parity.fold",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "caseId": "gamma",
+                    "actual": 3,
+                    "expected": 3
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:parity.compare",
+                  [
+                    {
+                      "caseId": "alpha",
+                      "actual": 1,
+                      "expected": 1
+                    },
+                    {
+                      "caseId": "beta",
+                      "actual": 2,
+                      "expected": 2
+                    },
+                    {
+                      "caseId": "gamma",
+                      "actual": 3,
+                      "expected": 3
+                    }
+                  ],
+                  {
+                    "cellId": "cell:mechanic:parity.compare",
+                    "rootInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    },
+                    "decompositionInput": {
+                      "cases": [
+                        {
+                          "caseId": "alpha",
+                          "actual": 1,
+                          "expected": 1
+                        },
+                        {
+                          "caseId": "beta",
+                          "actual": 2,
+                          "expected": 2
+                        },
+                        {
+                          "caseId": "gamma",
+                          "actual": 3,
+                          "expected": 3
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "passed": true,
+                    "cases": [
+                      "alpha",
+                      "beta",
+                      "gamma"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": {
+                "$document": "for-each-parity",
+                "path": "expected.disposition"
+              },
+              "outcome": {
+                "$document": "for-each-parity",
+                "path": "expected.outcome"
+              },
+              "observedPathDigest": {
+                "$document": "for-each-parity",
+                "path": "expected.observedPathDigest"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-nested-scenario-root-is-the-executing-scenario-input",
+      "purpose": "Each cell is told the root input of the scenario that executes it: the nested scenario's cells are told the nested scenario's input, not the invocation's, and the run reaches the fixture's outcome and observed path digest. The answers are what the pure mechanic provider computes from each call.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "observedPathDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "overlayBindings": [
+                {
+                  "mechanicId": "invoke-scenario",
+                  "providerProfileId": "provider:root-scope",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "literal",
+                  "providerProfileId": "provider:root-scope",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "object",
+                  "providerProfileId": "provider:root-scope",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "path",
+                  "providerProfileId": "provider:root-scope",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "sda-authority-transformation-port.v1",
+                  "providerProfileId": "provider:root-scope",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ],
+              "rootExecutionId": {
+                "$document": "root-scope",
+                "path": "execution.rootExecutionId"
+              }
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "root-scope-graph"
+              },
+              "input": {
+                "$document": "root-scope",
+                "path": "execution.input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:root-scope",
+                  {
+                    "payload": {
+                      "value": "INVOCATION"
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:root.seed:expression.fields.ownBefore",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "INVOCATION"
+                }
+              },
+              {
+                "match": [
+                  "provider:root-scope",
+                  "INVOCATION",
+                  {
+                    "cellId": "cell:mechanic:root.seed:expression.fields.payload.fields.value",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "CHILD"
+                }
+              },
+              {
+                "match": [
+                  "provider:root-scope",
+                  "CHILD",
+                  {
+                    "cellId": "cell:mechanic:root.seed:expression.fields.payload",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "value": "CHILD"
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:root-scope",
+                  {
+                    "value": "CHILD"
+                  },
+                  {
+                    "cellId": "cell:mechanic:root.seed:expression",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "ownBefore": "INVOCATION",
+                    "payload": {
+                      "value": "CHILD"
+                    }
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:root-scope",
+                  {
+                    "payload": {
+                      "value": "INVOCATION"
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:root.seed",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "ownBefore": "INVOCATION",
+                    "payload": {
+                      "value": "CHILD"
+                    }
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:root-scope",
+                  {
+                    "ownBefore": "INVOCATION",
+                    "payload": {
+                      "value": "CHILD"
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:child.read:expression.fields.child",
+                    "rootInput": {
+                      "ownBefore": "INVOCATION",
+                      "payload": {
+                        "value": "CHILD"
+                      }
+                    },
+                    "decompositionInput": {
+                      "ownBefore": "INVOCATION",
+                      "payload": {
+                        "value": "CHILD"
+                      }
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "CHILD"
+                }
+              },
+              {
+                "match": [
+                  "provider:root-scope",
+                  "CHILD",
+                  {
+                    "cellId": "cell:mechanic:child.read:expression",
+                    "rootInput": {
+                      "ownBefore": "INVOCATION",
+                      "payload": {
+                        "value": "CHILD"
+                      }
+                    },
+                    "decompositionInput": {
+                      "ownBefore": "INVOCATION",
+                      "payload": {
+                        "value": "CHILD"
+                      }
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "child": "CHILD"
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:root-scope",
+                  {
+                    "ownBefore": "INVOCATION",
+                    "payload": {
+                      "value": "CHILD"
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:child.read",
+                    "rootInput": {
+                      "ownBefore": "INVOCATION",
+                      "payload": {
+                        "value": "CHILD"
+                      }
+                    },
+                    "decompositionInput": {
+                      "ownBefore": "INVOCATION",
+                      "payload": {
+                        "value": "CHILD"
+                      }
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "child": "CHILD"
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:root-scope",
+                  {
+                    "child": "CHILD"
+                  },
+                  {
+                    "cellId": "cell:mechanic:root.check:expression.fields.child",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "child": "CHILD"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "CHILD"
+                }
+              },
+              {
+                "match": [
+                  "provider:root-scope",
+                  "CHILD",
+                  {
+                    "cellId": "cell:mechanic:root.check:expression.fields.ownAfter",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "child": "CHILD"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "INVOCATION"
+                }
+              },
+              {
+                "match": [
+                  "provider:root-scope",
+                  "INVOCATION",
+                  {
+                    "cellId": "cell:mechanic:root.check:expression",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "child": "CHILD"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "child": "CHILD",
+                    "ownAfter": "INVOCATION"
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:root-scope",
+                  {
+                    "child": "CHILD"
+                  },
+                  {
+                    "cellId": "cell:mechanic:root.check",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "child": "CHILD"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "child": "CHILD",
+                    "ownAfter": "INVOCATION"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "$document": "root-scope",
+                "path": "execution.expectedOutcome"
+              },
+              "observedPathDigest": {
+                "$document": "root-scope",
+                "path": "execution.expectedObservedPathDigest"
+              }
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:root-scope",
+                  {
+                    "payload": {
+                      "value": "INVOCATION"
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:root.seed:expression.fields.ownBefore",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    }
+                  }
+                ],
+                [
+                  "provider:root-scope",
+                  "INVOCATION",
+                  {
+                    "cellId": "cell:mechanic:root.seed:expression.fields.payload.fields.value",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    }
+                  }
+                ],
+                [
+                  "provider:root-scope",
+                  "CHILD",
+                  {
+                    "cellId": "cell:mechanic:root.seed:expression.fields.payload",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    }
+                  }
+                ],
+                [
+                  "provider:root-scope",
+                  {
+                    "value": "CHILD"
+                  },
+                  {
+                    "cellId": "cell:mechanic:root.seed:expression",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    }
+                  }
+                ],
+                [
+                  "provider:root-scope",
+                  {
+                    "payload": {
+                      "value": "INVOCATION"
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:root.seed",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    }
+                  }
+                ],
+                [
+                  "provider:root-scope",
+                  {
+                    "ownBefore": "INVOCATION",
+                    "payload": {
+                      "value": "CHILD"
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:child.read:expression.fields.child",
+                    "rootInput": {
+                      "ownBefore": "INVOCATION",
+                      "payload": {
+                        "value": "CHILD"
+                      }
+                    },
+                    "decompositionInput": {
+                      "ownBefore": "INVOCATION",
+                      "payload": {
+                        "value": "CHILD"
+                      }
+                    }
+                  }
+                ],
+                [
+                  "provider:root-scope",
+                  "CHILD",
+                  {
+                    "cellId": "cell:mechanic:child.read:expression",
+                    "rootInput": {
+                      "ownBefore": "INVOCATION",
+                      "payload": {
+                        "value": "CHILD"
+                      }
+                    },
+                    "decompositionInput": {
+                      "ownBefore": "INVOCATION",
+                      "payload": {
+                        "value": "CHILD"
+                      }
+                    }
+                  }
+                ],
+                [
+                  "provider:root-scope",
+                  {
+                    "ownBefore": "INVOCATION",
+                    "payload": {
+                      "value": "CHILD"
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:child.read",
+                    "rootInput": {
+                      "ownBefore": "INVOCATION",
+                      "payload": {
+                        "value": "CHILD"
+                      }
+                    },
+                    "decompositionInput": {
+                      "ownBefore": "INVOCATION",
+                      "payload": {
+                        "value": "CHILD"
+                      }
+                    }
+                  }
+                ],
+                [
+                  "provider:root-scope",
+                  {
+                    "child": "CHILD"
+                  },
+                  {
+                    "cellId": "cell:mechanic:root.check:expression.fields.child",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "child": "CHILD"
+                    }
+                  }
+                ],
+                [
+                  "provider:root-scope",
+                  "CHILD",
+                  {
+                    "cellId": "cell:mechanic:root.check:expression.fields.ownAfter",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "child": "CHILD"
+                    }
+                  }
+                ],
+                [
+                  "provider:root-scope",
+                  "INVOCATION",
+                  {
+                    "cellId": "cell:mechanic:root.check:expression",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "child": "CHILD"
+                    }
+                  }
+                ],
+                [
+                  "provider:root-scope",
+                  {
+                    "child": "CHILD"
+                  },
+                  {
+                    "cellId": "cell:mechanic:root.check",
+                    "rootInput": {
+                      "payload": {
+                        "value": "INVOCATION"
+                      }
+                    },
+                    "decompositionInput": {
+                      "child": "CHILD"
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-native-contract-admission-admits-from-the-plan-catalog",
+      "purpose": "A cell bound to the kernel-native contract admission admits an input its catalog contract accepts, with no host provider, and completes with the cell's declared value.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "targetId": "portable",
+              "overlayBindings": []
+            },
+            "input": {
+              "plan": {
+                "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+                "target": "portable",
+                "canonicalGraph": {
+                  "$document": "routes",
+                  "path": "carriers.native-admission.canonicalGraph"
+                },
+                "canonicalGraphDigest": {
+                  "$document": "routes",
+                  "path": "carriers.native-admission.canonicalGraphDigest"
+                },
+                "contractCatalog": {
+                  "$document": "graph-host-effect",
+                  "path": "plan.contractCatalog"
+                }
+              },
+              "input": {
+                "value": "ok"
+              }
+            },
+            "answers": []
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "admitted": true
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:057822f4d0a12a41f35ecdfe0696ef41e99ea46a142988c2df79df5de06f5e72",
+              "cellTestimony.0.cellId": "cell:admit",
+              "cellTestimony.1": null
+            },
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-native-contract-admission-rejects-from-the-plan-catalog",
+      "purpose": "An input the plan catalog's contract refuses settles the cell rejected with INPUT_REJECTED.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1"
+      ],
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "targetId": "portable",
+              "overlayBindings": []
+            },
+            "input": {
+              "plan": {
+                "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+                "target": "portable",
+                "canonicalGraph": {
+                  "$document": "routes",
+                  "path": "carriers.native-admission.canonicalGraph"
+                },
+                "canonicalGraphDigest": {
+                  "$document": "routes",
+                  "path": "carriers.native-admission.canonicalGraphDigest"
+                },
+                "contractCatalog": {
+                  "$document": "graph-host-effect",
+                  "path": "plan.contractCatalog"
+                }
+              },
+              "input": {
+                "value": 7
+              }
+            },
+            "answers": []
+          },
+          "expected": {
+            "value": {
+              "disposition": "rejected",
+              "outcome": {
+                "value": 7
+              },
+              "outcomeVariant": "INPUT_REJECTED",
+              "observedPathDigest": "sha256:0571aa6f7ca28442fc3e83e9e535083825c68387df250c9f3f2e0ed7c65116fb",
+              "cellTestimony.0.cellId": "cell:admit",
+              "cellTestimony.1": null
+            },
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-carrier-entry-stamps-plan-v4-for-a-graph-v2-carrier",
+      "purpose": "A carrier holding a compiled graph-v2 graph with its declared dispatch authorities is stamped plan v4, realized from the binding rule, admitted, and runs its one provider once.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant"
+      ],
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "targetId": "portable",
+              "overlayBindings": [
+                {
+                  "mechanicId": "sda-declarative-value-port.v1",
+                  "providerProfileId": "provider:cell:root.op",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ]
+            },
+            "input": {
+              "plan": {
+                "canonicalGraph": {
+                  "$document": "routes",
+                  "path": "carriers.compiled-v2-declared-dispatch.canonicalGraph"
+                }
+              },
+              "input": {
+                "request": 1
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:root.op",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root.op",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": {
+                      "request": 1
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "echo": {
+                      "request": 1
+                    }
+                  },
+                  "outcomeVariant": "SUCCESS"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "echo": {
+                  "request": 1
+                }
+              },
+              "outcomeVariant": "TERMINAL"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:cell:root.op",
+                  {
+                    "request": 1
+                  },
+                  {
+                    "cellId": "cell:root.op",
+                    "rootInput": {
+                      "request": 1
+                    },
+                    "decompositionInput": {
+                      "request": 1
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

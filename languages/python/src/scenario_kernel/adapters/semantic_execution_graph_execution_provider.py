@@ -217,3 +217,76 @@ def execute_semantic_execution_graph(
         admit_contract=admit_contract,
         on_testimony=on_testimony, now=now, monotonic=monotonic,
     ).execute(cast(JsonValue, case_input), root_execution_id)
+
+
+def _provider_context(context: object) -> dict[str, Any]:
+    """What a host provider operation is told of the cell it serves: its identity,
+    the executing scenario's root input and the entering decomposition input,
+    None when absent."""
+    return {
+        "cellId": getattr(context, "cell_id", None),
+        "rootInput": getattr(context, "root_input", None),
+        "decompositionInput": getattr(context, "decomposition_input", None),
+    }
+
+
+def execute_semantic_execution_graph_plan(
+    plan: Mapping[str, Any],
+    input_value: object,
+    root_execution_id: str | None,
+    invoke_provider: Callable[[str, object, dict[str, Any]], object],
+    project_binding: Callable[[str, object], object] | None = None,
+    admit_contract: Callable[[str, object], bool] | None = None,
+) -> dict[str, Any]:
+    """The plan entry: executes a materialized plan whose every bound provider
+    profile is invoked through one host-supplied generic provider operation,
+    ``invoke_provider(provider_profile_id, input, context)``, answering a provider result
+    envelope ({outcomeValue, outcomeVariant?, disposition?}) or a bare value. A
+    refusal of the operation is the cell's failure, as any provider's is. The
+    host may also bind edge projection, ``project_binding(binding_authority_id,
+    input)``, and contract admission, ``admit_contract(contract_id, value)``; a
+    collaborator it does not bind is absent, as it is to the scheduler."""
+
+    def bound(profile_id: str) -> Provider:
+        return lambda value, context: cast(Any, invoke_provider(profile_id, value, _provider_context(context)))
+
+    overlay = plan.get("realizationOverlay") if isinstance(plan, Mapping) else None
+    bindings = overlay.get("providerBindings") if isinstance(overlay, Mapping) else None
+    providers: dict[str, Provider] = {}
+    for binding in bindings if isinstance(bindings, list) else []:
+        if isinstance(binding, Mapping) and isinstance(binding.get("providerProfileId"), str):
+            providers[binding["providerProfileId"]] = bound(binding["providerProfileId"])
+    projector = (
+        cast(BindingProjector, lambda binding_authority_id, value: project_binding(binding_authority_id, value))
+        if callable(project_binding) else None
+    )
+    admission = (lambda contract_id, value: bool(admit_contract(contract_id, value))) if callable(admit_contract) else None
+    return SemanticExecutionGraphScheduler(plan, providers, projector, admit_contract=admission).execute(
+        cast(JsonValue, input_value), root_execution_id if isinstance(root_execution_id, str) else None
+    )
+
+
+def execute_semantic_execution_graph_through(
+    configuration: object,
+    input_value: object,
+    context: Mapping[str, Any] | None,
+    invoke_provider: Callable[[str, object, dict[str, Any]], object],
+) -> dict[str, Any]:
+    """The carrier entry with its providers supplied by one host-supplied
+    generic provider operation: every profile the realized plan binds, except
+    the kernel-native contract admission, is invoked as
+    ``invoke_provider(provider_profile_id, input, context)``, exactly as the plan
+    entry's are."""
+
+    declared_context: Mapping[str, Any] = context if isinstance(context, Mapping) else {}
+    plan = _plan_from(input_value, configuration, declared_context)
+
+    def bound(profile_id: str) -> Provider:
+        return lambda value, context: cast(Any, invoke_provider(profile_id, value, _provider_context(context)))
+
+    providers: dict[str, Provider] = {}
+    for binding in cast(list[Mapping[str, Any]], (plan.get("realizationOverlay") or {}).get("providerBindings") or []):
+        profile_id = binding.get("providerProfileId")
+        if isinstance(profile_id, str) and profile_id != _NATIVE_CONTRACT_ADMISSION_ID:
+            providers[profile_id] = bound(profile_id)
+    return execute_semantic_execution_graph(configuration, input_value, {**declared_context, "providers": providers})

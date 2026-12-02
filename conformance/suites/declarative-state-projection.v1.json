@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/declarative-state-projection.v1",
+  "operation": "sda-kernel-declarative-state-projection.v1",
+  "subject": {
+    "meaning": "sda-declarative-state-projection.v1: the binding's declared output, whatever the outcome."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "only-java-embodies-it",
+      "question": "Which kernels hold this operation?",
+      "ruling": "java alone: its mechanic registry binds these platform capabilities to direct DeclarativeMechanics exports; node composes them in its registry and python in its consumer platform, neither as an export a binding can name. The other kernels report it not embodied.",
+      "rationale": "Not embodied is reported as data; the suite is the operation's authority wherever it is embodied."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-declared-output-is-the-projection",
+      "purpose": "The projection answers its binding's declared output.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "output": [
+                "a",
+                "b"
+              ]
+            }
+          },
+          "expected": {
+            "value": [
+              "a",
+              "b"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

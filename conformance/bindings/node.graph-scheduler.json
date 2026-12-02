@@ -1,0 +1,224 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-graph-scheduler.v1",
+      "effectClassification": "observation",
+      "providerModule": "runtimes/node/semantic-execution-graph-execution-provider.mjs",
+      "providerExport": "executeSemanticExecutionGraphPlan",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plan"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        },
+        {
+          "stub": {
+            "id": "provider",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            },
+            "async": true
+          }
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-scheduler-binding-projection.v1",
+      "effectClassification": "observation",
+      "providerModule": "runtimes/node/semantic-execution-graph-execution-provider.mjs",
+      "providerExport": "executeSemanticExecutionGraphPlan",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plan"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        },
+        {
+          "stub": {
+            "id": "provider",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            },
+            "async": true
+          }
+        },
+        {
+          "stub": {
+            "id": "projectBinding",
+            "answers": {
+              "from": "input",
+              "path": "projections"
+            }
+          }
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-scheduler-contract-admission.v1",
+      "effectClassification": "observation",
+      "providerModule": "runtimes/node/semantic-execution-graph-execution-provider.mjs",
+      "providerExport": "executeSemanticExecutionGraphPlan",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plan"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        },
+        {
+          "stub": {
+            "id": "provider",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            },
+            "async": true
+          }
+        },
+        {
+          "literal": null
+        },
+        {
+          "stub": {
+            "id": "admitContract",
+            "answers": {
+              "from": "input",
+              "path": "admissions"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-execution.v1",
+      "effectClassification": "observation",
+      "providerModule": "runtimes/node/semantic-execution-graph-execution-provider.mjs",
+      "providerExport": "executeSemanticExecutionGraphThrough",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "context"
+        },
+        {
+          "stub": {
+            "id": "provider",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            },
+            "async": true
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-scheduler-structural-admission.v1",
+      "effectClassification": "observation",
+      "providerModule": "runtimes/node/semantic-execution-graph-execution-provider.mjs",
+      "providerExport": "executeSemanticExecutionGraphPlan",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plan"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        },
+        {
+          "stub": {
+            "id": "provider",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            },
+            "async": true
+          }
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-dispatch-admit.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/semantic-execution-graph/graph-dispatch-policy.mjs",
+      "providerExport": "admitDispatch",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "dispatchAuthorities"
+        },
+        {
+          "from": "input",
+          "path": "requiredExecutionFeatures"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-overlay.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/semantic-execution-graph-overlay-provider.mjs",
+      "providerExport": "buildSemanticExecutionGraphOverlay",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
+    }
+  ]
+}

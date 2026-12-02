@@ -1909,6 +1909,310 @@
           }
         }
       ]
+    },
+    {
+      "vectorId": "settlement-envelope-is-stored-unchanged",
+      "purpose": "A completion carrying its outcome envelope is settled with the envelope unchanged while the join waits.",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "reduce-completion",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1"
+              },
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "joinCellId": "cell:scenario:dispatch-pair-demo-join",
+                "requiredSlotIds": [
+                  "a",
+                  "c"
+                ]
+              },
+              "completion": {
+                "occurrenceId": "execution:leg-a:1",
+                "branchId": "a",
+                "slotId": "a",
+                "disposition": "completed",
+                "terminal": true,
+                "afterCancellation": false,
+                "outcomeEnvelope": {
+                  "contractId": "dispatch-pair-leg-settlement.v1",
+                  "payload": {
+                    "disposition": "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED",
+                    "payload": {
+                      "observedPrice": 321.5
+                    }
+                  }
+                }
+              },
+              "state": {
+                "settlements": {
+                  "a": null,
+                  "c": null
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "SETTLED",
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "execution:leg-a:1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false,
+                    "outcomeEnvelope": {
+                      "contractId": "dispatch-pair-leg-settlement.v1",
+                      "payload": {
+                        "disposition": "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED",
+                        "payload": {
+                          "observedPrice": 321.5
+                        }
+                      }
+                    }
+                  },
+                  "c": null
+                }
+              },
+              "settlement": {
+                "occurrenceId": "execution:leg-a:1",
+                "branchId": "a",
+                "slotId": "a",
+                "disposition": "completed",
+                "terminal": true,
+                "afterCancellation": false,
+                "outcomeEnvelope": {
+                  "contractId": "dispatch-pair-leg-settlement.v1",
+                  "payload": {
+                    "disposition": "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED",
+                    "payload": {
+                      "observedPrice": 321.5
+                    }
+                  }
+                }
+              },
+              "route": {
+                "kind": "join-slot",
+                "joinGroupId": "collect-pair",
+                "slotId": "a",
+                "occurrenceId": "execution:leg-a:1"
+              },
+              "cancellations": [],
+              "join": {
+                "status": "WAITING",
+                "joinGroupId": "collect-pair",
+                "joinCellId": "cell:scenario:dispatch-pair-demo-join",
+                "settlements": [
+                  {
+                    "slotId": "a",
+                    "settlement": {
+                      "occurrenceId": "execution:leg-a:1",
+                      "branchId": "a",
+                      "slotId": "a",
+                      "disposition": "completed",
+                      "terminal": true,
+                      "afterCancellation": false,
+                      "outcomeEnvelope": {
+                        "contractId": "dispatch-pair-leg-settlement.v1",
+                        "payload": {
+                          "disposition": "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED",
+                          "payload": {
+                            "observedPrice": 321.5
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "slotId": "c",
+                    "settlement": null
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "settlement-envelope-reaches-the-admitted-join-unchanged",
+      "purpose": "When the last required slot settles, the admitted join carries every settlement's outcome envelope unchanged.",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "reduce-completion",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1"
+              },
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "joinCellId": "cell:scenario:dispatch-pair-demo-join",
+                "requiredSlotIds": [
+                  "a",
+                  "c"
+                ]
+              },
+              "completion": {
+                "occurrenceId": "execution:leg-c:1",
+                "branchId": "c",
+                "slotId": "c",
+                "disposition": "completed",
+                "terminal": true,
+                "afterCancellation": false,
+                "outcomeEnvelope": {
+                  "contractId": "dispatch-pair-leg-settlement.v1",
+                  "payload": {
+                    "contractId": "governed-http-exchange-evidence.v1",
+                    "disposition": "completed"
+                  }
+                }
+              },
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "execution:leg-a:1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false,
+                    "outcomeEnvelope": {
+                      "contractId": "dispatch-pair-leg-settlement.v1",
+                      "payload": {
+                        "disposition": "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED",
+                        "payload": {
+                          "observedPrice": 321.5
+                        }
+                      }
+                    }
+                  },
+                  "c": null
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "SETTLED",
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "execution:leg-a:1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false,
+                    "outcomeEnvelope": {
+                      "contractId": "dispatch-pair-leg-settlement.v1",
+                      "payload": {
+                        "disposition": "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED",
+                        "payload": {
+                          "observedPrice": 321.5
+                        }
+                      }
+                    }
+                  },
+                  "c": {
+                    "occurrenceId": "execution:leg-c:1",
+                    "branchId": "c",
+                    "slotId": "c",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false,
+                    "outcomeEnvelope": {
+                      "contractId": "dispatch-pair-leg-settlement.v1",
+                      "payload": {
+                        "contractId": "governed-http-exchange-evidence.v1",
+                        "disposition": "completed"
+                      }
+                    }
+                  }
+                }
+              },
+              "settlement": {
+                "occurrenceId": "execution:leg-c:1",
+                "branchId": "c",
+                "slotId": "c",
+                "disposition": "completed",
+                "terminal": true,
+                "afterCancellation": false,
+                "outcomeEnvelope": {
+                  "contractId": "dispatch-pair-leg-settlement.v1",
+                  "payload": {
+                    "contractId": "governed-http-exchange-evidence.v1",
+                    "disposition": "completed"
+                  }
+                }
+              },
+              "route": {
+                "kind": "join-slot",
+                "joinGroupId": "collect-pair",
+                "slotId": "c",
+                "occurrenceId": "execution:leg-c:1"
+              },
+              "cancellations": [],
+              "join": {
+                "status": "ADMITTED",
+                "joinGroupId": "collect-pair",
+                "joinCellId": "cell:scenario:dispatch-pair-demo-join",
+                "settlements": [
+                  {
+                    "slotId": "a",
+                    "settlement": {
+                      "occurrenceId": "execution:leg-a:1",
+                      "branchId": "a",
+                      "slotId": "a",
+                      "disposition": "completed",
+                      "terminal": true,
+                      "afterCancellation": false,
+                      "outcomeEnvelope": {
+                        "contractId": "dispatch-pair-leg-settlement.v1",
+                        "payload": {
+                          "disposition": "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED",
+                          "payload": {
+                            "observedPrice": 321.5
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "slotId": "c",
+                    "settlement": {
+                      "occurrenceId": "execution:leg-c:1",
+                      "branchId": "c",
+                      "slotId": "c",
+                      "disposition": "completed",
+                      "terminal": true,
+                      "afterCancellation": false,
+                      "outcomeEnvelope": {
+                        "contractId": "dispatch-pair-leg-settlement.v1",
+                        "payload": {
+                          "contractId": "governed-http-exchange-evidence.v1",
+                          "disposition": "completed"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
     }
   ]
 }

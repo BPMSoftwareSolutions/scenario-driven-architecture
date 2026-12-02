@@ -792,12 +792,6 @@
           ]
         },
         {
-          "schema": "https://schemas.scenario-driven.dev/kernel/language-execution-graph-conformance.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
           "schema": "https://schemas.scenario-driven.dev/kernel/language-target-registration.v1.schema.json",
           "enforcedBy": [
             "ledger"

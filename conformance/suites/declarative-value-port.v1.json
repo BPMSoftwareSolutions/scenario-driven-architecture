@@ -1,0 +1,70 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/declarative-value-port.v1",
+  "operation": "sda-kernel-declarative-value-port.v1",
+  "subject": {
+    "meaning": "sda-declarative-value-port.v1: the binding's declared outcome, whatever the input."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "only-java-embodies-it",
+      "question": "Which kernels hold this operation?",
+      "ruling": "java alone: its mechanic registry binds these platform capabilities to direct DeclarativeMechanics exports; node composes them in its registry and python in its consumer platform, neither as an export a binding can name. The other kernels report it not embodied.",
+      "rationale": "Not embodied is reported as data; the suite is the operation's authority wherever it is embodied."
+    },
+    {
+      "id": "aliasing-is-not-observable",
+      "question": "The native suite asserted the outcome is a copy the caller may change.",
+      "ruling": "Dropped: reference identity is not observable as JSON; that a declaration answers the same value every time is the vectors' equality.",
+      "rationale": "testing.md §4 precedent (aliasing checks)."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-declared-outcome-is-the-outcome",
+      "purpose": "The port answers its binding's declared outcome.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "outcome": {
+                "status": "ADMITTED",
+                "items": [
+                  1,
+                  2
+                ]
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "ADMITTED",
+              "items": [
+                1,
+                2
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "no-declared-outcome-answers-null",
+      "purpose": "A binding that declares no outcome answers null.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {}
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    }
+  ]
+}

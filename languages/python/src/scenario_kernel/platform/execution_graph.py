@@ -378,6 +378,17 @@ class SemanticExecutionGraphScheduler:
             if cursor is not None:
                 self._scenario_ancestor_by_cell[str(cell["cellId"])] = str(cursor["cellId"])
 
+    def _attach_provider_binding(self, cell_entry: dict[str, Any], cell: Mapping[str, Any], profile: str | None) -> None:
+        """The binding of the cell's provider slot names its profile and digest in
+        the testimony, as every target's does."""
+        slot = cell.get("execution", {}).get("providerSlotId")
+        binding = self._bindings.get(slot) if isinstance(slot, str) else None
+        if binding is not None:
+            cell_entry["providerProfileId"] = binding.get("providerProfileId")
+            cell_entry["providerProfileDigest"] = binding.get("providerProfileDigest")
+        elif profile is not None:
+            cell_entry["providerProfileId"] = profile
+
     def _admit(self, contract_id: str, value: JsonValue) -> bool:
         if self._admit_contract is None:
             return True
@@ -598,8 +609,9 @@ class SemanticExecutionGraphScheduler:
                 "semanticAddress": semantic_address,
                 "display": _display_entry(_entry_status(classification, disposition), semantic_address),
             }
-            if profile is not None:
-                cell_entry["providerProfileId"] = profile
+            self._attach_provider_binding(cell_entry, cell, profile)
+            if token.get("iteration"):
+                cell_entry["iterationId"] = token["iteration"]
             if classification is not None:
                 cell_entry["outcomeClassification"] = classification
             if cell.get("altitude") in ("provider", "physical"):
@@ -638,6 +650,10 @@ class SemanticExecutionGraphScheduler:
                             del joins[key]
                             if group.get("policy") == "first-admitted":
                                 completed_first_joins.add(key)
+                iteration = (
+                    f"iteration:{edge['recurrenceAuthorityId']}:{recurrence_counts[str(edge['recurrenceAuthorityId'])]}"
+                    if edge["kind"] == "recurrence" else token.get("iteration")
+                )
                 target_address = str(self._cells[str(edge["to"]["cellId"])]["semanticAddress"])
                 edge_testimony.append({
                     "testimonyType": "edge-execution-testimony.v1",
@@ -645,7 +661,10 @@ class SemanticExecutionGraphScheduler:
                     "edgeId": edge["edgeId"],
                     "sourceCellExecutionId": execution_id,
                     "destinationCellId": edge["to"]["cellId"],
+                    **({"bindingAuthorityId": binding_authority_id, "bindingResultDigest": digest(edge_input)}
+                       if isinstance(binding_authority_id, str) else {}),
                     **({"groupId": edge["groupId"]} if edge.get("groupId") else {}),
+                    **({"iterationId": iteration} if iteration else {}),
                     "admissionDisposition": admission,
                     "logicalOrder": logical_order,
                     "semanticAddress": target_address,
@@ -658,10 +677,6 @@ class SemanticExecutionGraphScheduler:
                 logical_order += 1
                 if admission != "admitted":
                     continue
-                iteration = (
-                    f"iteration:{edge['recurrenceAuthorityId']}:{recurrence_counts[str(edge['recurrenceAuthorityId'])]}"
-                    if edge["kind"] == "recurrence" else token.get("iteration")
-                )
                 return_iterations = token.get("returnIterations", [])
                 decomposition_inputs = token.get("decompositionInputs", [])
                 destination_iteration = return_iterations[-1] if edge["kind"] == "return" and return_iterations else iteration
@@ -688,8 +703,8 @@ class SemanticExecutionGraphScheduler:
             raise RuntimeError(f"GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME: {canonical_json({'pendingJoins': pending})}")
         disposition, outcome, variant = final
         path_subject = {
-            "cells": [{key: item[key] for key in ("cellId", "occurrenceId", "outcomeVariant", "disposition")} | {"iterationId": None} for item in cell_testimony],
-            "edges": [{key: item[key] for key in ("edgeId", "admissionDisposition")} | {"iterationId": None} for item in edge_testimony],
+            "cells": [{key: item[key] for key in ("cellId", "occurrenceId", "outcomeVariant", "disposition")} | {"iterationId": item.get("iterationId")} for item in cell_testimony],
+            "edges": [{key: item[key] for key in ("edgeId", "admissionDisposition")} | {"iterationId": item.get("iterationId")} for item in edge_testimony],
         }
         return {
             "disposition": disposition,
@@ -1215,8 +1230,7 @@ class SemanticExecutionGraphScheduler:
             "semanticAddress": address,
             "display": _display_entry(_entry_status(classification, outcome.disposition), address),
         }
-        if profile is not None:
-            cell_entry["providerProfileId"] = profile
+        self._attach_provider_binding(cell_entry, cell, profile)
         if token.iteration_id is not None:
             cell_entry["iterationId"] = token.iteration_id
         if classification is not None:

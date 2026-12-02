@@ -1,0 +1,1080 @@
+{
+  "graphType": "sda-semantic-execution-graph.v1",
+  "graphId": "graph:root-scope",
+  "graphVersion": "1.0.0",
+  "rootCellId": "cell:scenario:root",
+  "authority": {
+    "capabilityId": "root-scope",
+    "authorityDigest": "sha256:68b3b1bb134a1f57e2ea195126ec06d94d67a3d6f941e11c30ed39ca33669352",
+    "sourceRefs": [
+      "capability.authority.json"
+    ]
+  },
+  "cells": [
+    {
+      "cellId": "cell:mechanic:child.read",
+      "semanticAddress": "root-scope/scenario/child/operation/child.read",
+      "altitude": "mechanic",
+      "parentCellId": "cell:scenario:child",
+      "input": {
+        "portId": "cell:mechanic:child.read:input",
+        "contractId": "case.v1"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "operation:sda-authority-transformation-port.v1",
+        "authorityDigest": "sha256:90c5c64b37f037f7aafb76812cd6de87d8eac98bed22c4a73a170186f34e9b10",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:cell:mechanic:child.read",
+        "configuration": {
+          "operationId": "child.read",
+          "cellId": "cell:mechanic:child.read",
+          "kind": "invoke-port",
+          "portId": "child-read-port",
+          "inputContractId": "case.v1",
+          "outcomeContractId": "result.v1",
+          "dependsOnOperationIds": [],
+          "sourcePointer": "executionAuthorities/child/operations/0",
+          "binding": {
+            "portId": "child-read-port",
+            "platformCapabilityId": "sda-authority-transformation-port.v1",
+            "configuration": {
+              "expression": {
+                "op": "object",
+                "fields": {
+                  "child": {
+                    "op": "path",
+                    "from": "root",
+                    "path": "payload.value"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:child.read:outcome",
+        "contractId": "result.v1",
+        "variants": [
+          "CANCELLED",
+          "FAILURE",
+          "SUCCESS"
+        ]
+      },
+      "sourcePointers": [
+        "executionAuthorities/child/operations/0"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:68b3b1bb134a1f57e2ea195126ec06d94d67a3d6f941e11c30ed39ca33669352"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:child.read:expression",
+      "semanticAddress": "child-read-port#/expression",
+      "altitude": "mechanic",
+      "parentCellId": "cell:mechanic:child.read",
+      "input": {
+        "portId": "cell:mechanic:child.read:expression:input",
+        "contractId": "semantic-value.v1",
+        "cardinality": "one"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "mechanic:object.v1",
+        "authorityDigest": "sha256:085a3ff19c5dbbe937f353b7c2606bd83e6a00f18e0abdb9a73fdea33477e82d",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:mechanic:child.read:expression",
+        "configuration": {
+          "op": "object",
+          "fields": {
+            "child": {
+              "op": "path",
+              "from": "root",
+              "path": "payload.value"
+            }
+          }
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:child.read:expression:outcome",
+        "contractId": "semantic-value.v1",
+        "variants": [
+          "VALUE"
+        ]
+      },
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:7339f5508dbc59883d7e2ec96b2b932eb5688e1e2198b9de770a8afa83bba648"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:child.read:expression.fields.child",
+      "semanticAddress": "child-read-port#/expression/fields/child",
+      "altitude": "mechanic",
+      "parentCellId": "cell:mechanic:child.read",
+      "input": {
+        "portId": "cell:mechanic:child.read:expression.fields.child:input",
+        "contractId": "semantic-value.v1",
+        "cardinality": "one"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "mechanic:path.v1",
+        "authorityDigest": "sha256:887acdfab78f16c6a123ee73264095b113b66b643d31c759b4626ae1b1647e64",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:mechanic:child.read:expression.fields.child",
+        "configuration": {
+          "op": "path",
+          "from": "root",
+          "path": "payload.value"
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:child.read:expression.fields.child:outcome",
+        "contractId": "semantic-value.v1",
+        "variants": [
+          "VALUE"
+        ]
+      },
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression/fields/child"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:7339f5508dbc59883d7e2ec96b2b932eb5688e1e2198b9de770a8afa83bba648"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:root.check",
+      "semanticAddress": "root-scope/scenario/root/operation/root.check",
+      "altitude": "mechanic",
+      "parentCellId": "cell:scenario:root",
+      "input": {
+        "portId": "cell:mechanic:root.check:input",
+        "contractId": "result.v1"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "operation:sda-authority-transformation-port.v1",
+        "authorityDigest": "sha256:caad64604a676bde7b2abd8632802aa8b196a59d3c597834a20b378c0fd7b6d6",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:cell:mechanic:root.check",
+        "configuration": {
+          "operationId": "root.check",
+          "cellId": "cell:mechanic:root.check",
+          "kind": "invoke-port",
+          "portId": "root-check-port",
+          "inputContractId": "result.v1",
+          "outcomeContractId": "result.v1",
+          "dependsOnOperationIds": [],
+          "sourcePointer": "executionAuthorities/root/operations/2",
+          "binding": {
+            "portId": "root-check-port",
+            "platformCapabilityId": "sda-authority-transformation-port.v1",
+            "configuration": {
+              "expression": {
+                "op": "object",
+                "fields": {
+                  "child": {
+                    "op": "path",
+                    "from": "input",
+                    "path": "child"
+                  },
+                  "ownAfter": {
+                    "op": "path",
+                    "from": "root",
+                    "path": "payload.value"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:root.check:outcome",
+        "contractId": "result.v1",
+        "variants": [
+          "CANCELLED",
+          "FAILURE",
+          "SUCCESS"
+        ]
+      },
+      "sourcePointers": [
+        "executionAuthorities/root/operations/2"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:68b3b1bb134a1f57e2ea195126ec06d94d67a3d6f941e11c30ed39ca33669352"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:root.check:expression",
+      "semanticAddress": "root-check-port#/expression",
+      "altitude": "mechanic",
+      "parentCellId": "cell:mechanic:root.check",
+      "input": {
+        "portId": "cell:mechanic:root.check:expression:input",
+        "contractId": "semantic-value.v1",
+        "cardinality": "named-product"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "mechanic:object.v1",
+        "authorityDigest": "sha256:fe3d43355dc838181dc492585940d8801f2db8e29b7f5101dd3dc7b5a976f133",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:mechanic:root.check:expression",
+        "configuration": {
+          "op": "object",
+          "fields": {
+            "child": {
+              "op": "path",
+              "from": "input",
+              "path": "child"
+            },
+            "ownAfter": {
+              "op": "path",
+              "from": "root",
+              "path": "payload.value"
+            }
+          }
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:root.check:expression:outcome",
+        "contractId": "semantic-value.v1",
+        "variants": [
+          "VALUE"
+        ]
+      },
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:a510eabde9f94a7463574b7b5d7ed5585458738a8740a8a5d8d66a3f3837b54b"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:root.check:expression.fields.child",
+      "semanticAddress": "root-check-port#/expression/fields/child",
+      "altitude": "mechanic",
+      "parentCellId": "cell:mechanic:root.check",
+      "input": {
+        "portId": "cell:mechanic:root.check:expression.fields.child:input",
+        "contractId": "semantic-value.v1",
+        "cardinality": "one"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "mechanic:path.v1",
+        "authorityDigest": "sha256:366a05d0de723fba8a7e5c9c8e8c0a4c634806f9168a2e1efd677cf982e685cb",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:mechanic:root.check:expression.fields.child",
+        "configuration": {
+          "op": "path",
+          "from": "input",
+          "path": "child"
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:root.check:expression.fields.child:outcome",
+        "contractId": "semantic-value.v1",
+        "variants": [
+          "VALUE"
+        ]
+      },
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression/fields/child"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:a510eabde9f94a7463574b7b5d7ed5585458738a8740a8a5d8d66a3f3837b54b"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:root.check:expression.fields.ownAfter",
+      "semanticAddress": "root-check-port#/expression/fields/ownAfter",
+      "altitude": "mechanic",
+      "parentCellId": "cell:mechanic:root.check",
+      "input": {
+        "portId": "cell:mechanic:root.check:expression.fields.ownAfter:input",
+        "contractId": "semantic-value.v1",
+        "cardinality": "one"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "mechanic:path.v1",
+        "authorityDigest": "sha256:887acdfab78f16c6a123ee73264095b113b66b643d31c759b4626ae1b1647e64",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:mechanic:root.check:expression.fields.ownAfter",
+        "configuration": {
+          "op": "path",
+          "from": "root",
+          "path": "payload.value"
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:root.check:expression.fields.ownAfter:outcome",
+        "contractId": "semantic-value.v1",
+        "variants": [
+          "VALUE"
+        ]
+      },
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression/fields/ownAfter"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:a510eabde9f94a7463574b7b5d7ed5585458738a8740a8a5d8d66a3f3837b54b"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:root.invoke",
+      "semanticAddress": "root-scope/scenario/root/operation/root.invoke",
+      "altitude": "mechanic",
+      "parentCellId": "cell:scenario:root",
+      "input": {
+        "portId": "cell:mechanic:root.invoke:input",
+        "contractId": "case.v1"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "operation:invoke-scenario",
+        "authorityDigest": "sha256:a61a16d3973ff2e186ed05f5e2f01fa4fa7e22bb98cac09e4594780fca3992e4",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:cell:mechanic:root.invoke",
+        "configuration": {
+          "operationId": "root.invoke",
+          "cellId": "cell:mechanic:root.invoke",
+          "kind": "invoke-scenario",
+          "scenarioId": "child",
+          "inputContractId": "case.v1",
+          "outcomeContractId": "result.v1",
+          "dependsOnOperationIds": [],
+          "sourcePointer": "executionAuthorities/root/operations/1"
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:root.invoke:outcome",
+        "contractId": "result.v1",
+        "variants": [
+          "CANCELLED",
+          "FAILURE",
+          "SUCCESS"
+        ]
+      },
+      "sourcePointers": [
+        "executionAuthorities/root/operations/1"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:68b3b1bb134a1f57e2ea195126ec06d94d67a3d6f941e11c30ed39ca33669352"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:root.seed",
+      "semanticAddress": "root-scope/scenario/root/operation/root.seed",
+      "altitude": "mechanic",
+      "parentCellId": "cell:scenario:root",
+      "input": {
+        "portId": "cell:mechanic:root.seed:input",
+        "contractId": "intent.v1"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "operation:sda-authority-transformation-port.v1",
+        "authorityDigest": "sha256:2448f4ce4b2457d51cef7ea28ecb635933aae11a8718b23a77b53735deced858",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:cell:mechanic:root.seed",
+        "configuration": {
+          "operationId": "root.seed",
+          "cellId": "cell:mechanic:root.seed",
+          "kind": "invoke-port",
+          "portId": "root-seed-port",
+          "inputContractId": "intent.v1",
+          "outcomeContractId": "case.v1",
+          "dependsOnOperationIds": [],
+          "sourcePointer": "executionAuthorities/root/operations/0",
+          "binding": {
+            "portId": "root-seed-port",
+            "platformCapabilityId": "sda-authority-transformation-port.v1",
+            "configuration": {
+              "expression": {
+                "op": "object",
+                "fields": {
+                  "ownBefore": {
+                    "op": "path",
+                    "from": "root",
+                    "path": "payload.value"
+                  },
+                  "payload": {
+                    "op": "object",
+                    "fields": {
+                      "value": {
+                        "op": "literal",
+                        "value": "CHILD"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:root.seed:outcome",
+        "contractId": "case.v1",
+        "variants": [
+          "CANCELLED",
+          "FAILURE",
+          "SUCCESS"
+        ]
+      },
+      "sourcePointers": [
+        "executionAuthorities/root/operations/0"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:68b3b1bb134a1f57e2ea195126ec06d94d67a3d6f941e11c30ed39ca33669352"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:root.seed:expression",
+      "semanticAddress": "root-seed-port#/expression",
+      "altitude": "mechanic",
+      "parentCellId": "cell:mechanic:root.seed",
+      "input": {
+        "portId": "cell:mechanic:root.seed:expression:input",
+        "contractId": "semantic-value.v1",
+        "cardinality": "named-product"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "mechanic:object.v1",
+        "authorityDigest": "sha256:cd2f9e5c87cef17b47c00f7a3bd9194fb6a2850562e5846ebd8a36f3e51793f2",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:mechanic:root.seed:expression",
+        "configuration": {
+          "op": "object",
+          "fields": {
+            "ownBefore": {
+              "op": "path",
+              "from": "root",
+              "path": "payload.value"
+            },
+            "payload": {
+              "op": "object",
+              "fields": {
+                "value": {
+                  "op": "literal",
+                  "value": "CHILD"
+                }
+              }
+            }
+          }
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:root.seed:expression:outcome",
+        "contractId": "semantic-value.v1",
+        "variants": [
+          "VALUE"
+        ]
+      },
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:0d735a9095ae8dbd2c719ec0747780027def60ec85da8bcc3e37b4cf7944bc53"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:root.seed:expression.fields.ownBefore",
+      "semanticAddress": "root-seed-port#/expression/fields/ownBefore",
+      "altitude": "mechanic",
+      "parentCellId": "cell:mechanic:root.seed",
+      "input": {
+        "portId": "cell:mechanic:root.seed:expression.fields.ownBefore:input",
+        "contractId": "semantic-value.v1",
+        "cardinality": "one"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "mechanic:path.v1",
+        "authorityDigest": "sha256:887acdfab78f16c6a123ee73264095b113b66b643d31c759b4626ae1b1647e64",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:mechanic:root.seed:expression.fields.ownBefore",
+        "configuration": {
+          "op": "path",
+          "from": "root",
+          "path": "payload.value"
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:root.seed:expression.fields.ownBefore:outcome",
+        "contractId": "semantic-value.v1",
+        "variants": [
+          "VALUE"
+        ]
+      },
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression/fields/ownBefore"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:0d735a9095ae8dbd2c719ec0747780027def60ec85da8bcc3e37b4cf7944bc53"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:root.seed:expression.fields.payload",
+      "semanticAddress": "root-seed-port#/expression/fields/payload",
+      "altitude": "mechanic",
+      "parentCellId": "cell:mechanic:root.seed",
+      "input": {
+        "portId": "cell:mechanic:root.seed:expression.fields.payload:input",
+        "contractId": "semantic-value.v1",
+        "cardinality": "one"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "mechanic:object.v1",
+        "authorityDigest": "sha256:79197fe5784ece00640abccab0caa06aa6fbeda12653e01c83af632ccab81231",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:mechanic:root.seed:expression.fields.payload",
+        "configuration": {
+          "op": "object",
+          "fields": {
+            "value": {
+              "op": "literal",
+              "value": "CHILD"
+            }
+          }
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:root.seed:expression.fields.payload:outcome",
+        "contractId": "semantic-value.v1",
+        "variants": [
+          "VALUE"
+        ]
+      },
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression/fields/payload"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:0d735a9095ae8dbd2c719ec0747780027def60ec85da8bcc3e37b4cf7944bc53"
+      ]
+    },
+    {
+      "cellId": "cell:mechanic:root.seed:expression.fields.payload.fields.value",
+      "semanticAddress": "root-seed-port#/expression/fields/payload/fields/value",
+      "altitude": "mechanic",
+      "parentCellId": "cell:mechanic:root.seed",
+      "input": {
+        "portId": "cell:mechanic:root.seed:expression.fields.payload.fields.value:input",
+        "contractId": "semantic-value.v1",
+        "cardinality": "one"
+      },
+      "execution": {
+        "kind": "mechanic",
+        "authorityId": "mechanic:literal.v1",
+        "authorityDigest": "sha256:aef2a925201e81d4996a6fd72e2839f873ea5bc6f32d9b16262322e3f1035647",
+        "protocolRef": "cell-execution-protocol.v1",
+        "providerSlotId": "slot:mechanic:root.seed:expression.fields.payload.fields.value",
+        "configuration": {
+          "op": "literal",
+          "value": "CHILD"
+        }
+      },
+      "outcome": {
+        "portId": "cell:mechanic:root.seed:expression.fields.payload.fields.value:outcome",
+        "contractId": "semantic-value.v1",
+        "variants": [
+          "VALUE"
+        ]
+      },
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression/fields/payload/fields/value"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:0d735a9095ae8dbd2c719ec0747780027def60ec85da8bcc3e37b4cf7944bc53"
+      ]
+    },
+    {
+      "cellId": "cell:scenario:child",
+      "semanticAddress": "root-scope/scenario/child",
+      "altitude": "scenario",
+      "parentCellId": null,
+      "input": {
+        "portId": "cell:scenario:child:input",
+        "contractId": "case.v1"
+      },
+      "execution": {
+        "kind": "scenario",
+        "authorityId": "child.v1",
+        "authorityDigest": "sha256:2dc6c4fbdaeaf8d3f5587357b85c23f23ed388e9717019f477681338dc73e6d1",
+        "protocolRef": "cell-execution-protocol.v1"
+      },
+      "outcome": {
+        "portId": "cell:scenario:child:outcome",
+        "contractId": "result.v1",
+        "variants": [
+          "TERMINAL"
+        ]
+      },
+      "sourcePointers": [
+        "scenarios#/1"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:68b3b1bb134a1f57e2ea195126ec06d94d67a3d6f941e11c30ed39ca33669352"
+      ],
+      "terminal": true
+    },
+    {
+      "cellId": "cell:scenario:root",
+      "semanticAddress": "root-scope/scenario/root",
+      "altitude": "scenario",
+      "parentCellId": null,
+      "input": {
+        "portId": "cell:scenario:root:input",
+        "contractId": "intent.v1"
+      },
+      "execution": {
+        "kind": "scenario",
+        "authorityId": "root.v1",
+        "authorityDigest": "sha256:07f41b84727398d8310f39821a7b3e36f0924fc53cd17b5aaf4c07e383d6e153",
+        "protocolRef": "cell-execution-protocol.v1"
+      },
+      "outcome": {
+        "portId": "cell:scenario:root:outcome",
+        "contractId": "result.v1",
+        "variants": [
+          "TERMINAL"
+        ]
+      },
+      "sourcePointers": [
+        "scenarios#/0"
+      ],
+      "sourceAuthorityDigests": [
+        "sha256:68b3b1bb134a1f57e2ea195126ec06d94d67a3d6f941e11c30ed39ca33669352"
+      ],
+      "terminal": true
+    }
+  ],
+  "edges": [
+    {
+      "edgeId": "cell:mechanic:child.read:expression:dependency:result",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:child.read:expression.fields.child",
+        "portId": "cell:mechanic:child.read:expression.fields.child:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:child.read:expression",
+        "portId": "cell:mechanic:child.read:expression:input"
+      },
+      "edgeContractId": "semantic-value.v1",
+      "authorityDigest": "sha256:7339f5508dbc59883d7e2ec96b2b932eb5688e1e2198b9de770a8afa83bba648",
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression"
+      ]
+    },
+    {
+      "edgeId": "cell:mechanic:root.check:expression:dependency:1",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.check:expression.fields.child",
+        "portId": "cell:mechanic:root.check:expression.fields.child:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.check:expression.fields.ownAfter",
+        "portId": "cell:mechanic:root.check:expression.fields.ownAfter:input"
+      },
+      "edgeContractId": "semantic-value.v1",
+      "authorityDigest": "sha256:a510eabde9f94a7463574b7b5d7ed5585458738a8740a8a5d8d66a3f3837b54b",
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression"
+      ]
+    },
+    {
+      "edgeId": "cell:mechanic:root.check:expression:dependency:result",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.check:expression.fields.ownAfter",
+        "portId": "cell:mechanic:root.check:expression.fields.ownAfter:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.check:expression",
+        "portId": "cell:mechanic:root.check:expression:input"
+      },
+      "edgeContractId": "semantic-value.v1",
+      "authorityDigest": "sha256:a510eabde9f94a7463574b7b5d7ed5585458738a8740a8a5d8d66a3f3837b54b",
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression"
+      ]
+    },
+    {
+      "edgeId": "cell:mechanic:root.seed:expression:dependency:1",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.seed:expression.fields.ownBefore",
+        "portId": "cell:mechanic:root.seed:expression.fields.ownBefore:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.seed:expression.fields.payload.fields.value",
+        "portId": "cell:mechanic:root.seed:expression.fields.payload.fields.value:input"
+      },
+      "edgeContractId": "semantic-value.v1",
+      "authorityDigest": "sha256:0d735a9095ae8dbd2c719ec0747780027def60ec85da8bcc3e37b4cf7944bc53",
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression"
+      ]
+    },
+    {
+      "edgeId": "cell:mechanic:root.seed:expression:dependency:result",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.seed:expression.fields.payload",
+        "portId": "cell:mechanic:root.seed:expression.fields.payload:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.seed:expression",
+        "portId": "cell:mechanic:root.seed:expression:input"
+      },
+      "edgeContractId": "semantic-value.v1",
+      "authorityDigest": "sha256:0d735a9095ae8dbd2c719ec0747780027def60ec85da8bcc3e37b4cf7944bc53",
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression"
+      ]
+    },
+    {
+      "edgeId": "cell:mechanic:root.seed:expression.fields.payload:dependency:result",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.seed:expression.fields.payload.fields.value",
+        "portId": "cell:mechanic:root.seed:expression.fields.payload.fields.value:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.seed:expression.fields.payload",
+        "portId": "cell:mechanic:root.seed:expression.fields.payload:input"
+      },
+      "edgeContractId": "semantic-value.v1",
+      "authorityDigest": "sha256:0d735a9095ae8dbd2c719ec0747780027def60ec85da8bcc3e37b4cf7944bc53",
+      "sourcePointers": [
+        "semantic-transformation.authority.json#/expression/fields/payload"
+      ]
+    },
+    {
+      "edgeId": "edge:invoke-return:cell:mechanic:root.invoke:cell:scenario:child",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:scenario:child",
+        "portId": "cell:scenario:child:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.invoke",
+        "portId": "cell:mechanic:root.invoke:outcome"
+      },
+      "edgeContractId": "result.v1",
+      "authorityDigest": "sha256:1b68fbb63ffb30b4ed5ece5bff206bdb412cc845a80054be8242595ef5c52c95",
+      "sourcePointers": [
+        "executionAuthorities/root/operations/1"
+      ]
+    },
+    {
+      "edgeId": "edge:return:cell:mechanic:child.read:expression:cell:mechanic:child.read:0",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:mechanic:child.read:expression",
+        "portId": "cell:mechanic:child.read:expression:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:child.read",
+        "portId": "cell:mechanic:child.read:outcome"
+      },
+      "edgeContractId": "result.v1",
+      "authorityDigest": "sha256:02d3d40d295ea13a2cc38768d06e62a977787531aa9adb2141f3b601b2d2f8bb",
+      "sourcePointers": [
+        "executionAuthorities/child/operations/0"
+      ]
+    },
+    {
+      "edgeId": "edge:return:cell:mechanic:root.check:expression:cell:mechanic:root.check:0",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:mechanic:root.check:expression",
+        "portId": "cell:mechanic:root.check:expression:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.check",
+        "portId": "cell:mechanic:root.check:outcome"
+      },
+      "edgeContractId": "result.v1",
+      "authorityDigest": "sha256:2fd4c793d1ca8e02e7436acd75d387d2de3de17f47aabfd96fb170db69ee6592",
+      "sourcePointers": [
+        "executionAuthorities/root/operations/2"
+      ]
+    },
+    {
+      "edgeId": "edge:return:cell:mechanic:root.seed:expression:cell:mechanic:root.seed:0",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:mechanic:root.seed:expression",
+        "portId": "cell:mechanic:root.seed:expression:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.seed",
+        "portId": "cell:mechanic:root.seed:outcome"
+      },
+      "edgeContractId": "case.v1",
+      "authorityDigest": "sha256:474e6fc723561bd6084929a63dbabdb06599e08260aea2612337e1f63db93b6f",
+      "sourcePointers": [
+        "executionAuthorities/root/operations/0"
+      ]
+    },
+    {
+      "edgeId": "edge:return:child",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:mechanic:child.read",
+        "portId": "cell:mechanic:child.read:outcome"
+      },
+      "to": {
+        "cellId": "cell:scenario:child",
+        "portId": "cell:scenario:child:outcome"
+      },
+      "edgeContractId": "result.v1",
+      "authorityDigest": "sha256:68b3b1bb134a1f57e2ea195126ec06d94d67a3d6f941e11c30ed39ca33669352",
+      "sourcePointers": [
+        "scenarios#/1"
+      ]
+    },
+    {
+      "edgeId": "edge:return:root",
+      "kind": "return",
+      "from": {
+        "cellId": "cell:mechanic:root.check",
+        "portId": "cell:mechanic:root.check:outcome"
+      },
+      "to": {
+        "cellId": "cell:scenario:root",
+        "portId": "cell:scenario:root:outcome"
+      },
+      "edgeContractId": "result.v1",
+      "authorityDigest": "sha256:68b3b1bb134a1f57e2ea195126ec06d94d67a3d6f941e11c30ed39ca33669352",
+      "sourcePointers": [
+        "scenarios#/0"
+      ]
+    },
+    {
+      "edgeId": "edge:sequence:root:1",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.seed",
+        "portId": "cell:mechanic:root.seed:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.invoke",
+        "portId": "cell:mechanic:root.invoke:input"
+      },
+      "edgeContractId": "case.v1",
+      "authorityDigest": "sha256:68b3b1bb134a1f57e2ea195126ec06d94d67a3d6f941e11c30ed39ca33669352",
+      "sourcePointers": [
+        "executionAuthorities/root"
+      ]
+    },
+    {
+      "edgeId": "edge:sequence:root:2",
+      "kind": "sequence",
+      "from": {
+        "cellId": "cell:mechanic:root.invoke",
+        "portId": "cell:mechanic:root.invoke:outcome"
+      },
+      "to": {
+        "cellId": "cell:mechanic:root.check",
+        "portId": "cell:mechanic:root.check:input"
+      },
+      "edgeContractId": "result.v1",
+      "authorityDigest": "sha256:68b3b1bb134a1f57e2ea195126ec06d94d67a3d6f941e11c30ed39ca33669352",
+      "sourcePointers": [
+        "executionAuthorities/root"
+      ]
+    }
+  ],
+  "decompositions": [
+    {
+      "parentCellId": "cell:mechanic:child.read",
+      "entryCellIds": [
+        "cell:mechanic:child.read:expression.fields.child"
+      ],
+      "exitCellIds": [
+        "cell:mechanic:child.read:expression"
+      ],
+      "returnBindingAuthorityId": "binding:return:cell:mechanic:child.read"
+    },
+    {
+      "parentCellId": "cell:mechanic:root.check",
+      "entryCellIds": [
+        "cell:mechanic:root.check:expression.fields.child"
+      ],
+      "exitCellIds": [
+        "cell:mechanic:root.check:expression"
+      ],
+      "returnBindingAuthorityId": "binding:return:cell:mechanic:root.check"
+    },
+    {
+      "parentCellId": "cell:mechanic:root.invoke",
+      "entryCellIds": [
+        "cell:scenario:child"
+      ],
+      "exitCellIds": [
+        "cell:scenario:child"
+      ],
+      "returnBindingAuthorityId": "binding:invoke-return:cell:mechanic:root.invoke"
+    },
+    {
+      "parentCellId": "cell:mechanic:root.seed",
+      "entryCellIds": [
+        "cell:mechanic:root.seed:expression.fields.ownBefore"
+      ],
+      "exitCellIds": [
+        "cell:mechanic:root.seed:expression"
+      ],
+      "returnBindingAuthorityId": "binding:return:cell:mechanic:root.seed"
+    },
+    {
+      "parentCellId": "cell:scenario:child",
+      "entryCellIds": [
+        "cell:mechanic:child.read"
+      ],
+      "exitCellIds": [
+        "cell:mechanic:child.read"
+      ],
+      "returnBindingAuthorityId": "binding:return:child"
+    },
+    {
+      "parentCellId": "cell:scenario:root",
+      "entryCellIds": [
+        "cell:mechanic:root.seed"
+      ],
+      "exitCellIds": [
+        "cell:mechanic:root.check"
+      ],
+      "returnBindingAuthorityId": "binding:return:root"
+    }
+  ],
+  "edgeGroups": [],
+  "recurrenceAuthorities": [],
+  "requiredProviderSlots": [
+    {
+      "slotId": "slot:cell:mechanic:child.read",
+      "cellId": "cell:mechanic:child.read",
+      "mechanicId": "sda-authority-transformation-port.v1",
+      "profileConstraints": [
+        "profile-bound"
+      ]
+    },
+    {
+      "slotId": "slot:cell:mechanic:root.check",
+      "cellId": "cell:mechanic:root.check",
+      "mechanicId": "sda-authority-transformation-port.v1",
+      "profileConstraints": [
+        "profile-bound"
+      ]
+    },
+    {
+      "slotId": "slot:cell:mechanic:root.invoke",
+      "cellId": "cell:mechanic:root.invoke",
+      "mechanicId": "invoke-scenario",
+      "profileConstraints": [
+        "profile-bound"
+      ]
+    },
+    {
+      "slotId": "slot:cell:mechanic:root.seed",
+      "cellId": "cell:mechanic:root.seed",
+      "mechanicId": "sda-authority-transformation-port.v1",
+      "profileConstraints": [
+        "profile-bound"
+      ]
+    },
+    {
+      "slotId": "slot:mechanic:child.read:expression",
+      "cellId": "cell:mechanic:child.read:expression",
+      "mechanicId": "object",
+      "profileConstraints": [
+        "deterministic",
+        "target-neutral"
+      ]
+    },
+    {
+      "slotId": "slot:mechanic:child.read:expression.fields.child",
+      "cellId": "cell:mechanic:child.read:expression.fields.child",
+      "mechanicId": "path",
+      "profileConstraints": [
+        "deterministic",
+        "target-neutral"
+      ]
+    },
+    {
+      "slotId": "slot:mechanic:root.check:expression",
+      "cellId": "cell:mechanic:root.check:expression",
+      "mechanicId": "object",
+      "profileConstraints": [
+        "deterministic",
+        "target-neutral"
+      ]
+    },
+    {
+      "slotId": "slot:mechanic:root.check:expression.fields.child",
+      "cellId": "cell:mechanic:root.check:expression.fields.child",
+      "mechanicId": "path",
+      "profileConstraints": [
+        "deterministic",
+        "target-neutral"
+      ]
+    },
+    {
+      "slotId": "slot:mechanic:root.check:expression.fields.ownAfter",
+      "cellId": "cell:mechanic:root.check:expression.fields.ownAfter",
+      "mechanicId": "path",
+      "profileConstraints": [
+        "deterministic",
+        "target-neutral"
+      ]
+    },
+    {
+      "slotId": "slot:mechanic:root.seed:expression",
+      "cellId": "cell:mechanic:root.seed:expression",
+      "mechanicId": "object",
+      "profileConstraints": [
+        "deterministic",
+        "target-neutral"
+      ]
+    },
+    {
+      "slotId": "slot:mechanic:root.seed:expression.fields.ownBefore",
+      "cellId": "cell:mechanic:root.seed:expression.fields.ownBefore",
+      "mechanicId": "path",
+      "profileConstraints": [
+        "deterministic",
+        "target-neutral"
+      ]
+    },
+    {
+      "slotId": "slot:mechanic:root.seed:expression.fields.payload",
+      "cellId": "cell:mechanic:root.seed:expression.fields.payload",
+      "mechanicId": "object",
+      "profileConstraints": [
+        "deterministic",
+        "target-neutral"
+      ]
+    },
+    {
+      "slotId": "slot:mechanic:root.seed:expression.fields.payload.fields.value",
+      "cellId": "cell:mechanic:root.seed:expression.fields.payload.fields.value",
+      "mechanicId": "literal",
+      "profileConstraints": [
+        "deterministic",
+        "target-neutral"
+      ]
+    }
+  ]
+}

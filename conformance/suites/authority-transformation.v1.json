@@ -1,0 +1,120 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/authority-transformation.v1",
+  "operation": "sda-kernel-authority-transformation.v1",
+  "subject": {
+    "meaning": "sda-authority-transformation-port.v1 and sda-authority-state-projection.v1: the binding's declared expression over the value received, with the invocation's root input as root."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
+  "decisions": [
+    {
+      "id": "only-java-embodies-it",
+      "question": "Which kernels hold this operation?",
+      "ruling": "java alone: its mechanic registry binds these platform capabilities to direct DeclarativeMechanics exports; node composes them in its registry and python in its consumer platform, neither as an export a binding can name. The other kernels report it not embodied.",
+      "rationale": "Not embodied is reported as data; the suite is the operation's authority wherever it is embodied."
+    },
+    {
+      "id": "the-refusal-has-no-code",
+      "question": "java refuses a binding without an expression object with the bare message \"Transformation expression is invalid\". What does the vector declare?",
+      "ruling": "Refusals compare as any: the vector declares TRANSFORMATION_EXPRESSION_INVALID to name the refusal, which java does not carry as a code.",
+      "rationale": "A coded refusal is a change to the java mechanic; the suite holds that it refuses."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-state-projection-reads-the-outcome-and-the-root",
+      "purpose": "The declared expression reads the received value as input and the invocation's root input as root.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "expression": {
+                "op": "object",
+                "fields": {
+                  "name": {
+                    "op": "path",
+                    "from": "input",
+                    "path": "person.name"
+                  },
+                  "requested": {
+                    "op": "path",
+                    "from": "root",
+                    "path": "request"
+                  }
+                }
+              }
+            },
+            "input": {
+              "person": {
+                "name": "Ada"
+              }
+            },
+            "context": {
+              "rootInput": {
+                "request": "r-1"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "name": "Ada",
+              "requested": "r-1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-transformation-port-computes-over-its-input",
+      "purpose": "The declared expression computes over the port input.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "expression": {
+                "op": "add",
+                "left": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "a"
+                },
+                "right": {
+                  "op": "literal",
+                  "value": 2
+                }
+              }
+            },
+            "input": {
+              "a": 3
+            },
+            "context": {}
+          },
+          "expected": {
+            "value": 5
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-binding-without-an-expression-object-is-refused",
+      "purpose": "A binding whose expression is not an object is refused.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "expression": "not-an-object"
+            },
+            "input": {},
+            "context": {}
+          },
+          "expected": {
+            "refusal": "TRANSFORMATION_EXPRESSION_INVALID"
+          }
+        }
+      ]
+    }
+  ]
+}

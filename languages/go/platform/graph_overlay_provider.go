@@ -2,8 +2,12 @@ package platform
 
 import "fmt"
 
-func BuildSemanticExecutionGraphOverlay(configuration map[string]any, input any) (map[string]any, error) {
-	inputObject := objectValue(input)
+// BuildSemanticExecutionGraphOverlay takes decoded JSON values in either
+// object representation of the platform (plain, or declaration-ordered as
+// DecodeJSON yields them) and reads a copy, so the caller's values never change.
+func BuildSemanticExecutionGraphOverlay(declaredConfiguration any, declaredInput any) (map[string]any, error) {
+	configuration, _ := hostDeepCopy(declaredConfiguration).(map[string]any)
+	inputObject := objectValue(hostDeepCopy(declaredInput))
 	graph := objectValue(inputObject["canonicalGraph"])
 	if graph == nil {
 		graph = objectValue(inputObject["graph"])

@@ -94,32 +94,6 @@ public sealed class ExecutionGraphCapturedProjectionTests
     }
 
     [Fact]
-    public async Task Cell_testimony_identity_matches_the_declared_plan_identity()
-    {
-        var fixture = await FixtureAsync("cross-target-selection.plan.v3.json");
-        var plan = fixture["plan"]!.AsObject();
-        var scheduler = new SemanticExecutionGraphScheduler((JsonObject)plan.DeepClone(), CrossTargetProviders());
-
-        var result = await scheduler.ExecuteAsync(fixture["input"]);
-
-        var graphId = plan["canonicalGraph"]!["graphId"]!.GetValue<string>();
-        var canonical = plan["canonicalGraphDigest"]!.GetValue<string>();
-        var realized = plan["realizedGraphDigest"]!.GetValue<string>();
-        Assert.NotEmpty(result["cellTestimony"]!.AsArray());
-        foreach (var item in result["cellTestimony"]!.AsArray())
-        {
-            Assert.Equal(graphId, item!["graphId"]!.GetValue<string>());
-            Assert.Equal(canonical, item["canonicalGraphDigest"]!.GetValue<string>());
-            Assert.Equal(realized, item["realizedGraphDigest"]!.GetValue<string>());
-        }
-        foreach (var item in result["edgeTestimony"]!.AsArray())
-        {
-            Assert.Equal(graphId, item!["graphId"]!.GetValue<string>());
-            Assert.Equal(canonical, item["canonicalGraphDigest"]!.GetValue<string>());
-        }
-    }
-
-    [Fact]
     public async Task Recurrence_cell_testimony_passes_the_declared_schema_check()
     {
         var fixture = await FixtureAsync("decomposed-recurrence-rejoin.plan.v3.json");
@@ -164,29 +138,6 @@ public sealed class ExecutionGraphCapturedProjectionTests
         }
         Assert.NotEmpty(result["cellTestimony"]!.AsArray());
         Assert.NotEmpty(result["edgeTestimony"]!.AsArray());
-    }
-
-    [Fact]
-    public async Task Realized_digest_reproduces_the_node_canonical_identity()
-    {
-        var fixture = await FixtureAsync("for-each-parity.plan.v3.json");
-        var scheduler = new SemanticExecutionGraphScheduler(
-            (JsonObject)fixture["plan"]!.DeepClone(),
-            new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
-            {
-                ["provider:parity.fold:body"] = ParityGraphProviders.FoldBody,
-                ["provider:parity.compare"] = ParityGraphProviders.Compare
-            });
-
-        var result = await scheduler.ExecuteAsync(fixture["input"]);
-
-        // The node normalizer computes this identity for the same plan and
-        // overlay; the C# scheduler reproduces it byte-for-byte (the fixture's
-        // plan.realizedGraphDigest field is stale for this fixture).
-        const string realized = "sha256:3674471675e6c438c0d800d884a2a8bb20975f5387bd33cefd7ebec8d737bce2";
-        Assert.NotEmpty(result["cellTestimony"]!.AsArray());
-        Assert.All(result["cellTestimony"]!.AsArray(), item =>
-            Assert.Equal(realized, item!["realizedGraphDigest"]!.GetValue<string>()));
     }
 
     // The same compiler-minted camelCase alphabet rides the compiled cells and
