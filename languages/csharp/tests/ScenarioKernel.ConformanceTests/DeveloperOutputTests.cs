@@ -9,37 +9,36 @@ namespace ScenarioKernel.ConformanceTests;
 
 public sealed class DeveloperOutputTests
 {
-    private static byte[] Bytes(string path) => File.ReadAllBytes(Path.Combine(RepositoryPaths.RepositoryRoot, path));
-    private static JsonNode Read(string path) => JsonNode.Parse(Bytes(path), documentOptions: new JsonDocumentOptions { MaxDepth = 256 })!;
-
+    // The compact binding is the conformance suite developer-compact-output.v1;
+    // the retired --full and --evidence flags are usage refusals of
+    // kernel-entry.v1. Help is each kernel's own option surface, so its text is
+    // held here: the declared rows render from the vocabulary, the retired
+    // flags and the plan-only form are gone.
     [Fact]
-    public void Compact_output_binding_defaults_on_and_only_zero_turns_it_off()
-    {
-        Assert.True(DeveloperOutput.CompactOutput(null));
-        Assert.True(DeveloperOutput.CompactOutput(""));
-        Assert.True(DeveloperOutput.CompactOutput("1"));
-        Assert.True(DeveloperOutput.CompactOutput("true"));
-        Assert.False(DeveloperOutput.CompactOutput("0"));
-        Assert.False(DeveloperOutput.CompactOutput("false"));
-    }
-
-    [Fact]
-    public async Task Operator_surface_has_no_evidence_flags_anymore()
+    public void Operator_surface_has_no_evidence_flags_and_declares_the_compile_verb()
     {
         var help = KernelEntry.RenderHelp(null);
         Assert.DoesNotContain("--evidence", help);
         Assert.DoesNotContain("--full ", help);
         Assert.Contains("declared scenario output", help);
 
-        foreach (var removed in new[] { new[] { "--full", "capability", "observe", "x" }, new[] { "--evidence", "out.json", "capability", "observe", "x" } })
+        var compile = KernelEntry.RenderHelp(new JsonObject
         {
-            var output = new StringWriter();
-            var error = new StringWriter();
-            var code = await KernelEntry.RunKernelEntryAsync(removed, output, error, new StringReader(""));
-            Assert.Equal(2, code);
-            Assert.Equal("", output.ToString());
-            Assert.Contains("USAGE_ERROR", error.ToString());
-        }
+            ["operations"] = new JsonObject
+            {
+                ["compile"] = new JsonObject
+                {
+                    ["object"] = "capability",
+                    ["verb"] = "compile",
+                    ["subject"] = true,
+                    ["execution"] = "invocation",
+                    ["subjectField"] = "capabilityId",
+                    ["stopWhen"] = new JsonObject { ["stateMember"] = "canonicalGraph" }
+                }
+            }
+        });
+        Assert.Contains("capability compile", compile);
+        Assert.DoesNotContain("plan-only", compile);
     }
 
     [Fact]

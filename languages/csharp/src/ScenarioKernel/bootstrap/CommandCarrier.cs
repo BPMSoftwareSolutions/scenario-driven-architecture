@@ -162,6 +162,39 @@ public static class CommandCarrier
         return (JsonObject)request.DeepClone();
     }
 
+    /// <summary>
+    /// One closed command envelope delivered on a declared-read provider alone:
+    /// the entry every kernel offers (node <c>deliverOnDeclaredReads</c>, python
+    /// <c>deliver_on_declared_reads</c>, java <c>deliverOnDeclaredReads</c>). The
+    /// provider is what a host binds to the declared-read port (ADR-0020),
+    /// called with each read's identity and input; the delivery has no session
+    /// of its own, so no read reaches anything but the provider. The vocabulary
+    /// and the contract are supplied, as a host that resolved them supplies them.
+    /// </summary>
+    public static async Task<JsonObject> DeliverOnDeclaredReadsAsync(
+        JsonObject envelope,
+        JsonObject commandOperations,
+        JsonObject cliInvocationContract,
+        Func<string, JsonNode?, Task<JsonNode?>> read)
+    {
+        var dataAccess = await DataAccess.CreateAsync(
+            (_, _, _) => throw new InvalidOperationException("DECLARED_READ_SESSION_NOT_BOUND"),
+            new JsonObject { ["reads"] = new JsonArray() },
+            declaredRead: DeclaredReadProvider.Of(read));
+        return await ExecuteDatabaseCommandAsync(envelope, RuntimeConfiguration.SdaKernelRoot, dataAccess,
+            new ReadSessionEvidence(), new UnboundReadSession(), commandOperations, cliInvocationContract: cliInvocationContract);
+    }
+
+    // The session of a delivery whose reads the declared-read provider serves:
+    // nothing reaches it.
+    private sealed class UnboundReadSession : IReadSession
+    {
+        public JsonObject? Authority => null;
+
+        public Task<JsonObject> QueryAsync(string statement, JsonObject? options, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("DECLARED_READ_SESSION_NOT_BOUND");
+    }
+
     public static async Task<JsonObject> ExecuteDatabaseCommandAsync(
         JsonObject envelope,
         string sdaRoot,

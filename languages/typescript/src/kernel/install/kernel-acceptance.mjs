@@ -67,7 +67,7 @@ export function acceptanceEnvironment(environment = process.env, credentialNames
     if (forbidden.has(name.toUpperCase())) { present.push(name); continue; }
     scrubbed[name] = value;
   }
-  return { environment: scrubbed, present: present.sort() };
+  return { environment: scrubbed, presentBeforeScrub: present.sort() };
 }
 
 // Policy is resolved from one digest-bound shared SEJ authority.
@@ -145,7 +145,7 @@ export function acceptKernel(options = {}) {
   if (credentialNames.length === 0)
     throw new KernelInstallError('KERNEL_ACCEPTANCE_CREDENTIALS_NOT_DECLARED',
       "The install manifest's vaultRealization declares no credentialReferences; acceptance cannot prove credential non-disclosure.", 4);
-  const { environment, present } = acceptanceEnvironment(process.env, credentialNames);
+  const { environment, presentBeforeScrub: present } = acceptanceEnvironment(process.env, credentialNames);
 
   const suite = resolveSuite(options, installRoot, command, args, environment, timeout);
   const suiteDigest = `sha256:${sha256Hex(Buffer.from(stableJson(suite), 'utf8'))}`;

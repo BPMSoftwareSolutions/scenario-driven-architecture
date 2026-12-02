@@ -232,9 +232,10 @@ def stable_json(value: Any) -> str:
         return "[" + ",".join(stable_json(item) for item in value) + "]"
     if isinstance(value, dict):
         return "{" + ",".join(
-            f"{json.dumps(key)}:{stable_json(value[key])}" for key in sorted(value)
+            f"{json.dumps(key, ensure_ascii=False)}:{stable_json(value[key])}" for key in sorted(value)
         ) + "}"
-    return json.dumps(value)
+    # Text crosses as its UTF-8 characters, as every kernel's stable JSON writes it.
+    return json.dumps(value, ensure_ascii=False)
 
 
 def manifest_digest_of(manifest: dict[str, Any]) -> str:

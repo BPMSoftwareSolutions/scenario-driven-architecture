@@ -1,0 +1,1823 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/command-delivery.v1",
+  "operation": "sda-kernel-command-delivery.v1",
+  "subject": {
+    "meaning": "One closed command envelope delivered through the kernel's declared reads, served by the provider a host binds to the declared-read port: the execution delivery names the declared graph runner, the capability authority read serves the capability's graph source, and the runner compiles it with the kernel's own compilation port, resolved by the generic resolver.",
+    "rules": [
+      "The operation row may declare a stop (stopWhen.stateMember): the carrier returns the captured graph record once the running state carries that member, before any later operation, with no evidence.",
+      "The compiled graph and its digest are a function of the declared sources, never of the invocation input: a capability-shaped source forgets its input (U12), and a compile-only stop neither binds nor admits it against the declared input contract (U13b).",
+      "Without a stop the binding and admission gate execution: the declared CLI input mapping binds a JSON input into the declared contract document, and a document the contract refuses is CAPABILITY_INPUT_JSON_REJECTED before anything runs.",
+      "Every read the delivery makes is a declared-read request the host's provider answers; the delivery reaches nothing else."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "observe": [
+    "disposition",
+    "outcome.capabilityId",
+    "outcome.scenarioId",
+    "outcome.result",
+    "outcome.evidence"
+  ],
+  "documents": {
+    "host-locator-captured": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-host-locator.captured.json"
+    },
+    "string-order-captured": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-string-order.captured.json"
+    },
+    "capability-shaped": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-capability-shaped.sources.json"
+    },
+    "contract": {
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    },
+    "host-invariance": {
+      "file": "conformance/execution-graph/canonical-graph-host-invariance.v1.json"
+    }
+  },
+  "configurations": {
+    "compile-stop": {
+      "operations": {
+        "operations": {
+          "compile": {
+            "object": "capability",
+            "verb": "compile",
+            "subject": true,
+            "execution": "invocation",
+            "subjectField": "capabilityId",
+            "input": "optional",
+            "inputType": true,
+            "stopWhen": {
+              "stateMember": "canonicalGraph"
+            }
+          }
+        },
+        "defaultView": "meaning",
+        "defaultFormat": "text"
+      },
+      "contract": {
+        "$document": "contract"
+      }
+    },
+    "compile-runs": {
+      "operations": {
+        "operations": {
+          "compile": {
+            "object": "capability",
+            "verb": "compile",
+            "subject": true,
+            "execution": "invocation",
+            "subjectField": "capabilityId",
+            "input": "optional",
+            "inputType": true
+          }
+        },
+        "defaultView": "meaning",
+        "defaultFormat": "text"
+      },
+      "contract": {
+        "$document": "contract"
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "graph-source-is-json-text",
+      "question": "The capability authority read answers graph_source as a column of JSON text. How does a vector carry it?",
+      "ruling": "As the compact JSON text of the fixture's sources, inside the stub's answer table; the stored captured record and the fixture's expected digest are still named by file.",
+      "rationale": "A document reference stands for a JSON value, not for its text, and the declared-read result is the host's rows as they are."
+    },
+    {
+      "id": "real-mechanics",
+      "question": "The native runners resolved test mechanics (a fixed compile, a recording execute) by monkeypatching module globals or a host provider authority. What runs here?",
+      "ruling": "The kernel's own compilation port, resolved by each kernel's generic resolver from its registry; a later port bound to a platform capability no registry declares stands in for the operation the stop must not reach.",
+      "rationale": "A stub answers values and cannot be a mechanic; the real compiler makes the captured record the stored one and holds every kernel to it."
+    },
+    {
+      "id": "input-contract-digest",
+      "question": "The input-contract variant adds interfaces and contract authorities to the capability-shaped sources. What digest does it compile to?",
+      "ruling": "The digest every kernel computes for it, pinned here; its point is that no invocation input changes it.",
+      "rationale": "No stored fixture holds that variant; the vector holds the four kernels to one value and the input to no effect."
+    },
+    {
+      "id": "evidence",
+      "question": "Are the evidence members of a delivery that runs compared?",
+      "ruling": "No: its timings are wall-clock readings. A stopped delivery's evidence is compared whole (it is empty, D6).",
+      "rationale": "Wall-clock values are not deterministic."
+    },
+    {
+      "id": "hosts",
+      "question": "Which host facts do the host vectors vary?",
+      "ruling": "Every member of the host-invariance fixture's host environments (profile, data roots, XDG root, locale), in a bridge started with them.",
+      "rationale": "Host facts are realization inputs: they may change which physical file a provider opens, never the canonical graph. Go, whose toolchain cannot start under the profile roots, does not bind this operation."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-declared-stop-returns-the-captured-graph",
+      "purpose": "the compile-only stop returns the captured record of the compiled graph, before any later operation, with no evidence",
+      "configuration": {
+        "$configuration": "compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\",\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.capabilityId": "host-locator-invariance",
+              "outcome.scenarioId": "root",
+              "outcome.result": {
+                "$document": "host-locator-captured"
+              },
+              "outcome.evidence": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-declared-stop-runs-no-later-operation",
+      "purpose": "the runner declares a later port no registry resolves; the stop returns before it is reached",
+      "configuration": {
+        "$configuration": "compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\",\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"},{\"kind\":\"invoke-port\",\"portId\":\"later\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}},{\"portId\":\"later\",\"platformCapabilityId\":\"conformance-undeclared-later-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.capabilityId": "host-locator-invariance",
+              "outcome.scenarioId": "root",
+              "outcome.result": {
+                "$document": "host-locator-captured"
+              },
+              "outcome.evidence": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "without-a-stop-the-later-operation-runs",
+      "purpose": "the same runner without a declared stop reaches its later port, which no registry resolves",
+      "configuration": {
+        "$configuration": "compile-runs"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\",\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"},{\"kind\":\"invoke-port\",\"portId\":\"later\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}},{\"portId\":\"later\",\"platformCapabilityId\":\"conformance-undeclared-later-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "PLATFORM_MECHANIC_NOT_DECLARED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "one-declaration-one-graph-on-host-alpha",
+      "purpose": "the boot compiles the declared locator fixture to the same captured graph under host alpha's profile, data roots and locale",
+      "configuration": {
+        "$configuration": "compile-stop"
+      },
+      "environment": {
+        "$document": "host-invariance",
+        "path": "hostEnvironments.0.environment"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\",\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.capabilityId": "host-locator-invariance",
+              "outcome.scenarioId": "root",
+              "outcome.result": {
+                "$document": "host-locator-captured"
+              },
+              "outcome.evidence": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "one-declaration-one-graph-on-host-beta",
+      "purpose": "the boot compiles the declared locator fixture to the same captured graph under host beta's profile, data roots and locale",
+      "configuration": {
+        "$configuration": "compile-stop"
+      },
+      "environment": {
+        "$document": "host-invariance",
+        "path": "hostEnvironments.1.environment"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\",\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.capabilityId": "host-locator-invariance",
+              "outcome.scenarioId": "root",
+              "outcome.result": {
+                "$document": "host-locator-captured"
+              },
+              "outcome.evidence": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "one-declaration-one-graph-on-host-redirected",
+      "purpose": "the boot compiles the declared locator fixture to the same captured graph under host redirected's profile, data roots and locale",
+      "configuration": {
+        "$configuration": "compile-stop"
+      },
+      "environment": {
+        "$document": "host-invariance",
+        "path": "hostEnvironments.2.environment"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\",\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.capabilityId": "host-locator-invariance",
+              "outcome.scenarioId": "root",
+              "outcome.result": {
+                "$document": "host-locator-captured"
+              },
+              "outcome.evidence": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "string-arrays-are-ordinal-through-the-boot",
+      "purpose": "string-array members compile in ordinal order through the boot, to the stored captured record",
+      "configuration": {
+        "$configuration": "compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "string-order-parity"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "string-order-parity",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"string-order-parity\",\"rootScenarioId\":\"root\",\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"exchange\",\"cellId\":\"cell:mechanic:root.exchange\",\"kind\":\"invoke-port\",\"portId\":\"exchange-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"result.v1\",\"outcomeVariants\":[\"SUCCESS\",{\"variantId\":\"rejected-endpoint\",\"classification\":\"failure\"},\"FAILURE\",{\"variantId\":\"completed\",\"classification\":\"success\"},\"CANCELLED\",\"retry.later\",\"retry-now\",\"retry:queued\"]}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.capabilityId": "string-order-parity",
+              "outcome.scenarioId": "root",
+              "outcome.result": {
+                "$document": "string-order-captured"
+              },
+              "outcome.evidence": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-capability-shaped-source-forgets-the-invocation-input",
+      "purpose": "U12: each invocation input compiles the capability-shaped source to the one digest the fixture declares",
+      "configuration": {
+        "$configuration": "compile-stop"
+      },
+      "observe": [
+        "disposition",
+        "outcome.result.canonicalGraphDigest",
+        "outcome.evidence"
+      ],
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capability\":{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\"},\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.result.canonicalGraphDigest": {
+                "$document": "capability-shaped",
+                "path": "expectedGraphDigest"
+              },
+              "outcome.evidence": {}
+            }
+          }
+        },
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance",
+                "input": {},
+                "inputType": "json"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capability\":{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\"},\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.result.canonicalGraphDigest": {
+                "$document": "capability-shaped",
+                "path": "expectedGraphDigest"
+              },
+              "outcome.evidence": {}
+            }
+          }
+        },
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance",
+                "input": {
+                  "name": "Sidney"
+                },
+                "inputType": "json"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capability\":{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\"},\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.result.canonicalGraphDigest": {
+                "$document": "capability-shaped",
+                "path": "expectedGraphDigest"
+              },
+              "outcome.evidence": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-compile-only-stop-does-not-admit-the-input",
+      "purpose": "U13b: under a declared input contract the stop compiles the same graph for no input, an empty document and a document the contract refuses",
+      "configuration": {
+        "$configuration": "compile-stop"
+      },
+      "observe": [
+        "disposition",
+        "outcome.result.canonicalGraphDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capability\":{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\"},\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[{\"interfaceId\":\"hello-cli\",\"kind\":\"cli\",\"configuration\":{\"input\":{\"type\":\"text\",\"contract\":\"hello-world-request.v1\",\"path\":\"payload.name\"}}}],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]},\"contractAuthorities\":{\"contracts\":{\"hello-world-request.v1\":{\"schemaRef\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"schemaId\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"schema\":{\"$id\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"type\":\"object\",\"required\":[\"contractId\",\"payload\"],\"additionalProperties\":false,\"properties\":{\"contractId\":{\"const\":\"hello-world-request.v1\"},\"payload\":{\"type\":\"object\",\"required\":[\"name\"],\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1}}}}}}}}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.result.canonicalGraphDigest": "sha256:7cbb00931c3fedcc985377d685d1d033c2b5d56b0d2d0df1ee6fbb107436d965"
+            }
+          }
+        },
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance",
+                "input": {},
+                "inputType": "json"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capability\":{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\"},\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[{\"interfaceId\":\"hello-cli\",\"kind\":\"cli\",\"configuration\":{\"input\":{\"type\":\"text\",\"contract\":\"hello-world-request.v1\",\"path\":\"payload.name\"}}}],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]},\"contractAuthorities\":{\"contracts\":{\"hello-world-request.v1\":{\"schemaRef\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"schemaId\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"schema\":{\"$id\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"type\":\"object\",\"required\":[\"contractId\",\"payload\"],\"additionalProperties\":false,\"properties\":{\"contractId\":{\"const\":\"hello-world-request.v1\"},\"payload\":{\"type\":\"object\",\"required\":[\"name\"],\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1}}}}}}}}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.result.canonicalGraphDigest": "sha256:7cbb00931c3fedcc985377d685d1d033c2b5d56b0d2d0df1ee6fbb107436d965"
+            }
+          }
+        },
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance",
+                "input": {
+                  "nome": "Sidney"
+                },
+                "inputType": "json"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capability\":{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\"},\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[{\"interfaceId\":\"hello-cli\",\"kind\":\"cli\",\"configuration\":{\"input\":{\"type\":\"text\",\"contract\":\"hello-world-request.v1\",\"path\":\"payload.name\"}}}],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]},\"contractAuthorities\":{\"contracts\":{\"hello-world-request.v1\":{\"schemaRef\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"schemaId\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"schema\":{\"$id\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"type\":\"object\",\"required\":[\"contractId\",\"payload\"],\"additionalProperties\":false,\"properties\":{\"contractId\":{\"const\":\"hello-world-request.v1\"},\"payload\":{\"type\":\"object\",\"required\":[\"name\"],\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1}}}}}}}}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.result.canonicalGraphDigest": "sha256:7cbb00931c3fedcc985377d685d1d033c2b5d56b0d2d0df1ee6fbb107436d965"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "execution-binds-the-declared-input",
+      "purpose": "U13: without a stop the declared CLI mapping binds the JSON input into the declared contract document the runner receives",
+      "configuration": {
+        "$configuration": "compile-runs"
+      },
+      "observe": [
+        "disposition",
+        "outcome.result.canonicalGraphDigest",
+        "outcome.result.input"
+      ],
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance",
+                "input": {
+                  "name": "Sidney"
+                },
+                "inputType": "json"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capability\":{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\"},\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[{\"interfaceId\":\"hello-cli\",\"kind\":\"cli\",\"configuration\":{\"input\":{\"type\":\"text\",\"contract\":\"hello-world-request.v1\",\"path\":\"payload.name\"}}}],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]},\"contractAuthorities\":{\"contracts\":{\"hello-world-request.v1\":{\"schemaRef\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"schemaId\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"schema\":{\"$id\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"type\":\"object\",\"required\":[\"contractId\",\"payload\"],\"additionalProperties\":false,\"properties\":{\"contractId\":{\"const\":\"hello-world-request.v1\"},\"payload\":{\"type\":\"object\",\"required\":[\"name\"],\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1}}}}}}}}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome.result.canonicalGraphDigest": "sha256:7cbb00931c3fedcc985377d685d1d033c2b5d56b0d2d0df1ee6fbb107436d965",
+              "outcome.result.input": {
+                "contractId": "hello-world-request.v1",
+                "payload": {
+                  "name": "Sidney"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "execution-refuses-a-document-the-contract-refuses",
+      "purpose": "U13: without a stop a document outside the declared input contract is refused before the runner runs",
+      "configuration": {
+        "$configuration": "compile-runs"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance",
+                "input": {
+                  "nome": "Sidney"
+                },
+                "inputType": "json"
+              }
+            },
+            "reads": [
+              {
+                "match": [
+                  "execution-delivery",
+                  null
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                        "provider_id": "conformance-provider"
+                      }
+                    ],
+                    [
+                      {
+                        "default_target": "conformance-target"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "host-locator-invariance",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capability\":{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\"},\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[{\"interfaceId\":\"hello-cli\",\"kind\":\"cli\",\"configuration\":{\"input\":{\"type\":\"text\",\"contract\":\"hello-world-request.v1\",\"path\":\"payload.name\"}}}],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]},\"contractAuthorities\":{\"contracts\":{\"hello-world-request.v1\":{\"schemaRef\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"schemaId\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"schema\":{\"$id\":\"https://schemas.example/hello-world-request.v1.schema.json\",\"type\":\"object\",\"required\":[\"contractId\",\"payload\"],\"additionalProperties\":false,\"properties\":{\"contractId\":{\"const\":\"hello-world-request.v1\"},\"payload\":{\"type\":\"object\",\"required\":[\"name\"],\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1}}}}}}}}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "match": [
+                  "capability-authority",
+                  {
+                    "capabilityId": "run-declared-graph",
+                    "target": "conformance-target",
+                    "includeDocuments": 0
+                  }
+                ],
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    [
+                      {
+                        "scenario_id": "root",
+                        "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "value": {
+                  "snapshotId": "snapshot:command-delivery",
+                  "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                  "recordsets": [
+                    []
+                  ]
+                }
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "CAPABILITY_INPUT_JSON_REJECTED"
+          }
+        }
+      ]
+    }
+  ]
+}

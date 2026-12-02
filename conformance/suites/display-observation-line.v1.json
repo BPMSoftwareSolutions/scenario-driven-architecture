@@ -1,0 +1,189 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/display-observation-line.v1",
+  "operation": "sda-kernel-display-observation-line.v1",
+  "subject": {
+    "meaning": "A streamed observation's human line: a declared display entry owns the bytes; a semantic event keeps a declared-field-only line; any other record names its type and subject; the gap the stream clock measured follows."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "python-bytes",
+      "question": "Which kernel's bytes are the reference?",
+      "ruling": "The expected bytes are python display_output.py's own output for the same inputs, as the java runner pinned them; every kernel reproduces them.",
+      "rationale": "The display emitter is one declared rendering; a kernel whose bytes differ is the divergent one."
+    },
+    {
+      "id": "integral-milliseconds",
+      "question": "python rendered a gap computed from two instants as 12.0 ms (a float) and a declared duration of 4 as 4 ms (an int); java copied it; node and csharp rendered 12 ms. Which is the rendering?",
+      "ruling": "An integral number of milliseconds renders as an integer (12 ms), whatever native type carried it; python and java are fixed.",
+      "rationale": "A JSON number has no native type, so a rendering that depends on one cannot be held across kernels; node cannot tell 12 from 12.0 at all."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "observation-line-1",
+      "purpose": "stream event 1 of the pinned story",
+      "steps": [
+        {
+          "input": {
+            "event": {
+              "observedAt": "2026-11-30T09:15:42.123Z",
+              "display": {
+                "entry": {
+                  "status": "completed",
+                  "text": "cell:greet",
+                  "note": "n",
+                  "timing": "3 ms"
+                }
+              }
+            },
+            "gap": ""
+          },
+          "expected": {
+            "value": "  ✓ 09:15:42.123 cell:greet  (n)  3 ms"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-line-2",
+      "purpose": "stream event 2 of the pinned story",
+      "steps": [
+        {
+          "input": {
+            "event": {
+              "observedAt": "2026-11-30T09:15:42.135Z",
+              "semanticRole": "MECHANIC",
+              "mechanicId": "sda.format",
+              "mechanicPath": "a/b",
+              "durationMilliseconds": 12.5
+            },
+            "gap": "(+12 ms)"
+          },
+          "expected": {
+            "value": "  · 09:15:42.135 sda.format a/b 12.5 ms (+12 ms)"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-line-3",
+      "purpose": "stream event 3 of the pinned story",
+      "steps": [
+        {
+          "input": {
+            "event": {
+              "observedAt": "2026-11-30T09:15:43.635Z",
+              "semanticRole": "SCENARIO_OUTCOME",
+              "scenarioId": "say-hello-world",
+              "durationMilliseconds": 1500
+            },
+            "gap": "(+1.50 s)"
+          },
+          "expected": {
+            "value": "  ✓ 09:15:43.635 scenario say-hello-world 1.50 s (+1.50 s)"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-line-4",
+      "purpose": "stream event 4 of the pinned story",
+      "steps": [
+        {
+          "input": {
+            "event": {
+              "semanticRole": "SCENARIO",
+              "edgeId": "edge:1",
+              "admissionDisposition": "admitted",
+              "durationMilliseconds": 7
+            },
+            "gap": ""
+          },
+          "expected": {
+            "value": "  ↳ edge:1 admitted 7 ms"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-line-5",
+      "purpose": "stream event 5 of the pinned story",
+      "steps": [
+        {
+          "input": {
+            "event": {
+              "semanticRole": "SCENARIO",
+              "responsibilityKind": "invoke-scenario",
+              "childScenarioId": "child"
+            },
+            "gap": ""
+          },
+          "expected": {
+            "value": "  ✓ scenario child"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-line-6",
+      "purpose": "stream event 6 of the pinned story",
+      "steps": [
+        {
+          "input": {
+            "event": {
+              "semanticRole": "MECHANIC",
+              "cellId": "cell:m"
+            },
+            "gap": ""
+          },
+          "expected": {
+            "value": "  · cell:m"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-line-7",
+      "purpose": "stream event 7 of the pinned story",
+      "steps": [
+        {
+          "input": {
+            "event": {
+              "observedAt": "2026-11-30T09:15:44.000Z",
+              "observationType": "phase-observation.v1",
+              "phase": "readAuthority",
+              "status": "completed"
+            },
+            "gap": "(+365 ms)"
+          },
+          "expected": {
+            "value": "  . 09:15:44.000 phase-observation.v1 readAuthority completed (+365 ms)"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-line-8",
+      "purpose": "stream event 8 of the pinned story",
+      "steps": [
+        {
+          "input": {
+            "event": {
+              "observationType": "x.v1",
+              "stepId": "step-1"
+            },
+            "gap": ""
+          },
+          "expected": {
+            "value": "  . x.v1 step-1"
+          }
+        }
+      ]
+    }
+  ]
+}

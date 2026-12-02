@@ -1,0 +1,120 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/developer-compact-output.v1",
+  "operation": "sda-kernel-developer-compact-output.v1",
+  "subject": {
+    "meaning": "The developer-mode output binding (SFX_DEVELOPER_COMPACT): the declared scenario output document is serialized compactly by default, and only 0 or false (in any case) indents it."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "csharp-only",
+      "question": "Which kernels bind this operation?",
+      "ruling": "csharp alone: it is the only kernel with a developer output mode.",
+      "rationale": "The binding is a host fact of the csharp entry; node, python and java write their declared output one way and carry no such mode, so there is no entry to be in parity with."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "an-absent-binding",
+      "purpose": "the binding null keeps compact output",
+      "steps": [
+        {
+          "input": {
+            "binding": null
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-empty-binding",
+      "purpose": "the binding \"\" keeps compact output",
+      "steps": [
+        {
+          "input": {
+            "binding": ""
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "one",
+      "purpose": "the binding \"1\" keeps compact output",
+      "steps": [
+        {
+          "input": {
+            "binding": "1"
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "true",
+      "purpose": "the binding \"true\" keeps compact output",
+      "steps": [
+        {
+          "input": {
+            "binding": "true"
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "zero",
+      "purpose": "the binding \"0\" indents the output",
+      "steps": [
+        {
+          "input": {
+            "binding": "0"
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "false",
+      "purpose": "the binding \"false\" indents the output",
+      "steps": [
+        {
+          "input": {
+            "binding": "false"
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "false-in-capitals",
+      "purpose": "the binding \"FALSE\" indents the output",
+      "steps": [
+        {
+          "input": {
+            "binding": "FALSE"
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    }
+  ]
+}

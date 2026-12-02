@@ -21,7 +21,9 @@ const requiredMembers = ['deliveryType', 'deliveryMembers', 'requestSchemaId', '
 const requiredArrays = ['deliveryMembers', 'requestFields', 'inputTypes', 'observationAltitudes',
   'defaultObservationAltitudes', 'traceObservationAltitudes', 'formatStyles'];
 
-function contractDocument(authority) {
+// The admitted contract document: every member the carrier applies is declared
+// (python contract_document, java contractDocument, csharp Document).
+export function contractDocument(authority) {
   if (!object(authority)) throw new Error('CLI_INVOCATION_CONTRACT_NOT_DECLARED:' + CLI_INVOCATION_CONTRACT_AUTHORITY_ID);
   for (const member of requiredMembers) {
     if (authority[member] === undefined || authority[member] === null)
@@ -156,6 +158,10 @@ export function declaredTelemetryEnvelope(cliInvocationContract) {
 
 // The declared vocabularies the entry applies. Values are compared against the
 // contract's own members; this module never restates them.
+// The contract's document rendering styles (python is_format_style, java
+// isFormatStyle, csharp IsFormatStyle).
+export const declaredFormatStyle = (name, cliInvocationContract) =>
+  typeof name === 'string' && cliInvocationContract.formatStyles.includes(name);
 export const declaredInputTypeOffered = (value, cliInvocationContract) =>
   cliInvocationContract.inputTypes.includes(value);
 

@@ -1,0 +1,288 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-carrier-arguments.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/entry.mjs",
+      "providerExport": "parseDeclaredCarrier",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "argv"
+        },
+        {
+          "from": "configuration",
+          "path": "operations"
+        },
+        {
+          "from": "configuration",
+          "path": "contract"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-entry.v1",
+      "effectClassification": "effect",
+      "providerModule": "src/kernel/bootstrap/entry.mjs",
+      "providerExport": "runKernelEntryOnStreams",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "argv"
+        },
+        {
+          "stream": {
+            "in": {
+              "from": "input",
+              "path": "stdin"
+            }
+          }
+        },
+        {
+          "stream": {
+            "out": "stdout"
+          }
+        },
+        {
+          "stream": {
+            "out": "stderr"
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-runtime-configuration.v1",
+      "effectClassification": "observation",
+      "providerModule": "src/kernel/bootstrap/runtime-configuration.mjs",
+      "providerExport": "readRuntimeConfiguration",
+      "arguments": [
+        {
+          "from": "directory",
+          "path": "host/kernel-host.json"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-contract-document.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/cli-invocation-contract.mjs",
+      "providerExport": "contractDocument",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "contract"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-telemetry-envelope.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/cli-invocation-contract.mjs",
+      "providerExport": "declaredTelemetryEnvelope",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "contract"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-format-style.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/cli-invocation-contract.mjs",
+      "providerExport": "declaredFormatStyle",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "name"
+        },
+        {
+          "from": "input",
+          "path": "contract"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-transport-ground.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/delivery-transport.mjs",
+      "providerExport": "transportGround",
+      "arguments": []
+    },
+    {
+      "providerProfileId": "sda-kernel-display-document.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/display-output.mjs",
+      "providerExport": "emitDocument",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "document"
+        },
+        {
+          "from": "input",
+          "path": "options"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-display-emit.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/display-output.mjs",
+      "providerExport": "emitDisplay",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "outcome"
+        },
+        {
+          "from": "input",
+          "path": "format"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-display-observation-line.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/display-output.mjs",
+      "providerExport": "observationLine",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "event"
+        },
+        {
+          "from": "input",
+          "path": "gap"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-display-stream-clock.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/display-output.mjs",
+      "providerExport": "createStreamClock",
+      "factory": true,
+      "factoryArguments": [],
+      "invoke": "gap",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "event"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-display-scale.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/display-output.mjs",
+      "providerExport": "scale",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-display-format-gap.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/display-output.mjs",
+      "providerExport": "formatGap",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-display-duration.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/display-output.mjs",
+      "providerExport": "duration",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-command-delivery.v1",
+      "effectClassification": "observation",
+      "providerModule": "src/kernel/bootstrap/command-carrier.mjs",
+      "providerExport": "deliverOnDeclaredReads",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "envelope"
+        },
+        {
+          "from": "configuration",
+          "path": "operations"
+        },
+        {
+          "from": "configuration",
+          "path": "contract"
+        },
+        {
+          "stub": {
+            "id": "reads",
+            "async": true,
+            "answers": {
+              "from": "input",
+              "path": "reads"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-install-host-rid.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/install/kernel-install.mjs",
+      "providerExport": "hostRid",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "node.platform"
+        },
+        {
+          "from": "input",
+          "path": "node.arch"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-install-manifest-digest.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/install/kernel-install.mjs",
+      "providerExport": "manifestDigestOf",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "manifest"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-acceptance-environment.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/install/kernel-acceptance.mjs",
+      "providerExport": "acceptanceEnvironment",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "environment"
+        },
+        {
+          "from": "input",
+          "path": "credentialNames"
+        }
+      ]
+    }
+  ]
+}

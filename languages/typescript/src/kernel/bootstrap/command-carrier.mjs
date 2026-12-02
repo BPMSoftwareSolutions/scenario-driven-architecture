@@ -7,9 +7,11 @@ import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
 import { canonicalInputValue, deriveReading, invokeDeclaredCapabilityInSession, loadExpressionEvaluator, readCliConfiguration, rootAdmissionFacts } from './invocation-boot.mjs';
 import { trustedInvocationRefusal, trustedInvocationRequestDigest, verificationFromEnvironment, verifyTrustedInvocation } from './trusted-invocation-authority.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
-import { contentBytes, createDataAccess } from './data-access.mjs';
+import { contentBytes, createDataAccess, primeDataAccessAuthority } from './data-access.mjs';
 import { declarationsFor } from './declaration-cache.mjs';
-import { assembledAuthorityCount, authoritiesSince } from './authority-read.mjs';
+import { assembledAuthorityCount, authoritiesSince, readAuthority } from './authority-read.mjs';
+import { bindDeclaredReadProvider } from './declared-read-port.mjs';
+import { SDA_KERNEL_ROOT } from './runtime-configuration.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE, executionGraphCapturedRecord }
   from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
@@ -828,4 +830,20 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
         outputExperience, snapshotId: bundle.authority.snapshotId, projectionDigest: bundle.authority.projectionDigest,
         viewDefinitionDigest: bundle.authority.viewDefinitionDigest, authorities: authoritiesSince(readQuery, authoritiesFrom),
         ...(observedPathDigest !== undefined ? { observedPathDigest } : {}) } } };
+}
+
+// One closed command envelope delivered on a declared-read provider alone: the
+// entry every kernel offers (python deliver_on_declared_reads, csharp
+// DeliverOnDeclaredReadsAsync, java deliverOnDeclaredReads). The provider is
+// what a host binds to the declared-read port (ADR-0020), called with each
+// read's identity and input; the delivery has no session of its own, so no
+// read reaches anything but the provider. The vocabulary and the contract are
+// supplied, as a host that resolved them supplies them.
+export async function deliverOnDeclaredReads(envelope, commandOperations, cliInvocationContract, read) {
+  const readQuery = async () => { throw new Error('DECLARED_READ_SESSION_NOT_BOUND'); };
+  primeDataAccessAuthority(readQuery, { reads: [] });
+  bindDeclaredReadProvider(readQuery, async request => read(request.readId, request.input ?? null));
+  return executeDatabaseCommand(envelope, { sdaRoot: SDA_KERNEL_ROOT, readQuery, sessionEvidence: {},
+    readAuthority: (selection, options) => readAuthority(selection, { ...options, query: readQuery }),
+    commandOperations, cliInvocationContract });
 }

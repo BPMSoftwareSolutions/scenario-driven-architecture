@@ -49,7 +49,10 @@
         "envelopeIdSchema": { "type": "object", "minProperties": 1 }
       }
     },
-    "requestSchemaId": { "type": "string", "minLength": 1 },
+    "requestSchemaId": {
+      "description": "The request schema the contract carries as requestSchema, by its identity.",
+      "const": "https://schemas.scenario-driven.dev/kernel/cli-invocation-request.v1.schema.json"
+    },
     "requestSchema": { "type": "object", "minProperties": 1 },
     "deliveryObservationSchemaId": { "type": "string", "minLength": 1 },
     "deliveryObservationSchema": { "type": "object", "minProperties": 1 },

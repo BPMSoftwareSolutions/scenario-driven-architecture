@@ -1,0 +1,78 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/kernel-acceptance-environment.v1",
+  "operation": "sda-kernel-acceptance-environment.v1",
+  "subject": {
+    "meaning": "The environment an acceptance run hands the installed kernel: every declared credential name removed, case-insensitively, so the same names are absent on every host; and the names it held, sorted, for the receipt's presentBeforeScrub."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "one-answer-shape",
+      "question": "node answered {environment, present}, python a bare pair, java {environment, presentBeforeScrub}, and csharp scrubbed inline. What does the scrub answer?",
+      "ruling": "{environment, presentBeforeScrub}, the receipt's own member name, in every kernel; csharp gained the entry, node and python answer the same members.",
+      "rationale": "One rule has one answer; the receipt already names the member."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "every-declared-name-in-any-case",
+      "purpose": "a declared name is removed whatever its case; an undeclared one stays",
+      "steps": [
+        {
+          "input": {
+            "environment": {
+              "PATH": "/bin",
+              "RAPID_API_KEY": "decoy",
+              "db_connection_string": "decoy"
+            },
+            "credentialNames": [
+              "RAPID_API_KEY",
+              "DB_CONNECTION_STRING"
+            ]
+          },
+          "expected": {
+            "value": {
+              "environment": {
+                "PATH": "/bin"
+              },
+              "presentBeforeScrub": [
+                "RAPID_API_KEY",
+                "db_connection_string"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nothing-declared-is-present",
+      "purpose": "an environment that holds no declared name is handed on whole",
+      "steps": [
+        {
+          "input": {
+            "environment": {
+              "PATH": "/bin",
+              "HOME": "/home/kernel"
+            },
+            "credentialNames": [
+              "DB_CONNECTION_STRING"
+            ]
+          },
+          "expected": {
+            "value": {
+              "environment": {
+                "PATH": "/bin",
+                "HOME": "/home/kernel"
+              },
+              "presentBeforeScrub": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

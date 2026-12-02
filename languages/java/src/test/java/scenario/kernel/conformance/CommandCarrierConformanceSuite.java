@@ -74,54 +74,9 @@ public final class CommandCarrierConformanceSuite {
             CarrierHarness.eventPort("test-execute", CarrierHarness.Mechanics.class, "executeRecorded"))));
         CommandCarrier.Host carrierHost = new CommandCarrier.Host(host, null, null);
 
-        suite.run("the declared stop returns the captured graph and runs no later operation", () -> {
-            Map<String, Object> result = compile(carrierHost, contract, true, null, declaredGraphSource(false));
-            check(!CarrierHarness.Mechanics.later, "no later operation ran");
-            assertEquals("terminated", result.get("disposition"), "disposition");
-            Map<String, Object> outcome = object(result.get("outcome"));
-            assertEquals("say-hello-world", outcome.get("capabilityId"), "capabilityId");
-            assertEquals("say-hello-world", outcome.get("scenarioId"), "scenarioId");
-            Map<String, Object> compiled = object(outcome.get("result"));
-            assertEquals("execution-graph-captured.v1", compiled.get("observationType"), "observationType");
-            assertEquals("graph:say-hello-world", compiled.get("graphId"), "graphId");
-            assertEquals(CarrierHarness.Mechanics.CANONICAL_DIGEST, compiled.get("canonicalGraphDigest"), "digest");
-            assertJson(List.of(), compiled.get("cells"), "cells");
-            assertJson(List.of(), compiled.get("edges"), "edges");
-            check(!compiled.containsKey("cellTestimony"), "no testimony");
-            assertJson(Map.of(), outcome.get("evidence"), "a compile-only stop reports no evidence (D6)");
-        });
-
-        suite.run("an operation without a declared stop executes fully", () -> {
-            Map<String, Object> result = compile(carrierHost, contract, false, null, declaredGraphSource(false));
-            check(CarrierHarness.Mechanics.later, "the later operation ran");
-            Map<String, Object> outcome = object(result.get("outcome"));
-            assertEquals("ran", object(outcome.get("result")).get("executed"), "executed");
-            assertEquals("graph:say-hello-world",
-                object(object(outcome.get("result")).get("canonicalGraph")).get("graphId"), "graphId");
-            assertEquals("DATABASE", object(outcome.get("evidence")).get("authoritySource"), "authoritySource");
-        });
-
-        suite.run("compile-only does not bind or admit the invocation input (U13b)", () -> {
-            for (String input : List.of("{}", "{\"name\": \"Sidney\"}", "{\"nome\": \"Sidney\"}")) {
-                Map<String, Object> result = compile(carrierHost, contract, true, json(input), declaredGraphSource(true));
-                check(!CarrierHarness.Mechanics.later, "no later operation ran: " + input);
-                assertJson(json(input), CarrierHarness.Mechanics.input, "the parsed value is threaded verbatim");
-                Map<String, Object> compiled = object(object(result.get("outcome")).get("result"));
-                assertEquals("execution-graph-captured.v1", compiled.get("observationType"), "observationType");
-                assertEquals(CarrierHarness.Mechanics.CANONICAL_DIGEST, compiled.get("canonicalGraphDigest"), "digest");
-            }
-        });
-
-        suite.run("execution without the stop still binds or refuses the input", () -> {
-            Map<String, Object> result = compile(carrierHost, contract, false, json("{\"name\": \"Sidney\"}"), declaredGraphSource(true));
-            check(CarrierHarness.Mechanics.later, "the later operation ran");
-            assertJson(json("{\"contractId\": \"hello-world-request.v1\", \"payload\": {\"name\": \"Sidney\"}}"),
-                CarrierHarness.Mechanics.input, "the declared mapping binds the input");
-            assertEquals("ran", object(object(result.get("outcome")).get("result")).get("executed"), "executed");
-            InvocationBoot.CapabilityInputError refused = expectThrows(InvocationBoot.CapabilityInputError.class,
-                () -> compile(carrierHost, contract, false, json("{\"nome\": \"Sidney\"}"), declaredGraphSource(true)), "refused");
-            check(refused.getMessage().startsWith("CAPABILITY_INPUT_JSON_REJECTED"), refused.getMessage());
-        });
+        // The declared stop, a delivery without one, compile-only input (U13b) and
+        // the execution's input binding and refusal are the conformance suite
+        // command-delivery.v1, on the kernel's own compilation port.
 
         suite.run("the vocabulary and the contract a delivery does not carry are read through the port", () -> {
             CarrierHarness.Mechanics.reset();

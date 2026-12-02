@@ -104,8 +104,8 @@ public static class RuntimeConfiguration
                 declared["credentialVaultMaximumSecretBytes"]?.GetValue<int>() ?? config.CredentialVault.MaximumSecretBytes,
                 realizationId,
                 declared["credentialVaultLocatorBindings"]?.Deserialize<Dictionary<string, string>>() ?? config.CredentialVault.LocatorBindings),
-            declared["queryRowLimit"]?.GetValue<int>() ?? config.QueryRowLimit,
-            declared["requestTimeoutMs"]?.GetValue<int>() ?? config.RequestTimeoutMs,
+            DeclaredInteger(declared["queryRowLimit"]) ?? config.QueryRowLimit,
+            DeclaredInteger(declared["requestTimeoutMs"]) ?? config.RequestTimeoutMs,
             DeclaredChangeMode: declared["declaredChangeMode"]?.GetValue<string>() switch
             {
                 null => config.DeclaredChangeMode,
@@ -127,6 +127,13 @@ public static class RuntimeConfiguration
             Observation: declared.TryGetPropertyValue("observation", out var observation) ? ReadObservationBounds(observation) : null,
             Resident: declared.TryGetPropertyValue("resident", out var resident) ? ReadResidentBounds(resident) : null);
     }
+
+    // A declared read bound is an integer, as every kernel reads it; anything
+    // else refuses the file.
+    private static int? DeclaredInteger(JsonNode? declared) =>
+        declared is null ? null
+        : declared is JsonValue value && value.TryGetValue<int>(out var number) ? number
+        : throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
 
     /// <summary>
     /// The resident delivery's bounds are host data (R2): an absent member keeps

@@ -50,6 +50,9 @@
           "conformance-type"
         ]
       }
+    },
+    "sampling": {
+      "file": "conformance/corpus/delivery-observation-sampling/vectors.v1.json"
     }
   },
   "configurations": {
@@ -1399,6 +1402,578 @@
                 "verb": "compile",
                 "subject": "say-hello-world",
                 "stop": true
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DATABASE_COMMAND_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-absent-process-off",
+      "purpose": "delivery observation sampling corpus admission vector absent-process-off: the envelope's observation member is well formed or absent, so the envelope is admitted",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "object": "capability",
+              "verb": "compile",
+              "subject": "admission"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-absent-process-on",
+      "purpose": "delivery observation sampling corpus admission vector absent-process-on: the envelope's observation member is well formed or absent, so the envelope is admitted",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "object": "capability",
+              "verb": "compile",
+              "subject": "admission"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-sample-true",
+      "purpose": "delivery observation sampling corpus admission vector sample-true: the envelope's observation member is well formed or absent, so the envelope is admitted",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.2.observation"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "object": "capability",
+              "verb": "compile",
+              "subject": "admission"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-sample-true-with-ref",
+      "purpose": "delivery observation sampling corpus admission vector sample-true-with-ref: the envelope's observation member is well formed or absent, so the envelope is admitted",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.3.observation"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "object": "capability",
+              "verb": "compile",
+              "subject": "admission"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-sample-true-process-on",
+      "purpose": "delivery observation sampling corpus admission vector sample-true-process-on: the envelope's observation member is well formed or absent, so the envelope is admitted",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.4.observation"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "object": "capability",
+              "verb": "compile",
+              "subject": "admission"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-sample-false-process-on",
+      "purpose": "delivery observation sampling corpus admission vector sample-false-process-on: the envelope's observation member is well formed or absent, so the envelope is admitted",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.5.observation"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "object": "capability",
+              "verb": "compile",
+              "subject": "admission"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-sample-false-with-ref",
+      "purpose": "delivery observation sampling corpus admission vector sample-false-with-ref: the envelope's observation member is well formed or absent, so the envelope is admitted",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.6.observation"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "object": "capability",
+              "verb": "compile",
+              "subject": "admission"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-ref-at-bound",
+      "purpose": "delivery observation sampling corpus admission vector ref-at-bound: the envelope's observation member is well formed or absent, so the envelope is admitted",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.7.observation"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "object": "capability",
+              "verb": "compile",
+              "subject": "admission"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-malformed-not-object",
+      "purpose": "delivery observation sampling corpus admission vector malformed-not-object: the envelope's observation member is malformed, so the delivery protocol refuses the envelope",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.8.observation"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-malformed-null",
+      "purpose": "delivery observation sampling corpus admission vector malformed-null: the envelope's observation member is malformed, so the delivery protocol refuses the envelope",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.9.observation"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-malformed-array",
+      "purpose": "delivery observation sampling corpus admission vector malformed-array: the envelope's observation member is malformed, so the delivery protocol refuses the envelope",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.10.observation"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-malformed-sample-absent",
+      "purpose": "delivery observation sampling corpus admission vector malformed-sample-absent: the envelope's observation member is malformed, so the delivery protocol refuses the envelope",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.11.observation"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-malformed-sample-not-boolean",
+      "purpose": "delivery observation sampling corpus admission vector malformed-sample-not-boolean: the envelope's observation member is malformed, so the delivery protocol refuses the envelope",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.12.observation"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-malformed-unknown-member",
+      "purpose": "delivery observation sampling corpus admission vector malformed-unknown-member: the envelope's observation member is malformed, so the delivery protocol refuses the envelope",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.13.observation"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-malformed-ref-empty",
+      "purpose": "delivery observation sampling corpus admission vector malformed-ref-empty: the envelope's observation member is malformed, so the delivery protocol refuses the envelope",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.14.observation"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-malformed-ref-space",
+      "purpose": "delivery observation sampling corpus admission vector malformed-ref-space: the envelope's observation member is malformed, so the delivery protocol refuses the envelope",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.15.observation"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-malformed-ref-over-bound",
+      "purpose": "delivery observation sampling corpus admission vector malformed-ref-over-bound: the envelope's observation member is malformed, so the delivery protocol refuses the envelope",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.16.observation"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "observation-member-malformed-ref-not-string",
+      "purpose": "delivery observation sampling corpus admission vector malformed-ref-not-string: the envelope's observation member is malformed, so the delivery protocol refuses the envelope",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "admission"
+              },
+              "observation": {
+                "$document": "sampling",
+                "path": "admission.17.observation"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DELIVERY_PROTOCOL_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-retired-plan-only-member-is-refused",
+      "purpose": "the compile-only stop is declared on the operation row; a request that carries the retired planOnly member is outside the admitted request shape",
+      "configuration": {
+        "$configuration": "declared-compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "say-hello-world",
+                "planOnly": true
               }
             }
           },

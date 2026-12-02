@@ -13,3 +13,15 @@ DELIVERY_TYPE = "sfx-command-delivery.v1"
 OBSERVATION_MEMBER = "observation"
 ENVELOPE_ID_MEMBER = "envelopeId"
 ENVELOPE_ID_PATTERN = r"^[A-Za-z0-9._:-]{1,128}$"
+
+
+def transport_ground() -> dict[str, str]:
+    """The ground as the contract's transport member names it: the entry every
+    kernel offers, so each is held to the declared contract by one suite."""
+
+    return {
+        "deliveryType": DELIVERY_TYPE,
+        "observationMember": OBSERVATION_MEMBER,
+        "envelopeIdMember": ENVELOPE_ID_MEMBER,
+        "envelopeIdPattern": ENVELOPE_ID_PATTERN,
+    }
