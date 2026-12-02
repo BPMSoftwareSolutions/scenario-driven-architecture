@@ -26,8 +26,6 @@ languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs text eo
 languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs text eol=lf
 languages/typescript/runtimes/node/admitted-consumer-platform.mjs text eol=lf
 languages/typescript/runtimes/node/platform-effect-provider.mjs text eol=lf
-languages/typescript/runtimes/node/execute-bounded-process.conformance.test.mjs text eol=lf
-languages/typescript/runtimes/node/governed-http-effect-ports.conformance.test.mjs text eol=lf
 kernel/semantic-authority/consumer/sda-platform-capabilities.semantic-authority.json text eol=lf
 
 # Scenario Semantic Carrier validation admission binds provider, grammar,

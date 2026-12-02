@@ -36,6 +36,12 @@
       "question": "What does the admission answer for a value that is not a string?",
       "ruling": "false: an identity is a string, and no target coerces another value to one.",
       "rationale": "The entry only ever offers a command-line operand; the JSON entry must not admit what the CLI cannot carry."
+    },
+    {
+      "id": "the-expression-matches-the-whole-value",
+      "question": "Does an identity followed by a line terminator satisfy an expression anchored with $?",
+      "ruling": "No: the declared expression must match the whole value, so a trailing line terminator is refused on every target.",
+      "rationale": "Several regular-expression dialects let $ match before a final line terminator; the contract declares one identity grammar, and no entry may admit an operand another target refuses."
     }
   ],
   "vectors": [
@@ -206,6 +212,24 @@
           "input": {
             "object": "capability",
             "value": 7
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "identity-trailing-line-terminator-refused",
+      "purpose": "the expression must match the whole value, so a trailing line terminator is refused",
+      "configuration": {
+        "$configuration": "admitted"
+      },
+      "steps": [
+        {
+          "input": {
+            "object": "capability",
+            "value": "say-hello-world\n"
           },
           "expected": {
             "value": false

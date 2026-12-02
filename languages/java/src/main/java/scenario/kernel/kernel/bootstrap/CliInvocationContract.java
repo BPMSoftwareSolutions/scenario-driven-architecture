@@ -224,11 +224,11 @@ public final class CliInvocationContract {
 
     /**
      * Whether the declared identity expression for an addressed object admits a
-     * value, matched from the start of the value: the entry's subject admission,
+     * value, matched against all of the value: the entry's subject admission,
      * as a JSON answer. Only a string is an identity.
      */
     public static boolean declaredIdentityAdmitted(Map<String, Object> contract, Object objectName, Object value) {
-        return value instanceof String text && declaredIdentity(contract, objectName).matcher(text).lookingAt();
+        return value instanceof String text && declaredIdentity(contract, objectName).matcher(text).matches();
     }
 
     /** The contract's document rendering styles. */
