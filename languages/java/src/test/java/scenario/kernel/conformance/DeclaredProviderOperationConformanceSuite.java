@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import scenario.kernel.adapters.DeclaredProviderOperation;
+import scenario.kernel.adapters.JsonDocuments;
 import scenario.kernel.adapters.ProviderModules;
 import scenario.kernel.platform.SemanticExecutionGraphExecutionProvider;
 import scenario.kernel.platform.SemanticExecutionGraphScheduler;
@@ -46,6 +47,21 @@ public final class DeclaredProviderOperationConformanceSuite {
         Map<String, Object> forEach = object(json("conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"));
         Map<String, Object> configurationSource =
             object(json("conformance/execution-graph/fixtures/configuration-source.plan.v3.json"));
+
+        suite.run("json-text carries number spellings through a declared parameter", () -> {
+            String source = "[1e-05,1E+002,-0,0,-0.00,1.500,9223372036854775808]";
+            var numbers = (List<?>) JsonDocuments.parse(source);
+            var op = operation(List.of(Map.of("name", "text", "source", "input", "path", "", "encoding", "json-text")),
+                List.of(instruction("value", "text.toString", List.of())));
+            var provider = DeclaredProviderOperation.resolveDeclaredProvider(entry("number-text", op), Map.of(), context(null));
+            assertEquals(source, provider.execute(numbers, null).outcomeValue(), "source tokens");
+            assertEquals("[0.00001,1E+2,0,0,0.00,1.500,9223372036854775808]",
+                JsonDocuments.canonicalize(numbers), "canonical values");
+            assertEquals(0L, numbers.get(2), "integer arithmetic and equality");
+            assertEquals("0", JsonDocuments.compact(0L), "independent zero");
+            expectThrows(IllegalArgumentException.class, () -> JsonDocuments.parse("1e+-2"), "invalid exponent");
+            expectThrows(IllegalArgumentException.class, () -> JsonDocuments.parse("1\u0662"), "invalid JSON digit");
+        });
 
         suite.run("a carrier-shaped declared provider merges and runs a constructor operation", () -> {
             Map<String, Object> result = SemanticExecutionGraphExecutionProvider.executeSemanticExecutionGraph(
