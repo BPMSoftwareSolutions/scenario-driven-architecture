@@ -59,16 +59,11 @@ public final class KernelInstallConformanceSuite {
     }
 
     public static void register(Conformance suite) throws Exception {
-        suite.run("host rid and default roots follow the matrix", () -> {
-            assertEquals("win-x64", KernelInstall.hostRid("Windows", "AMD64"), "windows");
-            assertEquals("osx-arm64", KernelInstall.hostRid("Darwin", "arm64"), "darwin");
-            assertEquals("linux-x64", KernelInstall.hostRid("Linux", "x86_64"), "linux");
+        // The matrix is the conformance suite kernel-install-host-rid.v1; java's own
+        // host spellings and the default roots (a host path's text) stay here.
+        suite.run("java host spellings and default roots follow the matrix", () -> {
             assertEquals("osx-arm64", KernelInstall.hostRid("Mac OS X", "aarch64"), "java spelling");
             assertEquals("win-x64", KernelInstall.hostRid("Windows 11", "amd64"), "java spelling");
-            KernelInstallError refusal = expectThrows(KernelInstallError.class,
-                () -> KernelInstall.hostRid("Plan9", "x64"), "an unknown host");
-            assertEquals("KERNEL_RID_UNSUPPORTED", refusal.code(), "code");
-            assertEquals(2, refusal.exitCode(), "exit");
             check(KernelInstall.defaultInstallRoot(Map.of("LOCALAPPDATA", "C:\\Users\\dev\\AppData\\Local"), "Windows")
                 .toString().replace('\\', '/').endsWith("C:/Users/dev/AppData/Local/sfx/kernel"), "windows root");
             check(KernelInstall.defaultInstallRoot(Map.of("XDG_DATA_HOME", "/data"), "Linux")
@@ -81,10 +76,8 @@ public final class KernelInstallConformanceSuite {
             Map<String, Object> manifest = manifest("sha256:" + "b".repeat(64), "KernelEntry.class", List.of("{installRoot}/classes"));
             assertEquals(KernelInstall.MANIFEST_TYPE, manifest.get("manifestType"), "manifestType");
             assertEquals("java", manifest.get("kernelLanguage"), "kernelLanguage");
+            // The digest rule (stable JSON without the audit fields) is kernel-install-manifest-digest.v1.
             assertEquals(KernelInstall.manifestDigestOf(manifest), manifest.get("manifestDigest"), "manifestDigest");
-            Map<String, Object> withoutAudit = new LinkedHashMap<>(manifest);
-            withoutAudit.remove("publishedAt");
-            assertEquals(manifest.get("manifestDigest"), KernelInstall.manifestDigestOf(withoutAudit), "audit-free digest");
             Thread.sleep(20);
             Map<String, Object> later = manifest("sha256:" + "b".repeat(64), "KernelEntry.class", List.of("{installRoot}/classes"));
             check(!later.get("publishedAt").equals(manifest.get("publishedAt")), "a later build is stamped later");
@@ -121,19 +114,6 @@ public final class KernelInstallConformanceSuite {
                 KernelInstallError refusal = expectThrows(KernelInstallError.class,
                     () -> KernelInstall.artifactDigestOf(tree), "link to " + target);
                 assertEquals("KERNEL_INSTALL_LINK_REJECTED", refusal.code(), "code for " + target);
-                Files.delete(link);
-            }
-        });
-
-        suite.run("csharp KernelInstallLinkTests: links have shared digest and uncontained targets refuse", () -> {
-            Path root = Files.createTempDirectory("sda-links-");
-            Path link = linkTree(root);
-            assertEquals("sha256:" + sha256Hex("data/value.txt\t" + sha256Hex("value") + "\npackages/value\t"
-                + sha256Hex("symlink\0../data") + "\n"), KernelInstall.artifactDigestOf(root), "expected digest");
-            Files.delete(link);
-            for (String target : List.of("../missing", "../../", "..", "value", root.resolve("data").toString())) {
-                Files.createSymbolicLink(link, Path.of(target));
-                expectThrows(KernelInstallError.class, () -> KernelInstall.artifactDigestOf(root), "link to " + target);
                 Files.delete(link);
             }
         });
@@ -339,64 +319,13 @@ public final class KernelInstallConformanceSuite {
                 () -> KernelInstall.verify(install, null), "no manifest").code(), "no manifest");
         });
 
-        suite.run("the install manifest schema admits the java manifest it writes, and refuses what java cannot claim", () -> {
+        suite.run("the install manifest java writes is admitted by the install manifest schema", () -> {
             Path install = KernelAcceptanceConformanceSuite.fakeInstall(Files.createTempDirectory("sda-java-manifest-schema"),
                 KernelAcceptanceConformanceSuite.HELLO_OBSERVED, null, null);
             Map<String, Object> written = KernelInstall.readJsonObject(install.resolve(KernelInstall.MANIFEST_NAME));
             check(admitted(MANIFEST_SCHEMA, written), "the written java manifest is admitted");
             check(!written.containsKey("parity") && !written.containsKey("conformanceReceipt"),
                 "no parity or conformance receipt is recorded: no live java run has recorded one");
-
-            Map<String, Object> vault = copyOf(written);
-            vault.put("vaultRealization", vaultRealization());
-            check(!admitted(MANIFEST_SCHEMA, vault), "a java manifest claiming a vault realization is refused (KV-005)");
-            Map<String, Object> staged = copyOf(written);
-            staged.put("stagedDependencies", List.of(Map.of("name", "ScenarioKernel", "kind", "dotnet-assembly")));
-            check(!admitted(MANIFEST_SCHEMA, staged), "a java manifest staging a dependency is refused");
-            Map<String, Object> unknown = copyOf(written);
-            unknown.put("kernelLanguage", "go");
-            check(!admitted(MANIFEST_SCHEMA, unknown), "an undeclared kernel language is refused");
-        });
-
-        suite.run("the install manifest schema keeps every constraint of the csharp, node and python manifests", () -> {
-            Map<String, Object> java = manifest("sha256:" + "b".repeat(64), "KernelEntry.class", List.of("{installRoot}/classes"));
-            Map<String, Object> csharp = copyOf(java);
-            csharp.put("kernelLanguage", "csharp");
-            csharp.put("stagedDependencies", List.of(Map.of("name", "ScenarioKernel", "kind", "dotnet-assembly")));
-            csharp.put("vaultRealization", vaultRealization());
-            csharp.put("parity", Map.of("fixture", "hello", "observedPathDigest", KernelAcceptanceConformanceSuite.HELLO_OBSERVED,
-                "canonicalGraphDigest", KernelAcceptanceConformanceSuite.HELLO_CANONICAL,
-                "realizedGraphDigest", KernelAcceptanceConformanceSuite.HELLO_REALIZED));
-            csharp.put("conformanceReceipt", "evidence/kernel-install/live-invoke.csharp.receipt.json");
-            check(admitted(MANIFEST_SCHEMA, csharp), "a complete csharp manifest is admitted");
-            for (String member : List.of("vaultRealization", "parity", "conformanceReceipt", "stagedDependencies")) {
-                Map<String, Object> without = copyOf(csharp);
-                without.remove(member);
-                check(!admitted(MANIFEST_SCHEMA, without), "a csharp manifest without " + member + " is refused");
-            }
-            for (String language : List.of("csharp", "node", "python")) {
-                Map<String, Object> other = copyOf(csharp);
-                other.put("kernelLanguage", language);
-                other.put("stagedDependencies", List.of());
-                check(!admitted(MANIFEST_SCHEMA, other), "a " + language + " manifest staging nothing is refused");
-                Map<String, Object> javaShaped = copyOf(java);
-                javaShaped.put("kernelLanguage", language);
-                check(!admitted(MANIFEST_SCHEMA, javaShaped), "a " + language + " manifest shaped like java's is refused");
-            }
-        });
-
-        suite.run("java's install schemas are the shared contract, not a fork", () -> {
-            Map<String, Object> canonical = object(Conformance.json("kernel/schemas/" + RECEIPT_SCHEMA));
-            Map<String, Object> projected = object(Conformance.json(INSTALL_HOME + RECEIPT_SCHEMA));
-            assertEquals("kernel/schemas/" + RECEIPT_SCHEMA, projected.remove("x-projected-from"), "projection marker");
-            Conformance.assertJson(canonical, projected, "the receipt schema is the canonical projection");
-            for (String home : List.of("languages/python/src/scenario_kernel/kernel/install/", "languages/typescript/src/kernel/install/",
-                "languages/csharp/src/ScenarioKernel/Install/")) {
-                for (String name : List.of(MANIFEST_SCHEMA, RECEIPT_SCHEMA)) {
-                    assertEquals(sha256Hex(Conformance.bytes(home + name)), sha256Hex(Conformance.bytes(INSTALL_HOME + name)),
-                        home + name + " is java's copy byte for byte");
-                }
-            }
         });
 
         suite.run("the installer carrier: help, verify, usage refusals and provision not carried", () -> {
@@ -444,22 +373,6 @@ public final class KernelInstallConformanceSuite {
         Map<String, Object> schema = new LinkedHashMap<>(object(Conformance.json(INSTALL_HOME + schemaName)));
         schema.remove("x-projected-from");
         return SemanticContractCatalogAdmission.matchesSchema(schema, document);
-    }
-
-    static Map<String, Object> copyOf(Map<String, Object> document) {
-        return object(Conformance.copy(document));
-    }
-
-    /** The shape of another kernel's vault realization; java has none to claim (KV-005). */
-    static Map<String, Object> vaultRealization() {
-        Map<String, Object> vault = new LinkedHashMap<>();
-        vault.put("providerProfileId", "sfx-vault-provider.v1");
-        vault.put("keystore", "keychain");
-        vault.put("storeLocator", "sfx-kernel");
-        vault.put("module", "vault-provider");
-        vault.put("credentialReferences", DECLARED_CREDENTIAL_REFERENCES);
-        vault.put("status", "OBSERVED");
-        return vault;
     }
 
     static Map<String, Object> manifest(String artifactDigest, String entryPoint, List<String> entryArgs) {

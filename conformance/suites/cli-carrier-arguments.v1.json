@@ -1,0 +1,339 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/cli-carrier-arguments.v1",
+  "operation": "sda-kernel-carrier-arguments.v1",
+  "subject": {
+    "meaning": "The entry's carrier grammar: an argument vector read against the declared operation vocabulary and the CLI invocation contract into the operation it selects and the request it carries, or the usage refusal of the first rule it breaks.",
+    "rules": [
+      "The object and verb select a declared row through the contract's declared resolution; a verb no row declares is refused COMMAND_REJECTED.",
+      "A row that declares a subject takes exactly one admitted identity; anything else is a USAGE_ERROR.",
+      "The literal --input value is the delivery's, never the request's.",
+      "An observation row receives the contract's default or trace altitudes; --trace or --observation-altitude on any other row is OPTION_NOT_APPLICABLE.",
+      "The option surface refuses misuse before any vocabulary is consulted: an unknown option, a value option without its value, mutually exclusive deliveries and operands beside an envelope delivery are USAGE_ERROR, and a timeout below one is INVALID_TIMEOUT."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "observe": [
+    "verb",
+    "request",
+    "values.json"
+  ],
+  "documents": {
+    "contract": {
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    }
+  },
+  "configurations": {
+    "declared": {
+      "operations": {
+        "operations": {
+          "invoke": {
+            "object": "capability",
+            "subject": true,
+            "input": "required",
+            "inputType": true,
+            "display": true
+          },
+          "observe": {
+            "object": "capability",
+            "subject": true,
+            "input": "required",
+            "inputType": true,
+            "display": true,
+            "observationAltitudes": true,
+            "formats": true
+          }
+        },
+        "defaultView": "meaning",
+        "defaultFormat": "text"
+      },
+      "contract": {
+        "$document": "contract"
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "exits-ride-the-entry",
+      "question": "Each refusal carries the exit the entry returns for it (2 for every refusal here). Where is that exit held?",
+      "ruling": "Refusals compare by code; the exit is a value of the entry run, held by the kernel-entry suite where the entry returns it.",
+      "rationale": "A refusal crosses the bridge as its code and message; an exit is the entry's return value, not a member of the refusal."
+    },
+    {
+      "id": "observed-members",
+      "question": "Each kernel's parsed carrier carries members of its own (the raw option values, positionals, the resolved vocabulary). Which members are compared?",
+      "ruling": "The selected verb, the request and the --json flag.",
+      "rationale": "Those are what the grammar declares; the rest is each kernel's own working state."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-declared-row-selects-its-request",
+      "purpose": "a declared row with a subject reads one identity; the literal input stays the delivery's and the --json flag is read",
+      "configuration": {
+        "$configuration": "declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "capability",
+              "invoke",
+              "say-hello-world",
+              "--input",
+              "{}",
+              "--json"
+            ]
+          },
+          "expected": {
+            "value": {
+              "verb": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "say-hello-world"
+              },
+              "values.json": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "trace-selects-the-declared-trace-altitudes",
+      "purpose": "an observation row under --trace carries the contract's trace altitudes",
+      "configuration": {
+        "$configuration": "declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "capability",
+              "observe",
+              "say-hello-world",
+              "--input",
+              "{}",
+              "--trace"
+            ]
+          },
+          "expected": {
+            "value": {
+              "verb": "observe",
+              "request": {
+                "object": "capability",
+                "verb": "observe",
+                "subject": "say-hello-world",
+                "observationAltitudes": {
+                  "$document": "contract",
+                  "path": "traceObservationAltitudes"
+                }
+              },
+              "values.json": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-observation-row-defaults-to-the-declared-altitudes",
+      "purpose": "an observation row without --trace carries the contract's default altitudes",
+      "configuration": {
+        "$configuration": "declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "capability",
+              "observe",
+              "say-hello-world"
+            ]
+          },
+          "expected": {
+            "value": {
+              "verb": "observe",
+              "request": {
+                "object": "capability",
+                "verb": "observe",
+                "subject": "say-hello-world",
+                "observationAltitudes": {
+                  "$document": "contract",
+                  "path": "defaultObservationAltitudes"
+                }
+              },
+              "values.json": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "trace-on-a-row-that-observes-nothing",
+      "purpose": "--trace applies only to observation rows",
+      "configuration": {
+        "$configuration": "declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "capability",
+              "invoke",
+              "say-hello-world",
+              "--trace"
+            ]
+          },
+          "expected": {
+            "refusal": "OPTION_NOT_APPLICABLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-subject-row-without-its-identity",
+      "purpose": "a row that declares a subject refuses a command without one",
+      "configuration": {
+        "$configuration": "declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "capability",
+              "invoke"
+            ]
+          },
+          "expected": {
+            "refusal": "USAGE_ERROR"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-verb-is-refused-by-its-absence",
+      "purpose": "no declared row selects the verb",
+      "configuration": {
+        "$configuration": "declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "capability",
+              "fly",
+              "say-hello-world"
+            ]
+          },
+          "expected": {
+            "refusal": "COMMAND_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unknown-option",
+      "purpose": "an option the carrier does not offer is a usage error",
+      "configuration": {
+        "$configuration": "declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--not-an-option"
+            ]
+          },
+          "expected": {
+            "refusal": "USAGE_ERROR"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-value-option-without-its-value",
+      "purpose": "a value option at the end of the vector has no value",
+      "configuration": {
+        "$configuration": "declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "capability",
+              "invoke",
+              "--input"
+            ]
+          },
+          "expected": {
+            "refusal": "USAGE_ERROR"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mutually-exclusive-deliveries",
+      "purpose": "one process serves one envelope or many, never both",
+      "configuration": {
+        "$configuration": "declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--stdin-envelope",
+              "--resident-envelopes"
+            ]
+          },
+          "expected": {
+            "refusal": "USAGE_ERROR"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-envelope-carries-its-command",
+      "purpose": "an envelope delivery takes no operands",
+      "configuration": {
+        "$configuration": "declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--stdin-envelope",
+              "capability"
+            ]
+          },
+          "expected": {
+            "refusal": "USAGE_ERROR"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-timeout-below-one",
+      "purpose": "the delivery timeout is a positive integer",
+      "configuration": {
+        "$configuration": "declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--stdin-envelope",
+              "--timeout",
+              "0"
+            ]
+          },
+          "expected": {
+            "refusal": "INVALID_TIMEOUT"
+          }
+        }
+      ]
+    }
+  ]
+}

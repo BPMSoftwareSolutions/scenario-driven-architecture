@@ -9,9 +9,6 @@ dependencies = ["pyodbc>=5.0", "pymysql>=1.1", "cryptography>=42.0"]
 dev = ["mypy>=1.10", "pytest>=8.0"]
 
 [tool.pytest.ini_options]
-markers = [
-    "generated: exercises a tools/projection/ generated kernel, not the hand-written one — excluded from the admission-blocking behavioral conformance run (see observes-behavioral-conformance.js's python RUNNERS entry) via `-m \"not generated\"`.",
-]
 
 [tool.mypy]
 python_version = "3.11"

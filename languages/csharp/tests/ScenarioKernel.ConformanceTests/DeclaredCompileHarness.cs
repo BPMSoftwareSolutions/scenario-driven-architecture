@@ -4,13 +4,10 @@ using ScenarioKernel.Bootstrap;
 namespace ScenarioKernel.ConformanceTests;
 
 /// <summary>
-/// The declared compile-only boot seam (U3), shared by the canonical-graph
-/// host-invariance tests and the graph-symbol-table tests (P0): the declared
-/// compile command through CommandCarrier, stub declared reads that return a
-/// fixture's sources as graph_source, and the per-host environment switch.
-/// Callers that switch hosts join the non-parallel
-/// CanonicalGraphHostInvarianceTests.CollectionName collection, because the
-/// switch mutates process environment.
+/// The declared compile-only boot seam (U3) the remaining native delivery tests
+/// share: stub declared reads that return a fixture's sources as graph_source,
+/// the compile vocabulary and the declared contract. The seam itself, on every
+/// host, is the conformance suite conformance/suites/command-delivery.v1.json.
 /// </summary>
 internal static class DeclaredCompileHarness
 {
@@ -26,43 +23,6 @@ internal static class DeclaredCompileHarness
         "sha256:0000000000000000000000000000000000000000000000000000000000000000";
     private const string SessionViewDefinitionDigest =
         "sha256:1111111111111111111111111111111111111111111111111111111111111111";
-
-    private static readonly string[] HostEnvironmentMembers =
-        ["USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA", "XDG_DATA_HOME", "LANG", "LC_ALL"];
-
-    internal static async Task<JsonObject> RunCompileCommandAsync(
-        JsonObject sources, JsonObject host, JsonNode? input, JsonObject vocabulary)
-    {
-        var dataAccess = await DeclaredDataAccessAsync(sources, RunDeclaredGraphSource());
-        return await InHostEnvironmentAsync(host, () => CommandCarrier.ExecuteDatabaseCommandAsync(
-            CompileEnvelope(CapabilityId(sources), input),
-            RepositoryPaths.RepositoryRoot,
-            dataAccess,
-            new ReadSessionEvidence(),
-            new ReadQuerySession(null!, null!, new JsonObject(), queryRowLimit: 1000),
-            vocabulary));
-    }
-
-    private static JsonObject CompileEnvelope(string capabilityId, JsonNode? input)
-    {
-        var request = new JsonObject
-        {
-            ["object"] = "capability",
-            ["verb"] = "compile",
-            ["subject"] = capabilityId
-        };
-        if (input is not null)
-        {
-            request["input"] = input.DeepClone();
-            request["inputType"] = "json";
-        }
-        return new JsonObject
-        {
-            ["deliveryType"] = "sfx-command-delivery.v1",
-            ["operation"] = "capability compile",
-            ["request"] = request
-        };
-    }
 
     internal static JsonObject CompileVocabulary() => new()
     {
@@ -97,25 +57,6 @@ internal static class DeclaredCompileHarness
         sources["capability"]?["rootScenarioId"]?.GetValue<string>()
         ?? sources["rootScenarioId"]?.GetValue<string>()
         ?? throw new InvalidOperationException("ROOT_SCENARIO_ID_NOT_DECLARED");
-
-    // The vector's hostSwitch: set the host's environment before the run and
-    // restore it after, so no host fact crosses between runs.
-    internal static async Task<T> InHostEnvironmentAsync<T>(JsonObject host, Func<Task<T>> body)
-    {
-        var saved = HostEnvironmentMembers.ToDictionary(name => name, Environment.GetEnvironmentVariable);
-        try
-        {
-            foreach (var name in HostEnvironmentMembers) Environment.SetEnvironmentVariable(name, null);
-            if (host["environment"] is JsonObject environment)
-                foreach (var member in environment)
-                    Environment.SetEnvironmentVariable(member.Key, member.Value?.GetValue<string>());
-            return await body();
-        }
-        finally
-        {
-            foreach (var (name, value) in saved) Environment.SetEnvironmentVariable(name, value);
-        }
-    }
 
     // The declared compile-only boot seam: the capability-authority read
     // returns the fixture's sources as graph_source, and the run-declared-graph

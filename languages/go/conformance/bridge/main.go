@@ -45,6 +45,8 @@ var exports = map[string]any{
 	"platform.LoadTransformationProgram":     platform.LoadTransformationProgram,
 	"platform.CompileSemanticExecutionGraph": platform.CompileSemanticExecutionGraph,
 	"bytes.NewBufferString":                  bytes.NewBufferString,
+	"platform.ExecuteScenario":               platform.ExecuteScenario,
+	"platform.ExecuteGeneratedScenario":      platform.ExecuteGeneratedScenario,
 	"io.Copy":                                io.Copy,
 	"math.Pi":                                math.Pi,
 	"os.ReadFile":                            os.ReadFile,

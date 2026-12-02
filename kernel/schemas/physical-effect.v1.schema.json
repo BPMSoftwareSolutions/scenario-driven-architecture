@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/physical-effect.v1.schema.json",
+  "title": "SDA physical effect record v1",
+  "description": "The record a physical cell's graph-issued execution context emits to its effect sink after a declared physical effect ran: the effect's identity (the cell execution and the primitive profile it invoked), the provider profile the cell is bound to, and the canonical digests of the effect's input and outcome. It carries digests, never the effect's input or outcome. An effect the context did not issue (an undeclared primitive profile, a cell that is not physical) is refused before it runs and emits nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["effectId", "primitiveProfileId", "cellExecutionId", "providerProfileId", "inputDigest", "outcomeDigest"],
+  "properties": {
+    "effectId": { "type": "string", "minLength": 1 },
+    "primitiveProfileId": { "type": "string", "minLength": 1 },
+    "cellExecutionId": { "type": "string", "minLength": 1 },
+    "providerProfileId": { "type": "string", "minLength": 1 },
+    "inputDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" },
+    "outcomeDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" }
+  },
+  "examples": [
+    {
+      "effectId": "execution:graph:effect:cell:physical:write:1:primitive:write.v1",
+      "primitiveProfileId": "primitive:write.v1",
+      "cellExecutionId": "execution:graph:effect:cell:physical:write:1",
+      "providerProfileId": "provider:write.v1",
+      "inputDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "outcomeDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ]
+}

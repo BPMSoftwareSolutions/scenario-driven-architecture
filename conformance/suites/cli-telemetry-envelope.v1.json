@@ -1,0 +1,48 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/cli-telemetry-envelope.v1",
+  "operation": "sda-kernel-cli-telemetry-envelope.v1",
+  "subject": {
+    "meaning": "The delivery the carrier sends, in a sampled delivery's own session, to resolve the declared observation telemetry: the contract's delivery type and its observationTelemetry operation and request."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "contract": {
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "the-telemetry-delivery-is-the-contracts",
+      "purpose": "every member of the telemetry delivery is read from the contract",
+      "steps": [
+        {
+          "input": {
+            "contract": {
+              "$document": "contract"
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": {
+                "$document": "contract",
+                "path": "deliveryType"
+              },
+              "operation": {
+                "$document": "contract",
+                "path": "observationTelemetry.operation"
+              },
+              "request": {
+                "$document": "contract",
+                "path": "observationTelemetry.request"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

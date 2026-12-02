@@ -1,0 +1,178 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/root-admission-emission.v1",
+  "operation": "sda-kernel-root-admission-emission.v1",
+  "subject": {
+    "meaning": "The root admission emitter at plan capture: from a captured plan state it emits each of the root's admission facts once, stamped, and answers whether it emitted; a nested child, and a state without a compiled graph, emit nothing.",
+    "authority": [
+      "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "graph": {
+      "file": "conformance/execution-graph/fixtures/graph-compilation-host-locator.canonical-graph.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "emissions-by-order",
+      "question": "How is what the root admission emitter emits held, when each emission is stamped with the emission instant?",
+      "ruling": "By whether it emits and how often, through sequence; a call that emits nothing also declares observed {}. The records it emits are root-admission-facts.v1, through the entry the emitter emits from. The stamp it applies is execution-fact-stamp.v1. The emitted members are not compared: a fact without an observed-at instant takes the emission instant as occurredAt, a wall-clock reading, and the driver compares an emission whole.",
+      "rationale": "Instants are clock readings, not conformance outcomes, until the clock is a host port.",
+      "evidence": "csharp is the one kernel with the root admission emitter as a standalone emitter; java, python and node emit the same records inline in their boots, so they are not embodied here."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-root-emits-its-ingress-capture",
+      "purpose": "A root without a trusted decision emits one fact.",
+      "steps": [
+        {
+          "input": {
+            "planState": {
+              "canonicalGraph": {
+                "$document": "graph"
+              }
+            },
+            "rootExecutionId": null,
+            "trustedDecision": null
+          },
+          "expected": {
+            "value": true,
+            "sequence": [
+              "emit"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-verified-session-emits-its-correlation-capture-beside-it",
+      "purpose": "A root whose decision verified a session emits two facts.",
+      "steps": [
+        {
+          "input": {
+            "planState": {
+              "canonicalGraph": {
+                "$document": "graph"
+              }
+            },
+            "rootExecutionId": null,
+            "trustedDecision": {
+              "disposition": "allow",
+              "reason": "TRUSTED_INVOCATION_ALLOWED",
+              "contextRef": "context:envelope-capture",
+              "subject": "subject:envelope",
+              "session": "session:envelope-capture",
+              "issuer": "https://identity.example.test",
+              "audience": "sda-public-api",
+              "issuedAt": "2026-10-14T00:00:00.000Z",
+              "expiresAt": "2026-10-14T01:00:00.000Z",
+              "revocation": "active",
+              "namespace": null,
+              "capabilityId": "envelope",
+              "scenarioId": null,
+              "operation": "invoke",
+              "authorityGeneration": "generation:envelope",
+              "requestDigest": "sha256:e88b544bd1ccb1a4c52ecdfc8782de3d9946e3237d15bab8311fa771f6544d0f",
+              "budgets": {
+                "effects": 1,
+                "steps": 2,
+                "timeMs": 60000
+              },
+              "delegated": null,
+              "policy": {
+                "policyId": "policy:envelope",
+                "revision": "1"
+              },
+              "decidedAt": "2026-10-14T00:30:00.000Z",
+              "decisionRef": "sha256:c3ea4993fb1677bc9f8fc25dad04a0cf5e4652903f6da89fdb17a062364e3b36"
+            }
+          },
+          "expected": {
+            "value": true,
+            "sequence": [
+              "emit",
+              "emit"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-nested-child-emits-nothing",
+      "purpose": "A nested child emits neither capture, even holding a verified decision.",
+      "steps": [
+        {
+          "input": {
+            "planState": {
+              "canonicalGraph": {
+                "$document": "graph"
+              }
+            },
+            "rootExecutionId": "nested:execution:graph:parent:cell:invoke:1",
+            "trustedDecision": {
+              "disposition": "allow",
+              "reason": "TRUSTED_INVOCATION_ALLOWED",
+              "contextRef": "context:envelope-capture",
+              "subject": "subject:envelope",
+              "session": "session:envelope-capture",
+              "issuer": "https://identity.example.test",
+              "audience": "sda-public-api",
+              "issuedAt": "2026-10-14T00:00:00.000Z",
+              "expiresAt": "2026-10-14T01:00:00.000Z",
+              "revocation": "active",
+              "namespace": null,
+              "capabilityId": "envelope",
+              "scenarioId": null,
+              "operation": "invoke",
+              "authorityGeneration": "generation:envelope",
+              "requestDigest": "sha256:e88b544bd1ccb1a4c52ecdfc8782de3d9946e3237d15bab8311fa771f6544d0f",
+              "budgets": {
+                "effects": 1,
+                "steps": 2,
+                "timeMs": 60000
+              },
+              "delegated": null,
+              "policy": {
+                "policyId": "policy:envelope",
+                "revision": "1"
+              },
+              "decidedAt": "2026-10-14T00:30:00.000Z",
+              "decisionRef": "sha256:c3ea4993fb1677bc9f8fc25dad04a0cf5e4652903f6da89fdb17a062364e3b36"
+            }
+          },
+          "expected": {
+            "value": false,
+            "observed": {},
+            "sequence": []
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-uncompiled-state-emits-nothing",
+      "purpose": "A plan state without a compiled graph emits nothing.",
+      "steps": [
+        {
+          "input": {
+            "planState": {
+              "input": "uncompiled"
+            },
+            "rootExecutionId": null,
+            "trustedDecision": null
+          },
+          "expected": {
+            "value": false,
+            "observed": {},
+            "sequence": []
+          }
+        }
+      ]
+    }
+  ]
+}

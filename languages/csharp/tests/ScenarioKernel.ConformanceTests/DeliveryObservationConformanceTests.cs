@@ -9,9 +9,10 @@ namespace ScenarioKernel.ConformanceTests;
 /// <summary>
 /// The shared delivery observation sampling corpus
 /// (conformance/corpus/delivery-observation-sampling/vectors.v1.json): the
-/// admission decision and the envelope refusal (S1, S10), the member's own
-/// well-formedness running in the conformance suite
-/// delivery-observation-well-formed.v1; the frames,
+/// admission decision (S1) is the conformance suite
+/// delivery-observation-admission.v1, the envelope refusal (S10)
+/// cli-envelope-admission.v1 and the member's own well-formedness
+/// delivery-observation-well-formed.v1; what remains: the frames,
 /// counts, result lines and exits of resident deliveries through the real
 /// observation channel (S2-S8); and the channel's asynchronous emission with a
 /// stalled writer: execution and results never wait, a full queue drops and
@@ -70,39 +71,6 @@ public sealed class DeliveryObservationConformanceTests
                 return written.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
                     .Select(line => JsonNode.Parse(line["SFX_OBSERVATION ".Length..])!.AsObject())
                     .ToList();
-        }
-    }
-
-    [Fact]
-    public void Admission_vectors_decide_the_delivery_its_sink_and_its_frames()
-    {
-        foreach (var vector in Vectors("admission"))
-        {
-            var id = vector["vectorId"]!.GetValue<string>();
-            var expect = vector["expect"]!.AsObject();
-            var envelope = CompileEnvelope("admission", vector);
-            var decision = DeliveryObservation.Admit(
-                envelope, vector["processObservation"]!.GetValue<bool>(), new CollectingChannel());
-
-            Assert.True(expect["sampled"]!.GetValue<bool>() == decision.Sampled, id);
-            Assert.True(expect["framed"]!.GetValue<bool>() == decision.Framed, id);
-            Assert.True(expect["ref"]?.GetValue<string>() == decision.Reference, id);
-            Assert.True(decision.Sampled == (decision.Observe is not null), id);
-        }
-    }
-
-    [Fact]
-    public void Envelope_validation_refuses_exactly_the_malformed_members()
-    {
-        var vocabulary = DeclaredCompileHarness.CompileVocabulary();
-        foreach (var vector in Vectors("admission"))
-        {
-            var id = vector["vectorId"]!.GetValue<string>();
-            var refused = Record.Exception(() => CommandCarrier.Validate(CompileEnvelope("admission", vector), vocabulary, DeclaredCompileHarness.CliInvocationContract()));
-            if (vector["expect"]!["wellFormed"] is JsonValue wellFormed && !wellFormed.GetValue<bool>())
-                Assert.True(refused is DatabaseCommandRejectedException { Message: "DELIVERY_PROTOCOL_REJECTED" }, id);
-            else
-                Assert.True(refused is null, $"{id}: {refused?.Message}");
         }
     }
 

@@ -44,6 +44,22 @@ public final class DeliveryLifetime implements Consumer<AutoCloseable> {
         for (int index = pending.size() - 1; index >= 0; index--) run(pending.get(index));
     }
 
+    /**
+     * One delivery's lifetime at the JSON boundary (D18): a provider registers
+     * one release per name, calling {@code release} with it; the kernel ends the
+     * delivery {@code endings} times; a provider then registers the late names.
+     * The releases' calls are what the delivery did.
+     */
+    public static Object receipt(List<Object> registered, int endings, List<Object> registeredAfterEnd, Consumer<String> release) {
+        DeliveryLifetime lifetime = new DeliveryLifetime();
+        for (Object name : registered == null ? List.of() : registered) lifetime.accept(() -> release.accept(String.valueOf(name)));
+        for (int ending = 0; ending < endings; ending++) lifetime.end();
+        for (Object name : registeredAfterEnd == null ? List.of() : registeredAfterEnd) {
+            lifetime.accept(() -> release.accept(String.valueOf(name)));
+        }
+        return null;
+    }
+
     private static void run(AutoCloseable release) {
         try {
             release.close();

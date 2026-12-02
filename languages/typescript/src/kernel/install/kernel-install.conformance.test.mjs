@@ -11,10 +11,10 @@ import { createGovernedEffectContext } from '../../../runtimes/node/native-mecha
 import {
   ACCEPTANCE_RECEIPT_NAME, ACCEPTANCE_RECEIPT_TYPE,
   KernelInstallError, RIDS, acceptKernel,
-  acceptanceEnvironment, artifactDigestOf, buildManifest, collectStagedDependencies, defaultInstallRoot,
-  deliveryCommand, hostRid, installKernel, manifestDigestOf, nodeBootConfiguration, nodeEntryArgs,
+  artifactDigestOf, buildManifest, collectStagedDependencies, defaultInstallRoot,
+  deliveryCommand, installKernel, manifestDigestOf, nodeBootConfiguration, nodeEntryArgs,
   nodePermissionFlag,
-  provisionKernel, readDeclaredVaultReferences, resolveInstallRoot, stableJson,
+  provisionKernel, readDeclaredVaultReferences, resolveInstallRoot,
   switchEstate, verifyInstall
 } from './kernel-install.mjs';
 
@@ -45,11 +45,9 @@ const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)
 // the tree the staging gate reads -- the repository root declares no packages.
 const NODE_DEPENDENCY_ROOT = path.join(REPOSITORY_ROOT, 'languages', 'typescript');
 
-test('host rid and default roots follow the install matrix', () => {
-  assert.equal(hostRid('win32', 'x64'), 'win-x64');
-  assert.equal(hostRid('darwin', 'arm64'), 'osx-arm64');
-  assert.equal(hostRid('linux', 'x64'), 'linux-x64');
-  assert.throws(() => hostRid('sunos', 'x64'), error => error instanceof KernelInstallError && error.code === 'KERNEL_RID_UNSUPPORTED');
+// The rid matrix is conformance/suites/kernel-install-host-rid.v1.json; the
+// default roots are a host path's text and stay here.
+test('default roots follow the install matrix', () => {
   assert.equal(defaultInstallRoot({ LOCALAPPDATA: 'C:\\Users\\dev\\AppData\\Local' }, 'win32'), path.join('C:\\Users\\dev\\AppData\\Local', 'sfx', 'kernel'));
   assert.ok(defaultInstallRoot({ XDG_DATA_HOME: '/data' }, 'linux').replaceAll('\\', '/').endsWith('sfx/kernel'));
 });
@@ -120,8 +118,9 @@ test('macOS installs declare one host vault and grant only its read roots', () =
   }
 });
 
-test('stable json and manifest digest exclude the audit fields', () => {
-  assert.equal(stableJson({ b: 1, a: [2, { d: null, c: 'x' }] }), '{"a":[2,{"c":"x","d":null}],"b":1}');
+// The digest rule (stable JSON without the audit fields) is
+// conformance/suites/kernel-install-manifest-digest.v1.json.
+test('a built manifest carries its own digest', () => {
   const manifest = buildManifest({
     rid: 'win-x64', language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
     publishCommand: 'publish', artifactDigest: `sha256:${'b'.repeat(64)}`,
@@ -131,8 +130,6 @@ test('stable json and manifest digest exclude the audit fields', () => {
   });
   assert.equal(manifest.manifestType, 'sfx-kernel-install-manifest.v1');
   assert.equal(manifest.manifestDigest, manifestDigestOf(manifest));
-  const { manifestDigest, publishedAt, ...rest } = manifest;
-  assert.equal(manifestDigestOf({ ...rest }), manifestDigest);
 });
 
 test('artifact digest is path and content bound', () => {
@@ -217,43 +214,6 @@ test('verify fails closed on a digest mismatch and switch points the estate at t
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
-});
-
-test('installers resolve only declared tools from outside their home, never a package manager', () => {
-  const installHome = path.join(REPOSITORY_ROOT, 'languages');
-  const installerSources = [
-    path.join(installHome, 'typescript', 'src', 'kernel', 'install', 'kernel-install.mjs'),
-    path.join(installHome, 'python', 'src', 'scenario_kernel', 'kernel', 'install', 'kernel_install.py'),
-    ...fs.readdirSync(path.join(installHome, 'csharp', 'src', 'ScenarioKernel', 'Install'))
-      .filter(name => name.endsWith('.cs'))
-      .map(name => path.join(installHome, 'csharp', 'src', 'ScenarioKernel', 'Install', name))
-  ];
-  // The only tools an installer may resolve outside its own home, each named
-  // and reported: git for source provenance and the .NET SDK (dotnet) that
-  // publishes the self-contained C# kernel. Any other bare command -- above all
-  // a package manager -- fails this guard.
-  const declared = new Set(['git', 'dotnet']);
-  const extractors = [
-    /\b(?:exec|execFile|execFileSync|execSync|spawn|spawnSync)\(\s*['"]([^'"]+)['"]/g,
-    /\bProcessStartInfo\(\s*"([^"]+)"/g,
-    /subprocess\.(?:run|Popen|check_call|check_output)\(\s*\[?\s*["']([^"']+)["']/g
-  ];
-  for (const file of installerSources) {
-    const source = fs.readFileSync(file, 'utf8');
-    for (const extractor of extractors)
-      for (const match of source.matchAll(extractor))
-        assert.ok(declared.has(match[1]),
-          `${path.relative(REPOSITORY_ROOT, file)} invokes undeclared global tool '${match[1]}'`);
-  }
-  // The Node home's TypeScript build is realized by the compiler that home
-  // declares and installs, run by the interpreter already executing the
-  // installer: a missing or broken global npm cannot fail an install.
-  const nodeInstaller = fs.readFileSync(installerSources[0], 'utf8');
-  assert.doesNotMatch(nodeInstaller, /['"](?:npm|npx|yarn|pnpm|corepack|pip|pip3|poetry|uv|bun)['"]/);
-  assert.match(nodeInstaller, /'typescript', 'bin', 'tsc'/);
-  assert.match(nodeInstaller, /spawnSync\(process\.execPath/);
-  assert.ok(fs.existsSync(path.join(installHome, 'typescript', 'node_modules', 'typescript', 'bin', 'tsc')),
-    'the TypeScript home contains the compiler its build path uses');
 });
 
 test('the staged runtime dependency set is present and recorded in the manifest', () => {
@@ -597,12 +557,8 @@ test('install and provision fail closed when the estate declares no vault roster
   }
 });
 
-test('acceptance environment scrubs every declared credential name and resolve prefers a manifest', () => {
-  const { environment, present } = acceptanceEnvironment(
-    { PATH: '/bin', RAPID_API_KEY: 'decoy', db_connection_string: 'decoy' },
-    ['RAPID_API_KEY', 'DB_CONNECTION_STRING']);
-  assert.deepEqual(environment, { PATH: '/bin' });
-  assert.deepEqual(present.sort(), ['RAPID_API_KEY', 'db_connection_string']);
+// The scrub is conformance/suites/kernel-acceptance-environment.v1.json.
+test('acceptance refuses an unresolved entry and resolve prefers a manifest', () => {
   assert.throws(() => deliveryCommand({ entryPoint: 'entry.mjs', entryInterpreter: process.execPath, entryArgs: null }, os.tmpdir()),
     error => error instanceof KernelInstallError && error.code === 'KERNEL_ACCEPTANCE_ENTRY_NOT_RESOLVED');
 

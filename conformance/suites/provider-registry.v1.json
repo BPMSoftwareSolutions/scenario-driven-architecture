@@ -1,0 +1,210 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/provider-registry.v1",
+  "operation": "sda-kernel-provider-registry.v1",
+  "subject": {
+    "meaning": "The host owns the provider registry (ADR-0018): each kernel reads its built-in language registry and merges the host provider authority over it. A host entry is added, never a silent override: a profile, mechanic rule or port the registry already holds is a conflict (PROVIDER_AUTHORITY_DUPLICATE), and a host authority that cannot be read is named (PROVIDER_AUTHORITY_NOT_FOUND). Each vector's host authority is the file provider-authority.json in its fresh directory host.",
+    "authority": [
+      "docs/decisions/0018-no-code-platform-only-language-resolvers.md",
+      "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
+      "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
+      "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "observe": [
+    "declaredProviders"
+  ],
+  "decisions": [
+    {
+      "id": "the-built-in-registries-are-each-languages",
+      "question": "Each kernel reads its own built-in registry (its language's modules and exports). What of a merged registry is compared?",
+      "ruling": "The section the host adds to: declaredProviders, which no built-in registry declares, so the merged section is the host's entries in order. The built-in sections differ by language and are data, held by their documents.",
+      "rationale": "The merge is the kernel's; the built-in catalog is per-language authority."
+    },
+    {
+      "id": "the-provider-requirements-rule-is-held-by-its-duplicate",
+      "question": "Every built-in registry binds the provider-requirements port by its overlay rule (mechanicId sda-kernel-provider-requirements.v1). How is that held when the overlay sections differ by language?",
+      "ruling": "A host overlay rule for that mechanic is refused as a duplicate in every kernel, which it is only while the built-in registry holds a rule for it.",
+      "rationale": "Index-based observation cannot find one rule among sections of different lengths; the duplicate refusal names the rule without restating the section."
+    },
+    {
+      "id": "refusals-compare-by-code",
+      "question": "PROVIDER_AUTHORITY_NOT_FOUND names the host authority's path. Why compare by code?",
+      "ruling": "The path is the vector's fresh directory, different in every run; the duplicate refusals name the identity after the same code in every kernel.",
+      "rationale": "A suite compares one way for all its vectors."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-host-authority-adds-its-declared-providers",
+      "purpose": "The host's declaredProviders are the merged registry's, in the host's order.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "declaredProviders": [
+                  {
+                    "providerProfileId": "host-declared-python.v1",
+                    "language": "python",
+                    "module": "importlib",
+                    "export": "import_module"
+                  },
+                  {
+                    "providerProfileId": "host-declared-node.v1",
+                    "language": "node",
+                    "module": "node:module",
+                    "export": "createRequire"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {
+              "declaredProviders": [
+                {
+                  "providerProfileId": "host-declared-python.v1",
+                  "language": "python",
+                  "module": "importlib",
+                  "export": "import_module"
+                },
+                {
+                  "providerProfileId": "host-declared-node.v1",
+                  "language": "node",
+                  "module": "node:module",
+                  "export": "createRequire"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-host-declared-provider-is-declared-once",
+      "purpose": "One profile declared twice by the host is a conflict.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "declaredProviders": [
+                  {
+                    "providerProfileId": "host-declared-python.v1",
+                    "language": "python",
+                    "module": "importlib",
+                    "export": "import_module"
+                  },
+                  {
+                    "providerProfileId": "host-declared-python.v1",
+                    "language": "python",
+                    "module": "importlib",
+                    "export": "import_module"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "PROVIDER_AUTHORITY_DUPLICATE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-host-scheduler-provider-may-not-replace-a-built-in-profile",
+      "purpose": "A host scheduler provider under a profile every built-in registry supplies is refused, never an override.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "schedulerProviders": [
+                  {
+                    "providerProfileId": "sda-platform-effect-graph-provider.v1",
+                    "providerModule": "provider",
+                    "providerExport": "create",
+                    "factory": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "PROVIDER_AUTHORITY_DUPLICATE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-host-overlay-rule-may-not-replace-the-provider-requirements-rule",
+      "purpose": "The built-in registry binds the provider-requirements port by its overlay rule, so a host rule for the same mechanic is a conflict.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "overlayBindings": [
+                  {
+                    "mechanicId": "sda-kernel-provider-requirements.v1",
+                    "providerProfileId": "host-provider-requirements.v1"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "PROVIDER_AUTHORITY_DUPLICATE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-missing-host-authority-is-named",
+      "purpose": "A host authority path that names no file refuses the read.",
+      "directories": {
+        "host": {
+          "files": {}
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "PROVIDER_AUTHORITY_NOT_FOUND"
+          }
+        }
+      ]
+    }
+  ]
+}

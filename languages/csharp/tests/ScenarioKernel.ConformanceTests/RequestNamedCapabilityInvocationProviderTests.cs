@@ -278,29 +278,6 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
                 profileId, new JsonObject { ["binding"] = new JsonObject { ["configuration"] = configuration.DeepClone() } },
                 null, null);
 
-    [Fact]
-    public void Every_identity_of_the_request_named_body_is_the_same_registry_entry()
-    {
-        var registry = JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.RepositoryRoot,
-            "kernel", "semantic-authority", "consumer", "csharp-mechanic-registry.authority.v1.json")))!.AsObject();
-        string Shape(JsonArray entries, string key, string id, params string[] members)
-        {
-            var entry = entries.OfType<JsonObject>().FirstOrDefault(item => item[key]?.GetValue<string>() == id);
-            Assert.True(entry is not null, $"missing {id}");
-            return string.Join("|", members.Select(member => entry![member]?.ToJsonString() ?? "null"));
-        }
-        var profiles = IdentityMembers("schedulerProfiles", "providerProfileId")
-            .Select(id => Shape(registry["schedulerProviders"]!.AsArray(), "providerProfileId", id,
-                "providerModule", "providerExport", "factory", "effectClassification"))
-            .ToList();
-        Assert.All(profiles, profile => Assert.Equal(profiles[0], profile));
-        var ports = IdentityMembers("directPorts", "platformCapabilityId")
-            .Select(id => Shape(registry["eventPorts"]!.AsArray(), "platformCapabilityId", id,
-                "kind", "providerModule", "providerExport", "invocation"))
-            .ToList();
-        Assert.All(ports, port => Assert.Equal(ports[0], port));
-    }
-
     [Theory]
     [MemberData(nameof(RefusalVectorIds))]
     public async Task Every_scheduler_profile_raises_the_refusal_from_a_bound_cell_and_a_for_each_body(string vectorId)

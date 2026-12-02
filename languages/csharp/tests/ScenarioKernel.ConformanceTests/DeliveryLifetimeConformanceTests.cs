@@ -95,9 +95,6 @@ public sealed class DeliveryLifetimeConformanceTests : IDisposable
     public static IEnumerable<object[]> DeliveryCases() =>
         Fixture.Value["deliveries"]!.AsArray().Select(item => new object[] { item!["caseId"]!.GetValue<string>() });
 
-    public static IEnumerable<object[]> LifetimeCases() =>
-        Fixture.Value["lifetime"]!.AsArray().Select(item => new object[] { item!["caseId"]!.GetValue<string>() });
-
     private static JsonObject Case(string section, string caseId) =>
         Fixture.Value[section]!.AsArray().OfType<JsonObject>().Single(item => item["caseId"]!.GetValue<string>() == caseId);
 
@@ -174,28 +171,6 @@ public sealed class DeliveryLifetimeConformanceTests : IDisposable
         }
 
         Assert.Equal(declared["events"]!.AsArray().Select(item => item!.GetValue<string>()), DeliveryLifetimeProbe.Events);
-    }
-
-    [Theory]
-    [MemberData(nameof(LifetimeCases))]
-    public async Task D18_lifetime(string caseId)
-    {
-        var declared = Case("lifetime", caseId);
-        var released = new List<string>();
-        Func<ValueTask> Release(string name) => () =>
-        {
-            if (name.StartsWith('!')) throw new InvalidOperationException("RELEASE_FAILED:" + name);
-            released.Add(name);
-            return ValueTask.CompletedTask;
-        };
-        var lifetime = new DeliveryLifetime();
-
-        foreach (var name in declared["register"]!.AsArray()) lifetime.Register(Release(name!.GetValue<string>()));
-        await lifetime.EndAsync();
-        if (declared["endTwice"]?.GetValue<bool>() == true) await lifetime.EndAsync();
-        foreach (var name in declared["registerAfterEnd"]?.AsArray() ?? new JsonArray()) lifetime.Register(Release(name!.GetValue<string>()));
-
-        Assert.Equal(declared["released"]!.AsArray().Select(item => item!.GetValue<string>()), released);
     }
 
     [Fact]

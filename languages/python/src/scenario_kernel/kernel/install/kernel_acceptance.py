@@ -18,6 +18,8 @@ by the Node and C# resolver homes.
 
 from __future__ import annotations
 
+from typing import NamedTuple
+
 import json
 import os
 import subprocess
@@ -70,7 +72,15 @@ DEFAULT_ACCEPTANCE_TIMEOUT_MS = 600_000
 CONDITION_VOCABULARY = tuple(_program("kernel-acceptance").execute("condition-vocabulary", None))
 
 
-def acceptance_environment(environment: dict[str, str] | None, credential_names: list[str]) -> tuple[dict[str, str], list[str]]:
+class ScrubbedEnvironment(NamedTuple):
+    """The scrubbed child environment and the declared names it held, sorted:
+    the members every kernel's scrub answers (the receipt's presentBeforeScrub)."""
+
+    environment: dict[str, str]
+    presentBeforeScrub: list[str]  # noqa: N815 - the receipt's member name
+
+
+def acceptance_environment(environment: dict[str, str] | None, credential_names: list[str]) -> ScrubbedEnvironment:
     """The child environment with every declared credential name removed. The
     scrub is case-insensitive so the same names are absent on every host."""
 
@@ -78,7 +88,7 @@ def acceptance_environment(environment: dict[str, str] | None, credential_names:
     forbidden = {name.upper() for name in credential_names}
     scrubbed = {key: value for key, value in source.items() if key.upper() not in forbidden}
     present = sorted(key for key in source if key.upper() in forbidden)
-    return scrubbed, present
+    return ScrubbedEnvironment(scrubbed, present)
 
 
 # These are value/ABI adapters; the decisions live in shared SEJ.

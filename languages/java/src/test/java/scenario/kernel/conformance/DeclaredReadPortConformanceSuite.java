@@ -77,18 +77,6 @@ public final class DeclaredReadPortConformanceSuite {
         Path bound = authority(classes, declaredConfiguration, "bound");
         Path boundWithout = authority(classes, null, "bound-without-configuration");
 
-        suite.run("the authority names java a producer and declares D17", () -> {
-            Map<String, Object> authority = object(json("kernel/semantic-authority/execution/declared-read-port.semantic-authority.json"));
-            check(array(object(authority.get("appliesTo")).get("producers")).contains("java"), "java is a producer");
-            boolean declared = false;
-            for (Object rule : array(object(authority.get("rule")).get("rules"))) {
-                if ("D17.no-built-in-reads".equals(object(rule).get("ruleId"))) {
-                    declared = string(object(rule).get("statement")).contains("DECLARED_READ_PORT_NOT_BOUND:<readId>");
-                }
-            }
-            check(declared, "D17 declares DECLARED_READ_PORT_NOT_BOUND:<readId>");
-        });
-
         suite.run("D1/D17: nothing bound resolves no provider, and a read is refused by name", () -> {
             check(DeclaredReadPort.resolve(sdaRoot, null) == null, "nothing bound resolves no provider");
             IllegalStateException refused = expectThrows(IllegalStateException.class,

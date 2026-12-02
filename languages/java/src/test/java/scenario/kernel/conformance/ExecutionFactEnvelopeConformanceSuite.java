@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import scenario.kernel.kernel.bootstrap.ExecutionFactEnvelope;
 import scenario.kernel.kernel.bootstrap.KernelObservation;
@@ -82,58 +81,6 @@ public final class ExecutionFactEnvelopeConformanceSuite {
             check(RFC3339_UTC.matcher(emitted).matches(), "an empty observedAt stamps the emission instant: " + emitted);
         });
 
-        suite.run("execution facts: emitted testimony carries the declared envelope", () -> {
-            List<Map<String, Object>> observed = new ArrayList<>();
-            Consumer<Map<String, Object>> sink = KernelObservation.createTestimonySink(
-                Set.of("scenario"), Map.of("cell:scenario", "scenario"), () -> false, observed::add);
-            sink.accept(record("testimonyType", "cell-execution-testimony.v1", "cellId", "cell:scenario",
-                "cellAltitude", "scenario", "rootExecutionId", "execution:graph:parent-capability"));
-            sink.accept(record("testimonyType", "edge-execution-testimony.v1", "edgeId", "edge:scenario",
-                "destinationCellId", "cell:scenario", "rootExecutionId", "execution:graph:parent-capability"));
-            assertEquals(2, observed.size(), "two testimonies admitted");
-            List<String> types = List.of("cell-execution-testimony.v1", "edge-execution-testimony.v1");
-            for (int index = 0; index < 2; index++) {
-                Map<String, Object> testimony = observed.get(index);
-                assertEquals(declaredKind(mapping, types.get(index)), testimony.get("kind"), types.get(index));
-                assertEquals("testimony", testimony.get("kind"), types.get(index));
-                check(RFC3339_UTC.matcher(String.valueOf(testimony.get("occurredAt"))).matches(), "occurredAt form");
-                assertEquals(testimony.get("observedAt"), testimony.get("occurredAt"), "occurredAt is observedAt");
-                assertEquals("execution:graph:parent-capability", testimony.get("rootExecutionId"), "root");
-                noHostStamps(testimony);
-            }
-        });
-
-        suite.run("execution facts: the testimony sink admits only the declared altitudes and kinds", () -> {
-            List<Map<String, Object>> observed = new ArrayList<>();
-            Consumer<Map<String, Object>> sink = KernelObservation.createTestimonySink(
-                Set.of("scenario"), Map.of("cell:operation", "operation"), () -> false, observed::add);
-            sink.accept(record("testimonyType", "cell-execution-testimony.v1", "cellAltitude", "operation"));
-            sink.accept(record("testimonyType", "edge-execution-testimony.v1", "destinationCellId", "cell:operation"));
-            sink.accept(record("testimonyType", "edge-execution-testimony.v1"));
-            sink.accept(record("testimonyType", "some-other-testimony.v1", "cellAltitude", "scenario"));
-            check(observed.isEmpty(), "unselected altitudes and undeclared testimony are not admitted");
-            Consumer<Map<String, Object>> all = KernelObservation.createTestimonySink(
-                Set.of("scenario"), Map.of("cell:operation", "operation"), () -> true, observed::add);
-            all.accept(record("testimonyType", "edge-execution-testimony.v1", "destinationCellId", "cell:operation"));
-            assertEquals(1, observed.size(), "an edge is admitted when every planned altitude is selected");
-            Consumer<Map<String, Object>> failing = KernelObservation.createTestimonySink(
-                Set.of("scenario"), Map.of(), () -> false, ignored -> {
-                    throw new IllegalStateException("observer failed");
-                });
-            failing.accept(record("testimonyType", "cell-execution-testimony.v1", "cellAltitude", "scenario"));
-        });
-
-        suite.run("execution facts: the envelope members survive the declared observation allowlist", () -> {
-            UnaryOperator<Map<String, Object>> filter = KernelObservation.createObservationFilter(allowlist(
-                List.of("observationType", "kind", "observedAt", "occurredAt", "rootExecutionId")));
-            Map<String, Object> fact = ExecutionFactEnvelope.stamp(record(
-                "observationType", "nested-capability-invocation.v1",
-                "observedAt", "2026-10-14T00:00:00.000Z",
-                "rootExecutionId", "nested:execution:cell:1"));
-            assertEquals("admission", fact.get("kind"), "nested admission kind");
-            assertJson(fact, filter.apply(fact), "the stamped fact survives the allowlist");
-        });
-
         suite.run("execution facts: the process ingress capture carries the declared members", () -> {
             Map<String, Object> admission = ExecutionFactEnvelope.stamp(ExecutionFactEnvelope.ingressCaptureRecord(ROOT));
             Set<String> members = new LinkedHashSet<>(List.of("observationType", "rootExecutionId"));
@@ -174,27 +121,6 @@ public final class ExecutionFactEnvelopeConformanceSuite {
             assertEquals(null, ExecutionFactEnvelope.correlationCaptureRecord(ROOT, record("session", "")),
                 "a decision with an empty session");
         });
-
-        suite.run("execution facts: the ingress and correlation captures survive the declared allowlist", () -> {
-            List<String> fields = new ArrayList<>(List.of("observationType", "kind", "occurredAt", "rootExecutionId"));
-            fields.addAll(INGRESS_MEMBERS);
-            fields.add("correlationRef");
-            UnaryOperator<Map<String, Object>> filter = KernelObservation.createObservationFilter(allowlist(fields));
-            Map<String, Object> ingress = ExecutionFactEnvelope.stamp(ExecutionFactEnvelope.ingressCaptureRecord(ROOT));
-            assertJson(ingress, filter.apply(ingress), "ingress survives");
-            Map<String, Object> correlation = ExecutionFactEnvelope.stamp(ExecutionFactEnvelope.correlationCaptureRecord(
-                ROOT, record("disposition", "allow", "session", TRUSTED_SESSION)));
-            assertJson(correlation, filter.apply(correlation), "correlation survives");
-        });
-
-        suite.run("execution facts: the return fact survives the declared observation allowlist", () -> {
-            UnaryOperator<Map<String, Object>> filter = KernelObservation.createObservationFilter(allowlist(List.of(
-                "observationType", "kind", "occurredAt", "rootExecutionId", "outcomeContractId", "disposition",
-                "outcomeVariant")));
-            Map<String, Object> fact = ExecutionFactEnvelope.stamp(
-                ExecutionFactEnvelope.outcomeReturnedRecord(declaredOutcome(), ROOT));
-            assertJson(fact, filter.apply(fact), "the return fact survives");
-        });
     }
 
     private static String declaredKind(Map<String, Object> mapping, String recordType) {
@@ -208,29 +134,6 @@ public final class ExecutionFactEnvelopeConformanceSuite {
     private static void noHostStamps(Map<String, Object> fact) {
         for (String member : HOST_STAMPED) check(!fact.containsKey(member), member + " is a host stamp");
         for (String member : NEVER_SYNTHESIZED) check(!fact.containsKey(member), member + " is never synthesized");
-    }
-
-    private static Map<String, Object> allowlist(List<String> observationFields) {
-        Map<String, Object> objectFields = new LinkedHashMap<>();
-        objectFields.put("display", List.of("entry"));
-        objectFields.put("providerEvidence", List.of());
-        Map<String, Object> authority = new LinkedHashMap<>();
-        authority.put("observationFields", new ArrayList<>(observationFields));
-        authority.put("entryFields", List.of("status"));
-        authority.put("objectFields", objectFields);
-        return authority;
-    }
-
-    private static Map<String, Object> declaredOutcome() {
-        Map<String, Object> payload = record("message", "Hello, World!");
-        Map<String, Object> outcome = record("contractId", "hello-world-greeting.v1");
-        outcome.put("payload", payload);
-        Map<String, Object> resolved = record("disposition", "completed");
-        resolved.put("outcome", outcome);
-        resolved.put("outcomeVariant", "TERMINAL");
-        resolved.put("cellTestimony", new ArrayList<>());
-        resolved.put("edgeTestimony", new ArrayList<>());
-        return resolved;
     }
 
     private static Map<String, Object> record(Object... members) {

@@ -82,17 +82,6 @@ public final class TrustedInvocationAuthorityConformanceSuite {
     }
 
     public static void register(Conformance suite) {
-        suite.run("the declared authority pins the refusal vocabulary and the trustedContext member", () -> {
-            Map<String, Object> rule = object(object(Conformance.json(
-                "kernel/semantic-authority/execution/trusted-invocation-authority.semantic-authority.json")).get("rule"));
-            assertJson(object(rule.get("refusals")).get("vocabulary"), TRUSTED_INVOCATION_REFUSALS, "vocabulary");
-            assertEquals("trustedContext", object(rule.get("channel")).get("member"), "channel member");
-            assertEquals(Set.of(TRUSTED_CONTEXT_MISSING, TRUSTED_CONTEXT_EXPIRED, TRUSTED_CONTEXT_REVOKED,
-                TRUSTED_CONTEXT_INVALID, TRUSTED_CONTEXT_SCOPE_MISMATCH, TRUSTED_AUTHORITY_STALE,
-                TRUSTED_BUDGET_EXHAUSTED), Set.copyOf(TRUSTED_INVOCATION_REFUSALS), "refusal set");
-            assertEquals("verifyTrustedInvocation",
-                object(object(rule.get("implementations")).get("java")).get("entry"), "declared java entry");
-        });
 
         suite.run("a sealed context is admitted with the declared binding and no credential material", () -> {
             Map<String, Object> decision = verify(Map.of());

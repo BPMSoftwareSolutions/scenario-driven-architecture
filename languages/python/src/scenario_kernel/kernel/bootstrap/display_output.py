@@ -147,8 +147,16 @@ def emit_display(outcome: Mapping[str, Any], as_format: str | None = None) -> st
         "use --json for the canonical result.")
 
 
+def _milliseconds_text(milliseconds: float) -> str:
+    # A JSON number carries no native type: an integral value renders as an
+    # integer whether it arrived as an int or was computed as a float.
+    if isinstance(milliseconds, float) and milliseconds.is_integer():
+        return str(int(milliseconds))
+    return str(milliseconds)
+
+
 def scale(milliseconds: float) -> str:
-    return f"{milliseconds / 1000:.2f} s" if abs(milliseconds) >= 1000 else f"{milliseconds} ms"
+    return f"{milliseconds / 1000:.2f} s" if abs(milliseconds) >= 1000 else f"{_milliseconds_text(milliseconds)} ms"
 
 
 def duration(value: object) -> str:

@@ -66,6 +66,7 @@ export async function readRuntimeConfiguration(configurationFile) {
   if (configurationFile === undefined) return readKernelBootConfiguration();
   const configFile = path.resolve(configurationFile);
   const declared = JSON.parse(await fs.readFile(configFile, 'utf8'));
+  if (declared === null || typeof declared !== 'object' || Array.isArray(declared)) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
   if (declared.configurationType !== 'sfx-database-memory-runtime.v1') throw new Error('RUNTIME_CONFIGURATION_REJECTED');
   if (declared.connectionEnvironmentVariable !== undefined) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
   const config = readKernelBootConfiguration();
@@ -77,8 +78,12 @@ export async function readRuntimeConfiguration(configurationFile) {
   if (typeof declared.providerAuthorityPath === 'string' && declared.providerAuthorityPath.length > 0) {
     config.providerAuthorityPath = path.resolve(path.dirname(configFile), declared.providerAuthorityPath);
   }
+  // The read bounds are integers, as every kernel reads them; anything else
+  // refuses the file.
   for (const key of ['queryRowLimit', 'requestTimeoutMs']) {
-    if (declared[key] !== undefined) config[key] = declared[key];
+    if (declared[key] === undefined) continue;
+    if (!Number.isInteger(declared[key])) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
+    config[key] = declared[key];
   }
   if (declared.declaredChangeMode !== undefined) {
     if (!['preflight', 'install'].includes(declared.declaredChangeMode)) throw new Error('DECLARED_CHANGE_RUNNER_MODE_INVALID');

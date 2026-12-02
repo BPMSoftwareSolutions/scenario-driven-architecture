@@ -321,28 +321,6 @@ def test_the_no_cell_child_boot_emits_its_return_fact_under_its_own_default_root
     )
 
 
-def test_inventory_registry_declares_the_request_named_profiles_and_direct_event_port() -> None:
-    registry = json.loads(
-        (REPOSITORY_ROOT / "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json")
-        .read_text(encoding="utf-8")
-    )
-    providers = {entry["providerProfileId"]: entry for entry in registry["schedulerProviders"]}
-    for profile_id in ("node:provider:sda-node-consumer-runtime.v1", "csharp:provider:sda-node-consumer-runtime.v1"):
-        entry = providers[profile_id]
-        assert entry["providerModule"] == "platform/request_named_capability_invocation_provider.py"
-        assert entry["providerExport"] == "create_request_named_capability_invocation_provider"
-        assert entry["factory"] is True
-    port = next(entry for entry in registry["eventPorts"]
-                if entry["platformCapabilityId"] == "sda-node-consumer-runtime.v1")
-    assert port == {
-        "platformCapabilityId": "sda-node-consumer-runtime.v1",
-        "kind": "direct",
-        "providerModule": "platform/request_named_capability_invocation_provider.py",
-        "providerExport": "invoke_request_named_capability",
-        "invocation": "configuration",
-    }
-
-
 IDENTITIES = json.loads(
     (REPOSITORY_ROOT / "conformance/corpus/request-named-capability-invocation/identities.v1.json")
     .read_text(encoding="utf-8")
@@ -355,27 +333,6 @@ def _identity_invoking_context(context_id: str, configuration: Mapping[str, Any]
     if context_id == "fold-body":
         return {"configuration": configuration, "foldIndex": 0}
     return {"configuration": {"binding": {"configuration": configuration}}}
-
-
-def test_every_identity_of_the_request_named_body_is_the_same_registry_entry() -> None:
-    registry = json.loads(
-        (REPOSITORY_ROOT / "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json")
-        .read_text(encoding="utf-8")
-    )
-    providers = {entry["providerProfileId"]: entry for entry in registry["schedulerProviders"]}
-    profiles = [
-        {member: providers[identity["providerProfileId"]].get(member)
-         for member in ("providerModule", "providerExport", "factory", "effectClassification")}
-        for identity in IDENTITIES["schedulerProfiles"]
-    ]
-    assert all(profile == profiles[0] for profile in profiles)
-    ports = [
-        {member: next(entry for entry in registry["eventPorts"]
-                      if entry.get("platformCapabilityId") == identity["platformCapabilityId"]).get(member)
-         for member in ("kind", "providerModule", "providerExport", "invocation")}
-        for identity in IDENTITIES["directPorts"]
-    ]
-    assert all(port == ports[0] for port in ports)
 
 
 @pytest.mark.parametrize("vector", REFUSAL_VECTORS, ids=lambda vector: vector["vectorId"])

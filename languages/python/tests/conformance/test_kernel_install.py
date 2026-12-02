@@ -36,13 +36,9 @@ def _declared_estate(root: Path) -> Path:
     return estate
 
 
-def test_host_rid_and_default_roots_follow_the_matrix() -> None:
-    assert contract.host_rid("Windows", "AMD64") == "win-x64"
-    assert contract.host_rid("Darwin", "arm64") == "osx-arm64"
-    assert contract.host_rid("Linux", "x86_64") == "linux-x64"
-    with pytest.raises(contract.KernelInstallError) as refusal:
-        contract.host_rid("Plan9", "x64")
-    assert refusal.value.code == "KERNEL_RID_UNSUPPORTED"
+# The rid matrix is conformance/suites/kernel-install-host-rid.v1.json; the
+# default roots are a host path's text and stay here.
+def test_default_roots_follow_the_matrix() -> None:
     assert str(contract.default_install_root({"LOCALAPPDATA": r"C:\Users\dev\AppData\Local"}, "Windows")).replace("\\", "/").endswith(
         "C:/Users/dev/AppData/Local/sfx/kernel")
     assert str(contract.default_install_root({"XDG_DATA_HOME": "/data"}, "Linux")).replace("\\", "/").endswith("/data/sfx/kernel")
@@ -54,9 +50,8 @@ def test_manifest_digest_is_stable_and_excludes_audit_fields() -> None:
         "KernelEntry.py", "python", ["{installRoot}/KernelEntry.py"],
         DECLARED_CREDENTIAL_REFERENCES, DECLARED_BOOT_REFERENCE)
     assert manifest["manifestType"] == contract.MANIFEST_TYPE
+    # The digest rule is conformance/suites/kernel-install-manifest-digest.v1.json.
     assert manifest["manifestDigest"] == contract.manifest_digest_of(manifest)
-    without_audit = {key: value for key, value in manifest.items() if key != "publishedAt"}
-    assert contract.manifest_digest_of(without_audit) == manifest["manifestDigest"]
 
 
 def test_artifact_digest_is_path_and_content_bound(tmp_path: Path) -> None:
@@ -561,12 +556,8 @@ def test_declared_conditions_evaluate_projected_paths(tmp_path: Path) -> None:
     assert "number-greater-than" in dead["failure"]
 
 
-def test_acceptance_environment_scrubs_every_declared_credential_name(tmp_path: Path) -> None:
-    environment, present = contract.acceptance_environment(
-        {"PATH": "/bin", "RAPID_API_KEY": "decoy", "db_connection_string": "decoy"},
-        ["RAPID_API_KEY", "DB_CONNECTION_STRING"])
-    assert environment == {"PATH": "/bin"}
-    assert present == ["RAPID_API_KEY", "db_connection_string"]
+# The scrub is conformance/suites/kernel-acceptance-environment.v1.json.
+def test_acceptance_resolves_the_install_root_and_refuses_an_unresolved_entry(tmp_path: Path) -> None:
     direct = tmp_path / "kernel-install-manifest.json"
     direct.write_text("{}", encoding="utf-8")
     resolved_root, resolved_manifest = contract.resolve_install_root({"installRoot": str(tmp_path)})

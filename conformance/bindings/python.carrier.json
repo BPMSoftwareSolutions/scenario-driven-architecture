@@ -1,0 +1,288 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-carrier-arguments.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.entry",
+      "providerExport": "parse_carrier",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "argv"
+        },
+        {
+          "from": "configuration",
+          "path": "operations"
+        },
+        {
+          "from": "configuration",
+          "path": "contract"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-entry.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario_kernel.kernel.bootstrap.entry",
+      "providerExport": "run_kernel_entry",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "argv"
+        },
+        {
+          "stream": {
+            "out": "stdout"
+          }
+        },
+        {
+          "stream": {
+            "out": "stderr"
+          }
+        },
+        {
+          "stream": {
+            "in": {
+              "from": "input",
+              "path": "stdin"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-runtime-configuration.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario_kernel.kernel.bootstrap.runtime_configuration",
+      "providerExport": "read_runtime_configuration",
+      "arguments": [
+        {
+          "from": "directory",
+          "path": "host/kernel-host.json"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-contract-document.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.cli_invocation_contract",
+      "providerExport": "contract_document",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "contract"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-telemetry-envelope.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.cli_invocation_contract",
+      "providerExport": "telemetry_envelope",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "contract"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-format-style.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.cli_invocation_contract",
+      "providerExport": "is_format_style",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "name"
+        },
+        {
+          "from": "input",
+          "path": "contract"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-cli-transport-ground.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.delivery_transport",
+      "providerExport": "transport_ground",
+      "arguments": []
+    },
+    {
+      "providerProfileId": "sda-kernel-display-document.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.display_output",
+      "providerExport": "emit_document",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "document"
+        },
+        {
+          "from": "input",
+          "path": "options.as"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-display-emit.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.display_output",
+      "providerExport": "emit_display",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "outcome"
+        },
+        {
+          "from": "input",
+          "path": "format"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-display-observation-line.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.display_output",
+      "providerExport": "observation_line",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "event"
+        },
+        {
+          "from": "input",
+          "path": "gap"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-display-stream-clock.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.display_output",
+      "providerExport": "StreamClock",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [],
+      "invoke": "gap",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "event"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-display-scale.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.display_output",
+      "providerExport": "scale",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-display-format-gap.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.display_output",
+      "providerExport": "format_gap",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-display-duration.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.display_output",
+      "providerExport": "duration",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "value"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-command-delivery.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario_kernel.kernel.bootstrap.command_carrier",
+      "providerExport": "deliver_on_declared_reads",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "envelope"
+        },
+        {
+          "from": "configuration",
+          "path": "operations"
+        },
+        {
+          "from": "configuration",
+          "path": "contract"
+        },
+        {
+          "stub": {
+            "id": "reads",
+            "answers": {
+              "from": "input",
+              "path": "reads"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-install-host-rid.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.install.kernel_install",
+      "providerExport": "host_rid",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "host.system"
+        },
+        {
+          "from": "input",
+          "path": "host.machine"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-install-manifest-digest.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.install.kernel_install",
+      "providerExport": "manifest_digest_of",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "manifest"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-acceptance-environment.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.install.kernel_acceptance",
+      "providerExport": "acceptance_environment",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "environment"
+        },
+        {
+          "from": "input",
+          "path": "credentialNames"
+        }
+      ]
+    }
+  ]
+}

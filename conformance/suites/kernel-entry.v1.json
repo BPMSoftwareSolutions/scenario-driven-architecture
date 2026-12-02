@@ -1,0 +1,202 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/kernel-entry.v1",
+  "operation": "sda-kernel-entry.v1",
+  "subject": {
+    "meaning": "The physical entry over its three streams: an argument vector and standard input in, the exit and the text written to standard output and standard error out. Usage and delivery-protocol refusals happen before any configuration is used to reach an estate.",
+    "rules": [
+      "The exit is the entry's return value: 2 for a usage, input or delivery-protocol refusal.",
+      "A direct command reports its refusal as one CODE: message line on standard error and writes nothing on standard output.",
+      "An envelope delivery reports its refusal as one failed delivery line on standard output: disposition, errorCode and the error record.",
+      "A closed envelope whose deliveryType is not the declared delivery type is refused DELIVERY_PROTOCOL_REJECTED before it is executed.",
+      "The operator surface carries no evidence flags: --full and --evidence are unknown options."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "no-vector-reaches-a-configuration",
+      "question": "Which entry paths can a vector drive without reaching an estate or a vault?",
+      "ruling": "Only the refusals the entry makes before it uses a configuration: the option surface and the envelope's delivery protocol. Help, a configuration file and any accepted command are held elsewhere (cli-carrier-arguments, runtime-configuration) or stay native.",
+      "rationale": "Help reads the declared vocabulary from the configured estate and an accepted command opens a session; without --config the entry uses the kernel's default boot configuration, which releases the developer's vault credential (docs/testing.md rule 8). A configuration file's path cannot be spliced into the argument vector a vector declares."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "an-unknown-option-exits-two",
+      "purpose": "an option the carrier does not offer",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--not-an-option"
+            ],
+            "stdin": ""
+          },
+          "expected": {
+            "value": 2,
+            "streams": {
+              "stderr": "USAGE_ERROR: Unknown option --not-an-option.\n"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-full-flag-is-retired",
+      "purpose": "the operator surface has no --full flag",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--full",
+              "capability",
+              "observe",
+              "x"
+            ],
+            "stdin": ""
+          },
+          "expected": {
+            "value": 2,
+            "streams": {
+              "stderr": "USAGE_ERROR: Unknown option --full.\n"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-evidence-flag-is-retired",
+      "purpose": "the operator surface has no --evidence flag",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--evidence",
+              "out.json",
+              "capability",
+              "observe",
+              "x"
+            ],
+            "stdin": ""
+          },
+          "expected": {
+            "value": 2,
+            "streams": {
+              "stderr": "USAGE_ERROR: Unknown option --evidence.\n"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-value-option-without-its-value",
+      "purpose": "a value option at the end of the vector",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "capability",
+              "invoke",
+              "--input"
+            ],
+            "stdin": ""
+          },
+          "expected": {
+            "value": 2,
+            "streams": {
+              "stderr": "USAGE_ERROR: Option --input requires a value.\n"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-closed-envelope-of-another-protocol",
+      "purpose": "the envelope names a delivery type that is not the declared one",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--stdin-envelope"
+            ],
+            "stdin": "{\"deliveryType\":\"not-the-protocol.v1\",\"operation\":\"invoke\",\"request\":{}}"
+          },
+          "expected": {
+            "value": 2,
+            "streams": {
+              "stdout": "{\"disposition\":\"failed\",\"errorCode\":\"DELIVERY_PROTOCOL_REJECTED\",\"error\":{\"code\":\"DELIVERY_PROTOCOL_REJECTED\",\"message\":\"Expected a closed sfx-command-delivery.v1 envelope.\"}}\n"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "mutually-exclusive-deliveries",
+      "purpose": "one process serves one envelope or many, never both",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--stdin-envelope",
+              "--resident-envelopes"
+            ],
+            "stdin": ""
+          },
+          "expected": {
+            "value": 2,
+            "streams": {
+              "stdout": "{\"disposition\":\"failed\",\"errorCode\":\"USAGE_ERROR\",\"error\":{\"code\":\"USAGE_ERROR\",\"message\":\"--stdin-envelope and --resident-envelopes are mutually exclusive.\"}}\n"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-envelope-carries-its-command",
+      "purpose": "an envelope delivery takes no operands",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--stdin-envelope",
+              "capability"
+            ],
+            "stdin": ""
+          },
+          "expected": {
+            "value": 2,
+            "streams": {
+              "stdout": "{\"disposition\":\"failed\",\"errorCode\":\"USAGE_ERROR\",\"error\":{\"code\":\"USAGE_ERROR\",\"message\":\"--stdin-envelope carries the command; no positional operands are accepted.\"}}\n"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-timeout-below-one",
+      "purpose": "the delivery timeout is a positive integer",
+      "steps": [
+        {
+          "input": {
+            "argv": [
+              "--stdin-envelope",
+              "--timeout",
+              "0"
+            ],
+            "stdin": ""
+          },
+          "expected": {
+            "value": 2,
+            "streams": {
+              "stdout": "{\"disposition\":\"failed\",\"errorCode\":\"INVALID_TIMEOUT\",\"error\":{\"code\":\"INVALID_TIMEOUT\",\"message\":\"--timeout must be a positive integer below 2147483648.\"}}\n"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

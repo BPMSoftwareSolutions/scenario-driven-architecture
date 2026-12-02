@@ -1,0 +1,106 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/kernel-install-host-rid.v1",
+  "operation": "sda-kernel-install-host-rid.v1",
+  "subject": {
+    "meaning": "The install matrix: the runtime identifier of a host named by its operating system and machine, or KERNEL_RID_UNSUPPORTED for a host the matrix does not carry."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "host-spellings",
+      "question": "Each runtime names its host in its own spelling (python platform.system/machine, node process.platform/arch, java os.name/os.arch). Which does a vector carry?",
+      "ruling": "Both: host carries the python spelling, which java also reads; node carries node's. Each binding selects its own.",
+      "rationale": "The rule is the matrix, not the spelling; csharp reads its runtime information and takes no host, so it does not bind this operation."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "windows-x64",
+      "purpose": "Windows on AMD64",
+      "steps": [
+        {
+          "input": {
+            "host": {
+              "system": "Windows",
+              "machine": "AMD64"
+            },
+            "node": {
+              "platform": "win32",
+              "arch": "x64"
+            }
+          },
+          "expected": {
+            "value": "win-x64"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "macos-arm64",
+      "purpose": "Darwin on arm64",
+      "steps": [
+        {
+          "input": {
+            "host": {
+              "system": "Darwin",
+              "machine": "arm64"
+            },
+            "node": {
+              "platform": "darwin",
+              "arch": "arm64"
+            }
+          },
+          "expected": {
+            "value": "osx-arm64"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "linux-x64",
+      "purpose": "Linux on x86_64",
+      "steps": [
+        {
+          "input": {
+            "host": {
+              "system": "Linux",
+              "machine": "x86_64"
+            },
+            "node": {
+              "platform": "linux",
+              "arch": "x64"
+            }
+          },
+          "expected": {
+            "value": "linux-x64"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unsupported-host",
+      "purpose": "Plan9 on x64",
+      "steps": [
+        {
+          "input": {
+            "host": {
+              "system": "Plan9",
+              "machine": "x64"
+            },
+            "node": {
+              "platform": "sunos",
+              "arch": "x64"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_RID_UNSUPPORTED"
+          }
+        }
+      ]
+    }
+  ]
+}

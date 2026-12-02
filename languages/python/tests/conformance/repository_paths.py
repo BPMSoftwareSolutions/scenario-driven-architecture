@@ -32,4 +32,3 @@ def declared_cli_invocation_contract() -> dict:
     return json.loads((REPOSITORY_ROOT / "kernel" / "contracts" / "cli" / "cli-invocation-contract.v1.json")
                       .read_text(encoding="utf-8"))
 CORPUS_EXECUTION_DIRECTORY = REPOSITORY_ROOT / "conformance" / "corpus" / "execution"
-EXPECTATIONS_EXECUTION_DIRECTORY = REPOSITORY_ROOT / "conformance" / "expectations" / "execution"

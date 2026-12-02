@@ -41,6 +41,28 @@ def well_formed_delivery_observation(member: object) -> bool:
     )
 
 
+def delivery_observation_decision(envelope: object, process_observation: bool = False) -> dict[str, Any]:
+    """The admission decision as its declared members.
+
+    Whether the delivery is sampled, whether its own member frames it, and the
+    stream reference its frames carry (None when it is not framed). A member
+    that is not well formed is no declaration: the process default decides.
+    """
+
+    declared = (
+        isinstance(envelope, Mapping)
+        and DELIVERY_OBSERVATION_MEMBER in envelope
+        and well_formed_delivery_observation(envelope[DELIVERY_OBSERVATION_MEMBER])
+    )
+    member = envelope[DELIVERY_OBSERVATION_MEMBER] if declared else {}
+    framed = declared and member["sample"] is True
+    return {
+        "sampled": member["sample"] if declared else process_observation is True,
+        "framed": framed,
+        "ref": member.get("ref") if framed else None,
+    }
+
+
 class DeliveryObservation:
     """The admission decision and the delivery's framed, counted sink."""
 
@@ -84,15 +106,8 @@ class DeliveryObservation:
         takes an explicitly sampled delivery's records and frames. A record sink
         returns False when the full queue refused it."""
 
-        declared = (
-            isinstance(envelope, Mapping)
-            and DELIVERY_OBSERVATION_MEMBER in envelope
-            and well_formed_delivery_observation(envelope[DELIVERY_OBSERVATION_MEMBER])
-        )
-        member = envelope[DELIVERY_OBSERVATION_MEMBER] if declared else {}
-        sampled = member["sample"] if declared else process_observation is True
-        framed = declared and member["sample"] is True
-        ref = member.get("ref") if framed else None
+        decision = delivery_observation_decision(envelope, process_observation)
+        sampled, framed, ref = decision["sampled"], decision["framed"], decision["ref"]
         sink = None if not sampled else (channel.record if channel is not None else None) if framed else process_sink
         return cls(sampled=sampled, framed=framed, ref=ref, sink=sink, channel=channel)
 

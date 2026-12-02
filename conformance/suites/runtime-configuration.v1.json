@@ -1,0 +1,208 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/runtime-configuration.v1",
+  "operation": "sda-kernel-runtime-configuration.v1",
+  "subject": {
+    "meaning": "A kernel boot configuration file read from the host: what the boot admits, and the one refusal for everything else.",
+    "rules": [
+      "The file is a JSON object whose configurationType is the declared runtime configuration type; anything else is RUNTIME_CONFIGURATION_REJECTED.",
+      "A file that still names the retired connection environment variable is refused, never honored as a lookalike.",
+      "The observation and resident bounds are host data held to their declared members and ranges: an unknown member, or a value outside its range, refuses the whole file.",
+      "requestTimeoutMs is an integer; a string is refused."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "observe": [],
+  "decisions": [
+    {
+      "id": "admission-not-members",
+      "question": "What of an admitted configuration is compared?",
+      "ruling": "Only that it is admitted.",
+      "rationale": "Each kernel answers its own boot record (python's fields are snake_case, java carries five members, csharp eleven), and its roots are absolute paths under the fresh directory the vector runs in. The members each kernel reads are each kernel's boot; the admission rule is shared."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-declared-configuration-is-admitted",
+      "purpose": "every member the kernels read, relative roots resolved against the file",
+      "directories": {
+        "host": {
+          "files": {
+            "kernel-host.json": {
+              "json": {
+                "configurationType": "sfx-database-memory-runtime.v1",
+                "sdaRoot": "root",
+                "providerAuthorityPath": "host/provider.json",
+                "requestTimeoutMs": 1200,
+                "observation": {
+                  "queueEvents": 7
+                },
+                "resident": {
+                  "concurrentEnvelopes": 8
+                },
+                "connectionCredentialReference": "DB_CONNECTION_STRING",
+                "queryRowLimit": 5,
+                "declaredChangeMode": "install"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "another-configuration-type",
+      "purpose": "the file declares another configuration type",
+      "directories": {
+        "host": {
+          "files": {
+            "kernel-host.json": {
+              "json": {
+                "configurationType": "not-the-runtime.v1"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-retired-connection-environment-variable",
+      "purpose": "the retired environment-variable contract is not honored",
+      "directories": {
+        "host": {
+          "files": {
+            "kernel-host.json": {
+              "json": {
+                "configurationType": "sfx-database-memory-runtime.v1",
+                "connectionEnvironmentVariable": "DB"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-resident-bound-over-its-range",
+      "purpose": "concurrentEnvelopes is at most 64",
+      "directories": {
+        "host": {
+          "files": {
+            "kernel-host.json": {
+              "json": {
+                "configurationType": "sfx-database-memory-runtime.v1",
+                "resident": {
+                  "concurrentEnvelopes": 65
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unknown-observation-bound",
+      "purpose": "the observation bounds admit only their declared members",
+      "directories": {
+        "host": {
+          "files": {
+            "kernel-host.json": {
+              "json": {
+                "configurationType": "sfx-database-memory-runtime.v1",
+                "observation": {
+                  "queue": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-request-timeout-that-is-text",
+      "purpose": "requestTimeoutMs is an integer",
+      "directories": {
+        "host": {
+          "files": {
+            "kernel-host.json": {
+              "json": {
+                "configurationType": "sfx-database-memory-runtime.v1",
+                "requestTimeoutMs": "1200"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "not-an-object",
+      "purpose": "the configuration is a JSON object",
+      "directories": {
+        "host": {
+          "files": {
+            "kernel-host.json": {
+              "json": []
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    }
+  ]
+}

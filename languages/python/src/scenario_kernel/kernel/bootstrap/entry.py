@@ -1309,7 +1309,6 @@ def run_resident_envelopes(
 
 def run_kernel_entry(
     argv: Sequence[str],
-    *,
     stdout: TextIO | None = None,
     stderr: TextIO | None = None,
     stdin: TextIO | None = None,

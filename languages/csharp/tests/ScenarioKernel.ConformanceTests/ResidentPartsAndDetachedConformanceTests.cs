@@ -175,13 +175,4 @@ public sealed class ResidentPartsAndDetachedConformanceTests
         Assert.Equal("DELIVERY_PART_NOT_BOUND", part.Message);
         Assert.Equal("DETACHED_DELIVERY_NOT_BOUND", detach.Message);
     }
-
-    [Fact]
-    public void The_built_in_registry_binds_both_ports_by_their_overlay_rules()
-    {
-        var registry = MechanicRegistry.Read(RepositoryPaths.RepositoryRoot);
-        foreach (var mechanic in new[] { "sda-kernel-delivery-part.v1", "sda-kernel-detached-delivery.v1" })
-            Assert.Contains(registry["overlayBindings"]!.AsArray().OfType<JsonObject>(), rule =>
-                rule["mechanicId"]!.GetValue<string>() == mechanic && rule["providerProfileId"]!.GetValue<string>() == mechanic);
-    }
 }

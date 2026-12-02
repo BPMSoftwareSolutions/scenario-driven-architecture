@@ -41,32 +41,9 @@ public sealed class TrustedInvocationCarrierTests
         ["input"] = new JsonObject { ["view"] = "active" }
     };
 
-    [Fact]
-    public async Task A_request_without_a_trusted_context_executes_the_unchanged_compile_path()
-    {
-        var (dataAccess, request) = await CompileBootFixtureAsync();
-        JsonObject? plan = null;
-
-        var result = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
-            request,
-            new ReadQuerySession(null!, null!, new JsonObject(), queryRowLimit: 1000),
-            new ReadSessionEvidence(),
-            dataAccess,
-            RepositoryPaths.RepositoryRoot,
-            new JsonObject(),
-            onPlan: graph => plan = graph,
-            stopWhenStateMember: "canonicalGraph");
-
-        // The verification gate is on the carried-context path only: no channel
-        // material is configured in this process, yet the request runs to the
-        // declared compile stop (an unconditional gate would refuse
-        // TRUSTED_CONTEXT_MISSING or TRUSTED_CONTEXT_INVALID here).
-        Assert.NotNull(plan);
-        Assert.Equal("terminated", result["disposition"]!.GetValue<string>());
-        Assert.False(string.IsNullOrEmpty(
-            result["outcome"]!["result"]!["canonicalGraphDigest"]!.GetValue<string>()));
-    }
-
+    // A request without a trusted context runs the unchanged compile path to the
+    // declared stop: the conformance suite command-delivery.v1, whose requests
+    // carry none, holds it on every kernel.
     [Fact]
     public async Task A_boot_request_with_a_trusted_context_refuses_when_no_channel_material_is_configured()
     {

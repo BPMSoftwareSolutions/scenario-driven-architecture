@@ -1,0 +1,78 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-declared-provider-operation.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "scenario_kernel.adapters.declared_provider_operation",
+      "providerExport": "resolve_declared_provider",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "python"
+        },
+        {
+          "literal": {}
+        },
+        {
+          "literal": {}
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-declared-provider-merge.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.adapters.declared_provider_operation",
+      "providerExport": "resolve_declared_providers",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "python"
+        },
+        {
+          "literal": {}
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-provider-registry.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario_kernel.kernel.bootstrap.mechanic_registry",
+      "providerExport": "read_python_mechanic_registry",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "pathlib",
+            "providerExport": "Path",
+            "arguments": [
+              {
+                "literal": ".",
+                "encoding": "path"
+              }
+            ]
+          }
+        },
+        {
+          "from": "directory",
+          "path": "host/provider-authority.json"
+        }
+      ]
+    }
+  ]
+}

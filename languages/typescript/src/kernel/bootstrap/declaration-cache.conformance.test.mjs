@@ -13,10 +13,10 @@ import { createResidentReadSession, DECLARATION_GENERATION_COLUMN, REVERT_IMPERS
 import { invokeDeclaredCapabilityInSession } from './invocation-boot.mjs';
 
 // The resolver's declaration cache (docs/request-declaration-generation-cache.md,
-// section 5): the shared corpus replayed against a counting source double, the
-// evidence shape every language reports, mutation isolation, the resident
-// session's generation source, and cached-versus-uncached equivalence through
-// the declared invocation boot.
+// section 5). The corpus and the cache's own rules are
+// conformance/suites/declaration-cache.v1.json; what stays here is the declared
+// service level's references, the resident session's generation source (KV-001)
+// and cached-versus-uncached equivalence through the declared invocation boot.
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
 const readJson = name => JSON.parse(fs.readFileSync(path.join(REPOSITORY_ROOT, name), 'utf8'));
@@ -75,31 +75,6 @@ async function resolveStep(query, step) {
   return readAuthority(structuredClone(step.selection), { query, documents, retainObjects, resolution });
 }
 
-for (const vector of corpus.vectors) {
-  test(`corpus vector ${vector.vectorId} reports the declared evidence`, async () => {
-    const cache = createDeclarationCache();
-    const source = countingSource();
-    for (const [index, envelope] of vector.envelopes.entries()) {
-      const query = source.envelopeQuery();
-      bindDeclarations(query, cache.begin(envelope.generation));
-      source.sourceReads = 0;
-      for (const step of envelope.resolve) await resolveStep(query, step);
-      const evidence = declarationsFor(query).evidence();
-      const label = `${vector.vectorId}[${index}]`;
-      assert.equal(evidence.generationReused, envelope.expect.generationReused, `${label} generationReused`);
-      assert.equal(evidence.resolved, envelope.expect.resolved, `${label} resolved`);
-      assert.equal(evidence.reused, envelope.expect.reused, `${label} reused`);
-      assert.equal(evidence.read, envelope.expect.read, `${label} read`);
-      assert.equal(source.sourceReads, envelope.expect.sourceReads, `${label} sourceReads`);
-      assert.equal(evidence.generationDigest === null, envelope.generation === null, `${label} generationDigest`);
-    }
-  });
-}
-
-test('the corpus counts match the declared vectors', () => {
-  assert.equal(corpus.vectors.length, corpus.counts.total);
-});
-
 // The declared service level (section 3) references only what it declares, and
 // every declarations member it measures is in the evidence shape.
 test('the declared service level references only declared indicators, populations and evidence', () => {
@@ -119,63 +94,6 @@ test('the declared service level references only declared indicators, population
   }
   const measured = [...JSON.stringify(level).matchAll(/declarations\.([A-Za-z]+)/g)].map(match => match[1]);
   for (const member of measured) assert.ok(member in corpus.evidenceShape, `declarations.${member}`);
-});
-
-const conforms = (value, types) => types.some(type => {
-  if (type === 'null') return value === null;
-  if (type === 'boolean') return typeof value === 'boolean';
-  if (type === 'string') return typeof value === 'string';
-  if (type === 'integer') return Number.isSafeInteger(value);
-  if (type === 'number') return typeof value === 'number' && Number.isFinite(value);
-  return false;
-});
-
-test('the evidence block has the declared shape and balances', async () => {
-  const cache = createDeclarationCache();
-  const source = countingSource();
-  const generation = { declarationGeneration: 'g1', snapshotId: 's1' };
-  for (const declared of [generation, structuredClone(generation), null]) {
-    const query = source.envelopeQuery();
-    bindDeclarations(query, cache.begin(declared));
-    await readAuthority({ capabilityId: 'alpha' }, { query, documents: false, retainObjects: false });
-    const evidence = declarationsFor(query).evidence();
-    assert.deepEqual(Object.keys(evidence).sort(), Object.keys(corpus.evidenceShape).sort());
-    for (const [member, types] of Object.entries(corpus.evidenceShape))
-      assert.ok(conforms(evidence[member], types), `${member} has an undeclared type`);
-    assert.equal(evidence.resolved, evidence.reused + evidence.read);
-  }
-});
-
-test('mutating a served bundle leaves the cached entry unchanged', async () => {
-  const cache = createDeclarationCache();
-  const source = countingSource();
-  const envelope = () => {
-    const query = source.envelopeQuery();
-    bindDeclarations(query, cache.begin({ declarationGeneration: 'g1' }));
-    return query;
-  };
-  const read = async query => readAuthority({ capabilityId: 'alpha' }, { query, documents: false, retainObjects: false });
-  const first = await read(envelope());
-  first.graphSource.mutated = 'by the first caller';
-  const served = await read(envelope());
-  assert.equal(served.graphSource.mutated, undefined);
-  served.graphSource.mutated = 'by the second caller';
-  const third = envelope();
-  const again = await read(third);
-  assert.equal(again.graphSource.mutated, undefined);
-  assert.equal(declarationsFor(third).evidence().read, 0);
-});
-
-test('supplied mechanics are returned as supplied on a hit', async () => {
-  const cache = createDeclarationCache();
-  const source = countingSource();
-  const mechanics = coherent([[]]);
-  for (const _ of [1, 2]) {
-    const query = source.envelopeQuery();
-    bindDeclarations(query, cache.begin({ declarationGeneration: 'g1' }));
-    const bundle = await readAuthority({ capabilityId: 'alpha' }, { query, documents: false, retainObjects: false, mechanics });
-    assert.equal(bundle.mechanics, mechanics);
-  }
 });
 
 // ---- The resident session reports the generation from its reuse row. ----

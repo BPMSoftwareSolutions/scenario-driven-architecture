@@ -32,7 +32,8 @@ import scenario.kernel.kernel.bootstrap.ObservationChannel.ObservationSinks;
  * The shared delivery observation sampling corpus.
  *
  * <p>conformance/corpus/delivery-observation-sampling/vectors.v1.json: the
- * admission decision and the envelope refusal (S1, S10) are replayed in full;
+ * admission decision (S1) is the conformance suite delivery-observation-admission.v1 and the envelope refusal (S10)
+ * cli-envelope-admission.v1;
  * the member's own well-formedness runs in the conformance suite
  * delivery-observation-well-formed.v1. The channel's asynchronous emission with a stalled writer (S11, S12) is
  * replayed for the single-delivery channel vectors through the real delivery
@@ -47,7 +48,6 @@ import scenario.kernel.kernel.bootstrap.ObservationChannel.ObservationSinks;
 public final class DeliveryObservationConformanceSuite {
     private static final String CORPUS = "conformance/corpus/delivery-observation-sampling/vectors.v1.json";
     private static final String CONTRACT = "kernel/contracts/cli/cli-invocation-contract.v1.json";
-    private static final String OPERATIONS = "conformance/corpus/kernel/cli-invocation-contract.v1.json";
     private static final ObservationSinks TAKE_EVERYTHING = new ObservationSinks(value -> true, value -> {});
 
     private DeliveryObservationConformanceSuite() {}
@@ -61,34 +61,6 @@ public final class DeliveryObservationConformanceSuite {
     public static void register(Conformance suite) throws Exception {
         Map<String, Object> corpus = Conformance.corpus(CORPUS, "delivery-observation-sampling-conformance.v1");
         Map<String, Object> contract = object(Conformance.json(CONTRACT));
-        Map<String, Object> operations = object(object(object(Conformance.json(OPERATIONS)).get("authorities")).get("operations"));
-
-        for (Object item : array(corpus.get("admission"))) {
-            Map<String, Object> vector = object(item);
-            String id = (String) vector.get("vectorId");
-            suite.run("admission decides the delivery, its sink and its frames: " + id, () -> {
-                Map<String, Object> envelope = envelope("admission", vector);
-                DeliveryObservation decision = DeliveryObservation.admit(
-                    envelope, Boolean.TRUE.equals(vector.get("processObservation")), value -> true, TAKE_EVERYTHING);
-                Map<String, Object> expect = object(vector.get("expect"));
-                assertEquals(expect.get("sampled"), decision.sampled(), id + " sampled");
-                assertEquals(expect.get("framed"), decision.framed(), id + " framed");
-                assertEquals(expect.get("ref"), decision.ref(), id + " ref");
-                assertEquals(decision.sampled(), decision.observe() != null, id + " an unsampled delivery has no sink");
-            });
-            suite.run("envelope validation refuses exactly the malformed members: " + id, () -> {
-                Map<String, Object> envelope = envelope("say-hello-world", vector);
-                Object wellFormed = object(vector.get("expect")).get("wellFormed");
-                if (Boolean.FALSE.equals(wellFormed)) {
-                    CommandCarrier.DatabaseCommandRejected refused = Conformance.expectThrows(
-                        CommandCarrier.DatabaseCommandRejected.class,
-                        () -> CommandCarrier.validateDatabaseCommand(envelope, object(copy(operations)), contract), id);
-                    assertEquals("DELIVERY_PROTOCOL_REJECTED", refused.code(), id);
-                } else {
-                    CommandCarrier.validateDatabaseCommand(envelope, object(copy(operations)), contract);
-                }
-            });
-        }
 
         for (Object item : array(corpus.get("channel"))) {
             Map<String, Object> vector = object(item);

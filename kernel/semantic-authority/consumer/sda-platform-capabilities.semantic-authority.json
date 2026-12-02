@@ -977,7 +977,7 @@
         "scenario-invocation"
       ],
       "implementationRef": "languages/csharp/src/ScenarioKernel/ScenarioKernel.cs",
-      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/ExecutionVectorFixtureTests.cs"
+      "conformanceRef": "conformance/suites/scenario-execution.v1.json"
     },
     {
       "capabilityId": "sda-csharp-declarative-consumer-mechanics.v1",
@@ -1232,7 +1232,7 @@
         "scenario-invocation"
       ],
       "implementationRef": "languages/python/src/scenario_kernel/kernel/scenario_kernel.py",
-      "conformanceRef": "languages/python/tests/conformance/test_execution_vector.py"
+      "conformanceRef": "conformance/suites/scenario-execution.v1.json"
     },
     {
       "capabilityId": "sda-python-predicate-contract-validator.v1",

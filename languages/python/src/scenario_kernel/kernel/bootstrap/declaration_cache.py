@@ -149,6 +149,27 @@ class DeclarationCache:
                 self._generation = key
         return DeclarationEnvelope(self, key, reused)
 
+    def envelope_receipt(
+        self,
+        generation: Mapping[str, Any] | None,
+        resolutions: list[Any] | None,
+        read: Callable[[object], object],
+    ) -> dict[str, Any]:
+        """One envelope at the JSON boundary: begins it under the generation,
+        resolves each declared ``{entry, scope?}`` in order (in the scoped view a
+        scope names) through the host's reader, and answers the envelope's
+        evidence and the values it served."""
+
+        declarations = self.begin(generation)
+        values: list[object] = []
+        for resolution in resolutions or []:
+            declared = resolution if isinstance(resolution, Mapping) else {}
+            scope = declared.get("scope")
+            view = declarations.scoped(scope) if isinstance(scope, str) else declarations
+            entry = declared.get("entry")
+            values.append(view.resolve(entry, lambda entry=entry: read(copying.deepcopy(entry))))
+        return {"evidence": declarations.as_dict(), "values": values}
+
     # An entry is served and stored only while its envelope's generation is
     # still the cache's generation, so a value read under one generation is
     # never served under another.

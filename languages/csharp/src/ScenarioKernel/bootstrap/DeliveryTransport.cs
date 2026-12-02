@@ -13,4 +13,16 @@ public static class DeliveryTransport
     public const string ObservationMember = "observation";
     public const string EnvelopeIdMember = "envelopeId";
     public const string EnvelopeIdPattern = "^[A-Za-z0-9._:-]{1,128}$";
+
+    /// <summary>
+    /// The ground as the contract's transport member names it: the entry every
+    /// kernel offers, so each is held to the declared contract by one suite.
+    /// </summary>
+    public static System.Text.Json.Nodes.JsonObject TransportGround() => new()
+    {
+        ["deliveryType"] = DeliveryType,
+        ["observationMember"] = ObservationMember,
+        ["envelopeIdMember"] = EnvelopeIdMember,
+        ["envelopeIdPattern"] = EnvelopeIdPattern
+    };
 }

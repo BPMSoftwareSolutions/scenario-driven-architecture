@@ -652,25 +652,6 @@ for (const declared of LIFETIME.deliveries) {
   });
 }
 
-for (const declared of LIFETIME.lifetime) {
-  test(`D18 lifetime: ${declared.caseId}`, async () => {
-    const released = [];
-    // A release named '!...' fails as it is called.
-    const release = name => () => {
-      if (name.startsWith('!')) throw new Error('RELEASE_FAILED:' + name);
-      released.push(name);
-    };
-    const lifetime = createDeliveryLifetime();
-
-    for (const name of declared.register) lifetime(release(name));
-    await endLifetime(lifetime);
-    if (declared.endTwice === true) await endLifetime(lifetime);
-    for (const name of declared.registerAfterEnd ?? []) await lifetime(release(name));
-
-    assert.deepEqual(released, declared.released);
-  });
-}
-
 test("D18: the port provider's context carries one lifetime per delivery, and the next delivery another", async () => {
   // Every read of one delivery, through each data access on its query runner,
   // meets the same lifetime; the next delivery meets its own.

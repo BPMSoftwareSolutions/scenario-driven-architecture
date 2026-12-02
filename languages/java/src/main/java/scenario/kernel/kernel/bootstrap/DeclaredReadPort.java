@@ -41,6 +41,24 @@ public final class DeclaredReadPort {
 
     private DeclaredReadPort() {}
 
+    /**
+     * A delivery's carrier whose every declared read is served by one
+     * declared-read provider (D1): {@code read} answers each
+     * declared-read-request.v1 with its declared-read-result.v1. The carrier
+     * merges the host provider authority at {@code providerAuthorityPath} into
+     * its registry. It is the same carrier in every kernel (the JSON boundary of
+     * a delivery's reads).
+     */
+    public static Map<String, Object> declaredReadCarrier(
+        java.util.function.Function<Object, Object> read, Object providerAuthorityPath, Path sdaRoot) {
+        Map<String, Object> carrier = new LinkedHashMap<>();
+        carrier.put("declaredReads", new DeclaredReads((request, context) -> read.apply(request),
+            DeclarationCache.uncachedDeclarations()));
+        carrier.put("sdaRoot", sdaRoot.toString());
+        if (providerAuthorityPath != null) carrier.put("providerAuthorityPath", String.valueOf(providerAuthorityPath));
+        return carrier;
+    }
+
     /** The provider the host's provider authority binds to the port, or null when nothing binds it (D1). */
     public static Provider resolve(Path sdaRoot, Object providerAuthorityPath) {
         String key = sdaRoot + "\0" + (providerAuthorityPath == null ? "" : providerAuthorityPath);

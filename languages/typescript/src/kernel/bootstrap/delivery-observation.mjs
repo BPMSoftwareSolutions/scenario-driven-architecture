@@ -22,16 +22,25 @@ export function wellFormedDeliveryObservation(member) {
     && (!Object.hasOwn(member, 'ref') || typeof member.ref === 'string' && STREAM_REFERENCE.test(member.ref));
 }
 
+// The admission decision as its declared members: whether the delivery is
+// sampled, whether its own member frames it, and the stream reference its
+// frames carry (null when it is not framed). A member that is not well formed
+// is no declaration: the process default decides.
+export function deliveryObservationDecision(envelope, processObservation = false) {
+  const declared = object(envelope) && Object.hasOwn(envelope, DELIVERY_OBSERVATION_MEMBER)
+    && wellFormedDeliveryObservation(envelope[DELIVERY_OBSERVATION_MEMBER]);
+  const member = declared ? envelope[DELIVERY_OBSERVATION_MEMBER] : undefined;
+  const framed = declared && member.sample === true;
+  return { sampled: declared ? member.sample : processObservation === true, framed, ref: framed ? member.ref ?? null : null };
+}
+
 // The admission decision. processSink records the process default's records;
 // channel ({ record, frame }) takes an explicitly sampled delivery's records
 // and frames. A record sink returns false when the full queue refused it.
 export function admitDeliveryObservation(envelope, { processObservation = false, processSink, channel } = {}) {
-  const declared = object(envelope) && Object.hasOwn(envelope, DELIVERY_OBSERVATION_MEMBER)
-    && wellFormedDeliveryObservation(envelope[DELIVERY_OBSERVATION_MEMBER]);
-  const member = declared ? envelope[DELIVERY_OBSERVATION_MEMBER] : undefined;
-  const sampled = declared ? member.sample : processObservation === true;
-  const framed = declared && member.sample === true;
-  const ref = framed ? member.ref : undefined;
+  const decision = deliveryObservationDecision(envelope, processObservation);
+  const { sampled, framed } = decision;
+  const ref = decision.ref ?? undefined;
   const sink = !sampled ? undefined : framed ? channel?.record : processSink;
   let records = 0;
   let dropped = 0;

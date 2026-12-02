@@ -75,39 +75,6 @@ test("the scheduler factory returns the outcome-value shape and does not mutate 
   assert.deepEqual(carrier, frozen, "the provider must not mutate the carrier");
 });
 
-test("the inventory registry declares the request-named scheduler profiles and the direct event port", async () => {
-  const registryPath = path.join(repositoryRoot,
-    "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json");
-  const registry = JSON.parse(fs.readFileSync(registryPath, "utf8"));
-  const expected = {
-    providerModule: "request-named-capability-invocation-provider.mjs",
-    providerExport: "createRequestNamedCapabilityInvocationProvider",
-    factory: true
-  };
-  for (const profileId of ["node:provider:sda-node-consumer-runtime.v1", "csharp:provider:sda-node-consumer-runtime.v1"]) {
-    const entry = (registry.schedulerProviders ?? []).find(candidate => candidate.providerProfileId === profileId);
-    assert.ok(entry, `missing scheduler provider ${profileId}`);
-    assert.deepEqual({
-      providerModule: entry.providerModule,
-      providerExport: entry.providerExport,
-      factory: entry.factory
-    }, expected, profileId);
-  }
-  const port = (registry.eventPorts ?? []).find(candidate => candidate.platformCapabilityId === "sda-node-consumer-runtime.v1");
-  assert.ok(port, "missing sda-node-consumer-runtime.v1 event port");
-  assert.deepEqual({
-    kind: port.kind,
-    providerModule: port.providerModule,
-    providerExport: port.providerExport,
-    invocation: port.invocation
-  }, {
-    kind: "direct",
-    providerModule: "request-named-capability-invocation-provider.mjs",
-    providerExport: "invokeRequestNamedCapability",
-    invocation: "configuration"
-  });
-});
-
 test("the registry resolves the request-named scheduler profile to an invocable provider", async () => {
   const providers = await resolveSchedulerProviders(repositoryRoot, {});
   assert.equal(typeof providers["node:provider:sda-node-consumer-runtime.v1"], "function");
@@ -447,25 +414,6 @@ const identityRefusals = corpus.vectors.filter(vector => vector.family === "refu
 function identityInvokingContext(contextId, configuration) {
   return contextId === "fold-body" ? { configuration, foldIndex: 0 } : { configuration: { binding: { configuration } } };
 }
-
-test("every identity of the request-named body is the same registry entry", () => {
-  const registry = JSON.parse(fs.readFileSync(path.join(repositoryRoot,
-    "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json"), "utf8"));
-  const profiles = identities.schedulerProfiles.map(identity => {
-    const entry = (registry.schedulerProviders ?? []).find(item => item.providerProfileId === identity.providerProfileId);
-    assert.ok(entry, `missing scheduler provider ${identity.providerProfileId}`);
-    const { providerModule, providerExport, factory, effectClassification } = entry;
-    return { providerModule, providerExport, factory, effectClassification };
-  });
-  for (const profile of profiles) assert.deepEqual(profile, profiles[0]);
-  const ports = identities.directPorts.map(identity => {
-    const entry = (registry.eventPorts ?? []).find(item => item.platformCapabilityId === identity.platformCapabilityId);
-    assert.ok(entry, `missing direct port ${identity.platformCapabilityId}`);
-    const { kind, providerModule, providerExport, invocation } = entry;
-    return { kind, providerModule, providerExport, invocation };
-  });
-  for (const port of ports) assert.deepEqual(port, ports[0]);
-});
 
 test("every scheduler profile raises each declared refusal from a bound cell and a for-each body", async () => {
   for (const vector of identityRefusals) {

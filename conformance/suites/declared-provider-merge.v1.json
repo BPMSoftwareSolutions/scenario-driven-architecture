@@ -1,0 +1,217 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/declared-provider-merge.v1",
+  "operation": "sda-kernel-declared-provider-merge.v1",
+  "subject": {
+    "meaning": "A graph runner's configuration.providers are provider profiles merged with the providers the host supplies (ADR-0019 section 4a). The kernel resolves the entries for its own language; an entry for another language is a host configuration failure when nothing else supplies its profile (PROVIDER_LANGUAGE_UNAVAILABLE), and a profile declared twice is a conflict (PROVIDER_AUTHORITY_DUPLICATE). Each step merges one configuration with no host providers and no plan restricting which profiles are required.",
+    "authority": [
+      "docs/decisions/0019-the-profile-schema-is-the-architecture-boundary.md"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "only-refusals-are-compared",
+      "question": "A merge answers a map of native providers. What of it is compared?",
+      "ruling": "Its refusals. A merged map holds callables, which have no JSON form in any bridge; that a merged provider runs is the declared-provider-operation suite's and the graph execution vectors'.",
+      "rationale": "The two rules the merge owns, language unavailability and duplicate profiles, are refusals."
+    },
+    {
+      "id": "the-unavailable-language-is-compared-by-code",
+      "question": "The PROVIDER_LANGUAGE_UNAVAILABLE message names the profile, the declared language and the target's own language. Why compare by code?",
+      "ruling": "The message ends with the refusing target's language, so no one message is every target's. Every target names the profile and the declared language in the same words before it.",
+      "rationale": "A suite compares one way for all its vectors; the duplicate refusal's message is the same in every target, and its code carries it."
+    },
+    {
+      "id": "one-configuration-per-target-language",
+      "question": "A duplicate must be declared in the target's own language to be resolved at all. How does one vector hold every target?",
+      "ruling": "The step input carries one configuration per target language under the target's name, and each target's binding selects its own.",
+      "rationale": "An entry for another language is never resolved, so it can never duplicate."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "an-entry-for-another-language-is-unavailable",
+      "purpose": "An entry declared for a language that is not the target's, whose profile nothing else supplies, refuses the merge.",
+      "steps": [
+        {
+          "input": {
+            "node": {
+              "providers": [
+                {
+                  "providerProfileId": "declared-elsewhere",
+                  "language": "cobol",
+                  "module": "elsewhere",
+                  "export": "provider"
+                }
+              ]
+            },
+            "python": {
+              "providers": [
+                {
+                  "providerProfileId": "declared-elsewhere",
+                  "language": "cobol",
+                  "module": "elsewhere",
+                  "export": "provider"
+                }
+              ]
+            },
+            "csharp": {
+              "providers": [
+                {
+                  "providerProfileId": "declared-elsewhere",
+                  "language": "cobol",
+                  "module": "elsewhere",
+                  "export": "provider"
+                }
+              ]
+            },
+            "java": {
+              "providers": [
+                {
+                  "providerProfileId": "declared-elsewhere",
+                  "language": "cobol",
+                  "module": "elsewhere",
+                  "export": "provider"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "PROVIDER_LANGUAGE_UNAVAILABLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-profile-declared-twice-is-a-conflict",
+      "purpose": "Two entries of the target's language with one profile identity refuse the merge.",
+      "steps": [
+        {
+          "input": {
+            "node": {
+              "providers": [
+                {
+                  "providerProfileId": "declared-twice",
+                  "language": "node",
+                  "module": "node:module",
+                  "export": "createRequire",
+                  "operations": [
+                    {
+                      "operationId": "read",
+                      "program": []
+                    }
+                  ]
+                },
+                {
+                  "providerProfileId": "declared-twice",
+                  "language": "node",
+                  "module": "node:module",
+                  "export": "createRequire",
+                  "operations": [
+                    {
+                      "operationId": "read",
+                      "program": []
+                    }
+                  ]
+                }
+              ]
+            },
+            "python": {
+              "providers": [
+                {
+                  "providerProfileId": "declared-twice",
+                  "language": "python",
+                  "module": "importlib",
+                  "export": "import_module",
+                  "operations": [
+                    {
+                      "operationId": "read",
+                      "program": []
+                    }
+                  ]
+                },
+                {
+                  "providerProfileId": "declared-twice",
+                  "language": "python",
+                  "module": "importlib",
+                  "export": "import_module",
+                  "operations": [
+                    {
+                      "operationId": "read",
+                      "program": []
+                    }
+                  ]
+                }
+              ]
+            },
+            "csharp": {
+              "providers": [
+                {
+                  "providerProfileId": "declared-twice",
+                  "language": "csharp",
+                  "type": "System.IO.FileStream",
+                  "method": ".ctor",
+                  "assembly": "System.Private.CoreLib",
+                  "factory": true,
+                  "operations": [
+                    {
+                      "operationId": "read",
+                      "program": []
+                    }
+                  ]
+                },
+                {
+                  "providerProfileId": "declared-twice",
+                  "language": "csharp",
+                  "type": "System.IO.FileStream",
+                  "method": ".ctor",
+                  "assembly": "System.Private.CoreLib",
+                  "factory": true,
+                  "operations": [
+                    {
+                      "operationId": "read",
+                      "program": []
+                    }
+                  ]
+                }
+              ]
+            },
+            "java": {
+              "providers": [
+                {
+                  "providerProfileId": "declared-twice",
+                  "language": "java",
+                  "type": "java.security.MessageDigest",
+                  "operations": [
+                    {
+                      "operationId": "read",
+                      "program": []
+                    }
+                  ]
+                },
+                {
+                  "providerProfileId": "declared-twice",
+                  "language": "java",
+                  "type": "java.security.MessageDigest",
+                  "operations": [
+                    {
+                      "operationId": "read",
+                      "program": []
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "PROVIDER_AUTHORITY_DUPLICATE"
+          }
+        }
+      ]
+    }
+  ]
+}

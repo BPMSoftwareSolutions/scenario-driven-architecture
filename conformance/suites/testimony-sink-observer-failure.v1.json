@@ -1,0 +1,81 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/testimony-sink-observer-failure.v1",
+  "operation": "sda-kernel-testimony-sink-observer-failure.v1",
+  "subject": {
+    "meaning": "Testimony is not execution authority: a testimony sink whose observer fails drops the record and returns, so the failure never reaches the execution that emitted it.",
+    "authority": [
+      "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json"
+    ]
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/observation-record.v1.schema.json#/$defs/testimonySinkInput"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "a-failing-observer-is-a-stub",
+      "question": "How does a vector make the observer fail?",
+      "ruling": "The sink the testimony sink forwards to is a declared stub that refuses; testimony-sink.v1 binds the same factory with an observer, which never refuses.",
+      "rationale": "An observer answers nothing and never refuses (conformance-bindings.v1), so the failing case is a stub collaborator of its own operation."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-failing-observer-is-dropped",
+      "purpose": "An admitted record whose observer refuses is dropped; the sink returns normally.",
+      "configuration": {
+        "value": {
+          "selectedAltitudes": [
+            "scenario"
+          ],
+          "planAltitudeByCellId": {
+            "cell:root": "scenario"
+          },
+          "coversAllAltitudes": [
+            {
+              "value": false
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "testimony": {
+              "testimonyType": "cell-execution-testimony.v1",
+              "graphId": "graph:sink",
+              "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "realizedGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "cellId": "cell:root",
+              "cellAltitude": "scenario",
+              "cellExecutionId": "execution:graph:sink:cell:root:1",
+              "rootExecutionId": "execution:graph:sink",
+              "parentCellExecutionId": null,
+              "occurrenceId": "execution:graph:sink:cell:root:1",
+              "inputContractId": "objective-request.v1",
+              "inputDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "executionAuthorityId": "authority:cell:root",
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "outcomeContractId": "outcome.v1",
+              "outcomeDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "outcomeVariant": "SUCCESS",
+              "disposition": "completed",
+              "selectedEdgeIds": [],
+              "logicalOrder": 0
+            }
+          },
+          "expected": {
+            "value": null,
+            "sequence": [
+              "sink"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

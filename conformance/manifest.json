@@ -84,6 +84,18 @@
       "schema": "https://schemas.scenario-driven.dev/kernel/kernel-canonical-encoding-conformance.v1.schema.json",
       "file": "conformance/corpus/kernel/canonical-encoding.v1.json",
       "description": "The canonical record and CE1 corpus: the rules, failure codes, test-local declarations and vectors the canonical encoding suites name by path."
+    },
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution-vector-fixture.v1.schema.json",
+      "dir": "conformance/corpus/execution",
+      "match": "\\.json$",
+      "description": "The canonical execution-vector fixtures: each a scenario, an input and the behavior each adapter-variable port prescribes; the scenario-execution suites name them by reference."
+    },
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution-vector-expectation.v1.schema.json",
+      "dir": "conformance/expectations/execution",
+      "match": "\\.expected\\.json$",
+      "description": "The expectation paired with each execution-vector fixture: the disposition the scenario-execution suites hold every kernel to."
     }
   ],
   "suites": [
@@ -109,7 +121,12 @@
     "match": "\\.json$"
   },
   "boundaries": "conformance/boundaries.json",
-  "observed": [],
+  "observed": [
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/physical-effect.v1.schema.json",
+      "description": "The record a physical cell's graph-issued execution context emits to its effect sink after a declared effect ran. Observed whole by physical-effect-emission.v1 (java): identities and canonical digests, no instant."
+    }
+  ],
   "closedDirectories": [
     {
       "dir": "kernel/schemas",
@@ -126,6 +143,38 @@
     {
       "dir": "conformance/suites",
       "match": "."
+    }
+  ],
+  "copies": [
+    {
+      "canonical": "kernel/schemas/sfx-kernel-acceptance.v1.schema.json",
+      "copies": [
+        "languages/csharp/src/ScenarioKernel/Install/sfx-kernel-acceptance.v1.schema.json",
+        "languages/java/src/main/java/scenario/kernel/kernel/install/sfx-kernel-acceptance.v1.schema.json",
+        "languages/python/src/scenario_kernel/kernel/install/sfx-kernel-acceptance.v1.schema.json",
+        "languages/typescript/src/kernel/install/sfx-kernel-acceptance.v1.schema.json"
+      ],
+      "marker": "x-projected-from",
+      "description": "The acceptance receipt schema, projected into every installer home that writes receipts."
+    },
+    {
+      "canonical": "kernel/schemas/sfx-kernel-acceptance-suite.v1.schema.json",
+      "copies": [
+        "languages/csharp/src/ScenarioKernel/Install/sfx-kernel-acceptance-suite.v1.schema.json",
+        "languages/python/src/scenario_kernel/kernel/install/sfx-kernel-acceptance-suite.v1.schema.json",
+        "languages/typescript/src/kernel/install/sfx-kernel-acceptance-suite.v1.schema.json"
+      ],
+      "marker": "x-projected-from",
+      "description": "The acceptance suite schema, projected into every installer home that reads a suite."
+    },
+    {
+      "copies": [
+        "languages/csharp/src/ScenarioKernel/Install/sfx-kernel-install-manifest.v1.schema.json",
+        "languages/java/src/main/java/scenario/kernel/kernel/install/sfx-kernel-install-manifest.v1.schema.json",
+        "languages/python/src/scenario_kernel/kernel/install/sfx-kernel-install-manifest.v1.schema.json",
+        "languages/typescript/src/kernel/install/sfx-kernel-install-manifest.v1.schema.json"
+      ],
+      "description": "The install manifest schema: one document in every installer home, with no canonical outside them."
     }
   ]
 }

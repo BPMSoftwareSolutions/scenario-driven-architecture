@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/cli-transport-ground.v1",
+  "operation": "sda-kernel-cli-transport-ground.v1",
+  "subject": {
+    "meaning": "What the delivery transport reads before any declared read, and so before the CLI invocation contract is resolved, is the contract's transport member value for value.",
+    "rules": [
+      "The transport's delivery type is the contract's transport.deliveryType.",
+      "The observation and envelope-id members, and the envelope id pattern, are the contract's transport members."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "contract": {
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "members-are-delivery-members",
+      "question": "The native runners also asserted that the observation and envelope-id members are among the contract's deliveryMembers, and that deliveryType equals transport.deliveryType. Where is that held?",
+      "ruling": "Nowhere as a kernel behavior: each is a property of the contract document alone. The envelope admission suite admits envelopes that carry each member, which is the behavior they imply.",
+      "rationale": "A check of the contract against itself involves no kernel (rule 1)."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-ground-is-the-declared-transport",
+      "purpose": "each constant equals its declared transport member",
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {
+              "deliveryType": {
+                "$document": "contract",
+                "path": "transport.deliveryType"
+              },
+              "observationMember": {
+                "$document": "contract",
+                "path": "transport.observationMember"
+              },
+              "envelopeIdMember": {
+                "$document": "contract",
+                "path": "transport.envelopeIdMember"
+              },
+              "envelopeIdPattern": {
+                "$document": "contract",
+                "path": "transport.envelopeIdSchema.pattern"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

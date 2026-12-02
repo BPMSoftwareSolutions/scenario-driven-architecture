@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/root-admission-facts.v1.schema.json",
+  "title": "SDA root admission facts v1",
+  "description": "The admission facts a root invocation emits at plan capture, unstamped, in emission order: the process-ingress capture, then the correlation capture where the invocation verified a trusted context carrying a session. A nested child, and a graph with no identity to root the invocation under, emit none. The emitter stamps each with the execution-fact envelope (kind, occurredAt) as it emits it.",
+  "type": "array",
+  "maxItems": 2,
+  "items": {
+    "anyOf": [
+      {
+        "$ref": "execution-ingress-capture.v1.schema.json"
+      },
+      {
+        "$ref": "execution-correlation-capture.v1.schema.json"
+      }
+    ]
+  },
+  "examples": [
+    [],
+    [
+      {
+        "observationType": "execution-ingress-capture.v1",
+        "rootExecutionId": "execution:graph:envelope",
+        "surface": "cli:process-delivery",
+        "receiptRef": null,
+        "authenticatedClientRef": null,
+        "classification": "UNKNOWN",
+        "classificationBasis": "direct process delivery: no authenticated client and no caller-supplied label are captured at this surface",
+        "callerSuppliedLabel": null
+      },
+      {
+        "observationType": "execution-correlation-capture.v1",
+        "rootExecutionId": "execution:graph:envelope",
+        "correlationRef": "session:envelope-capture"
+      }
+    ]
+  ]
+}

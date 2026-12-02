@@ -1,0 +1,84 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/display-scale.v1",
+  "operation": "sda-kernel-display-scale.v1",
+  "subject": {
+    "meaning": "A duration in milliseconds as human text: milliseconds below a second, seconds with two decimals from a second up."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "python-bytes",
+      "question": "Which kernel's bytes are the reference?",
+      "ruling": "The expected bytes are python display_output.py's own output for the same inputs, as the java runner pinned them; every kernel reproduces them.",
+      "rationale": "The display emitter is one declared rendering; a kernel whose bytes differ is the divergent one."
+    },
+    {
+      "id": "integral-milliseconds",
+      "question": "python rendered a gap computed from two instants as 12.0 ms (a float) and a declared duration of 4 as 4 ms (an int); java copied it; node and csharp rendered 12 ms. Which is the rendering?",
+      "ruling": "An integral number of milliseconds renders as an integer (12 ms), whatever native type carried it; python and java are fixed.",
+      "rationale": "A JSON number has no native type, so a rendering that depends on one cannot be held across kernels; node cannot tell 12 from 12.0 at all."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "below-a-second",
+      "purpose": "below a second",
+      "steps": [
+        {
+          "input": {
+            "value": 999.5
+          },
+          "expected": {
+            "value": "999.5 ms"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-second",
+      "purpose": "a second",
+      "steps": [
+        {
+          "input": {
+            "value": 1000
+          },
+          "expected": {
+            "value": "1.00 s"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "seconds-round-to-two-decimals",
+      "purpose": "seconds round to two decimals",
+      "steps": [
+        {
+          "input": {
+            "value": 1234.5678
+          },
+          "expected": {
+            "value": "1.23 s"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-fraction-of-a-millisecond",
+      "purpose": "a fraction of a millisecond",
+      "steps": [
+        {
+          "input": {
+            "value": 125.005
+          },
+          "expected": {
+            "value": "125.005 ms"
+          }
+        }
+      ]
+    }
+  ]
+}

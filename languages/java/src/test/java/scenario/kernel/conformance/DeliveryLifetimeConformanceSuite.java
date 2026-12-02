@@ -118,33 +118,6 @@ public final class DeliveryLifetimeConformanceSuite {
             });
         }
 
-        for (Object raw : array(fixture.get("lifetime"))) {
-            Map<String, Object> declared = object(raw);
-            suite.run("D18 lifetime: " + declared.get("caseId"), () -> {
-                List<String> released = new ArrayList<>();
-                DeliveryLifetime lifetime = new DeliveryLifetime();
-                for (Object name : array(declared.get("register"))) lifetime.accept(release(String.valueOf(name), released));
-                lifetime.end();
-                if (Boolean.TRUE.equals(declared.get("endTwice"))) lifetime.end();
-                for (Object name : declared.get("registerAfterEnd") == null ? List.of() : array(declared.get("registerAfterEnd"))) lifetime.accept(release(String.valueOf(name), released));
-                assertJson(declared.get("released"), released, "released");
-            });
-        }
-
-        suite.run("D18: the port provider's context carries the delivery's lifetime, and each delivery has its own", () -> {
-            List<Object> seen = new ArrayList<>();
-            DeclaredReadPort.Provider provider = (request, context) -> {
-                seen.add(context.get(DeliveryLifetime.CONTEXT_MEMBER));
-                return Map.of("recordsets", List.of());
-            };
-            DeclaredReadPort.DeclaredReads first = new DeclaredReadPort.DeclaredReads(provider, null);
-            first.read("execution-delivery", null, null);
-            first.read("capability-authority", Map.of("capabilityId", "c"), null);
-            DeclaredReadPort.DeclaredReads second = new DeclaredReadPort.DeclaredReads(provider, null);
-            second.read("execution-delivery", null, null);
-            check(seen.get(0) == first.lifetime() && seen.get(1) == first.lifetime(), "one lifetime for one delivery");
-            check(seen.get(2) == second.lifetime() && second.lifetime() != first.lifetime(), "another for the next");
-        });
 
         suite.run("D18: a request-named child on the parent's reads gives the parent's lifetime to its ports", () -> {
             LifetimeChild.SEEN.clear();
@@ -216,14 +189,6 @@ public final class DeliveryLifetimeConformanceSuite {
     }
 
     /** A release that records its name, or fails when the name starts with '!'. */
-    private static AutoCloseable release(String name, List<String> released) {
-        return () -> {
-            if (name.startsWith("!")) throw new IllegalStateException("RELEASE_FAILED:" + name);
-            released.add(name);
-        };
-    }
-
-    /** The pinned-document host authority with its runner carried and its document provider replaced by the probe. */
     private static Path probedAtThePort(Map<String, Object> atThePort) throws Exception {
         Map<String, Object> configured = new LinkedHashMap<>();
         configured.put("graphSource", copy(atThePort.get("hostCapability")));

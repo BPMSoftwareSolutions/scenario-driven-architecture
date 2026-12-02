@@ -1336,7 +1336,8 @@ def test_cell_and_edge_testimony_validate_against_their_declared_schemas() -> No
     fixture = json.loads((repository_root / "conformance/execution-graph/fixtures/cross-target-selection.plan.v3.json").read_text())
     documents: dict[str, Any] = {}
     for name in ("cell-execution-testimony.schema.json", "edge-execution-testimony.schema.json",
-                 "execution-display-entry.schema.json", "semantic-primitives.schema.json"):
+                 "execution-display-entry.schema.json", "semantic-primitives.schema.json",
+                 "execution-fact-envelope.v1.schema.json"):
         schema = json.loads((repository_root / "kernel" / "schemas" / name).read_text(encoding="utf-8"))
         documents[name] = schema
         documents[str(schema["$id"])] = schema

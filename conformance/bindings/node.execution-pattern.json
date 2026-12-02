@@ -1,0 +1,70 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-execution-pattern.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/execution-pattern-resolvers.mjs",
+      "providerExport": "executePattern",
+      "arguments": [
+        {
+          "from": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "stub": {
+            "id": "walker",
+            "members": {
+              "step": {
+                "answers": {
+                  "from": "input",
+                  "path": "walker.step"
+                }
+              },
+              "stepMany": {
+                "answers": {
+                  "from": "input",
+                  "path": "walker.stepMany"
+                }
+              },
+              "cancelled": {
+                "answers": {
+                  "from": "input",
+                  "path": "walker.cancelled"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-execution-pattern-codegen.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/execution-pattern-resolvers.mjs",
+      "providerExport": "emitPattern",
+      "arguments": [
+        {
+          "from": "configuration"
+        },
+        {
+          "stub": {
+            "id": "context",
+            "members": {
+              "operationRef": {
+                "answers": {
+                  "from": "input",
+                  "path": "operationRef"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
