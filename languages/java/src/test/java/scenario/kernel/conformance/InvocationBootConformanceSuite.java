@@ -230,7 +230,8 @@ public final class InvocationBootConformanceSuite {
             List<Object> phases = new ArrayList<>();
             for (Map<String, Object> fact : ofType(facts, "delivery-phase")) phases.add(fact.get("phase") + ":" + fact.get("status"));
             assertJson(List.of("readExecutionDelivery:started", "readExecutionDelivery:completed", "readAuthority:started",
-                "readAuthority:completed", "executeDeclaredGraph:started", "executeDeclaredGraph:completed"), phases, "phases");
+                "readAuthority:completed", "executeDeclaredGraph:started", "executeDeclaredGraph:completed",
+                "delivery-finalization:started", "delivery-finalization:completed"), phases, "phases");
         });
 
         // ---------------------------------------------------------- the trusted-context gate
