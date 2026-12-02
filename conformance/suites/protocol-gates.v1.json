@@ -13,8 +13,8 @@
   "decisions": [
     {
       "id": "tables-by-call-shape",
-      "question": "The concurrent standard-library calls hand the stub different arguments in each language (node's mapping function gets the item and its index, python's and csharp's the item or index, java's suppliers nothing): how does one vector hold each call at its gate?",
-      "ruling": "The step input declares one answer table per call shape (node, byIndex, first and second) and each binding selects the table its call matches. calls are not compared; the sequence is the same in every language.",
+      "question": "The concurrent standard-library calls hand the stub different arguments in each language (node's mapping function gets the item and its index, python's and csharp's the item or index, java's generator the index): how does one vector hold each call at its gate?",
+      "ruling": "The step input declares one answer table per call shape (node, byIndex) and each binding selects the table its call matches. calls are not compared; the sequence is the same in every language.",
       "rationale": "The suite holds the gate protocol, not the standard-library call, so the per-shape tables are data, like the per-target plans the memory loader suite carries."
     }
   ],
@@ -61,18 +61,6 @@
                   "match": [
                     1
                   ],
-                  "hold": "second",
-                  "value": "b"
-                }
-              ],
-              "first": [
-                {
-                  "hold": "first",
-                  "value": "a"
-                }
-              ],
-              "second": [
-                {
                   "hold": "second",
                   "value": "b"
                 }
@@ -140,21 +128,6 @@
                   "match": [
                     1
                   ],
-                  "hold": "second",
-                  "release": [
-                    "first"
-                  ],
-                  "value": "b"
-                }
-              ],
-              "first": [
-                {
-                  "hold": "first",
-                  "value": "a"
-                }
-              ],
-              "second": [
-                {
                   "hold": "second",
                   "release": [
                     "first"

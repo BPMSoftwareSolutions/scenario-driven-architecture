@@ -163,6 +163,200 @@
           }
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-gates.v1",
+      "effectClassification": "observation",
+      "providerModule": "java.util.Arrays",
+      "providerExport": "parallelSetAll",
+      "arguments": [
+        {
+          "literal": [
+            "",
+            ""
+          ]
+        },
+        {
+          "stub": {
+            "id": "visit",
+            "answers": {
+              "from": "input",
+              "path": "answers.byIndex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-clock.v1",
+      "providerModule": "java.util.Objects",
+      "providerExport": "requireNonNull",
+      "arguments": [
+        {
+          "clock": {
+            "instants": {
+              "from": "input",
+              "path": "instants"
+            }
+          }
+        }
+      ],
+      "members": {
+        "read": {
+          "member": "getAsDouble",
+          "target": {
+            "from": "kept",
+            "path": "clock"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-wall-clock.v1",
+      "providerModule": "java.util.Objects",
+      "providerExport": "requireNonNull",
+      "arguments": [
+        {
+          "clock": {
+            "at": "2026-01-01T00:00:00Z",
+            "step": "PT1.5S",
+            "reads": "text"
+          }
+        }
+      ],
+      "members": {
+        "read": {
+          "member": "get",
+          "target": {
+            "from": "kept",
+            "path": "clock"
+          }
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-cancellation.v1",
+      "providerModule": "java.util.Objects",
+      "providerExport": "isNull",
+      "members": {
+        "readCancelled": {
+          "member": "getAsBoolean",
+          "target": {
+            "cancellation": "cancelled"
+          }
+        },
+        "readLive": {
+          "member": "getAsBoolean",
+          "target": {
+            "cancellation": "live"
+          }
+        }
+      }
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-kept.v1",
+      "effectClassification": "observation",
+      "providerModule": "java.util.ArrayList",
+      "providerExport": "ArrayList",
+      "construct": true,
+      "arguments": [],
+      "members": {
+        "append": {
+          "member": "add",
+          "target": {
+            "from": "kept",
+            "path": "text"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "text"
+            }
+          ]
+        },
+        "read": {
+          "member": "join",
+          "target": {
+            "literal": ""
+          },
+          "arguments": [
+            {
+              "literal": ""
+            },
+            {
+              "from": "kept",
+              "path": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-constant.v1",
+      "providerModule": "java.lang.Math",
+      "providerExport": "PI",
+      "arguments": []
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-act-callback.v1",
+      "providerModule": "java.util.Optional",
+      "providerExport": "of",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "call": {
+            "providerModule": "java.util.function.Function",
+            "providerExport": "identity"
+          }
+        }
+      ],
+      "invoke": "map",
+      "arguments": [
+        {
+          "stub": {
+            "id": "callback",
+            "answers": [
+              {
+                "invoke": 0,
+                "arguments": [
+                  {
+                    "from": "input",
+                    "path": "argument"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "effectClassification": "observation",
+      "providerProfileId": "sda-conformance-protocol-refusal-detail.v1",
+      "providerModule": "java.util.Collections",
+      "providerExport": "max",
+      "arguments": [
+        {
+          "literal": [
+            1,
+            2
+          ]
+        },
+        {
+          "stub": {
+            "id": "refuse",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        }
+      ]
     }
   ]
 }
