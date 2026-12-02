@@ -2,13 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
   "title": "Conformance bindings of one target",
-  "description": "How one target language serves the operations conformance suites declare. Each operation is a provider resolution profile (ADR-0016) whose identity is the suite's operation, plus how the declared input maps onto the provider's call. The target's bridge resolves every operation through this document and nothing else; an operation the document does not bind is not embodied by the target, which the run reports as data.",
+  "description": "How one target language serves the operations conformance suites declare. A language has one bridge document, which declares the bridge and the module root, and may have further operation documents (one per family, named <language>.<family>.json); the driver merges them. Each operation is a provider resolution profile (ADR-0016) whose identity is the suite's operation, plus how the declared input maps onto the provider's call. The target's bridge resolves every operation through the merged bindings and nothing else; an operation no document binds is not embodied by the target, which the run reports as data.",
   "type": "object",
   "required": [
     "$schema",
     "language",
-    "moduleRoot",
-    "bridge",
     "operations"
   ],
   "additionalProperties": false,
@@ -267,5 +265,13 @@
         "base64"
       ]
     }
+  },
+  "dependentRequired": {
+    "bridge": [
+      "moduleRoot"
+    ],
+    "moduleRoot": [
+      "bridge"
+    ]
   }
 }

@@ -124,17 +124,26 @@ for (const { file, suite } of suites) {
   });
 }
 
-test('every target has one bindings document, and it binds only operations a suite declares', () => {
+test('every target has one bridge document, binds each operation once, and binds only operations a suite declares', () => {
   const declaredOperations = new Set(suites.map(({ suite }) => suite.operation));
-  const languages = new Map();
+  const bridges = new Map();
+  const bound = new Map();
   const failures = [];
   for (const { file, document } of bindings) {
     try { holds(protocol.bindings, document, file); } catch (error) { failures.push(error.message); continue; }
-    if (languages.has(document.language)) failures.push(`${file}: ${document.language} is already bound by ${languages.get(document.language)}`);
-    languages.set(document.language, file);
+    if (document.bridge) {
+      if (bridges.has(document.language)) failures.push(`${file}: ${document.language} already declares its bridge in ${bridges.get(document.language)}`);
+      bridges.set(document.language, file);
+    }
     for (const operation of document.operations) {
+      const key = `${document.language} ${operation.providerProfileId}`;
+      if (bound.has(key)) failures.push(`${file}: ${key} is already bound by ${bound.get(key)}`);
+      bound.set(key, file);
       if (!declaredOperations.has(operation.providerProfileId)) failures.push(`${file}: binds ${operation.providerProfileId}, which no suite declares`);
     }
+  }
+  for (const { file, document } of bindings) {
+    if (!bridges.has(document.language)) failures.push(`${file}: no bindings document declares the bridge of ${document.language}`);
   }
   assert.deepEqual(failures, []);
 });

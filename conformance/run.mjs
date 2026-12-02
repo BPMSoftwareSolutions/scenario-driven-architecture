@@ -30,12 +30,17 @@ const manifest = loadManifest();
 const { ajv } = createValidator(manifest);
 const answerHolds = ajv.getSchema(manifest.protocol.answer);
 const requestHolds = ajv.getSchema(manifest.protocol.request);
-const bindingsFile = bindingFiles(manifest).find(file => readJson(file).language === options.target);
-if (!bindingsFile) {
-  console.error(`TARGET_NOT_BOUND: no bindings document declares language '${options.target}'`);
+// A language's bindings are its bridge document and every operation document
+// of the same language, merged.
+const documents = bindingFiles(manifest).map(readJson).filter(document => document.language === options.target);
+const bridgeDocument = documents.find(document => document.bridge);
+if (!bridgeDocument) {
+  console.error(`TARGET_NOT_BOUND: no bindings document declares the bridge of language '${options.target}'`);
   process.exit(2);
 }
-const bindings = readJson(bindingsFile);
+const bindings = { ...bridgeDocument, operations: documents.flatMap(document => document.operations) };
+const bindingsFile = path.join(os.tmpdir(), `sda-conformance-bindings-${options.target}-${process.pid}.json`);
+fs.writeFileSync(bindingsFile, JSON.stringify(bindings));
 const bound = new Set(bindings.operations.map(operation => operation.providerProfileId));
 const suites = suiteFiles(manifest)
   .map(file => ({ file, suite: readJson(file) }))
@@ -76,7 +81,7 @@ const bridge = spawn(program, args, {
   cwd: workingDirectory,
   stdio: ['pipe', 'pipe', 'inherit'],
   windowsHide: true,
-  env: { ...process.env, SDA_CONFORMANCE_ROOT: ROOT, SDA_CONFORMANCE_BINDINGS: path.join(ROOT, bindingsFile) }
+  env: { ...process.env, SDA_CONFORMANCE_ROOT: ROOT, SDA_CONFORMANCE_BINDINGS: bindingsFile }
 });
 let bridgeEnded = null;
 bridge.on('error', error => { bridgeEnded = `BRIDGE_START_FAILED: ${error.message}`; failPending(bridgeEnded); });
