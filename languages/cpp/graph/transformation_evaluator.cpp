@@ -734,6 +734,45 @@ JsonValue evaluate(const JsonValue& expression, const Scope& scope) {
     const JsonValue& source = found != scope.end() ? found->second : kNull;
     return value_at(source, text_field(object, "path"));
   }
+  if (operation == "bind-path") {
+    // Clone the carrier binding and bind the evaluated value at a dotted path,
+    // replacing any non-object intermediate with an object
+    // (conformance/execution-graph/mechanics/bind-path.v1).
+    const JsonValue* value_expression = field(object, "value");
+    const JsonValue value = value_expression != nullptr ? evaluate(*value_expression, scope) : JsonValue();
+    std::string from = text_field(object, "from");
+    if (from.empty()) from = "input";
+    const auto carrier = scope.find(from);
+    if (carrier == scope.end() || !carrier->second.is_object()) refuse("OPERAND_NOT_OBJECT");
+    const JsonValue* path_value = field(object, "path");
+    if (path_value == nullptr || !path_value->is_string()) refuse("OPERAND_NOT_TEXT");
+    std::vector<std::string> segments;
+    std::string segment;
+    for (const char character : path_value->as_string() + ".") {
+      if (character != '.') { segment.push_back(character); continue; }
+      if (segment.empty()) refuse("PATH_NOT_DECLARED");
+      segments.push_back(segment);
+      segment.clear();
+    }
+    for (const auto& name : segments) {
+      if (name == "__proto__" || name == "prototype" || name == "constructor") refuse("PROTOTYPE_SEGMENT_REJECTED");
+    }
+    const auto member_of = [](JsonValue& object, const std::string& name) -> JsonValue& {
+      for (auto& [key, member] : object.as_object().entries()) {
+        if (key == name) return member;
+      }
+      throw Refusal{"PATH_NOT_DECLARED"};
+    };
+    JsonValue result = carrier->second;
+    JsonValue* current = &result;
+    for (std::size_t index = 0; index + 1 < segments.size(); ++index) {
+      const JsonValue* next = current->as_object().find(segments[index]);
+      if (next == nullptr || !next->is_object()) current->as_object().set(segments[index], JsonValue(JsonObject{}));
+      current = &member_of(*current, segments[index]);
+    }
+    current->as_object().set(segments.back(), value);
+    return result;
+  }
   if (operation == "object") {
     JsonObject result;
     const JsonValue* fields = field(object, "fields");
@@ -995,6 +1034,14 @@ JsonValue evaluate_expression(const JsonValue& expression, const JsonValue& inpu
   scope["input"] = input;
   scope["root"] = root;
   return evaluate(expression, scope);
+}
+
+JsonValue evaluate_in_scope(const JsonValue& expression, const JsonValue& scope) {
+  Scope bindings;
+  if (scope.is_object()) {
+    for (const auto& [name, value] : scope.as_object().entries()) bindings[name] = value;
+  }
+  return evaluate(expression, bindings);
 }
 
 }  // namespace sda::graph

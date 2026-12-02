@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/corpus/sej/host-suite-read-envelope.v1",
+  "operation": "sda-kernel-host-suite-read-envelope.v1",
+  "subject": {
+    "meaning": "The installed host builds the suite read envelope through its pinned command-envelope program."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "suite-read-envelope",
+      "purpose": "suite read envelope",
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "kernelAcceptanceSuite",
+              "request": {
+                "object": "kernel",
+                "verb": "acceptance-suite"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

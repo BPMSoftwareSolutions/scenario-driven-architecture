@@ -31,15 +31,30 @@ func dispatchCorpus(t *testing.T) map[string]dispatchCorpusVector {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var corpus struct {
-		Vectors []dispatchCorpusVector `json:"vectors"`
+	// The graph-dispatch suite's vectors, as the scheduler fixtures read them.
+	var suite struct {
+		Vectors []struct {
+			VectorID string `json:"vectorId"`
+			Steps    []struct {
+				Input struct {
+					Entry string          `json:"entry"`
+					Input json.RawMessage `json:"input"`
+				} `json:"input"`
+				Expected struct {
+					Value   json.RawMessage `json:"value"`
+					Refusal string          `json:"refusal"`
+				} `json:"expected"`
+			} `json:"steps"`
+		} `json:"vectors"`
 	}
-	if err := json.Unmarshal(content, &corpus); err != nil {
+	if err := json.Unmarshal(content, &suite); err != nil {
 		t.Fatal(err)
 	}
 	byID := map[string]dispatchCorpusVector{}
-	for _, vector := range corpus.Vectors {
-		byID[vector.ID] = vector
+	for _, vector := range suite.Vectors {
+		step := vector.Steps[0]
+		byID[vector.VectorID] = dispatchCorpusVector{ID: vector.VectorID, Entry: step.Input.Entry, Refused: step.Expected.Refusal,
+			Input: step.Input.Input, Expected: step.Expected.Value}
 	}
 	return byID
 }

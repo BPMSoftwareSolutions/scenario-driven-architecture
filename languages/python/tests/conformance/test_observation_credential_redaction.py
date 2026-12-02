@@ -1,8 +1,7 @@
 """Issue #2: no released credential on the observation channel.
 
-The shared corpus (conformance/corpus/observation-credential-redaction/vectors.v1.json)
-pins redaction (C3, C4) and registration at declared pointers (C1) on fresh
-registries. A host provider-authority entry with credentialPointers registers
+Redaction (C3, C4) and registration at declared pointers (C1) are the
+conformance suite conformance/suites/released-credentials-redaction.v1.json. A host provider-authority entry with credentialPointers registers
 its provider's result through the resolver, and the entry's channel writes no
 registered credential.
 """
@@ -10,7 +9,6 @@ registered credential.
 from __future__ import annotations
 
 import base64
-import copy
 import io
 import json
 import uuid
@@ -24,39 +22,9 @@ from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_platform_
 from scenario_kernel.kernel.bootstrap.released_credentials import (
     MARKER,
     PROCESS_CREDENTIALS,
-    ReleasedCredentials,
 )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
-CORPUS = json.loads(
-    (REPOSITORY_ROOT / "conformance/corpus/observation-credential-redaction/vectors.v1.json").read_text(encoding="utf-8")
-)
-
-
-def test_the_corpus_marker_is_the_kernel_marker() -> None:
-    assert CORPUS["marker"] == MARKER
-
-
-@pytest.mark.parametrize("vector", CORPUS["redaction"], ids=lambda vector: vector["vectorId"])
-def test_redaction_vectors_replace_every_string_that_carries_a_registered_credential(vector: dict[str, Any]) -> None:
-    credentials = ReleasedCredentials()
-    for value in vector["registered"]:
-        credentials.register(value)
-    record = copy.deepcopy(vector["record"])
-
-    assert credentials.redact(record) == vector["expect"]
-    assert record == vector["record"]
-
-
-@pytest.mark.parametrize("vector", CORPUS["pointers"], ids=lambda vector: vector["vectorId"])
-def test_pointer_vectors_register_exactly_the_strings_under_the_declared_pointers(vector: dict[str, Any]) -> None:
-    credentials = ReleasedCredentials()
-    credentials.register_at(vector["result"], vector["pointers"])
-
-    for value in vector["registered"]:
-        assert credentials.redact({"v": value}) == {"v": MARKER}
-    for value in vector["notRegistered"]:
-        assert credentials.redact({"v": value}) == {"v": value}
 
 
 def test_a_classified_provider_registers_its_result_before_any_cell_sees_it(tmp_path: Path) -> None:

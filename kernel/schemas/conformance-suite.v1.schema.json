@@ -1,0 +1,357 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "title": "Conformance suite",
+  "description": "The one shape of every conformance vector document. A suite holds one declared operation to its vectors: each vector is a sequence of steps against one operation instance, and each step states the input and the exact outcome every target must reproduce. The suite is the authority; no target's runtime is the specification. Where the declaration under test did not settle a question, the ruling is recorded in decisions, never in a target.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "suiteId",
+    "operation",
+    "comparison",
+    "vectors"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "const": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json"
+    },
+    "suiteId": {
+      "description": "Stable identity of the suite. Where a declaration refers to the suite by reference (a mechanic's conformanceRefs), the suiteId is that reference.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9./-]*$"
+    },
+    "operation": {
+      "description": "The declared operation the suite exercises: the providerProfileId each target binds in its conformance bindings.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$"
+    },
+    "subject": {
+      "description": "The declaration under test, copied so the suite carries what it holds the operation to. Informational: the vectors are the authority.",
+      "type": "object"
+    },
+    "contracts": {
+      "description": "Contracts the suite's data must satisfy. When present, every step input, every expected value and every vector configuration is validated against the named contract by the authority suite.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "input": {
+          "type": "string",
+          "format": "uri"
+        },
+        "output": {
+          "type": "string",
+          "format": "uri"
+        },
+        "configuration": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "comparison": {
+      "description": "How an observed outcome is held to the declared one. A comparison outside these sets is a change to this contract, never runner code.",
+      "type": "object",
+      "required": [
+        "value",
+        "refusal"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "description": "json-value: equal as JSON values; member order and whitespace are not significant, and absence is never equal to a declared value.",
+          "enum": [
+            "json-value"
+          ]
+        },
+        "refusal": {
+          "description": "code: the target refuses with exactly the declared code (the leading code of its refusal). message: the refusal's whole message equals the declared text, code and detail. any: the target refuses, by throwing or through its failure envelope, or returns the declared code itself; the declared code names the refusal but is not compared.",
+          "enum": [
+            "code",
+            "message",
+            "any"
+          ]
+        }
+      }
+    },
+    "configurations": {
+      "description": "Named configurations vectors share, referred to by name from a vector's configuration.",
+      "type": "object",
+      "additionalProperties": true
+    },
+    "documents": {
+      "description": "Named documents a suite refers to instead of copying them. Anywhere in a configuration, a step input or an expected value, {\"$document\": name} (with an optional dotted path into it) stands for the named document; the driver substitutes it before a bridge sees it, and the authority suite resolves it before holding values to declared contracts. A pinned authority is named by its file, never copied.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/document"
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/decision"
+      },
+      "x-uniqueBy": "id"
+    },
+    "vectors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/vector"
+      },
+      "x-uniqueBy": "vectorId"
+    }
+  },
+  "examples": [
+    {
+      "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+      "suiteId": "conformance/execution-graph/mechanics/length.v1",
+      "operation": "sda-semantic-transformation-evaluator.v1",
+      "subject": {
+        "mechanicId": "length",
+        "meaning": "Number of items in an array or characters in a string."
+      },
+      "comparison": {
+        "value": "json-value",
+        "refusal": "any"
+      },
+      "decisions": [],
+      "vectors": [
+        {
+          "vectorId": "array-length",
+          "purpose": "array length",
+          "steps": [
+            {
+              "input": {
+                "expression": {
+                  "op": "length",
+                  "value": {
+                    "op": "literal",
+                    "value": [
+                      1,
+                      2,
+                      3
+                    ]
+                  }
+                },
+                "scope": {}
+              },
+              "expected": {
+                "value": 3
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "$defs": {
+    "decision": {
+      "type": "object",
+      "required": [
+        "question",
+        "ruling",
+        "rationale"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ruling": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "vector": {
+      "type": "object",
+      "required": [
+        "vectorId",
+        "purpose",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "vectorId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "configuration": {
+          "description": "The factory configuration of the vector's operation instance: a named configuration of the suite, or the configuration itself.",
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "$configuration"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "$configuration": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "value"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "value": {}
+              }
+            }
+          ]
+        },
+        "steps": {
+          "description": "Run in order against one operation instance.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "input",
+        "expected"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "input": {},
+        "expected": {
+          "$ref": "#/$defs/outcome"
+        }
+      }
+    },
+    "outcome": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "value": {}
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "refusal"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "refusal": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*(?::.*)?$",
+              "description": "The declared refusal: its code, or under message comparison the whole message (CODE:detail)."
+            }
+          }
+        }
+      ]
+    },
+    "document": {
+      "oneOf": [
+        {
+          "description": "A repository file: its JSON (gunzipped first when the name ends in .gz), or with as base64 its exact bytes as base64 text, for a call that takes bytes.",
+          "type": "object",
+          "required": [
+            "file"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "enum": [
+                "json",
+                "base64"
+              ],
+              "default": "json"
+            }
+          }
+        },
+        {
+          "description": "A string: the fragments concatenated, each a literal or a literal repeated count times.",
+          "type": "object",
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "repeat",
+                      "count"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "repeat": {
+                        "type": "string"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "description": "A variant of another named document: the JSON merge patch (RFC 7386) applied to it.",
+          "type": "object",
+          "required": [
+            "document",
+            "mergePatch"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "document": {
+              "type": "string",
+              "minLength": 1
+            },
+            "mergePatch": {}
+          }
+        }
+      ]
+    }
+  }
+}

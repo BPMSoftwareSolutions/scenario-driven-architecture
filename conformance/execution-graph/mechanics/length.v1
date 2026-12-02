@@ -1,10 +1,19 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/length.v1",
-  "mechanicId": "length",
-  "meaning": "Length of the evaluated array or string.",
-  "authoringNote": null,
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/length.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "length",
+    "meaning": "Length of the evaluated array or string.",
+    "authoringNote": null
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [
     {
       "id": "array-or-string-only",
@@ -16,93 +25,135 @@
   ],
   "vectors": [
     {
-      "label": "array length",
-      "expression": {
-        "op": "length",
-        "value": {
-          "op": "literal",
-          "value": [
-            1,
-            2
-          ]
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": 2
-      }
-    },
-    {
-      "label": "empty array",
-      "expression": {
-        "op": "length",
-        "value": {
-          "op": "literal",
-          "value": []
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": 0
-      }
-    },
-    {
-      "label": "string length",
-      "expression": {
-        "op": "length",
-        "value": {
-          "op": "literal",
-          "value": "abc"
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": 3
-      }
-    },
-    {
-      "label": "empty string",
-      "expression": {
-        "op": "length",
-        "value": {
-          "op": "literal",
-          "value": ""
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": 0
-      }
-    },
-    {
-      "label": "object not admitted",
-      "expression": {
-        "op": "length",
-        "value": {
-          "op": "literal",
-          "value": {
-            "a": 1
+      "vectorId": "array-length",
+      "purpose": "array length",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "length",
+              "value": {
+                "op": "literal",
+                "value": [
+                  1,
+                  2
+                ]
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": 2
           }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "notAdmitted": "OPERAND_NOT_MEASURABLE"
-      }
+      ]
     },
     {
-      "label": "absent not admitted",
-      "expression": {
-        "op": "length",
-        "value": {
-          "op": "literal",
-          "value": null
+      "vectorId": "empty-array",
+      "purpose": "empty array",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "length",
+              "value": {
+                "op": "literal",
+                "value": []
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": 0
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "notAdmitted": "OPERAND_NOT_MEASURABLE"
-      }
+      ]
+    },
+    {
+      "vectorId": "string-length",
+      "purpose": "string length",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "length",
+              "value": {
+                "op": "literal",
+                "value": "abc"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": 3
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-string",
+      "purpose": "empty string",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "length",
+              "value": {
+                "op": "literal",
+                "value": ""
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": 0
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "object-not-admitted",
+      "purpose": "object not admitted",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "length",
+              "value": {
+                "op": "literal",
+                "value": {
+                  "a": 1
+                }
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "refusal": "OPERAND_NOT_MEASURABLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "absent-not-admitted",
+      "purpose": "absent not admitted",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "length",
+              "value": {
+                "op": "literal",
+                "value": null
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "refusal": "OPERAND_NOT_MEASURABLE"
+          }
+        }
+      ]
     }
   ]
 }

@@ -1,10 +1,19 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/merge.v1",
-  "mechanicId": "merge",
-  "meaning": "Merge evaluated objects left-to-right.",
-  "authoringNote": null,
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/merge.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "merge",
+    "meaning": "Merge evaluated objects left-to-right.",
+    "authoringNote": null
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [
     {
       "id": "operands-must-be-objects",
@@ -16,83 +25,111 @@
   ],
   "vectors": [
     {
-      "label": "later wins",
-      "expression": {
-        "op": "merge",
-        "values": [
-          {
-            "op": "literal",
+      "vectorId": "later-wins",
+      "purpose": "later wins",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "merge",
+              "values": [
+                {
+                  "op": "literal",
+                  "value": {
+                    "a": 1,
+                    "b": 1
+                  }
+                },
+                {
+                  "op": "literal",
+                  "value": {
+                    "b": 2
+                  }
+                }
+              ]
+            },
+            "scope": {}
+          },
+          "expected": {
             "value": {
               "a": 1,
-              "b": 1
-            }
-          },
-          {
-            "op": "literal",
-            "value": {
               "b": 2
             }
           }
-        ]
-      },
-      "scope": {},
-      "outcome": {
-        "value": {
-          "a": 1,
-          "b": 2
         }
-      }
+      ]
     },
     {
-      "label": "absent operand contributes nothing",
-      "expression": {
-        "op": "merge",
-        "values": [
-          {
-            "op": "literal",
-            "value": null
+      "vectorId": "absent-operand-contributes-nothing",
+      "purpose": "absent operand contributes nothing",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "merge",
+              "values": [
+                {
+                  "op": "literal",
+                  "value": null
+                },
+                {
+                  "op": "literal",
+                  "value": {
+                    "a": 1
+                  }
+                }
+              ]
+            },
+            "scope": {}
           },
-          {
-            "op": "literal",
+          "expected": {
             "value": {
               "a": 1
             }
           }
-        ]
-      },
-      "scope": {},
-      "outcome": {
-        "value": {
-          "a": 1
         }
-      }
+      ]
     },
     {
-      "label": "empty merge",
-      "expression": {
-        "op": "merge",
-        "values": []
-      },
-      "scope": {},
-      "outcome": {
-        "value": {}
-      }
-    },
-    {
-      "label": "scalar operand not admitted",
-      "expression": {
-        "op": "merge",
-        "values": [
-          {
-            "op": "literal",
-            "value": 1
+      "vectorId": "empty-merge",
+      "purpose": "empty merge",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "merge",
+              "values": []
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": {}
           }
-        ]
-      },
-      "scope": {},
-      "outcome": {
-        "notAdmitted": "OPERAND_NOT_OBJECT"
-      }
+        }
+      ]
+    },
+    {
+      "vectorId": "scalar-operand-not-admitted",
+      "purpose": "scalar operand not admitted",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "merge",
+              "values": [
+                {
+                  "op": "literal",
+                  "value": 1
+                }
+              ]
+            },
+            "scope": {}
+          },
+          "expected": {
+            "refusal": "OPERAND_NOT_OBJECT"
+          }
+        }
+      ]
     }
   ]
 }

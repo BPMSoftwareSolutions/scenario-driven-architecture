@@ -1,24 +1,7 @@
 import io
-import json
-from pathlib import Path
 import pytest
-from scenario_kernel.kernel.bootstrap.command_timeline import CommandTimeline, program, span
-from scenario_kernel.kernel.bootstrap.command_output import output_program
+from scenario_kernel.kernel.bootstrap.command_timeline import CommandTimeline, span
 from scenario_kernel.kernel.bootstrap.entry import _with_timeout
-
-ROOT = Path(__file__).resolve().parents[4]
-
-@pytest.mark.parametrize("family,vector", [(family, vector)
-    for family in ("command-timing", "command-output")
-    for vector in json.loads((ROOT / f"conformance/corpus/sej/{family}.v1.json").read_bytes())["vectors"]],
-    ids=lambda v: v["id"] if isinstance(v, dict) else v)
-def test_shared_output(family, vector):
-    selected = program() if family == "command-timing" else output_program()
-    if "refused" in vector:
-        with pytest.raises(Exception, match=vector["refused"]):
-            selected.execute(vector["entry"], vector["input"])
-        return
-    assert selected.execute(vector["entry"], vector["input"]) == vector["expected"]
 
 
 @pytest.mark.parametrize("setting,human_lines", [("summary", 1), ("detail", 4), ("quiet", 0)])

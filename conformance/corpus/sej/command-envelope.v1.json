@@ -1,211 +1,334 @@
 {
-  "corpusType": "sej-command-envelope-corpus.v1",
-  "description": "Independent fixtures captured from the old Node/Python/C# acceptance hosts at their starting revision: each invocation declared by the shared acceptance suite produces the same sfx-command-delivery.v1 request envelope. Invocation-only fields never enter the envelope; request values are carried unchanged, including absence and explicit null.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/corpus/sej/command-envelope.v1",
+  "operation": "sda-kernel-sej-program.v1",
+  "subject": {
+    "corpusType": "sej-command-envelope-corpus.v1",
+    "description": "Independent fixtures captured from the old Node/Python/C# acceptance hosts at their starting revision: each invocation declared by the shared acceptance suite produces the same sfx-command-delivery.v1 request envelope. Invocation-only fields never enter the envelope; request values are carried unchanged, including absence and explicit null."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "profile": {
+      "file": "kernel/semantic-authority/consumer/sej-pure-profile.v1.json"
+    },
+    "authority": {
+      "file": "kernel/semantic-authority/consumer/command-envelope.sej.v1.json"
+    }
+  },
+  "configurations": {
+    "pinned": {
+      "authority": {
+        "$document": "authority"
+      },
+      "profile": {
+        "$document": "profile"
+      }
+    }
+  },
   "vectors": [
     {
-      "id": "invocation-probe-invoke",
-      "entry": "construct-invocation-envelope",
-      "input": {
-        "id": "probe",
-        "command": "capability invoke probe",
-        "operation": "invoke",
-        "request": {
-          "object": "capability",
-          "verb": "invoke",
-          "subject": "probe",
-          "input": {}
-        },
-        "observed": [
-          {
-            "name": "value",
-            "path": "result.value"
-          }
-        ],
-        "expect": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "present",
-                "path": "value"
+      "vectorId": "invocation-probe-invoke",
+      "purpose": "invocation probe invoke",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "construct-invocation-envelope",
+            "input": {
+              "id": "probe",
+              "command": "capability invoke probe",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "probe",
+                "input": {}
+              },
+              "observed": [
+                {
+                  "name": "value",
+                  "path": "result.value"
+                }
+              ],
+              "expect": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "present",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "probe",
+                "input": {}
               }
-            ]
-          }
-        ]
-      },
-      "expected": {
-        "deliveryType": "sfx-command-delivery.v1",
-        "operation": "invoke",
-        "request": {
-          "object": "capability",
-          "verb": "invoke",
-          "subject": "probe",
-          "input": {}
-        }
-      }
-    },
-    {
-      "id": "invocation-observe-operation",
-      "entry": "construct-invocation-envelope",
-      "input": {
-        "id": "probe",
-        "command": "capability observe probe",
-        "operation": "observe",
-        "request": {
-          "object": "capability",
-          "verb": "observe",
-          "subject": "probe"
-        }
-      },
-      "expected": {
-        "deliveryType": "sfx-command-delivery.v1",
-        "operation": "observe",
-        "request": {
-          "object": "capability",
-          "verb": "observe",
-          "subject": "probe"
-        }
-      }
-    },
-    {
-      "id": "invocation-explicit-null",
-      "entry": "construct-invocation-envelope",
-      "input": {
-        "id": "probe",
-        "command": "capability invoke probe",
-        "operation": "invoke",
-        "request": {
-          "object": "capability",
-          "verb": "invoke",
-          "subject": "probe",
-          "input": {
-            "value": null
-          }
-        }
-      },
-      "expected": {
-        "deliveryType": "sfx-command-delivery.v1",
-        "operation": "invoke",
-        "request": {
-          "object": "capability",
-          "verb": "invoke",
-          "subject": "probe",
-          "input": {
-            "value": null
-          }
-        }
-      }
-    },
-    {
-      "id": "invocation-absent-optional-fields",
-      "entry": "construct-invocation-envelope",
-      "input": {
-        "id": "probe",
-        "command": "capability invoke probe",
-        "operation": "invoke",
-        "request": {
-          "object": "capability",
-          "verb": "invoke"
-        }
-      },
-      "expected": {
-        "deliveryType": "sfx-command-delivery.v1",
-        "operation": "invoke",
-        "request": {
-          "object": "capability",
-          "verb": "invoke"
-        }
-      }
-    },
-    {
-      "id": "invocation-empty-request",
-      "entry": "construct-invocation-envelope",
-      "input": {
-        "id": "probe",
-        "command": "capability invoke probe",
-        "operation": "invoke",
-        "request": {}
-      },
-      "expected": {
-        "deliveryType": "sfx-command-delivery.v1",
-        "operation": "invoke",
-        "request": {}
-      }
-    },
-    {
-      "id": "invocation-nested-values",
-      "entry": "construct-invocation-envelope",
-      "input": {
-        "id": "probe",
-        "command": "capability invoke probe",
-        "operation": "invoke",
-        "request": {
-          "object": "capability",
-          "verb": "invoke",
-          "subject": "probe",
-          "input": {
-            "labels": [
-              "alpha",
-              "beta"
-            ],
-            "enabled": false,
-            "message": "unicode: \u00e9\u4e2d\u6587",
-            "detail": {
-              "count": 0,
-              "nothing": null
             }
           }
         }
+      ]
+    },
+    {
+      "vectorId": "invocation-observe-operation",
+      "purpose": "invocation observe operation",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "deliveryType": "sfx-command-delivery.v1",
-        "operation": "invoke",
-        "request": {
-          "object": "capability",
-          "verb": "invoke",
-          "subject": "probe",
+      "steps": [
+        {
           "input": {
-            "labels": [
-              "alpha",
-              "beta"
-            ],
-            "enabled": false,
-            "message": "unicode: \u00e9\u4e2d\u6587",
-            "detail": {
-              "count": 0,
-              "nothing": null
+            "entry": "construct-invocation-envelope",
+            "input": {
+              "id": "probe",
+              "command": "capability observe probe",
+              "operation": "observe",
+              "request": {
+                "object": "capability",
+                "verb": "observe",
+                "subject": "probe"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "observe",
+              "request": {
+                "object": "capability",
+                "verb": "observe",
+                "subject": "probe"
+              }
             }
           }
         }
-      }
+      ]
     },
     {
-      "id": "invocation-null-request",
-      "entry": "construct-invocation-envelope",
-      "input": {
-        "id": "probe",
-        "command": "capability invoke probe",
-        "operation": "invoke",
-        "request": null
+      "vectorId": "invocation-explicit-null",
+      "purpose": "invocation explicit null",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "deliveryType": "sfx-command-delivery.v1",
-        "operation": "invoke",
-        "request": null
-      }
+      "steps": [
+        {
+          "input": {
+            "entry": "construct-invocation-envelope",
+            "input": {
+              "id": "probe",
+              "command": "capability invoke probe",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "probe",
+                "input": {
+                  "value": null
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "probe",
+                "input": {
+                  "value": null
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     {
-      "id": "suite-read-envelope",
-      "entry": "construct-suite-read-envelope",
-      "input": {},
-      "expected": {
-        "deliveryType": "sfx-command-delivery.v1",
-        "operation": "kernelAcceptanceSuite",
-        "request": {
-          "object": "kernel",
-          "verb": "acceptance-suite"
+      "vectorId": "invocation-absent-optional-fields",
+      "purpose": "invocation absent optional fields",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "construct-invocation-envelope",
+            "input": {
+              "id": "probe",
+              "command": "capability invoke probe",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke"
+              }
+            }
+          }
         }
-      }
+      ]
+    },
+    {
+      "vectorId": "invocation-empty-request",
+      "purpose": "invocation empty request",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "construct-invocation-envelope",
+            "input": {
+              "id": "probe",
+              "command": "capability invoke probe",
+              "operation": "invoke",
+              "request": {}
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "invocation-nested-values",
+      "purpose": "invocation nested values",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "construct-invocation-envelope",
+            "input": {
+              "id": "probe",
+              "command": "capability invoke probe",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "probe",
+                "input": {
+                  "labels": [
+                    "alpha",
+                    "beta"
+                  ],
+                  "enabled": false,
+                  "message": "unicode: é中文",
+                  "detail": {
+                    "count": 0,
+                    "nothing": null
+                  }
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "probe",
+                "input": {
+                  "labels": [
+                    "alpha",
+                    "beta"
+                  ],
+                  "enabled": false,
+                  "message": "unicode: é中文",
+                  "detail": {
+                    "count": 0,
+                    "nothing": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "invocation-null-request",
+      "purpose": "invocation null request",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "construct-invocation-envelope",
+            "input": {
+              "id": "probe",
+              "command": "capability invoke probe",
+              "operation": "invoke",
+              "request": null
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "suite-read-envelope",
+      "purpose": "suite read envelope",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "construct-suite-read-envelope",
+            "input": {}
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "kernelAcceptanceSuite",
+              "request": {
+                "object": "kernel",
+                "verb": "acceptance-suite"
+              }
+            }
+          }
+        }
+      ]
     }
   ]
 }

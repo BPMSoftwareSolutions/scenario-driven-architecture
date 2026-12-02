@@ -1,0 +1,110 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-manifest.v1.schema.json",
+  "protocol": {
+    "suite": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+    "bindings": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+    "boundaries": "https://schemas.scenario-driven.dev/kernel/conformance-boundaries.v1.schema.json",
+    "request": "https://schemas.scenario-driven.dev/kernel/conformance-bridge-request.v1.schema.json",
+    "answer": "https://schemas.scenario-driven.dev/kernel/conformance-bridge-answer.v1.schema.json"
+  },
+  "schemaSets": [
+    {
+      "dir": "kernel/schemas",
+      "match": "\\.schema\\.json$",
+      "referenceResolution": "sibling-file"
+    }
+  ],
+  "sources": [
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/mechanic-authority.v1.schema.json",
+      "dir": "kernel/semantic-authority/consumer",
+      "match": "^[a-z-]+-mechanics\\.authority\\.v1\\.json$",
+      "digest": {
+        "member": "authorityDigest",
+        "method": "sha256-sorted-keys-json"
+      },
+      "description": "Declared mechanic authorities: each mechanic is data a language resolver interprets, and each document carries its own digest."
+    },
+    {
+      "schema": "https://scenario-driven-architecture.dev/schemas/node-mechanic-registration-authority.v1.schema.json",
+      "dir": "kernel/semantic-authority/consumer/node-mechanic-registrations",
+      "match": "\\.registration\\.authority\\.json$",
+      "digest": {
+        "member": "authorityDigest",
+        "method": "sha256-sorted-keys-json"
+      },
+      "description": "Node mechanic registrations: each names its provider by profile, and each document carries its own digest."
+    },
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-authority.v1.schema.json",
+      "dir": "kernel/semantic-authority/consumer",
+      "match": "\\.sej\\.v1\\.json$",
+      "description": "Admitted SEJ programs: each a semantic transformation authority, executed by every target under its pinned bundle."
+    },
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-bundle.v1.schema.json",
+      "dir": "kernel/semantic-authority/consumer",
+      "match": "\\.sej\\.bundle\\.v1\\.json$",
+      "description": "SEJ bundles: each pins its program and profile by digest; the pinned-program-load suite holds every target to the pins."
+    },
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-profile.v1.schema.json",
+      "dir": "kernel/semantic-authority/consumer",
+      "match": "^sej-pure-profile\\.v[0-9]+\\.json$",
+      "description": "SEJ pure profiles: the limits and mechanics a program may use."
+    },
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/sej-migration-obligation.v1.schema.json",
+      "dir": "governance/sej-migrations",
+      "match": "^(kernel-acceptance|command-envelope|java-sej-profile|graph-dispatch-policy)\\.v1\\.json$",
+      "description": "SEJ migration obligations: the recorded obligation of each program migration."
+    },
+    {
+      "schema": "https://schemas.scenario-driven.dev/kernel/host-credential-authority.v1.schema.json",
+      "file": "conformance/corpus/declared-provider-credential/host-credential-authority.v1.json",
+      "description": "The host credential authority declaration: how a host binds a provider credential, admitted by its declared contract."
+    }
+  ],
+  "suites": [
+    {
+      "dir": "conformance/execution-graph/mechanics",
+      "match": "\\.v1$"
+    },
+    {
+      "dir": "conformance/corpus/kernel",
+      "match": "^observation-(filter|signal-projection|value-projection)\\.v1\\.json$"
+    },
+    {
+      "dir": "conformance/corpus/sej",
+      "match": "\\.v1\\.json$"
+    },
+    {
+      "dir": "conformance/suites",
+      "match": "\\.v1\\.json$"
+    }
+  ],
+  "bindings": {
+    "dir": "conformance/bindings",
+    "match": "\\.json$"
+  },
+  "boundaries": "conformance/boundaries.json",
+  "observed": [],
+  "closedDirectories": [
+    {
+      "dir": "kernel/schemas",
+      "match": "\\.json$"
+    },
+    {
+      "dir": "conformance/execution-graph/mechanics",
+      "match": "\\.v1$"
+    },
+    {
+      "dir": "conformance/bindings",
+      "match": "."
+    },
+    {
+      "dir": "conformance/suites",
+      "match": "."
+    }
+  ]
+}

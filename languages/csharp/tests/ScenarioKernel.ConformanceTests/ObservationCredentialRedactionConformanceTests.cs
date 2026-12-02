@@ -7,57 +7,14 @@ using Xunit;
 namespace ScenarioKernel.ConformanceTests;
 
 /// <summary>
-/// Issue #2: no released credential on the observation channel. The shared
-/// corpus (conformance/corpus/observation-credential-redaction/vectors.v1.json)
-/// pins redaction (C3, C4) and registration at declared pointers (C1) on fresh
-/// registries. The resolver hook registers a classified provider's result
+/// Issue #2: no released credential on the observation channel. Redaction (C3,
+/// C4) and registration at declared pointers (C1) are the conformance suite
+/// conformance/suites/released-credentials-redaction.v1.json. The resolver hook registers a classified provider's result
 /// through a host provider-authority entry, and the channel redacts what it
 /// writes.
 /// </summary>
 public sealed class ObservationCredentialRedactionConformanceTests
 {
-    private static JsonObject Corpus() => JsonNode.Parse(File.ReadAllText(Path.Combine(
-        RepositoryPaths.RepositoryRoot, "conformance", "corpus", "observation-credential-redaction",
-        "vectors.v1.json")))!.AsObject();
-
-    private static IEnumerable<JsonObject> Vectors(string set) =>
-        Corpus()[set]!.AsArray().Select(item => item!.AsObject());
-
-    [Fact]
-    public void Redaction_vectors_replace_every_string_that_carries_a_registered_credential()
-    {
-        foreach (var vector in Vectors("redaction"))
-        {
-            var id = vector["vectorId"]!.GetValue<string>();
-            var credentials = new ReleasedCredentials();
-            foreach (var value in vector["registered"]!.AsArray()) credentials.Register(value!.GetValue<string>());
-            var record = vector["record"]!.AsObject();
-            var before = record.ToJsonString();
-
-            var redacted = credentials.Redact(record);
-
-            Assert.True(JsonNode.DeepEquals(vector["expect"], redacted), $"{id}: {redacted.ToJsonString()}");
-            Assert.True(before == record.ToJsonString(), $"{id}: the observed record was redacted in place");
-        }
-    }
-
-    [Fact]
-    public void Pointer_vectors_register_exactly_the_strings_under_the_declared_pointers()
-    {
-        foreach (var vector in Vectors("pointers"))
-        {
-            var id = vector["vectorId"]!.GetValue<string>();
-            var credentials = new ReleasedCredentials();
-            credentials.RegisterAt(vector["result"], vector["pointers"]!.AsArray().Select(item => item!.GetValue<string>()));
-
-            foreach (var value in vector["registered"]!.AsArray())
-                Assert.True(JsonNode.DeepEquals(new JsonObject { ["v"] = ReleasedCredentials.Marker() },
-                    credentials.Redact(new JsonObject { ["v"] = value!.GetValue<string>() })), $"{id}: {value}");
-            foreach (var value in vector["notRegistered"]!.AsArray())
-                Assert.True(JsonNode.DeepEquals(new JsonObject { ["v"] = value!.GetValue<string>() },
-                    credentials.Redact(new JsonObject { ["v"] = value!.GetValue<string>() })), $"{id}: {value}");
-        }
-    }
 
     [Fact]
     public async Task A_classified_provider_registers_its_result_before_any_cell_sees_it()

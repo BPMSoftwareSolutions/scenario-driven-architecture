@@ -1,53 +1,112 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/lower-case.v1",
-  "mechanicId": "lower-case",
-  "meaning": "Normalize an evaluated string to its locale-independent lower-case form.",
-  "authoringNote": null,
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/lower-case.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "lower-case",
+    "meaning": "Normalize an evaluated string to its locale-independent lower-case form.",
+    "authoringNote": null
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [],
   "vectors": [
     {
-      "label": "ascii",
-      "expression": {
-        "op": "lower-case",
-        "value": {
-          "op": "literal",
-          "value": "ABC"
+      "vectorId": "ascii",
+      "purpose": "ascii",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "lower-case",
+              "value": {
+                "op": "literal",
+                "value": "ABC"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "abc"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "abc"
-      }
+      ]
     },
     {
-      "label": "already lower",
-      "expression": {
-        "op": "lower-case",
-        "value": {
-          "op": "literal",
-          "value": "abc"
+      "vectorId": "already-lower",
+      "purpose": "already lower",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "lower-case",
+              "value": {
+                "op": "literal",
+                "value": "abc"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "abc"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "abc"
-      }
+      ]
     },
     {
-      "label": "digits unchanged",
-      "expression": {
-        "op": "lower-case",
-        "value": {
-          "op": "literal",
-          "value": "A1"
+      "vectorId": "digits-unchanged",
+      "purpose": "digits unchanged",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "lower-case",
+              "value": {
+                "op": "literal",
+                "value": "A1"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "a1"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "a1"
-      }
+      ]
+    },
+    {
+      "vectorId": "normalizes-a-query-with-trim",
+      "purpose": "trim then lower-case is locale-independent query normalization",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "lower-case",
+              "value": {
+                "op": "trim",
+                "value": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "query"
+                }
+              }
+            },
+            "scope": {
+              "input": {
+                "query": "  MIXED-Case  "
+              }
+            }
+          },
+          "expected": {
+            "value": "mixed-case"
+          }
+        }
+      ]
     }
   ]
 }

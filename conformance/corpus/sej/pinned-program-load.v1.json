@@ -1,0 +1,586 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/corpus/sej/pinned-program-load.v1",
+  "operation": "sda-kernel-sej-pinned-program.v1",
+  "subject": {
+    "meaning": "Each kernel loads its admitted SEJ programs only through the loader that holds the authority and profile bytes to the digests their bundle pins. A program whose bytes differ is refused before anything executes."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "profile": {
+      "file": "kernel/semantic-authority/consumer/sej-pure-profile.v1.json",
+      "as": "base64"
+    },
+    "command-envelope-authority": {
+      "file": "kernel/semantic-authority/consumer/command-envelope.sej.v1.json",
+      "as": "base64"
+    },
+    "command-envelope-bundle": {
+      "file": "kernel/semantic-authority/consumer/command-envelope.sej.bundle.v1.json"
+    },
+    "command-output-authority": {
+      "file": "kernel/semantic-authority/consumer/command-output.sej.v1.json",
+      "as": "base64"
+    },
+    "command-output-bundle": {
+      "file": "kernel/semantic-authority/consumer/command-output.sej.bundle.v1.json"
+    },
+    "command-timing-authority": {
+      "file": "kernel/semantic-authority/consumer/command-timing.sej.v1.json",
+      "as": "base64"
+    },
+    "command-timing-bundle": {
+      "file": "kernel/semantic-authority/consumer/command-timing.sej.bundle.v1.json"
+    },
+    "graph-dispatch-policy-authority": {
+      "file": "kernel/semantic-authority/consumer/graph-dispatch-policy.sej.v1.json",
+      "as": "base64"
+    },
+    "graph-dispatch-policy-bundle": {
+      "file": "kernel/semantic-authority/consumer/graph-dispatch-policy.sej.bundle.v1.json"
+    },
+    "kernel-acceptance-authority": {
+      "file": "kernel/semantic-authority/consumer/kernel-acceptance.sej.v1.json",
+      "as": "base64"
+    },
+    "kernel-acceptance-bundle": {
+      "file": "kernel/semantic-authority/consumer/kernel-acceptance.sej.bundle.v1.json"
+    }
+  },
+  "configurations": {
+    "command-envelope": {
+      "authority": {
+        "$document": "command-envelope-authority"
+      },
+      "profile": {
+        "$document": "profile"
+      },
+      "bundle": {
+        "$document": "command-envelope-bundle"
+      }
+    },
+    "command-envelope-tampered": {
+      "authority": "e30=",
+      "profile": {
+        "$document": "profile"
+      },
+      "bundle": {
+        "$document": "command-envelope-bundle"
+      }
+    },
+    "command-output": {
+      "authority": {
+        "$document": "command-output-authority"
+      },
+      "profile": {
+        "$document": "profile"
+      },
+      "bundle": {
+        "$document": "command-output-bundle"
+      }
+    },
+    "command-output-tampered": {
+      "authority": "e30=",
+      "profile": {
+        "$document": "profile"
+      },
+      "bundle": {
+        "$document": "command-output-bundle"
+      }
+    },
+    "command-timing": {
+      "authority": {
+        "$document": "command-timing-authority"
+      },
+      "profile": {
+        "$document": "profile"
+      },
+      "bundle": {
+        "$document": "command-timing-bundle"
+      }
+    },
+    "command-timing-tampered": {
+      "authority": "e30=",
+      "profile": {
+        "$document": "profile"
+      },
+      "bundle": {
+        "$document": "command-timing-bundle"
+      }
+    },
+    "graph-dispatch-policy": {
+      "authority": {
+        "$document": "graph-dispatch-policy-authority"
+      },
+      "profile": {
+        "$document": "profile"
+      },
+      "bundle": {
+        "$document": "graph-dispatch-policy-bundle"
+      }
+    },
+    "graph-dispatch-policy-tampered": {
+      "authority": "e30=",
+      "profile": {
+        "$document": "profile"
+      },
+      "bundle": {
+        "$document": "graph-dispatch-policy-bundle"
+      }
+    },
+    "kernel-acceptance": {
+      "authority": {
+        "$document": "kernel-acceptance-authority"
+      },
+      "profile": {
+        "$document": "profile"
+      },
+      "bundle": {
+        "$document": "kernel-acceptance-bundle"
+      }
+    },
+    "kernel-acceptance-tampered": {
+      "authority": "e30=",
+      "profile": {
+        "$document": "profile"
+      },
+      "bundle": {
+        "$document": "kernel-acceptance-bundle"
+      }
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "command-envelope-loads-under-its-pin",
+      "purpose": "the command-envelope program loads through the digest-pinned loader and executes as declared",
+      "configuration": {
+        "$configuration": "command-envelope"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "construct-invocation-envelope",
+            "input": {
+              "id": "probe",
+              "command": "capability invoke probe",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "probe",
+                "input": {}
+              },
+              "observed": [
+                {
+                  "name": "value",
+                  "path": "result.value"
+                }
+              ],
+              "expect": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "present",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "probe",
+                "input": {}
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "command-envelope-refuses-a-changed-authority",
+      "purpose": "the loader refuses command-envelope authority bytes that differ from the pinned digest, before any execution",
+      "configuration": {
+        "$configuration": "command-envelope-tampered"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "construct-invocation-envelope",
+            "input": {
+              "id": "probe",
+              "command": "capability invoke probe",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "probe",
+                "input": {}
+              },
+              "observed": [
+                {
+                  "name": "value",
+                  "path": "result.value"
+                }
+              ],
+              "expect": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "present",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_AUTHORITY_DIGEST_MISMATCH"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "command-output-loads-under-its-pin",
+      "purpose": "the command-output program loads through the digest-pinned loader and executes as declared",
+      "configuration": {
+        "$configuration": "command-output"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "presentation",
+            "input": {}
+          },
+          "expected": {
+            "value": "quiet"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "command-output-refuses-a-changed-authority",
+      "purpose": "the loader refuses command-output authority bytes that differ from the pinned digest, before any execution",
+      "configuration": {
+        "$configuration": "command-output-tampered"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "presentation",
+            "input": {}
+          },
+          "expected": {
+            "refusal": "SEJ_AUTHORITY_DIGEST_MISMATCH"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "command-timing-loads-under-its-pin",
+      "purpose": "the command-timing program loads through the digest-pinned loader and executes as declared",
+      "configuration": {
+        "$configuration": "command-timing"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "enabled",
+            "input": {
+              "positionals": [
+                "capability",
+                "observe"
+              ],
+              "trace": false,
+              "environment": false,
+              "help": false
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "command-timing-refuses-a-changed-authority",
+      "purpose": "the loader refuses command-timing authority bytes that differ from the pinned digest, before any execution",
+      "configuration": {
+        "$configuration": "command-timing-tampered"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "enabled",
+            "input": {
+              "positionals": [
+                "capability",
+                "observe"
+              ],
+              "trace": false,
+              "environment": false,
+              "help": false
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_AUTHORITY_DIGEST_MISMATCH"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-dispatch-policy-loads-under-its-pin",
+      "purpose": "the graph-dispatch-policy program loads through the digest-pinned loader and executes as declared",
+      "configuration": {
+        "$configuration": "graph-dispatch-policy"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-dispatch",
+            "input": {
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "featureSupport": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "hostCeilings": {
+                "maximumActiveBranches": 4,
+                "maximumInFlightEffects": 4
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "ADMITTED",
+              "admissions": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "capacity": 2,
+                  "effectPermits": 2,
+                  "legCount": 2
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "graph-dispatch-policy-refuses-a-changed-authority",
+      "purpose": "the loader refuses graph-dispatch-policy authority bytes that differ from the pinned digest, before any execution",
+      "configuration": {
+        "$configuration": "graph-dispatch-policy-tampered"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-dispatch",
+            "input": {
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "featureSupport": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "hostCeilings": {
+                "maximumActiveBranches": 4,
+                "maximumInFlightEffects": 4
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_AUTHORITY_DIGEST_MISMATCH"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "kernel-acceptance-loads-under-its-pin",
+      "purpose": "the kernel-acceptance program loads through the digest-pinned loader and executes as declared",
+      "configuration": {
+        "$configuration": "kernel-acceptance"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "equals",
+                        "path": "value",
+                        "value": {
+                          "a": "text",
+                          "z": [
+                            1,
+                            true,
+                            null
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{\"z\":[1,true,null],\"a\":\"text\"}}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": {
+                  "z": [
+                    1,
+                    true,
+                    null
+                  ],
+                  "a": "text"
+                }
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "equals",
+                      "path": "value",
+                      "value": {
+                        "a": "text",
+                        "z": [
+                          1,
+                          true,
+                          null
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "kernel-acceptance-refuses-a-changed-authority",
+      "purpose": "the loader refuses kernel-acceptance authority bytes that differ from the pinned digest, before any execution",
+      "configuration": {
+        "$configuration": "kernel-acceptance-tampered"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "equals",
+                        "path": "value",
+                        "value": {
+                          "a": "text",
+                          "z": [
+                            1,
+                            true,
+                            null
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{\"z\":[1,true,null],\"a\":\"text\"}}}}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_AUTHORITY_DIGEST_MISMATCH"
+          }
+        }
+      ]
+    }
+  ]
+}

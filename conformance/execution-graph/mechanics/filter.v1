@@ -1,95 +1,125 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/filter.v1",
-  "mechanicId": "filter",
-  "meaning": "Keep items whose predicate evaluates truthy.",
-  "authoringNote": "'where' is evaluated per item under the 'as' binding; a truthy result keeps the item.",
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/filter.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "filter",
+    "meaning": "Keep items whose predicate evaluates truthy.",
+    "authoringNote": "'where' is evaluated per item under the 'as' binding; a truthy result keeps the item."
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [],
   "vectors": [
     {
-      "label": "keeps truthy",
-      "expression": {
-        "op": "filter",
-        "from": {
-          "op": "path",
-          "from": "input",
-          "path": ""
-        },
-        "as": "member",
-        "where": {
-          "op": "path",
-          "from": "member",
-          "path": ""
+      "vectorId": "keeps-truthy",
+      "purpose": "keeps truthy",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "filter",
+              "from": {
+                "op": "path",
+                "from": "input",
+                "path": ""
+              },
+              "as": "member",
+              "where": {
+                "op": "path",
+                "from": "member",
+                "path": ""
+              }
+            },
+            "scope": {
+              "input": [
+                1,
+                0,
+                2
+              ]
+            }
+          },
+          "expected": {
+            "value": [
+              1,
+              2
+            ]
+          }
         }
-      },
-      "scope": {
-        "input": [
-          1,
-          0,
-          2
-        ]
-      },
-      "outcome": {
-        "value": [
-          1,
-          2
-        ]
-      }
+      ]
     },
     {
-      "label": "empty collection",
-      "expression": {
-        "op": "filter",
-        "from": {
-          "op": "path",
-          "from": "input",
-          "path": ""
-        },
-        "as": "member",
-        "where": {
-          "op": "literal",
-          "value": true
+      "vectorId": "empty-collection",
+      "purpose": "empty collection",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "filter",
+              "from": {
+                "op": "path",
+                "from": "input",
+                "path": ""
+              },
+              "as": "member",
+              "where": {
+                "op": "literal",
+                "value": true
+              }
+            },
+            "scope": {
+              "input": []
+            }
+          },
+          "expected": {
+            "value": []
+          }
         }
-      },
-      "scope": {
-        "input": []
-      },
-      "outcome": {
-        "value": []
-      }
+      ]
     },
     {
-      "label": "empty collection item is dropped",
-      "expression": {
-        "op": "filter",
-        "from": {
-          "op": "path",
-          "from": "input",
-          "path": ""
-        },
-        "as": "member",
-        "where": {
-          "op": "path",
-          "from": "member",
-          "path": ""
+      "vectorId": "empty-collection-item-is-dropped",
+      "purpose": "empty collection item is dropped",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "filter",
+              "from": {
+                "op": "path",
+                "from": "input",
+                "path": ""
+              },
+              "as": "member",
+              "where": {
+                "op": "path",
+                "from": "member",
+                "path": ""
+              }
+            },
+            "scope": {
+              "input": [
+                [],
+                [
+                  1
+                ]
+              ]
+            }
+          },
+          "expected": {
+            "value": [
+              [
+                1
+              ]
+            ]
+          }
         }
-      },
-      "scope": {
-        "input": [
-          [],
-          [
-            1
-          ]
-        ]
-      },
-      "outcome": {
-        "value": [
-          [
-            1
-          ]
-        ]
-      }
+      ]
     }
   ]
 }

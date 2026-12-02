@@ -1,67 +1,104 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/sha256.v1",
-  "mechanicId": "sha256",
-  "meaning": "SHA-256 hex digest over the string form of the evaluated value.",
-  "authoringNote": null,
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/sha256.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "sha256",
+    "meaning": "SHA-256 hex digest over the string form of the evaluated value.",
+    "authoringNote": null
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [],
   "vectors": [
     {
-      "label": "empty string",
-      "expression": {
-        "op": "sha256",
-        "value": {
-          "op": "literal",
-          "value": ""
+      "vectorId": "empty-string",
+      "purpose": "empty string",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "sha256",
+              "value": {
+                "op": "literal",
+                "value": ""
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      }
+      ]
     },
     {
-      "label": "ascii",
-      "expression": {
-        "op": "sha256",
-        "value": {
-          "op": "literal",
-          "value": "abc"
+      "vectorId": "ascii",
+      "purpose": "ascii",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "sha256",
+              "value": {
+                "op": "literal",
+                "value": "abc"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-      }
+      ]
     },
     {
-      "label": "utf-8 multibyte",
-      "expression": {
-        "op": "sha256",
-        "value": {
-          "op": "literal",
-          "value": "é中"
+      "vectorId": "utf-8-multibyte",
+      "purpose": "utf-8 multibyte",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "sha256",
+              "value": {
+                "op": "literal",
+                "value": "é中"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "3f604033720373903cc2a7f1555480bc2b976e5dafacc8e46335fec6a326aa0e"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "3f604033720373903cc2a7f1555480bc2b976e5dafacc8e46335fec6a326aa0e"
-      }
+      ]
     },
     {
-      "label": "number coerces before digest",
-      "expression": {
-        "op": "sha256",
-        "value": {
-          "op": "literal",
-          "value": 1
+      "vectorId": "number-coerces-before-digest",
+      "purpose": "number coerces before digest",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "sha256",
+              "value": {
+                "op": "literal",
+                "value": 1
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
-      }
+      ]
     }
   ]
 }

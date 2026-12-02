@@ -1992,10 +1992,21 @@ public final class ConformanceSuite {
 
     private static Map<String, Object> dispatchVector(String id) throws Exception {
         Map<String, Object> corpus = object(JsonDocuments.read(Path.of("conformance", "corpus", "sej", "graph-dispatch.v1.json")));
+        // The graph-dispatch suite's vector, as the scheduler fixtures read it.
         for (Map<String, Object> vector : objects(corpus.get("vectors"))) {
-            if (id.equals(vector.get("id"))) return vector;
+            if (!id.equals(vector.get("vectorId"))) continue;
+            Map<String, Object> step = objects(vector.get("steps")).get(0);
+            Map<String, Object> input = object(step.get("input"));
+            Map<String, Object> expected = object(step.get("expected"));
+            Map<String, Object> legacy = new java.util.LinkedHashMap<>();
+            legacy.put("id", id);
+            legacy.put("entry", input.get("entry"));
+            legacy.put("input", input.get("input"));
+            legacy.put("expected", expected.get("value"));
+            legacy.put("refused", expected.get("refusal"));
+            return legacy;
         }
-        throw new AssertionError("missing graph-dispatch corpus vector " + id);
+        throw new AssertionError("missing graph-dispatch suite vector " + id);
     }
 
     private static Map<String, Object> dispatchGraph(List<String> legs, Map<String, Object> options) {

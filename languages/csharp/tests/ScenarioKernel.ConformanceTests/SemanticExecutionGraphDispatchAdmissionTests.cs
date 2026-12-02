@@ -319,9 +319,20 @@ public sealed class SemanticExecutionGraphDispatchAdmissionTests
     private static string CorpusPath => Path.Combine(
         RepositoryPaths.RepositoryRoot, "conformance", "corpus", "sej", "graph-dispatch.v1.json");
 
-    private static JsonObject Vector(string id) => JsonNode.Parse(File.ReadAllText(CorpusPath))!.AsObject()
-        ["vectors"]!.AsArray().Select(item => item!.AsObject())
-        .Single(item => item["id"]!.GetValue<string>() == id);
+    // The graph-dispatch suite's vector, as the scheduler fixtures read it.
+    private static JsonObject Vector(string id)
+    {
+        var step = JsonNode.Parse(File.ReadAllText(CorpusPath))!.AsObject()["vectors"]!.AsArray()
+            .Select(item => item!.AsObject()).Single(item => item["vectorId"]!.GetValue<string>() == id)["steps"]![0]!.AsObject();
+        return new JsonObject
+        {
+            ["id"] = id,
+            ["entry"] = step["input"]!["entry"]!.DeepClone(),
+            ["input"] = step["input"]!["input"]!.DeepClone(),
+            ["expected"] = step["expected"]!["value"]?.DeepClone(),
+            ["refused"] = step["expected"]!["refusal"]?.DeepClone()
+        };
+    }
 
     private static JsonArray AuthorityInput(JsonObject vector) =>
         (JsonArray)vector["input"]!["dispatchAuthorities"]!.DeepClone();

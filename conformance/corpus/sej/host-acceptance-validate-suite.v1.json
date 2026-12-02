@@ -1,0 +1,138 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/corpus/sej/host-acceptance-validate-suite.v1",
+  "operation": "sda-kernel-host-acceptance-validate-suite.v1",
+  "subject": {
+    "meaning": "The installed host validates an acceptance suite through its pinned kernel-acceptance program."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "validate-complete-suite",
+      "purpose": "validate complete suite",
+      "steps": [
+        {
+          "input": {
+            "suiteType": "sfx-kernel-acceptance-suite.v1",
+            "suiteId": "probe",
+            "invocations": [
+              {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "suiteType": "sfx-kernel-acceptance-suite.v1",
+              "suiteId": "probe",
+              "invocations": [
+                {
+                  "id": "probe",
+                  "command": "capability invoke probe",
+                  "operation": "invoke",
+                  "request": {
+                    "object": "capability",
+                    "verb": "invoke",
+                    "subject": "probe",
+                    "input": {}
+                  },
+                  "observed": [
+                    {
+                      "name": "value",
+                      "path": "result.value"
+                    }
+                  ],
+                  "expect": [
+                    {
+                      "label": "accepted",
+                      "conditions": [
+                        {
+                          "condition": "present",
+                          "path": "value"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "description-must-be-text",
+      "purpose": "description must be text",
+      "steps": [
+        {
+          "input": {
+            "suiteType": "sfx-kernel-acceptance-suite.v1",
+            "suiteId": "probe",
+            "invocations": [
+              {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "description": 2
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    }
+  ]
+}

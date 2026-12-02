@@ -49,6 +49,29 @@ jobs:
           languages/python/.venv/bin/python -m pip install --upgrade pip
           languages/python/.venv/bin/python -m pip install -e 'languages/python[dev]'
 
+      # The contract-driven suite (docs/testing.md). The authority suite checks
+      # data, not a kernel, so it runs once; the driver runs every suite the
+      # manifest declares against each target through that target's bridge.
+      - name: Conformance authority (contracts, manifest, boundaries)
+        run: node --test conformance/authority.test.mjs
+
+      - name: Conformance suites (csharp)
+        run: node conformance/run.mjs --target csharp
+
+      - name: Conformance suites (node)
+        run: node conformance/run.mjs --target node
+
+      - name: Conformance suites (python)
+        env:
+          SDA_PYTHON: languages/python/.venv/bin/python
+        run: node conformance/run.mjs --target python
+
+      - name: Conformance suites (java)
+        run: node conformance/run.mjs --target java
+
+      - name: Conformance suites (go)
+        run: node conformance/run.mjs --target go
+
       - name: C# kernel conformance
         run: dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release
 
@@ -62,18 +85,15 @@ jobs:
         working-directory: languages/go
         run: go test ./platform ./conformance -count=1
 
-      - name: Java native SEJ, consumer graph and kernel conformance
+      # The first compile keeps the SEJ engine self-contained: it must build from
+      # these four classes alone. Its behavior is held by the SEJ suites above.
+      - name: Java native consumer graph and kernel conformance
         run: |
           javac --release 17 -encoding UTF-8 -d languages/java/target/sej-classes \
             languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java \
             languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationProgram.java \
             languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationRefusalException.java \
             languages/java/src/main/java/scenario/kernel/adapters/JsonDocuments.java
-          javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes \
-            -d languages/java/target/sej-test-classes \
-            languages/java/src/test/java/scenario/kernel/conformance/SejConformanceSuite.java
-          java -cp "languages/java/target/sej-classes:languages/java/target/sej-test-classes" \
-            scenario.kernel.conformance.SejConformanceSuite
           javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes \
             -sourcepath languages/java/src/main/java \
             -d languages/java/target/sej-test-classes \

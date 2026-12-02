@@ -1,10 +1,19 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/path.v1",
-  "mechanicId": "path",
-  "meaning": "Read a value at a dotted path within a supplied carrier.",
-  "authoringNote": "An absent or empty path returns the bound value itself. 'from' defaults to the input binding.",
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/path.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "path",
+    "meaning": "Read a value at a dotted path within a supplied carrier.",
+    "authoringNote": "An absent or empty path returns the bound value itself. 'from' defaults to the input binding."
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [
     {
       "id": "empty-path-returns-binding",
@@ -23,151 +32,214 @@
   ],
   "vectors": [
     {
-      "label": "empty path returns the binding",
-      "expression": {
-        "op": "path",
-        "from": "input",
-        "path": ""
-      },
-      "scope": {
-        "input": {
-          "a": 1
-        }
-      },
-      "outcome": {
-        "value": {
-          "a": 1
-        }
-      }
-    },
-    {
-      "label": "single segment",
-      "expression": {
-        "op": "path",
-        "from": "input",
-        "path": "a"
-      },
-      "scope": {
-        "input": {
-          "a": 1
-        }
-      },
-      "outcome": {
-        "value": 1
-      }
-    },
-    {
-      "label": "nested segment",
-      "expression": {
-        "op": "path",
-        "from": "input",
-        "path": "a.b"
-      },
-      "scope": {
-        "input": {
-          "a": {
-            "b": 2
+      "vectorId": "empty-path-returns-the-binding",
+      "purpose": "empty path returns the binding",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "path",
+              "from": "input",
+              "path": ""
+            },
+            "scope": {
+              "input": {
+                "a": 1
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "a": 1
+            }
           }
         }
-      },
-      "outcome": {
-        "value": 2
-      }
+      ]
     },
     {
-      "label": "missing leaf is absent",
-      "expression": {
-        "op": "path",
-        "from": "input",
-        "path": "missing"
-      },
-      "scope": {
-        "input": {}
-      },
-      "outcome": {
-        "value": null
-      }
-    },
-    {
-      "label": "missing intermediate is absent",
-      "expression": {
-        "op": "path",
-        "from": "input",
-        "path": "a.b.c"
-      },
-      "scope": {
-        "input": {}
-      },
-      "outcome": {
-        "value": null
-      }
-    },
-    {
-      "label": "segment through absent is absent",
-      "expression": {
-        "op": "path",
-        "from": "input",
-        "path": "a.b"
-      },
-      "scope": {
-        "input": {
-          "a": null
+      "vectorId": "single-segment",
+      "purpose": "single segment",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "path",
+              "from": "input",
+              "path": "a"
+            },
+            "scope": {
+              "input": {
+                "a": 1
+              }
+            }
+          },
+          "expected": {
+            "value": 1
+          }
         }
-      },
-      "outcome": {
-        "value": null
-      }
+      ]
     },
     {
-      "label": "segment through scalar is absent",
-      "expression": {
-        "op": "path",
-        "from": "input",
-        "path": "a.b"
-      },
-      "scope": {
-        "input": {
-          "a": 5
+      "vectorId": "nested-segment",
+      "purpose": "nested segment",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "path",
+              "from": "input",
+              "path": "a.b"
+            },
+            "scope": {
+              "input": {
+                "a": {
+                  "b": 2
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": 2
+          }
         }
-      },
-      "outcome": {
-        "value": null
-      }
+      ]
     },
     {
-      "label": "array index segment",
-      "expression": {
-        "op": "path",
-        "from": "input",
-        "path": "0"
-      },
-      "scope": {
-        "input": [
-          "x"
-        ]
-      },
-      "outcome": {
-        "value": "x"
-      }
-    },
-    {
-      "label": "root binding",
-      "expression": {
-        "op": "path",
-        "from": "root",
-        "path": "v"
-      },
-      "scope": {
-        "input": {
-          "v": 1
-        },
-        "root": {
-          "v": 2
+      "vectorId": "missing-leaf-is-absent",
+      "purpose": "missing leaf is absent",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "path",
+              "from": "input",
+              "path": "missing"
+            },
+            "scope": {
+              "input": {}
+            }
+          },
+          "expected": {
+            "value": null
+          }
         }
-      },
-      "outcome": {
-        "value": 2
-      }
+      ]
+    },
+    {
+      "vectorId": "missing-intermediate-is-absent",
+      "purpose": "missing intermediate is absent",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "path",
+              "from": "input",
+              "path": "a.b.c"
+            },
+            "scope": {
+              "input": {}
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "segment-through-absent-is-absent",
+      "purpose": "segment through absent is absent",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "path",
+              "from": "input",
+              "path": "a.b"
+            },
+            "scope": {
+              "input": {
+                "a": null
+              }
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "segment-through-scalar-is-absent",
+      "purpose": "segment through scalar is absent",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "path",
+              "from": "input",
+              "path": "a.b"
+            },
+            "scope": {
+              "input": {
+                "a": 5
+              }
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "array-index-segment",
+      "purpose": "array index segment",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "path",
+              "from": "input",
+              "path": "0"
+            },
+            "scope": {
+              "input": [
+                "x"
+              ]
+            }
+          },
+          "expected": {
+            "value": "x"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "root-binding",
+      "purpose": "root binding",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "path",
+              "from": "root",
+              "path": "v"
+            },
+            "scope": {
+              "input": {
+                "v": 1
+              },
+              "root": {
+                "v": 2
+              }
+            }
+          },
+          "expected": {
+            "value": 2
+          }
+        }
+      ]
     }
   ]
 }

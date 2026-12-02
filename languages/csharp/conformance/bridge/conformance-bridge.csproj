@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The csharp target's conformance bridge. It references the kernel projects
+       only so their assemblies sit beside it; every type and method it calls is
+       resolved by name from conformance/bindings/csharp.json. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>conformance-bridge</AssemblyName>
+    <RootNamespace>ScenarioKernel.ConformanceBridge</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ScenarioKernel.Contracts\ScenarioKernel.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\ScenarioKernel.Execution\ScenarioKernel.Execution.csproj" />
+    <ProjectReference Include="..\..\src\ScenarioKernel.Adapters\ScenarioKernel.Adapters.csproj" />
+    <ProjectReference Include="..\..\src\ScenarioKernel.Platform\ScenarioKernel.Platform.csproj" />
+    <ProjectReference Include="..\..\src\ScenarioKernel\ScenarioKernel.csproj" />
+  </ItemGroup>
+
+</Project>

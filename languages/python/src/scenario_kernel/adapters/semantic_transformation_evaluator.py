@@ -17,7 +17,6 @@ import hashlib
 import json
 import math
 import re
-import sys
 from typing import Any
 
 
@@ -681,17 +680,3 @@ def _evaluate(expression: Any, scope: dict, execution) -> Any:
             next_scope[name] = ev(value, next_scope)
         return ev(expression["value"], next_scope)
     _refuse(f"MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '{op}'")
-
-
-def _main() -> None:
-    payload = json.loads(sys.stdin.read())
-    try:
-        result = evaluate(payload["expression"], payload["scope"])
-    except _Refusal as refusal:
-        sys.stdout.write(json.dumps({"refused": refusal.code}, separators=(",", ":"), ensure_ascii=False))
-        return
-    sys.stdout.write(json.dumps({"value": result}, separators=(",", ":"), ensure_ascii=False))
-
-
-if __name__ == "__main__":
-    _main()

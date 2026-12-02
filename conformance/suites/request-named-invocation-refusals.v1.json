@@ -1,0 +1,528 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/request-named-invocation-refusals.v1",
+  "operation": "sda-kernel-request-named-capability-invocation.v1",
+  "subject": {
+    "meaning": "A request-named capability invocation refuses an undeclared or unsupported configuration, and a composition cycle, before any authority read; a bound cell's configuration is unwrapped first.",
+    "configuration": {
+      "capabilityIdPath": "capabilityId",
+      "requestPath": "input",
+      "namespacePath": "namespace",
+      "scenarioPath": "scenario",
+      "resultPath": "result",
+      "authoritySource": "DATABASE",
+      "lineageMode": "retain-nested-execution"
+    }
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "message"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/request-named-capability-invocation/request-named-invocation.v1.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "refuse-capability-id-path-not-declared",
+      "purpose": "refuse capability id path not declared",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "$document": "corpus",
+              "path": "vectors.0.configuration"
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.0.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_PATH_NOT_DECLARED:capabilityIdPath"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-capability-id-path-not-declared.bound-cell",
+      "purpose": "refuse capability id path not declared, configured as a bound cell",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "binding": {
+                "configuration": {
+                  "$document": "corpus",
+                  "path": "vectors.0.configuration"
+                }
+              }
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.0.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_PATH_NOT_DECLARED:capabilityIdPath"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-request-path-not-declared",
+      "purpose": "refuse request path not declared",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "$document": "corpus",
+              "path": "vectors.1.configuration"
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.1.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_PATH_NOT_DECLARED:requestPath"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-request-path-not-declared.bound-cell",
+      "purpose": "refuse request path not declared, configured as a bound cell",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "binding": {
+                "configuration": {
+                  "$document": "corpus",
+                  "path": "vectors.1.configuration"
+                }
+              }
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.1.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_PATH_NOT_DECLARED:requestPath"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-result-path-not-declared",
+      "purpose": "refuse result path not declared",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "$document": "corpus",
+              "path": "vectors.2.configuration"
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.2.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_PATH_NOT_DECLARED:resultPath"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-result-path-not-declared.bound-cell",
+      "purpose": "refuse result path not declared, configured as a bound cell",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "binding": {
+                "configuration": {
+                  "$document": "corpus",
+                  "path": "vectors.2.configuration"
+                }
+              }
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.2.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_PATH_NOT_DECLARED:resultPath"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-authority-source-not-declared",
+      "purpose": "refuse authority source not declared",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "$document": "corpus",
+              "path": "vectors.3.configuration"
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.3.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_AUTHORITY_SOURCE_NOT_DECLARED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-authority-source-not-declared.bound-cell",
+      "purpose": "refuse authority source not declared, configured as a bound cell",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "binding": {
+                "configuration": {
+                  "$document": "corpus",
+                  "path": "vectors.3.configuration"
+                }
+              }
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.3.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_AUTHORITY_SOURCE_NOT_DECLARED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-authority-source-not-database",
+      "purpose": "refuse authority source not database",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "$document": "corpus",
+              "path": "vectors.4.configuration"
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.4.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_AUTHORITY_SOURCE_NOT_SUPPORTED:FILE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-authority-source-not-database.bound-cell",
+      "purpose": "refuse authority source not database, configured as a bound cell",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "binding": {
+                "configuration": {
+                  "$document": "corpus",
+                  "path": "vectors.4.configuration"
+                }
+              }
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.4.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_AUTHORITY_SOURCE_NOT_SUPPORTED:FILE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-lineage-mode-not-declared",
+      "purpose": "refuse lineage mode not declared",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "$document": "corpus",
+              "path": "vectors.5.configuration"
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.5.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_LINEAGE_MODE_NOT_DECLARED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-lineage-mode-not-declared.bound-cell",
+      "purpose": "refuse lineage mode not declared, configured as a bound cell",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "binding": {
+                "configuration": {
+                  "$document": "corpus",
+                  "path": "vectors.5.configuration"
+                }
+              }
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.5.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_LINEAGE_MODE_NOT_DECLARED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-lineage-mode-unsupported",
+      "purpose": "refuse lineage mode unsupported",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "$document": "corpus",
+              "path": "vectors.6.configuration"
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.6.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_LINEAGE_MODE_UNSUPPORTED:discard-nested-execution"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-lineage-mode-unsupported.bound-cell",
+      "purpose": "refuse lineage mode unsupported, configured as a bound cell",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "binding": {
+                "configuration": {
+                  "$document": "corpus",
+                  "path": "vectors.6.configuration"
+                }
+              }
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.6.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_LINEAGE_MODE_UNSUPPORTED:discard-nested-execution"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-capability-id-missing",
+      "purpose": "refuse capability id missing",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "$document": "corpus",
+              "path": "vectors.7.configuration"
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.7.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_CAPABILITY_ID_MISSING:capabilityId"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-capability-id-missing.bound-cell",
+      "purpose": "refuse capability id missing, configured as a bound cell",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "binding": {
+                "configuration": {
+                  "$document": "corpus",
+                  "path": "vectors.7.configuration"
+                }
+              }
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.7.input"
+            },
+            "context": {}
+          },
+          "expected": {
+            "refusal": "REQUEST_NAMED_INVOCATION_CAPABILITY_ID_MISSING:capabilityId"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-direct-composition-cycle",
+      "purpose": "refuse direct composition cycle",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "$document": "corpus",
+              "path": "vectors.8.configuration"
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.8.input"
+            },
+            "context": {
+              "invocationChain": {
+                "$document": "corpus",
+                "path": "vectors.8.invocationChain"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "ESTATE_COMPOSITION_CYCLE:child"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-direct-composition-cycle.bound-cell",
+      "purpose": "refuse direct composition cycle, configured as a bound cell",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "binding": {
+                "configuration": {
+                  "$document": "corpus",
+                  "path": "vectors.8.configuration"
+                }
+              }
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.8.input"
+            },
+            "context": {
+              "invocationChain": {
+                "$document": "corpus",
+                "path": "vectors.8.invocationChain"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "ESTATE_COMPOSITION_CYCLE:child"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-indirect-composition-cycle",
+      "purpose": "refuse indirect composition cycle",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "$document": "corpus",
+              "path": "vectors.9.configuration"
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.9.input"
+            },
+            "context": {
+              "invocationChain": {
+                "$document": "corpus",
+                "path": "vectors.9.invocationChain"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "ESTATE_COMPOSITION_CYCLE:grandchild"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuse-indirect-composition-cycle.bound-cell",
+      "purpose": "refuse indirect composition cycle, configured as a bound cell",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "binding": {
+                "configuration": {
+                  "$document": "corpus",
+                  "path": "vectors.9.configuration"
+                }
+              }
+            },
+            "input": {
+              "$document": "corpus",
+              "path": "vectors.9.input"
+            },
+            "context": {
+              "invocationChain": {
+                "$document": "corpus",
+                "path": "vectors.9.invocationChain"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "ESTATE_COMPOSITION_CYCLE:grandchild"
+          }
+        }
+      ]
+    }
+  ]
+}

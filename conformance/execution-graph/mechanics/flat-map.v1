@@ -1,94 +1,124 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/flat-map.v1",
-  "mechanicId": "flat-map",
-  "meaning": "Map each item and flatten one level.",
-  "authoringNote": null,
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/flat-map.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "flat-map",
+    "meaning": "Map each item and flatten one level.",
+    "authoringNote": null
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [],
   "vectors": [
     {
-      "label": "flattens one level",
-      "expression": {
-        "op": "flat-map",
-        "from": {
-          "op": "path",
-          "from": "input",
-          "path": ""
-        },
-        "as": "member",
-        "value": {
-          "op": "array",
-          "items": [
-            {
-              "op": "path",
-              "from": "member",
-              "path": ""
+      "vectorId": "flattens-one-level",
+      "purpose": "flattens one level",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "flat-map",
+              "from": {
+                "op": "path",
+                "from": "input",
+                "path": ""
+              },
+              "as": "member",
+              "value": {
+                "op": "array",
+                "items": [
+                  {
+                    "op": "path",
+                    "from": "member",
+                    "path": ""
+                  }
+                ]
+              }
+            },
+            "scope": {
+              "input": [
+                "a",
+                "b"
+              ]
             }
-          ]
+          },
+          "expected": {
+            "value": [
+              "a",
+              "b"
+            ]
+          }
         }
-      },
-      "scope": {
-        "input": [
-          "a",
-          "b"
-        ]
-      },
-      "outcome": {
-        "value": [
-          "a",
-          "b"
-        ]
-      }
+      ]
     },
     {
-      "label": "non-array result is kept as one item",
-      "expression": {
-        "op": "flat-map",
-        "from": {
-          "op": "path",
-          "from": "input",
-          "path": ""
-        },
-        "as": "member",
-        "value": {
-          "op": "path",
-          "from": "member",
-          "path": ""
+      "vectorId": "non-array-result-is-kept-as-one-item",
+      "purpose": "non-array result is kept as one item",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "flat-map",
+              "from": {
+                "op": "path",
+                "from": "input",
+                "path": ""
+              },
+              "as": "member",
+              "value": {
+                "op": "path",
+                "from": "member",
+                "path": ""
+              }
+            },
+            "scope": {
+              "input": [
+                "a"
+              ]
+            }
+          },
+          "expected": {
+            "value": [
+              "a"
+            ]
+          }
         }
-      },
-      "scope": {
-        "input": [
-          "a"
-        ]
-      },
-      "outcome": {
-        "value": [
-          "a"
-        ]
-      }
+      ]
     },
     {
-      "label": "empty collection",
-      "expression": {
-        "op": "flat-map",
-        "from": {
-          "op": "path",
-          "from": "input",
-          "path": ""
-        },
-        "as": "member",
-        "value": {
-          "op": "array",
-          "items": []
+      "vectorId": "empty-collection",
+      "purpose": "empty collection",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "flat-map",
+              "from": {
+                "op": "path",
+                "from": "input",
+                "path": ""
+              },
+              "as": "member",
+              "value": {
+                "op": "array",
+                "items": []
+              }
+            },
+            "scope": {
+              "input": []
+            }
+          },
+          "expected": {
+            "value": []
+          }
         }
-      },
-      "scope": {
-        "input": []
-      },
-      "outcome": {
-        "value": []
-      }
+      ]
     }
   ]
 }

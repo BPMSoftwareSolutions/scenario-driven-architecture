@@ -21,7 +21,7 @@
     "authorityId": {"type": "string", "minLength": 1},
     "platformCapabilityId": {"type": "string", "minLength": 1},
     "kind": {"const": "direct"},
-    "providerModule": {"type": "string", "pattern": "^[^/\\\\]+\\.mjs$"},
+    "providerModule": {"type": "string", "description": "A module path relative to the node provider module root: no absolute path, no backslash, no parent segment.", "pattern": "^(?!/)(?!(?:.*/)?\\.\\.(?:/|$))[^\\\\]+\\.mjs$"},
     "providerExport": {"type": "string", "minLength": 1},
     "invocation": {"enum": ["configuration", "url-context"]},
     "authorityDigestAlgorithm": {"const": "sha256 of canonical recursive-key-order JSON excluding authorityDigest"},

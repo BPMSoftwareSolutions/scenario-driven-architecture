@@ -213,6 +213,7 @@
             "type": "null"
           },
           "credentialEnvironment": {
+            "type": "object",
             "properties": {
               "vaultOnly": {
                 "const": false
@@ -224,6 +225,7 @@
       "else": {
         "properties": {
           "credentialEnvironment": {
+            "type": "object",
             "properties": {
               "vaultOnly": {
                 "const": true

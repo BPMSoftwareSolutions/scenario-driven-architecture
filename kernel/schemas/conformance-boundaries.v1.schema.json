@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/conformance-boundaries.v1.schema.json",
+  "title": "Conformance boundary registry",
+  "description": "The meta-contract: every architecture boundary names its contracts and how each is enforced. The authority suite proves both directions: every listed contract exists and is enforced the way the registry claims, every contract the manifest enforces belongs to a boundary, and every authored schema is listed or reached by reference from a listed one, so no contract sits unenforced.",
+  "type": "object",
+  "required": ["$schema", "boundaries"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "const": "https://schemas.scenario-driven.dev/kernel/conformance-boundaries.v1.schema.json" },
+    "boundaries": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/boundary" },
+      "x-uniqueBy": "id"
+    }
+  },
+  "examples": [
+    {
+      "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-boundaries.v1.schema.json",
+      "boundaries": [
+        {
+          "id": "provider-profile-and-generic-resolver",
+          "authority": "docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md",
+          "statement": "A provider is named by a profile and resolved by the generic resolver of each language.",
+          "contracts": [
+            { "schema": "https://schemas.scenario-driven.dev/kernel/provider-resolution-profile.v1.schema.json", "enforcedBy": ["reference"] }
+          ]
+        }
+      ]
+    }
+  ],
+  "$defs": {
+    "boundary": {
+      "type": "object",
+      "required": ["id", "authority", "statement", "contracts"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "authority": {
+          "description": "Repository-relative path of the record that states the boundary.",
+          "type": "string",
+          "minLength": 1
+        },
+        "statement": { "type": "string", "minLength": 1 },
+        "contracts": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/contract" },
+          "x-uniqueBy": "schema"
+        }
+      }
+    },
+    "contract": {
+      "type": "object",
+      "required": ["schema", "enforcedBy"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "type": "string", "format": "uri" },
+        "enforcedBy": {
+          "description": "source: a manifest source is governed by it. suite-contract: a suite declares it for its input, output or configuration. observed: kernel emissions are held to it. protocol: it is a contract of the conformance machinery the manifest names. reference: a contract enforced another way reaches it by $ref. ledger: recorded debt, a contract nothing enforces yet; the claim holds only while nothing does, so an entry leaves the ledger when its suite, source or observation lands, or when the contract is retired.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["source", "suite-contract", "observed", "protocol", "reference", "ledger"] }
+        }
+      }
+    }
+  }
+}

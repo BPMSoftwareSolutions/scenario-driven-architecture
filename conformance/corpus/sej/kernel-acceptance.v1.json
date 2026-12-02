@@ -1,2709 +1,3417 @@
 {
-  "corpusType": "sej-conformance-corpus.v1",
-  "corpusId": "kernel-acceptance.v1",
-  "baselineRevision": "52f4186d93d3efc60b5c7bcfbf6b55b6c2dbc56c",
-  "baselineSourceDigest": "sha256:4d106648d2cb4c732733f29ed841f0222cfaeafa5cd694b8b4005f017673cb01",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/corpus/sej/kernel-acceptance.v1",
+  "operation": "sda-kernel-sej-program.v1",
+  "subject": {
+    "corpusType": "sej-conformance-corpus.v1",
+    "corpusId": "kernel-acceptance.v1",
+    "baselineRevision": "52f4186d93d3efc60b5c7bcfbf6b55b6c2dbc56c",
+    "baselineSourceDigest": "sha256:4d106648d2cb4c732733f29ed841f0222cfaeafa5cd694b8b4005f017673cb01"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "profile": {
+      "file": "kernel/semantic-authority/consumer/sej-pure-profile.v1.json"
+    },
+    "authority": {
+      "file": "kernel/semantic-authority/consumer/kernel-acceptance.sej.v1.json"
+    },
+    "over-string-limit": {
+      "text": [
+        {
+          "repeat": "x",
+          "count": 262145
+        }
+      ]
+    },
+    "profile-steps-1": {
+      "document": "profile",
+      "mergePatch": {
+        "limits": {
+          "steps": 1
+        }
+      }
+    }
+  },
+  "configurations": {
+    "pinned": {
+      "authority": {
+        "$document": "authority"
+      },
+      "profile": {
+        "$document": "profile"
+      }
+    }
+  },
+  "decisions": [
+    {
+      "id": "non-json-input-is-out-of-reach",
+      "question": "Is a non-JSON value such as NaN refused as input?",
+      "ruling": "not held by a vector: a NaN cannot cross the JSON bridge protocol, so the rule stays with each program loader's own value admission",
+      "rationale": "Conformance vectors are JSON; a value JSON cannot carry cannot be declared as an input."
+    }
+  ],
   "vectors": [
     {
-      "id": "structural-equality",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "equals",
-                  "path": "value",
-                  "value": {
-                    "a": "text",
-                    "z": [
-                      1,
-                      true,
-                      null
+      "vectorId": "structural-equality",
+      "purpose": "structural equality",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "equals",
+                        "path": "value",
+                        "value": {
+                          "a": "text",
+                          "z": [
+                            1,
+                            true,
+                            null
+                          ]
+                        }
+                      }
                     ]
                   }
-                }
-              ]
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{\"z\":[1,true,null],\"a\":\"text\"}}}}"
             }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{\"z\":[1,true,null],\"a\":\"text\"}}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": {
-            "z": [
-              1,
-              true,
-              null
-            ],
-            "a": "text"
-          }
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "equals",
-                "path": "value",
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
                 "value": {
-                  "a": "text",
                   "z": [
                     1,
                     true,
                     null
-                  ]
+                  ],
+                  "a": "text"
                 }
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "array-order-matters",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
+              },
+              "expected": [
                 {
-                  "condition": "equals",
-                  "path": "value",
-                  "value": [
-                    1,
-                    2
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":[2,1]}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": [
-            2,
-            1
-          ]
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "equals",
-                "path": "value",
-                "value": [
-                  1,
-                  2
-                ]
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: equals value observed [2,1])"
-      }
-    },
-    {
-      "id": "boolean-is-not-number",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "equals",
-                  "path": "value",
-                  "value": 1
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":true}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": true
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "equals",
-                "path": "value",
-                "value": 1
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: equals value observed true)"
-      }
-    },
-    {
-      "id": "zero-present",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "present",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":0}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": 0
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "present",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "false-present",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "present",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":false}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": false
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "present",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "empty-object-present",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "present",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{}}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": {}
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "present",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "empty-string-absent",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "present",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"\"}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": ""
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "present",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: present value absent)"
-      }
-    },
-    {
-      "id": "null-absent",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "present",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":null}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": null
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "present",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: present value absent)"
-      }
-    },
-    {
-      "id": "empty-null",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":null}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": null
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "empty-string",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"\"}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": ""
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "empty-array",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":[]}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": []
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "empty-object",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{}}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": {}
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "empty-zero",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":0}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": 0
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: empty value is not empty)"
-      }
-    },
-    {
-      "id": "empty-false",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":false}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": false
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: empty value is not empty)"
-      }
-    },
-    {
-      "id": "empty-nonempty",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":[1]}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": [
-            1
-          ]
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: empty value is not empty)"
-      }
-    },
-    {
-      "id": "numeric-pass",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "number-greater-than",
-                  "path": "value",
-                  "value": 0
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":354.065}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": 354.065
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "number-greater-than",
-                "path": "value",
-                "value": 0
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "numeric-equal-fails",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "number-greater-than",
-                  "path": "value",
-                  "value": 1
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":1}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": 1
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "number-greater-than",
-                "path": "value",
-                "value": 1
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: number-greater-than value observed 1 is not greater than 1)"
-      }
-    },
-    {
-      "id": "numeric-string-fails",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "number-greater-than",
-                  "path": "value",
-                  "value": 1
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"2\"}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": "2"
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "number-greater-than",
-                "path": "value",
-                "value": 1
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: number-greater-than value observed \"2\" is not greater than 1)"
-      }
-    },
-    {
-      "id": "numeric-boolean-fails",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "number-greater-than",
-                  "path": "value",
-                  "value": 0
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":true}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": true
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "number-greater-than",
-                "path": "value",
-                "value": 0
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: number-greater-than value observed true is not greater than 0)"
-      }
-    },
-    {
-      "id": "one-of-structural",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "one-of",
-                  "path": "value",
-                  "values": [
-                    null,
+                  "label": "accepted",
+                  "conditions": [
                     {
-                      "x": [
-                        1
+                      "condition": "equals",
+                      "path": "value",
+                      "value": {
+                        "a": "text",
+                        "z": [
+                          1,
+                          true,
+                          null
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "array-order-matters",
+      "purpose": "array order matters",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "equals",
+                        "path": "value",
+                        "value": [
+                          1,
+                          2
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":[2,1]}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": [
+                  2,
+                  1
+                ]
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "equals",
+                      "path": "value",
+                      "value": [
+                        1,
+                        2
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: equals value observed [2,1])"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "boolean-is-not-number",
+      "purpose": "boolean is not number",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "equals",
+                        "path": "value",
+                        "value": 1
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":true}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": true
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "equals",
+                      "path": "value",
+                      "value": 1
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: equals value observed true)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "zero-present",
+      "purpose": "zero present",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":0}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": 0
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "present",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "false-present",
+      "purpose": "false present",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":false}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": false
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "present",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-object-present",
+      "purpose": "empty object present",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{}}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": {}
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "present",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-string-absent",
+      "purpose": "empty string absent",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"\"}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": ""
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "present",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: present value absent)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "null-absent",
+      "purpose": "null absent",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":null}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": null
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "present",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: present value absent)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-null",
+      "purpose": "empty null",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":null}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": null
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-string",
+      "purpose": "empty string",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"\"}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": ""
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-array",
+      "purpose": "empty array",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":[]}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": []
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-object",
+      "purpose": "empty object",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{}}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": {}
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-zero",
+      "purpose": "empty zero",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":0}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": 0
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: empty value is not empty)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-false",
+      "purpose": "empty false",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":false}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": false
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: empty value is not empty)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-nonempty",
+      "purpose": "empty nonempty",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":[1]}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": [
+                  1
+                ]
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: empty value is not empty)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "numeric-pass",
+      "purpose": "numeric pass",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "number-greater-than",
+                        "path": "value",
+                        "value": 0
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":354.065}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": 354.065
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "number-greater-than",
+                      "path": "value",
+                      "value": 0
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "numeric-equal-fails",
+      "purpose": "numeric equal fails",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "number-greater-than",
+                        "path": "value",
+                        "value": 1
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":1}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": 1
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "number-greater-than",
+                      "path": "value",
+                      "value": 1
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: number-greater-than value observed 1 is not greater than 1)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "numeric-string-fails",
+      "purpose": "numeric string fails",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "number-greater-than",
+                        "path": "value",
+                        "value": 1
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"2\"}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": "2"
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "number-greater-than",
+                      "path": "value",
+                      "value": 1
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: number-greater-than value observed \"2\" is not greater than 1)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "numeric-boolean-fails",
+      "purpose": "numeric boolean fails",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "number-greater-than",
+                        "path": "value",
+                        "value": 0
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":true}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": true
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "number-greater-than",
+                      "path": "value",
+                      "value": 0
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: number-greater-than value observed true is not greater than 0)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "one-of-structural",
+      "purpose": "one of structural",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "one-of",
+                        "path": "value",
+                        "values": [
+                          null,
+                          {
+                            "x": [
+                              1
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{\"x\":[1]}}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": {
+                  "x": [
+                    1
+                  ]
+                }
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "one-of",
+                      "path": "value",
+                      "values": [
+                        null,
+                        {
+                          "x": [
+                            1
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "one-of-no-match",
+      "purpose": "one of no match",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "one-of",
+                        "path": "value",
+                        "values": [
+                          false,
+                          0,
+                          null
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"miss\"}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": "miss"
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "one-of",
+                      "path": "value",
+                      "values": [
+                        false,
+                        0,
+                        null
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: one-of value observed \"miss\" is not one of the declared values)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unicode-message",
+      "purpose": "unicode message",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "equals",
+                        "path": "value",
+                        "value": "other"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"<&é😀\\n\"}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": "<&é😀\n"
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "equals",
+                      "path": "value",
+                      "value": "other"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: equals value observed \"<&é😀\\n\")"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "missing-path",
+      "purpose": "missing path",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": null
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "array-not-object-path",
+      "purpose": "array not object path",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":[{\"value\":1}]}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": null
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "bom-delivery",
+      "purpose": "bom delivery",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "equals",
+                        "path": "value",
+                        "value": 4
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "﻿{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":4}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": 4
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "equals",
+                      "path": "value",
+                      "value": 4
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-stdout",
+      "purpose": "malformed stdout",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "not json"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": null,
+              "errorCode": null,
+              "observed": {
+                "value": null
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "delivery did not terminate (exit 0, disposition none, no error code)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "array-delivery",
+      "purpose": "array delivery",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "[]"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": null,
+              "errorCode": null,
+              "observed": {
+                "value": null
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "delivery did not terminate (exit 0, disposition none, no error code)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "null-delivery",
+      "purpose": "null delivery",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "null"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": null,
+              "errorCode": null,
+              "observed": {
+                "value": null
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "delivery did not terminate (exit 0, disposition none, no error code)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "missing-outcome",
+      "purpose": "missing outcome",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\"}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": null
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "delivery did not terminate (exit 0, disposition terminated, no error code)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "failed-disposition",
+      "purpose": "failed disposition",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"failed\",\"errorCode\":\"DECLARED_FAILURE\"}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "failed",
+              "errorCode": "DECLARED_FAILURE",
+              "observed": {
+                "value": null
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "delivery did not terminate (exit 0, disposition failed, DECLARED_FAILURE)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nonzero-exit",
+      "purpose": "nonzero exit",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 5,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": "EXIT_5",
+              "observed": {
+                "value": null
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "delivery did not terminate (exit 5, disposition terminated, EXIT_5)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "trailing-json",
+      "purpose": "trailing json",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}} {}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": null,
+              "errorCode": null,
+              "observed": {
+                "value": null
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "delivery did not terminate (exit 0, disposition none, no error code)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "first-matching-alternative",
+      "purpose": "first matching alternative",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "equals",
+                        "path": "value",
+                        "value": 0
+                      }
+                    ]
+                  },
+                  {
+                    "label": "second",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "third",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"x\"}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": "x"
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "equals",
+                      "path": "value",
+                      "value": 0
+                    }
+                  ]
+                },
+                {
+                  "label": "second",
+                  "conditions": [
+                    {
+                      "condition": "present",
+                      "path": "value"
+                    }
+                  ]
+                },
+                {
+                  "label": "third",
+                  "conditions": [
+                    {
+                      "condition": "present",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "second",
+              "failure": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "all-alternative-rejections",
+      "purpose": "all alternative rejections",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value"
+                      },
+                      {
+                        "condition": "equals",
+                        "path": "value",
+                        "value": "right"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "fallback",
+                    "conditions": [
+                      {
+                        "condition": "one-of",
+                        "path": "value",
+                        "values": [
+                          "fallback"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"wrong\"}}}"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": "wrong"
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "present",
+                      "path": "value"
+                    },
+                    {
+                      "condition": "equals",
+                      "path": "value",
+                      "value": "right"
+                    }
+                  ]
+                },
+                {
+                  "label": "fallback",
+                  "conditions": [
+                    {
+                      "condition": "one-of",
+                      "path": "value",
+                      "values": [
+                        "fallback"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "no declared expectation matched (accepted: equals value observed \"wrong\" | fallback: one-of value observed \"wrong\" is not one of the declared values)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-object-condition",
+      "purpose": "non object condition",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      42
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-conditions",
+      "purpose": "empty conditions",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": []
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unknown-condition",
+      "purpose": "unknown condition",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "arbitrary",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "missing-equals-value",
+      "purpose": "missing equals value",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "equals",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "boolean-numeric-bound",
+      "purpose": "boolean numeric bound",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "number-greater-than",
+                        "path": "value",
+                        "value": true
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-one-of",
+      "purpose": "empty one of",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "one-of",
+                        "path": "value",
+                        "values": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "duplicate-projection",
+      "purpose": "duplicate projection",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  },
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unknown-observation",
+      "purpose": "unknown observation",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "undeclared"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "invalid-projection-name",
+      "purpose": "invalid projection name",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "bad.name",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "extra-condition-field",
+      "purpose": "extra condition field",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "present",
+                        "path": "value",
+                        "code": "host execute"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-expectations",
+      "purpose": "empty expectations",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": []
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "validate-complete-suite",
+      "purpose": "validate complete suite",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "validate-suite",
+            "input": {
+              "suiteType": "sfx-kernel-acceptance-suite.v1",
+              "suiteId": "probe",
+              "invocations": [
+                {
+                  "id": "probe",
+                  "command": "capability invoke probe",
+                  "operation": "invoke",
+                  "request": {
+                    "object": "capability",
+                    "verb": "invoke",
+                    "subject": "probe",
+                    "input": {}
+                  },
+                  "observed": [
+                    {
+                      "name": "value",
+                      "path": "result.value"
+                    }
+                  ],
+                  "expect": [
+                    {
+                      "label": "accepted",
+                      "conditions": [
+                        {
+                          "condition": "present",
+                          "path": "value"
+                        }
                       ]
                     }
                   ]
                 }
               ]
             }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{\"x\":[1]}}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": {
-            "x": [
-              1
-            ]
-          }
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "one-of",
-                "path": "value",
-                "values": [
-                  null,
-                  {
-                    "x": [
-                      1
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "one-of-no-match",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
           },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
+          "expected": {
+            "value": {
+              "suiteType": "sfx-kernel-acceptance-suite.v1",
+              "suiteId": "probe",
+              "invocations": [
                 {
-                  "condition": "one-of",
-                  "path": "value",
-                  "values": [
-                    false,
-                    0,
-                    null
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"miss\"}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": "miss"
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "one-of",
-                "path": "value",
-                "values": [
-                  false,
-                  0,
-                  null
-                ]
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: one-of value observed \"miss\" is not one of the declared values)"
-      }
-    },
-    {
-      "id": "unicode-message",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "equals",
-                  "path": "value",
-                  "value": "other"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"<&é😀\\n\"}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": "<&é😀\n"
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "equals",
-                "path": "value",
-                "value": "other"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: equals value observed \"<&é😀\\n\")"
-      }
-    },
-    {
-      "id": "missing-path",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": null
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "array-not-object-path",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":[{\"value\":1}]}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": null
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "bom-delivery",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "equals",
-                  "path": "value",
-                  "value": 4
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "﻿{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":4}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": 4
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "equals",
-                "path": "value",
-                "value": 4
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      }
-    },
-    {
-      "id": "malformed-stdout",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "not json"
-      },
-      "expected": {
-        "disposition": null,
-        "errorCode": null,
-        "observed": {
-          "value": null
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "delivery did not terminate (exit 0, disposition none, no error code)"
-      }
-    },
-    {
-      "id": "array-delivery",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "[]"
-      },
-      "expected": {
-        "disposition": null,
-        "errorCode": null,
-        "observed": {
-          "value": null
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "delivery did not terminate (exit 0, disposition none, no error code)"
-      }
-    },
-    {
-      "id": "null-delivery",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "null"
-      },
-      "expected": {
-        "disposition": null,
-        "errorCode": null,
-        "observed": {
-          "value": null
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "delivery did not terminate (exit 0, disposition none, no error code)"
-      }
-    },
-    {
-      "id": "missing-outcome",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\"}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": null
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "delivery did not terminate (exit 0, disposition terminated, no error code)"
-      }
-    },
-    {
-      "id": "failed-disposition",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"failed\",\"errorCode\":\"DECLARED_FAILURE\"}"
-      },
-      "expected": {
-        "disposition": "failed",
-        "errorCode": "DECLARED_FAILURE",
-        "observed": {
-          "value": null
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "delivery did not terminate (exit 0, disposition failed, DECLARED_FAILURE)"
-      }
-    },
-    {
-      "id": "nonzero-exit",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 5,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": "EXIT_5",
-        "observed": {
-          "value": null
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "delivery did not terminate (exit 5, disposition terminated, EXIT_5)"
-      }
-    },
-    {
-      "id": "trailing-json",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}} {}"
-      },
-      "expected": {
-        "disposition": null,
-        "errorCode": null,
-        "observed": {
-          "value": null
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "delivery did not terminate (exit 0, disposition none, no error code)"
-      }
-    },
-    {
-      "id": "first-matching-alternative",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "equals",
-                  "path": "value",
-                  "value": 0
-                }
-              ]
-            },
-            {
-              "label": "second",
-              "conditions": [
-                {
-                  "condition": "present",
-                  "path": "value"
-                }
-              ]
-            },
-            {
-              "label": "third",
-              "conditions": [
-                {
-                  "condition": "present",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"x\"}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": "x"
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "equals",
-                "path": "value",
-                "value": 0
-              }
-            ]
-          },
-          {
-            "label": "second",
-            "conditions": [
-              {
-                "condition": "present",
-                "path": "value"
-              }
-            ]
-          },
-          {
-            "label": "third",
-            "conditions": [
-              {
-                "condition": "present",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "second",
-        "failure": null
-      }
-    },
-    {
-      "id": "all-alternative-rejections",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "present",
-                  "path": "value"
-                },
-                {
-                  "condition": "equals",
-                  "path": "value",
-                  "value": "right"
-                }
-              ]
-            },
-            {
-              "label": "fallback",
-              "conditions": [
-                {
-                  "condition": "one-of",
-                  "path": "value",
-                  "values": [
-                    "fallback"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":\"wrong\"}}}"
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": "wrong"
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "present",
-                "path": "value"
-              },
-              {
-                "condition": "equals",
-                "path": "value",
-                "value": "right"
-              }
-            ]
-          },
-          {
-            "label": "fallback",
-            "conditions": [
-              {
-                "condition": "one-of",
-                "path": "value",
-                "values": [
-                  "fallback"
-                ]
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "no declared expectation matched (accepted: equals value observed \"wrong\" | fallback: one-of value observed \"wrong\" is not one of the declared values)"
-      }
-    },
-    {
-      "id": "non-object-condition",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                42
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "empty-conditions",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": []
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "unknown-condition",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "arbitrary",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "missing-equals-value",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "equals",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "boolean-numeric-bound",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "number-greater-than",
-                  "path": "value",
-                  "value": true
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "empty-one-of",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "one-of",
-                  "path": "value",
-                  "values": []
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "duplicate-projection",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            },
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "present",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "unknown-observation",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "present",
-                  "path": "undeclared"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "invalid-projection-name",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "bad.name",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "present",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "extra-condition-field",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "present",
-                  "path": "value",
-                  "code": "host execute"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "empty-expectations",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": []
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{}}"
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "validate-complete-suite",
-      "entry": "validate-suite",
-      "input": {
-        "suiteType": "sfx-kernel-acceptance-suite.v1",
-        "suiteId": "probe",
-        "invocations": [
-          {
-            "id": "probe",
-            "command": "capability invoke probe",
-            "operation": "invoke",
-            "request": {
-              "object": "capability",
-              "verb": "invoke",
-              "subject": "probe",
-              "input": {}
-            },
-            "observed": [
-              {
-                "name": "value",
-                "path": "result.value"
-              }
-            ],
-            "expect": [
-              {
-                "label": "accepted",
-                "conditions": [
-                  {
-                    "condition": "present",
-                    "path": "value"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      "expected": {
-        "suiteType": "sfx-kernel-acceptance-suite.v1",
-        "suiteId": "probe",
-        "invocations": [
-          {
-            "id": "probe",
-            "command": "capability invoke probe",
-            "operation": "invoke",
-            "request": {
-              "object": "capability",
-              "verb": "invoke",
-              "subject": "probe",
-              "input": {}
-            },
-            "observed": [
-              {
-                "name": "value",
-                "path": "result.value"
-              }
-            ],
-            "expect": [
-              {
-                "label": "accepted",
-                "conditions": [
-                  {
-                    "condition": "present",
-                    "path": "value"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "description-must-be-text",
-      "entry": "validate-suite",
-      "input": {
-        "suiteType": "sfx-kernel-acceptance-suite.v1",
-        "suiteId": "probe",
-        "invocations": [
-          {
-            "id": "probe",
-            "command": "capability invoke probe",
-            "operation": "invoke",
-            "request": {
-              "object": "capability",
-              "verb": "invoke",
-              "subject": "probe",
-              "input": {}
-            },
-            "observed": [
-              {
-                "name": "value",
-                "path": "result.value"
-              }
-            ],
-            "expect": [
-              {
-                "label": "accepted",
-                "conditions": [
-                  {
-                    "condition": "present",
-                    "path": "value"
-                  }
-                ]
-              }
-            ]
-          }
-        ],
-        "description": 2
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "optional-values-must-be-array",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "equals",
-                  "path": "value",
-                  "value": {
-                    "a": "text",
-                    "z": [
-                      1,
-                      true,
-                      null
-                    ]
+                  "id": "probe",
+                  "command": "capability invoke probe",
+                  "operation": "invoke",
+                  "request": {
+                    "object": "capability",
+                    "verb": "invoke",
+                    "subject": "probe",
+                    "input": {}
                   },
-                  "values": 7
+                  "observed": [
+                    {
+                      "name": "value",
+                      "path": "result.value"
+                    }
+                  ],
+                  "expect": [
+                    {
+                      "label": "accepted",
+                      "conditions": [
+                        {
+                          "condition": "present",
+                          "path": "value"
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{\"z\":[1,true,null],\"a\":\"text\"}}}}"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "description-must-be-text",
+      "purpose": "description must be text",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "double-bom",
-      "entry": "parse-delivery",
-      "input": "﻿﻿{}",
-      "expected": null
-    },
-    {
-      "id": "non-json-nan",
-      "entry": "parse-delivery",
-      "input": "{\"n\":NaN}",
-      "expected": null
-    },
-    {
-      "id": "projection-newline-refused",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value\n",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
+      "steps": [
+        {
+          "input": {
+            "entry": "validate-suite",
+            "input": {
+              "suiteType": "sfx-kernel-acceptance-suite.v1",
+              "suiteId": "probe",
+              "invocations": [
                 {
-                  "condition": "equals",
-                  "path": "value",
-                  "value": {
-                    "a": "text",
-                    "z": [
-                      1,
-                      true,
-                      null
+                  "id": "probe",
+                  "command": "capability invoke probe",
+                  "operation": "invoke",
+                  "request": {
+                    "object": "capability",
+                    "verb": "invoke",
+                    "subject": "probe",
+                    "input": {}
+                  },
+                  "observed": [
+                    {
+                      "name": "value",
+                      "path": "result.value"
+                    }
+                  ],
+                  "expect": [
+                    {
+                      "label": "accepted",
+                      "conditions": [
+                        {
+                          "condition": "present",
+                          "path": "value"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "description": 2
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "optional-values-must-be-array",
+      "purpose": "optional values must be array",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "equals",
+                        "path": "value",
+                        "value": {
+                          "a": "text",
+                          "z": [
+                            1,
+                            true,
+                            null
+                          ]
+                        },
+                        "values": 7
+                      }
                     ]
                   }
-                }
-              ]
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{\"z\":[1,true,null],\"a\":\"text\"}}}}"
             }
-          ]
-        },
-        "exitCode": 0,
-        "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{\"z\":[1,true,null],\"a\":\"text\"}}}}"
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "double-bom",
+      "purpose": "double bom",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+      "steps": [
+        {
+          "input": {
+            "entry": "parse-delivery",
+            "input": "﻿﻿{}"
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-json-nan",
+      "purpose": "non json nan",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "parse-delivery",
+            "input": "{\"n\":NaN}"
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "projection-newline-refused",
+      "purpose": "projection newline refused",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value\n",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "equals",
+                        "path": "value",
+                        "value": {
+                          "a": "text",
+                          "z": [
+                            1,
+                            true,
+                            null
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{\"z\":[1,true,null],\"a\":\"text\"}}}}"
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "input-over-the-string-limit-is-refused",
+      "purpose": "an input longer than the declared string limit cannot bypass it",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "present",
+            "input": {
+              "$document": "over-string-limit"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_LIMIT_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "step-limit-is-enforced",
+      "purpose": "a program run under a one-step limit refuses",
+      "configuration": {
+        "value": {
+          "authority": {
+            "$document": "authority"
+          },
+          "profile": {
+            "$document": "profile-steps-1"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "present",
+            "input": "x"
+          },
+          "expected": {
+            "refusal": "SEJ_LIMIT_EXCEEDED"
+          }
+        }
+      ]
     }
   ]
 }

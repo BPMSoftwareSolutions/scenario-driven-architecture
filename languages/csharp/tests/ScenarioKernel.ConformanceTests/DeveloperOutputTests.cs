@@ -13,29 +13,6 @@ public sealed class DeveloperOutputTests
     private static JsonNode Read(string path) => JsonNode.Parse(Bytes(path), documentOptions: new JsonDocumentOptions { MaxDepth = 256 })!;
 
     [Fact]
-    public void Command_output_corpus_resolves_in_the_csharp_binding()
-    {
-        const string root = "kernel/semantic-authority/consumer/";
-        var bundle = Read(root + "command-output.sej.bundle.v1.json").AsObject();
-        var program = SemanticTransformationProgram.Load(
-            Bytes(root + bundle["authorityRef"]!.GetValue<string>()),
-            Bytes(root + bundle["profileRef"]!.GetValue<string>()), bundle);
-        foreach (var vector in Read("conformance/corpus/sej/command-output.v1.json")["vectors"]!.AsArray())
-        {
-            var id = vector!["id"]!.GetValue<string>();
-            var entry = vector["entry"]!.GetValue<string>();
-            if (vector["refused"] is not null)
-                Assert.Equal(vector["refused"]!.GetValue<string>(),
-                    Assert.Throws<SemanticTransformationRefusalException>(() => program.Execute(entry, vector["input"])).Code);
-            else
-                Assert.True(
-                    SemanticTransformationEngine.CanonicalJson(program.Execute(entry, vector["input"]))
-                        == SemanticTransformationEngine.CanonicalJson(vector["expected"]),
-                    id + ": " + program.Execute(entry, vector["input"])?.ToJsonString());
-        }
-    }
-
-    [Fact]
     public void Compact_output_binding_defaults_on_and_only_zero_turns_it_off()
     {
         Assert.True(DeveloperOutput.CompactOutput(null));

@@ -1,10 +1,19 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/find.v1",
-  "mechanicId": "find",
-  "meaning": "Return the first item whose predicate evaluates truthy.",
-  "authoringNote": null,
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/find.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "find",
+    "meaning": "Return the first item whose predicate evaluates truthy.",
+    "authoringNote": null
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [
     {
       "id": "no-match-is-absent",
@@ -16,77 +25,98 @@
   ],
   "vectors": [
     {
-      "label": "first match",
-      "expression": {
-        "op": "find",
-        "from": {
-          "op": "path",
-          "from": "input",
-          "path": ""
-        },
-        "as": "member",
-        "where": {
-          "op": "path",
-          "from": "member",
-          "path": ""
+      "vectorId": "first-match",
+      "purpose": "first match",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "find",
+              "from": {
+                "op": "path",
+                "from": "input",
+                "path": ""
+              },
+              "as": "member",
+              "where": {
+                "op": "path",
+                "from": "member",
+                "path": ""
+              }
+            },
+            "scope": {
+              "input": [
+                0,
+                2,
+                3
+              ]
+            }
+          },
+          "expected": {
+            "value": 2
+          }
         }
-      },
-      "scope": {
-        "input": [
-          0,
-          2,
-          3
-        ]
-      },
-      "outcome": {
-        "value": 2
-      }
+      ]
     },
     {
-      "label": "no match is absent",
-      "expression": {
-        "op": "find",
-        "from": {
-          "op": "path",
-          "from": "input",
-          "path": ""
-        },
-        "as": "member",
-        "where": {
-          "op": "literal",
-          "value": false
+      "vectorId": "no-match-is-absent",
+      "purpose": "no match is absent",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "find",
+              "from": {
+                "op": "path",
+                "from": "input",
+                "path": ""
+              },
+              "as": "member",
+              "where": {
+                "op": "literal",
+                "value": false
+              }
+            },
+            "scope": {
+              "input": [
+                1
+              ]
+            }
+          },
+          "expected": {
+            "value": null
+          }
         }
-      },
-      "scope": {
-        "input": [
-          1
-        ]
-      },
-      "outcome": {
-        "value": null
-      }
+      ]
     },
     {
-      "label": "empty collection is absent",
-      "expression": {
-        "op": "find",
-        "from": {
-          "op": "path",
-          "from": "input",
-          "path": ""
-        },
-        "as": "member",
-        "where": {
-          "op": "literal",
-          "value": true
+      "vectorId": "empty-collection-is-absent",
+      "purpose": "empty collection is absent",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "find",
+              "from": {
+                "op": "path",
+                "from": "input",
+                "path": ""
+              },
+              "as": "member",
+              "where": {
+                "op": "literal",
+                "value": true
+              }
+            },
+            "scope": {
+              "input": []
+            }
+          },
+          "expected": {
+            "value": null
+          }
         }
-      },
-      "scope": {
-        "input": []
-      },
-      "outcome": {
-        "value": null
-      }
+      ]
     }
   ]
 }

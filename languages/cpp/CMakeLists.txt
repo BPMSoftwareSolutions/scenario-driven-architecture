@@ -55,10 +55,10 @@ if(NOT WIN32)
   target_link_libraries(scenario_kernel_cpp_graph PUBLIC Threads::Threads)
 endif()
 
-add_executable(scenario_kernel_cpp_mechanic_vector_host
-  conformance/mechanic_vector_host.cpp
+add_executable(scenario_kernel_cpp_conformance_bridge
+  conformance/bridge/conformance_bridge.cpp
 )
-target_link_libraries(scenario_kernel_cpp_mechanic_vector_host PRIVATE scenario_kernel_cpp_graph)
+target_link_libraries(scenario_kernel_cpp_conformance_bridge PRIVATE scenario_kernel_cpp_graph)
 
 add_executable(scenario_kernel_cpp_execution_graph_test
   conformance/execution_graph_test.cpp

@@ -1,697 +1,915 @@
 {
-  "corpusType": "sej-conformance-corpus.v1",
-  "corpusId": "graph-dispatch.v1",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/corpus/sej/graph-dispatch.v1",
+  "operation": "sda-kernel-sej-program.v1",
+  "subject": {
+    "corpusType": "sej-conformance-corpus.v1",
+    "corpusId": "graph-dispatch.v1"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "profile": {
+      "file": "kernel/semantic-authority/consumer/sej-pure-profile.v1.json"
+    },
+    "authority": {
+      "file": "kernel/semantic-authority/consumer/graph-dispatch-policy.sej.v1.json"
+    }
+  },
+  "configurations": {
+    "pinned": {
+      "authority": {
+        "$document": "authority"
+      },
+      "profile": {
+        "$document": "profile"
+      }
+    }
+  },
   "vectors": [
     {
-      "id": "admits-concurrent-pair",
-      "entry": "admit-dispatch",
-      "input": {
-        "requiredExecutionFeatures": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "featureSupport": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "hostCeilings": {
-          "maximumActiveBranches": 4,
-          "maximumInFlightEffects": 4
-        },
-        "dispatchAuthorities": [
-          {
-            "dispatchAuthorityId": "dispatch-pair.v1",
-            "mode": "concurrent",
-            "legCount": 2,
-            "maximumActiveBranches": 2,
-            "maximumInFlightEffects": 2,
-            "readyOrder": "declared-edge-order",
-            "branchFailure": "collect",
-            "ownership": "join-before-return"
-          }
-        ]
+      "vectorId": "admits-concurrent-pair",
+      "purpose": "admits concurrent pair",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "status": "ADMITTED",
-        "admissions": [
-          {
-            "dispatchAuthorityId": "dispatch-pair.v1",
-            "mode": "concurrent",
-            "capacity": 2,
-            "effectPermits": 2,
-            "legCount": 2
-          }
-        ]
-      }
-    },
-    {
-      "id": "admits-serial-single",
-      "entry": "admit-dispatch",
-      "input": {
-        "requiredExecutionFeatures": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "featureSupport": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "hostCeilings": {
-          "maximumActiveBranches": 4,
-          "maximumInFlightEffects": 4
-        },
-        "dispatchAuthorities": [
-          {
-            "dispatchAuthorityId": "dispatch-pair.v1",
-            "mode": "serial",
-            "legCount": 2,
-            "maximumActiveBranches": 1,
-            "maximumInFlightEffects": 2,
-            "readyOrder": "declared-edge-order",
-            "branchFailure": "collect",
-            "ownership": "join-before-return"
-          }
-        ]
-      },
-      "expected": {
-        "status": "ADMITTED",
-        "admissions": [
-          {
-            "dispatchAuthorityId": "dispatch-pair.v1",
-            "mode": "serial",
-            "capacity": 1,
-            "effectPermits": 2,
-            "legCount": 2
-          }
-        ]
-      }
-    },
-    {
-      "id": "refuses-unsupported-feature",
-      "entry": "admit-dispatch",
-      "input": {
-        "requiredExecutionFeatures": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "featureSupport": [],
-        "hostCeilings": {
-          "maximumActiveBranches": 4,
-          "maximumInFlightEffects": 4
-        },
-        "dispatchAuthorities": [
-          {
-            "dispatchAuthorityId": "dispatch-pair.v1",
-            "mode": "concurrent",
-            "legCount": 2,
-            "maximumActiveBranches": 2,
-            "maximumInFlightEffects": 2,
-            "readyOrder": "declared-edge-order",
-            "branchFailure": "collect",
-            "ownership": "join-before-return"
-          }
-        ]
-      },
-      "refused": "DISPATCH_FEATURE_UNSUPPORTED"
-    },
-    {
-      "id": "refuses-unknown-mode",
-      "entry": "admit-dispatch",
-      "input": {
-        "requiredExecutionFeatures": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "featureSupport": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "hostCeilings": {
-          "maximumActiveBranches": 4,
-          "maximumInFlightEffects": 4
-        },
-        "dispatchAuthorities": [
-          {
-            "dispatchAuthorityId": "dispatch-pair.v1",
-            "mode": "parallel",
-            "legCount": 2,
-            "maximumActiveBranches": 2,
-            "maximumInFlightEffects": 2,
-            "readyOrder": "declared-edge-order",
-            "branchFailure": "collect",
-            "ownership": "join-before-return"
-          }
-        ]
-      },
-      "refused": "DISPATCH_MODE_UNSUPPORTED"
-    },
-    {
-      "id": "refuses-ready-order-not-declared",
-      "entry": "admit-dispatch",
-      "input": {
-        "requiredExecutionFeatures": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "featureSupport": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "hostCeilings": {
-          "maximumActiveBranches": 4,
-          "maximumInFlightEffects": 4
-        },
-        "dispatchAuthorities": [
-          {
-            "dispatchAuthorityId": "dispatch-pair.v1",
-            "mode": "concurrent",
-            "legCount": 2,
-            "maximumActiveBranches": 2,
-            "maximumInFlightEffects": 2,
-            "readyOrder": "completion-order",
-            "branchFailure": "collect",
-            "ownership": "join-before-return"
-          }
-        ]
-      },
-      "refused": "DISPATCH_READY_ORDER_UNSUPPORTED"
-    },
-    {
-      "id": "refuses-branch-failure-not-collect",
-      "entry": "admit-dispatch",
-      "input": {
-        "requiredExecutionFeatures": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "featureSupport": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "hostCeilings": {
-          "maximumActiveBranches": 4,
-          "maximumInFlightEffects": 4
-        },
-        "dispatchAuthorities": [
-          {
-            "dispatchAuthorityId": "dispatch-pair.v1",
-            "mode": "concurrent",
-            "legCount": 2,
-            "maximumActiveBranches": 2,
-            "maximumInFlightEffects": 2,
-            "readyOrder": "declared-edge-order",
-            "branchFailure": "cancel-siblings",
-            "ownership": "join-before-return"
-          }
-        ]
-      },
-      "refused": "DISPATCH_BRANCH_FAILURE_UNSUPPORTED"
-    },
-    {
-      "id": "refuses-ownership-not-join-before-return",
-      "entry": "admit-dispatch",
-      "input": {
-        "requiredExecutionFeatures": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "featureSupport": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "hostCeilings": {
-          "maximumActiveBranches": 4,
-          "maximumInFlightEffects": 4
-        },
-        "dispatchAuthorities": [
-          {
-            "dispatchAuthorityId": "dispatch-pair.v1",
-            "mode": "concurrent",
-            "legCount": 2,
-            "maximumActiveBranches": 2,
-            "maximumInFlightEffects": 2,
-            "readyOrder": "declared-edge-order",
-            "branchFailure": "collect",
-            "ownership": "detached"
-          }
-        ]
-      },
-      "refused": "DISPATCH_OWNERSHIP_UNSUPPORTED"
-    },
-    {
-      "id": "refuses-serial-capacity-not-one",
-      "entry": "admit-dispatch",
-      "input": {
-        "requiredExecutionFeatures": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "featureSupport": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "hostCeilings": {
-          "maximumActiveBranches": 4,
-          "maximumInFlightEffects": 4
-        },
-        "dispatchAuthorities": [
-          {
-            "dispatchAuthorityId": "dispatch-pair.v1",
-            "mode": "serial",
-            "legCount": 2,
-            "maximumActiveBranches": 2,
-            "maximumInFlightEffects": 2,
-            "readyOrder": "declared-edge-order",
-            "branchFailure": "collect",
-            "ownership": "join-before-return"
-          }
-        ]
-      },
-      "refused": "DISPATCH_BOUNDS_INVALID"
-    },
-    {
-      "id": "refuses-concurrent-capacity-below-two",
-      "entry": "admit-dispatch",
-      "input": {
-        "requiredExecutionFeatures": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "featureSupport": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "hostCeilings": {
-          "maximumActiveBranches": 4,
-          "maximumInFlightEffects": 4
-        },
-        "dispatchAuthorities": [
-          {
-            "dispatchAuthorityId": "dispatch-pair.v1",
-            "mode": "concurrent",
-            "legCount": 2,
-            "maximumActiveBranches": 1,
-            "maximumInFlightEffects": 2,
-            "readyOrder": "declared-edge-order",
-            "branchFailure": "collect",
-            "ownership": "join-before-return"
-          }
-        ]
-      },
-      "refused": "DISPATCH_CAPACITY_INSUFFICIENT"
-    },
-    {
-      "id": "refuses-host-ceiling-exceeded",
-      "entry": "admit-dispatch",
-      "input": {
-        "requiredExecutionFeatures": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "featureSupport": [
-          "declared-concurrent-dispatch.v1"
-        ],
-        "hostCeilings": {
-          "maximumActiveBranches": 1,
-          "maximumInFlightEffects": 1
-        },
-        "dispatchAuthorities": [
-          {
-            "dispatchAuthorityId": "dispatch-pair.v1",
-            "mode": "concurrent",
-            "legCount": 2,
-            "maximumActiveBranches": 2,
-            "maximumInFlightEffects": 2,
-            "readyOrder": "declared-edge-order",
-            "branchFailure": "collect",
-            "ownership": "join-before-return"
-          }
-        ]
-      },
-      "refused": "DISPATCH_CAPACITY_INSUFFICIENT"
-    },
-    {
-      "id": "plans-concurrent-up-to-capacity",
-      "entry": "plan-dispatch",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "ready": [
-          {
-            "branchId": "a"
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-dispatch",
+            "input": {
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "featureSupport": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "hostCeilings": {
+                "maximumActiveBranches": 4,
+                "maximumInFlightEffects": 4
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ]
+            }
           },
-          {
-            "branchId": "p"
-          },
-          {
-            "branchId": "q"
-          }
-        ],
-        "activeCount": 1,
-        "availableBranchPermits": 1,
-        "availableEffectPermits": 2,
-        "cancelled": false,
-        "deadlineExpired": false
-      },
-      "expected": {
-        "status": "PLANNED",
-        "start": [
-          {
-            "branchId": "a"
-          }
-        ],
-        "queued": [
-          {
-            "branchId": "p"
-          },
-          {
-            "branchId": "q"
-          }
-        ],
-        "startedCount": 1,
-        "queuedCount": 2
-      }
-    },
-    {
-      "id": "plans-serial-one-at-a-time",
-      "entry": "plan-dispatch",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "serial",
-          "legCount": 2,
-          "maximumActiveBranches": 1,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "ready": [
-          {
-            "branchId": "a"
-          },
-          {
-            "branchId": "p"
-          }
-        ],
-        "activeCount": 1,
-        "availableBranchPermits": 0,
-        "availableEffectPermits": 1,
-        "cancelled": false,
-        "deadlineExpired": false
-      },
-      "expected": {
-        "status": "QUEUED",
-        "start": [],
-        "queued": [
-          {
-            "branchId": "a"
-          },
-          {
-            "branchId": "p"
-          }
-        ],
-        "startedCount": 0,
-        "queuedCount": 2
-      }
-    },
-    {
-      "id": "plans-serial-when-idle",
-      "entry": "plan-dispatch",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "serial",
-          "legCount": 2,
-          "maximumActiveBranches": 1,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "ready": [
-          {
-            "branchId": "a"
-          },
-          {
-            "branchId": "p"
-          },
-          {
-            "branchId": "q"
-          }
-        ],
-        "activeCount": 0,
-        "availableBranchPermits": 1,
-        "availableEffectPermits": 2,
-        "cancelled": false,
-        "deadlineExpired": false
-      },
-      "expected": {
-        "status": "PLANNED",
-        "start": [
-          {
-            "branchId": "a"
-          }
-        ],
-        "queued": [
-          {
-            "branchId": "p"
-          },
-          {
-            "branchId": "q"
-          }
-        ],
-        "startedCount": 1,
-        "queuedCount": 2
-      }
-    },
-    {
-      "id": "holds-on-effect-budget",
-      "entry": "plan-dispatch",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "ready": [
-          {
-            "branchId": "a"
-          },
-          {
-            "branchId": "p"
-          }
-        ],
-        "activeCount": 0,
-        "availableBranchPermits": 2,
-        "availableEffectPermits": 0,
-        "cancelled": false,
-        "deadlineExpired": false
-      },
-      "expected": {
-        "status": "QUEUED",
-        "start": [],
-        "queued": [
-          {
-            "branchId": "a"
-          },
-          {
-            "branchId": "p"
-          }
-        ],
-        "startedCount": 0,
-        "queuedCount": 2
-      }
-    },
-    {
-      "id": "cancelled-stops-new-starts",
-      "entry": "plan-dispatch",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "ready": [
-          {
-            "branchId": "a"
-          },
-          {
-            "branchId": "p"
-          }
-        ],
-        "activeCount": 0,
-        "availableBranchPermits": 2,
-        "availableEffectPermits": 2,
-        "cancelled": true,
-        "deadlineExpired": false
-      },
-      "expected": {
-        "status": "CANCELLED",
-        "start": [],
-        "queued": [
-          {
-            "branchId": "a"
-          },
-          {
-            "branchId": "p"
-          }
-        ],
-        "startedCount": 0,
-        "queuedCount": 2
-      }
-    },
-    {
-      "id": "deadline-stops-new-starts",
-      "entry": "plan-dispatch",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "ready": [
-          {
-            "branchId": "a"
-          },
-          {
-            "branchId": "p"
-          }
-        ],
-        "activeCount": 0,
-        "availableBranchPermits": 2,
-        "availableEffectPermits": 2,
-        "cancelled": false,
-        "deadlineExpired": true
-      },
-      "expected": {
-        "status": "CANCELLED",
-        "start": [],
-        "queued": [
-          {
-            "branchId": "a"
-          },
-          {
-            "branchId": "p"
-          }
-        ],
-        "startedCount": 0,
-        "queuedCount": 2
-      }
-    },
-    {
-      "id": "refuses-active-over-capacity",
-      "entry": "plan-dispatch",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "ready": [
-          {
-            "branchId": "a"
-          },
-          {
-            "branchId": "p"
-          },
-          {
-            "branchId": "q"
-          }
-        ],
-        "activeCount": 3,
-        "availableBranchPermits": 0,
-        "availableEffectPermits": 0,
-        "cancelled": false,
-        "deadlineExpired": false
-      },
-      "refused": "DISPATCH_PLAN_STATE_INVALID"
-    },
-    {
-      "id": "settles-first-branch-waits",
-      "entry": "reduce-completion",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "completion": {
-          "occurrenceId": "a#1",
-          "branchId": "a",
-          "slotId": "a",
-          "disposition": "completed",
-          "terminal": true,
-          "afterCancellation": false
-        },
-        "state": {
-          "settlements": {
-            "a": null,
-            "p": null
+          "expected": {
+            "value": {
+              "status": "ADMITTED",
+              "admissions": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "capacity": 2,
+                  "effectPermits": 2,
+                  "legCount": 2
+                }
+              ]
+            }
           }
         }
+      ]
+    },
+    {
+      "vectorId": "admits-serial-single",
+      "purpose": "admits serial single",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "status": "SETTLED",
-        "state": {
-          "settlements": {
-            "a": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            },
-            "p": null
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-dispatch",
+            "input": {
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "featureSupport": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "hostCeilings": {
+                "maximumActiveBranches": 4,
+                "maximumInFlightEffects": 4
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "serial",
+                  "legCount": 2,
+                  "maximumActiveBranches": 1,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "ADMITTED",
+              "admissions": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "serial",
+                  "capacity": 1,
+                  "effectPermits": 2,
+                  "legCount": 2
+                }
+              ]
+            }
           }
-        },
-        "settlement": {
-          "occurrenceId": "a#1",
-          "branchId": "a",
-          "slotId": "a",
-          "disposition": "completed",
-          "terminal": true,
-          "afterCancellation": false
-        },
-        "route": {
-          "kind": "join-slot",
-          "joinGroupId": "collect-pair",
-          "slotId": "a",
-          "occurrenceId": "a#1"
-        },
-        "cancellations": [],
-        "join": {
-          "status": "WAITING",
-          "joinGroupId": "collect-pair",
-          "joinCellId": "admit-pair-outcome",
-          "settlements": [
-            {
-              "slotId": "a",
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-unsupported-feature",
+      "purpose": "refuses unsupported feature",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-dispatch",
+            "input": {
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "featureSupport": [],
+              "hostCeilings": {
+                "maximumActiveBranches": 4,
+                "maximumInFlightEffects": 4
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_FEATURE_UNSUPPORTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-unknown-mode",
+      "purpose": "refuses unknown mode",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-dispatch",
+            "input": {
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "featureSupport": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "hostCeilings": {
+                "maximumActiveBranches": 4,
+                "maximumInFlightEffects": 4
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "parallel",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_MODE_UNSUPPORTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-ready-order-not-declared",
+      "purpose": "refuses ready order not declared",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-dispatch",
+            "input": {
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "featureSupport": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "hostCeilings": {
+                "maximumActiveBranches": 4,
+                "maximumInFlightEffects": 4
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "completion-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_READY_ORDER_UNSUPPORTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-branch-failure-not-collect",
+      "purpose": "refuses branch failure not collect",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-dispatch",
+            "input": {
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "featureSupport": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "hostCeilings": {
+                "maximumActiveBranches": 4,
+                "maximumInFlightEffects": 4
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "cancel-siblings",
+                  "ownership": "join-before-return"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_BRANCH_FAILURE_UNSUPPORTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-ownership-not-join-before-return",
+      "purpose": "refuses ownership not join before return",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-dispatch",
+            "input": {
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "featureSupport": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "hostCeilings": {
+                "maximumActiveBranches": 4,
+                "maximumInFlightEffects": 4
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "detached"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_OWNERSHIP_UNSUPPORTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-serial-capacity-not-one",
+      "purpose": "refuses serial capacity not one",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-dispatch",
+            "input": {
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "featureSupport": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "hostCeilings": {
+                "maximumActiveBranches": 4,
+                "maximumInFlightEffects": 4
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "serial",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_BOUNDS_INVALID"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-concurrent-capacity-below-two",
+      "purpose": "refuses concurrent capacity below two",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-dispatch",
+            "input": {
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "featureSupport": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "hostCeilings": {
+                "maximumActiveBranches": 4,
+                "maximumInFlightEffects": 4
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 2,
+                  "maximumActiveBranches": 1,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_CAPACITY_INSUFFICIENT"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-host-ceiling-exceeded",
+      "purpose": "refuses host ceiling exceeded",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-dispatch",
+            "input": {
+              "requiredExecutionFeatures": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "featureSupport": [
+                "declared-concurrent-dispatch.v1"
+              ],
+              "hostCeilings": {
+                "maximumActiveBranches": 1,
+                "maximumInFlightEffects": 1
+              },
+              "dispatchAuthorities": [
+                {
+                  "dispatchAuthorityId": "dispatch-pair.v1",
+                  "mode": "concurrent",
+                  "legCount": 2,
+                  "maximumActiveBranches": 2,
+                  "maximumInFlightEffects": 2,
+                  "readyOrder": "declared-edge-order",
+                  "branchFailure": "collect",
+                  "ownership": "join-before-return"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_CAPACITY_INSUFFICIENT"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "plans-concurrent-up-to-capacity",
+      "purpose": "plans concurrent up to capacity",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "plan-dispatch",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "ready": [
+                {
+                  "branchId": "a"
+                },
+                {
+                  "branchId": "p"
+                },
+                {
+                  "branchId": "q"
+                }
+              ],
+              "activeCount": 1,
+              "availableBranchPermits": 1,
+              "availableEffectPermits": 2,
+              "cancelled": false,
+              "deadlineExpired": false
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "PLANNED",
+              "start": [
+                {
+                  "branchId": "a"
+                }
+              ],
+              "queued": [
+                {
+                  "branchId": "p"
+                },
+                {
+                  "branchId": "q"
+                }
+              ],
+              "startedCount": 1,
+              "queuedCount": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "plans-serial-one-at-a-time",
+      "purpose": "plans serial one at a time",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "plan-dispatch",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "serial",
+                "legCount": 2,
+                "maximumActiveBranches": 1,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "ready": [
+                {
+                  "branchId": "a"
+                },
+                {
+                  "branchId": "p"
+                }
+              ],
+              "activeCount": 1,
+              "availableBranchPermits": 0,
+              "availableEffectPermits": 1,
+              "cancelled": false,
+              "deadlineExpired": false
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "QUEUED",
+              "start": [],
+              "queued": [
+                {
+                  "branchId": "a"
+                },
+                {
+                  "branchId": "p"
+                }
+              ],
+              "startedCount": 0,
+              "queuedCount": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "plans-serial-when-idle",
+      "purpose": "plans serial when idle",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "plan-dispatch",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "serial",
+                "legCount": 2,
+                "maximumActiveBranches": 1,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "ready": [
+                {
+                  "branchId": "a"
+                },
+                {
+                  "branchId": "p"
+                },
+                {
+                  "branchId": "q"
+                }
+              ],
+              "activeCount": 0,
+              "availableBranchPermits": 1,
+              "availableEffectPermits": 2,
+              "cancelled": false,
+              "deadlineExpired": false
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "PLANNED",
+              "start": [
+                {
+                  "branchId": "a"
+                }
+              ],
+              "queued": [
+                {
+                  "branchId": "p"
+                },
+                {
+                  "branchId": "q"
+                }
+              ],
+              "startedCount": 1,
+              "queuedCount": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "holds-on-effect-budget",
+      "purpose": "holds on effect budget",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "plan-dispatch",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "ready": [
+                {
+                  "branchId": "a"
+                },
+                {
+                  "branchId": "p"
+                }
+              ],
+              "activeCount": 0,
+              "availableBranchPermits": 2,
+              "availableEffectPermits": 0,
+              "cancelled": false,
+              "deadlineExpired": false
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "QUEUED",
+              "start": [],
+              "queued": [
+                {
+                  "branchId": "a"
+                },
+                {
+                  "branchId": "p"
+                }
+              ],
+              "startedCount": 0,
+              "queuedCount": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "cancelled-stops-new-starts",
+      "purpose": "cancelled stops new starts",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "plan-dispatch",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "ready": [
+                {
+                  "branchId": "a"
+                },
+                {
+                  "branchId": "p"
+                }
+              ],
+              "activeCount": 0,
+              "availableBranchPermits": 2,
+              "availableEffectPermits": 2,
+              "cancelled": true,
+              "deadlineExpired": false
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "CANCELLED",
+              "start": [],
+              "queued": [
+                {
+                  "branchId": "a"
+                },
+                {
+                  "branchId": "p"
+                }
+              ],
+              "startedCount": 0,
+              "queuedCount": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "deadline-stops-new-starts",
+      "purpose": "deadline stops new starts",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "plan-dispatch",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "ready": [
+                {
+                  "branchId": "a"
+                },
+                {
+                  "branchId": "p"
+                }
+              ],
+              "activeCount": 0,
+              "availableBranchPermits": 2,
+              "availableEffectPermits": 2,
+              "cancelled": false,
+              "deadlineExpired": true
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "CANCELLED",
+              "start": [],
+              "queued": [
+                {
+                  "branchId": "a"
+                },
+                {
+                  "branchId": "p"
+                }
+              ],
+              "startedCount": 0,
+              "queuedCount": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "refuses-active-over-capacity",
+      "purpose": "refuses active over capacity",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "plan-dispatch",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "ready": [
+                {
+                  "branchId": "a"
+                },
+                {
+                  "branchId": "p"
+                },
+                {
+                  "branchId": "q"
+                }
+              ],
+              "activeCount": 3,
+              "availableBranchPermits": 0,
+              "availableEffectPermits": 0,
+              "cancelled": false,
+              "deadlineExpired": false
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_PLAN_STATE_INVALID"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "settles-first-branch-waits",
+      "purpose": "settles first branch waits",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "reduce-completion",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "completion": {
+                "occurrenceId": "a#1",
+                "branchId": "a",
+                "slotId": "a",
+                "disposition": "completed",
+                "terminal": true,
+                "afterCancellation": false
+              },
+              "state": {
+                "settlements": {
+                  "a": null,
+                  "p": null
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "SETTLED",
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  },
+                  "p": null
+                }
+              },
               "settlement": {
                 "occurrenceId": "a#1",
                 "branchId": "a",
@@ -699,116 +917,117 @@
                 "disposition": "completed",
                 "terminal": true,
                 "afterCancellation": false
+              },
+              "route": {
+                "kind": "join-slot",
+                "joinGroupId": "collect-pair",
+                "slotId": "a",
+                "occurrenceId": "a#1"
+              },
+              "cancellations": [],
+              "join": {
+                "status": "WAITING",
+                "joinGroupId": "collect-pair",
+                "joinCellId": "admit-pair-outcome",
+                "settlements": [
+                  {
+                    "slotId": "a",
+                    "settlement": {
+                      "occurrenceId": "a#1",
+                      "branchId": "a",
+                      "slotId": "a",
+                      "disposition": "completed",
+                      "terminal": true,
+                      "afterCancellation": false
+                    }
+                  },
+                  {
+                    "slotId": "p",
+                    "settlement": null
+                  }
+                ]
               }
-            },
-            {
-              "slotId": "p",
-              "settlement": null
             }
-          ]
+          }
         }
-      }
+      ]
     },
     {
-      "id": "settles-last-required-admits",
-      "entry": "reduce-completion",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "completion": {
-          "occurrenceId": "p#1",
-          "branchId": "p",
-          "slotId": "p",
-          "disposition": "completed",
-          "terminal": true,
-          "afterCancellation": false
-        },
-        "state": {
-          "settlements": {
-            "a": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            },
-            "p": null
-          }
-        }
+      "vectorId": "settles-last-required-admits",
+      "purpose": "settles last required admits",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "status": "SETTLED",
-        "state": {
-          "settlements": {
-            "a": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            },
-            "p": {
-              "occurrenceId": "p#1",
-              "branchId": "p",
-              "slotId": "p",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            }
-          }
-        },
-        "settlement": {
-          "occurrenceId": "p#1",
-          "branchId": "p",
-          "slotId": "p",
-          "disposition": "completed",
-          "terminal": true,
-          "afterCancellation": false
-        },
-        "route": {
-          "kind": "join-slot",
-          "joinGroupId": "collect-pair",
-          "slotId": "p",
-          "occurrenceId": "p#1"
-        },
-        "cancellations": [],
-        "join": {
-          "status": "ADMITTED",
-          "joinGroupId": "collect-pair",
-          "joinCellId": "admit-pair-outcome",
-          "settlements": [
-            {
-              "slotId": "a",
-              "settlement": {
-                "occurrenceId": "a#1",
-                "branchId": "a",
-                "slotId": "a",
+      "steps": [
+        {
+          "input": {
+            "entry": "reduce-completion",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "completion": {
+                "occurrenceId": "p#1",
+                "branchId": "p",
+                "slotId": "p",
                 "disposition": "completed",
                 "terminal": true,
                 "afterCancellation": false
+              },
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  },
+                  "p": null
+                }
               }
-            },
-            {
-              "slotId": "p",
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "SETTLED",
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  },
+                  "p": {
+                    "occurrenceId": "p#1",
+                    "branchId": "p",
+                    "slotId": "p",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  }
+                }
+              },
               "settlement": {
                 "occurrenceId": "p#1",
                 "branchId": "p",
@@ -816,197 +1035,244 @@
                 "disposition": "completed",
                 "terminal": true,
                 "afterCancellation": false
+              },
+              "route": {
+                "kind": "join-slot",
+                "joinGroupId": "collect-pair",
+                "slotId": "p",
+                "occurrenceId": "p#1"
+              },
+              "cancellations": [],
+              "join": {
+                "status": "ADMITTED",
+                "joinGroupId": "collect-pair",
+                "joinCellId": "admit-pair-outcome",
+                "settlements": [
+                  {
+                    "slotId": "a",
+                    "settlement": {
+                      "occurrenceId": "a#1",
+                      "branchId": "a",
+                      "slotId": "a",
+                      "disposition": "completed",
+                      "terminal": true,
+                      "afterCancellation": false
+                    }
+                  },
+                  {
+                    "slotId": "p",
+                    "settlement": {
+                      "occurrenceId": "p#1",
+                      "branchId": "p",
+                      "slotId": "p",
+                      "disposition": "completed",
+                      "terminal": true,
+                      "afterCancellation": false
+                    }
+                  }
+                ]
               }
             }
-          ]
+          }
         }
-      }
+      ]
     },
     {
-      "id": "duplicate-completion-ignored",
-      "entry": "reduce-completion",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "completion": {
-          "occurrenceId": "a#1",
-          "branchId": "a",
-          "slotId": "a",
-          "disposition": "completed",
-          "terminal": true,
-          "afterCancellation": false
-        },
-        "state": {
-          "settlements": {
-            "a": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            },
-            "p": null
-          }
-        }
+      "vectorId": "duplicate-completion-ignored",
+      "purpose": "duplicate completion ignored",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "status": "IGNORED",
-        "reason": "DISPATCH_COMPLETION_DUPLICATE",
-        "state": {
-          "settlements": {
-            "a": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            },
-            "p": null
+      "steps": [
+        {
+          "input": {
+            "entry": "reduce-completion",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "completion": {
+                "occurrenceId": "a#1",
+                "branchId": "a",
+                "slotId": "a",
+                "disposition": "completed",
+                "terminal": true,
+                "afterCancellation": false
+              },
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  },
+                  "p": null
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "IGNORED",
+              "reason": "DISPATCH_COMPLETION_DUPLICATE",
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  },
+                  "p": null
+                }
+              }
+            }
           }
         }
-      }
+      ]
     },
     {
-      "id": "slot-conflict-refused",
-      "entry": "reduce-completion",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "completion": {
-          "occurrenceId": "a#2",
-          "branchId": "a",
-          "slotId": "a",
-          "disposition": "completed",
-          "terminal": true,
-          "afterCancellation": false
-        },
-        "state": {
-          "settlements": {
-            "a": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            },
-            "p": null
+      "vectorId": "slot-conflict-refused",
+      "purpose": "slot conflict refused",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "reduce-completion",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "completion": {
+                "occurrenceId": "a#2",
+                "branchId": "a",
+                "slotId": "a",
+                "disposition": "completed",
+                "terminal": true,
+                "afterCancellation": false
+              },
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  },
+                  "p": null
+                }
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_COMPLETION_SLOT_CONFLICT"
           }
         }
-      },
-      "refused": "DISPATCH_COMPLETION_SLOT_CONFLICT"
+      ]
     },
     {
-      "id": "failed-terminal-slot-awaits-remaining",
-      "entry": "reduce-completion",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "completion": {
-          "occurrenceId": "a#1",
-          "branchId": "a",
-          "slotId": "a",
-          "disposition": "failed",
-          "terminal": true,
-          "afterCancellation": false
-        },
-        "state": {
-          "settlements": {
-            "a": null,
-            "p": null
-          }
-        }
+      "vectorId": "failed-terminal-slot-awaits-remaining",
+      "purpose": "failed terminal slot awaits remaining",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "status": "SETTLED",
-        "state": {
-          "settlements": {
-            "a": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "failed",
-              "terminal": true,
-              "afterCancellation": false
-            },
-            "p": null
-          }
-        },
-        "settlement": {
-          "occurrenceId": "a#1",
-          "branchId": "a",
-          "slotId": "a",
-          "disposition": "failed",
-          "terminal": true,
-          "afterCancellation": false
-        },
-        "route": {
-          "kind": "join-slot",
-          "joinGroupId": "collect-pair",
-          "slotId": "a",
-          "occurrenceId": "a#1"
-        },
-        "cancellations": [],
-        "join": {
-          "status": "WAITING",
-          "joinGroupId": "collect-pair",
-          "joinCellId": "admit-pair-outcome",
-          "settlements": [
-            {
-              "slotId": "a",
+      "steps": [
+        {
+          "input": {
+            "entry": "reduce-completion",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "completion": {
+                "occurrenceId": "a#1",
+                "branchId": "a",
+                "slotId": "a",
+                "disposition": "failed",
+                "terminal": true,
+                "afterCancellation": false
+              },
+              "state": {
+                "settlements": {
+                  "a": null,
+                  "p": null
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "SETTLED",
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "failed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  },
+                  "p": null
+                }
+              },
               "settlement": {
                 "occurrenceId": "a#1",
                 "branchId": "a",
@@ -1014,116 +1280,117 @@
                 "disposition": "failed",
                 "terminal": true,
                 "afterCancellation": false
+              },
+              "route": {
+                "kind": "join-slot",
+                "joinGroupId": "collect-pair",
+                "slotId": "a",
+                "occurrenceId": "a#1"
+              },
+              "cancellations": [],
+              "join": {
+                "status": "WAITING",
+                "joinGroupId": "collect-pair",
+                "joinCellId": "admit-pair-outcome",
+                "settlements": [
+                  {
+                    "slotId": "a",
+                    "settlement": {
+                      "occurrenceId": "a#1",
+                      "branchId": "a",
+                      "slotId": "a",
+                      "disposition": "failed",
+                      "terminal": true,
+                      "afterCancellation": false
+                    }
+                  },
+                  {
+                    "slotId": "p",
+                    "settlement": null
+                  }
+                ]
               }
-            },
-            {
-              "slotId": "p",
-              "settlement": null
             }
-          ]
+          }
         }
-      }
+      ]
     },
     {
-      "id": "settles-last-failed-slot-admits",
-      "entry": "reduce-completion",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "completion": {
-          "occurrenceId": "p#1",
-          "branchId": "p",
-          "slotId": "p",
-          "disposition": "failed",
-          "terminal": true,
-          "afterCancellation": false
-        },
-        "state": {
-          "settlements": {
-            "a": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            },
-            "p": null
-          }
-        }
+      "vectorId": "settles-last-failed-slot-admits",
+      "purpose": "settles last failed slot admits",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "status": "SETTLED",
-        "state": {
-          "settlements": {
-            "a": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            },
-            "p": {
-              "occurrenceId": "p#1",
-              "branchId": "p",
-              "slotId": "p",
-              "disposition": "failed",
-              "terminal": true,
-              "afterCancellation": false
-            }
-          }
-        },
-        "settlement": {
-          "occurrenceId": "p#1",
-          "branchId": "p",
-          "slotId": "p",
-          "disposition": "failed",
-          "terminal": true,
-          "afterCancellation": false
-        },
-        "route": {
-          "kind": "join-slot",
-          "joinGroupId": "collect-pair",
-          "slotId": "p",
-          "occurrenceId": "p#1"
-        },
-        "cancellations": [],
-        "join": {
-          "status": "ADMITTED",
-          "joinGroupId": "collect-pair",
-          "joinCellId": "admit-pair-outcome",
-          "settlements": [
-            {
-              "slotId": "a",
-              "settlement": {
-                "occurrenceId": "a#1",
-                "branchId": "a",
-                "slotId": "a",
-                "disposition": "completed",
+      "steps": [
+        {
+          "input": {
+            "entry": "reduce-completion",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "completion": {
+                "occurrenceId": "p#1",
+                "branchId": "p",
+                "slotId": "p",
+                "disposition": "failed",
                 "terminal": true,
                 "afterCancellation": false
+              },
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  },
+                  "p": null
+                }
               }
-            },
-            {
-              "slotId": "p",
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "SETTLED",
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  },
+                  "p": {
+                    "occurrenceId": "p#1",
+                    "branchId": "p",
+                    "slotId": "p",
+                    "disposition": "failed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  }
+                }
+              },
               "settlement": {
                 "occurrenceId": "p#1",
                 "branchId": "p",
@@ -1131,397 +1398,517 @@
                 "disposition": "failed",
                 "terminal": true,
                 "afterCancellation": false
+              },
+              "route": {
+                "kind": "join-slot",
+                "joinGroupId": "collect-pair",
+                "slotId": "p",
+                "occurrenceId": "p#1"
+              },
+              "cancellations": [],
+              "join": {
+                "status": "ADMITTED",
+                "joinGroupId": "collect-pair",
+                "joinCellId": "admit-pair-outcome",
+                "settlements": [
+                  {
+                    "slotId": "a",
+                    "settlement": {
+                      "occurrenceId": "a#1",
+                      "branchId": "a",
+                      "slotId": "a",
+                      "disposition": "completed",
+                      "terminal": true,
+                      "afterCancellation": false
+                    }
+                  },
+                  {
+                    "slotId": "p",
+                    "settlement": {
+                      "occurrenceId": "p#1",
+                      "branchId": "p",
+                      "slotId": "p",
+                      "disposition": "failed",
+                      "terminal": true,
+                      "afterCancellation": false
+                    }
+                  }
+                ]
               }
             }
-          ]
+          }
         }
-      }
+      ]
     },
     {
-      "id": "late-after-cancellation-recorded",
-      "entry": "reduce-completion",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "completion": {
-          "occurrenceId": "a#1",
-          "branchId": "a",
-          "slotId": "a",
-          "disposition": "completed",
-          "terminal": true,
-          "afterCancellation": true
-        },
-        "state": {
-          "settlements": {
-            "a": null,
-            "p": null
-          }
-        }
+      "vectorId": "late-after-cancellation-recorded",
+      "purpose": "late after cancellation recorded",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "status": "LATE",
-        "late": true,
-        "settlement": {
-          "occurrenceId": "a#1",
-          "branchId": "a",
-          "slotId": "a",
-          "disposition": "completed",
-          "terminal": true,
-          "afterCancellation": true
-        },
-        "state": {
-          "settlements": {
-            "a": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": true
-            },
-            "p": null
+      "steps": [
+        {
+          "input": {
+            "entry": "reduce-completion",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "completion": {
+                "occurrenceId": "a#1",
+                "branchId": "a",
+                "slotId": "a",
+                "disposition": "completed",
+                "terminal": true,
+                "afterCancellation": true
+              },
+              "state": {
+                "settlements": {
+                  "a": null,
+                  "p": null
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "status": "LATE",
+              "late": true,
+              "settlement": {
+                "occurrenceId": "a#1",
+                "branchId": "a",
+                "slotId": "a",
+                "disposition": "completed",
+                "terminal": true,
+                "afterCancellation": true
+              },
+              "state": {
+                "settlements": {
+                  "a": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": true
+                  },
+                  "p": null
+                }
+              }
+            }
           }
         }
-      }
+      ]
     },
     {
-      "id": "refuses-undeclared-slot",
-      "entry": "reduce-completion",
-      "input": {
-        "dispatchAuthority": {
-          "dispatchAuthorityId": "dispatch-pair.v1",
-          "mode": "concurrent",
-          "legCount": 2,
-          "maximumActiveBranches": 2,
-          "maximumInFlightEffects": 2,
-          "readyOrder": "declared-edge-order",
-          "branchFailure": "collect",
-          "ownership": "join-before-return"
-        },
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "completion": {
-          "occurrenceId": "x#1",
-          "branchId": "x",
-          "slotId": "x",
-          "disposition": "completed",
-          "terminal": true,
-          "afterCancellation": false
-        },
-        "state": {
-          "settlements": {
-            "a": null,
-            "p": null
+      "vectorId": "refuses-undeclared-slot",
+      "purpose": "refuses undeclared slot",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "reduce-completion",
+            "input": {
+              "dispatchAuthority": {
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "mode": "concurrent",
+                "legCount": 2,
+                "maximumActiveBranches": 2,
+                "maximumInFlightEffects": 2,
+                "readyOrder": "declared-edge-order",
+                "branchFailure": "collect",
+                "ownership": "join-before-return"
+              },
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "completion": {
+                "occurrenceId": "x#1",
+                "branchId": "x",
+                "slotId": "x",
+                "disposition": "completed",
+                "terminal": true,
+                "afterCancellation": false
+              },
+              "state": {
+                "settlements": {
+                  "a": null,
+                  "p": null
+                }
+              }
+            }
+          },
+          "expected": {
+            "refusal": "DISPATCH_COMPLETION_SLOT_NOT_DECLARED"
           }
         }
-      },
-      "refused": "DISPATCH_COMPLETION_SLOT_NOT_DECLARED"
+      ]
     },
     {
-      "id": "join-waits-for-missing-slot",
-      "entry": "admit-join",
-      "input": {
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "slots": {
-          "a": {
-            "occurrenceId": "a#1",
-            "branchId": "a",
-            "slotId": "a",
-            "disposition": "completed",
-            "terminal": true,
-            "afterCancellation": false
-          },
-          "p": null
-        }
+      "vectorId": "join-waits-for-missing-slot",
+      "purpose": "join waits for missing slot",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "status": "WAITING",
-        "joinGroupId": "collect-pair",
-        "joinCellId": "admit-pair-outcome",
-        "settlements": [
-          {
-            "slotId": "a",
-            "settlement": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-join",
+            "input": {
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "slots": {
+                "a": {
+                  "occurrenceId": "a#1",
+                  "branchId": "a",
+                  "slotId": "a",
+                  "disposition": "completed",
+                  "terminal": true,
+                  "afterCancellation": false
+                },
+                "p": null
+              }
             }
           },
-          {
-            "slotId": "p",
-            "settlement": null
+          "expected": {
+            "value": {
+              "status": "WAITING",
+              "joinGroupId": "collect-pair",
+              "joinCellId": "admit-pair-outcome",
+              "settlements": [
+                {
+                  "slotId": "a",
+                  "settlement": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  }
+                },
+                {
+                  "slotId": "p",
+                  "settlement": null
+                }
+              ]
+            }
           }
-        ]
-      }
+        }
+      ]
     },
     {
-      "id": "join-admits-when-all-present",
-      "entry": "admit-join",
-      "input": {
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "slots": {
-          "a": {
-            "occurrenceId": "a#1",
-            "branchId": "a",
-            "slotId": "a",
-            "disposition": "completed",
-            "terminal": true,
-            "afterCancellation": false
+      "vectorId": "join-admits-when-all-present",
+      "purpose": "join admits when all present",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-join",
+            "input": {
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "slots": {
+                "a": {
+                  "occurrenceId": "a#1",
+                  "branchId": "a",
+                  "slotId": "a",
+                  "disposition": "completed",
+                  "terminal": true,
+                  "afterCancellation": false
+                },
+                "p": {
+                  "occurrenceId": "p#1",
+                  "branchId": "p",
+                  "slotId": "p",
+                  "disposition": "completed",
+                  "terminal": true,
+                  "afterCancellation": false
+                }
+              }
+            }
           },
-          "p": {
-            "occurrenceId": "p#1",
-            "branchId": "p",
-            "slotId": "p",
-            "disposition": "completed",
-            "terminal": true,
-            "afterCancellation": false
+          "expected": {
+            "value": {
+              "status": "ADMITTED",
+              "joinGroupId": "collect-pair",
+              "joinCellId": "admit-pair-outcome",
+              "settlements": [
+                {
+                  "slotId": "a",
+                  "settlement": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  }
+                },
+                {
+                  "slotId": "p",
+                  "settlement": {
+                    "occurrenceId": "p#1",
+                    "branchId": "p",
+                    "slotId": "p",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  }
+                }
+              ]
+            }
           }
         }
-      },
-      "expected": {
-        "status": "ADMITTED",
-        "joinGroupId": "collect-pair",
-        "joinCellId": "admit-pair-outcome",
-        "settlements": [
-          {
-            "slotId": "a",
-            "settlement": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            }
-          },
-          {
-            "slotId": "p",
-            "settlement": {
-              "occurrenceId": "p#1",
-              "branchId": "p",
-              "slotId": "p",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            }
-          }
-        ]
-      }
+      ]
     },
     {
-      "id": "join-awaits-after-failed-settlement",
-      "entry": "admit-join",
-      "input": {
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "slots": {
-          "a": {
-            "occurrenceId": "a#1",
-            "branchId": "a",
-            "slotId": "a",
-            "disposition": "failed",
-            "terminal": true,
-            "afterCancellation": false
-          },
-          "p": null
-        }
+      "vectorId": "join-awaits-after-failed-settlement",
+      "purpose": "join awaits after failed settlement",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "status": "WAITING",
-        "joinGroupId": "collect-pair",
-        "joinCellId": "admit-pair-outcome",
-        "settlements": [
-          {
-            "slotId": "a",
-            "settlement": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "failed",
-              "terminal": true,
-              "afterCancellation": false
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-join",
+            "input": {
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "slots": {
+                "a": {
+                  "occurrenceId": "a#1",
+                  "branchId": "a",
+                  "slotId": "a",
+                  "disposition": "failed",
+                  "terminal": true,
+                  "afterCancellation": false
+                },
+                "p": null
+              }
             }
           },
-          {
-            "slotId": "p",
-            "settlement": null
+          "expected": {
+            "value": {
+              "status": "WAITING",
+              "joinGroupId": "collect-pair",
+              "joinCellId": "admit-pair-outcome",
+              "settlements": [
+                {
+                  "slotId": "a",
+                  "settlement": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "failed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  }
+                },
+                {
+                  "slotId": "p",
+                  "settlement": null
+                }
+              ]
+            }
           }
-        ]
-      }
+        }
+      ]
     },
     {
-      "id": "join-admits-after-failed-settlement",
-      "entry": "admit-join",
-      "input": {
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "slots": {
-          "a": {
-            "occurrenceId": "a#1",
-            "branchId": "a",
-            "slotId": "a",
-            "disposition": "completed",
-            "terminal": true,
-            "afterCancellation": false
+      "vectorId": "join-admits-after-failed-settlement",
+      "purpose": "join admits after failed settlement",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-join",
+            "input": {
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "slots": {
+                "a": {
+                  "occurrenceId": "a#1",
+                  "branchId": "a",
+                  "slotId": "a",
+                  "disposition": "completed",
+                  "terminal": true,
+                  "afterCancellation": false
+                },
+                "p": {
+                  "occurrenceId": "p#1",
+                  "branchId": "p",
+                  "slotId": "p",
+                  "disposition": "failed",
+                  "terminal": true,
+                  "afterCancellation": false
+                }
+              }
+            }
           },
-          "p": {
-            "occurrenceId": "p#1",
-            "branchId": "p",
-            "slotId": "p",
-            "disposition": "failed",
-            "terminal": true,
-            "afterCancellation": false
+          "expected": {
+            "value": {
+              "status": "ADMITTED",
+              "joinGroupId": "collect-pair",
+              "joinCellId": "admit-pair-outcome",
+              "settlements": [
+                {
+                  "slotId": "a",
+                  "settlement": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  }
+                },
+                {
+                  "slotId": "p",
+                  "settlement": {
+                    "occurrenceId": "p#1",
+                    "branchId": "p",
+                    "slotId": "p",
+                    "disposition": "failed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  }
+                }
+              ]
+            }
           }
         }
-      },
-      "expected": {
-        "status": "ADMITTED",
-        "joinGroupId": "collect-pair",
-        "joinCellId": "admit-pair-outcome",
-        "settlements": [
-          {
-            "slotId": "a",
-            "settlement": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            }
-          },
-          {
-            "slotId": "p",
-            "settlement": {
-              "occurrenceId": "p#1",
-              "branchId": "p",
-              "slotId": "p",
-              "disposition": "failed",
-              "terminal": true,
-              "afterCancellation": false
-            }
-          }
-        ]
-      }
+      ]
     },
     {
-      "id": "join-unknown-does-not-satisfy",
-      "entry": "admit-join",
-      "input": {
-        "joinAuthority": {
-          "joinGroupId": "collect-pair",
-          "policy": "all-required",
-          "joinCellId": "admit-pair-outcome",
-          "requiredSlotIds": [
-            "a",
-            "p"
-          ]
-        },
-        "slots": {
-          "a": {
-            "occurrenceId": "a#1",
-            "branchId": "a",
-            "slotId": "a",
-            "disposition": "completed",
-            "terminal": true,
-            "afterCancellation": false
+      "vectorId": "join-unknown-does-not-satisfy",
+      "purpose": "join unknown does not satisfy",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "admit-join",
+            "input": {
+              "joinAuthority": {
+                "joinGroupId": "collect-pair",
+                "policy": "all-required",
+                "joinCellId": "admit-pair-outcome",
+                "requiredSlotIds": [
+                  "a",
+                  "p"
+                ]
+              },
+              "slots": {
+                "a": {
+                  "occurrenceId": "a#1",
+                  "branchId": "a",
+                  "slotId": "a",
+                  "disposition": "completed",
+                  "terminal": true,
+                  "afterCancellation": false
+                },
+                "p": {
+                  "occurrenceId": "p#1",
+                  "branchId": "p",
+                  "slotId": "p",
+                  "disposition": "unknown",
+                  "terminal": false,
+                  "afterCancellation": false
+                }
+              }
+            }
           },
-          "p": {
-            "occurrenceId": "p#1",
-            "branchId": "p",
-            "slotId": "p",
-            "disposition": "unknown",
-            "terminal": false,
-            "afterCancellation": false
+          "expected": {
+            "value": {
+              "status": "WAITING",
+              "joinGroupId": "collect-pair",
+              "joinCellId": "admit-pair-outcome",
+              "settlements": [
+                {
+                  "slotId": "a",
+                  "settlement": {
+                    "occurrenceId": "a#1",
+                    "branchId": "a",
+                    "slotId": "a",
+                    "disposition": "completed",
+                    "terminal": true,
+                    "afterCancellation": false
+                  }
+                },
+                {
+                  "slotId": "p",
+                  "settlement": {
+                    "occurrenceId": "p#1",
+                    "branchId": "p",
+                    "slotId": "p",
+                    "disposition": "unknown",
+                    "terminal": false,
+                    "afterCancellation": false
+                  }
+                }
+              ]
+            }
           }
         }
-      },
-      "expected": {
-        "status": "WAITING",
-        "joinGroupId": "collect-pair",
-        "joinCellId": "admit-pair-outcome",
-        "settlements": [
-          {
-            "slotId": "a",
-            "settlement": {
-              "occurrenceId": "a#1",
-              "branchId": "a",
-              "slotId": "a",
-              "disposition": "completed",
-              "terminal": true,
-              "afterCancellation": false
-            }
-          },
-          {
-            "slotId": "p",
-            "settlement": {
-              "occurrenceId": "p#1",
-              "branchId": "p",
-              "slotId": "p",
-              "disposition": "unknown",
-              "terminal": false,
-              "afterCancellation": false
-            }
-          }
-        ]
-      }
+      ]
     }
   ]
 }

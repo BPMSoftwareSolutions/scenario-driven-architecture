@@ -1,0 +1,248 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/corpus/sej/host-invocation-envelope.v1",
+  "operation": "sda-kernel-host-invocation-envelope.v1",
+  "subject": {
+    "meaning": "The installed host builds an invocation envelope through its pinned command-envelope program."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "invocation-probe-invoke",
+      "purpose": "invocation probe invoke",
+      "steps": [
+        {
+          "input": {
+            "id": "probe",
+            "command": "capability invoke probe",
+            "operation": "invoke",
+            "request": {
+              "object": "capability",
+              "verb": "invoke",
+              "subject": "probe",
+              "input": {}
+            },
+            "observed": [
+              {
+                "name": "value",
+                "path": "result.value"
+              }
+            ],
+            "expect": [
+              {
+                "label": "accepted",
+                "conditions": [
+                  {
+                    "condition": "present",
+                    "path": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "probe",
+                "input": {}
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "invocation-observe-operation",
+      "purpose": "invocation observe operation",
+      "steps": [
+        {
+          "input": {
+            "id": "probe",
+            "command": "capability observe probe",
+            "operation": "observe",
+            "request": {
+              "object": "capability",
+              "verb": "observe",
+              "subject": "probe"
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "observe",
+              "request": {
+                "object": "capability",
+                "verb": "observe",
+                "subject": "probe"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "invocation-explicit-null",
+      "purpose": "invocation explicit null",
+      "steps": [
+        {
+          "input": {
+            "id": "probe",
+            "command": "capability invoke probe",
+            "operation": "invoke",
+            "request": {
+              "object": "capability",
+              "verb": "invoke",
+              "subject": "probe",
+              "input": {
+                "value": null
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "probe",
+                "input": {
+                  "value": null
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "invocation-absent-optional-fields",
+      "purpose": "invocation absent optional fields",
+      "steps": [
+        {
+          "input": {
+            "id": "probe",
+            "command": "capability invoke probe",
+            "operation": "invoke",
+            "request": {
+              "object": "capability",
+              "verb": "invoke"
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "invocation-empty-request",
+      "purpose": "invocation empty request",
+      "steps": [
+        {
+          "input": {
+            "id": "probe",
+            "command": "capability invoke probe",
+            "operation": "invoke",
+            "request": {}
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "invocation-nested-values",
+      "purpose": "invocation nested values",
+      "steps": [
+        {
+          "input": {
+            "id": "probe",
+            "command": "capability invoke probe",
+            "operation": "invoke",
+            "request": {
+              "object": "capability",
+              "verb": "invoke",
+              "subject": "probe",
+              "input": {
+                "labels": [
+                  "alpha",
+                  "beta"
+                ],
+                "enabled": false,
+                "message": "unicode: é中文",
+                "detail": {
+                  "count": 0,
+                  "nothing": null
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": {
+                "object": "capability",
+                "verb": "invoke",
+                "subject": "probe",
+                "input": {
+                  "labels": [
+                    "alpha",
+                    "beta"
+                  ],
+                  "enabled": false,
+                  "message": "unicode: é中文",
+                  "detail": {
+                    "count": 0,
+                    "nothing": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "invocation-null-request",
+      "purpose": "invocation null request",
+      "steps": [
+        {
+          "input": {
+            "id": "probe",
+            "command": "capability invoke probe",
+            "operation": "invoke",
+            "request": null
+          },
+          "expected": {
+            "value": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "invoke",
+              "request": null
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

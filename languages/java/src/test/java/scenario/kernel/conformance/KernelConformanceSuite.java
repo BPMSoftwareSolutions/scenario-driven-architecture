@@ -22,9 +22,6 @@ public final class KernelConformanceSuite {
 
     private static final List<Entry> AREAS = List.of(
         new Entry("CANONICAL ENCODING", CanonicalEncodingConformanceSuite::register),
-        new Entry("OBSERVATION FILTER", ObservationFilterConformanceSuite::register),
-        new Entry("OBSERVATION PROJECTION", ObservationProjectionConformanceSuite::register),
-        new Entry("OBSERVATION CREDENTIAL REDACTION", ObservationCredentialRedactionConformanceSuite::register),
         new Entry("EXECUTION FACT ENVELOPE", ExecutionFactEnvelopeConformanceSuite::register),
         new Entry("EXECUTION PATTERN", ExecutionPatternConformanceSuite::register),
         new Entry("GRAPH SYMBOL TABLE", GraphSymbolTableConformanceSuite::register),
@@ -57,7 +54,6 @@ public final class KernelConformanceSuite {
         new Entry("PROJECTED CAPABILITY INVOCATION", ProjectedCapabilityInvocationConformanceSuite::register),
         new Entry("NESTED INVOCATION", NestedInvocationConformanceSuite::register),
         new Entry("DELIVERY LIFETIME", DeliveryLifetimeConformanceSuite::register),
-        new Entry("HOST CREDENTIAL AUTHORITY", HostCredentialAuthorityConformanceSuite::register),
         new Entry("KERNEL INSTALL", KernelInstallConformanceSuite::register),
         new Entry("KERNEL ACCEPTANCE", KernelAcceptanceConformanceSuite::register));
 

@@ -1,0 +1,100 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "go",
+  "moduleRoot": "languages/go",
+  "bridge": {
+    "workingDirectory": "languages/go",
+    "build": [],
+    "command": [
+      "go",
+      "run",
+      "./conformance/bridge"
+    ]
+  },
+  "operations": [
+    {
+      "providerProfileId": "sda-semantic-transformation-evaluator.v1",
+      "effectClassification": "pure",
+      "providerModule": "platform",
+      "providerExport": "TransformInScope",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "expression"
+        },
+        {
+          "from": "input",
+          "path": "scope"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-sej-program.v1",
+      "effectClassification": "pure",
+      "providerModule": "platform",
+      "providerExport": "NewTransformationProgram",
+      "factory": true,
+      "invoke": "Execute",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "authority",
+          "encoding": "json-text"
+        },
+        {
+          "from": "configuration",
+          "path": "profile",
+          "encoding": "json-text"
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "entry"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-sej-pinned-program.v1",
+      "effectClassification": "pure",
+      "providerModule": "platform",
+      "providerExport": "LoadTransformationProgram",
+      "factory": true,
+      "invoke": "Execute",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "authority",
+          "encoding": "base64"
+        },
+        {
+          "from": "configuration",
+          "path": "profile",
+          "encoding": "base64"
+        },
+        {
+          "from": "configuration",
+          "path": "bundle.authorityDigest"
+        },
+        {
+          "from": "configuration",
+          "path": "bundle.profileDigest"
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "entry"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
+    }
+  ]
+}

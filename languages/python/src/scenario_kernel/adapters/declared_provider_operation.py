@@ -151,68 +151,71 @@ def _create_operation_provider(entry: Mapping[str, Any], operation: Mapping[str,
             else:
                 raise RuntimeError("DECLARED_PROVIDER_PARAMETER_SOURCE_UNSUPPORTED:" + str(source))
 
+        # Every bound resource is released, in reverse order, whether the
+        # program completes or refuses part way through.
         releases: list[tuple[str, Mapping[str, Any]]] = []
-        for instruction in operation.get("program") or []:
-            if not isinstance(instruction, Mapping) or not isinstance(instruction.get("invocation"), str):
-                raise RuntimeError("DECLARED_PROVIDER_INVOCATION_MISSING")
-            invocation = str(instruction["invocation"])
-            arguments = _evaluate_arguments(instruction.get("arguments"), scope, input_value)
-            if invocation.startswith("new "):
-                name = invocation[4:].strip()
-                if name not in (export_name, getattr(exported, "__name__", "")):
-                    raise RuntimeError("DECLARED_PROVIDER_CONSTRUCTOR_MISSING:" + name)
-                value = exported(*arguments)
-            elif "." not in invocation:
-                value = _await_if_needed(exported(*arguments), instruction.get("await") is True)
-            else:
+        try:
+            for instruction in operation.get("program") or []:
+                if not isinstance(instruction, Mapping) or not isinstance(instruction.get("invocation"), str):
+                    raise RuntimeError("DECLARED_PROVIDER_INVOCATION_MISSING")
+                invocation = str(instruction["invocation"])
+                arguments = _evaluate_arguments(instruction.get("arguments"), scope, input_value)
+                if invocation.startswith("new "):
+                    name = invocation[4:].strip()
+                    if name not in (export_name, getattr(exported, "__name__", "")):
+                        raise RuntimeError("DECLARED_PROVIDER_CONSTRUCTOR_MISSING:" + name)
+                    value = exported(*arguments)
+                elif "." not in invocation:
+                    value = _await_if_needed(exported(*arguments), instruction.get("await") is True)
+                else:
+                    segments = invocation.split(".")
+                    if len(segments) < 2:
+                        raise RuntimeError("DECLARED_PROVIDER_INVOCATION_INVALID:" + invocation)
+                    current = scope.get(segments[0])
+                    if current is None:
+                        raise RuntimeError("DECLARED_PROVIDER_TARGET_MISSING:" + segments[0])
+                    value = None
+                    for index in range(1, len(segments)):
+                        segment = segments[index]
+                        if index + 1 < len(segments) and segments[index + 1] == "$write":
+                            setattr(current, segment, arguments[0] if arguments else None)
+                            value = arguments[0] if arguments else None
+                            break
+                        if segment == "$computed":
+                            if index + 1 >= len(segments) or segments[index + 1] != "$read":
+                                raise RuntimeError("DECLARED_PROVIDER_COMPUTED_INVOCATION_INVALID:" + invocation)
+                            value = _read_computed(current, _evaluate(instruction.get("selector"), scope, input_value))
+                            break
+                        if index == len(segments) - 1:
+                            member = getattr(current, segment, None)
+                            if not callable(member):
+                                raise RuntimeError("DECLARED_PROVIDER_METHOD_MISSING:" + segment)
+                            value = _await_if_needed(member(*arguments), instruction.get("await") is True)
+                            break
+                        current = getattr(current, segment, None)
+                        if current is None:
+                            raise RuntimeError("DECLARED_PROVIDER_MEMBER_MISSING:" + segment)
+                bind = instruction.get("bind")
+                if isinstance(bind, str) and bind:
+                    scope[bind] = value
+                    release = instruction.get("release")
+                    if isinstance(release, Mapping):
+                        releases.append((bind, release))
+        finally:
+            for name, release in reversed(releases):
+                invocation = str(release.get("invocation") or "")
                 segments = invocation.split(".")
-                if len(segments) < 2:
-                    raise RuntimeError("DECLARED_PROVIDER_INVOCATION_INVALID:" + invocation)
-                current = scope.get(segments[0])
-                if current is None:
-                    raise RuntimeError("DECLARED_PROVIDER_TARGET_MISSING:" + segments[0])
-                value = None
+                current = scope.get(segments[0]) if len(segments) >= 2 else scope.get(name)
                 for index in range(1, len(segments)):
                     segment = segments[index]
-                    if index + 1 < len(segments) and segments[index + 1] == "$write":
-                        setattr(current, segment, arguments[0] if arguments else None)
-                        value = arguments[0] if arguments else None
-                        break
-                    if segment == "$computed":
-                        if index + 1 >= len(segments) or segments[index + 1] != "$read":
-                            raise RuntimeError("DECLARED_PROVIDER_COMPUTED_INVOCATION_INVALID:" + invocation)
-                        value = _read_computed(current, _evaluate(instruction.get("selector"), scope, input_value))
-                        break
                     if index == len(segments) - 1:
                         member = getattr(current, segment, None)
-                        if not callable(member):
-                            raise RuntimeError("DECLARED_PROVIDER_METHOD_MISSING:" + segment)
-                        value = _await_if_needed(member(*arguments), instruction.get("await") is True)
-                        break
-                    current = getattr(current, segment, None)
-                    if current is None:
-                        raise RuntimeError("DECLARED_PROVIDER_MEMBER_MISSING:" + segment)
-            bind = instruction.get("bind")
-            if isinstance(bind, str) and bind:
-                scope[bind] = value
-                release = instruction.get("release")
-                if isinstance(release, Mapping):
-                    releases.append((bind, release))
-
-        for name, release in reversed(releases):
-            invocation = str(release.get("invocation") or "")
-            segments = invocation.split(".")
-            current = scope.get(segments[0]) if len(segments) >= 2 else scope.get(name)
-            for index in range(1, len(segments)):
-                segment = segments[index]
-                if index == len(segments) - 1:
-                    member = getattr(current, segment, None)
-                    if callable(member):
-                        _await_if_needed(member(), release.get("await") is True)
-                else:
-                    current = getattr(current, segment, None)
-                    if current is None:
-                        break
+                        if callable(member):
+                            _await_if_needed(member(), release.get("await") is True)
+                    else:
+                        current = getattr(current, segment, None)
+                        if current is None:
+                            break
 
         result = operation.get("result") if isinstance(operation.get("result"), Mapping) else {}
         value = scope.get(str(result.get("from") or "value"))

@@ -1,537 +1,889 @@
 {
-  "corpusType": "sej-conformance-corpus.v1",
-  "corpusId": "pure-profile.v1",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/corpus/sej/pure-profile.v1",
+  "operation": "sda-kernel-sej-program.v1",
+  "subject": {
+    "corpusType": "sej-conformance-corpus.v1",
+    "corpusId": "pure-profile.v1"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "profile": {
+      "file": "kernel/semantic-authority/consumer/sej-pure-profile.v1.json"
+    },
+    "profile-steps-1": {
+      "document": "profile",
+      "mergePatch": {
+        "limits": {
+          "steps": 1
+        }
+      }
+    },
+    "profile-nodes-20": {
+      "document": "profile",
+      "mergePatch": {
+        "limits": {
+          "nodes": 20
+        }
+      }
+    },
+    "profile-stringLength-256": {
+      "document": "profile",
+      "mergePatch": {
+        "limits": {
+          "stringLength": 256
+        }
+      }
+    },
+    "profile-v2": {
+      "file": "kernel/semantic-authority/consumer/sej-pure-profile.v2.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "number-lexical-forms-are-not-carried",
+      "question": "Does the canonical-numbers vector hold the canonicalization of lexical number forms such as 1.0, -0.0 and 1e-06?",
+      "ruling": "no: it holds numeric values. Suites and the bridge protocol carry JSON values, so a lexical form is normalized before any target sees it",
+      "rationale": "Native runners that parsed the corpus with a raw-number-preserving reader exercised the text; a value transport cannot. A lexical-form rule needs its input as text, parsed inside the program (try-parse-json)."
+    }
+  ],
   "vectors": [
     {
-      "id": "canonical-lexical-keys",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "json-canonical",
-              "value": {
-                "op": "path",
-                "path": "",
-                "from": "input"
+      "vectorId": "canonical-lexical-keys",
+      "purpose": "canonical lexical keys",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "json-canonical",
+                  "value": {
+                    "op": "path",
+                    "path": "",
+                    "from": "input"
+                  }
+                }
               }
-            }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
           }
-        ]
+        }
       },
-      "entry": "probe",
-      "input": {
-        "2": 0,
-        "10": 0,
-        "": 0,
-        "𐀀": 0
-      },
-      "expected": "{\"10\":0,\"2\":0,\"𐀀\":0,\"\":0}"
-    },
-    {
-      "id": "canonical-numbers",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "json-canonical",
-              "value": {
-                "op": "path",
-                "path": "",
-                "from": "input"
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": [
-        0,
-        -0.0,
-        1.0,
-        1e-06,
-        1e-07,
-        1.25,
-        1.2345e-12
-      ],
-      "expected": "[0,0,1,0.000001,1e-7,1.25,1.2345e-12]"
-    },
-    {
-      "id": "unicode-entries",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "object-entries",
-              "value": {
-                "op": "path",
-                "path": "",
-                "from": "input"
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "": 2,
-        "𐀀": 1
-      },
-      "expected": [
+      "steps": [
         {
-          "key": "𐀀",
-          "value": 1
-        },
-        {
-          "key": "",
-          "value": 2
+          "input": {
+            "entry": "probe",
+            "input": {
+              "2": 0,
+              "10": 0,
+              "": 0,
+              "𐀀": 0
+            }
+          },
+          "expected": {
+            "value": "{\"10\":0,\"2\":0,\"𐀀\":0,\"\":0}"
+          }
         }
       ]
     },
     {
-      "id": "booleans-not-numbers",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "structural-equals",
-              "left": {
-                "op": "literal",
-                "value": true
-              },
-              "right": {
-                "op": "literal",
+      "vectorId": "canonical-numbers",
+      "purpose": "canonical numbers",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "json-canonical",
+                  "value": {
+                    "op": "path",
+                    "path": "",
+                    "from": "input"
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": [
+              0,
+              0,
+              1,
+              0.000001,
+              1e-7,
+              1.25,
+              1.2345e-12
+            ]
+          },
+          "expected": {
+            "value": "[0,0,1,0.000001,1e-7,1.25,1.2345e-12]"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unicode-entries",
+      "purpose": "unicode entries",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "object-entries",
+                  "value": {
+                    "op": "path",
+                    "path": "",
+                    "from": "input"
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "": 2,
+              "𐀀": 1
+            }
+          },
+          "expected": {
+            "value": [
+              {
+                "key": "𐀀",
                 "value": 1
+              },
+              {
+                "key": "",
+                "value": 2
               }
-            }
+            ]
           }
-        ]
-      },
-      "entry": "probe",
-      "input": null,
-      "expected": false
-    },
-    {
-      "id": "duplicates-refused",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "object-from-entries",
-              "value": {
-                "op": "path",
-                "path": "",
-                "from": "input"
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": [
-        {
-          "key": "a",
-          "value": 0
-        },
-        {
-          "key": "a",
-          "value": 1
         }
-      ],
-      "refused": "DUPLICATE_OBJECT_KEY"
+      ]
     },
     {
-      "id": "prototype-key-is-data",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "object-from-entries",
-              "value": {
-                "op": "path",
-                "path": "",
-                "from": "input"
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": [
-        {
-          "key": "__proto__",
-          "value": 7
-        }
-      ],
-      "expected": {
-        "__proto__": 7
-      }
-    },
-    {
-      "id": "object-only-lookup",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "lookup",
-              "value": {
-                "op": "path",
-                "path": "",
-                "from": "input"
-              },
-              "path": {
-                "op": "literal",
-                "value": "0"
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": [
-        "a"
-      ],
-      "expected": null
-    },
-    {
-      "id": "matches-no-final-newline",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "matches",
-              "value": {
-                "op": "path",
-                "path": "",
-                "from": "input"
-              },
-              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": "abc\n",
-      "expected": false
-    },
-    {
-      "id": "matches-nontext",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "matches",
-              "value": {
-                "op": "path",
-                "path": "",
-                "from": "input"
-              },
-              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": 7,
-      "refused": "OPERAND_NOT_TEXT"
-    },
-    {
-      "id": "unknown-op-dead-branch",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "if",
-              "when": {
-                "op": "literal",
-                "value": false
-              },
-              "then": {
-                "op": "run-process"
-              },
-              "else": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": null,
-      "refused": "SEJ_EXPRESSION_REJECTED"
-    },
-    {
-      "id": "missing-nested-operand",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "object",
-              "fields": {
-                "a": {
-                  "op": "equals",
+      "vectorId": "booleans-not-numbers",
+      "purpose": "booleans not numbers",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "structural-equals",
                   "left": {
+                    "op": "literal",
+                    "value": true
+                  },
+                  "right": {
                     "op": "literal",
                     "value": 1
                   }
                 }
               }
-            }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
           }
-        ]
+        }
       },
-      "entry": "probe",
-      "input": null,
-      "refused": "SEJ_EXPRESSION_REJECTED"
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
     },
     {
-      "id": "unknown-call",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "call",
-              "target": "absent",
-              "value": {
-                "op": "literal",
-                "value": null
+      "vectorId": "duplicates-refused",
+      "purpose": "duplicates refused",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "object-from-entries",
+                  "value": {
+                    "op": "path",
+                    "path": "",
+                    "from": "input"
+                  }
+                }
               }
-            }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
           }
-        ]
+        }
       },
-      "entry": "probe",
-      "input": null,
-      "refused": "SEJ_REFERENCE_REJECTED"
-    },
-    {
-      "id": "call-cycle",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "call",
-              "target": "probe",
-              "value": {
-                "op": "literal",
-                "value": null
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": [
+              {
+                "key": "a",
+                "value": 0
+              },
+              {
+                "key": "a",
+                "value": 1
               }
-            }
+            ]
+          },
+          "expected": {
+            "refusal": "DUPLICATE_OBJECT_KEY"
           }
-        ]
-      },
-      "entry": "probe",
-      "input": null,
-      "refused": "SEJ_REFERENCE_CYCLE"
+        }
+      ]
     },
     {
-      "id": "unbounded-pattern",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "matches",
-              "value": {
-                "op": "path",
-                "path": "",
-                "from": "input"
-              },
-              "pattern": "^(a+)+$"
+      "vectorId": "prototype-key-is-data",
+      "purpose": "prototype key is data",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "object-from-entries",
+                  "value": {
+                    "op": "path",
+                    "path": "",
+                    "from": "input"
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": [
+              {
+                "key": "__proto__",
+                "value": 7
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "__proto__": 7
             }
           }
-        ]
-      },
-      "entry": "probe",
-      "input": null,
-      "refused": "SEJ_EXPRESSION_REJECTED"
+        }
+      ]
     },
     {
-      "id": "invalid-pattern-range",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "matches",
-              "value": {
-                "op": "path",
-                "path": "",
-                "from": "input"
-              },
-              "pattern": "^[z-A][a-Z]*$"
-            }
+      "vectorId": "object-only-lookup",
+      "purpose": "object only lookup",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "lookup",
+                  "value": {
+                    "op": "path",
+                    "path": "",
+                    "from": "input"
+                  },
+                  "path": {
+                    "op": "literal",
+                    "value": "0"
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
           }
-        ]
+        }
       },
-      "entry": "probe",
-      "input": null,
-      "refused": "SEJ_EXPRESSION_REJECTED"
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": [
+              "a"
+            ]
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
     },
     {
-      "id": "non-safe-integer",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "path",
-              "path": "",
-              "from": "input"
-            }
+      "vectorId": "matches-no-final-newline",
+      "purpose": "matches no final newline",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "matches",
+                  "value": {
+                    "op": "path",
+                    "path": "",
+                    "from": "input"
+                  },
+                  "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
           }
-        ]
+        }
       },
-      "entry": "probe",
-      "input": 9007199254740992,
-      "refused": "SEJ_VALUE_REJECTED"
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": "abc\n"
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
     },
     {
-      "id": "steps-budget",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "path",
-              "path": "",
-              "from": "input"
-            }
+      "vectorId": "matches-nontext",
+      "purpose": "matches nontext",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "matches",
+                  "value": {
+                    "op": "path",
+                    "path": "",
+                    "from": "input"
+                  },
+                  "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
           }
-        ]
+        }
       },
-      "entry": "probe",
-      "input": "x",
-      "limits": {
-        "steps": 1
-      },
-      "refused": "SEJ_LIMIT_EXCEEDED"
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": 7
+          },
+          "expected": {
+            "refusal": "OPERAND_NOT_TEXT"
+          }
+        }
+      ]
     },
     {
-      "id": "collection-budget",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "path",
-              "path": "",
-              "from": "input"
-            }
+      "vectorId": "unknown-op-dead-branch",
+      "purpose": "unknown op dead branch",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "if",
+                  "when": {
+                    "op": "literal",
+                    "value": false
+                  },
+                  "then": {
+                    "op": "run-process"
+                  },
+                  "else": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
           }
-        ]
+        }
       },
-      "entry": "probe",
-      "input": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9,
-        10,
-        11,
-        12,
-        13,
-        14,
-        15,
-        16,
-        17,
-        18,
-        19,
-        20,
-        21,
-        22,
-        23,
-        24,
-        25,
-        26,
-        27,
-        28,
-        29
-      ],
-      "limits": {
-        "nodes": 20
-      },
-      "refused": "SEJ_LIMIT_EXCEEDED"
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
     },
     {
-      "id": "string-budget",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "path",
-              "path": "",
-              "from": "input"
-            }
+      "vectorId": "missing-nested-operand",
+      "purpose": "missing nested operand",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "object",
+                  "fields": {
+                    "a": {
+                      "op": "equals",
+                      "left": {
+                        "op": "literal",
+                        "value": 1
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
           }
-        ]
+        }
       },
-      "entry": "probe",
-      "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-      "limits": {
-        "stringLength": 256
-      },
-      "refused": "SEJ_LIMIT_EXCEEDED"
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
     },
     {
-      "id": "input-depth-budget",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "path",
-              "path": "",
-              "from": "input"
-            }
+      "vectorId": "unknown-call",
+      "purpose": "unknown call",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "call",
+                  "target": "absent",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
           }
-        ]
+        }
       },
-      "entry": "probe",
-      "input": [
-        [
-          [
-            [
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_REFERENCE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "call-cycle",
+      "purpose": "call cycle",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "call",
+                  "target": "probe",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_REFERENCE_CYCLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unbounded-pattern",
+      "purpose": "unbounded pattern",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "matches",
+                  "value": {
+                    "op": "path",
+                    "path": "",
+                    "from": "input"
+                  },
+                  "pattern": "^(a+)+$"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "invalid-pattern-range",
+      "purpose": "invalid pattern range",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "matches",
+                  "value": {
+                    "op": "path",
+                    "path": "",
+                    "from": "input"
+                  },
+                  "pattern": "^[z-A][a-Z]*$"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-safe-integer",
+      "purpose": "non safe integer",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "path",
+                  "path": "",
+                  "from": "input"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": 9007199254740992
+          },
+          "expected": {
+            "refusal": "SEJ_VALUE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "steps-budget",
+      "purpose": "steps budget",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "path",
+                  "path": "",
+                  "from": "input"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-steps-1"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": "x"
+          },
+          "expected": {
+            "refusal": "SEJ_LIMIT_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "collection-budget",
+      "purpose": "collection budget",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "path",
+                  "path": "",
+                  "from": "input"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-nodes-20"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29
+            ]
+          },
+          "expected": {
+            "refusal": "SEJ_LIMIT_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "string-budget",
+      "purpose": "string budget",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "path",
+                  "path": "",
+                  "from": "input"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-stringLength-256"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "expected": {
+            "refusal": "SEJ_LIMIT_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "input-depth-budget",
+      "purpose": "input depth budget",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "path",
+                  "path": "",
+                  "from": "input"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": [
               [
                 [
                   [
@@ -594,7 +946,13 @@
                                                                                                                                     [
                                                                                                                                       [
                                                                                                                                         [
-                                                                                                                                          null
+                                                                                                                                          [
+                                                                                                                                            [
+                                                                                                                                              [
+                                                                                                                                                null
+                                                                                                                                              ]
+                                                                                                                                            ]
+                                                                                                                                          ]
                                                                                                                                         ]
                                                                                                                                       ]
                                                                                                                                     ]
@@ -658,975 +1016,1401 @@
                 ]
               ]
             ]
-          ]
-        ]
-      ],
-      "refused": "SEJ_LIMIT_EXCEEDED"
+          },
+          "expected": {
+            "refusal": "SEJ_LIMIT_EXCEEDED"
+          }
+        }
+      ]
     },
     {
-      "id": "output-expansion-budget",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "format",
-              "template": "{x}{x}",
-              "values": {
-                "x": {
-                  "op": "path",
-                  "path": "",
-                  "from": "input"
+      "vectorId": "output-expansion-budget",
+      "purpose": "output expansion budget",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "format",
+                  "template": "{x}{x}",
+                  "values": {
+                    "x": {
+                      "op": "path",
+                      "path": "",
+                      "from": "input"
+                    }
+                  }
                 }
               }
-            }
+            ]
+          },
+          "profile": {
+            "$document": "profile-stringLength-256"
           }
-        ]
+        }
       },
-      "entry": "probe",
-      "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-      "limits": {
-        "stringLength": 256
-      },
-      "refused": "SEJ_LIMIT_EXCEEDED"
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "expected": {
+            "refusal": "SEJ_LIMIT_EXCEEDED"
+          }
+        }
+      ]
     },
     {
-      "id": "overflow-number",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "try-parse-json",
-              "value": {
-                "op": "path",
-                "path": ""
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": "1e400",
-      "expected": {
-        "disposition": "NOT_PARSED",
-        "value": null
-      }
-    },
-    {
-      "id": "unsafe-parsed-integer",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "try-parse-json",
-              "value": {
-                "op": "path",
-                "path": ""
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": "9007199254740992",
-      "expected": {
-        "disposition": "NOT_PARSED",
-        "value": null
-      }
-    },
-    {
-      "id": "isolated-surrogate",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "try-parse-json",
-              "value": {
-                "op": "path",
-                "path": ""
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": "\"\\ud800\"",
-      "expected": {
-        "disposition": "NOT_PARSED",
-        "value": null
-      }
-    },
-    {
-      "id": "parse-nontext",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "try-parse-json",
-              "value": {
-                "op": "path",
-                "path": ""
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": false,
-      "expected": {
-        "disposition": "NOT_PARSED",
-        "value": null
-      }
-    },
-    {
-      "id": "format-replacement-is-literal",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "format",
-              "template": "{v}",
-              "values": {
-                "v": {
-                  "op": "path",
-                  "path": ""
+      "vectorId": "overflow-number",
+      "purpose": "overflow number",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "try-parse-json",
+                  "value": {
+                    "op": "path",
+                    "path": ""
+                  }
                 }
               }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": "1e400"
+          },
+          "expected": {
+            "value": {
+              "disposition": "NOT_PARSED",
+              "value": null
             }
           }
-        ]
-      },
-      "entry": "probe",
-      "input": "$& $$",
-      "expected": "$& $$"
+        }
+      ]
     },
     {
-      "id": "join-expansion-budget",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "join",
-              "value": {
-                "op": "path",
-                "path": ""
+      "vectorId": "unsafe-parsed-integer",
+      "purpose": "unsafe parsed integer",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "try-parse-json",
+                  "value": {
+                    "op": "path",
+                    "path": ""
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": "9007199254740992"
+          },
+          "expected": {
+            "value": {
+              "disposition": "NOT_PARSED",
+              "value": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "isolated-surrogate",
+      "purpose": "isolated surrogate",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "try-parse-json",
+                  "value": {
+                    "op": "path",
+                    "path": ""
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": "\"\\ud800\""
+          },
+          "expected": {
+            "value": {
+              "disposition": "NOT_PARSED",
+              "value": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "parse-nontext",
+      "purpose": "parse nontext",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "try-parse-json",
+                  "value": {
+                    "op": "path",
+                    "path": ""
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": false
+          },
+          "expected": {
+            "value": {
+              "disposition": "NOT_PARSED",
+              "value": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "format-replacement-is-literal",
+      "purpose": "format replacement is literal",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "format",
+                  "template": "{v}",
+                  "values": {
+                    "v": {
+                      "op": "path",
+                      "path": ""
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": "$& $$"
+          },
+          "expected": {
+            "value": "$& $$"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "join-expansion-budget",
+      "purpose": "join expansion budget",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "join",
+                  "value": {
+                    "op": "path",
+                    "path": ""
+                  },
+                  "separator": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-stringLength-256"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": [
+              "a",
+              "b",
+              "c"
+            ]
+          },
+          "expected": {
+            "refusal": "SEJ_LIMIT_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "reference-depth-independent-of-declaration-order",
+      "purpose": "reference depth independent of declaration order",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "literal",
+                  "value": true
+                }
               },
-              "separator": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-            }
+              {
+                "id": "d0",
+                "expression": {
+                  "op": "call",
+                  "target": "probe",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d1",
+                "expression": {
+                  "op": "call",
+                  "target": "d0",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d2",
+                "expression": {
+                  "op": "call",
+                  "target": "d1",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d3",
+                "expression": {
+                  "op": "call",
+                  "target": "d2",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d4",
+                "expression": {
+                  "op": "call",
+                  "target": "d3",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d5",
+                "expression": {
+                  "op": "call",
+                  "target": "d4",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d6",
+                "expression": {
+                  "op": "call",
+                  "target": "d5",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d7",
+                "expression": {
+                  "op": "call",
+                  "target": "d6",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d8",
+                "expression": {
+                  "op": "call",
+                  "target": "d7",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d9",
+                "expression": {
+                  "op": "call",
+                  "target": "d8",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d10",
+                "expression": {
+                  "op": "call",
+                  "target": "d9",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d11",
+                "expression": {
+                  "op": "call",
+                  "target": "d10",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d12",
+                "expression": {
+                  "op": "call",
+                  "target": "d11",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d13",
+                "expression": {
+                  "op": "call",
+                  "target": "d12",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d14",
+                "expression": {
+                  "op": "call",
+                  "target": "d13",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d15",
+                "expression": {
+                  "op": "call",
+                  "target": "d14",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d16",
+                "expression": {
+                  "op": "call",
+                  "target": "d15",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d17",
+                "expression": {
+                  "op": "call",
+                  "target": "d16",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d18",
+                "expression": {
+                  "op": "call",
+                  "target": "d17",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d19",
+                "expression": {
+                  "op": "call",
+                  "target": "d18",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d20",
+                "expression": {
+                  "op": "call",
+                  "target": "d19",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d21",
+                "expression": {
+                  "op": "call",
+                  "target": "d20",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d22",
+                "expression": {
+                  "op": "call",
+                  "target": "d21",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d23",
+                "expression": {
+                  "op": "call",
+                  "target": "d22",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d24",
+                "expression": {
+                  "op": "call",
+                  "target": "d23",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d25",
+                "expression": {
+                  "op": "call",
+                  "target": "d24",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d26",
+                "expression": {
+                  "op": "call",
+                  "target": "d25",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d27",
+                "expression": {
+                  "op": "call",
+                  "target": "d26",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d28",
+                "expression": {
+                  "op": "call",
+                  "target": "d27",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d29",
+                "expression": {
+                  "op": "call",
+                  "target": "d28",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d30",
+                "expression": {
+                  "op": "call",
+                  "target": "d29",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d31",
+                "expression": {
+                  "op": "call",
+                  "target": "d30",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d32",
+                "expression": {
+                  "op": "call",
+                  "target": "d31",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d33",
+                "expression": {
+                  "op": "call",
+                  "target": "d32",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d34",
+                "expression": {
+                  "op": "call",
+                  "target": "d33",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d35",
+                "expression": {
+                  "op": "call",
+                  "target": "d34",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d36",
+                "expression": {
+                  "op": "call",
+                  "target": "d35",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d37",
+                "expression": {
+                  "op": "call",
+                  "target": "d36",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d38",
+                "expression": {
+                  "op": "call",
+                  "target": "d37",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d39",
+                "expression": {
+                  "op": "call",
+                  "target": "d38",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d40",
+                "expression": {
+                  "op": "call",
+                  "target": "d39",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d41",
+                "expression": {
+                  "op": "call",
+                  "target": "d40",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d42",
+                "expression": {
+                  "op": "call",
+                  "target": "d41",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d43",
+                "expression": {
+                  "op": "call",
+                  "target": "d42",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d44",
+                "expression": {
+                  "op": "call",
+                  "target": "d43",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d45",
+                "expression": {
+                  "op": "call",
+                  "target": "d44",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d46",
+                "expression": {
+                  "op": "call",
+                  "target": "d45",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d47",
+                "expression": {
+                  "op": "call",
+                  "target": "d46",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d48",
+                "expression": {
+                  "op": "call",
+                  "target": "d47",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d49",
+                "expression": {
+                  "op": "call",
+                  "target": "d48",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d50",
+                "expression": {
+                  "op": "call",
+                  "target": "d49",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d51",
+                "expression": {
+                  "op": "call",
+                  "target": "d50",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d52",
+                "expression": {
+                  "op": "call",
+                  "target": "d51",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d53",
+                "expression": {
+                  "op": "call",
+                  "target": "d52",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d54",
+                "expression": {
+                  "op": "call",
+                  "target": "d53",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d55",
+                "expression": {
+                  "op": "call",
+                  "target": "d54",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d56",
+                "expression": {
+                  "op": "call",
+                  "target": "d55",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d57",
+                "expression": {
+                  "op": "call",
+                  "target": "d56",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d58",
+                "expression": {
+                  "op": "call",
+                  "target": "d57",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d59",
+                "expression": {
+                  "op": "call",
+                  "target": "d58",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d60",
+                "expression": {
+                  "op": "call",
+                  "target": "d59",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d61",
+                "expression": {
+                  "op": "call",
+                  "target": "d60",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d62",
+                "expression": {
+                  "op": "call",
+                  "target": "d61",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d63",
+                "expression": {
+                  "op": "call",
+                  "target": "d62",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d64",
+                "expression": {
+                  "op": "call",
+                  "target": "d63",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d65",
+                "expression": {
+                  "op": "call",
+                  "target": "d64",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d66",
+                "expression": {
+                  "op": "call",
+                  "target": "d65",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d67",
+                "expression": {
+                  "op": "call",
+                  "target": "d66",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d68",
+                "expression": {
+                  "op": "call",
+                  "target": "d67",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "d69",
+                "expression": {
+                  "op": "call",
+                  "target": "d68",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
           }
-        ]
+        }
       },
-      "entry": "probe",
-      "input": [
-        "a",
-        "b",
-        "c"
-      ],
-      "limits": {
-        "stringLength": 256
-      },
-      "refused": "SEJ_LIMIT_EXCEEDED"
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_LIMIT_EXCEEDED"
+          }
+        }
+      ]
     },
     {
-      "id": "reference-depth-independent-of-declaration-order",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "literal",
-              "value": true
-            }
-          },
-          {
-            "id": "d0",
-            "expression": {
-              "op": "call",
-              "target": "probe",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d1",
-            "expression": {
-              "op": "call",
-              "target": "d0",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d2",
-            "expression": {
-              "op": "call",
-              "target": "d1",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d3",
-            "expression": {
-              "op": "call",
-              "target": "d2",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d4",
-            "expression": {
-              "op": "call",
-              "target": "d3",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d5",
-            "expression": {
-              "op": "call",
-              "target": "d4",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d6",
-            "expression": {
-              "op": "call",
-              "target": "d5",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d7",
-            "expression": {
-              "op": "call",
-              "target": "d6",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d8",
-            "expression": {
-              "op": "call",
-              "target": "d7",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d9",
-            "expression": {
-              "op": "call",
-              "target": "d8",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d10",
-            "expression": {
-              "op": "call",
-              "target": "d9",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d11",
-            "expression": {
-              "op": "call",
-              "target": "d10",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d12",
-            "expression": {
-              "op": "call",
-              "target": "d11",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d13",
-            "expression": {
-              "op": "call",
-              "target": "d12",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d14",
-            "expression": {
-              "op": "call",
-              "target": "d13",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d15",
-            "expression": {
-              "op": "call",
-              "target": "d14",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d16",
-            "expression": {
-              "op": "call",
-              "target": "d15",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d17",
-            "expression": {
-              "op": "call",
-              "target": "d16",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d18",
-            "expression": {
-              "op": "call",
-              "target": "d17",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d19",
-            "expression": {
-              "op": "call",
-              "target": "d18",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d20",
-            "expression": {
-              "op": "call",
-              "target": "d19",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d21",
-            "expression": {
-              "op": "call",
-              "target": "d20",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d22",
-            "expression": {
-              "op": "call",
-              "target": "d21",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d23",
-            "expression": {
-              "op": "call",
-              "target": "d22",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d24",
-            "expression": {
-              "op": "call",
-              "target": "d23",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d25",
-            "expression": {
-              "op": "call",
-              "target": "d24",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d26",
-            "expression": {
-              "op": "call",
-              "target": "d25",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d27",
-            "expression": {
-              "op": "call",
-              "target": "d26",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d28",
-            "expression": {
-              "op": "call",
-              "target": "d27",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d29",
-            "expression": {
-              "op": "call",
-              "target": "d28",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d30",
-            "expression": {
-              "op": "call",
-              "target": "d29",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d31",
-            "expression": {
-              "op": "call",
-              "target": "d30",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d32",
-            "expression": {
-              "op": "call",
-              "target": "d31",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d33",
-            "expression": {
-              "op": "call",
-              "target": "d32",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d34",
-            "expression": {
-              "op": "call",
-              "target": "d33",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d35",
-            "expression": {
-              "op": "call",
-              "target": "d34",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d36",
-            "expression": {
-              "op": "call",
-              "target": "d35",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d37",
-            "expression": {
-              "op": "call",
-              "target": "d36",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d38",
-            "expression": {
-              "op": "call",
-              "target": "d37",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d39",
-            "expression": {
-              "op": "call",
-              "target": "d38",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d40",
-            "expression": {
-              "op": "call",
-              "target": "d39",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d41",
-            "expression": {
-              "op": "call",
-              "target": "d40",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d42",
-            "expression": {
-              "op": "call",
-              "target": "d41",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d43",
-            "expression": {
-              "op": "call",
-              "target": "d42",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d44",
-            "expression": {
-              "op": "call",
-              "target": "d43",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d45",
-            "expression": {
-              "op": "call",
-              "target": "d44",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d46",
-            "expression": {
-              "op": "call",
-              "target": "d45",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d47",
-            "expression": {
-              "op": "call",
-              "target": "d46",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d48",
-            "expression": {
-              "op": "call",
-              "target": "d47",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d49",
-            "expression": {
-              "op": "call",
-              "target": "d48",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d50",
-            "expression": {
-              "op": "call",
-              "target": "d49",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d51",
-            "expression": {
-              "op": "call",
-              "target": "d50",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d52",
-            "expression": {
-              "op": "call",
-              "target": "d51",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d53",
-            "expression": {
-              "op": "call",
-              "target": "d52",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d54",
-            "expression": {
-              "op": "call",
-              "target": "d53",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d55",
-            "expression": {
-              "op": "call",
-              "target": "d54",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d56",
-            "expression": {
-              "op": "call",
-              "target": "d55",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d57",
-            "expression": {
-              "op": "call",
-              "target": "d56",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d58",
-            "expression": {
-              "op": "call",
-              "target": "d57",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d59",
-            "expression": {
-              "op": "call",
-              "target": "d58",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d60",
-            "expression": {
-              "op": "call",
-              "target": "d59",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d61",
-            "expression": {
-              "op": "call",
-              "target": "d60",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d62",
-            "expression": {
-              "op": "call",
-              "target": "d61",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d63",
-            "expression": {
-              "op": "call",
-              "target": "d62",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d64",
-            "expression": {
-              "op": "call",
-              "target": "d63",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d65",
-            "expression": {
-              "op": "call",
-              "target": "d64",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d66",
-            "expression": {
-              "op": "call",
-              "target": "d65",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d67",
-            "expression": {
-              "op": "call",
-              "target": "d66",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d68",
-            "expression": {
-              "op": "call",
-              "target": "d67",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          {
-            "id": "d69",
-            "expression": {
-              "op": "call",
-              "target": "d68",
-              "value": {
-                "op": "literal",
-                "value": null
-              }
-            }
+      "vectorId": "unknown-top-level-operation-is-rejected",
+      "purpose": "an unknown operation is rejected before execution",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "host-execute",
+                  "value": "anything"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
           }
-        ]
+        }
       },
-      "entry": "probe",
-      "input": null,
-      "refused": "SEJ_LIMIT_EXCEEDED"
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unknown-nested-operation-is-rejected",
+      "purpose": "an unknown operation nested in a branch is rejected before execution",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "if",
+                  "when": {
+                    "op": "literal",
+                    "value": false
+                  },
+                  "then": {
+                    "op": "host-execute"
+                  },
+                  "else": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-nested-operation-is-rejected",
+      "purpose": "a malformed nested operation is rejected before execution",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "object",
+                  "fields": {
+                    "result": {
+                      "op": "equals",
+                      "left": {
+                        "op": "literal",
+                        "value": 1
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unknown-reference-fails-admission",
+      "purpose": "a call to an undeclared transformation fails admission",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "call",
+                  "target": "missing",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_REFERENCE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "self-reference-is-a-cycle",
+      "purpose": "a transformation that calls itself fails admission",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "call",
+                  "target": "probe",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_REFERENCE_CYCLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "duplicate-identity-fails-admission",
+      "purpose": "two transformations with one identity fail admission",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "call",
+                  "target": "probe",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "call",
+                  "target": "probe",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_AUTHORITY_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "arithmetic-profile-admits-an-lcg-step",
+      "purpose": "the arithmetic pure profile admits a linear congruential step",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "draw-step",
+                "expression": {
+                  "op": "modulo",
+                  "left": {
+                    "op": "add",
+                    "left": {
+                      "op": "multiply",
+                      "left": {
+                        "op": "literal",
+                        "value": 1664525
+                      },
+                      "right": {
+                        "op": "path",
+                        "path": "state"
+                      }
+                    },
+                    "right": {
+                      "op": "literal",
+                      "value": 1013904223
+                    }
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": 2147483647
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v2"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "draw-step",
+            "input": {
+              "state": 1
+            }
+          },
+          "expected": {
+            "value": 1015568748
+          }
+        }
+      ]
     }
   ]
 }

@@ -20,7 +20,11 @@ const ZeroDigest = `sha256:${'0'.repeat(64)}`;
 const root = new URL('../../../../', import.meta.url);
 const read = (name) => JSON.parse(fs.readFileSync(new URL(name, root), 'utf8'));
 const corpus = read('conformance/corpus/sej/graph-dispatch.v1.json');
-const vector = (id) => corpus.vectors.find((item) => item.id === id);
+// The graph-dispatch suite's vector, as the scheduler fixtures read it.
+const vector = (id) => {
+  const step = corpus.vectors.find((item) => item.vectorId === id).steps[0];
+  return { id, entry: step.input.entry, input: step.input.input, expected: step.expected.value, refused: step.expected.refusal };
+};
 
 function deferred() {
     let resolve;

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "cpp",
+  "moduleRoot": "languages/cpp",
+  "bridge": {
+    "build": [
+      [
+        {
+          "env": "SDA_CXX",
+          "default": "c++"
+        },
+        "-std=c++20",
+        "-O2",
+        "-I",
+        "languages/cpp",
+        "-o",
+        "languages/cpp/build/conformance-bridge",
+        "languages/cpp/conformance/bridge/conformance_bridge.cpp",
+        "languages/cpp/graph/ordered_json.cpp",
+        "languages/cpp/graph/transformation_evaluator.cpp",
+        "languages/cpp/platform/sha256.cpp"
+      ]
+    ],
+    "command": [
+      "languages/cpp/build/conformance-bridge"
+    ]
+  },
+  "operations": [
+    {
+      "providerProfileId": "sda-semantic-transformation-evaluator.v1",
+      "effectClassification": "pure",
+      "providerModule": "graph",
+      "providerExport": "evaluate_in_scope",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "expression"
+        },
+        {
+          "from": "input",
+          "path": "scope"
+        }
+      ]
+    }
+  ]
+}

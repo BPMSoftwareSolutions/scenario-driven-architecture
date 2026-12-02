@@ -1,30 +1,96 @@
 {
-  "conformanceType": "kernel-observation-value-projection-conformance.v1",
-  "corpusId": "observation-value-projection.v1",
-  "status": "REFERENCE - authored by the O3 vector author 2026-09-24; all three language implementations and the bridge decode consumer satisfy it (verified 2026-09-24: C# 400/400, Node 69/69 + 450/450, Python 768, bridge 42/42; cross-language equality 9/9). Divergences are now reference.",
-  "meaning": "The declared numeric value projection on the kernel observation filter seam (KernelObservation.CreateObservationFilter in C#, createObservationFilter in Node, create_observation_filter in Python). objectFields.valueDictionaries declares an exact, case-sensitive string value -> integer ID map per field name, and objectFields.valueProjections lists the {field, idField} pairs the authority declares. The filter applies the declared projections after the U2 scalar pick: a string value present in its dictionary emits the declared integer ID as idField; an unknown value, an absent field, a non-string value, a declared-but-empty dictionary and an authority that declares no projections all emit no ID and no ID is ever invented. A projection that references a missing dictionary is a declared inconsistency and fails authority resolution. The same authority fixture, inputs and expected outputs must hold in C#, Node and Python, and the bridge decode consumer reads the same dictionary from the estate artifact to decode the ID back to its value.",
-  "authority": [
-    "sfx-embody/sql/migrations/extend-observation-telemetry-allowlist-dedupe.sql (U1, live estate authority: the source of truth for every fixture member other than the O3 projection delta; its declared statement value is mirrored verbatim in the u1Authority fixture)",
-    "sfx-embody/sql/migrations/extend-observation-telemetry-value-ids.sql (O3; installed 2026-09-24, port definition_digest e1c88b44...; disposition 1-6, valueProjections, dispositionId at index 38) and declare-observation-telemetry-value-id-contracts.sql (contract declares valueDictionaries/valueProjections); the live row is the source of truth and the o3Declared fixture follows it",
-    "docs/sidefx-protocol-layer-foundations-plan-2026-09-24.md section 13 (output-boundary slice ladder: O3 numeric signal/value projection) and section 12.3 (S3 first numeric value IDs)",
-    "docs/deterministic improvement that crosses the observability-telemetry boundary.md Slice 3 (signal/value dictionary crosses the boundary; the output-boundary directive)",
-    "conformance/corpus/kernel/observation-filter.v1.json and kernel/schemas/kernel-observation-filter-conformance.v1.schema.json (U2: the scalar admission, shape, budget and refusal rules this corpus extends; every unstated rule is U2's)",
-    "sfx-embody/sql/migrations/extend-observation-failure-testimony.sql:55-57 (the authority contract shape the O3 authority extends)"
-  ],
-  "rules": [
-    "Projection input is declared authority, never code: objectFields.valueDictionaries maps each declared dictionary name to a map of exact string value -> declared integer ID, and objectFields.valueProjections lists {field, idField} pairs in declared order. The kernel filter reads them; it never allocates, renumbers, repairs or infers an ID. The estate dictionary is the allocation authority (U4/D3), so a value the dictionary does not declare stays unknown.",
-    "Backwards compatibility: when valueProjections is absent or empty the filter behaves exactly as the U2 corpus specifies for the same authority; no idField is emitted and no refusal occurs. The U1 authority (sfx-embody/sql/migrations/extend-observation-telemetry-allowlist-dedupe.sql) declares neither key and is the pinned fixture for this rule.",
-    "Authority resolution: a declared projection references a missing dictionary when valueDictionaries does not declare the projection's field, including when valueDictionaries itself is absent. That is a declared inconsistency: filter construction fails with OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED, the same family and the same authority-resolution locus as OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED. A dictionary that is declared but empty ({}) is not missing: it projects nothing, and no refusal occurs.",
-    "Application point: after the declared scalar fields have been picked by the U2 rules, apply the declared projections in declared order. When observation[field] is present and is a JSON string that is a key of valueDictionaries[field] (exact, case-sensitive, no trimming, no numeric parsing), the filter emits safe[idField] = the declared integer ID. Member order in the output is not significant.",
-    "Unknown value: when observation[field] is present but its value is not a key of the declared dictionary - a numeric-looking string such as \"3\", a word the dictionary does not declare, a different case or a padded string, or any non-string JSON value - the projection emits nothing: no idField is added, nothing is coerced, no ID is invented, and the value of the declared field itself follows the U2 scalar rules unchanged.",
-    "Absent field: when observation[field] is absent, no idField is emitted.",
-    "The projection owns idField: idField is the declared derived member, not observation testimony. A value an observation happens to carry under idField never influences the output. The projected ID overwrites it when the dictionary maps the field; the projection removes it when the projection emits nothing (unknown value, absent field or non-string value), so an unverified ID cannot ride the channel.",
-    "Circuit record bypass: an execution-graph-captured.v1 observation is still returned unchanged (deep copy); projections do not apply to it (U2 rule 3).",
-    "Budgets: an emitted idField is part of the assembled safe object and counts toward the U2 payload, event and invocation byte rules exactly as any picked scalar. Projections are applied before the event size is computed, and the U2 drop order (shapes first, then providerEvidence) is unchanged.",
-    "Determinism and purity: the filter treats the observation as read-only, reads only the declared dictionary, and emits the same value for the same input under the same authority. Conformance compares outputs by JSON value equality; object member order and whitespace are not significant.",
-    "Failure is a property of the declaration, not of any record: the missing-dictionary refusal happens when the filter is constructed, before any observation is filtered. A per-event try/catch (as in the testimony sink) cannot turn a bad declaration into silence."
-  ],
-  "authorities": {
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/corpus/kernel/observation-value-projection.v1",
+  "operation": "sda-kernel-observation-filter.v1",
+  "subject": {
+    "corpusId": "observation-value-projection.v1",
+    "status": "REFERENCE - authored by the O3 vector author 2026-09-24; all three language implementations and the bridge decode consumer satisfy it (verified 2026-09-24: C# 400/400, Node 69/69 + 450/450, Python 768, bridge 42/42; cross-language equality 9/9). Divergences are now reference.",
+    "meaning": "The declared numeric value projection on the kernel observation filter seam (KernelObservation.CreateObservationFilter in C#, createObservationFilter in Node, create_observation_filter in Python). objectFields.valueDictionaries declares an exact, case-sensitive string value -> integer ID map per field name, and objectFields.valueProjections lists the {field, idField} pairs the authority declares. The filter applies the declared projections after the U2 scalar pick: a string value present in its dictionary emits the declared integer ID as idField; an unknown value, an absent field, a non-string value, a declared-but-empty dictionary and an authority that declares no projections all emit no ID and no ID is ever invented. A projection that references a missing dictionary is a declared inconsistency and fails authority resolution. The same authority fixture, inputs and expected outputs must hold in C#, Node and Python, and the bridge decode consumer reads the same dictionary from the estate artifact to decode the ID back to its value.",
+    "authority": [
+      "sfx-embody/sql/migrations/extend-observation-telemetry-allowlist-dedupe.sql (U1, live estate authority: the source of truth for every fixture member other than the O3 projection delta; its declared statement value is mirrored verbatim in the u1Authority fixture)",
+      "sfx-embody/sql/migrations/extend-observation-telemetry-value-ids.sql (O3; installed 2026-09-24, port definition_digest e1c88b44...; disposition 1-6, valueProjections, dispositionId at index 38) and declare-observation-telemetry-value-id-contracts.sql (contract declares valueDictionaries/valueProjections); the live row is the source of truth and the o3Declared fixture follows it",
+      "docs/sidefx-protocol-layer-foundations-plan-2026-09-24.md section 13 (output-boundary slice ladder: O3 numeric signal/value projection) and section 12.3 (S3 first numeric value IDs)",
+      "docs/deterministic improvement that crosses the observability-telemetry boundary.md Slice 3 (signal/value dictionary crosses the boundary; the output-boundary directive)",
+      "conformance/corpus/kernel/observation-filter.v1.json and kernel/schemas/kernel-observation-filter-conformance.v1.schema.json (U2: the scalar admission, shape, budget and refusal rules this corpus extends; every unstated rule is U2's)",
+      "sfx-embody/sql/migrations/extend-observation-failure-testimony.sql:55-57 (the authority contract shape the O3 authority extends)"
+    ],
+    "rules": [
+      "Projection input is declared authority, never code: objectFields.valueDictionaries maps each declared dictionary name to a map of exact string value -> declared integer ID, and objectFields.valueProjections lists {field, idField} pairs in declared order. The kernel filter reads them; it never allocates, renumbers, repairs or infers an ID. The estate dictionary is the allocation authority (U4/D3), so a value the dictionary does not declare stays unknown.",
+      "Backwards compatibility: when valueProjections is absent or empty the filter behaves exactly as the U2 corpus specifies for the same authority; no idField is emitted and no refusal occurs. The U1 authority (sfx-embody/sql/migrations/extend-observation-telemetry-allowlist-dedupe.sql) declares neither key and is the pinned fixture for this rule.",
+      "Authority resolution: a declared projection references a missing dictionary when valueDictionaries does not declare the projection's field, including when valueDictionaries itself is absent. That is a declared inconsistency: filter construction fails with OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED, the same family and the same authority-resolution locus as OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED. A dictionary that is declared but empty ({}) is not missing: it projects nothing, and no refusal occurs.",
+      "Application point: after the declared scalar fields have been picked by the U2 rules, apply the declared projections in declared order. When observation[field] is present and is a JSON string that is a key of valueDictionaries[field] (exact, case-sensitive, no trimming, no numeric parsing), the filter emits safe[idField] = the declared integer ID. Member order in the output is not significant.",
+      "Unknown value: when observation[field] is present but its value is not a key of the declared dictionary - a numeric-looking string such as \"3\", a word the dictionary does not declare, a different case or a padded string, or any non-string JSON value - the projection emits nothing: no idField is added, nothing is coerced, no ID is invented, and the value of the declared field itself follows the U2 scalar rules unchanged.",
+      "Absent field: when observation[field] is absent, no idField is emitted.",
+      "The projection owns idField: idField is the declared derived member, not observation testimony. A value an observation happens to carry under idField never influences the output. The projected ID overwrites it when the dictionary maps the field; the projection removes it when the projection emits nothing (unknown value, absent field or non-string value), so an unverified ID cannot ride the channel.",
+      "Circuit record bypass: an execution-graph-captured.v1 observation is still returned unchanged (deep copy); projections do not apply to it (U2 rule 3).",
+      "Budgets: an emitted idField is part of the assembled safe object and counts toward the U2 payload, event and invocation byte rules exactly as any picked scalar. Projections are applied before the event size is computed, and the U2 drop order (shapes first, then providerEvidence) is unchanged.",
+      "Determinism and purity: the filter treats the observation as read-only, reads only the declared dictionary, and emits the same value for the same input under the same authority. Conformance compares outputs by JSON value equality; object member order and whitespace are not significant.",
+      "Failure is a property of the declaration, not of any record: the missing-dictionary refusal happens when the filter is constructed, before any observation is filtered. A per-event try/catch (as in the testimony sink) cannot turn a bad declaration into silence."
+    ],
+    "seam": {
+      "filters": [
+        {
+          "language": "csharp",
+          "file": "languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs",
+          "locus": "CreateObservationFilter :129-211 (construction guard :146-148, scalar pick :170-181, Size :196)",
+          "detail": "Construct the declared valueDictionaries and valueProjections beside the existing shapeFields read; add the missing-dictionary check to the existing OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED guard; apply the projections after the observationFields loop and before Size(safe) so the projected member counts toward the event budget."
+        },
+        {
+          "language": "typescript",
+          "file": "languages/typescript/src/kernel/bootstrap/command-carrier.mjs",
+          "locus": "createObservationFilter :307-365 (construction guard :312-313, scalar pick :333-340, compactByteLength :352)",
+          "detail": "Read objectFields.valueDictionaries and objectFields.valueProjections beside the existing shapeFields read; extend the construction guard to refuse the missing-dictionary declaration; apply the projections after the observationFields loop and before the event size computation."
+        },
+        {
+          "language": "python",
+          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py",
+          "locus": "create_observation_filter :136-238 (construction guard :153-160, scalar pick :198-210, _size :225)",
+          "detail": "Read object_fields valueDictionaries and valueProjections beside the existing shapes read; raise the refusal in the existing construction guard; apply the projections inside apply() after the observation_names loop and before _size(safe)."
+        }
+      ],
+      "bridgeDecodeConsumer": {
+        "file": "fractal-lab-providers/telemetry/bridge-sfx-observer.mjs",
+        "locus": "withDerived/projectionFor (payload.derived.projection)",
+        "detail": "Implemented 2026-09-24. The bridge reads the published artifact (telemetry/protocol-value-ids.v1.json, captured from the live read per R1) and decodes idField back to the declared value into payload.derived.projection; an unknown ID renders UNRESOLVED and a missing/malformed artifact is a visible projectionError. It does not re-declare the map; the observer stays opaque (D6/R3)."
+      }
+    },
+    "divergences": [
+      {
+        "language": "csharp",
+        "file": "languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs",
+        "lines": "146-169 resolution, 203-222 application",
+        "state": "reference",
+        "detail": "Reads valueDictionaries and valueProjections generically; exact IDs; unknown/absent/non-string omit idField; missing dictionary refuses OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED. Verified 2026-09-24 (9/9)."
+      },
+      {
+        "language": "typescript",
+        "file": "languages/typescript/src/kernel/bootstrap/command-carrier.mjs",
+        "lines": "318-338 resolution, 362-373 application",
+        "state": "reference",
+        "detail": "Reads valueDictionaries and valueProjections generically; exact IDs; unknown/absent/non-string omit idField; missing dictionary refuses OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED. Verified 2026-09-24 (9/9)."
+      },
+      {
+        "language": "python",
+        "file": "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py",
+        "lines": "164-189 resolution, 240-248 application",
+        "state": "reference",
+        "detail": "Reads valueDictionaries and valueProjections generically; exact IDs; unknown/absent/non-string omit idField; missing dictionary refuses OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED. Verified 2026-09-24 (9/9)."
+      }
+    ],
+    "openQuestions": [
+      "The wholly-absent valueDictionaries corner: these rules treat 'valueProjections present, valueDictionaries absent' as the missing-dictionary refusal, because the projection's field is not declared. The task's SPEC wording also reads 'a referenced dictionary is absent/empty -> no projection is emitted'; if the estate lane wants absence to be inert, the refusal narrows to 'valueDictionaries present but the field key missing' and the refusal fixture changes. Decide before the three language agents start.",
+      "The live O3 migration does not exist in sfx-embody yet (checked 2026-09-24: the latest migration pair is U1 extend-observation-telemetry-allowlist-dedupe). The o3Declared fixture follows the SPEC's exact map and member list; if the installed row differs (member order, dictionary names or extra dictionaries), this corpus is re-pinned to the installed row before verification.",
+      "Whether every projection's idField must appear in observationFields is not stated. This corpus does not refuse when it does not, because the projection emits idField as a declared derived member and the field list is primarily the admission list; the O3 SPEC does add dispositionId to observationFields and the fixture mirrors that. If the estate wants the declaration to require it, that is a new refusal condition and a new vector.",
+      "The directive's Slice 3 prose example decodes 'signal disposition' to 'value admitted'; the installed map declares lifecycle values (completed/rejected/failed/cancelled/held/skipped). The vector unknown-disposition-emits-no-id pins 'admitted' as unknown under the installed map. If 'admitted' is meant to be allocated, that is a U4/D3 dictionary allocation decision, not a filter rule.",
+      "Literal eventByteBudget 65536 and invocationByteBudget 524288 boundaries with a projected member are not carried as vectors; only the U2 corpus's declared probe boundaries exist. If the orchestrator wants the literal budget interaction proven end-to-end, add one generated fixture rather than hand-authored filler.",
+      "Law-pack gate note: the foundations plan records DC-a (whether the D5 gate is waived) as still open and gates F2/U4 onward, and plan section 13 records the O3 boundary designation ('a decision to take before O3') as open. This corpus is authored, non-executable specification data and starts no protocol code, but the three language implementations and any wire or consumer work remain gated on the builder's ruling; close the gate records before releasing."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "configurations": {
     "o3Declared": {
       "authorityType": "observation-telemetry-authority.v1",
       "note": "The declared O3 authority fixture. Every member other than observationFields.dispositionId, objectFields.valueDictionaries and objectFields.valueProjections is the live U1 authority value. The live estate row re-declared from read-observation-telemetry-authority with the value-projection delta is the source of truth; this fixture follows it and the corpus is re-pinned if the row changes.",
@@ -276,423 +342,6 @@
       }
     }
   },
-  "vectors": [
-    {
-      "vectorId": "canonical-dispositions-project-exact-ids",
-      "authorityRef": "o3Declared",
-      "filterLifetime": "per-input",
-      "purpose": "Each of the six canonical disposition values projects to its exact declared ID: completed -> 1, rejected -> 2, failed -> 3, cancelled -> 4, held -> 5, skipped -> 6. An implementation that off-by-ones, sorts or renumbers the declared map fails.",
-      "inputs": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "completed"
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "rejected"
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "failed"
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "cancelled"
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "held"
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "skipped"
-        }
-      ],
-      "expected": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "completed",
-          "dispositionId": 1
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "rejected",
-          "dispositionId": 2
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "failed",
-          "dispositionId": 3
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "cancelled",
-          "dispositionId": 4
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "held",
-          "dispositionId": 5
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "skipped",
-          "dispositionId": 6
-        }
-      ]
-    },
-    {
-      "vectorId": "unknown-disposition-emits-no-id",
-      "authorityRef": "o3Declared",
-      "filterLifetime": "per-input",
-      "purpose": "A value the dictionary does not declare stays unknown and emits no ID. \"3\" is numeric-looking but is not a key: it stays the string \"3\" and is never parsed, even though ID 3 is declared for failed. \"admitted\" is the directive's Slice 3 prose example but is not in the installed map, so it stays unknown too; an unknown value must not acquire an ID from prose.",
-      "inputs": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "3"
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "admitted"
-        }
-      ],
-      "expected": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "3"
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "admitted"
-        }
-      ]
-    },
-    {
-      "vectorId": "absent-disposition-emits-no-id",
-      "authorityRef": "o3Declared",
-      "filterLifetime": "per-input",
-      "purpose": "When the observation does not carry the projected field, no idField is emitted; the other declared members ride as usual.",
-      "inputs": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "status": "observed"
-        }
-      ],
-      "expected": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "status": "observed"
-        }
-      ]
-    },
-    {
-      "vectorId": "authority-without-projections-unchanged",
-      "authorityRef": "u1Authority",
-      "filterLifetime": "per-input",
-      "purpose": "The live U1 authority declares no valueProjections and no valueDictionaries. The same record yields the U1 output: the disposition string rides and no ID is added. A dispositionId supplied by an observation is not a declared U1 field, so it does not travel either; no projection and no refusal.",
-      "note": "Backwards compatibility anchor: this fixture is the live U1 authority value re-declared by extend-observation-telemetry-allowlist-dedupe.sql.",
-      "inputs": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "completed"
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "completed",
-          "dispositionId": 1,
-          "undeclaredMember": "never copied"
-        }
-      ],
-      "expected": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "completed"
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "completed"
-        }
-      ]
-    },
-    {
-      "vectorId": "empty-dictionary-emits-no-id",
-      "authorityRef": "emptyDictionary",
-      "filterLifetime": "per-input",
-      "purpose": "A declared dictionary that is empty is not a missing dictionary: the authority resolves, the disposition string rides, and no ID is emitted for any value.",
-      "inputs": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "completed"
-        }
-      ],
-      "expected": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "completed"
-        }
-      ]
-    },
-    {
-      "vectorId": "missing-dictionary-refuses-authority",
-      "authorityRef": "danglingProjection",
-      "filterLifetime": "per-input",
-      "purpose": "A declared projection whose field is not declared in valueDictionaries is a declared inconsistency. Filter construction fails with OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED, the same family and locus as OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED; no observation is filtered, so expected is empty.",
-      "inputs": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "completed"
-        }
-      ],
-      "refusal": {
-        "locus": "authority-resolution",
-        "code": "OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED",
-        "detail": "valueProjections[0].field is \"disposition\" and valueDictionaries declares only \"admissionDisposition\"; the projection names a dictionary that is not declared."
-      },
-      "expected": []
-    },
-    {
-      "vectorId": "non-string-disposition-emits-no-id",
-      "authorityRef": "o3Declared",
-      "filterLifetime": "per-input",
-      "purpose": "A non-string projected value is never coerced: the number 1 must not be stringified into a lookup, so it rides as the admitted number and no ID is emitted; the object is rejected by the U2 top-level scalar rule and both members vanish.",
-      "inputs": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": 1
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": {
-            "value": "completed"
-          }
-        }
-      ],
-      "expected": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": 1
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root"
-        }
-      ]
-    },
-    {
-      "vectorId": "projection-owns-id-field",
-      "authorityRef": "o3Declared",
-      "filterLifetime": "per-input",
-      "purpose": "The declared projection owns idField. A dispositionId carried by the observation is overwritten by the mapped ID when the projection applies (99 -> 1), and removed when the projection emits nothing (the unknown value), so an unverified producer-supplied ID never rides the channel.",
-      "inputs": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "completed",
-          "dispositionId": 99
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "unknown-value",
-          "dispositionId": 99
-        }
-      ],
-      "expected": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "completed",
-          "dispositionId": 1
-        },
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "cellId": "cell:scenario:root",
-          "disposition": "unknown-value"
-        }
-      ]
-    },
-    {
-      "vectorId": "full-cell-testimony-projection-shape",
-      "authorityRef": "o3Declared",
-      "filterLifetime": "per-input",
-      "purpose": "One complete cell testimony through the declared filter: every declared member the observation carries rides untouched, disposition and dispositionId ride together, the undeclared member never travels, and nothing else is added or removed. This is the O3 output-shape proof, the companion of the U2 full-shape vectors.",
-      "note": "dispositionId is intentionally absent from the input: the projection is its only producer here.",
-      "inputs": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "testimonyType": "cell-execution-testimony.v1",
-          "phase": "completed",
-          "status": "observed",
-          "observedAt": "2026-09-24T20:00:00.000Z",
-          "executionId": "execution:resolve-equity-market-price-evidence",
-          "cellExecutionId": "cell-execution:resolve-equity-market-price-evidence:0",
-          "rootExecutionId": "execution:resolve-equity-market-price-evidence",
-          "parentCellExecutionId": null,
-          "sourceCellExecutionId": null,
-          "scenarioId": "scenario:resolve-equity-market-price-evidence",
-          "stepId": null,
-          "sequence": 0,
-          "logicalOrder": 0,
-          "cellId": "cell:scenario:root",
-          "cellAltitude": "scenario",
-          "edgeId": null,
-          "durationMilliseconds": 41,
-          "startedAt": null,
-          "completedAt": "2026-09-24T20:00:00.041Z",
-          "semanticRole": "scenario",
-          "responsibilityId": "responsibility:resolve-equity-market-price-evidence",
-          "responsibilityKind": "scenario",
-          "responsibilityOrdinal": 0,
-          "mechanicId": null,
-          "mechanicPath": null,
-          "childScenarioId": null,
-          "parentScenarioId": null,
-          "inputId": "input:equity-query",
-          "eventId": "event:scenario-root",
-          "outcomeId": "outcome:equity-price",
-          "outcomeContractId": "equity-price.v1",
-          "sourceCellId": null,
-          "destinationCellId": null,
-          "admissionDisposition": "admitted",
-          "semanticAddress": "scenario:resolve-equity-market-price-evidence",
-          "outcomeClassification": "resolved",
-          "disposition": "completed",
-          "outcomeVariant": "primary",
-          "iterationId": null,
-          "providerProfileId": null,
-          "failureCode": null,
-          "failureMessage": null,
-          "undeclaredMember": "never copied"
-        }
-      ],
-      "expected": [
-        {
-          "observationType": "cell-execution-testimony.v1",
-          "testimonyType": "cell-execution-testimony.v1",
-          "phase": "completed",
-          "status": "observed",
-          "observedAt": "2026-09-24T20:00:00.000Z",
-          "executionId": "execution:resolve-equity-market-price-evidence",
-          "cellExecutionId": "cell-execution:resolve-equity-market-price-evidence:0",
-          "rootExecutionId": "execution:resolve-equity-market-price-evidence",
-          "parentCellExecutionId": null,
-          "sourceCellExecutionId": null,
-          "scenarioId": "scenario:resolve-equity-market-price-evidence",
-          "stepId": null,
-          "sequence": 0,
-          "logicalOrder": 0,
-          "cellId": "cell:scenario:root",
-          "cellAltitude": "scenario",
-          "edgeId": null,
-          "durationMilliseconds": 41,
-          "startedAt": null,
-          "completedAt": "2026-09-24T20:00:00.041Z",
-          "semanticRole": "scenario",
-          "responsibilityId": "responsibility:resolve-equity-market-price-evidence",
-          "responsibilityKind": "scenario",
-          "responsibilityOrdinal": 0,
-          "mechanicId": null,
-          "mechanicPath": null,
-          "childScenarioId": null,
-          "parentScenarioId": null,
-          "inputId": "input:equity-query",
-          "eventId": "event:scenario-root",
-          "outcomeId": "outcome:equity-price",
-          "outcomeContractId": "equity-price.v1",
-          "sourceCellId": null,
-          "destinationCellId": null,
-          "admissionDisposition": "admitted",
-          "semanticAddress": "scenario:resolve-equity-market-price-evidence",
-          "outcomeClassification": "resolved",
-          "disposition": "completed",
-          "dispositionId": 1,
-          "outcomeVariant": "primary",
-          "iterationId": null,
-          "providerProfileId": null,
-          "failureCode": null,
-          "failureMessage": null
-        }
-      ]
-    }
-  ],
-  "seam": {
-    "filters": [
-      {
-        "language": "csharp",
-        "file": "languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs",
-        "locus": "CreateObservationFilter :129-211 (construction guard :146-148, scalar pick :170-181, Size :196)",
-        "detail": "Construct the declared valueDictionaries and valueProjections beside the existing shapeFields read; add the missing-dictionary check to the existing OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED guard; apply the projections after the observationFields loop and before Size(safe) so the projected member counts toward the event budget."
-      },
-      {
-        "language": "typescript",
-        "file": "languages/typescript/src/kernel/bootstrap/command-carrier.mjs",
-        "locus": "createObservationFilter :307-365 (construction guard :312-313, scalar pick :333-340, compactByteLength :352)",
-        "detail": "Read objectFields.valueDictionaries and objectFields.valueProjections beside the existing shapeFields read; extend the construction guard to refuse the missing-dictionary declaration; apply the projections after the observationFields loop and before the event size computation."
-      },
-      {
-        "language": "python",
-        "file": "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py",
-        "locus": "create_observation_filter :136-238 (construction guard :153-160, scalar pick :198-210, _size :225)",
-        "detail": "Read object_fields valueDictionaries and valueProjections beside the existing shapes read; raise the refusal in the existing construction guard; apply the projections inside apply() after the observation_names loop and before _size(safe)."
-      }
-    ],
-    "bridgeDecodeConsumer": {
-      "file": "fractal-lab-providers/telemetry/bridge-sfx-observer.mjs",
-      "locus": "withDerived/projectionFor (payload.derived.projection)",
-      "detail": "Implemented 2026-09-24. The bridge reads the published artifact (telemetry/protocol-value-ids.v1.json, captured from the live read per R1) and decodes idField back to the declared value into payload.derived.projection; an unknown ID renders UNRESOLVED and a missing/malformed artifact is a visible projectionError. It does not re-declare the map; the observer stays opaque (D6/R3)."
-    }
-  },
-  "divergences": [
-    {
-      "language": "csharp",
-      "file": "languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs",
-      "lines": "146-169 resolution, 203-222 application",
-      "state": "reference",
-      "detail": "Reads valueDictionaries and valueProjections generically; exact IDs; unknown/absent/non-string omit idField; missing dictionary refuses OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED. Verified 2026-09-24 (9/9)."
-    },
-    {
-      "language": "typescript",
-      "file": "languages/typescript/src/kernel/bootstrap/command-carrier.mjs",
-      "lines": "318-338 resolution, 362-373 application",
-      "state": "reference",
-      "detail": "Reads valueDictionaries and valueProjections generically; exact IDs; unknown/absent/non-string omit idField; missing dictionary refuses OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED. Verified 2026-09-24 (9/9)."
-    },
-    {
-      "language": "python",
-      "file": "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py",
-      "lines": "164-189 resolution, 240-248 application",
-      "state": "reference",
-      "detail": "Reads valueDictionaries and valueProjections generically; exact IDs; unknown/absent/non-string omit idField; missing dictionary refuses OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED. Verified 2026-09-24 (9/9)."
-    }
-  ],
   "decisions": [
     {
       "question": "The projection adds idField to a filter that already picks declared scalars. If an observation carries idField itself, which value wins?",
@@ -715,12 +364,510 @@
       "rationale": "The projected member is emitted telemetry and must be budgeted like any other member, or the budget comparison would understate the event. This corpus adds no small-budget vectors because the U2 corpus already proves the arithmetic and drop order; the ordering rule is stated here so the three implementations compute size at the same point."
     }
   ],
-  "openQuestions": [
-    "The wholly-absent valueDictionaries corner: these rules treat 'valueProjections present, valueDictionaries absent' as the missing-dictionary refusal, because the projection's field is not declared. The task's SPEC wording also reads 'a referenced dictionary is absent/empty -> no projection is emitted'; if the estate lane wants absence to be inert, the refusal narrows to 'valueDictionaries present but the field key missing' and the refusal fixture changes. Decide before the three language agents start.",
-    "The live O3 migration does not exist in sfx-embody yet (checked 2026-09-24: the latest migration pair is U1 extend-observation-telemetry-allowlist-dedupe). The o3Declared fixture follows the SPEC's exact map and member list; if the installed row differs (member order, dictionary names or extra dictionaries), this corpus is re-pinned to the installed row before verification.",
-    "Whether every projection's idField must appear in observationFields is not stated. This corpus does not refuse when it does not, because the projection emits idField as a declared derived member and the field list is primarily the admission list; the O3 SPEC does add dispositionId to observationFields and the fixture mirrors that. If the estate wants the declaration to require it, that is a new refusal condition and a new vector.",
-    "The directive's Slice 3 prose example decodes 'signal disposition' to 'value admitted'; the installed map declares lifecycle values (completed/rejected/failed/cancelled/held/skipped). The vector unknown-disposition-emits-no-id pins 'admitted' as unknown under the installed map. If 'admitted' is meant to be allocated, that is a U4/D3 dictionary allocation decision, not a filter rule.",
-    "Literal eventByteBudget 65536 and invocationByteBudget 524288 boundaries with a projected member are not carried as vectors; only the U2 corpus's declared probe boundaries exist. If the orchestrator wants the literal budget interaction proven end-to-end, add one generated fixture rather than hand-authored filler.",
-    "Law-pack gate note: the foundations plan records DC-a (whether the D5 gate is waived) as still open and gates F2/U4 onward, and plan section 13 records the O3 boundary designation ('a decision to take before O3') as open. This corpus is authored, non-executable specification data and starts no protocol code, but the three language implementations and any wire or consumer work remain gated on the builder's ruling; close the gate records before releasing."
+  "vectors": [
+    {
+      "vectorId": "canonical-dispositions-project-exact-ids.1",
+      "purpose": "Each of the six canonical disposition values projects to its exact declared ID: completed -> 1, rejected -> 2, failed -> 3, cancelled -> 4, held -> 5, skipped -> 6. An implementation that off-by-ones, sorts or renumbers the declared map fails. (input 1 of 6, on a fresh filter)",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "completed"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "completed",
+              "dispositionId": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "canonical-dispositions-project-exact-ids.2",
+      "purpose": "Each of the six canonical disposition values projects to its exact declared ID: completed -> 1, rejected -> 2, failed -> 3, cancelled -> 4, held -> 5, skipped -> 6. An implementation that off-by-ones, sorts or renumbers the declared map fails. (input 2 of 6, on a fresh filter)",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "rejected"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "rejected",
+              "dispositionId": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "canonical-dispositions-project-exact-ids.3",
+      "purpose": "Each of the six canonical disposition values projects to its exact declared ID: completed -> 1, rejected -> 2, failed -> 3, cancelled -> 4, held -> 5, skipped -> 6. An implementation that off-by-ones, sorts or renumbers the declared map fails. (input 3 of 6, on a fresh filter)",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "failed"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "failed",
+              "dispositionId": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "canonical-dispositions-project-exact-ids.4",
+      "purpose": "Each of the six canonical disposition values projects to its exact declared ID: completed -> 1, rejected -> 2, failed -> 3, cancelled -> 4, held -> 5, skipped -> 6. An implementation that off-by-ones, sorts or renumbers the declared map fails. (input 4 of 6, on a fresh filter)",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "cancelled"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "cancelled",
+              "dispositionId": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "canonical-dispositions-project-exact-ids.5",
+      "purpose": "Each of the six canonical disposition values projects to its exact declared ID: completed -> 1, rejected -> 2, failed -> 3, cancelled -> 4, held -> 5, skipped -> 6. An implementation that off-by-ones, sorts or renumbers the declared map fails. (input 5 of 6, on a fresh filter)",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "held"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "held",
+              "dispositionId": 5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "canonical-dispositions-project-exact-ids.6",
+      "purpose": "Each of the six canonical disposition values projects to its exact declared ID: completed -> 1, rejected -> 2, failed -> 3, cancelled -> 4, held -> 5, skipped -> 6. An implementation that off-by-ones, sorts or renumbers the declared map fails. (input 6 of 6, on a fresh filter)",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "skipped"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "skipped",
+              "dispositionId": 6
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unknown-disposition-emits-no-id.1",
+      "purpose": "A value the dictionary does not declare stays unknown and emits no ID. \"3\" is numeric-looking but is not a key: it stays the string \"3\" and is never parsed, even though ID 3 is declared for failed. \"admitted\" is the directive's Slice 3 prose example but is not in the installed map, so it stays unknown too; an unknown value must not acquire an ID from prose. (input 1 of 2, on a fresh filter)",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "3"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unknown-disposition-emits-no-id.2",
+      "purpose": "A value the dictionary does not declare stays unknown and emits no ID. \"3\" is numeric-looking but is not a key: it stays the string \"3\" and is never parsed, even though ID 3 is declared for failed. \"admitted\" is the directive's Slice 3 prose example but is not in the installed map, so it stays unknown too; an unknown value must not acquire an ID from prose. (input 2 of 2, on a fresh filter)",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "admitted"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "admitted"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "absent-disposition-emits-no-id",
+      "purpose": "When the observation does not carry the projected field, no idField is emitted; the other declared members ride as usual.",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "status": "observed"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "status": "observed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "authority-without-projections-unchanged.1",
+      "purpose": "The live U1 authority declares no valueProjections and no valueDictionaries. The same record yields the U1 output: the disposition string rides and no ID is added. A dispositionId supplied by an observation is not a declared U1 field, so it does not travel either; no projection and no refusal. Backwards compatibility anchor: this fixture is the live U1 authority value re-declared by extend-observation-telemetry-allowlist-dedupe.sql. (input 1 of 2, on a fresh filter)",
+      "configuration": {
+        "$configuration": "u1Authority"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "completed"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "completed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "authority-without-projections-unchanged.2",
+      "purpose": "The live U1 authority declares no valueProjections and no valueDictionaries. The same record yields the U1 output: the disposition string rides and no ID is added. A dispositionId supplied by an observation is not a declared U1 field, so it does not travel either; no projection and no refusal. Backwards compatibility anchor: this fixture is the live U1 authority value re-declared by extend-observation-telemetry-allowlist-dedupe.sql. (input 2 of 2, on a fresh filter)",
+      "configuration": {
+        "$configuration": "u1Authority"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "completed",
+            "dispositionId": 1,
+            "undeclaredMember": "never copied"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "completed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-dictionary-emits-no-id",
+      "purpose": "A declared dictionary that is empty is not a missing dictionary: the authority resolves, the disposition string rides, and no ID is emitted for any value.",
+      "configuration": {
+        "$configuration": "emptyDictionary"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "completed"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "completed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "missing-dictionary-refuses-authority",
+      "purpose": "A declared projection whose field is not declared in valueDictionaries is a declared inconsistency. Filter construction fails with OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED, the same family and locus as OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED; no observation is filtered, so expected is empty.",
+      "configuration": {
+        "$configuration": "danglingProjection"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "completed"
+          },
+          "expected": {
+            "refusal": "OBSERVATION_TELEMETRY_VALUE_PROJECTION_DICTIONARY_NOT_RESOLVED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-string-disposition-emits-no-id.1",
+      "purpose": "A non-string projected value is never coerced: the number 1 must not be stringified into a lookup, so it rides as the admitted number and no ID is emitted; the object is rejected by the U2 top-level scalar rule and both members vanish. (input 1 of 2, on a fresh filter)",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": 1
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-string-disposition-emits-no-id.2",
+      "purpose": "A non-string projected value is never coerced: the number 1 must not be stringified into a lookup, so it rides as the admitted number and no ID is emitted; the object is rejected by the U2 top-level scalar rule and both members vanish. (input 2 of 2, on a fresh filter)",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": {
+              "value": "completed"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "projection-owns-id-field.1",
+      "purpose": "The declared projection owns idField. A dispositionId carried by the observation is overwritten by the mapped ID when the projection applies (99 -> 1), and removed when the projection emits nothing (the unknown value), so an unverified producer-supplied ID never rides the channel. (input 1 of 2, on a fresh filter)",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "completed",
+            "dispositionId": 99
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "completed",
+              "dispositionId": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "projection-owns-id-field.2",
+      "purpose": "The declared projection owns idField. A dispositionId carried by the observation is overwritten by the mapped ID when the projection applies (99 -> 1), and removed when the projection emits nothing (the unknown value), so an unverified producer-supplied ID never rides the channel. (input 2 of 2, on a fresh filter)",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:scenario:root",
+            "disposition": "unknown-value",
+            "dispositionId": 99
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "cellId": "cell:scenario:root",
+              "disposition": "unknown-value"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "full-cell-testimony-projection-shape",
+      "purpose": "One complete cell testimony through the declared filter: every declared member the observation carries rides untouched, disposition and dispositionId ride together, the undeclared member never travels, and nothing else is added or removed. This is the O3 output-shape proof, the companion of the U2 full-shape vectors. dispositionId is intentionally absent from the input: the projection is its only producer here.",
+      "configuration": {
+        "$configuration": "o3Declared"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "testimonyType": "cell-execution-testimony.v1",
+            "phase": "completed",
+            "status": "observed",
+            "observedAt": "2026-09-24T20:00:00.000Z",
+            "executionId": "execution:resolve-equity-market-price-evidence",
+            "cellExecutionId": "cell-execution:resolve-equity-market-price-evidence:0",
+            "rootExecutionId": "execution:resolve-equity-market-price-evidence",
+            "parentCellExecutionId": null,
+            "sourceCellExecutionId": null,
+            "scenarioId": "scenario:resolve-equity-market-price-evidence",
+            "stepId": null,
+            "sequence": 0,
+            "logicalOrder": 0,
+            "cellId": "cell:scenario:root",
+            "cellAltitude": "scenario",
+            "edgeId": null,
+            "durationMilliseconds": 41,
+            "startedAt": null,
+            "completedAt": "2026-09-24T20:00:00.041Z",
+            "semanticRole": "scenario",
+            "responsibilityId": "responsibility:resolve-equity-market-price-evidence",
+            "responsibilityKind": "scenario",
+            "responsibilityOrdinal": 0,
+            "mechanicId": null,
+            "mechanicPath": null,
+            "childScenarioId": null,
+            "parentScenarioId": null,
+            "inputId": "input:equity-query",
+            "eventId": "event:scenario-root",
+            "outcomeId": "outcome:equity-price",
+            "outcomeContractId": "equity-price.v1",
+            "sourceCellId": null,
+            "destinationCellId": null,
+            "admissionDisposition": "admitted",
+            "semanticAddress": "scenario:resolve-equity-market-price-evidence",
+            "outcomeClassification": "resolved",
+            "disposition": "completed",
+            "outcomeVariant": "primary",
+            "iterationId": null,
+            "providerProfileId": null,
+            "failureCode": null,
+            "failureMessage": null,
+            "undeclaredMember": "never copied"
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "testimonyType": "cell-execution-testimony.v1",
+              "phase": "completed",
+              "status": "observed",
+              "observedAt": "2026-09-24T20:00:00.000Z",
+              "executionId": "execution:resolve-equity-market-price-evidence",
+              "cellExecutionId": "cell-execution:resolve-equity-market-price-evidence:0",
+              "rootExecutionId": "execution:resolve-equity-market-price-evidence",
+              "parentCellExecutionId": null,
+              "sourceCellExecutionId": null,
+              "scenarioId": "scenario:resolve-equity-market-price-evidence",
+              "stepId": null,
+              "sequence": 0,
+              "logicalOrder": 0,
+              "cellId": "cell:scenario:root",
+              "cellAltitude": "scenario",
+              "edgeId": null,
+              "durationMilliseconds": 41,
+              "startedAt": null,
+              "completedAt": "2026-09-24T20:00:00.041Z",
+              "semanticRole": "scenario",
+              "responsibilityId": "responsibility:resolve-equity-market-price-evidence",
+              "responsibilityKind": "scenario",
+              "responsibilityOrdinal": 0,
+              "mechanicId": null,
+              "mechanicPath": null,
+              "childScenarioId": null,
+              "parentScenarioId": null,
+              "inputId": "input:equity-query",
+              "eventId": "event:scenario-root",
+              "outcomeId": "outcome:equity-price",
+              "outcomeContractId": "equity-price.v1",
+              "sourceCellId": null,
+              "destinationCellId": null,
+              "admissionDisposition": "admitted",
+              "semanticAddress": "scenario:resolve-equity-market-price-evidence",
+              "outcomeClassification": "resolved",
+              "disposition": "completed",
+              "dispositionId": 1,
+              "outcomeVariant": "primary",
+              "iterationId": null,
+              "providerProfileId": null,
+              "failureCode": null,
+              "failureMessage": null
+            }
+          }
+        }
+      ]
+    }
   ]
 }

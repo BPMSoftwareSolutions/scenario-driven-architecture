@@ -52,15 +52,20 @@ a local edit:
 - Follow the request document format in
   [docs/request-sda-embodiment-plan-port-registration.md](docs/request-sda-embodiment-plan-port-registration.md):
   evidence first, declared identity, per-language implementation, registry
-  entries, conformance evidence, exit criteria.
+  entries, conformance evidence, exit criteria. Its §5 predates the
+  contract-driven suite: conformance evidence is now a suite document and a
+  binding entry per target, never named per-language test files.
 - The four-language obligation (csharp, node, python, java) applies; parity is
   measured per mechanic, and csharp is the live kernel that unblocks acceptance.
   Java joined on 2026-11-30 without the ledgered debt
   ([docs/request-java-kernel-parity.md](docs/request-java-kernel-parity.md)): a
   new mechanic is not owed to java as a copy of a ledgered surface, and java
   never gains one.
-- Carry conformance evidence: tests, refusals, digests, reference checks and
-  end-to-end acceptance.
+- Carry conformance evidence as data ([docs/testing.md](docs/testing.md)): a
+  `conformance-suite.v1` suite whose vectors state values, refusals and digests,
+  plus a binding entry per target in `conformance/bindings/`. Never a
+  per-language test file; a rule no schema or vector can express is a guard,
+  registered with the owner's approval before it is written.
 - Never a local hack, and never a specific capability, scenario, contract or
   provider identity named in runtime code.
 
@@ -160,8 +165,10 @@ conflict, correct them.
 
 ## CI scope and recorded limits
 
-The `SDA native conformance` workflow (`.github/workflows/conformance.yml`: C#,
-Python, Node, Go and Java suites) is the conformance bar. A green run means
+The `SDA native conformance` workflow (`.github/workflows/conformance.yml`: the
+authority suite once, the conformance driver per target, and the C#, Python,
+Node, Go and Java native suites while they migrate into suites) is the
+conformance bar. A green run means
 conformance; there is no second conformance gate to chase, and no suite is
 edited to chase an item below. Two limits are recorded outside CI:
 

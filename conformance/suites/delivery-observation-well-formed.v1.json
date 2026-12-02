@@ -1,0 +1,345 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/delivery-observation-well-formed.v1",
+  "operation": "sda-kernel-delivery-observation-well-formed.v1",
+  "subject": {
+    "meaning": "Whether a delivery envelope's observation member is well formed, as the delivery-observation sampling corpus declares it.",
+    "authority": [
+      "kernel/semantic-authority/execution/delivery-observation-sampling.semantic-authority.json",
+      "kernel/schemas/delivery-observation.v1.schema.json",
+      "kernel/schemas/observation-stream-frame.v1.schema.json",
+      "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/delivery-observation-sampling/vectors.v1.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "sample-true",
+      "purpose": "S1: sample true",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.2.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.2.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sample-true-with-ref",
+      "purpose": "S9: sample true with ref",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.3.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.3.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sample-true-process-on",
+      "purpose": "S1: sample true process on",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.4.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.4.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sample-false-process-on",
+      "purpose": "S3: sample false process on",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.5.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.5.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "sample-false-with-ref",
+      "purpose": "S9: sample false with ref",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.6.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.6.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "ref-at-bound",
+      "purpose": "S10: ref at bound",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.7.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.7.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-not-object",
+      "purpose": "S10: malformed not object",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.8.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.8.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-null",
+      "purpose": "S10: malformed null",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.9.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.9.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-array",
+      "purpose": "S10: malformed array",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.10.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.10.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-sample-absent",
+      "purpose": "S10: malformed sample absent",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.11.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.11.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-sample-not-boolean",
+      "purpose": "S10: malformed sample not boolean",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.12.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.12.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-unknown-member",
+      "purpose": "S10: malformed unknown member",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.13.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.13.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-ref-empty",
+      "purpose": "S10: malformed ref empty",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.14.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.14.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-ref-space",
+      "purpose": "S10: malformed ref space",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.15.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.15.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-ref-over-bound",
+      "purpose": "S10: malformed ref over bound",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.16.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.16.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "malformed-ref-not-string",
+      "purpose": "S10: malformed ref not string",
+      "steps": [
+        {
+          "input": {
+            "member": {
+              "$document": "corpus",
+              "path": "admission.17.observation"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "admission.17.expect.wellFormed"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

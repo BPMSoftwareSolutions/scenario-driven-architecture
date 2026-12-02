@@ -1,89 +1,294 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/canonicalize.v1",
-  "mechanicId": "canonicalize",
-  "meaning": "Recursive sorted-key canonical form of the evaluated value.",
-  "authoringNote": "Unary form consistent with the other single-argument mechanics. Observed behaviour applies canonicalisation to the bound value.",
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/canonicalize.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "canonicalize",
+    "meaning": "Recursive sorted-key canonical form of the evaluated value.",
+    "authoringNote": "Unary form consistent with the other single-argument mechanics. Observed behaviour applies canonicalisation to the bound value."
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [],
   "vectors": [
     {
-      "label": "sorts keys recursively",
-      "expression": {
-        "op": "canonicalize",
-        "value": {
-          "op": "literal",
-          "value": {
-            "b": 1,
-            "a": {
-              "d": 1,
-              "c": 2
-            }
-          }
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": {
-          "a": {
-            "c": 2,
-            "d": 1
+      "vectorId": "sorts-keys-recursively",
+      "purpose": "sorts keys recursively",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "canonicalize",
+              "value": {
+                "op": "literal",
+                "value": {
+                  "b": 1,
+                  "a": {
+                    "d": 1,
+                    "c": 2
+                  }
+                }
+              }
+            },
+            "scope": {}
           },
-          "b": 1
-        }
-      }
-    },
-    {
-      "label": "array order preserved",
-      "expression": {
-        "op": "canonicalize",
-        "value": {
-          "op": "literal",
-          "value": [
-            {
-              "b": 1,
-              "a": 2
+          "expected": {
+            "value": {
+              "a": {
+                "c": 2,
+                "d": 1
+              },
+              "b": 1
             }
-          ]
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": [
-          {
-            "a": 2,
-            "b": 1
           }
-        ]
-      }
+        }
+      ]
     },
     {
-      "label": "scalar unchanged",
-      "expression": {
-        "op": "canonicalize",
-        "value": {
-          "op": "literal",
-          "value": 1
+      "vectorId": "array-order-preserved",
+      "purpose": "array order preserved",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "canonicalize",
+              "value": {
+                "op": "literal",
+                "value": [
+                  {
+                    "b": 1,
+                    "a": 2
+                  }
+                ]
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": [
+              {
+                "a": 2,
+                "b": 1
+              }
+            ]
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": 1
-      }
+      ]
     },
     {
-      "label": "absent unchanged",
-      "expression": {
-        "op": "canonicalize",
-        "value": {
-          "op": "literal",
-          "value": null
+      "vectorId": "scalar-unchanged",
+      "purpose": "scalar unchanged",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "canonicalize",
+              "value": {
+                "op": "literal",
+                "value": 1
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": 1
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": null
-      }
+      ]
+    },
+    {
+      "vectorId": "absent-unchanged",
+      "purpose": "absent unchanged",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "canonicalize",
+              "value": {
+                "op": "literal",
+                "value": null
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "serialized-form-orders-members-at-every-depth",
+      "purpose": "the serialized canonical form orders members at every depth",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "json-stringify",
+              "value": {
+                "op": "canonicalize",
+                "value": {
+                  "op": "path",
+                  "from": "input",
+                  "path": ""
+                }
+              }
+            },
+            "scope": {
+              "input": {
+                "z": {
+                  "beta": 2,
+                  "alpha": 1
+                },
+                "a": [
+                  {
+                    "delta": 4,
+                    "charlie": 3
+                  }
+                ]
+              }
+            }
+          },
+          "expected": {
+            "value": "{\"a\":[{\"charlie\":3,\"delta\":4}],\"z\":{\"alpha\":1,\"beta\":2}}"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-source-is-untouched",
+      "purpose": "canonicalizing leaves the source in its declared order",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "let",
+              "bindings": {
+                "canonical": {
+                  "op": "canonicalize",
+                  "value": {
+                    "op": "path",
+                    "from": "input",
+                    "path": ""
+                  }
+                }
+              },
+              "value": {
+                "op": "array",
+                "items": [
+                  {
+                    "op": "json-stringify",
+                    "value": {
+                      "op": "path",
+                      "from": "canonical",
+                      "path": ""
+                    }
+                  },
+                  {
+                    "op": "json-stringify",
+                    "value": {
+                      "op": "path",
+                      "from": "input",
+                      "path": ""
+                    }
+                  }
+                ]
+              }
+            },
+            "scope": {
+              "input": {
+                "z": {
+                  "beta": 2,
+                  "alpha": 1
+                },
+                "a": [
+                  {
+                    "delta": 4,
+                    "charlie": 3
+                  }
+                ]
+              }
+            }
+          },
+          "expected": {
+            "value": [
+              "{\"a\":[{\"charlie\":3,\"delta\":4}],\"z\":{\"alpha\":1,\"beta\":2}}",
+              "{\"z\":{\"beta\":2,\"alpha\":1},\"a\":[{\"delta\":4,\"charlie\":3}]}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "digest-ignores-declared-member-order-first",
+      "purpose": "the canonical digest of a record does not depend on member order (declared beta, alpha)",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "sha256",
+              "value": {
+                "op": "json-stringify",
+                "value": {
+                  "op": "canonicalize",
+                  "value": {
+                    "op": "path",
+                    "from": "input",
+                    "path": ""
+                  }
+                }
+              }
+            },
+            "scope": {
+              "input": {
+                "beta": 2,
+                "alpha": 1
+              }
+            }
+          },
+          "expected": {
+            "value": "955c071f4fbee40a01b9bc6e8fb3627e81bda84811ae9c29fcc5812ba3a45162"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "digest-ignores-declared-member-order-second",
+      "purpose": "the canonical digest of a record does not depend on member order (declared alpha, beta)",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "sha256",
+              "value": {
+                "op": "json-stringify",
+                "value": {
+                  "op": "canonicalize",
+                  "value": {
+                    "op": "path",
+                    "from": "input",
+                    "path": ""
+                  }
+                }
+              }
+            },
+            "scope": {
+              "input": {
+                "alpha": 1,
+                "beta": 2
+              }
+            }
+          },
+          "expected": {
+            "value": "955c071f4fbee40a01b9bc6e8fb3627e81bda84811ae9c29fcc5812ba3a45162"
+          }
+        }
+      ]
     }
   ]
 }

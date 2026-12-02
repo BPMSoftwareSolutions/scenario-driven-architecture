@@ -140,6 +140,19 @@ func TransformDecoded(expression, input, root any) (any, error) {
 	})
 }
 
+// TransformInScope evaluates an already decoded expression in a decoded scope
+// object whose every member is a named binding, as the other targets' engines
+// do, preserving object declaration order in the result.
+func TransformInScope(expression, scope any) (any, error) {
+	bindings := map[string]any{}
+	if object, ok := scope.(*jsonObject); ok {
+		for _, key := range object.order {
+			bindings[key] = normalizeValue(object.fields[key])
+		}
+	}
+	return transformValue(normalizeValue(expression), bindings)
+}
+
 func transform(expression map[string]any, scope map[string]any) (any, error) {
 	normalizedScope := make(map[string]any, len(scope))
 	for key, value := range scope {
@@ -472,6 +485,8 @@ func transformValueCore(expression any, scope map[string]any) (any, error) {
 			}
 		}
 		return result, nil
+	case "bind-path":
+		return transformBindPath(object, scope)
 	case "let":
 		next := copyScope(scope)
 		bindings := objectChild(object, "bindings")
@@ -488,6 +503,51 @@ func transformValueCore(expression any, scope map[string]any) (any, error) {
 	default:
 		return nil, refuse("MISSING_SDA_PLATFORM_CAPABILITY")
 	}
+}
+
+// transformBindPath clones the carrier binding and binds the evaluated value at
+// a dotted path, replacing any non-object intermediate with an object; the
+// carrier itself is untouched (conformance/execution-graph/mechanics/bind-path.v1).
+func transformBindPath(object *jsonObject, scope map[string]any) (any, error) {
+	value, err := transformValue(objectField(object, "value"), scope)
+	if err != nil {
+		return nil, err
+	}
+	from := objectText(object, "from")
+	if from == "" {
+		from = "input"
+	}
+	carrier, ok := scope[from].(*jsonObject)
+	if !ok {
+		return nil, refuse("OPERAND_NOT_OBJECT")
+	}
+	path, ok := objectField(object, "path").(string)
+	if !ok {
+		return nil, refuse("OPERAND_NOT_TEXT")
+	}
+	segments := strings.Split(path, ".")
+	for _, segment := range segments {
+		if segment == "" {
+			return nil, refuse("PATH_NOT_DECLARED")
+		}
+	}
+	for _, segment := range segments {
+		if segment == "__proto__" || segment == "prototype" || segment == "constructor" {
+			return nil, refuse("PROTOTYPE_SEGMENT_REJECTED")
+		}
+	}
+	result := cloneValue(carrier).(*jsonObject)
+	current := result
+	for _, segment := range segments[:len(segments)-1] {
+		next, isObject := current.fields[segment].(*jsonObject)
+		if !isObject {
+			next = newJSONObject()
+			current.set(segment, next)
+		}
+		current = next
+	}
+	current.set(segments[len(segments)-1], cloneValue(value))
+	return result, nil
 }
 
 func transformMerge(object *jsonObject, scope map[string]any) (any, error) {

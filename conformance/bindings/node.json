@@ -1,0 +1,211 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "moduleRoot": "languages/typescript",
+  "bridge": {
+    "build": [],
+    "command": [
+      "node",
+      "languages/typescript/conformance/bridge.mjs"
+    ]
+  },
+  "operations": [
+    {
+      "providerProfileId": "sda-semantic-transformation-evaluator.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/semantic-transformation-evaluator.mjs",
+      "providerExport": "evaluateExpression",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "expression"
+        },
+        {
+          "from": "input",
+          "path": "scope"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-observation-filter.v1",
+      "effectClassification": "pure",
+      "factory": true,
+      "providerModule": "src/kernel/bootstrap/command-carrier.mjs",
+      "providerExport": "createObservationFilter"
+    },
+    {
+      "providerProfileId": "sda-kernel-sej-program.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/semantic-transformation-program.mjs",
+      "providerExport": "TransformationProgram",
+      "factory": true,
+      "construct": true,
+      "invoke": "execute",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "authority"
+        },
+        {
+          "from": "configuration",
+          "path": "profile"
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "entry"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-sej-pinned-program.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/semantic-transformation-program.mjs",
+      "providerExport": "loadTransformationProgram",
+      "factory": true,
+      "invoke": "execute",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "authority",
+          "encoding": "base64"
+        },
+        {
+          "from": "configuration",
+          "path": "profile",
+          "encoding": "base64"
+        },
+        {
+          "from": "configuration",
+          "path": "bundle"
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "entry"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-host-invocation-envelope.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/install/kernel-acceptance.mjs",
+      "providerExport": "constructInvocationEnvelope"
+    },
+    {
+      "providerProfileId": "sda-kernel-host-suite-read-envelope.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/install/kernel-acceptance.mjs",
+      "providerExport": "constructSuiteReadEnvelope",
+      "arguments": []
+    },
+    {
+      "providerProfileId": "sda-kernel-host-acceptance-validate-suite.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/install/kernel-acceptance.mjs",
+      "providerExport": "validateSuite"
+    },
+    {
+      "providerProfileId": "sda-kernel-host-acceptance-evaluate-delivery.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/install/kernel-acceptance.mjs",
+      "providerExport": "evaluateDelivery",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "invocation"
+        },
+        {
+          "from": "input",
+          "path": "exitCode"
+        },
+        {
+          "from": "input",
+          "path": "standardOutput"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-observation-well-formed.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/delivery-observation.mjs",
+      "providerExport": "wellFormedDeliveryObservation",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "member"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-scenario-output.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/scenario-output.mjs",
+      "providerExport": "scenarioOutput",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "outcome"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-request-named-capability-invocation.v1",
+      "effectClassification": "effect",
+      "providerModule": "runtimes/node/request-named-capability-invocation-provider.mjs",
+      "providerExport": "invokeRequestNamedCapability",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "context"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-released-credentials-redaction.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/released-credentials.mjs",
+      "providerExport": "createReleasedCredentials",
+      "factory": true,
+      "factoryArguments": [],
+      "initialize": {
+        "member": "registerAt",
+        "arguments": [
+          {
+            "from": "configuration",
+            "path": "result"
+          },
+          {
+            "from": "configuration",
+            "path": "pointers"
+          }
+        ]
+      },
+      "invoke": "redact",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "record"
+        }
+      ]
+    }
+  ]
+}

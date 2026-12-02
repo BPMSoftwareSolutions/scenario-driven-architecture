@@ -1,0 +1,159 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/scenario-output.v1",
+  "operation": "sda-kernel-scenario-output.v1",
+  "subject": {
+    "meaning": "The declared output of a scenario outcome: its result, unwrapped from a graph record to its terminal outcome."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/request-named-capability-invocation/request-named-invocation.v1.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "output-scalar-result",
+      "purpose": "output scalar result",
+      "steps": [
+        {
+          "input": {
+            "outcome": {
+              "$document": "corpus",
+              "path": "vectors.10.outcome"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.10.expectedOutput"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "output-null-result",
+      "purpose": "output null result",
+      "steps": [
+        {
+          "input": {
+            "outcome": {
+              "$document": "corpus",
+              "path": "vectors.11.outcome"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.11.expectedOutput"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "output-object-result-is-declared-output",
+      "purpose": "output object result is declared output",
+      "steps": [
+        {
+          "input": {
+            "outcome": {
+              "$document": "corpus",
+              "path": "vectors.12.outcome"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.12.expectedOutput"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "output-graph-record-unwraps-cell-testimony",
+      "purpose": "output graph record unwraps cell testimony",
+      "steps": [
+        {
+          "input": {
+            "outcome": {
+              "$document": "corpus",
+              "path": "vectors.13.outcome"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.13.expectedOutput"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "output-graph-record-unwraps-edge-testimony",
+      "purpose": "output graph record unwraps edge testimony",
+      "steps": [
+        {
+          "input": {
+            "outcome": {
+              "$document": "corpus",
+              "path": "vectors.14.outcome"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.14.expectedOutput"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "output-graph-record-unwraps-structured-terminal",
+      "purpose": "output graph record unwraps structured terminal",
+      "steps": [
+        {
+          "input": {
+            "outcome": {
+              "$document": "corpus",
+              "path": "vectors.15.outcome"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.15.expectedOutput"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "output-graph-record-without-terminal-outcome",
+      "purpose": "output graph record without terminal outcome",
+      "steps": [
+        {
+          "input": {
+            "outcome": {
+              "$document": "corpus",
+              "path": "vectors.16.outcome"
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "vectors.16.expectedOutput"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+// Shared reading of the conformance manifest for the authority suite and the
+// conformance driver. Everything here is generic over the manifest: it names no
+// schema, suite, operation or target. The manifest is the test suite.
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { gunzipSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const MANIFEST = 'conformance/manifest.json';
+
+// The validator is the node target's own declared dependency; the conformance
+// ground adds no package of its own.
+const require = createRequire(path.join(ROOT, 'languages', 'typescript', 'package.json'));
+const Ajv2020 = require('ajv/dist/2020').default;
+
+export const toPosix = file => file.split(path.sep).join('/');
+export const readJson = rel => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+
+export function loadManifest() {
+  return readJson(MANIFEST);
+}
+
+/** Repository-relative files directly in dir whose names match, sorted. */
+export function filesOf({ dir, match }) {
+  const absolute = path.join(ROOT, dir);
+  if (!fs.existsSync(absolute)) return [];
+  const pattern = new RegExp(match, 'u');
+  return fs.readdirSync(absolute, { withFileTypes: true })
+    .filter(entry => entry.isFile() && pattern.test(entry.name))
+    .map(entry => `${dir}/${entry.name}`)
+    .sort();
+}
+
+/** Every source expanded to the files it governs. */
+export function expandSources(manifest) {
+  return manifest.sources.map(source => ({
+    ...source,
+    files: source.file !== undefined
+      ? (fs.existsSync(path.join(ROOT, source.file)) ? [source.file] : [])
+      : filesOf(source)
+  }));
+}
+
+export function suiteFiles(manifest) {
+  return [...new Set(manifest.suites.flatMap(filesOf))].sort();
+}
+
+export function bindingFiles(manifest) {
+  return filesOf(manifest.bindings);
+}
+
+/** Every schema of every declared schema set. */
+export function loadSchemaSets(manifest) {
+  return manifest.schemaSets.flatMap(set => filesOf(set).map(file => ({ file, set, schema: readJson(file) })));
+}
+
+export function nonFragmentReferences(node, base, found = []) {
+  if (Array.isArray(node)) { for (const item of node) nonFragmentReferences(item, base, found); return found; }
+  if (node === null || typeof node !== 'object') return found;
+  for (const [key, value] of Object.entries(node)) {
+    if (key === '$ref' && typeof value === 'string' && !value.startsWith('#')) {
+      if (URL.canParse(value, base)) found.push(new URL(value, base).href.replace(/#.*$/, ''));
+    } else if (key !== 'examples' && key !== 'const' && key !== 'enum') nonFragmentReferences(value, base, found);
+  }
+  return found;
+}
+
+/**
+ * The validator every conformance check uses: draft 2020-12, strict except
+ * strictRequired (it rejects the standard oneOf-required pattern), formats as
+ * annotations (the 2020-12 default), union types admitted. Every schema of every
+ * schema set is registered; a set declaring sibling-file reference resolution
+ * also answers a reference no identifier carries with the same-named file of
+ * the set, registered under the identifier the reference resolved to.
+ */
+export function createValidator(manifest) {
+  const ajv = new Ajv2020({ strict: true, strictRequired: false, allErrors: true, validateFormats: false, allowUnionTypes: true });
+  ajv.addKeyword({
+    keyword: 'x-uniqueBy',
+    type: 'array',
+    schemaType: 'string',
+    error: { message: ({ schema }) => `items must be unique by ${schema}` },
+    validate: (member, items) => {
+      const seen = new Set();
+      for (const item of items) {
+        if (item === null || typeof item !== 'object' || !(member in item)) continue;
+        const key = JSON.stringify(item[member]);
+        if (seen.has(key)) return false;
+        seen.add(key);
+      }
+      return true;
+    }
+  });
+  const schemas = loadSchemaSets(manifest);
+  const identifiers = new Set();
+  for (const { schema } of schemas) { ajv.addSchema(schema); identifiers.add(schema.$id); }
+  const siblings = new Map();
+  for (const { file, set, schema } of schemas) {
+    if (set.referenceResolution === 'sibling-file') siblings.set(path.posix.basename(file), schema);
+  }
+  const canonical = new Map([...identifiers].map(id => [id, id]));
+  const pending = schemas.filter(({ set }) => set.referenceResolution === 'sibling-file').map(({ schema }) => schema);
+  while (pending.length) {
+    const schema = pending.pop();
+    for (const target of nonFragmentReferences(schema, schema.$id)) {
+      if (identifiers.has(target)) continue;
+      const sibling = siblings.get(new URL(target).pathname.split('/').pop());
+      if (!sibling) continue;
+      const alias = { ...structuredClone(sibling), $id: target };
+      ajv.addSchema(alias);
+      identifiers.add(target);
+      canonical.set(target, sibling.$id);
+      pending.push(alias);
+    }
+  }
+  // The identifier a reference target stands for: itself, or the schema a
+  // sibling-file alias was registered for.
+  const identifierOf = id => canonical.get(id);
+  return { ajv, schemas, identifierOf };
+}
+
+/** RFC 7386 JSON merge patch: returns the patched value. */
+export function mergePatch(target, patch) {
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return structuredClone(patch);
+  const result = target !== null && typeof target === 'object' && !Array.isArray(target) ? structuredClone(target) : {};
+  for (const [member, value] of Object.entries(patch)) {
+    if (value === null) delete result[member];
+    else result[member] = mergePatch(result[member], value);
+  }
+  return result;
+}
+
+/**
+ * Resolves a suite's {"$document": name, "path"?} references against its
+ * declared documents: a repository file (gunzipped when it ends in .gz), text
+ * fragments, or a merge-patch variant of another document.
+ */
+export function documentResolver(suite) {
+  const loaded = new Map();
+  const load = name => {
+    if (loaded.has(name)) return loaded.get(name);
+    const declared = suite.documents?.[name];
+    if (declared === undefined) throw new Error(`DOCUMENT_NOT_DECLARED: ${name}`);
+    let value;
+    if ('file' in declared) {
+      const bytes = fs.readFileSync(path.join(ROOT, declared.file));
+      value = declared.as === 'base64' ? bytes.toString('base64')
+        : JSON.parse((declared.file.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString('utf8'));
+    } else if ('text' in declared) {
+      value = declared.text.map(fragment => typeof fragment === 'string' ? fragment : fragment.repeat.repeat(fragment.count)).join('');
+    } else {
+      value = mergePatch(load(declared.document), declared.mergePatch);
+    }
+    loaded.set(name, value);
+    return value;
+  };
+  const isReference = node => typeof node.$document === 'string' && Object.keys(node).every(member => member === '$document' || member === 'path');
+  const resolve = node => {
+    if (Array.isArray(node)) return node.map(resolve);
+    if (node === null || typeof node !== 'object') return node;
+    if (isReference(node)) {
+      let value = load(node.$document);
+      for (const member of node.path ? node.path.split('.') : []) value = value?.[member];
+      return structuredClone(value);
+    }
+    return Object.fromEntries(Object.entries(node).map(([member, value]) => [member, resolve(value)]));
+  };
+  return resolve;
+}
+
+/** The configuration a vector's instance is created with, documents resolved. */
+export function vectorConfiguration(suite, vector, resolve) {
+  if (vector.configuration === undefined) return undefined;
+  return resolve('$configuration' in vector.configuration
+    ? suite.configurations[vector.configuration.$configuration]
+    : vector.configuration.value);
+}
+
+export function formatErrors(errors) {
+  return (errors ?? []).map(error => `  ${error.instancePath || '/'} ${error.message}${error.params ? ' ' + JSON.stringify(error.params) : ''}`).join('\n');
+}

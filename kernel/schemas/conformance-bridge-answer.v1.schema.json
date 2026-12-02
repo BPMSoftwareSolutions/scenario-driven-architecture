@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/conformance-bridge-answer.v1.schema.json",
+  "title": "Conformance bridge answer",
+  "description": "One line of newline-delimited JSON a target's bridge writes for each request. value: the provider returned; a language-level absence (undefined) anywhere inside it is encoded as {\"$undefined\": true}, which never equals a declared value. refusal: the provider refused; the code is the refusal's own code member, else the leading upper-case code of its message, else its type name. released: the instance ended. fault: the bridge could not do what was asked (an unbound operation, a provider that does not resolve, a malformed request); a fault is never a conformance outcome.",
+  "oneOf": [
+    {
+      "title": "value",
+      "type": "object",
+      "required": ["requestId", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "requestId": { "$ref": "#/$defs/requestId" },
+        "value": {}
+      }
+    },
+    {
+      "title": "refusal",
+      "type": "object",
+      "required": ["requestId", "refusal"],
+      "additionalProperties": false,
+      "properties": {
+        "requestId": { "$ref": "#/$defs/requestId" },
+        "refusal": { "$ref": "#/$defs/report" }
+      }
+    },
+    {
+      "title": "released",
+      "type": "object",
+      "required": ["requestId", "released"],
+      "additionalProperties": false,
+      "properties": {
+        "requestId": { "$ref": "#/$defs/requestId" },
+        "released": { "const": true }
+      }
+    },
+    {
+      "title": "fault",
+      "type": "object",
+      "required": ["requestId", "fault"],
+      "additionalProperties": false,
+      "properties": {
+        "requestId": { "$ref": "#/$defs/requestId" },
+        "fault": { "$ref": "#/$defs/report" }
+      }
+    }
+  ],
+  "examples": [
+    { "requestId": 1, "value": 3 },
+    { "requestId": 3, "refusal": { "code": "NOT_ADMITTED", "message": "NOT_ADMITTED: length of a number" } },
+    { "requestId": 2, "released": true },
+    { "requestId": 4, "fault": { "code": "OPERATION_NOT_BOUND", "message": "sda-example.v1" } }
+  ],
+  "$defs": {
+    "requestId": { "type": "integer", "minimum": 1 },
+    "report": {
+      "type": "object",
+      "required": ["code"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}

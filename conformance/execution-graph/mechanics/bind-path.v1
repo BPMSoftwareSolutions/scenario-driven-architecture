@@ -1,10 +1,19 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/bind-path.v1",
-  "mechanicId": "bind-path",
-  "meaning": "Write a value at a dotted path within a cloned carrier, rejecting prototype-pollution segments.",
-  "authoringNote": "Returns a clone of the carrier with the value bound at the dotted path; the source carrier is never mutated. Derived from the admitted input \"carrier, dotted path, value\".",
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/bind-path.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "bind-path",
+    "meaning": "Write a value at a dotted path within a cloned carrier, rejecting prototype-pollution segments.",
+    "authoringNote": "Returns a clone of the carrier with the value bound at the dotted path; the source carrier is never mutated. Derived from the admitted input \"carrier, dotted path, value\"."
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [
     {
       "question": "Which refused segments exist, and what are their neutral codes?",
@@ -27,88 +36,458 @@
   ],
   "vectors": [
     {
-      "label": "bind at top level",
-      "expression": { "op": "bind-path", "from": "input", "path": "name", "value": { "op": "literal", "value": "Sidney" } },
-      "scope": { "input": {} },
-      "outcome": { "value": { "name": "Sidney" } }
+      "vectorId": "bind-at-top-level",
+      "purpose": "bind at top level",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "name",
+              "value": {
+                "op": "literal",
+                "value": "Sidney"
+              }
+            },
+            "scope": {
+              "input": {}
+            }
+          },
+          "expected": {
+            "value": {
+              "name": "Sidney"
+            }
+          }
+        }
+      ]
     },
     {
-      "label": "bind at nested path creates intermediates",
-      "expression": { "op": "bind-path", "from": "input", "path": "payload.name", "value": { "op": "literal", "value": "Sidney" } },
-      "scope": { "input": {} },
-      "outcome": { "value": { "payload": { "name": "Sidney" } } }
+      "vectorId": "bind-at-nested-path-creates-intermediates",
+      "purpose": "bind at nested path creates intermediates",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "payload.name",
+              "value": {
+                "op": "literal",
+                "value": "Sidney"
+              }
+            },
+            "scope": {
+              "input": {}
+            }
+          },
+          "expected": {
+            "value": {
+              "payload": {
+                "name": "Sidney"
+              }
+            }
+          }
+        }
+      ]
     },
     {
-      "label": "bind overwrites an existing leaf",
-      "expression": { "op": "bind-path", "from": "input", "path": "a.b", "value": { "op": "literal", "value": 2 } },
-      "scope": { "input": { "a": { "b": 1 } } },
-      "outcome": { "value": { "a": { "b": 2 } } }
+      "vectorId": "bind-overwrites-an-existing-leaf",
+      "purpose": "bind overwrites an existing leaf",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "a.b",
+              "value": {
+                "op": "literal",
+                "value": 2
+              }
+            },
+            "scope": {
+              "input": {
+                "a": {
+                  "b": 1
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "a": {
+                "b": 2
+              }
+            }
+          }
+        }
+      ]
     },
     {
-      "label": "bind preserves sibling members",
-      "expression": { "op": "bind-path", "from": "input", "path": "a.b", "value": { "op": "literal", "value": 9 } },
-      "scope": { "input": { "a": { "b": 1, "c": 2 } } },
-      "outcome": { "value": { "a": { "b": 9, "c": 2 } } }
+      "vectorId": "bind-preserves-sibling-members",
+      "purpose": "bind preserves sibling members",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "a.b",
+              "value": {
+                "op": "literal",
+                "value": 9
+              }
+            },
+            "scope": {
+              "input": {
+                "a": {
+                  "b": 1,
+                  "c": 2
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "a": {
+                "b": 9,
+                "c": 2
+              }
+            }
+          }
+        }
+      ]
     },
     {
-      "label": "non-object intermediate is replaced by an object",
-      "expression": { "op": "bind-path", "from": "input", "path": "a.b", "value": { "op": "literal", "value": 1 } },
-      "scope": { "input": { "a": 5 } },
-      "outcome": { "value": { "a": { "b": 1 } } }
+      "vectorId": "non-object-intermediate-is-replaced-by-an-object",
+      "purpose": "non-object intermediate is replaced by an object",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "a.b",
+              "value": {
+                "op": "literal",
+                "value": 1
+              }
+            },
+            "scope": {
+              "input": {
+                "a": 5
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "a": {
+                "b": 1
+              }
+            }
+          }
+        }
+      ]
     },
     {
-      "label": "bind a composite value",
-      "expression": { "op": "bind-path", "from": "input", "path": "a", "value": { "op": "object", "fields": { "b": { "op": "literal", "value": 1 } } } },
-      "scope": { "input": {} },
-      "outcome": { "value": { "a": { "b": 1 } } }
+      "vectorId": "bind-a-composite-value",
+      "purpose": "bind a composite value",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "a",
+              "value": {
+                "op": "object",
+                "fields": {
+                  "b": {
+                    "op": "literal",
+                    "value": 1
+                  }
+                }
+              }
+            },
+            "scope": {
+              "input": {}
+            }
+          },
+          "expected": {
+            "value": {
+              "a": {
+                "b": 1
+              }
+            }
+          }
+        }
+      ]
     },
     {
-      "label": "bind from a named carrier binding",
-      "expression": { "op": "bind-path", "from": "carrier", "path": "name", "value": { "op": "literal", "value": "v" } },
-      "scope": { "carrier": { "x": 1 }, "source": "v" },
-      "outcome": { "value": { "x": 1, "name": "v" } }
+      "vectorId": "bind-from-a-named-carrier-binding",
+      "purpose": "bind from a named carrier binding",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "carrier",
+              "path": "name",
+              "value": {
+                "op": "literal",
+                "value": "v"
+              }
+            },
+            "scope": {
+              "carrier": {
+                "x": 1
+              },
+              "source": "v"
+            }
+          },
+          "expected": {
+            "value": {
+              "x": 1,
+              "name": "v"
+            }
+          }
+        }
+      ]
     },
     {
-      "label": "prototype segment refused at the head",
-      "expression": { "op": "bind-path", "from": "input", "path": "__proto__.x", "value": { "op": "literal", "value": 1 } },
-      "scope": { "input": {} },
-      "outcome": { "notAdmitted": "PROTOTYPE_SEGMENT_REJECTED" }
+      "vectorId": "prototype-segment-refused-at-the-head",
+      "purpose": "prototype segment refused at the head",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "__proto__.x",
+              "value": {
+                "op": "literal",
+                "value": 1
+              }
+            },
+            "scope": {
+              "input": {}
+            }
+          },
+          "expected": {
+            "refusal": "PROTOTYPE_SEGMENT_REJECTED"
+          }
+        }
+      ]
     },
     {
-      "label": "prototype segment refused in the middle",
-      "expression": { "op": "bind-path", "from": "input", "path": "a.prototype.b", "value": { "op": "literal", "value": 1 } },
-      "scope": { "input": { "a": {} } },
-      "outcome": { "notAdmitted": "PROTOTYPE_SEGMENT_REJECTED" }
+      "vectorId": "prototype-segment-refused-in-the-middle",
+      "purpose": "prototype segment refused in the middle",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "a.prototype.b",
+              "value": {
+                "op": "literal",
+                "value": 1
+              }
+            },
+            "scope": {
+              "input": {
+                "a": {}
+              }
+            }
+          },
+          "expected": {
+            "refusal": "PROTOTYPE_SEGMENT_REJECTED"
+          }
+        }
+      ]
     },
     {
-      "label": "constructor segment refused",
-      "expression": { "op": "bind-path", "from": "input", "path": "constructor", "value": { "op": "literal", "value": 1 } },
-      "scope": { "input": {} },
-      "outcome": { "notAdmitted": "PROTOTYPE_SEGMENT_REJECTED" }
+      "vectorId": "constructor-segment-refused",
+      "purpose": "constructor segment refused",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "constructor",
+              "value": {
+                "op": "literal",
+                "value": 1
+              }
+            },
+            "scope": {
+              "input": {}
+            }
+          },
+          "expected": {
+            "refusal": "PROTOTYPE_SEGMENT_REJECTED"
+          }
+        }
+      ]
     },
     {
-      "label": "empty path refused",
-      "expression": { "op": "bind-path", "from": "input", "path": "", "value": { "op": "literal", "value": 1 } },
-      "scope": { "input": {} },
-      "outcome": { "notAdmitted": "PATH_NOT_DECLARED" }
+      "vectorId": "empty-path-refused",
+      "purpose": "empty path refused",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "",
+              "value": {
+                "op": "literal",
+                "value": 1
+              }
+            },
+            "scope": {
+              "input": {}
+            }
+          },
+          "expected": {
+            "refusal": "PATH_NOT_DECLARED"
+          }
+        }
+      ]
     },
     {
-      "label": "empty segment refused",
-      "expression": { "op": "bind-path", "from": "input", "path": "a..b", "value": { "op": "literal", "value": 1 } },
-      "scope": { "input": {} },
-      "outcome": { "notAdmitted": "PATH_NOT_DECLARED" }
+      "vectorId": "empty-segment-refused",
+      "purpose": "empty segment refused",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "a..b",
+              "value": {
+                "op": "literal",
+                "value": 1
+              }
+            },
+            "scope": {
+              "input": {}
+            }
+          },
+          "expected": {
+            "refusal": "PATH_NOT_DECLARED"
+          }
+        }
+      ]
     },
     {
-      "label": "non-object carrier refused",
-      "expression": { "op": "bind-path", "from": "input", "path": "a", "value": { "op": "literal", "value": 1 } },
-      "scope": { "input": 5 },
-      "outcome": { "notAdmitted": "OPERAND_NOT_OBJECT" }
+      "vectorId": "non-object-carrier-refused",
+      "purpose": "non-object carrier refused",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "a",
+              "value": {
+                "op": "literal",
+                "value": 1
+              }
+            },
+            "scope": {
+              "input": 5
+            }
+          },
+          "expected": {
+            "refusal": "OPERAND_NOT_OBJECT"
+          }
+        }
+      ]
     },
     {
-      "label": "absent carrier refused",
-      "expression": { "op": "bind-path", "from": "input", "path": "a", "value": { "op": "literal", "value": 1 } },
-      "scope": {},
-      "outcome": { "notAdmitted": "OPERAND_NOT_OBJECT" }
+      "vectorId": "absent-carrier-refused",
+      "purpose": "absent carrier refused",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "bind-path",
+              "from": "input",
+              "path": "a",
+              "value": {
+                "op": "literal",
+                "value": 1
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "refusal": "OPERAND_NOT_OBJECT"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-source-carrier-is-untouched",
+      "purpose": "binding into a clone leaves the source carrier untouched",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "let",
+              "bindings": {
+                "bound": {
+                  "op": "bind-path",
+                  "from": "input",
+                  "path": "a.b",
+                  "value": {
+                    "op": "literal",
+                    "value": 2
+                  }
+                }
+              },
+              "value": {
+                "op": "array",
+                "items": [
+                  {
+                    "op": "path",
+                    "from": "bound",
+                    "path": "a.b"
+                  },
+                  {
+                    "op": "path",
+                    "from": "input",
+                    "path": "a.b"
+                  },
+                  {
+                    "op": "path",
+                    "from": "input",
+                    "path": "c"
+                  }
+                ]
+              }
+            },
+            "scope": {
+              "input": {
+                "a": {
+                  "b": 1
+                },
+                "c": 2
+              }
+            }
+          },
+          "expected": {
+            "value": [
+              2,
+              1,
+              2
+            ]
+          }
+        }
+      ]
     }
   ]
 }

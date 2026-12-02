@@ -155,24 +155,28 @@ public final class DeclaredProviderOperation {
                 }
             }
 
+            // Every bound resource is released, in reverse order, whether the
+            // program completes or refuses part way through.
             List<Map.Entry<String, Map<String, Object>>> releases = new ArrayList<>();
-            for (Object rawInstruction : list(operation.get("program"))) {
-                if (!(rawInstruction instanceof Map<?, ?> raw) || !(raw.get("invocation") instanceof String)) {
-                    throw new IllegalStateException("DECLARED_PROVIDER_INVOCATION_MISSING");
+            try {
+                for (Object rawInstruction : list(operation.get("program"))) {
+                    if (!(rawInstruction instanceof Map<?, ?> raw) || !(raw.get("invocation") instanceof String)) {
+                        throw new IllegalStateException("DECLARED_PROVIDER_INVOCATION_MISSING");
+                    }
+                    Map<String, Object> instruction = cast(raw);
+                    String invocation = (String) instruction.get("invocation");
+                    List<Object> arguments = new ArrayList<>();
+                    for (Object argument : list(instruction.get("arguments"))) arguments.add(evaluate(argument, scope, input));
+                    Object value = invoke(type, invocation, arguments, scope, instruction, input);
+                    if (instruction.get("bind") instanceof String bind && !bind.isEmpty()) {
+                        scope.put(bind, value);
+                        if (instruction.get("release") instanceof Map<?, ?> release) releases.add(Map.entry(bind, cast(release)));
+                    }
                 }
-                Map<String, Object> instruction = cast(raw);
-                String invocation = (String) instruction.get("invocation");
-                List<Object> arguments = new ArrayList<>();
-                for (Object argument : list(instruction.get("arguments"))) arguments.add(evaluate(argument, scope, input));
-                Object value = invoke(type, invocation, arguments, scope, instruction, input);
-                if (instruction.get("bind") instanceof String bind && !bind.isEmpty()) {
-                    scope.put(bind, value);
-                    if (instruction.get("release") instanceof Map<?, ?> release) releases.add(Map.entry(bind, cast(release)));
+            } finally {
+                for (int index = releases.size() - 1; index >= 0; index--) {
+                    release(releases.get(index).getKey(), releases.get(index).getValue(), scope);
                 }
-            }
-
-            for (int index = releases.size() - 1; index >= 0; index--) {
-                release(releases.get(index).getKey(), releases.get(index).getValue(), scope);
             }
 
             Map<String, Object> result = operation.get("result") instanceof Map<?, ?> raw ? cast(raw) : Map.of();

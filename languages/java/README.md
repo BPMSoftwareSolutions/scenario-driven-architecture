@@ -44,7 +44,9 @@ src/main/java/scenario/kernel/
 
 src/test/java/scenario/kernel/conformance/
   KernelConformanceSuite   (every shared-corpus area, run by CI)
-  SejConformanceSuite, ConformanceSuite (legacy consumer graph)
+  ConformanceSuite (legacy consumer graph)
+
+conformance/bridge/ConformanceBridge.java (the java target's conformance bridge)
 ```
 
 ## Language Binding
@@ -57,10 +59,9 @@ The implementation targets Java 17. The existing dependency-free execution
 conformance suite is in `src/test/java/scenario/kernel/conformance/ConformanceSuite.java`.
 Its five legacy fixtures are separate from the current 120-case SEJ corpus.
 
-The old repository-root npm harness has been retired. The native Java SEJ route
-is `scenario.kernel.conformance.SejConformanceSuite`, compiled with `javac` and
-run from the repository root; the verification recipe and the five-language CI
-workflow both invoke it.
+The SEJ programs, and every other shared suite, run through the conformance
+driver: `node conformance/run.mjs --target java` builds the bridge and runs every
+suite the manifest declares ([docs/testing.md](../../docs/testing.md)).
 
 The shared-corpus kernel suites run together from the repository root (JDK 17):
 
@@ -70,9 +71,9 @@ javac --release 17 -encoding UTF-8 -d languages/java/target/kernel-classes \
 java -ea -cp languages/java/target/kernel-classes scenario.kernel.conformance.KernelConformanceSuite
 ```
 
-Each area is also runnable alone (`...conformance.<Area>ConformanceSuite`). The
-shared mechanic vectors run through
-`node conformance/execution-graph/run-mechanic-conformance.mjs conformance/execution-graph/java-mechanic-evaluator-bridge.mjs`.
+Each area is also runnable alone (`...conformance.<Area>ConformanceSuite`). Every
+shared conformance suite runs through `node conformance/run.mjs --target java`
+([docs/testing.md](../../docs/testing.md)).
 
 ## Important
 

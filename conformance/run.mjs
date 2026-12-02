@@ -1,0 +1,169 @@
+// The conformance driver: runs every suite the manifest declares against one
+// target, through that target's bridge, and judges every target by the same
+// rule. The suites are the authority; this only reports.
+//
+//   node conformance/run.mjs --target <language> [--suite <text>]
+//
+// It reads the target's bindings, runs their build commands, starts the bridge,
+// sends each vector's steps as conformance-bridge-request.v1 lines, holds each
+// answer to conformance-bridge-answer.v1, and compares it with the step's
+// declared outcome by the suite's declared comparison. A suite whose operation
+// the target does not bind is reported as not embodied. Nothing here names a
+// suite, operation, contract or target.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+import { spawn, spawnSync } from 'node:child_process';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { ROOT, readJson, loadManifest, suiteFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration, formatErrors } from './lib.mjs';
+
+const ANSWER_TIMEOUT_MS = 120_000;
+
+const { values: options } = parseArgs({ options: { target: { type: 'string' }, suite: { type: 'string' } } });
+if (!options.target) {
+  console.error('usage: node conformance/run.mjs --target <language> [--suite <text>]');
+  process.exit(2);
+}
+
+const manifest = loadManifest();
+const { ajv } = createValidator(manifest);
+const answerHolds = ajv.getSchema(manifest.protocol.answer);
+const requestHolds = ajv.getSchema(manifest.protocol.request);
+const bindingsFile = bindingFiles(manifest).find(file => readJson(file).language === options.target);
+if (!bindingsFile) {
+  console.error(`TARGET_NOT_BOUND: no bindings document declares language '${options.target}'`);
+  process.exit(2);
+}
+const bindings = readJson(bindingsFile);
+const bound = new Set(bindings.operations.map(operation => operation.providerProfileId));
+const suites = suiteFiles(manifest)
+  .map(file => ({ file, suite: readJson(file) }))
+  .filter(({ file }) => options.suite === undefined || file.includes(options.suite));
+
+function words(command) {
+  return command.map(word => {
+    if (typeof word === 'string') return word;
+    if ('env' in word) return process.env[word.env] ?? word.default;
+    const files = [];
+    const pattern = new RegExp(word.argfile.match, 'u');
+    const walk = dir => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (pattern.test(entry.name)) files.push(full.split(path.sep).join('/'));
+      }
+    };
+    walk(path.join(ROOT, word.argfile.dir));
+    const argfile = path.join(os.tmpdir(), `sda-conformance-${options.target}-${process.pid}.args`);
+    fs.writeFileSync(argfile, files.sort().map(file => `"${file}"`).join('\n') + '\n');
+    return `@${argfile}`;
+  });
+}
+
+const workingDirectory = path.join(ROOT, bindings.bridge.workingDirectory ?? '.');
+for (const command of bindings.bridge.build) {
+  const [program, ...args] = words(command);
+  const built = spawnSync(program, args, { cwd: workingDirectory, stdio: 'inherit', windowsHide: true });
+  if (built.status !== 0) {
+    console.error(`BRIDGE_BUILD_FAILED: ${[program, ...args].join(' ')} (exit ${built.status ?? built.error?.message})`);
+    process.exit(1);
+  }
+}
+
+const [program, ...args] = words(bindings.bridge.command);
+const bridge = spawn(program, args, {
+  cwd: workingDirectory,
+  stdio: ['pipe', 'pipe', 'inherit'],
+  windowsHide: true,
+  env: { ...process.env, SDA_CONFORMANCE_ROOT: ROOT, SDA_CONFORMANCE_BINDINGS: path.join(ROOT, bindingsFile) }
+});
+let bridgeEnded = null;
+bridge.on('error', error => { bridgeEnded = `BRIDGE_START_FAILED: ${error.message}`; failPending(bridgeEnded); });
+bridge.on('exit', code => { bridgeEnded = `BRIDGE_EXITED: ${code}`; failPending(bridgeEnded); });
+
+const pending = new Map();
+function failPending(reason) {
+  for (const { reject } of pending.values()) reject(new Error(reason));
+  pending.clear();
+}
+readline.createInterface({ input: bridge.stdout }).on('line', line => {
+  let answer;
+  try { answer = JSON.parse(line); } catch { failPending(`BRIDGE_ANSWER_NOT_JSON: ${line.slice(0, 200)}`); return; }
+  if (!answerHolds(answer)) { failPending(`BRIDGE_ANSWER_VIOLATES_CONTRACT: ${line.slice(0, 200)}\n${formatErrors(answerHolds.errors)}`); return; }
+  const waiter = pending.get(answer.requestId);
+  if (!waiter) { failPending(`BRIDGE_ANSWER_UNREQUESTED: ${answer.requestId}`); return; }
+  pending.delete(answer.requestId);
+  clearTimeout(waiter.timer);
+  waiter.resolve(answer);
+});
+
+let nextRequestId = 1;
+function ask(request) {
+  const message = { requestId: nextRequestId++, ...request };
+  if (!requestHolds(message)) throw new Error(`DRIVER_REQUEST_VIOLATES_CONTRACT\n${formatErrors(requestHolds.errors)}`);
+  if (bridgeEnded) return Promise.reject(new Error(bridgeEnded));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pending.delete(message.requestId);
+      reject(new Error(`BRIDGE_ANSWER_TIMEOUT after ${ANSWER_TIMEOUT_MS} ms`));
+    }, ANSWER_TIMEOUT_MS);
+    pending.set(message.requestId, { resolve, reject, timer });
+    bridge.stdin.write(JSON.stringify(message) + '\n');
+  });
+}
+
+function judge(comparison, expected, answer) {
+  if ('fault' in answer) return false;
+  if ('value' in expected) return 'value' in answer && isDeepStrictEqual(answer.value, expected.value);
+  if ('refusal' in answer) {
+    if (comparison.refusal === 'any') return true;
+    if (comparison.refusal === 'message') return answer.refusal.message === expected.refusal;
+    return answer.refusal.code === expected.refusal;
+  }
+  return comparison.refusal === 'any' && 'value' in answer && answer.value === expected.refusal;
+}
+
+const show = answer => 'value' in answer ? JSON.stringify(answer.value)
+  : 'refusal' in answer ? `refused ${answer.refusal.code}${answer.refusal.message ? ` (${answer.refusal.message.slice(0, 160)})` : ''}`
+  : 'fault' in answer ? `fault ${answer.fault.code}${answer.fault.message ? ` (${answer.fault.message.slice(0, 160)})` : ''}`
+  : JSON.stringify(answer);
+const declared = expected => 'value' in expected ? JSON.stringify(expected.value) : `refuse ${expected.refusal}`;
+
+const report = { target: options.target, suites: 0, notEmbodied: [], vectorsPassed: 0, vectorsFailed: 0, failures: [] };
+for (const { file, suite } of suites) {
+  if (!bound.has(suite.operation)) { report.notEmbodied.push(file); continue; }
+  report.suites++;
+  const resolve = documentResolver(suite);
+  for (const vector of suite.vectors) {
+    const instance = `${suite.suiteId}#${vector.vectorId}`;
+    const configuration = vectorConfiguration(suite, vector, resolve);
+    const failures = [];
+    for (const [index, step] of vector.steps.entries()) {
+      const expected = resolve(step.expected);
+      let answer;
+      try {
+        answer = await ask({ operation: suite.operation, instance, ...(configuration === undefined ? {} : { configuration }), input: resolve(step.input) });
+      } catch (error) {
+        answer = { fault: { code: 'DRIVER', message: error.message } };
+      }
+      if (!judge(suite.comparison, expected, answer)) failures.push({ step: index, declared: declared(expected), observed: show(answer) });
+    }
+    try { await ask({ release: instance }); } catch { /* the bridge's end is reported by the next request */ }
+    if (failures.length) { report.vectorsFailed++; report.failures.push({ file, vectorId: vector.vectorId, failures }); }
+    else report.vectorsPassed++;
+  }
+}
+bridge.stdin.end();
+
+console.log(`target              : ${report.target}`);
+console.log(`suites run          : ${report.suites}`);
+console.log(`suites not embodied : ${report.notEmbodied.length}`);
+console.log(`vectors passed      : ${report.vectorsPassed}`);
+console.log(`vectors failed      : ${report.vectorsFailed}`);
+for (const failure of report.failures) {
+  console.log(`\n  ${failure.file} #${failure.vectorId}`);
+  for (const step of failure.failures) console.log(`      step ${step.step}\n         declared: ${step.declared}\n         observed: ${step.observed}`);
+}
+if (report.notEmbodied.length) console.log(`\nnot embodied by ${report.target}:\n${report.notEmbodied.map(file => `  ${file}`).join('\n')}`);
+process.exitCode = report.vectorsFailed ? 1 : 0;

@@ -522,7 +522,10 @@ _ZERO_DIGEST = "sha256:" + "0" * 64
 def _dispatch_vector(vector_id: str) -> dict[str, Any]:
     repository_root = Path(__file__).resolve().parents[4]
     corpus = json.loads((repository_root / "conformance/corpus/sej/graph-dispatch.v1.json").read_text())
-    return next(vector for vector in corpus["vectors"] if vector["id"] == vector_id)
+    # The graph-dispatch suite's vector, as the scheduler fixtures read it.
+    step = next(vector for vector in corpus["vectors"] if vector["vectorId"] == vector_id)["steps"][0]
+    return {"id": vector_id, "entry": step["input"]["entry"], "input": step["input"]["input"],
+            "expected": step["expected"].get("value"), "refused": step["expected"].get("refusal")}
 
 
 def _dispatch_cell(

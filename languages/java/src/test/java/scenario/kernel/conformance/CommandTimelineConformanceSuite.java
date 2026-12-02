@@ -8,18 +8,15 @@ import static scenario.kernel.conformance.Conformance.object;
 import java.io.StringWriter;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
-import scenario.kernel.adapters.SemanticTransformationProgram;
-import scenario.kernel.kernel.bootstrap.CommandOutput;
 import scenario.kernel.kernel.bootstrap.CommandTimeline;
 
 /**
  * Native monotonic spans; activation and text belong to pinned shared SEJ.
  *
- * <p>conformance/corpus/sej/command-timing.v1.json and command-output.v1.json are
- * replayed through the programs the timeline itself loads; the span accounting,
- * the console configuration, the worker-thread context and failure status are
- * asserted as every language asserts them.
+ * <p>The timing and output programs are held to their suites by the conformance
+ * driver (docs/testing.md); the span accounting, the console configuration, the
+ * worker-thread context and failure status are asserted as every language
+ * asserts them.
  */
 public final class CommandTimelineConformanceSuite {
     private CommandTimelineConformanceSuite() {}
@@ -31,25 +28,6 @@ public final class CommandTimelineConformanceSuite {
     }
 
     public static void register(Conformance suite) throws Exception {
-        for (String family : List.of("command-timing", "command-output")) {
-            for (Object item : array(object(Conformance.json("conformance/corpus/sej/" + family + ".v1.json")).get("vectors"))) {
-                Map<String, Object> vector = object(item);
-                suite.run(family + ": " + vector.get("id"), () -> {
-                    SemanticTransformationProgram selected =
-                        "command-timing".equals(family) ? CommandTimeline.program() : CommandOutput.program();
-                    String entry = (String) vector.get("entry");
-                    if (vector.containsKey("refused")) {
-                        RuntimeException refused = Conformance.expectThrows(RuntimeException.class,
-                            () -> selected.execute(entry, vector.get("input")), "refusal");
-                        check(Pattern.compile((String) vector.get("refused")).matcher(String.valueOf(refused.getMessage())).find(),
-                            "expected refusal " + vector.get("refused") + ", got " + refused.getMessage());
-                        return;
-                    }
-                    Conformance.assertJson(vector.get("expected"), selected.execute(entry, vector.get("input")), entry);
-                });
-            }
-        }
-
         for (Object[] declared : new Object[][] {{"summary", 1L}, {"detail", 4L}, {"quiet", 0L}}) {
             String setting = (String) declared[0];
             long humanLines = (Long) declared[1];

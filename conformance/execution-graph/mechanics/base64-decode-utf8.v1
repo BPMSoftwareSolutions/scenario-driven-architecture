@@ -1,53 +1,83 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/base64-decode-utf8.v1",
-  "mechanicId": "base64-decode-utf8",
-  "meaning": "Decode base64 text as UTF-8.",
-  "authoringNote": null,
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/base64-decode-utf8.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "base64-decode-utf8",
+    "meaning": "Decode base64 text as UTF-8.",
+    "authoringNote": null
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [],
   "vectors": [
     {
-      "label": "ascii",
-      "expression": {
-        "op": "base64-decode-utf8",
-        "value": {
-          "op": "literal",
-          "value": "eA=="
+      "vectorId": "ascii",
+      "purpose": "ascii",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "base64-decode-utf8",
+              "value": {
+                "op": "literal",
+                "value": "eA=="
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "x"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "x"
-      }
+      ]
     },
     {
-      "label": "empty",
-      "expression": {
-        "op": "base64-decode-utf8",
-        "value": {
-          "op": "literal",
-          "value": ""
+      "vectorId": "empty",
+      "purpose": "empty",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "base64-decode-utf8",
+              "value": {
+                "op": "literal",
+                "value": ""
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": ""
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": ""
-      }
+      ]
     },
     {
-      "label": "utf-8 multibyte",
-      "expression": {
-        "op": "base64-decode-utf8",
-        "value": {
-          "op": "literal",
-          "value": "w6k="
+      "vectorId": "utf-8-multibyte",
+      "purpose": "utf-8 multibyte",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "base64-decode-utf8",
+              "value": {
+                "op": "literal",
+                "value": "w6k="
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "é"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "é"
-      }
+      ]
     }
   ]
 }

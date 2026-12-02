@@ -166,8 +166,8 @@
       "allOf": [
         {
           "if": { "properties": { "stage": { "const": "normalize" } } },
-          "then": { "properties": { "code": { "pattern": "^CANONICAL_RECORD_" } } },
-          "else": { "properties": { "code": { "pattern": "^CE1_" } } }
+          "then": { "properties": { "code": { "type": "string", "pattern": "^CANONICAL_RECORD_" } } },
+          "else": { "properties": { "code": { "type": "string", "pattern": "^CE1_" } } }
         }
       ]
     },
@@ -298,14 +298,14 @@
         "canonical": { "type": "string" },
         "byteLength": { "type": "integer", "minimum": 1 },
         "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
-        "ce1Hex": { "$ref": "#/$defs/hex", "minLength": 2 }
+        "ce1Hex": { "type": "string", "$ref": "#/$defs/hex", "minLength": 2 }
       }
     },
     "roundtripExpected": {
       "type": "object",
       "additionalProperties": false,
       "required": ["ce1Hex"],
-      "properties": { "ce1Hex": { "$ref": "#/$defs/hex", "minLength": 2 } }
+      "properties": { "ce1Hex": { "type": "string", "$ref": "#/$defs/hex", "minLength": 2 } }
     },
     "decodedExpected": {
       "type": "object",
@@ -313,7 +313,7 @@
       "required": ["canonical", "reencodedHex"],
       "properties": {
         "canonical": { "type": "string" },
-        "reencodedHex": { "$ref": "#/$defs/hex", "minLength": 2 }
+        "reencodedHex": { "type": "string", "$ref": "#/$defs/hex", "minLength": 2 }
       }
     },
     "failureExpected": {
@@ -368,7 +368,7 @@
               "expected": {
                 "oneOf": [
                   { "$ref": "#/$defs/decodedExpected" },
-                  { "$ref": "#/$defs/failureExpected", "properties": { "failureCode": { "pattern": "^CE1_" } } }
+                  { "type": "object", "$ref": "#/$defs/failureExpected", "properties": { "failureCode": { "type": "string", "pattern": "^CE1_" } } }
                 ]
               }
             }
@@ -386,12 +386,12 @@
                 "then": {
                   "oneOf": [{ "required": ["input"] }, { "required": ["inputHex"] }],
                   "not": { "required": ["ce1Hex"] },
-                  "properties": { "expected": { "properties": { "failureCode": { "pattern": "^CANONICAL_RECORD_" } } } }
+                  "properties": { "expected": { "type": "object", "properties": { "failureCode": { "type": "string", "pattern": "^CANONICAL_RECORD_" } } } }
                 },
                 "else": {
                   "required": ["ce1Hex"],
                   "not": { "anyOf": [{ "required": ["input"] }, { "required": ["inputHex"] }] },
-                  "properties": { "expected": { "properties": { "failureCode": { "pattern": "^CE1_" } } } }
+                  "properties": { "expected": { "type": "object", "properties": { "failureCode": { "type": "string", "pattern": "^CE1_" } } } }
                 }
               }
             ]

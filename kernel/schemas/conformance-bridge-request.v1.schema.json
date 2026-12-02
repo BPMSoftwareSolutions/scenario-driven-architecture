@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/conformance-bridge-request.v1.schema.json",
+  "title": "Conformance bridge request",
+  "description": "One line of newline-delimited JSON the conformance driver writes to a target's bridge. invoke asks the bridge to resolve the operation through its conformance bindings and call it with the input, creating the named instance first (with the configuration) when the operation is a factory. release ends an instance. The bridge answers every request exactly once, with the same requestId.",
+  "oneOf": [
+    {
+      "title": "invoke",
+      "type": "object",
+      "required": ["requestId", "operation", "instance", "input"],
+      "additionalProperties": false,
+      "properties": {
+        "requestId": { "$ref": "#/$defs/requestId" },
+        "operation": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$" },
+        "instance": { "type": "string", "minLength": 1 },
+        "configuration": {},
+        "input": {}
+      }
+    },
+    {
+      "title": "release",
+      "type": "object",
+      "required": ["requestId", "release"],
+      "additionalProperties": false,
+      "properties": {
+        "requestId": { "$ref": "#/$defs/requestId" },
+        "release": { "type": "string", "minLength": 1 }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "requestId": 1,
+      "operation": "sda-semantic-transformation-evaluator.v1",
+      "instance": "conformance/execution-graph/mechanics/length.v1#array-length",
+      "input": { "expression": { "op": "length", "value": { "op": "literal", "value": [1, 2, 3] } }, "scope": {} }
+    },
+    { "requestId": 2, "release": "conformance/execution-graph/mechanics/length.v1#array-length" }
+  ],
+  "$defs": {
+    "requestId": { "type": "integer", "minimum": 1 }
+  }
+}

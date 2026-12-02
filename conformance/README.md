@@ -1,58 +1,53 @@
 # Scenario Kernel Conformance
 
-Shared conformance test corpus and canonical results.
+The test suite as data. Contracts and declared vectors are the authority; the
+code here only hands data to them. Policy, rules and register:
+[docs/testing.md](../docs/testing.md).
 
-## Purpose
+## The machinery
 
-This directory owns the canonical test vectors and expected outcomes for all Scenario Kernel implementations, regardless of language.
+| Path | What it is | Contract |
+| --- | --- | --- |
+| [manifest.json](manifest.json) | Names the machinery's own contracts, the schema sets, every governed document with its contract, where suites and bindings live, the observed contracts and the closed directories | `conformance-manifest.v1` |
+| suites (the manifest's `suites` locations) | One declared operation held to its vectors; each vector is a sequence of steps with exact declared outcomes and any rulings in `decisions` | `conformance-suite.v1` |
+| [bindings/](bindings) | One document per target: how its bridge is built and started, and each operation as a provider resolution profile (ADR-0016) with its call's arguments as data | `conformance-bindings.v1` |
+| [boundaries.json](boundaries.json) | Every architecture boundary's contracts and how each is enforced, plus the ledger of contracts nothing enforces yet | `conformance-boundaries.v1` |
+| [authority.test.mjs](authority.test.mjs) | The authority suite: generic over the manifest, run once for every target | — |
+| [run.mjs](run.mjs) | The driver: runs every suite against one target through its bridge, holds every answer to `conformance-bridge-answer.v1`, compares by the suite's declared comparison | `conformance-bridge-request.v1`, `conformance-bridge-answer.v1` |
 
-## Structure
+Each target owes one bridge, a resolver body: `languages/<language>/conformance/bridge*`.
 
-- **corpus/** - Canonical test scenarios and fixtures
-  - kernel/ - Core kernel conformance cases
-  - scenarios/ - Scenario execution cases
-  - transitions/ - State transition cases
-  - execution/ - Execution semantics cases
-  - rejection/ - Invalid/rejection cases
-
-- **expectations/** - Expected behavior specifications
-- **canonical-results/** - Reference results for comparison
-- **manifests/** - Conformance manifests and declarations
-
-## Usage
-
-Each language implementation runs its conformance test runner against fixtures in this corpus:
-
-```
-            shared corpus
-                 │
-     ┌───────────┼───────────┬──────────┐
-     ↓           ↓           ↓          ↓
-    C#          Node      Python      Java
-     │           │          │          │
-     └───────────┴──────────┴──────────┘
-                    │
-              same results
+```bash
+node --test conformance/authority.test.mjs
+node conformance/run.mjs --target <csharp|node|python|java|go|cpp> [--suite <text>]
 ```
 
-## Fixture Format
+Adding a kernel behavior is a suite document and a binding entry per target,
+never a per-language test file. A document under a closed directory needs a
+manifest source naming its contract.
 
-All fixtures are JSON or JSON Schema following the canonical kernel schemas.
+## Binding an operation
 
-Example structure:
-```
-scenarios/
-  ├── basic-execution.json
-  ├── child-scenario.json
-  ├── invalid-input.json
-  ├── invalid-outcome.json
-  └── incompatible-transition.json
-```
+A binding is the operation's provider profile plus how a step reaches it, all data:
+
+| Member | Meaning |
+| --- | --- |
+| `providerModule`, `providerExport` | The target's own addressing: module and export (node), module and function (python, dotted for a class member), type and method (csharp, java), a registered function (go, cpp) |
+| `arguments`, `factoryArguments` | Positional arguments: `{from: "input" | "configuration", path?}` or `{literal}`, optionally with `encoding` `utf-8`, `json-text` or `base64` when the call takes bytes |
+| `factory`, `construct` | The export creates the vector's instance once (as a constructor with `construct`); steps call the instance |
+| `initialize` | A member of the instance called once, before the first step |
+| `invoke` | The member of the instance each step calls |
+| `effectClassification` | `pure` makes every bridge fault `ARGUMENT_MUTATED` if the call changed its arguments |
+
+A suite names large or pinned data instead of copying it: `documents` declares
+files (as JSON, or `base64` bytes), text fragments and merge-patch variants, and
+`{"$document": name, "path"?}` stands for one anywhere in a configuration, input
+or expected value. Refusals compare by `code`, by the whole `message`, or `any`.
 
 ## Admitted conformance tools
 
-- **execution-graph/** — the cross-language mechanic/graph conformance runner
-  (`run-mechanic-conformance.mjs`) and its evaluator bridges.
+- **execution-graph/** — graph fixtures and the 38 mechanic suites
+  (`mechanics/*.v1`), run by the driver above.
 - **projected-testimony/** — `verify-projected-testimony.mjs`: runs an estate's
   committed projected bodies on a declared fixture and checks the projected
   testimony closure criteria (timing fields, `observedPathDigest`,
@@ -81,11 +76,3 @@ it to the K030 resolver-boundary vocabulary scan even though it must name the
 estate capabilities it drives. It now reads the resolver floor through explicit
 relative imports and stays runnable as
 `node conformance/timing-coherence/timing-coherence.mjs [--receipt-dir DIR]`.
-
-## Adding Tests
-
-When adding conformance tests:
-1. Define in language-neutral JSON format in the corpus
-2. Record expected result in canonical-results
-3. Update manifests to track coverage
-4. Ensure all implementations pass

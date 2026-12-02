@@ -175,27 +175,34 @@ public static class DeclaredProviderResolver
             scope[name] = value;
         }
 
+        // Every bound resource is released, in reverse order, whether the
+        // program completes or refuses part way through.
         var releases = new List<(string Name, JsonObject Instruction)>();
-        foreach (var node in operation["program"] as JsonArray ?? new JsonArray())
+        try
         {
-            if (node is not JsonObject instruction) continue;
-            var invocation = instruction["invocation"]?.GetValue<string>()
-                ?? throw new InvalidOperationException("DECLARED_PROVIDER_INVOCATION_MISSING");
-            var arguments = EvaluateArguments(instruction["arguments"], scope, input);
-            var value = await InvokeAsync(invocation, arguments, type, scope, instruction, cancellationToken);
-            if (instruction["bind"]?.GetValue<string>() is { Length: > 0 } bind)
+            foreach (var node in operation["program"] as JsonArray ?? new JsonArray())
             {
-                scope[bind] = value;
-                if (instruction["release"] is JsonObject release) releases.Add((bind, release));
+                if (node is not JsonObject instruction) continue;
+                var invocation = instruction["invocation"]?.GetValue<string>()
+                    ?? throw new InvalidOperationException("DECLARED_PROVIDER_INVOCATION_MISSING");
+                var arguments = EvaluateArguments(instruction["arguments"], scope, input);
+                var value = await InvokeAsync(invocation, arguments, type, scope, instruction, cancellationToken);
+                if (instruction["bind"]?.GetValue<string>() is { Length: > 0 } bind)
+                {
+                    scope[bind] = value;
+                    if (instruction["release"] is JsonObject release) releases.Add((bind, release));
+                }
             }
         }
-
-        for (var index = releases.Count - 1; index >= 0; index--)
+        finally
         {
-            var (_, release) = releases[index];
-            var releaseInvocation = release["invocation"]?.GetValue<string>()
-                ?? throw new InvalidOperationException("DECLARED_PROVIDER_RELEASE_MISSING");
-            await InvokeAsync(releaseInvocation, new List<object?>(), type, scope, release, cancellationToken);
+            for (var index = releases.Count - 1; index >= 0; index--)
+            {
+                var (_, release) = releases[index];
+                var releaseInvocation = release["invocation"]?.GetValue<string>()
+                    ?? throw new InvalidOperationException("DECLARED_PROVIDER_RELEASE_MISSING");
+                await InvokeAsync(releaseInvocation, new List<object?>(), type, scope, release, cancellationToken);
+            }
         }
 
         var result = operation["result"] as JsonObject;

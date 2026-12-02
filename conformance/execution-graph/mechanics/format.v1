@@ -1,10 +1,19 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/format.v1",
-  "mechanicId": "format",
-  "meaning": "Substitute evaluated values into a declared template.",
-  "authoringNote": null,
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/format.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "format",
+    "meaning": "Substitute evaluated values into a declared template.",
+    "authoringNote": null
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [
     {
       "id": "primitive-values-only",
@@ -23,165 +32,228 @@
   ],
   "vectors": [
     {
-      "label": "single placeholder",
-      "expression": {
-        "op": "format",
-        "template": "{a}",
-        "values": {
-          "a": {
-            "op": "literal",
-            "value": "x"
-          }
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "x"
-      }
-    },
-    {
-      "label": "repeated placeholder",
-      "expression": {
-        "op": "format",
-        "template": "{a}{a}",
-        "values": {
-          "a": {
-            "op": "literal",
-            "value": "x"
-          }
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "xx"
-      }
-    },
-    {
-      "label": "two placeholders",
-      "expression": {
-        "op": "format",
-        "template": "{a}/{b}",
-        "values": {
-          "a": {
-            "op": "literal",
-            "value": "x"
+      "vectorId": "single-placeholder",
+      "purpose": "single placeholder",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "format",
+              "template": "{a}",
+              "values": {
+                "a": {
+                  "op": "literal",
+                  "value": "x"
+                }
+              }
+            },
+            "scope": {}
           },
-          "b": {
-            "op": "literal",
-            "value": "y"
-          }
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "x/y"
-      }
-    },
-    {
-      "label": "absent renders as null",
-      "expression": {
-        "op": "format",
-        "template": "{a}",
-        "values": {
-          "a": {
-            "op": "literal",
-            "value": null
-          }
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "null"
-      }
-    },
-    {
-      "label": "boolean coercion",
-      "expression": {
-        "op": "format",
-        "template": "{a}",
-        "values": {
-          "a": {
-            "op": "literal",
-            "value": true
-          }
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "true"
-      }
-    },
-    {
-      "label": "number coercion",
-      "expression": {
-        "op": "format",
-        "template": "{a}",
-        "values": {
-          "a": {
-            "op": "literal",
-            "value": 1.5
-          }
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "1.5"
-      }
-    },
-    {
-      "label": "unused placeholder is literal",
-      "expression": {
-        "op": "format",
-        "template": "{a}{b}",
-        "values": {
-          "a": {
-            "op": "literal",
+          "expected": {
             "value": "x"
           }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "x{b}"
-      }
+      ]
     },
     {
-      "label": "a substituted value is not re-substituted",
-      "expression": {
-        "op": "format",
-        "template": "{a}/{b}",
-        "values": {
-          "a": {
-            "op": "literal",
-            "value": "{b}"
+      "vectorId": "repeated-placeholder",
+      "purpose": "repeated placeholder",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "format",
+              "template": "{a}{a}",
+              "values": {
+                "a": {
+                  "op": "literal",
+                  "value": "x"
+                }
+              }
+            },
+            "scope": {}
           },
-          "b": {
-            "op": "literal",
-            "value": "B"
+          "expected": {
+            "value": "xx"
           }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "B/B"
-      }
+      ]
     },
     {
-      "label": "composite value not admitted",
-      "expression": {
-        "op": "format",
-        "template": "{a}",
-        "values": {
-          "a": {
-            "op": "literal",
-            "value": {}
+      "vectorId": "two-placeholders",
+      "purpose": "two placeholders",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "format",
+              "template": "{a}/{b}",
+              "values": {
+                "a": {
+                  "op": "literal",
+                  "value": "x"
+                },
+                "b": {
+                  "op": "literal",
+                  "value": "y"
+                }
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "x/y"
           }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "notAdmitted": "OPERAND_NOT_PRIMITIVE"
-      }
+      ]
+    },
+    {
+      "vectorId": "absent-renders-as-null",
+      "purpose": "absent renders as null",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "format",
+              "template": "{a}",
+              "values": {
+                "a": {
+                  "op": "literal",
+                  "value": null
+                }
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "null"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "boolean-coercion",
+      "purpose": "boolean coercion",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "format",
+              "template": "{a}",
+              "values": {
+                "a": {
+                  "op": "literal",
+                  "value": true
+                }
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "true"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "number-coercion",
+      "purpose": "number coercion",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "format",
+              "template": "{a}",
+              "values": {
+                "a": {
+                  "op": "literal",
+                  "value": 1.5
+                }
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "1.5"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "unused-placeholder-is-literal",
+      "purpose": "unused placeholder is literal",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "format",
+              "template": "{a}{b}",
+              "values": {
+                "a": {
+                  "op": "literal",
+                  "value": "x"
+                }
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "x{b}"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-substituted-value-is-not-re-substituted",
+      "purpose": "a substituted value is not re-substituted",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "format",
+              "template": "{a}/{b}",
+              "values": {
+                "a": {
+                  "op": "literal",
+                  "value": "{b}"
+                },
+                "b": {
+                  "op": "literal",
+                  "value": "B"
+                }
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "B/B"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "composite-value-not-admitted",
+      "purpose": "composite value not admitted",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "format",
+              "template": "{a}",
+              "values": {
+                "a": {
+                  "op": "literal",
+                  "value": {}
+                }
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "refusal": "OPERAND_NOT_PRIMITIVE"
+          }
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,952 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-boundaries.v1.schema.json",
+  "boundaries": [
+    {
+      "id": "conformance-machinery",
+      "authority": "docs/testing.md",
+      "statement": "The test suite is data: a manifest binds every governed document to its contract, suites hold declared operations to their vectors, and each target binds operations as provider profiles and answers through one bridge protocol.",
+      "contracts": [
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/conformance-manifest.v1.schema.json",
+          "enforcedBy": [
+            "protocol"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+          "enforcedBy": [
+            "protocol"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+          "enforcedBy": [
+            "protocol"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/conformance-boundaries.v1.schema.json",
+          "enforcedBy": [
+            "protocol"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/conformance-bridge-request.v1.schema.json",
+          "enforcedBy": [
+            "protocol"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/conformance-bridge-answer.v1.schema.json",
+          "enforcedBy": [
+            "protocol"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "provider-profile-and-generic-resolver",
+      "authority": "docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md",
+      "statement": "A provider is named by a profile (identity, target language, module and export, factory) and turned into an instance by the generic resolver of each language.",
+      "contracts": [
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/provider-resolution-profile.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://scenario-driven-architecture.dev/schemas/node-mechanic-registration-authority.v1.schema.json",
+          "enforcedBy": [
+            "source"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/host-credential-authority.v1.schema.json",
+          "enforcedBy": [
+            "source"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "declared-mechanics",
+      "authority": "docs/decisions/0018-no-code-platform-only-language-resolvers.md",
+      "statement": "Platform behavior is declared mechanics interpreted by each language resolver: the mechanics and their transformation grammar are data, and every target answers the same vectors.",
+      "contracts": [
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/mechanic-authority.v1.schema.json",
+          "enforcedBy": [
+            "source"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json",
+          "enforcedBy": [
+            "suite-contract"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-authority.v1.schema.json",
+          "enforcedBy": [
+            "source",
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/semantic-primitives.v1.schema.json",
+          "enforcedBy": [
+            "reference"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/sej-migration-obligation.v1.schema.json",
+          "enforcedBy": [
+            "source"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-bundle.v1.schema.json",
+          "enforcedBy": [
+            "source"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-profile.v1.schema.json",
+          "enforcedBy": [
+            "source"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unenforced-contracts",
+      "authority": "docs/testing.md",
+      "statement": "Recorded debt: contracts no source, suite, observation or reference enforces yet. An entry leaves when its suite, source or observation lands, or when the contract is retired; the ledger only shrinks.",
+      "contracts": [
+        {
+          "schema": "alignment-evaluation.v1",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "capability-candidate-bundle.v1",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "capability-candidate-receipt.v1",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "declared-change.v1",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "governed-tool-call.v1",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "governed-tool-result.v1",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/enterprise/execution-request.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/enterprise/orchestration-event.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/enterprise/orchestration-event.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/enterprise/physical-execution-policy.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/enterprise/policy-decision.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/enterprise/provider-profile.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/enterprise/provider-profile.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/enterprise/release-admission.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/enterprise/sda-capability-bundle.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/authority-source-inspection-profile.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/bind-path-input.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/bind-path-outcome.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/capability-interface-authority.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/capability.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/capability.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/capability.v3.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/cell-execution-protocol.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/cell-execution-testimony.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/cli-application-binding.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/cli-invocation-contract.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/cli-invocation-request.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-capability-fixtures.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-conformance-query-authority.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-execution-authorities.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-execution-authorities.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-experience-closure.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-interface-authority.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-platform-mechanic-resolution.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-projection-authorities.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-projection-equivalence-authority.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-projection-equivalence.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-query-catalog-conformance.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-telemetry-authority.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-authority-identity.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-authority.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-claimant-implementation.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-claimant-native-admission-evidence.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-embodiment-capability-catalog.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-experience-coverage.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-object-model.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-parity-evidence.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-presentation-testimony.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-projection-profile.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-structural-testimony.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-testimony.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-vector.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-ui-wiring-conformance.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/consumer-workspace-authority.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/declared-read-request.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/declared-read-result.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/delivery-crossings.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/delivery-observation.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/delivery-part.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/detached-delivery-request.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/edge-execution-testimony.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-cell.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-display-entry.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-edge.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-graph-captured.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-graph-realization-overlay.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-pattern.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/execution-topology-conformance.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/fractal-execution-carrier.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/gherkin-binding.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/graph-symbol-table.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/host-invocation-answer.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/host-invocation-request.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/host-invocation.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/inspectable-query-catalog.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/interface-binding.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/interface-binding.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/kernel-acceptance-decision.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/kernel-canonical-encoding-conformance.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/language-binding.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/language-execution-graph-conformance.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/language-target-registration.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/native-runtime-boundary.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/nested-capability-invocation.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/observation-binding.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/observation-stream-frame.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/persistence-provider-authority.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/projected-artifact-mechanical-sterility.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/promised-experience.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/promised-experience.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/provider-requirements-request.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/provider-requirements.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/resolved-command.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/responsibility-provider-binding.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/responsibility-provider-binding.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-event.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-event.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-evidence.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution-observation.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution-observation.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution-request.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution-vector-expectation.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution-vector-fixture.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-execution.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-input.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-kernel-capability-contract.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-kernel-execution-closure.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-kernel-execution-vector-projection-conformance.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-kernel-execution-vector.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-kernel-implementation-conformance.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-kernel-language-projection-profile.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-kernel-projection-conformance.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-kernel.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-obligation.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-outcome.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-outcome.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-responsibility.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-transition.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario-transition.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/scenario.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/schema-admission-outcome.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/schema-admission-request.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/sda-kernel-boot-data-access-authority.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/sda-kernel-command-operations.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/sda-language-mechanic-profile-resolution.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/sda-platform-capability-catalog.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/sda-platform-mechanic-parity.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/sda-semantic-execution-graph.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/sda-semantic-execution-graph.v2.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/target-toolchain-profile.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/kernel/user-story.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.dev/projection/projection-authoring-context.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://schemas.scenario-driven.io/consumer-cross-apply-proof-profile.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://sidefx.local/schemas/sfx-kernel-acceptance-suite.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "https://sidefx.local/schemas/sfx-kernel-acceptance.v1.schema.json",
+          "enforcedBy": [
+            "ledger"
+          ]
+        },
+        {
+          "schema": "model-tool-catalog.v1",
+          "enforcedBy": [
+            "ledger"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/provider-resolution-profile.v1.schema.json",
+  "title": "Provider resolution profile",
+  "description": "The ADR-0016 boundary as a contract: the declared identity of a provider and where its target language resolves it (module and export) and whether the export is a factory. The generic resolver of each language turns this declaration into a provider instance. What the module and export name is the target language's own addressing: a module path and export for node, a module and function for python, a type and method for csharp and java, a registered function for go. The profile names no behavior, endpoint, credential or engine.",
+  "type": "object",
+  "$ref": "#/$defs/members",
+  "unevaluatedProperties": false,
+  "examples": [
+    {
+      "providerProfileId": "sda-semantic-transformation-evaluator.v1",
+      "effectClassification": "pure",
+      "providerModule": "runtimes/node/semantic-transformation-evaluator.mjs",
+      "providerExport": "evaluateExpression"
+    },
+    {
+      "providerProfileId": "sda-kernel-observation-filter.v1",
+      "effectClassification": "pure",
+      "providerModule": "src/kernel/bootstrap/command-carrier.mjs",
+      "providerExport": "createObservationFilter",
+      "factory": true
+    }
+  ],
+  "$defs": {
+    "members": {
+      "type": "object",
+      "required": ["providerProfileId", "providerModule", "providerExport"],
+      "properties": {
+        "providerProfileId": {
+          "description": "The declared identity the profile resolves. Stable across languages: every target binds the same identity to its own module and export.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$",
+          "examples": ["sda-semantic-transformation-evaluator.v1"]
+        },
+        "effectClassification": {
+          "description": "Whether invoking the provider observes, effects or does neither.",
+          "enum": ["pure", "observation", "effect"]
+        },
+        "providerModule": {
+          "description": "Where the target language finds the provider: its own addressing, relative to the language root where the language addresses by path.",
+          "type": "string",
+          "minLength": 1,
+          "examples": ["runtimes/node/semantic-transformation-evaluator.mjs"]
+        },
+        "providerExport": {
+          "description": "The export, function or method inside the module that is the provider, or its factory.",
+          "type": "string",
+          "minLength": 1,
+          "examples": ["evaluateExpression"]
+        },
+        "factory": {
+          "description": "True when the export is a factory: invoked once with its configuration, it returns the callable provider instance.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    }
+  }
+}

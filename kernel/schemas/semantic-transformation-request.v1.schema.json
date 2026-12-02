@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json",
+  "title": "Semantic transformation request",
+  "description": "One evaluation of a declared transformation expression in a scope: the input of every target's semantic transformation evaluator. The expression is the transformation authority's expression grammar, so a mechanic no target may be asked to evaluate is one the authority does not admit. Every member of the scope is a named binding (input, root, or a carrier a let or bind-path names).",
+  "type": "object",
+  "required": ["expression", "scope"],
+  "additionalProperties": false,
+  "properties": {
+    "expression": { "$ref": "semantic-transformation-authority.v1.schema.json#/$defs/expression" },
+    "scope": { "type": "object" }
+  },
+  "examples": [
+    {
+      "expression": { "op": "lower-case", "value": { "op": "trim", "value": { "op": "path", "from": "input", "path": "query" } } },
+      "scope": { "input": { "query": "  MIXED-Case  " } }
+    }
+  ]
+}

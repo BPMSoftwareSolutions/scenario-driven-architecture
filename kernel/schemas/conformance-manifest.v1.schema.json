@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/conformance-manifest.v1.schema.json",
+  "title": "Conformance manifest",
+  "description": "The test suite as data. It names the contracts that govern the conformance machinery itself, the schema sets the authority suite compiles, every governed document with the contract that governs it, where the suites live, which kernel emissions are observed, and which directories are closed. Adding a contract is a schema plus an entry here; adding a kernel behavior is a suite document; neither is a test.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "protocol",
+    "schemaSets",
+    "sources",
+    "suites",
+    "bindings",
+    "boundaries",
+    "closedDirectories"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "const": "https://schemas.scenario-driven.dev/kernel/conformance-manifest.v1.schema.json"
+    },
+    "protocol": {
+      "description": "The contracts of the conformance machinery: what a suite, a target's bindings and the boundary registry are, and what a bridge is asked and answers.",
+      "type": "object",
+      "required": [
+        "suite",
+        "bindings",
+        "boundaries",
+        "request",
+        "answer"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "suite": {
+          "type": "string",
+          "format": "uri"
+        },
+        "bindings": {
+          "type": "string",
+          "format": "uri"
+        },
+        "boundaries": {
+          "type": "string",
+          "format": "uri"
+        },
+        "request": {
+          "type": "string",
+          "format": "uri"
+        },
+        "answer": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "schemaSets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/schemaSet"
+      }
+    },
+    "sources": {
+      "description": "Every governed document, and the contract that governs it.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "suites": {
+      "description": "Where the suite documents are. Every file a suite location matches is a suite and satisfies the protocol's suite contract.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/files"
+      }
+    },
+    "bindings": {
+      "description": "Where each target's bindings are. Every file matched satisfies the protocol's bindings contract.",
+      "$ref": "#/$defs/files"
+    },
+    "boundaries": {
+      "description": "The boundary registry document.",
+      "type": "string",
+      "minLength": 1
+    },
+    "observed": {
+      "description": "Contracts the kernel's emissions are held to. A listed contract that a full run never observes fails the run.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "schema",
+          "description"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "format": "uri"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "closedDirectories": {
+      "description": "Directories in which every file the pattern matches is accepted by a source, a suite location or the bindings location, so no such file exists without a contract.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/files"
+      }
+    }
+  },
+  "examples": [
+    {
+      "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-manifest.v1.schema.json",
+      "protocol": {
+        "suite": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+        "bindings": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+        "boundaries": "https://schemas.scenario-driven.dev/kernel/conformance-boundaries.v1.schema.json",
+        "request": "https://schemas.scenario-driven.dev/kernel/conformance-bridge-request.v1.schema.json",
+        "answer": "https://schemas.scenario-driven.dev/kernel/conformance-bridge-answer.v1.schema.json"
+      },
+      "schemaSets": [
+        {
+          "dir": "kernel/schemas",
+          "match": "\\.schema\\.json$",
+          "referenceResolution": "sibling-file"
+        }
+      ],
+      "sources": [],
+      "suites": [
+        {
+          "dir": "conformance/execution-graph/mechanics",
+          "match": "\\.v1$"
+        }
+      ],
+      "bindings": {
+        "dir": "conformance/bindings",
+        "match": "\\.json$"
+      },
+      "boundaries": "conformance/boundaries.json",
+      "observed": [],
+      "closedDirectories": [
+        {
+          "dir": "conformance/execution-graph/mechanics",
+          "match": ".*"
+        }
+      ]
+    }
+  ],
+  "$defs": {
+    "files": {
+      "description": "The files directly inside a repository-relative directory whose names the pattern matches.",
+      "type": "object",
+      "required": [
+        "dir",
+        "match"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "match": {
+          "type": "string",
+          "format": "regex",
+          "minLength": 1
+        }
+      }
+    },
+    "schemaSet": {
+      "type": "object",
+      "required": [
+        "dir",
+        "match",
+        "referenceResolution"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "match": {
+          "type": "string",
+          "format": "regex",
+          "minLength": 1
+        },
+        "referenceResolution": {
+          "description": "identifier: a relative $ref resolves against the referring schema's $id, as JSON Schema states. sibling-file: where no schema carries the identifier so resolved, the reference names the file of that name in the same set, the convention the set's projections already address.",
+          "enum": [
+            "identifier",
+            "sibling-file"
+          ]
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "schema",
+        "description"
+      ],
+      "properties": {
+        "schema": {
+          "type": "string",
+          "format": "uri"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "file"
+          ],
+          "properties": {
+            "schema": true,
+            "description": true,
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "digest": true
+          },
+          "additionalProperties": false
+        },
+        {
+          "required": [
+            "dir",
+            "match"
+          ],
+          "properties": {
+            "schema": true,
+            "description": true,
+            "dir": {
+              "type": "string",
+              "minLength": 1
+            },
+            "match": {
+              "type": "string",
+              "format": "regex",
+              "minLength": 1
+            },
+            "digest": true
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "digest": {
+      "description": "A self-digest every governed file carries: the member holds the digest of the document without that member, computed by the declared method. sha256-sorted-keys-json: \"sha256:\" followed by the lowercase hex SHA-256 of the UTF-8 JSON text of the document without the member, with object members sorted by UTF-16 code unit order at every depth and no insignificant whitespace.",
+      "type": "object",
+      "required": [
+        "member",
+        "method"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "member": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method": {
+          "enum": [
+            "sha256-sorted-keys-json"
+          ]
+        }
+      }
+    }
+  }
+}

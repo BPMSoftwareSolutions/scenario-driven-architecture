@@ -144,68 +144,73 @@ async function createOperationProvider(entry, operation, configuration, context)
         throw new Error("DECLARED_PROVIDER_PARAMETER_SOURCE_UNSUPPORTED:" + String(parameter.source));
       }
     }
+    // Every bound resource is released, in reverse order, whether the
+    // program completes or refuses part way through.
     const releases = [];
-    for (const instruction of Array.isArray(operation.program) ? operation.program : []) {
-      if (!isObject(instruction) || typeof instruction.invocation !== "string") {
-        throw new Error("DECLARED_PROVIDER_INVOCATION_MISSING");
-      }
-      const args = evaluateArguments(instruction.arguments, scope, input);
-      let value;
-      if (instruction.invocation.startsWith("new ")) {
-        const name = instruction.invocation.slice(4).trim();
-        const exportName = entry.export ?? entry.providerExport;
-        if (name !== exportName && name !== exported.name) {
-          throw new Error("DECLARED_PROVIDER_CONSTRUCTOR_MISSING:" + name);
+    try {
+      for (const instruction of Array.isArray(operation.program) ? operation.program : []) {
+        if (!isObject(instruction) || typeof instruction.invocation !== "string") {
+          throw new Error("DECLARED_PROVIDER_INVOCATION_MISSING");
         }
-        value = Reflect.construct(exported, args);
-      } else if (!instruction.invocation.includes(".")) {
-        value = exported(...args);
-        if (instruction.await === true) value = await value;
-      } else {
-        const segments = instruction.invocation.split(".");
-        if (segments.length < 2) throw new Error("DECLARED_PROVIDER_INVOCATION_INVALID:" + instruction.invocation);
-        let current = scope[segments[0]];
-        if (current === undefined || current === null) throw new Error("DECLARED_PROVIDER_TARGET_MISSING:" + segments[0]);
-        for (let index = 1; index < segments.length; index += 1) {
-          const segment = segments[index];
-          if (index + 1 < segments.length && segments[index + 1] === "$write") {
-            current[segment] = args[0];
-            value = args[0];
-            break;
+        const args = evaluateArguments(instruction.arguments, scope, input);
+        let value;
+        if (instruction.invocation.startsWith("new ")) {
+          const name = instruction.invocation.slice(4).trim();
+          const exportName = entry.export ?? entry.providerExport;
+          if (name !== exportName && name !== exported.name) {
+            throw new Error("DECLARED_PROVIDER_CONSTRUCTOR_MISSING:" + name);
           }
-          if (segment === "$computed") {
-            if (segments[index + 1] !== "$read") throw new Error("DECLARED_PROVIDER_COMPUTED_INVOCATION_INVALID:" + instruction.invocation);
-            const selector = evaluate(instruction.selector, scope, input);
-            value = readComputed(current, selector);
-            break;
-          }
-          if (index === segments.length - 1) {
-            if (typeof current[segment] !== "function") throw new Error("DECLARED_PROVIDER_METHOD_MISSING:" + segment);
-            value = current[segment](...args);
-            if (instruction.await === true) value = await value;
-            break;
-          }
-          current = current[segment];
-        }
-      }
-      if (typeof instruction.bind === "string" && instruction.bind.length > 0) {
-        scope[instruction.bind] = value;
-        if (isObject(instruction.release)) releases.push([instruction.bind, instruction.release]);
-      }
-    }
-    for (let index = releases.length - 1; index >= 0; index -= 1) {
-      const [name, release] = releases[index];
-      const segments = String(release.invocation).split(".");
-      let current = name === undefined ? undefined : scope[name];
-      for (let segmentIndex = 1; segmentIndex < segments.length; segmentIndex += 1) {
-        const segment = segments[segmentIndex];
-        if (segmentIndex === segments.length - 1) {
-          if (current && typeof current[segment] === "function") {
-            let result = current[segment]();
-            if (release.await === true) result = await result;
-          }
+          value = Reflect.construct(exported, args);
+        } else if (!instruction.invocation.includes(".")) {
+          value = exported(...args);
+          if (instruction.await === true) value = await value;
         } else {
-          current = current?.[segment];
+          const segments = instruction.invocation.split(".");
+          if (segments.length < 2) throw new Error("DECLARED_PROVIDER_INVOCATION_INVALID:" + instruction.invocation);
+          let current = scope[segments[0]];
+          if (current === undefined || current === null) throw new Error("DECLARED_PROVIDER_TARGET_MISSING:" + segments[0]);
+          for (let index = 1; index < segments.length; index += 1) {
+            const segment = segments[index];
+            if (index + 1 < segments.length && segments[index + 1] === "$write") {
+              current[segment] = args[0];
+              value = args[0];
+              break;
+            }
+            if (segment === "$computed") {
+              if (segments[index + 1] !== "$read") throw new Error("DECLARED_PROVIDER_COMPUTED_INVOCATION_INVALID:" + instruction.invocation);
+              const selector = evaluate(instruction.selector, scope, input);
+              value = readComputed(current, selector);
+              break;
+            }
+            if (index === segments.length - 1) {
+              if (typeof current[segment] !== "function") throw new Error("DECLARED_PROVIDER_METHOD_MISSING:" + segment);
+              value = current[segment](...args);
+              if (instruction.await === true) value = await value;
+              break;
+            }
+            current = current[segment];
+          }
+        }
+        if (typeof instruction.bind === "string" && instruction.bind.length > 0) {
+          scope[instruction.bind] = value;
+          if (isObject(instruction.release)) releases.push([instruction.bind, instruction.release]);
+        }
+      }
+    } finally {
+      for (let index = releases.length - 1; index >= 0; index -= 1) {
+        const [name, release] = releases[index];
+        const segments = String(release.invocation).split(".");
+        let current = name === undefined ? undefined : scope[name];
+        for (let segmentIndex = 1; segmentIndex < segments.length; segmentIndex += 1) {
+          const segment = segments[segmentIndex];
+          if (segmentIndex === segments.length - 1) {
+            if (current && typeof current[segment] === "function") {
+              let result = current[segment]();
+              if (release.await === true) result = await result;
+            }
+          } else {
+            current = current?.[segment];
+          }
         }
       }
     }

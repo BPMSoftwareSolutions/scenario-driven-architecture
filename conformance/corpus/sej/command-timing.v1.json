@@ -1,216 +1,435 @@
 {
-  "corpusType": "sej-conformance-corpus.v1",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/corpus/sej/command-timing.v1",
+  "operation": "sda-kernel-sej-program.v1",
+  "subject": {
+    "corpusType": "sej-conformance-corpus.v1"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "profile": {
+      "file": "kernel/semantic-authority/consumer/sej-pure-profile.v1.json"
+    },
+    "authority": {
+      "file": "kernel/semantic-authority/consumer/command-timing.sej.v1.json"
+    }
+  },
+  "configurations": {
+    "pinned": {
+      "authority": {
+        "$document": "authority"
+      },
+      "profile": {
+        "$document": "profile"
+      }
+    }
+  },
   "vectors": [
     {
-      "id": "observe",
-      "entry": "enabled",
-      "input": {
-        "positionals": [
-          "capability",
-          "observe"
-        ],
-        "trace": false,
-        "environment": false,
-        "help": false
+      "vectorId": "observe",
+      "purpose": "observe",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": true
+      "steps": [
+        {
+          "input": {
+            "entry": "enabled",
+            "input": {
+              "positionals": [
+                "capability",
+                "observe"
+              ],
+              "trace": false,
+              "environment": false,
+              "help": false
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
     },
     {
-      "id": "ordinary",
-      "entry": "enabled",
-      "input": {
-        "positionals": [
-          "capability",
-          "invoke"
-        ],
-        "trace": false,
-        "environment": false,
-        "help": false
+      "vectorId": "ordinary",
+      "purpose": "ordinary",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": false
+      "steps": [
+        {
+          "input": {
+            "entry": "enabled",
+            "input": {
+              "positionals": [
+                "capability",
+                "invoke"
+              ],
+              "trace": false,
+              "environment": false,
+              "help": false
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
     },
     {
-      "id": "input-observe",
-      "entry": "enabled",
-      "input": {
-        "positionals": [
-          "capability",
-          "invoke",
-          "subject"
-        ],
-        "trace": false,
-        "environment": false,
-        "help": false
+      "vectorId": "input-observe",
+      "purpose": "input observe",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": false
+      "steps": [
+        {
+          "input": {
+            "entry": "enabled",
+            "input": {
+              "positionals": [
+                "capability",
+                "invoke",
+                "subject"
+              ],
+              "trace": false,
+              "environment": false,
+              "help": false
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
     },
     {
-      "id": "explicit-trace",
-      "entry": "enabled",
-      "input": {
-        "positionals": [],
-        "trace": true,
-        "environment": false,
-        "help": false
+      "vectorId": "explicit-trace",
+      "purpose": "explicit trace",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": true
+      "steps": [
+        {
+          "input": {
+            "entry": "enabled",
+            "input": {
+              "positionals": [],
+              "trace": true,
+              "environment": false,
+              "help": false
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
     },
     {
-      "id": "environment",
-      "entry": "enabled",
-      "input": {
-        "positionals": [],
-        "trace": false,
-        "environment": true,
-        "help": false
+      "vectorId": "environment",
+      "purpose": "environment",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": true
+      "steps": [
+        {
+          "input": {
+            "entry": "enabled",
+            "input": {
+              "positionals": [],
+              "trace": false,
+              "environment": true,
+              "help": false
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
     },
     {
-      "id": "help",
-      "entry": "enabled",
-      "input": {
-        "positionals": [
-          "capability",
-          "observe"
-        ],
-        "trace": true,
-        "environment": true,
-        "help": true
+      "vectorId": "help",
+      "purpose": "help",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": false
+      "steps": [
+        {
+          "input": {
+            "entry": "enabled",
+            "input": {
+              "positionals": [
+                "capability",
+                "observe"
+              ],
+              "trace": true,
+              "environment": true,
+              "help": true
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
     },
     {
-      "id": "started",
-      "entry": "render-event",
-      "input": {
-        "phase": "database.connect",
-        "status": "started",
-        "elapsedMilliseconds": 12.5,
-        "durationMilliseconds": 10,
-        "selfMilliseconds": 2.5
+      "vectorId": "started",
+      "purpose": "started",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": "TIMING +12.5 ms database.connect started"
+      "steps": [
+        {
+          "input": {
+            "entry": "render-event",
+            "input": {
+              "phase": "database.connect",
+              "status": "started",
+              "elapsedMilliseconds": 12.5,
+              "durationMilliseconds": 10,
+              "selfMilliseconds": 2.5
+            }
+          },
+          "expected": {
+            "value": "TIMING +12.5 ms database.connect started"
+          }
+        }
+      ]
     },
     {
-      "id": "completed",
-      "entry": "render-event",
-      "input": {
-        "phase": "database.connect",
-        "status": "completed",
-        "elapsedMilliseconds": 12.5,
-        "durationMilliseconds": 10,
-        "selfMilliseconds": 2.5
+      "vectorId": "completed",
+      "purpose": "completed",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": "TIMING +12.5 ms database.connect completed: 10 ms (self 2.5 ms)"
+      "steps": [
+        {
+          "input": {
+            "entry": "render-event",
+            "input": {
+              "phase": "database.connect",
+              "status": "completed",
+              "elapsedMilliseconds": 12.5,
+              "durationMilliseconds": 10,
+              "selfMilliseconds": 2.5
+            }
+          },
+          "expected": {
+            "value": "TIMING +12.5 ms database.connect completed: 10 ms (self 2.5 ms)"
+          }
+        }
+      ]
     },
     {
-      "id": "failed",
-      "entry": "render-event",
-      "input": {
-        "phase": "database.connect",
-        "status": "failed",
-        "elapsedMilliseconds": 12.5,
-        "durationMilliseconds": 10,
-        "selfMilliseconds": 2.5
+      "vectorId": "failed",
+      "purpose": "failed",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": "TIMING +12.5 ms database.connect failed: 10 ms (self 2.5 ms)"
+      "steps": [
+        {
+          "input": {
+            "entry": "render-event",
+            "input": {
+              "phase": "database.connect",
+              "status": "failed",
+              "elapsedMilliseconds": 12.5,
+              "durationMilliseconds": 10,
+              "selfMilliseconds": 2.5
+            }
+          },
+          "expected": {
+            "value": "TIMING +12.5 ms database.connect failed: 10 ms (self 2.5 ms)"
+          }
+        }
+      ]
     },
     {
-      "id": "cancelled",
-      "entry": "render-event",
-      "input": {
-        "phase": "database.connect",
-        "status": "cancelled",
-        "elapsedMilliseconds": 12.5,
-        "durationMilliseconds": 10,
-        "selfMilliseconds": 2.5
+      "vectorId": "cancelled",
+      "purpose": "cancelled",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": "TIMING +12.5 ms database.connect cancelled: 10 ms (self 2.5 ms)"
+      "steps": [
+        {
+          "input": {
+            "entry": "render-event",
+            "input": {
+              "phase": "database.connect",
+              "status": "cancelled",
+              "elapsedMilliseconds": 12.5,
+              "durationMilliseconds": 10,
+              "selfMilliseconds": 2.5
+            }
+          },
+          "expected": {
+            "value": "TIMING +12.5 ms database.connect cancelled: 10 ms (self 2.5 ms)"
+          }
+        }
+      ]
     },
     {
-      "id": "summary-root",
-      "entry": "render-console",
-      "input": {
-        "phase": "kernel-command",
-        "parentSpanId": null,
-        "status": "completed",
-        "elapsedMilliseconds": 12.5,
-        "durationMilliseconds": 10,
-        "selfMilliseconds": 2.5,
-        "presentation": "summary"
+      "vectorId": "summary-root",
+      "purpose": "summary root",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": "TIMING kernel 10 ms (completed)"
+      "steps": [
+        {
+          "input": {
+            "entry": "render-console",
+            "input": {
+              "phase": "kernel-command",
+              "parentSpanId": null,
+              "status": "completed",
+              "elapsedMilliseconds": 12.5,
+              "durationMilliseconds": 10,
+              "selfMilliseconds": 2.5,
+              "presentation": "summary"
+            }
+          },
+          "expected": {
+            "value": "TIMING kernel 10 ms (completed)"
+          }
+        }
+      ]
     },
     {
-      "id": "summary-child",
-      "entry": "render-console",
-      "input": {
-        "phase": "kernel-command",
-        "parentSpanId": 1,
-        "status": "completed",
-        "elapsedMilliseconds": 12.5,
-        "durationMilliseconds": 10,
-        "selfMilliseconds": 2.5,
-        "presentation": "summary"
+      "vectorId": "summary-child",
+      "purpose": "summary child",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": null
+      "steps": [
+        {
+          "input": {
+            "entry": "render-console",
+            "input": {
+              "phase": "kernel-command",
+              "parentSpanId": 1,
+              "status": "completed",
+              "elapsedMilliseconds": 12.5,
+              "durationMilliseconds": 10,
+              "selfMilliseconds": 2.5,
+              "presentation": "summary"
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
     },
     {
-      "id": "summary-start",
-      "entry": "render-console",
-      "input": {
-        "phase": "kernel-command",
-        "parentSpanId": null,
-        "status": "started",
-        "elapsedMilliseconds": 12.5,
-        "durationMilliseconds": 10,
-        "selfMilliseconds": 2.5,
-        "presentation": "summary"
+      "vectorId": "summary-start",
+      "purpose": "summary start",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": null
+      "steps": [
+        {
+          "input": {
+            "entry": "render-console",
+            "input": {
+              "phase": "kernel-command",
+              "parentSpanId": null,
+              "status": "started",
+              "elapsedMilliseconds": 12.5,
+              "durationMilliseconds": 10,
+              "selfMilliseconds": 2.5,
+              "presentation": "summary"
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
     },
     {
-      "id": "quiet-root",
-      "entry": "render-console",
-      "input": {
-        "phase": "kernel-command",
-        "parentSpanId": null,
-        "status": "completed",
-        "elapsedMilliseconds": 12.5,
-        "durationMilliseconds": 10,
-        "selfMilliseconds": 2.5,
-        "presentation": "quiet"
+      "vectorId": "quiet-root",
+      "purpose": "quiet root",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": null
+      "steps": [
+        {
+          "input": {
+            "entry": "render-console",
+            "input": {
+              "phase": "kernel-command",
+              "parentSpanId": null,
+              "status": "completed",
+              "elapsedMilliseconds": 12.5,
+              "durationMilliseconds": 10,
+              "selfMilliseconds": 2.5,
+              "presentation": "quiet"
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
     },
     {
-      "id": "machine-no-human",
-      "entry": "render-console",
-      "input": {
-        "phase": "kernel-command",
-        "parentSpanId": null,
-        "status": "completed",
-        "elapsedMilliseconds": 12.5,
-        "durationMilliseconds": 10,
-        "selfMilliseconds": 2.5,
-        "presentation": "machine"
+      "vectorId": "machine-no-human",
+      "purpose": "machine no human",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": null
+      "steps": [
+        {
+          "input": {
+            "entry": "render-console",
+            "input": {
+              "phase": "kernel-command",
+              "parentSpanId": null,
+              "status": "completed",
+              "elapsedMilliseconds": 12.5,
+              "durationMilliseconds": 10,
+              "selfMilliseconds": 2.5,
+              "presentation": "machine"
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
     },
     {
-      "id": "detail-root",
-      "entry": "render-console",
-      "input": {
-        "phase": "kernel-command",
-        "parentSpanId": null,
-        "status": "completed",
-        "elapsedMilliseconds": 12.5,
-        "durationMilliseconds": 10,
-        "selfMilliseconds": 2.5,
-        "presentation": "detail"
+      "vectorId": "detail-root",
+      "purpose": "detail root",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": "TIMING +12.5 ms kernel-command completed: 10 ms (self 2.5 ms)"
+      "steps": [
+        {
+          "input": {
+            "entry": "render-console",
+            "input": {
+              "phase": "kernel-command",
+              "parentSpanId": null,
+              "status": "completed",
+              "elapsedMilliseconds": 12.5,
+              "durationMilliseconds": 10,
+              "selfMilliseconds": 2.5,
+              "presentation": "detail"
+            }
+          },
+          "expected": {
+            "value": "TIMING +12.5 ms kernel-command completed: 10 ms (self 2.5 ms)"
+          }
+        }
+      ]
     }
   ]
 }

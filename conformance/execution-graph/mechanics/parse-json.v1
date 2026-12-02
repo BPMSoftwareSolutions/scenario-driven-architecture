@@ -1,10 +1,19 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/parse-json.v1",
-  "mechanicId": "parse-json",
-  "meaning": "Parse JSON text into a value.",
-  "authoringNote": null,
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/parse-json.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "parse-json",
+    "meaning": "Parse JSON text into a value.",
+    "authoringNote": null
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [
     {
       "id": "unparsable-is-rejected",
@@ -16,78 +25,113 @@
   ],
   "vectors": [
     {
-      "label": "object",
-      "expression": {
-        "op": "parse-json",
-        "value": {
-          "op": "literal",
-          "value": "{\"a\":1}"
+      "vectorId": "object",
+      "purpose": "object",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "parse-json",
+              "value": {
+                "op": "literal",
+                "value": "{\"a\":1}"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": {
+              "a": 1
+            }
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": {
-          "a": 1
-        }
-      }
+      ]
     },
     {
-      "label": "array",
-      "expression": {
-        "op": "parse-json",
-        "value": {
-          "op": "literal",
-          "value": "[1]"
+      "vectorId": "array",
+      "purpose": "array",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "parse-json",
+              "value": {
+                "op": "literal",
+                "value": "[1]"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": [
+              1
+            ]
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": [
-          1
-        ]
-      }
+      ]
     },
     {
-      "label": "scalar",
-      "expression": {
-        "op": "parse-json",
-        "value": {
-          "op": "literal",
-          "value": "1"
+      "vectorId": "scalar",
+      "purpose": "scalar",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "parse-json",
+              "value": {
+                "op": "literal",
+                "value": "1"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": 1
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": 1
-      }
+      ]
     },
     {
-      "label": "malformed not admitted",
-      "expression": {
-        "op": "parse-json",
-        "value": {
-          "op": "literal",
-          "value": "{"
+      "vectorId": "malformed-not-admitted",
+      "purpose": "malformed not admitted",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "parse-json",
+              "value": {
+                "op": "literal",
+                "value": "{"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "refusal": "VALUE_NOT_PARSABLE"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "notAdmitted": "VALUE_NOT_PARSABLE"
-      }
+      ]
     },
     {
-      "label": "absent not admitted",
-      "expression": {
-        "op": "parse-json",
-        "value": {
-          "op": "literal",
-          "value": null
+      "vectorId": "absent-not-admitted",
+      "purpose": "absent not admitted",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "parse-json",
+              "value": {
+                "op": "literal",
+                "value": null
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "refusal": "OPERAND_NOT_PRIMITIVE"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "notAdmitted": "OPERAND_NOT_PRIMITIVE"
-      }
+      ]
     }
   ]
 }

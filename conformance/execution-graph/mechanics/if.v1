@@ -1,10 +1,19 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/if.v1",
-  "mechanicId": "if",
-  "meaning": "Evaluate the predicate and return the then or else branch.",
-  "authoringNote": "Branch selection is by truthiness of 'when'; an empty string, zero, and an empty value are false.",
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/if.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "if",
+    "meaning": "Evaluate the predicate and return the then or else branch.",
+    "authoringNote": "Branch selection is by truthiness of 'when'; an empty string, zero, and an empty value are false."
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [
     {
       "id": "empty-value-is-false",
@@ -16,253 +25,330 @@
   ],
   "vectors": [
     {
-      "label": "true branch",
-      "expression": {
-        "op": "if",
-        "when": {
-          "op": "literal",
-          "value": true
-        },
-        "then": {
-          "op": "literal",
-          "value": "T"
-        },
-        "else": {
-          "op": "literal",
-          "value": "E"
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "T"
-      }
-    },
-    {
-      "label": "false branch",
-      "expression": {
-        "op": "if",
-        "when": {
-          "op": "literal",
-          "value": false
-        },
-        "then": {
-          "op": "literal",
-          "value": "T"
-        },
-        "else": {
-          "op": "literal",
-          "value": "E"
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "E"
-      }
-    },
-    {
-      "label": "empty string is false",
-      "expression": {
-        "op": "if",
-        "when": {
-          "op": "literal",
-          "value": ""
-        },
-        "then": {
-          "op": "literal",
-          "value": "T"
-        },
-        "else": {
-          "op": "literal",
-          "value": "E"
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "E"
-      }
-    },
-    {
-      "label": "zero is false",
-      "expression": {
-        "op": "if",
-        "when": {
-          "op": "literal",
-          "value": 0
-        },
-        "then": {
-          "op": "literal",
-          "value": "T"
-        },
-        "else": {
-          "op": "literal",
-          "value": "E"
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "E"
-      }
-    },
-    {
-      "label": "absent is false",
-      "expression": {
-        "op": "if",
-        "when": {
-          "op": "literal",
-          "value": null
-        },
-        "then": {
-          "op": "literal",
-          "value": "T"
-        },
-        "else": {
-          "op": "literal",
-          "value": "E"
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "E"
-      }
-    },
-    {
-      "label": "empty array is false",
-      "expression": {
-        "op": "if",
-        "when": {
-          "op": "literal",
-          "value": []
-        },
-        "then": {
-          "op": "literal",
-          "value": "T"
-        },
-        "else": {
-          "op": "literal",
-          "value": "E"
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "E"
-      }
-    },
-    {
-      "label": "empty object is false",
-      "expression": {
-        "op": "if",
-        "when": {
-          "op": "literal",
-          "value": {}
-        },
-        "then": {
-          "op": "literal",
-          "value": "T"
-        },
-        "else": {
-          "op": "literal",
-          "value": "E"
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "E"
-      }
-    },
-    {
-      "label": "non-empty array is true",
-      "expression": {
-        "op": "if",
-        "when": {
-          "op": "literal",
-          "value": [
-            0
-          ]
-        },
-        "then": {
-          "op": "literal",
-          "value": "T"
-        },
-        "else": {
-          "op": "literal",
-          "value": "E"
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "T"
-      }
-    },
-    {
-      "label": "non-empty object is true",
-      "expression": {
-        "op": "if",
-        "when": {
-          "op": "literal",
-          "value": {
-            "a": 1
-          }
-        },
-        "then": {
-          "op": "literal",
-          "value": "T"
-        },
-        "else": {
-          "op": "literal",
-          "value": "E"
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "T"
-      }
-    },
-    {
-      "label": "non-empty string is true",
-      "expression": {
-        "op": "if",
-        "when": {
-          "op": "literal",
-          "value": "x"
-        },
-        "then": {
-          "op": "literal",
-          "value": "T"
-        },
-        "else": {
-          "op": "literal",
-          "value": "E"
-        }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "T"
-      }
-    },
-    {
-      "label": "branch not taken is not evaluated",
-      "expression": {
-        "op": "if",
-        "when": {
-          "op": "literal",
-          "value": true
-        },
-        "then": {
-          "op": "literal",
-          "value": "T"
-        },
-        "else": {
-          "op": "length",
-          "value": {
-            "op": "literal",
-            "value": null
+      "vectorId": "true-branch",
+      "purpose": "true branch",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "literal",
+                "value": true
+              },
+              "then": {
+                "op": "literal",
+                "value": "T"
+              },
+              "else": {
+                "op": "literal",
+                "value": "E"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "T"
           }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "T"
-      }
+      ]
+    },
+    {
+      "vectorId": "false-branch",
+      "purpose": "false branch",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "literal",
+                "value": false
+              },
+              "then": {
+                "op": "literal",
+                "value": "T"
+              },
+              "else": {
+                "op": "literal",
+                "value": "E"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "E"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-string-is-false",
+      "purpose": "empty string is false",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "literal",
+                "value": ""
+              },
+              "then": {
+                "op": "literal",
+                "value": "T"
+              },
+              "else": {
+                "op": "literal",
+                "value": "E"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "E"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "zero-is-false",
+      "purpose": "zero is false",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "literal",
+                "value": 0
+              },
+              "then": {
+                "op": "literal",
+                "value": "T"
+              },
+              "else": {
+                "op": "literal",
+                "value": "E"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "E"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "absent-is-false",
+      "purpose": "absent is false",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "literal",
+                "value": null
+              },
+              "then": {
+                "op": "literal",
+                "value": "T"
+              },
+              "else": {
+                "op": "literal",
+                "value": "E"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "E"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-array-is-false",
+      "purpose": "empty array is false",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "literal",
+                "value": []
+              },
+              "then": {
+                "op": "literal",
+                "value": "T"
+              },
+              "else": {
+                "op": "literal",
+                "value": "E"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "E"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-object-is-false",
+      "purpose": "empty object is false",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "literal",
+                "value": {}
+              },
+              "then": {
+                "op": "literal",
+                "value": "T"
+              },
+              "else": {
+                "op": "literal",
+                "value": "E"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "E"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-empty-array-is-true",
+      "purpose": "non-empty array is true",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "literal",
+                "value": [
+                  0
+                ]
+              },
+              "then": {
+                "op": "literal",
+                "value": "T"
+              },
+              "else": {
+                "op": "literal",
+                "value": "E"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "T"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-empty-object-is-true",
+      "purpose": "non-empty object is true",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "literal",
+                "value": {
+                  "a": 1
+                }
+              },
+              "then": {
+                "op": "literal",
+                "value": "T"
+              },
+              "else": {
+                "op": "literal",
+                "value": "E"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "T"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-empty-string-is-true",
+      "purpose": "non-empty string is true",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "literal",
+                "value": "x"
+              },
+              "then": {
+                "op": "literal",
+                "value": "T"
+              },
+              "else": {
+                "op": "literal",
+                "value": "E"
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "T"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "branch-not-taken-is-not-evaluated",
+      "purpose": "branch not taken is not evaluated",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "literal",
+                "value": true
+              },
+              "then": {
+                "op": "literal",
+                "value": "T"
+              },
+              "else": {
+                "op": "length",
+                "value": {
+                  "op": "literal",
+                  "value": null
+                }
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "T"
+          }
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,183 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "csharp",
+  "moduleRoot": "languages/csharp",
+  "bridge": {
+    "build": [
+      [
+        "dotnet",
+        "build",
+        "languages/csharp/conformance/bridge/conformance-bridge.csproj",
+        "-c",
+        "Release",
+        "-v",
+        "quiet",
+        "--nologo"
+      ]
+    ],
+    "command": [
+      "dotnet",
+      "languages/csharp/conformance/bridge/bin/Release/net10.0/conformance-bridge.dll"
+    ]
+  },
+  "operations": [
+    {
+      "providerProfileId": "sda-semantic-transformation-evaluator.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Consumer.SemanticTransformationEngine",
+      "providerExport": "TransformInScope",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "expression"
+        },
+        {
+          "from": "input",
+          "path": "scope"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-observation-filter.v1",
+      "effectClassification": "pure",
+      "factory": true,
+      "providerModule": "ScenarioKernel.Bootstrap.KernelObservation",
+      "providerExport": "CreateObservationFilter"
+    },
+    {
+      "providerProfileId": "sda-kernel-sej-program.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Consumer.SemanticTransformationProgram",
+      "providerExport": "SemanticTransformationProgram",
+      "factory": true,
+      "construct": true,
+      "invoke": "Execute",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "authority"
+        },
+        {
+          "from": "configuration",
+          "path": "profile"
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "entry"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-sej-pinned-program.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Adapters.Consumer.SemanticTransformationProgram",
+      "providerExport": "Load",
+      "factory": true,
+      "invoke": "Execute",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "authority",
+          "encoding": "base64"
+        },
+        {
+          "from": "configuration",
+          "path": "profile",
+          "encoding": "base64"
+        },
+        {
+          "from": "configuration",
+          "path": "bundle"
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "entry"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-host-invocation-envelope.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Install.KernelAcceptance",
+      "providerExport": "ConstructInvocationEnvelope"
+    },
+    {
+      "providerProfileId": "sda-kernel-host-suite-read-envelope.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Install.KernelAcceptance",
+      "providerExport": "ConstructSuiteReadEnvelope",
+      "arguments": []
+    },
+    {
+      "providerProfileId": "sda-kernel-host-acceptance-validate-suite.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Install.KernelAcceptance",
+      "providerExport": "ValidateSuite"
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-observation-well-formed.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Bootstrap.DeliveryObservation",
+      "providerExport": "IsWellFormed",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "member"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-scenario-output.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Bootstrap.KernelEntry",
+      "providerExport": "ScenarioOutput",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "outcome"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-released-credentials-redaction.v1",
+      "effectClassification": "pure",
+      "providerModule": "ScenarioKernel.Bootstrap.ReleasedCredentials",
+      "providerExport": "ReleasedCredentials",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [],
+      "initialize": {
+        "member": "RegisterAt",
+        "arguments": [
+          {
+            "from": "configuration",
+            "path": "result"
+          },
+          {
+            "from": "configuration",
+            "path": "pointers"
+          }
+        ]
+      },
+      "invoke": "Redact",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "record"
+        }
+      ]
+    }
+  ]
+}

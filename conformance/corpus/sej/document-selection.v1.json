@@ -1,1631 +1,2320 @@
 {
-  "corpusType": "sej-document-selection-corpus.v1",
-  "description": "Test-only fragment expansion keeps large inputs reviewable. Each document is concatenated strings or {repeat,count} fragments; no runtime authority reads this format. Expected acceptance decisions reuse independently captured baseline outputs.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/corpus/sej/document-selection.v1",
+  "operation": "sda-kernel-sej-program.v1",
+  "subject": {
+    "corpusType": "sej-document-selection-corpus.v1",
+    "description": "Test-only fragment expansion keeps large inputs reviewable. Each document is concatenated strings or {repeat,count} fragments; no runtime authority reads this format. Expected acceptance decisions reuse independently captured baseline outputs."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
   "documents": {
-    "largeText": [
-      "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":354.065},\"ignored\":\"",
-      {
-        "repeat": "x",
-        "count": 567267
+    "profile": {
+      "file": "kernel/semantic-authority/consumer/sej-pure-profile.v1.json"
+    },
+    "authority": {
+      "file": "kernel/semantic-authority/consumer/kernel-acceptance.sej.v1.json"
+    },
+    "largeText": {
+      "text": [
+        "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":354.065},\"ignored\":\"",
+        {
+          "repeat": "x",
+          "count": 567267
+        },
+        "\"}}"
+      ]
+    },
+    "manyRows": {
+      "text": [
+        "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":354.065},\"rows\":[",
+        {
+          "repeat": "{\"id\":1,\"name\":\"widget\",\"price\":1.5},",
+          "count": 2999
+        },
+        "{\"id\":1,\"name\":\"widget\",\"price\":1.5}]}}"
+      ]
+    },
+    "malformedTail": {
+      "text": [
+        "{\"disposition\":\"terminated\",\"outcome\":{\"ignored\":\"",
+        {
+          "repeat": "x",
+          "count": 300000
+        },
+        "\"}} trailing"
+      ]
+    },
+    "deepDocument": {
+      "text": [
+        "{\"keep\":1,\"ignored\":",
+        {
+          "repeat": "[",
+          "count": 64
+        },
+        "0",
+        {
+          "repeat": "]",
+          "count": 64
+        },
+        "}"
+      ]
+    },
+    "combinedSelections": {
+      "text": [
+        "{\"a\":\"",
+        {
+          "repeat": "x",
+          "count": 140000
+        },
+        "\",\"b\":\"",
+        {
+          "repeat": "y",
+          "count": 140000
+        },
+        "\"}"
+      ]
+    },
+    "hugeIgnoredInteger": {
+      "text": [
+        "{\"keep\":1,\"ignored\":",
+        {
+          "repeat": "9",
+          "count": 5000
+        },
+        "}"
+      ]
+    },
+    "profile-documentBytes-12": {
+      "document": "profile",
+      "mergePatch": {
+        "limits": {
+          "documentBytes": 12
+        }
+      }
+    },
+    "profile-documentBytes-9": {
+      "document": "profile",
+      "mergePatch": {
+        "limits": {
+          "documentBytes": 9
+        }
+      }
+    },
+    "profile-documentBytes-10": {
+      "document": "profile",
+      "mergePatch": {
+        "limits": {
+          "documentBytes": 10
+        }
+      }
+    },
+    "profile-documentBytes-15": {
+      "document": "profile",
+      "mergePatch": {
+        "limits": {
+          "documentBytes": 15
+        }
+      }
+    }
+  },
+  "configurations": {
+    "pinned": {
+      "authority": {
+        "$document": "authority"
       },
-      "\"}}"
-    ],
-    "manyRows": [
-      "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":354.065},\"rows\":[",
-      {
-        "repeat": "{\"id\":1,\"name\":\"widget\",\"price\":1.5},",
-        "count": 2999
-      },
-      "{\"id\":1,\"name\":\"widget\",\"price\":1.5}]}}"
-    ],
-    "malformedTail": [
-      "{\"disposition\":\"terminated\",\"outcome\":{\"ignored\":\"",
-      {
-        "repeat": "x",
-        "count": 300000
-      },
-      "\"}} trailing"
-    ],
-    "deepDocument": [
-      "{\"keep\":1,\"ignored\":",
-      {
-        "repeat": "[",
-        "count": 64
-      },
-      "0",
-      {
-        "repeat": "]",
-        "count": 64
-      },
-      "}"
-    ],
-    "combinedSelections": [
-      "{\"a\":\"",
-      {
-        "repeat": "x",
-        "count": 140000
-      },
-      "\",\"b\":\"",
-      {
-        "repeat": "y",
-        "count": 140000
-      },
-      "\"}"
-    ],
-    "hugeIgnoredInteger": [
-      "{\"keep\":1,\"ignored\":",
-      {
-        "repeat": "9",
-        "count": 5000
-      },
-      "}"
-    ]
+      "profile": {
+        "$document": "profile"
+      }
+    }
   },
   "vectors": [
     {
-      "id": "delivery-large-unobserved-text",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "number-greater-than",
-                  "path": "value",
-                  "value": 0
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0
+      "vectorId": "delivery-large-unobserved-text",
+      "purpose": "delivery large unobserved text",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": 354.065
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "number-greater-than",
-                "path": "value",
-                "value": 0
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      },
-      "documentFixtures": {
-        "standardOutput": "largeText"
-      }
-    },
-    {
-      "id": "delivery-3000-unobserved-rows",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "number-greater-than",
-                  "path": "value",
-                  "value": 0
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": null,
-        "observed": {
-          "value": 354.065
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "number-greater-than",
-                "path": "value",
-                "value": 0
-              }
-            ]
-          }
-        ],
-        "matched": true,
-        "matchedExpectation": "accepted",
-        "failure": null
-      },
-      "documentFixtures": {
-        "standardOutput": "manyRows"
-      }
-    },
-    {
-      "id": "delivery-selected-text-still-bounded",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "ignored"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "number-greater-than",
-                  "path": "value",
-                  "value": 0
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0
-      },
-      "documentFixtures": {
-        "standardOutput": "largeText"
-      },
-      "refused": "SEJ_LIMIT_EXCEEDED"
-    },
-    {
-      "id": "delivery-selected-rows-still-bounded",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "rows"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "number-greater-than",
-                  "path": "value",
-                  "value": 0
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0
-      },
-      "documentFixtures": {
-        "standardOutput": "manyRows"
-      },
-      "refused": "SEJ_LIMIT_EXCEEDED"
-    },
-    {
-      "id": "delivery-malformed-after-large-payload",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "empty",
-                  "path": "value"
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0
-      },
-      "expected": {
-        "disposition": null,
-        "errorCode": null,
-        "observed": {
-          "value": null
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "empty",
-                "path": "value"
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "delivery did not terminate (exit 0, disposition none, no error code)"
-      },
-      "documentFixtures": {
-        "standardOutput": "malformedTail"
-      }
-    },
-    {
-      "id": "delivery-large-nonzero-still-fails",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "number-greater-than",
-                  "path": "value",
-                  "value": 0
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 5
-      },
-      "expected": {
-        "disposition": "terminated",
-        "errorCode": "EXIT_5",
-        "observed": {
-          "value": 354.065
-        },
-        "expected": [
-          {
-            "label": "accepted",
-            "conditions": [
-              {
-                "condition": "number-greater-than",
-                "path": "value",
-                "value": 0
-              }
-            ]
-          }
-        ],
-        "matched": false,
-        "matchedExpectation": null,
-        "failure": "delivery did not terminate (exit 5, disposition terminated, EXIT_5)"
-      },
-      "documentFixtures": {
-        "standardOutput": "largeText"
-      }
-    },
-    {
-      "id": "delivery-large-invalid-invocation-still-refused",
-      "entry": "evaluate-delivery",
-      "input": {
-        "invocation": {
-          "id": "probe",
-          "command": "capability invoke probe",
-          "operation": "invoke",
-          "request": {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": "probe",
-            "input": {}
-          },
-          "observed": [
-            {
-              "name": "value",
-              "path": "result.value"
-            },
-            {
-              "name": "value",
-              "path": "result.value"
-            }
-          ],
-          "expect": [
-            {
-              "label": "accepted",
-              "conditions": [
-                {
-                  "condition": "number-greater-than",
-                  "path": "value",
-                  "value": 0
-                }
-              ]
-            }
-          ]
-        },
-        "exitCode": 0
-      },
-      "documentFixtures": {
-        "standardOutput": "largeText"
-      },
-      "refused": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
-    },
-    {
-      "id": "document-object-only-paths",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
                   {
-                    "key": "value",
-                    "path": "keep.0",
-                    "mode": "value"
-                  },
-                  {
-                    "key": "kind",
-                    "path": "keep",
-                    "mode": "type"
+                    "name": "value",
+                    "path": "result.value"
                   }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":[9]}"
-      },
-      "expected": {
-        "value": null,
-        "kind": "array"
-      }
-    },
-    {
-      "id": "document-type-does-not-materialize",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
+                ],
+                "expect": [
                   {
-                    "key": "kind",
-                    "path": "outcome",
-                    "mode": "type"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {},
-      "expected": {
-        "kind": "object"
-      },
-      "documentFixtures": {
-        "source": "largeText"
-      }
-    },
-    {
-      "id": "document-root-and-missing",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "root",
-                    "path": "",
-                    "mode": "value"
-                  },
-                  {
-                    "key": "missing",
-                    "path": "no",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "[1,true,null]"
-      },
-      "expected": {
-        "root": [
-          1,
-          true,
-          null
-        ],
-        "missing": null
-      }
-    },
-    {
-      "id": "document-prototype-key-is-data",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "__proto__",
-                    "path": "__proto__",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"__proto__\":4}"
-      },
-      "expected": {
-        "__proto__": 4
-      }
-    },
-    {
-      "id": "document-duplicate-source-key-last-wins",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1,\"keep\":2}"
-      },
-      "expected": {
-        "selected": 2
-      }
-    },
-    {
-      "id": "document-selected-unsafe-number",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":9007199254740992}"
-      },
-      "refused": "SEJ_VALUE_REJECTED"
-    },
-    {
-      "id": "document-unselected-unsafe-number",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1,\"ignored\":1e400}"
-      },
-      "expected": {
-        "selected": 1
-      }
-    },
-    {
-      "id": "document-selected-overflow-number",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1e400}"
-      },
-      "refused": "SEJ_VALUE_REJECTED"
-    },
-    {
-      "id": "document-selected-isolated-surrogate",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":\"\\ud800\"}"
-      },
-      "refused": "SEJ_VALUE_REJECTED"
-    },
-    {
-      "id": "document-unselected-isolated-surrogate",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1,\"ignored\":\"\\ud800\"}"
-      },
-      "expected": {
-        "selected": 1
-      }
-    },
-    {
-      "id": "document-full-syntax-nan-denied",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1,\"ignored\":NaN}"
-      },
-      "expected": null
-    },
-    {
-      "id": "document-one-bom",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "number-greater-than",
+                        "path": "value",
+                        "value": 0
+                      }
+                    ]
                   }
                 ]
               },
-              "stripBom": true
+              "exitCode": 0,
+              "standardOutput": {
+                "$document": "largeText"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": 354.065
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "number-greater-than",
+                      "path": "value",
+                      "value": 0
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
             }
           }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "﻿{\"keep\":1}"
-      },
-      "expected": {
-        "selected": 1
-      }
+        }
+      ]
     },
     {
-      "id": "document-two-boms",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
+      "vectorId": "delivery-3000-unobserved-rows",
+      "purpose": "delivery 3000 unobserved rows",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
                   {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "number-greater-than",
+                        "path": "value",
+                        "value": 0
+                      }
+                    ]
                   }
                 ]
               },
-              "stripBom": true
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "﻿﻿{\"keep\":1}"
-      },
-      "expected": null
-    },
-    {
-      "id": "document-no-implicit-bom",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "﻿{\"keep\":1}"
-      },
-      "expected": null
-    },
-    {
-      "id": "document-trailing-json",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1} {}"
-      },
-      "expected": null
-    },
-    {
-      "id": "document-depth-cap",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {},
-      "refused": "SEJ_DOCUMENT_LIMIT_EXCEEDED",
-      "documentFixtures": {
-        "source": "deepDocument"
-      }
-    },
-    {
-      "id": "document-utf8-byte-cap",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":\"é\"}"
-      },
-      "refused": "SEJ_DOCUMENT_LIMIT_EXCEEDED",
-      "limits": {
-        "documentBytes": 12
-      }
-    },
-    {
-      "id": "document-byte-cap",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1}"
-      },
-      "refused": "SEJ_DOCUMENT_LIMIT_EXCEEDED",
-      "limits": {
-        "documentBytes": 9
-      }
-    },
-    {
-      "id": "document-at-byte-cap",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1}"
-      },
-      "expected": {
-        "selected": 1
-      },
-      "limits": {
-        "documentBytes": 10
-      }
-    },
-    {
-      "id": "document-combined-selection-budget",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "a",
-                    "path": "a",
-                    "mode": "value"
-                  },
-                  {
-                    "key": "b",
-                    "path": "b",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {},
-      "refused": "SEJ_LIMIT_EXCEEDED",
-      "documentFixtures": {
-        "source": "combinedSelections"
-      }
-    },
-    {
-      "id": "document-wrong-binding-type",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": 2
-      },
-      "refused": "SEJ_DOCUMENT_REJECTED"
-    },
-    {
-      "id": "document-missing-binding",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {},
-      "refused": "SEJ_DOCUMENT_REJECTED"
-    },
-    {
-      "id": "document-duplicate-selection-refused",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "a",
-                    "path": "keep",
-                    "mode": "value"
-                  },
-                  {
-                    "key": "a",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1}"
-      },
-      "refused": "SEJ_SELECTION_REJECTED"
-    },
-    {
-      "id": "document-unknown-selection-mode",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "a",
-                    "path": "keep",
-                    "mode": "execute"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1}"
-      },
-      "refused": "SEJ_SELECTION_REJECTED"
-    },
-    {
-      "id": "document-extra-selection-field",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "a",
-                    "path": "keep",
-                    "mode": "value",
-                    "extra": true
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1}"
-      },
-      "refused": "SEJ_SELECTION_REJECTED"
-    },
-    {
-      "id": "document-undeclared-reference",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1}"
-      },
-      "refused": "SEJ_REFERENCE_REJECTED"
-    },
-    {
-      "id": "document-duplicate-input-declaration",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source",
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1}"
-      },
-      "refused": "SEJ_AUTHORITY_REJECTED"
-    },
-    {
-      "id": "document-null-input-declaration",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": null,
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1}"
-      },
-      "refused": "SEJ_AUTHORITY_REJECTED"
-    },
-    {
-      "id": "document-aggregate-byte-cap",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source",
-              "second"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1}",
-        "second": "{\"keep\":2}"
-      },
-      "refused": "SEJ_DOCUMENT_LIMIT_EXCEEDED",
-      "limits": {
-        "documentBytes": 15
-      }
-    },
-    {
-      "id": "document-binding-is-not-an-ordinary-value",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "path",
-              "path": "source"
-            }
-          }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1}"
-      },
-      "expected": null
-    },
-    {
-      "id": "document-helper-shares-binding",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "call",
-              "target": "helper",
-              "value": {
-                "op": "literal",
-                "value": null
+              "exitCode": 0,
+              "standardOutput": {
+                "$document": "manyRows"
               }
             }
           },
-          {
-            "id": "helper",
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": null,
+              "observed": {
+                "value": 354.065
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "number-greater-than",
+                      "path": "value",
+                      "value": 0
+                    }
+                  ]
+                }
+              ],
+              "matched": true,
+              "matchedExpectation": "accepted",
+              "failure": null
             }
           }
-        ]
-      },
-      "entry": "probe",
-      "input": {
-        "source": "{\"keep\":1}"
-      },
-      "expected": {
-        "selected": 1
-      }
+        }
+      ]
     },
     {
-      "id": "document-unbound-helper-refused",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "call",
-              "target": "helper",
-              "value": {
-                "op": "literal",
-                "value": null
+      "vectorId": "delivery-selected-text-still-bounded",
+      "purpose": "delivery selected text still bounded",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "ignored"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "number-greater-than",
+                        "path": "value",
+                        "value": 0
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": {
+                "$document": "largeText"
               }
             }
           },
-          {
-            "id": "helper",
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
-                  {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
-                  }
-                ]
-              }
-            }
+          "expected": {
+            "refusal": "SEJ_LIMIT_EXCEEDED"
           }
-        ]
-      },
-      "entry": "helper",
-      "input": {
-        "source": "{\"keep\":1}"
-      },
-      "refused": "SEJ_DOCUMENT_REJECTED"
+        }
+      ]
     },
     {
-      "id": "document-unselected-large-integer",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
+      "vectorId": "delivery-selected-rows-still-bounded",
+      "purpose": "delivery selected rows still bounded",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
                   {
-                    "key": "selected",
-                    "path": "keep",
-                    "mode": "value"
+                    "name": "value",
+                    "path": "rows"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "number-greater-than",
+                        "path": "value",
+                        "value": 0
+                      }
+                    ]
                   }
                 ]
+              },
+              "exitCode": 0,
+              "standardOutput": {
+                "$document": "manyRows"
               }
             }
+          },
+          "expected": {
+            "refusal": "SEJ_LIMIT_EXCEEDED"
           }
-        ]
-      },
-      "entry": "probe",
-      "input": {},
-      "documentFixtures": {
-        "source": "hugeIgnoredInteger"
-      },
-      "expected": {
-        "selected": 1
-      }
+        }
+      ]
     },
     {
-      "id": "document-invalid-key-does-not-alias-replacement-character",
-      "authority": {
-        "authorityType": "semantic-transformation-authority.v1",
-        "transformations": [
-          {
-            "id": "probe",
-            "documentInputs": [
-              "source"
-            ],
-            "expression": {
-              "op": "document-select",
-              "document": "source",
-              "selections": {
-                "op": "literal",
-                "value": [
+      "vectorId": "delivery-malformed-after-large-payload",
+      "purpose": "delivery malformed after large payload",
+      "configuration": {
+        "$configuration": "pinned"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
                   {
-                    "key": "selected",
-                    "path": "�",
-                    "mode": "value"
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "empty",
+                        "path": "value"
+                      }
+                    ]
                   }
                 ]
+              },
+              "exitCode": 0,
+              "standardOutput": {
+                "$document": "malformedTail"
               }
             }
+          },
+          "expected": {
+            "value": {
+              "disposition": null,
+              "errorCode": null,
+              "observed": {
+                "value": null
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "empty",
+                      "path": "value"
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "delivery did not terminate (exit 0, disposition none, no error code)"
+            }
           }
-        ]
+        }
+      ]
+    },
+    {
+      "vectorId": "delivery-large-nonzero-still-fails",
+      "purpose": "delivery large nonzero still fails",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "entry": "probe",
-      "input": {
-        "source": "{\"�\":1,\"\\ud800\":2}"
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "number-greater-than",
+                        "path": "value",
+                        "value": 0
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 5,
+              "standardOutput": {
+                "$document": "largeText"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "errorCode": "EXIT_5",
+              "observed": {
+                "value": 354.065
+              },
+              "expected": [
+                {
+                  "label": "accepted",
+                  "conditions": [
+                    {
+                      "condition": "number-greater-than",
+                      "path": "value",
+                      "value": 0
+                    }
+                  ]
+                }
+              ],
+              "matched": false,
+              "matchedExpectation": null,
+              "failure": "delivery did not terminate (exit 5, disposition terminated, EXIT_5)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "delivery-large-invalid-invocation-still-refused",
+      "purpose": "delivery large invalid invocation still refused",
+      "configuration": {
+        "$configuration": "pinned"
       },
-      "expected": {
-        "selected": 1
-      }
+      "steps": [
+        {
+          "input": {
+            "entry": "evaluate-delivery",
+            "input": {
+              "invocation": {
+                "id": "probe",
+                "command": "capability invoke probe",
+                "operation": "invoke",
+                "request": {
+                  "object": "capability",
+                  "verb": "invoke",
+                  "subject": "probe",
+                  "input": {}
+                },
+                "observed": [
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  },
+                  {
+                    "name": "value",
+                    "path": "result.value"
+                  }
+                ],
+                "expect": [
+                  {
+                    "label": "accepted",
+                    "conditions": [
+                      {
+                        "condition": "number-greater-than",
+                        "path": "value",
+                        "value": 0
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exitCode": 0,
+              "standardOutput": {
+                "$document": "largeText"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-object-only-paths",
+      "purpose": "document object only paths",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "value",
+                        "path": "keep.0",
+                        "mode": "value"
+                      },
+                      {
+                        "key": "kind",
+                        "path": "keep",
+                        "mode": "type"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":[9]}"
+            }
+          },
+          "expected": {
+            "value": {
+              "value": null,
+              "kind": "array"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-type-does-not-materialize",
+      "purpose": "document type does not materialize",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "kind",
+                        "path": "outcome",
+                        "mode": "type"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": {
+                "$document": "largeText"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "kind": "object"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-root-and-missing",
+      "purpose": "document root and missing",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "root",
+                        "path": "",
+                        "mode": "value"
+                      },
+                      {
+                        "key": "missing",
+                        "path": "no",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "[1,true,null]"
+            }
+          },
+          "expected": {
+            "value": {
+              "root": [
+                1,
+                true,
+                null
+              ],
+              "missing": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-prototype-key-is-data",
+      "purpose": "document prototype key is data",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "__proto__",
+                        "path": "__proto__",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"__proto__\":4}"
+            }
+          },
+          "expected": {
+            "value": {
+              "__proto__": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-duplicate-source-key-last-wins",
+      "purpose": "document duplicate source key last wins",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1,\"keep\":2}"
+            }
+          },
+          "expected": {
+            "value": {
+              "selected": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-selected-unsafe-number",
+      "purpose": "document selected unsafe number",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":9007199254740992}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_VALUE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-unselected-unsafe-number",
+      "purpose": "document unselected unsafe number",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1,\"ignored\":1e400}"
+            }
+          },
+          "expected": {
+            "value": {
+              "selected": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-selected-overflow-number",
+      "purpose": "document selected overflow number",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1e400}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_VALUE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-selected-isolated-surrogate",
+      "purpose": "document selected isolated surrogate",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":\"\\ud800\"}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_VALUE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-unselected-isolated-surrogate",
+      "purpose": "document unselected isolated surrogate",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1,\"ignored\":\"\\ud800\"}"
+            }
+          },
+          "expected": {
+            "value": {
+              "selected": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-full-syntax-nan-denied",
+      "purpose": "document full syntax nan denied",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1,\"ignored\":NaN}"
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-one-bom",
+      "purpose": "document one bom",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  },
+                  "stripBom": true
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "﻿{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "value": {
+              "selected": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-two-boms",
+      "purpose": "document two boms",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  },
+                  "stripBom": true
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "﻿﻿{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-no-implicit-bom",
+      "purpose": "document no implicit bom",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "﻿{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-trailing-json",
+      "purpose": "document trailing json",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1} {}"
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-depth-cap",
+      "purpose": "document depth cap",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": {
+                "$document": "deepDocument"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_DOCUMENT_LIMIT_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-utf8-byte-cap",
+      "purpose": "document utf8 byte cap",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-documentBytes-12"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":\"é\"}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_DOCUMENT_LIMIT_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-byte-cap",
+      "purpose": "document byte cap",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-documentBytes-9"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_DOCUMENT_LIMIT_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-at-byte-cap",
+      "purpose": "document at byte cap",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-documentBytes-10"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "value": {
+              "selected": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-combined-selection-budget",
+      "purpose": "document combined selection budget",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "a",
+                        "path": "a",
+                        "mode": "value"
+                      },
+                      {
+                        "key": "b",
+                        "path": "b",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": {
+                "$document": "combinedSelections"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_LIMIT_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-wrong-binding-type",
+      "purpose": "document wrong binding type",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": 2
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_DOCUMENT_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-missing-binding",
+      "purpose": "document missing binding",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {}
+          },
+          "expected": {
+            "refusal": "SEJ_DOCUMENT_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-duplicate-selection-refused",
+      "purpose": "document duplicate selection refused",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "a",
+                        "path": "keep",
+                        "mode": "value"
+                      },
+                      {
+                        "key": "a",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_SELECTION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-unknown-selection-mode",
+      "purpose": "document unknown selection mode",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "a",
+                        "path": "keep",
+                        "mode": "execute"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_SELECTION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-extra-selection-field",
+      "purpose": "document extra selection field",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "a",
+                        "path": "keep",
+                        "mode": "value",
+                        "extra": true
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_SELECTION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-undeclared-reference",
+      "purpose": "document undeclared reference",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_REFERENCE_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-duplicate-input-declaration",
+      "purpose": "document duplicate input declaration",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source",
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_AUTHORITY_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-null-input-declaration",
+      "purpose": "document null input declaration",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": null,
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_AUTHORITY_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-aggregate-byte-cap",
+      "purpose": "document aggregate byte cap",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source",
+                  "second"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-documentBytes-15"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1}",
+              "second": "{\"keep\":2}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_DOCUMENT_LIMIT_EXCEEDED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-binding-is-not-an-ordinary-value",
+      "purpose": "document binding is not an ordinary value",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "path",
+                  "path": "source"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-helper-shares-binding",
+      "purpose": "document helper shares binding",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "call",
+                  "target": "helper",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "helper",
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "value": {
+              "selected": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-unbound-helper-refused",
+      "purpose": "document unbound helper refused",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "call",
+                  "target": "helper",
+                  "value": {
+                    "op": "literal",
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "helper",
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "helper",
+            "input": {
+              "source": "{\"keep\":1}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_DOCUMENT_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-unselected-large-integer",
+      "purpose": "document unselected large integer",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "keep",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": {
+                "$document": "hugeIgnoredInteger"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "selected": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "document-invalid-key-does-not-alias-replacement-character",
+      "purpose": "document invalid key does not alias replacement character",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "documentInputs": [
+                  "source"
+                ],
+                "expression": {
+                  "op": "document-select",
+                  "document": "source",
+                  "selections": {
+                    "op": "literal",
+                    "value": [
+                      {
+                        "key": "selected",
+                        "path": "�",
+                        "mode": "value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": {
+              "source": "{\"�\":1,\"\\ud800\":2}"
+            }
+          },
+          "expected": {
+            "value": {
+              "selected": 1
+            }
+          }
+        }
+      ]
     }
   ]
 }

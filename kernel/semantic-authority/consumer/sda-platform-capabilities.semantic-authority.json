@@ -1608,7 +1608,7 @@
         "semantic-execution"
       ],
       "implementationRef": "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs",
-      "conformanceRef": "conformance/execution-graph/run-mechanic-conformance.mjs"
+      "conformanceRef": "conformance/run.mjs"
     },
     {
       "capabilityId": "sda-semantic-execution-graph-execution-port.v1",
@@ -1660,7 +1660,7 @@
         "runtime-projection"
       ],
       "implementationRef": "languages/typescript/runtimes/node/semantic-execution-graph-overlay-provider.mjs",
-      "conformanceRef": "conformance/execution-graph/run-mechanic-conformance.mjs"
+      "conformanceRef": "conformance/run.mjs"
     },
     {
       "capabilityId": "sda-semantic-execution-graph-overlay-port.v1",

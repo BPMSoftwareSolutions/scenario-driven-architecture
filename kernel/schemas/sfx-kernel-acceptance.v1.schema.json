@@ -71,12 +71,12 @@
         "description": "The java kernel holds no credential store, vault or keychain (KV-005): a credential reaches it only through a provider the host binds, so its receipt carries no vault realization and makes no vault-only claim.",
         "properties": {
           "vaultRealization": { "type": "null" },
-          "credentialEnvironment": { "properties": { "vaultOnly": { "const": false } } }
+          "credentialEnvironment": { "type": "object", "properties": { "vaultOnly": { "const": false } } }
         }
       },
       "else": {
         "properties": {
-          "credentialEnvironment": { "properties": { "vaultOnly": { "const": true } } }
+          "credentialEnvironment": { "type": "object", "properties": { "vaultOnly": { "const": true } } }
         }
       }
     }

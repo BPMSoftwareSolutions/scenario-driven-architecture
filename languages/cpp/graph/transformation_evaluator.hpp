@@ -17,4 +17,8 @@ struct Refusal {
 JsonValue evaluate_expression(const JsonValue& expression, const JsonValue& input,
                               const JsonValue& root);
 
+// Evaluate one declared transformation expression in a scope object whose every
+// member is a named binding, as the other targets' engines do.
+JsonValue evaluate_in_scope(const JsonValue& expression, const JsonValue& scope);
+
 }  // namespace sda::graph

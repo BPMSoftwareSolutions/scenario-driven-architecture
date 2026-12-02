@@ -1,10 +1,19 @@
 {
-  "conformanceId": "conformance/execution-graph/mechanics/join.v1",
-  "mechanicId": "join",
-  "meaning": "Concatenate evaluated items with a separator.",
-  "authoringNote": "'separator' defaults to the empty string when omitted.",
-  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
-  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/execution-graph/mechanics/join.v1",
+  "operation": "sda-semantic-transformation-evaluator.v1",
+  "subject": {
+    "mechanicId": "join",
+    "meaning": "Concatenate evaluated items with a separator.",
+    "authoringNote": "'separator' defaults to the empty string when omitted."
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-request.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
   "decisions": [
     {
       "id": "absent-member-is-empty",
@@ -16,107 +25,149 @@
   ],
   "vectors": [
     {
-      "label": "default separator",
-      "expression": {
-        "op": "join",
-        "value": {
-          "op": "literal",
-          "value": [
-            "a",
-            "b"
-          ]
+      "vectorId": "default-separator",
+      "purpose": "default separator",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "join",
+              "value": {
+                "op": "literal",
+                "value": [
+                  "a",
+                  "b"
+                ]
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "ab"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "value": "ab"
-      }
+      ]
     },
     {
-      "label": "explicit separator",
-      "expression": {
-        "op": "join",
-        "value": {
-          "op": "literal",
-          "value": [
-            "a",
-            "b"
-          ]
-        },
-        "separator": "-"
-      },
-      "scope": {},
-      "outcome": {
-        "value": "a-b"
-      }
-    },
-    {
-      "label": "absent member is empty text",
-      "expression": {
-        "op": "join",
-        "value": {
-          "op": "literal",
-          "value": [
-            "a",
-            null,
-            "b"
-          ]
-        },
-        "separator": "-"
-      },
-      "scope": {},
-      "outcome": {
-        "value": "a--b"
-      }
-    },
-    {
-      "label": "numbers and booleans coerce",
-      "expression": {
-        "op": "join",
-        "value": {
-          "op": "literal",
-          "value": [
-            1,
-            true
-          ]
-        },
-        "separator": ","
-      },
-      "scope": {},
-      "outcome": {
-        "value": "1,true"
-      }
-    },
-    {
-      "label": "empty array",
-      "expression": {
-        "op": "join",
-        "value": {
-          "op": "literal",
-          "value": []
-        },
-        "separator": "-"
-      },
-      "scope": {},
-      "outcome": {
-        "value": ""
-      }
-    },
-    {
-      "label": "composite member not admitted",
-      "expression": {
-        "op": "join",
-        "value": {
-          "op": "literal",
-          "value": [
-            {}
-          ]
+      "vectorId": "explicit-separator",
+      "purpose": "explicit separator",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "join",
+              "value": {
+                "op": "literal",
+                "value": [
+                  "a",
+                  "b"
+                ]
+              },
+              "separator": "-"
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "a-b"
+          }
         }
-      },
-      "scope": {},
-      "outcome": {
-        "notAdmitted": "OPERAND_NOT_PRIMITIVE"
-      }
+      ]
+    },
+    {
+      "vectorId": "absent-member-is-empty-text",
+      "purpose": "absent member is empty text",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "join",
+              "value": {
+                "op": "literal",
+                "value": [
+                  "a",
+                  null,
+                  "b"
+                ]
+              },
+              "separator": "-"
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "a--b"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "numbers-and-booleans-coerce",
+      "purpose": "numbers and booleans coerce",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "join",
+              "value": {
+                "op": "literal",
+                "value": [
+                  1,
+                  true
+                ]
+              },
+              "separator": ","
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": "1,true"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "empty-array",
+      "purpose": "empty array",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "join",
+              "value": {
+                "op": "literal",
+                "value": []
+              },
+              "separator": "-"
+            },
+            "scope": {}
+          },
+          "expected": {
+            "value": ""
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "composite-member-not-admitted",
+      "purpose": "composite member not admitted",
+      "steps": [
+        {
+          "input": {
+            "expression": {
+              "op": "join",
+              "value": {
+                "op": "literal",
+                "value": [
+                  {}
+                ]
+              }
+            },
+            "scope": {}
+          },
+          "expected": {
+            "refusal": "OPERAND_NOT_PRIMITIVE"
+          }
+        }
+      ]
     }
   ]
 }

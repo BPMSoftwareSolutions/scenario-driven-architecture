@@ -1,0 +1,271 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "title": "Conformance bindings of one target",
+  "description": "How one target language serves the operations conformance suites declare. Each operation is a provider resolution profile (ADR-0016) whose identity is the suite's operation, plus how the declared input maps onto the provider's call. The target's bridge resolves every operation through this document and nothing else; an operation the document does not bind is not embodied by the target, which the run reports as data.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "language",
+    "moduleRoot",
+    "bridge",
+    "operations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "const": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json"
+    },
+    "language": {
+      "$ref": "#/$defs/language"
+    },
+    "moduleRoot": {
+      "description": "Repository-relative directory that a profile's providerModule is relative to, for a language that addresses modules by path.",
+      "type": "string",
+      "minLength": 1,
+      "examples": [
+        "languages/typescript"
+      ]
+    },
+    "bridge": {
+      "$ref": "#/$defs/bridge"
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/operation"
+      },
+      "x-uniqueBy": "providerProfileId"
+    }
+  },
+  "examples": [
+    {
+      "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+      "language": "node",
+      "moduleRoot": "languages/typescript",
+      "bridge": {
+        "build": [],
+        "command": [
+          "node",
+          "languages/typescript/conformance/bridge.mjs"
+        ]
+      },
+      "operations": [
+        {
+          "providerProfileId": "sda-semantic-transformation-evaluator.v1",
+          "effectClassification": "pure",
+          "providerModule": "runtimes/node/semantic-transformation-evaluator.mjs",
+          "providerExport": "evaluateExpression",
+          "arguments": [
+            {
+              "from": "input",
+              "path": "expression"
+            },
+            {
+              "from": "input",
+              "path": "scope"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "$defs": {
+    "language": {
+      "enum": [
+        "csharp",
+        "node",
+        "python",
+        "java",
+        "go",
+        "cpp"
+      ]
+    },
+    "word": {
+      "description": "One command word: literal text; the value of an environment variable, with the literal used when it is unset; or an argument file listing, one per line, every file under a repository-relative directory (recursively) whose name matches, passed as @file.",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "required": [
+            "env",
+            "default"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "env": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            },
+            "default": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "argfile"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "argfile": {
+              "type": "object",
+              "required": [
+                "dir",
+                "match"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "dir": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "match": {
+                  "type": "string",
+                  "format": "regex",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "command": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/word"
+      }
+    },
+    "bridge": {
+      "description": "How the run builds and starts the target's bridge process. Paths are repository-relative; commands run from the repository root unless workingDirectory says otherwise.",
+      "type": "object",
+      "required": [
+        "build",
+        "command"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "workingDirectory": {
+          "type": "string",
+          "minLength": 1
+        },
+        "build": {
+          "description": "Commands run once, in order, before the bridge starts.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/command"
+          }
+        },
+        "command": {
+          "$ref": "#/$defs/command"
+        }
+      }
+    },
+    "argument": {
+      "description": "One positional argument of the provider call: a member of the step's input or of the vector's configuration (the whole document when no path is given), or a literal.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "from"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "enum": [
+                "input",
+                "configuration"
+              ]
+            },
+            "path": {
+              "description": "Dot-separated member path; a missing member is absent (null in languages without absence).",
+              "type": "string",
+              "pattern": "^[^.]+(?:\\.[^.]+)*$"
+            },
+            "encoding": {
+              "$ref": "#/$defs/encoding"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "literal"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "literal": {},
+            "encoding": {
+              "$ref": "#/$defs/encoding"
+            }
+          }
+        }
+      ]
+    },
+    "operation": {
+      "type": "object",
+      "$ref": "provider-resolution-profile.v1.schema.json#/$defs/members",
+      "unevaluatedProperties": false,
+      "properties": {
+        "arguments": {
+          "description": "The call's positional arguments. Absent means one argument: the whole step input.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argument"
+          }
+        },
+        "factoryArguments": {
+          "description": "The factory call's positional arguments, when the profile is a factory. Absent means one argument: the whole vector configuration.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argument"
+          }
+        },
+        "construct": {
+          "description": "With factory: the factory is the constructor of the type the profile names (node and python: the exported class; csharp and java: the type providerModule names, whose simple name providerExport repeats).",
+          "type": "boolean"
+        },
+        "initialize": {
+          "description": "With factory: a member of the created instance called once, before the first step, with its own arguments.",
+          "type": "object",
+          "required": [
+            "member"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "member": {
+              "type": "string",
+              "minLength": 1
+            },
+            "arguments": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/argument"
+              }
+            }
+          }
+        },
+        "invoke": {
+          "description": "With factory: the member of the created instance called for each step. Absent: the instance itself is called.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "encoding": {
+      "description": "How the selected value crosses into the call. utf-8: a string becomes its UTF-8 bytes. json-text: any JSON value becomes the UTF-8 bytes of its JSON text. base64: a base64 string becomes the bytes it encodes. Absent: the value crosses as the target language's JSON value.",
+      "enum": [
+        "utf-8",
+        "json-text",
+        "base64"
+      ]
+    }
+  }
+}

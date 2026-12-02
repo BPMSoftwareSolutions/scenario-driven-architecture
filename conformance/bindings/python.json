@@ -1,0 +1,215 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "moduleRoot": "languages/python/src",
+  "bridge": {
+    "build": [],
+    "command": [
+      {
+        "env": "SDA_PYTHON",
+        "default": "python"
+      },
+      "languages/python/conformance/bridge.py"
+    ]
+  },
+  "operations": [
+    {
+      "providerProfileId": "sda-semantic-transformation-evaluator.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.adapters.semantic_transformation_evaluator",
+      "providerExport": "evaluate",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "expression"
+        },
+        {
+          "from": "input",
+          "path": "scope"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-observation-filter.v1",
+      "effectClassification": "pure",
+      "factory": true,
+      "providerModule": "scenario_kernel.kernel.bootstrap.observation",
+      "providerExport": "create_observation_filter"
+    },
+    {
+      "providerProfileId": "sda-kernel-sej-program.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.adapters.semantic_transformation_program",
+      "providerExport": "TransformationProgram",
+      "factory": true,
+      "construct": true,
+      "invoke": "execute",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "authority"
+        },
+        {
+          "from": "configuration",
+          "path": "profile"
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "entry"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-sej-pinned-program.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.adapters.semantic_transformation_program",
+      "providerExport": "load_transformation_program",
+      "factory": true,
+      "invoke": "execute",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "authority",
+          "encoding": "base64"
+        },
+        {
+          "from": "configuration",
+          "path": "profile",
+          "encoding": "base64"
+        },
+        {
+          "from": "configuration",
+          "path": "bundle"
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "entry"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-host-invocation-envelope.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.install.kernel_acceptance",
+      "providerExport": "construct_invocation_envelope"
+    },
+    {
+      "providerProfileId": "sda-kernel-host-suite-read-envelope.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.install.kernel_acceptance",
+      "providerExport": "construct_suite_read_envelope",
+      "arguments": []
+    },
+    {
+      "providerProfileId": "sda-kernel-host-acceptance-validate-suite.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.install.kernel_acceptance",
+      "providerExport": "validate_suite"
+    },
+    {
+      "providerProfileId": "sda-kernel-host-acceptance-evaluate-delivery.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.install.kernel_acceptance",
+      "providerExport": "evaluate_delivery",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "invocation"
+        },
+        {
+          "from": "input",
+          "path": "exitCode"
+        },
+        {
+          "from": "input",
+          "path": "standardOutput"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-observation-well-formed.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.delivery_observation",
+      "providerExport": "well_formed_delivery_observation",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "member"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-scenario-output.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.platform.request_named_capability_invocation_provider",
+      "providerExport": "scenario_output",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "outcome"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-request-named-capability-invocation.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario_kernel.platform.request_named_capability_invocation_provider",
+      "providerExport": "invoke_request_named_capability",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "context"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-released-credentials-redaction.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.released_credentials",
+      "providerExport": "ReleasedCredentials",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [],
+      "initialize": {
+        "member": "register_at",
+        "arguments": [
+          {
+            "from": "configuration",
+            "path": "result"
+          },
+          {
+            "from": "configuration",
+            "path": "pointers"
+          }
+        ]
+      },
+      "invoke": "redact",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "record"
+        }
+      ]
+    }
+  ]
+}

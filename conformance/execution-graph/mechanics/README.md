@@ -11,18 +11,18 @@ specification, including the Node one.
 
 Each file is named for the reference that declares it, so
 `conformance/execution-graph/mechanics/if.v1` is exactly the string the `if`
-mechanic carries in `conformanceRefs`. The content is JSON.
+mechanic carries in `conformanceRefs`, and that string is the suite's `suiteId`.
+Each file is a `conformance-suite.v1` suite
+([kernel/schemas/conformance-suite.v1.schema.json](../../../kernel/schemas/conformance-suite.v1.schema.json)),
+the one shape of every conformance vector document.
 
 | Field | Meaning |
 | --- | --- |
-| `mechanicId` | The declared operation. |
-| `meaning`, `authoringNote` | Copied from the semantic definition, so the file carries the declaration it tests. |
+| `operation` | `sda-semantic-transformation-evaluator.v1`: every target binds its transformation evaluator to it in `conformance/bindings/<language>.json`. |
+| `subject` | The declared `mechanicId`, `meaning` and `authoringNote`, copied from the semantic definition so the file carries the declaration it tests. |
+| `comparison` | `json-value` for values; `any` for refusals: a target may refuse however its language does, by throwing or by returning the declared code, but never with an ordinary value. |
 | `decisions` | Every ruling made where the declaration alone did not settle a question. Each records the question, the ruling, the rationale, and the evidence that grounded it. |
-| `vectors` | The cases. Each has `expression`, `scope`, and an `outcome`. |
-
-An `outcome` is either `value`, the exact result, or `notAdmitted`, a neutral
-code. A target may surface a refusal however its language does — by throwing, or
-by returning the code — but it may not return an ordinary value in its place.
+| `vectors` | The cases. Each step's `input` is `{ expression, scope }` and its `expected` is `{ value }`, the exact result, or `{ refusal }`, the neutral code. |
 
 ## Where the rulings came from
 
@@ -43,32 +43,21 @@ the decision's `evidence` field. The recurring shape:
 
 ## Running them
 
+The suites run through the one conformance driver, against every target that
+binds the evaluator ([docs/testing.md](../../../docs/testing.md)):
+
 ```bash
-node conformance/execution-graph/run-mechanic-conformance.mjs <evaluator> [export]
+node conformance/run.mjs --target <csharp|node|python|java|go|cpp> [--suite mechanics/]
 ```
 
-The evaluator is called as `evaluate(expression, scope)`. The runner reports
-vectors passed, vectors failed, and which mechanics are conformant.
-
-The target evaluators all answer the same vectors:
-
-| Target | Evaluator | Runner invocation |
-| --- | --- | --- |
-| Node | `languages/typescript/runtimes/node/semantic-transformation-evaluator.mjs` | `node conformance/execution-graph/run-mechanic-conformance.mjs languages/typescript/runtimes/node/semantic-transformation-evaluator.mjs` |
-| Python | `languages/python/src/scenario_kernel/adapters/semantic_transformation_evaluator.py` | `node conformance/execution-graph/run-mechanic-conformance.mjs conformance/execution-graph/python-mechanic-evaluator-bridge.mjs` |
-| C# | `languages/csharp/src/ScenarioKernel.Adapters/Consumer/SemanticTransformationEngine.cs` via `languages/csharp/conformance/mechanic-vector-host` | `node conformance/execution-graph/run-mechanic-conformance.mjs conformance/execution-graph/csharp-mechanic-evaluator-bridge.mjs` |
-| Java | `languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java` via `languages/java/conformance/mechanic-vector-host` | `node conformance/execution-graph/run-mechanic-conformance.mjs conformance/execution-graph/java-mechanic-evaluator-bridge.mjs` |
-| Go | `languages/go/platform/platform.go` via `languages/go/conformance/mechanic-vector-host` | `node conformance/execution-graph/run-mechanic-conformance.mjs conformance/execution-graph/go-mechanic-evaluator-bridge.mjs` |
-
-The Python bridge invokes `python` from the environment (`SFX_PYTHON` overrides
-the interpreter) and answers one vector per process over UTF-8 stdio. The C#,
-Java and Go bridges build the vector host once and answer one vector per process.
-A refusal
-surfaces as `{"refused": <code>}` from either host, and the runner treats any
-thrown error or returned code as that target's refusal surface.
+The driver starts the target's bridge once and sends every vector over
+newline-delimited JSON; the bridge resolves the evaluator from the target's
+bindings and answers each step. Adding a mechanic is a suite file here and,
+where a target's evaluator needs it, the mechanic in that evaluator: never a
+test file. All six targets reproduce all 231 vectors.
 
 Three declared mechanics have no vectors here. `canonical-json-byte-validation`,
 `retained-lineage-authorization` and `canonical-artifact-byte-planning` each
 declare in their own authoring note that no embodiment observes them; their
 declared form is the contract an embodiment would have to satisfy. `bind-path`
-now has vectors (`bind-path.v1`) and embodiments in Node, C# and Python.
+has vectors (`bind-path.v1`) and embodiments in every target.
