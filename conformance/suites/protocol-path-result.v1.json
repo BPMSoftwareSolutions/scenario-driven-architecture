@@ -1,0 +1,43 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-path-result.v1",
+  "operation": "sda-conformance-protocol-path-result.v1",
+  "subject": {
+    "meaning": "A native path result crosses as its string with / separators, whatever the host's separator.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "a-relative-path",
+      "purpose": "A relative path keeps its segments.",
+      "steps": [
+        {
+          "input": {
+            "path": "conformance/suites/protocol.json"
+          },
+          "expected": {
+            "value": "conformance/suites/protocol.json"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "one-segment",
+      "purpose": "A single segment is itself.",
+      "steps": [
+        {
+          "input": {
+            "path": "protocol.json"
+          },
+          "expected": {
+            "value": "protocol.json"
+          }
+        }
+      ]
+    }
+  ]
+}

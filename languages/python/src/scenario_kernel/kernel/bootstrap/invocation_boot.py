@@ -251,9 +251,31 @@ def _canonical_input(
 ) -> object:
     if "input" not in request:
         return None
-    raw = request["input"]
-    declared_input = cli.get("input")
-    input_type = request.get("inputType") or (declared_input.get("type") if isinstance(declared_input, Mapping) else None) or "json"
+    return canonical_input_value(
+        graph_source, cli.get("input"), request.get("inputType"), request["input"],
+        {"bindDeclaredInput": bind_declared_input},
+    )
+
+
+def canonical_input_value(
+    graph_source: object,
+    declared: object,
+    input_type: object,
+    raw: object,
+    options: Mapping[str, Any] | None = None,
+) -> object:
+    """One canonical input for the invocation, the entry every kernel carries
+    (node ``canonicalInputValue``, C# ``CanonicalInputValue``, java
+    ``canonicalInputValue``). A request that names JSON is bound through the
+    capability's declared input mapping and admitted by its declared contract; a
+    declared scalar type is placed at its declared path; without a declared
+    mapping the parsed JSON value (or the typed scalar) passes verbatim. The
+    binding and admission gate execution only: with ``bindDeclaredInput`` false
+    (a compile-only stop) the parsed value is kept verbatim."""
+
+    bind_declared_input = not (isinstance(options, Mapping) and options.get("bindDeclaredInput") is False)
+    declared_input = declared
+    input_type = input_type or (declared_input.get("type") if isinstance(declared_input, Mapping) else None) or "json"
     if input_type == "json":
         if isinstance(raw, str):
             try:

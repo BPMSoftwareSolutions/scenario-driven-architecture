@@ -36,6 +36,27 @@ public sealed class CompiledPlanCache
 
     public long HeldBytes { get { lock (gate) return heldBytes; } }
 
+    /// <summary>The cache's account as a JSON value: plans held, hits, misses, bytes held.</summary>
+    public JsonObject Statistics()
+    {
+        lock (gate)
+            return new JsonObject { ["count"] = entries.Count, ["hits"] = Hits, ["misses"] = Misses, ["heldBytes"] = heldBytes };
+    }
+
+    /// <summary>
+    /// The receipt of one compile of the input's declared sources through this
+    /// cache: the served plan's canonical graph digest, the invocation input it
+    /// carries, and the cache's account after the compile.
+    /// </summary>
+    public JsonObject CompileReceipt(JsonObject input)
+    {
+        var plan = SemanticExecutionGraphCompilationProvider.CompileThrough(this, input);
+        var receipt = new JsonObject { ["canonicalGraphDigest"] = plan["canonicalGraphDigest"]!.DeepClone() };
+        if (plan.TryGetPropertyValue("input", out var carried)) receipt["input"] = carried?.DeepClone();
+        receipt["statistics"] = Statistics();
+        return receipt;
+    }
+
     public void Clear()
     {
         lock (gate)

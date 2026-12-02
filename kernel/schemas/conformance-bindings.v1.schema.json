@@ -167,7 +167,7 @@
       }
     },
     "argument": {
-      "description": "One positional argument of the provider call: a member of the step's input or of the vector's configuration (the whole document when no path is given), a literal, the native result of a nested call, or a declared stub collaborator.",
+      "description": "One positional argument of the provider call: a member of the step's input, of the vector's configuration or a path into one of the vector's fresh directories; a literal; the native result of a nested call; a declared stub collaborator; an observer; or a captured text stream.",
       "oneOf": [
         {
           "type": "object",
@@ -177,6 +177,7 @@
           "additionalProperties": false,
           "properties": {
             "from": {
+              "description": "A member of the step's input or of the vector's configuration (the whole document when no path is given).",
               "enum": [
                 "input",
                 "configuration"
@@ -189,6 +190,25 @@
             },
             "encoding": {
               "$ref": "#/$defs/encoding"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "from",
+            "path"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "description": "The absolute path of one of the vector's fresh directories (the suite's vector directories), crossing as a native path exactly as encoding path does.",
+              "const": "directory"
+            },
+            "path": {
+              "description": "The directory's name, optionally followed by a slash and a relative path inside it (work, or work/authority.json).",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*(?:/(?!\\.\\.?(?:/|$))[^/\\\\]+)*$"
             }
           }
         },
@@ -249,11 +269,35 @@
               "$ref": "#/$defs/stub"
             }
           }
+        },
+        {
+          "type": "object",
+          "required": [
+            "observer"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "observer": {
+              "$ref": "#/$defs/observer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "stream"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "stream": {
+              "$ref": "#/$defs/stream"
+            }
+          }
         }
       ]
     },
     "stub": {
-      "description": "A declared stub collaborator: a native callable (with answers) or an object of callables (with members) the bridge builds for the parameter it fills, answering from a declared table and recording every call. node: a function, or an object of functions. python: a callable, a coroutine function when async, or an object of them. csharp: a delegate of the parameter's delegate type, returning a Task or ValueTask when that type does; members only for an interface parameter (a dispatch proxy). java: a proxy of the parameter's functional interface, completing a CompletableFuture when the method returns one; members only for an interface parameter. go: a function of the parameter's func type, its error result carrying a refusal; members are not embodied. A parameter the stub cannot fill faults ARGUMENT_NOT_CONVERTIBLE. A stub in factory or initialize arguments lives as long as the instance; one in a step's arguments, for that step. Each call is recorded as the JSON of its arguments (a value without a JSON form, such as a function, is recorded as {\"$native\": true}) under the stub's id, or under <id>.<member> for a member, and the answer reports the calls received while it was answered.",
+      "description": "A declared stub collaborator: a native callable (with answers) or an object of callables (with members) the bridge builds for the parameter it fills, answering from a declared table and recording every call. node: a function, or an object of functions. python: a callable, a coroutine function when async, or an object of them. csharp: a delegate of the parameter's delegate type, returning a Task or ValueTask when that type does; members only for an interface parameter (a dispatch proxy). java: a proxy of the parameter's functional interface, completing a CompletableFuture when the method returns one; members only for an interface parameter. go: a function of the parameter's func type, its error result carrying a refusal; members are not embodied. A parameter the stub cannot fill faults ARGUMENT_NOT_CONVERTIBLE. A stub in factory or initialize arguments lives as long as the instance; one in a step's arguments, for that step. Each call is recorded as the JSON of its arguments (a value without a JSON form, such as a function, is recorded as {\"$native\": true}) under the stub's id, or under <id>.<member> for a member, and the answer reports the calls received while it was answered. Every stub call and observer emission of a step is also listed in order in the answer's sequence.",
       "type": "object",
       "required": [
         "id"
@@ -305,7 +349,7 @@
       ]
     },
     "answers": {
-      "description": "A stub's answer table, declared here or selected from the step's input or the vector's configuration (so each vector can declare its own). A call is answered by the first entry whose match equals the JSON of its arguments; with none, by the last entry without match; with none, it refuses STUB_UNANSWERED.",
+      "description": "A stub's answer table, declared here or selected from the step's input or the vector's configuration (so each vector can declare its own). A call is answered by the first entry whose call is the call's index and whose match equals the JSON of its arguments; else the first entry whose call is the index and that declares no match; else the first entry with no call whose match equals the arguments; else the last entry with neither call nor match; else it refuses STUB_UNANSWERED.",
       "oneOf": [
         {
           "type": "array",
@@ -335,7 +379,7 @@
       ]
     },
     "answer": {
-      "description": "One entry of a stub's answer table. value: the call returns it, crossing as the target language's JSON value (converted to the declared return type in csharp, java and go). refusal: the call refuses with this message, whose leading code is the refusal's code. Neither: the call returns nothing.",
+      "description": "One entry of a stub's answer table. value: the call returns it, crossing as the target language's JSON value (converted to the declared return type in csharp, java and go). refusal: the call refuses with this message, whose leading code is the refusal's code. Neither: the call returns nothing. call: the entry answers only the stub's (or member's) call of this 0-based index.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -347,6 +391,10 @@
         "refusal": {
           "type": "string",
           "pattern": "^[A-Z][A-Z0-9_]*(?::.*)?$"
+        },
+        "call": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "not": {
@@ -376,7 +424,7 @@
           }
         },
         "construct": {
-          "description": "With factory: the factory is the constructor of the type the profile names (node and python: the exported class; csharp and java: the type providerModule names, whose simple name providerExport repeats).",
+          "description": "The provider is the constructor of the type the profile names (node and python: the exported class; csharp and java: the type providerModule names, whose simple name providerExport repeats; go has no constructors). With factory, it creates the vector's instance; without factory, each step constructs a value with the step's arguments and the constructed value is the step's result.",
           "type": "boolean"
         },
         "initialize": {
@@ -414,12 +462,115 @@
       }
     },
     "encoding": {
-      "description": "How the selected value crosses into the call. utf-8: a string becomes its UTF-8 bytes. json-text: any JSON value becomes the UTF-8 bytes of its JSON text. base64: a base64 string becomes the bytes it encodes. hex: a hexadecimal string becomes the bytes it spells. Absent: the value crosses as the target language's JSON value.",
+      "description": "How the selected value crosses into the call. utf-8: a string becomes its UTF-8 bytes. json-text: any JSON value becomes the UTF-8 bytes of its JSON text. base64: a base64 string becomes the bytes it encodes. hex: a hexadecimal string becomes the bytes it spells. path: a repository-relative path string becomes the absolute path of that file in the native path type (a string in node, python, csharp and go; a java.nio.file.Path where the java parameter takes a Path, else its string). Absent: the value crosses as the target language's JSON value.",
       "enum": [
         "utf-8",
         "json-text",
         "base64",
-        "hex"
+        "hex",
+        "path"
+      ]
+    },
+    "observer": {
+      "description": "A native sink the provider emits to. Without members it is a callable; with members an object (node, python) or a proxy of the parameter's interface (csharp DispatchProxy, java Proxy) whose listed methods are sinks; go embodies the callable only (a function of the parameter's func type). Each emission is recorded as JSON: one argument is recorded as itself, any other number as the array of the arguments (a value without a JSON form as {\"$native\": true}), under the observer's id, or <id>.<member>. An observer never refuses and answers nothing: undefined, None, void, null, a completed Task, ValueTask or CompletableFuture, or the zero values of a go function's results. It lives as long as a stub declared in the same place, and the answer reports what it received while the step was answered as observed.",
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "members": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          }
+        }
+      },
+      "examples": [
+        {
+          "id": "emitted"
+        },
+        {
+          "id": "handler",
+          "members": [
+            "startElement",
+            "endElement"
+          ]
+        }
+      ]
+    },
+    "stream": {
+      "description": "A captured text stream. in: a readable stream holding the declared text (a string, or selected from the step's input or the vector's configuration): node a Readable, python io.StringIO, csharp a TextReader, or a Stream of its UTF-8 bytes when the parameter is a Stream, java a BufferedReader for a Reader or Readable parameter or an InputStream of its UTF-8 bytes, go an io.Reader. out: a writable stream whose UTF-8 text is captured under the name: node a Writable, python io.StringIO, csharp a TextWriter, or a Stream when the parameter is a Stream, java a PrintWriter, PrintStream or OutputStream per the parameter type, go an io.Writer. A stream lives as long as a stub declared in the same place; the answer reports the text each out stream received while the step was answered as streams.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "in"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "in": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "from"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "from": {
+                      "enum": [
+                        "input",
+                        "configuration"
+                      ]
+                    },
+                    "path": {
+                      "type": "string",
+                      "pattern": "^[^.]+(?:\\.[^.]+)*$"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "out"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "out": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "in": "line one\n"
+        },
+        {
+          "in": {
+            "from": "input",
+            "path": "text"
+          }
+        },
+        {
+          "out": "written"
+        }
       ]
     }
   },

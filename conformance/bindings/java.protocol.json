@@ -1,0 +1,168 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "java",
+  "operations": [
+    {
+      "providerProfileId": "sda-conformance-protocol-copy-text-stream.v1",
+      "effectClassification": "observation",
+      "providerModule": "java.io.BufferedReader",
+      "providerExport": "BufferedReader",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [
+        {
+          "stream": {
+            "in": {
+              "from": "input",
+              "path": "text"
+            }
+          }
+        }
+      ],
+      "invoke": "transferTo",
+      "arguments": [
+        {
+          "stream": {
+            "out": "copied"
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-read-repository-file.v1",
+      "effectClassification": "observation",
+      "providerModule": "java.nio.file.Files",
+      "providerExport": "readString",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "file",
+          "encoding": "path"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-read-directory-file.v1",
+      "effectClassification": "observation",
+      "providerModule": "java.nio.file.Files",
+      "providerExport": "readString",
+      "arguments": [
+        {
+          "from": "directory",
+          "path": "work/notes/file.txt"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-path-result.v1",
+      "effectClassification": "observation",
+      "providerModule": "java.nio.file.Path",
+      "providerExport": "of",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "path"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-pattern-result.v1",
+      "effectClassification": "observation",
+      "providerModule": "java.util.regex.Pattern",
+      "providerExport": "compile",
+      "arguments": [
+        {
+          "from": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-record-result.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario.kernel.generated.SdaUiProtocolV3$UiCapabilityRequirement",
+      "providerExport": "UiCapabilityRequirement",
+      "construct": true,
+      "arguments": [
+        {
+          "from": "input",
+          "path": "capabilityId"
+        },
+        {
+          "from": "input",
+          "path": "category"
+        },
+        {
+          "from": "input",
+          "path": "sourceRefs"
+        },
+        {
+          "from": "input",
+          "path": "evidenceRequirements"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-optional-result.v1",
+      "effectClassification": "observation",
+      "providerModule": "java.util.Optional",
+      "providerExport": "ofNullable",
+      "arguments": [
+        {
+          "from": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-greatest.v1",
+      "effectClassification": "observation",
+      "providerModule": "java.util.Collections",
+      "providerExport": "max",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "stub": {
+            "id": "comparator",
+            "answers": {
+              "from": "configuration",
+              "path": "answers"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-run-action.v1",
+      "effectClassification": "observation",
+      "providerModule": "java.util.concurrent.CompletableFuture",
+      "providerExport": "runAsync",
+      "arguments": [
+        {
+          "observer": {
+            "id": "action"
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-greatest-observed.v1",
+      "effectClassification": "observation",
+      "providerModule": "java.util.Collections",
+      "providerExport": "max",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "observer": {
+            "id": "comparator",
+            "members": [
+              "compare"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

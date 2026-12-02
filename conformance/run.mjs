@@ -17,7 +17,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import {
   ROOT, readJson, loadManifest, suiteFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration,
-  vectorEnvironment, observedPaths, observe, formatErrors
+  vectorEnvironment, vectorDirectories, createDirectories, observedPaths, observe, formatErrors
 } from './lib.mjs';
 
 const ANSWER_TIMEOUT_MS = 120_000;
@@ -153,10 +153,16 @@ function startBridge(environment) {
   return { ask, end: () => bridge.stdin.end() };
 }
 
+// What a step's collaborators received, compared as a JSON value when the step
+// declares it, for every bridge instance; absent from an answer is nothing received.
+const ACCOMPANIMENTS = { calls: {}, observed: {}, sequence: [], streams: {} };
+const accompaniment = (answer, member) => answer[member] ?? ACCOMPANIMENTS[member];
+
 function judge(comparison, expected, answer) {
   if ('fault' in answer) return false;
-  // Declared calls of stub collaborators are compared as a JSON value; none called is {}.
-  if ('calls' in expected && !isDeepStrictEqual(answer.calls ?? {}, expected.calls)) return false;
+  for (const member of Object.keys(ACCOMPANIMENTS)) {
+    if (member in expected && !isDeepStrictEqual(accompaniment(answer, member), expected[member])) return false;
+  }
   if ('value' in expected) return 'value' in answer && isDeepStrictEqual(answer.value, expected.value);
   if ('refusal' in answer) {
     if (comparison.refusal === 'any') return true;
@@ -170,8 +176,10 @@ const show = answer => 'value' in answer ? JSON.stringify(answer.value)
   : 'refusal' in answer ? `refused ${answer.refusal.code}${answer.refusal.message ? ` (${answer.refusal.message.slice(0, 160)})` : ''}`
   : 'fault' in answer ? `fault ${answer.fault.code}${answer.fault.message ? ` (${answer.fault.message.slice(0, 160)})` : ''}`
   : JSON.stringify(answer);
-const withCalls = (text, outcome) => 'calls' in outcome ? `${text} calls ${JSON.stringify(outcome.calls)}` : text;
-const declared = expected => withCalls('value' in expected ? JSON.stringify(expected.value) : `refuse ${expected.refusal}`, expected);
+// The declared accompaniments of a step, beside its value or refusal, and what the answer carried for them.
+const withAccompaniments = (text, expected, answer) => [text, ...Object.keys(ACCOMPANIMENTS).filter(member => member in expected)
+  .map(member => `${member} ${JSON.stringify(accompaniment(answer, member))}`)].join(' ');
+const declared = expected => withAccompaniments('value' in expected ? JSON.stringify(expected.value) : `refuse ${expected.refusal}`, expected, expected);
 const clipped = text => text.length > 2000 ? `${text.slice(0, 2000)}... (${text.length} characters)` : text;
 
 const report = { target: options.target, suites: 0, notEmbodied: [], vectorsPassed: 0, vectorsFailed: 0, failures: [] };
@@ -184,23 +192,27 @@ for (const { file, suite } of suites) {
     const configuration = vectorConfiguration(suite, vector, resolve);
     const { ask } = bridgeFor(vectorEnvironment(vector, resolve));
     const paths = observedPaths(suite, vector);
+    // The vector's fresh directories live from its first step until its instance is released.
+    const declaredDirectories = vectorDirectories(vector, resolve);
+    const directories = createDirectories(declaredDirectories, os.tmpdir());
+    const located = Object.keys(directories).length ? { directories } : {};
     const failures = [];
     for (const [index, step] of vector.steps.entries()) {
       const expected = resolve(step.expected);
       let answer;
       try {
-        answer = await ask({ operation: suite.operation, instance, ...(configuration === undefined ? {} : { configuration }), input: resolve(step.input) });
+        answer = await ask({ operation: suite.operation, instance, ...(configuration === undefined ? {} : { configuration }), input: resolve(step.input), ...located });
       } catch (error) {
         answer = { fault: { code: 'DRIVER', message: error.message } };
       }
-      // An observed vector compares only the declared members of the answer's value; calls are compared whole.
+      // An observed vector compares only the declared members of the answer's value; its accompaniments are compared whole.
       if (paths && 'value' in answer) answer = { ...answer, value: observe(answer.value, paths) };
       if (!judge(suite.comparison, expected, answer)) {
-        const observed = 'calls' in expected ? withCalls(show(answer), { calls: answer.calls ?? {} }) : show(answer);
-        failures.push({ step: index, declared: clipped(declared(expected)), observed: clipped(observed) });
+        failures.push({ step: index, declared: clipped(declared(expected)), observed: clipped(withAccompaniments(show(answer), expected, answer)) });
       }
     }
     try { await ask({ release: instance }); } catch { /* the bridge's end is reported by the next request */ }
+    for (const directory of Object.values(directories)) fs.rmSync(directory, { recursive: true, force: true });
     if (failures.length) { report.vectorsFailed++; report.failures.push({ file, vectorId: vector.vectorId, failures }); }
     else report.vectorsPassed++;
   }

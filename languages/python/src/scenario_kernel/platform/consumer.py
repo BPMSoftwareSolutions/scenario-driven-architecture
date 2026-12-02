@@ -19,7 +19,7 @@ from ..adapters import (
     PredicateContractValidator,
     SemanticTransformationEngine,
 )
-from ..adapters.core import _matches_schema
+from ..adapters.semantic_contract_catalog_admission import SemanticContractCatalogAdmission
 from ..contracts import ContractReference, Scenario, ScenarioEvent, ScenarioInput, ScenarioOutcome
 from ..execution import ContractValidator
 from ..kernel import DispositionResolver, ExecuteOptions, ScenarioKernel
@@ -120,40 +120,8 @@ def _resolve_fixture_graph_value(
     }
 
 
-_PLATFORM_SEMANTIC_VALUE_CONTRACT_ID = "semantic-value.v1"
-
-
 def _plan_contract_admission(plan: Mapping[str, object]) -> Callable[[str, object], bool] | None:
-    catalog = plan.get("contractCatalog")
-    contracts = catalog.get("contracts") if isinstance(catalog, dict) else None
-    if not isinstance(contracts, dict):
-        raise RuntimeError("MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.")
-    schemas: dict[str, dict[str, object]] = {}
-    documents: dict[str, dict[str, object]] = {}
-    for contract_id, entry in contracts.items():
-        if not isinstance(entry, dict) or not isinstance(entry.get("schema"), dict):
-            continue
-        schema = cast(dict[str, object], entry["schema"])
-        schemas[str(contract_id)] = schema
-        for alias in (entry.get("schemaRef"), entry.get("schemaId"), schema.get("$id")):
-            if isinstance(alias, str) and alias != "":
-                documents.setdefault(alias, schema)
-                name = alias.rsplit("/", 1)[-1]
-                if name != "":
-                    documents.setdefault(name, schema)
-
-    def admits(contract_id: str, value: object) -> bool:
-        if contract_id == _PLATFORM_SEMANTIC_VALUE_CONTRACT_ID:
-            return True
-        schema = schemas.get(contract_id)
-        if schema is None:
-            raise RuntimeError(f"MISSING_SDA_PLATFORM_CAPABILITY: schema '{contract_id}' is unavailable")
-        try:
-            return _matches_schema(schema, value, documents=documents)
-        except NotImplementedError:
-            return False
-
-    return admits
+    return SemanticContractCatalogAdmission(plan.get("contractCatalog")).admits
 
 
 def _graph_providers(

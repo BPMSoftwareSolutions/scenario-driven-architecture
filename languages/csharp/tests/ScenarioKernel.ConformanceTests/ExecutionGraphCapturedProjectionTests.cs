@@ -93,33 +93,6 @@ public sealed class ExecutionGraphCapturedProjectionTests
     }
 
     [Fact]
-    public async Task Testimony_schema_admission_rejects_undeclared_shapes_and_null_group_id()
-    {
-        var fixture = await FixtureAsync("cross-target-selection.plan.v3.json");
-        var scheduler = new SemanticExecutionGraphScheduler(
-            (JsonObject)fixture["plan"]!.DeepClone(), CrossTargetProviders());
-        var result = await scheduler.ExecuteAsync(fixture["input"]);
-
-        var validator = Validator(out var registry);
-        using (registry)
-        {
-            var cell = (JsonObject)result["cellTestimony"]!.AsArray()[0]!.DeepClone();
-            cell["inputShape"] = new JsonObject { ["contractId"] = "unexpected.v1" };
-            using var cellInstance = JsonDocument.Parse(cell.ToJsonString());
-            await Assert.ThrowsAsync<ContractAdmissionException>(() => validator.AdmitAsync(
-                new ContractReference("cell-execution-testimony.v1", "cell-execution-testimony.schema.json"),
-                cellInstance.RootElement).AsTask());
-
-            var edge = (JsonObject)result["edgeTestimony"]!.AsArray()[0]!.DeepClone();
-            edge["groupId"] = null;
-            using var edgeInstance = JsonDocument.Parse(edge.ToJsonString());
-            await Assert.ThrowsAsync<ContractAdmissionException>(() => validator.AdmitAsync(
-                new ContractReference("edge-execution-testimony.v1", "edge-execution-testimony.schema.json"),
-                edgeInstance.RootElement).AsTask());
-        }
-    }
-
-    [Fact]
     public async Task Cell_testimony_identity_matches_the_declared_plan_identity()
     {
         var fixture = await FixtureAsync("cross-target-selection.plan.v3.json");

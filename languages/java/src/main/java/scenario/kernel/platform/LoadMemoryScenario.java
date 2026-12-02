@@ -105,6 +105,20 @@ public final class LoadMemoryScenario {
 
         List<Map<String, Object>> externalDependencies = externalDependencies(files.values(), plan, accesses);
 
+        // The plan is admitted whole (resources, dependencies, the selected
+        // scenario) before any source is compiled, as every kernel's loader does.
+        String selectedScenarioId = text(plan.get("selectedScenarioId"));
+        boolean selected = false;
+        for (Object candidate : list(plan.get("receipts"))) {
+            Map<String, Object> receipt = map(candidate);
+            Map<String, Object> receiptPlan = map(receipt.get("plan"));
+            if (Objects.equals(text(receiptPlan.get("scenarioId")), selectedScenarioId)) {
+                selected = true;
+                break;
+            }
+        }
+        if (!selected) throw new IllegalStateException("MEMORY_SELECTED_SCENARIO_MISSING");
+
         List<JavaFileObject> sources = new ArrayList<>();
         List<Map<String, Object>> modules = new ArrayList<>();
         for (Map.Entry<String, Map<String, Object>> entry : files.entrySet()) {
@@ -120,18 +134,6 @@ public final class LoadMemoryScenario {
         if (sources.isEmpty()) throw new IllegalStateException("MEMORY_MODULE_TYPE_UNSUPPORTED");
 
         Map<String, byte[]> classes = compile(sources);
-
-        String selectedScenarioId = text(plan.get("selectedScenarioId"));
-        boolean selected = false;
-        for (Object candidate : list(plan.get("receipts"))) {
-            Map<String, Object> receipt = map(candidate);
-            Map<String, Object> receiptPlan = map(receipt.get("plan"));
-            if (Objects.equals(text(receiptPlan.get("scenarioId")), selectedScenarioId)) {
-                selected = true;
-                break;
-            }
-        }
-        if (!selected) throw new IllegalStateException("MEMORY_SELECTED_SCENARIO_MISSING");
 
         return new MemoryScenario(compositionInvoker(classes), accesses, modules, externalDependencies);
     }

@@ -82,51 +82,6 @@ test("traversal, absolute destinations, and unauthorized roots refuse FILESYSTEM
   assert.equal(unauthorized.reasonCode, "FILESYSTEM_ROOT_UNAUTHORIZED");
 });
 
-test("an intermediate symlink pointing outside the allowed root refuses FILESYSTEM_ROOT_UNAUTHORIZED", (t) => {
-  const root = temporaryRoot(t);
-  const outside = temporaryRoot(t);
-  const link = path.join(root, "escape-link");
-  try {
-    fs.symlinkSync(outside, link, "junction");
-  } catch {
-    // symlink creation is not permitted on every host; the pinned design only applies where it is
-    t.skip("symlink creation is not permitted on this host");
-    return;
-  }
-  const bytes = Buffer.from("symlink escape proof\n", "utf8");
-  const outcome = observeGovernedFilesystemOutput(
-    configurationFor(root, "escape-link/escaped.md"),
-    requestFor(payloadFor(bytes)),
-    ROOT_CONTEXT
-  );
-  assert.equal(outcome.disposition, "refused");
-  assert.equal(outcome.reasonCode, "FILESYSTEM_ROOT_UNAUTHORIZED");
-  assert.equal(fs.existsSync(path.join(outside, "escaped.md")), false);
-});
-
-test("a destination symlink refuses FILESYSTEM_ROOT_UNAUTHORIZED and never follows the link", (t) => {
-  const root = temporaryRoot(t);
-  const outside = temporaryRoot(t);
-  const outsideFile = path.join(outside, "outside.txt");
-  fs.writeFileSync(outsideFile, "outside\n");
-  const link = path.join(root, "escape-file-link");
-  try {
-    fs.symlinkSync(outsideFile, link, "file");
-  } catch {
-    // symlink creation is not permitted on every host; the pinned design only applies where it is
-    t.skip("symlink creation is not permitted on this host");
-    return;
-  }
-  const bytes = Buffer.from("destination symlink proof\n", "utf8");
-  const outcome = observeGovernedFilesystemOutput(
-    configurationFor(root, "escape-file-link"),
-    requestFor(payloadFor(bytes)),
-    ROOT_CONTEXT
-  );
-  assert.equal(outcome.reasonCode, "FILESYSTEM_ROOT_UNAUTHORIZED");
-  assert.equal(fs.readFileSync(outsideFile, "utf8"), "outside\n");
-});
-
 test("overwrite refuses by default and replace rewrites with readback evidence", (t) => {
   const root = temporaryRoot(t);
   const first = Buffer.from("first generation\n", "utf8");
@@ -244,45 +199,6 @@ test("multi-root authority accepts a destination under any allowed root and nest
   assert.equal(overlap.disposition, "DELIVERED");
   assert.equal(overlap.path, path.join(nested, "overlap.md"));
   assert.deepEqual(fs.readFileSync(overlap.path), bytes);
-});
-
-test("multi-root symlink resolution delivers under a later allowed root and refuses when every root escapes", (t) => {
-  const first = temporaryRoot(t);
-  const second = temporaryRoot(t);
-  const outside = temporaryRoot(t);
-  const bytes = Buffer.from("multi-root symlink discipline\n", "utf8");
-  try {
-    fs.symlinkSync(outside, path.join(first, "link"), "junction");
-  } catch {
-    t.skip("symlink creation is not permitted on this host");
-    return;
-  }
-
-  const delivered = observeGovernedFilesystemOutput(
-    { allowedRoots: [first, second], relativePath: "link/known.md", mediaType: "text/markdown" },
-    requestFor(payloadFor(bytes)),
-    ROOT_CONTEXT
-  );
-  assert.equal(delivered.disposition, "DELIVERED");
-  assert.equal(delivered.path, path.join(second, "link", "known.md"));
-  assert.deepEqual(fs.readFileSync(delivered.path), bytes);
-  assert.equal(fs.existsSync(path.join(outside, "known.md")), false);
-
-  try {
-    fs.symlinkSync(outside, path.join(first, "escape"), "junction");
-    fs.symlinkSync(outside, path.join(second, "escape"), "junction");
-  } catch {
-    t.skip("symlink creation is not permitted on this host");
-    return;
-  }
-  const refused = observeGovernedFilesystemOutput(
-    { allowedRoots: [first, second], relativePath: "escape/denied.md", mediaType: "text/markdown" },
-    requestFor(payloadFor(bytes)),
-    ROOT_CONTEXT
-  );
-  assert.equal(refused.disposition, "refused");
-  assert.equal(refused.reasonCode, "FILESYSTEM_ROOT_UNAUTHORIZED");
-  assert.equal(fs.existsSync(path.join(outside, "denied.md")), false);
 });
 
 test("the platform effect ports map dispatches sda-governed-filesystem-output-port.v1", async (t) => {

@@ -32,6 +32,11 @@ class ObservationBounds:
     queue_bytes: int = 1048576
     drain_deadline_ms: int = 2000
 
+    def as_document(self) -> dict[str, int]:
+        """The bounds as the runtime configuration declares them (the node and C# shape)."""
+
+        return {"queueEvents": self.queue_events, "queueBytes": self.queue_bytes, "drainDeadlineMs": self.drain_deadline_ms}
+
 
 def observation_bounds(declared: object) -> ObservationBounds:
     """The ``observation`` object of the runtime configuration is host data: an

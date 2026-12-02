@@ -1,0 +1,109 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "go",
+  "operations": [
+    {
+      "providerProfileId": "sda-conformance-protocol-copy-text-stream.v1",
+      "effectClassification": "observation",
+      "providerModule": "io",
+      "providerExport": "Copy",
+      "arguments": [
+        {
+          "stream": {
+            "out": "copied"
+          }
+        },
+        {
+          "stream": {
+            "in": {
+              "from": "input",
+              "path": "text"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-read-repository-file.v1",
+      "effectClassification": "observation",
+      "providerModule": "os",
+      "providerExport": "ReadFile",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "file",
+          "encoding": "path"
+        }
+      ],
+      "result": "utf-8-text"
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-read-directory-file.v1",
+      "effectClassification": "observation",
+      "providerModule": "os",
+      "providerExport": "ReadFile",
+      "arguments": [
+        {
+          "from": "directory",
+          "path": "work/notes/file.txt"
+        }
+      ],
+      "result": "utf-8-text"
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-pattern-result.v1",
+      "effectClassification": "observation",
+      "providerModule": "regexp",
+      "providerExport": "MustCompile",
+      "arguments": [
+        {
+          "from": "input"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-replace-matches.v1",
+      "effectClassification": "observation",
+      "providerModule": "regexp",
+      "providerExport": "MustCompile",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "pattern"
+        }
+      ],
+      "invoke": "ReplaceAllStringFunc",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "stub": {
+            "id": "replacement",
+            "answers": {
+              "from": "configuration",
+              "path": "answers"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-split-observed.v1",
+      "effectClassification": "observation",
+      "providerModule": "strings",
+      "providerExport": "FieldsFunc",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "observer": {
+            "id": "isSeparator"
+          }
+        }
+      ]
+    }
+  ]
+}

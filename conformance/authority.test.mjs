@@ -10,8 +10,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import {
   ROOT, MANIFEST, readJson, loadManifest, filesOf, expandSources, suiteFiles, bindingFiles,
-  createValidator, nonFragmentReferences, documentResolver, vectorConfiguration, vectorEnvironment, observedPaths,
-  formatErrors
+  createValidator, nonFragmentReferences, documentResolver, vectorConfiguration, vectorEnvironment, vectorDirectories,
+  observedPaths, formatErrors
 } from './lib.mjs';
 
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';
@@ -120,6 +120,12 @@ for (const { file, suite } of suites) {
       assert.ok(environment !== null && typeof environment === 'object' && !Array.isArray(environment)
         && Object.entries(environment).every(([name, value]) => /^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && typeof value === 'string'),
         `${label}: the environment does not resolve to an object of string variables`);
+      // Every file of a declared fresh directory resolves to the text the driver writes.
+      for (const [name, files] of Object.entries(vectorDirectories(vector, resolve))) {
+        for (const [file, text] of Object.entries(files)) {
+          assert.equal(typeof text, 'string', `${label}: directory ${name} file ${file} does not resolve to text`);
+        }
+      }
       // An observed vector's expected values are projections: each names exactly
       // the observed paths, and the whole-value output contract does not apply.
       const paths = observedPaths(suite, vector);
@@ -162,6 +168,22 @@ test('every target has one bridge document, binds each operation once, and binds
   }
   assert.deepEqual(failures, []);
 });
+
+// A document kept in several homes is one document: every copy, less its
+// marker naming the canonical, is the same JSON value as the canonical, or
+// with no canonical as every other copy.
+for (const group of manifest.copies ?? []) {
+  const reference = group.canonical ?? group.copies[0];
+  test(`copies of ${reference} are one document`, () => {
+    assert.ok((group.canonical ? 1 : 0) + group.copies.length >= 2, `${reference}: a copy group holds at least two documents`);
+    const expected = readJson(reference);
+    for (const file of group.copies) {
+      const { [group.marker]: named, ...rest } = readJson(file);
+      if (group.marker) assert.equal(named, group.canonical, `${file}: ${group.marker} must name ${group.canonical}`);
+      assert.deepStrictEqual(group.marker ? rest : readJson(file), expected, `${file} is not a copy of ${reference}`);
+    }
+  });
+}
 
 for (const closed of manifest.closedDirectories) {
   test(`closed directory ${closed.dir}: every matching file has a contract`, () => {

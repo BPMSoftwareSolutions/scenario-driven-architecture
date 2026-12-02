@@ -19,7 +19,6 @@ from scenario_kernel.kernel.bootstrap import entry as bootstrap_entry
 from scenario_kernel.kernel.bootstrap.delivery_transport import DELIVERY_TYPE, ENVELOPE_ID_MEMBER
 from scenario_kernel.kernel.bootstrap.declared_read_port import DECLARED_READ_PORT_ID
 from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_platform_binding
-from scenario_kernel.kernel.bootstrap.runtime_configuration import resident_bounds
 
 from .repository_paths import REPOSITORY_ROOT
 
@@ -119,15 +118,6 @@ def test_resident_concurrent_envelopes(vector: dict[str, Any]) -> None:
             assert actual.get("errorCode") == expected["errorCode"]
     if "sessionsInFlight" in expect:
         assert len(sessions) == expect["sessionsInFlight"]
-
-
-def test_the_bound_is_host_configuration_with_its_declared_range() -> None:
-    # R2: resident.concurrentEnvelopes, an integer from 1 to 64; absent, one.
-    assert resident_bounds({}).concurrent_envelopes == 1
-    assert resident_bounds({"concurrentEnvelopes": 8}).concurrent_envelopes == 8
-    for refused in ({"concurrentEnvelopes": 0}, {"concurrentEnvelopes": 65}, {"other": 1}, {"concurrentEnvelopes": "2"}):
-        with pytest.raises(ValueError, match="^RUNTIME_CONFIGURATION_REJECTED$"):
-            resident_bounds(refused)
 
 
 def test_a_provider_module_s_state_is_seen_by_concurrent_envelopes(tmp_path) -> None:

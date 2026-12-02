@@ -139,5 +139,37 @@
       "dir": "conformance/suites",
       "match": "."
     }
+  ],
+  "copies": [
+    {
+      "canonical": "kernel/schemas/sfx-kernel-acceptance.v1.schema.json",
+      "copies": [
+        "languages/csharp/src/ScenarioKernel/Install/sfx-kernel-acceptance.v1.schema.json",
+        "languages/java/src/main/java/scenario/kernel/kernel/install/sfx-kernel-acceptance.v1.schema.json",
+        "languages/python/src/scenario_kernel/kernel/install/sfx-kernel-acceptance.v1.schema.json",
+        "languages/typescript/src/kernel/install/sfx-kernel-acceptance.v1.schema.json"
+      ],
+      "marker": "x-projected-from",
+      "description": "The acceptance receipt schema, projected into every installer home that writes receipts."
+    },
+    {
+      "canonical": "kernel/schemas/sfx-kernel-acceptance-suite.v1.schema.json",
+      "copies": [
+        "languages/csharp/src/ScenarioKernel/Install/sfx-kernel-acceptance-suite.v1.schema.json",
+        "languages/python/src/scenario_kernel/kernel/install/sfx-kernel-acceptance-suite.v1.schema.json",
+        "languages/typescript/src/kernel/install/sfx-kernel-acceptance-suite.v1.schema.json"
+      ],
+      "marker": "x-projected-from",
+      "description": "The acceptance suite schema, projected into every installer home that reads a suite."
+    },
+    {
+      "copies": [
+        "languages/csharp/src/ScenarioKernel/Install/sfx-kernel-install-manifest.v1.schema.json",
+        "languages/java/src/main/java/scenario/kernel/kernel/install/sfx-kernel-install-manifest.v1.schema.json",
+        "languages/python/src/scenario_kernel/kernel/install/sfx-kernel-install-manifest.v1.schema.json",
+        "languages/typescript/src/kernel/install/sfx-kernel-install-manifest.v1.schema.json"
+      ],
+      "description": "The install manifest schema: one document in every installer home, with no canonical outside them."
+    }
   ]
 }

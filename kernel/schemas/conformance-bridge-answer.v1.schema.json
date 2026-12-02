@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/kernel/conformance-bridge-answer.v1.schema.json",
   "title": "Conformance bridge answer",
-  "description": "One line of newline-delimited JSON (a line ends at a line feed and nowhere else; U+2028 and U+2029 are written escaped, since some line readers break at them) a target's bridge writes for each request. value: the provider returned; a language-level absence (undefined) anywhere inside it is encoded as {\"$undefined\": true}, which never equals a declared value. refusal: the provider refused; the code is the refusal's own code member, else the leading upper-case code of its message, else its type name. A value or refusal carries calls when the step declared stub collaborators. released: the instance ended. fault: the bridge could not do what was asked (an unbound operation, a provider that does not resolve, a malformed request); a fault is never a conformance outcome.",
+  "description": "One line of newline-delimited JSON (a line ends at a line feed and nowhere else; U+2028 and U+2029 are written escaped, since some line readers break at them) a target's bridge writes for each request. value: the provider returned; a language-level absence (undefined) anywhere inside it is encoded as {\"$undefined\": true}, which never equals a declared value. A native value crosses by one rule in every bridge: a record or plain object as an object of its public members (csharp members camelCase), a path as its string with / separators, a regular expression as its pattern, an enum as its name, an optional as its value or null. refusal: the provider refused; the code is the refusal's own code member, else the leading upper-case code of its message, else its type name. A value or refusal carries calls when the step declared stub collaborators, observed when it declared observers, sequence when it declared either, and streams when it declared out streams. released: the instance ended. fault: the bridge could not do what was asked (an unbound operation, a provider that does not resolve, a malformed request, a value without a JSON form); a fault is never a conformance outcome.",
   "oneOf": [
     {
       "title": "value",
@@ -12,7 +12,10 @@
       "properties": {
         "requestId": { "$ref": "#/$defs/requestId" },
         "value": {},
-        "calls": { "$ref": "#/$defs/calls" }
+        "calls": { "$ref": "#/$defs/calls" },
+        "observed": { "$ref": "#/$defs/observed" },
+        "sequence": { "$ref": "#/$defs/sequence" },
+        "streams": { "$ref": "#/$defs/streams" }
       }
     },
     {
@@ -23,7 +26,10 @@
       "properties": {
         "requestId": { "$ref": "#/$defs/requestId" },
         "refusal": { "$ref": "#/$defs/report" },
-        "calls": { "$ref": "#/$defs/calls" }
+        "calls": { "$ref": "#/$defs/calls" },
+        "observed": { "$ref": "#/$defs/observed" },
+        "sequence": { "$ref": "#/$defs/sequence" },
+        "streams": { "$ref": "#/$defs/streams" }
       }
     },
     {
@@ -52,7 +58,8 @@
     { "requestId": 3, "refusal": { "code": "NOT_ADMITTED", "message": "NOT_ADMITTED: length of a number" } },
     { "requestId": 2, "released": true },
     { "requestId": 4, "fault": { "code": "OPERATION_NOT_BOUND", "message": "sda-example.v1" } },
-    { "requestId": 5, "value": { "capabilityId": "alpha" }, "calls": { "read": [["capability-authority", { "capabilityId": "alpha" }]] } }
+    { "requestId": 5, "value": { "capabilityId": "alpha" }, "calls": { "read": [["capability-authority", { "capabilityId": "alpha" }]] }, "sequence": ["read"] },
+    { "requestId": 6, "value": null, "observed": { "handler.startElement": [["a", { "$native": true }]] }, "sequence": ["handler.startElement"], "streams": { "copied": "hello" } }
   ],
   "$defs": {
     "requestId": { "type": "integer", "minimum": 1 },
@@ -61,6 +68,22 @@
       "type": "object",
       "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*(?:[.].+)?$" },
       "additionalProperties": { "type": "array", "items": { "type": "array" } }
+    },
+    "observed": {
+      "description": "Present when the step declared observers: what each received while the step was answered, in order, by observer id (<id>.<member> for a member). An emission of one argument is that argument; of any other number, the array of them. An observer that received nothing is absent.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*(?:[.].+)?$" },
+      "additionalProperties": { "type": "array" }
+    },
+    "sequence": {
+      "description": "Present when the step declared stubs or observers: every stub call and observer emission while the step was answered, in order, each named by its id (<id>.<member> for a member).",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "streams": {
+      "description": "Present when the step declared out streams: the UTF-8 text each received while the step was answered, by name. A stream that received nothing is absent.",
+      "type": "object",
+      "additionalProperties": { "type": "string" }
     },
     "report": {
       "type": "object",

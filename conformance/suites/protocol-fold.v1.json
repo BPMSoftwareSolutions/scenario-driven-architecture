@@ -1,0 +1,69 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-fold.v1",
+  "operation": "sda-conformance-protocol-fold.v1",
+  "subject": {
+    "meaning": "A list is folded with a stub: an entry that names both a call index and the call's arguments answers before one that names the index alone, and every call is recorded.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "call-and-match-precede-call",
+      "purpose": "The second call takes the entry naming its index and its arguments.",
+      "configuration": {
+        "value": {
+          "answers": [
+            {
+              "call": 1,
+              "value": -1
+            },
+            {
+              "call": 1,
+              "match": [
+                10,
+                3
+              ],
+              "value": 30
+            },
+            {
+              "call": 0,
+              "value": 10
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": [
+            1,
+            2,
+            3
+          ],
+          "expected": {
+            "value": 30,
+            "calls": {
+              "combine": [
+                [
+                  1,
+                  2
+                ],
+                [
+                  10,
+                  3
+                ]
+              ]
+            },
+            "sequence": [
+              "combine",
+              "combine"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

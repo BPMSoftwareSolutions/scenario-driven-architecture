@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-encode-query-observed.v1",
+  "operation": "sda-conformance-protocol-encode-query-observed.v1",
+  "subject": {
+    "meaning": "An observer object's member records each emission under <id>.<member> and answers nothing.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. A target binds it where its language has a fitting export; where none fits it is reported not embodied."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "key-then-value",
+      "purpose": "The encoder member sees the key, then the value.",
+      "steps": [
+        {
+          "input": {
+            "a": "x"
+          },
+          "expected": {
+            "value": "undefined=undefined",
+            "observed": {
+              "encoder.encodeURIComponent": [
+                "a",
+                "x"
+              ]
+            },
+            "sequence": [
+              "encoder.encodeURIComponent",
+              "encoder.encodeURIComponent"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

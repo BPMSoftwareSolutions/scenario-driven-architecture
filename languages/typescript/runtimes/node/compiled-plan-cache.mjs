@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+// A cycle the module graph admits: neither module uses the other at load.
+import { compileThrough } from "./semantic-execution-graph-compilation-provider.mjs";
 
 // The process's compiled plans (rules P1-P5 of
 // kernel/semantic-authority/execution/compiled-plan-cache.semantic-authority.json).
@@ -17,6 +19,21 @@ export function createCompiledPlanCache(budgetBytes) {
     get misses() { return misses; },
     get count() { return entries.size; },
     get heldBytes() { return heldBytes; },
+    // The cache's account as a JSON value: plans held, hits, misses, bytes held.
+    statistics() {
+      return { count: entries.size, hits, misses, heldBytes };
+    },
+    // The receipt of one compile of the input's declared sources through this
+    // cache: the served plan's canonical graph digest, the invocation input it
+    // carries, and the cache's account after the compile.
+    compileReceipt(input) {
+      const plan = compileThrough(this, input);
+      return {
+        canonicalGraphDigest: plan.canonicalGraphDigest,
+        ...(Object.hasOwn(plan, "input") ? { input: plan.input } : {}),
+        statistics: this.statistics()
+      };
+    },
     clear() {
       entries.clear();
       heldBytes = 0;
