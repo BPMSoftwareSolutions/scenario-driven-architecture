@@ -24,6 +24,9 @@
     "startedAt": { "type": "string", "format": "date-time" },
     "completedAt": { "type": "string", "format": "date-time" },
     "durationMilliseconds": { "type": "number", "minimum": 0 },
+    "kind": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/kind" },
+    "occurredAt": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/instant" },
+    "observedAt": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/instant" },
     "semanticAddress": { "type": "string", "minLength": 1 },
     "display": {
       "type": "object",

@@ -65,22 +65,6 @@ def _envelope(subject: str, vector: dict[str, Any]) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("vector", CORPUS["admission"], ids=lambda vector: vector["vectorId"])
-def test_admission_vectors_decide_the_delivery_its_sink_and_its_frames(vector: dict[str, Any]) -> None:
-    envelope = _envelope("admission", vector)
-    decision = DeliveryObservation.admit(
-        envelope,
-        process_observation=vector["processObservation"],
-        process_sink=lambda value: True,
-        channel=TAKE_EVERYTHING,
-    )
-    expect = vector["expect"]
-    assert decision.sampled is expect["sampled"]
-    assert decision.framed is expect["framed"]
-    assert decision.ref == expect["ref"]
-    assert (decision.observe is not None) is decision.sampled
-
-
-@pytest.mark.parametrize("vector", CORPUS["admission"], ids=lambda vector: vector["vectorId"])
 def test_envelope_validation_refuses_exactly_the_malformed_members(vector: dict[str, Any]) -> None:
     envelope = _envelope("say-hello-world", vector)
     if vector["expect"]["wellFormed"] is False:

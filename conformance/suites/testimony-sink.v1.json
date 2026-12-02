@@ -1,0 +1,514 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/testimony-sink.v1",
+  "operation": "sda-kernel-testimony-sink.v1",
+  "subject": {
+    "meaning": "The declared testimony filter on the observation channel. Cell testimony is admitted by its declared altitude; edge testimony when every planned altitude is selected or its destination cell carries a selected altitude; failure testimony at every selected altitude; any other record is dropped. An admitted record is emitted once, stamped (observedAt, then the execution-fact envelope); a dropped one emits nothing.",
+    "authority": [
+      "kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json",
+      "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json"
+    ]
+  },
+  "contracts": {
+    "input": "https://schemas.scenario-driven.dev/kernel/observation-record.v1.schema.json#/$defs/testimonySinkInput"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "admission-by-emission-order",
+      "question": "How is an admitted record held when the sink stamps it with the emission instant?",
+      "ruling": "By what the sink emits and when, through sequence: an admitted record is one emission of the sink, a dropped one none, and an edge consults whether every planned altitude is covered before it is admitted or dropped. A dropped record also declares observed {}. The admitted record's members are not compared: the sink adds observedAt from the wall clock, and the driver compares an emission whole. The stamp the sink applies is execution-fact-stamp.v1 (a record with observedAt takes it as occurredAt, and its mapped kind).",
+      "rationale": "Instants are clock readings, not conformance outcomes, until the clock is a host port; the filter is the sink's own rule and is held whole.",
+      "evidence": "csharp KernelObservation.CreateTestimonySink, java KernelObservation.createTestimonySink and python create_testimony_sink stamp observedAt with their own clock. node has no standalone sink: its boot filters testimony inline, so it is not embodied."
+    },
+    {
+      "id": "failure-testimony-at-every-altitude",
+      "question": "Is failure testimony admitted when no selected altitude names it?",
+      "ruling": "Yes, at every selected altitude, as the shared mapping's grounds for execution-failure-testimony.v1 declare: a lane-only consumer must be able to explain a failure.",
+      "rationale": "The mapping is the specification of the record type and its admission.",
+      "evidence": "csharp admitted it; java and python dropped every record without a cell or edge testimony type. Both now admit it."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "cell-at-a-selected-altitude",
+      "purpose": "Cell testimony of a selected altitude is emitted once.",
+      "configuration": {
+        "value": {
+          "selectedAltitudes": [
+            "scenario"
+          ],
+          "planAltitudeByCellId": {
+            "cell:root": "scenario",
+            "cell:mechanic": "mechanic"
+          },
+          "coversAllAltitudes": [
+            {
+              "value": false
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "testimony": {
+              "testimonyType": "cell-execution-testimony.v1",
+              "graphId": "graph:sink",
+              "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "realizedGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "cellId": "cell:root",
+              "cellAltitude": "scenario",
+              "cellExecutionId": "execution:graph:sink:cell:root:1",
+              "rootExecutionId": "execution:graph:sink",
+              "parentCellExecutionId": null,
+              "occurrenceId": "execution:graph:sink:cell:root:1",
+              "inputContractId": "objective-request.v1",
+              "inputDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "executionAuthorityId": "authority:cell:root",
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "outcomeContractId": "outcome.v1",
+              "outcomeDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "outcomeVariant": "SUCCESS",
+              "disposition": "completed",
+              "selectedEdgeIds": [],
+              "logicalOrder": 0
+            }
+          },
+          "expected": {
+            "value": null,
+            "sequence": [
+              "sink"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "cell-at-another-altitude",
+      "purpose": "Cell testimony of an altitude the delivery did not select emits nothing.",
+      "configuration": {
+        "value": {
+          "selectedAltitudes": [
+            "scenario"
+          ],
+          "planAltitudeByCellId": {
+            "cell:root": "scenario",
+            "cell:mechanic": "mechanic"
+          },
+          "coversAllAltitudes": [
+            {
+              "value": false
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "testimony": {
+              "testimonyType": "cell-execution-testimony.v1",
+              "graphId": "graph:sink",
+              "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "realizedGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "cellId": "cell:mechanic",
+              "cellAltitude": "mechanic",
+              "cellExecutionId": "execution:graph:sink:cell:mechanic:1",
+              "rootExecutionId": "execution:graph:sink",
+              "parentCellExecutionId": null,
+              "occurrenceId": "execution:graph:sink:cell:mechanic:1",
+              "inputContractId": "objective-request.v1",
+              "inputDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "executionAuthorityId": "authority:cell:mechanic",
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "outcomeContractId": "outcome.v1",
+              "outcomeDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "outcomeVariant": "SUCCESS",
+              "disposition": "completed",
+              "selectedEdgeIds": [],
+              "logicalOrder": 0
+            }
+          },
+          "expected": {
+            "value": null,
+            "observed": {},
+            "sequence": []
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "edge-into-a-selected-altitude",
+      "purpose": "Edge testimony whose destination cell carries a selected altitude is emitted.",
+      "configuration": {
+        "value": {
+          "selectedAltitudes": [
+            "scenario"
+          ],
+          "planAltitudeByCellId": {
+            "cell:root": "scenario",
+            "cell:mechanic": "mechanic"
+          },
+          "coversAllAltitudes": [
+            {
+              "value": false
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "testimony": {
+              "testimonyType": "edge-execution-testimony.v1",
+              "graphId": "graph:sink",
+              "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "edgeId": "edge:cell:root",
+              "edgeAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "sourceCellExecutionId": "execution:graph:sink:cell:root:1",
+              "sourceOutcomeDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "destinationCellId": "cell:root",
+              "destinationPortId": "cell:root:input",
+              "admissionDisposition": "admitted",
+              "logicalOrder": 1
+            }
+          },
+          "expected": {
+            "value": null,
+            "sequence": [
+              "coversAll",
+              "sink"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "edge-into-another-altitude",
+      "purpose": "Edge testimony into a cell of another altitude emits nothing while the selection does not cover every planned altitude.",
+      "configuration": {
+        "value": {
+          "selectedAltitudes": [
+            "scenario"
+          ],
+          "planAltitudeByCellId": {
+            "cell:root": "scenario",
+            "cell:mechanic": "mechanic"
+          },
+          "coversAllAltitudes": [
+            {
+              "value": false
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "testimony": {
+              "testimonyType": "edge-execution-testimony.v1",
+              "graphId": "graph:sink",
+              "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "edgeId": "edge:cell:mechanic",
+              "edgeAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "sourceCellExecutionId": "execution:graph:sink:cell:root:1",
+              "sourceOutcomeDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "destinationCellId": "cell:mechanic",
+              "destinationPortId": "cell:mechanic:input",
+              "admissionDisposition": "admitted",
+              "logicalOrder": 1
+            }
+          },
+          "expected": {
+            "value": null,
+            "observed": {},
+            "sequence": [
+              "coversAll"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "edge-when-every-altitude-is-covered",
+      "purpose": "When the selection covers every planned altitude, every edge is emitted.",
+      "configuration": {
+        "value": {
+          "selectedAltitudes": [
+            "scenario"
+          ],
+          "planAltitudeByCellId": {
+            "cell:root": "scenario",
+            "cell:mechanic": "mechanic"
+          },
+          "coversAllAltitudes": [
+            {
+              "value": true
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "testimony": {
+              "testimonyType": "edge-execution-testimony.v1",
+              "graphId": "graph:sink",
+              "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "edgeId": "edge:cell:mechanic",
+              "edgeAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "sourceCellExecutionId": "execution:graph:sink:cell:root:1",
+              "sourceOutcomeDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "destinationCellId": "cell:mechanic",
+              "destinationPortId": "cell:mechanic:input",
+              "admissionDisposition": "admitted",
+              "logicalOrder": 1
+            }
+          },
+          "expected": {
+            "value": null,
+            "sequence": [
+              "coversAll",
+              "sink"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "edge-into-an-unplanned-cell",
+      "purpose": "An edge into a cell the plan does not name carries no selected altitude.",
+      "configuration": {
+        "value": {
+          "selectedAltitudes": [
+            "scenario"
+          ],
+          "planAltitudeByCellId": {
+            "cell:root": "scenario",
+            "cell:mechanic": "mechanic"
+          },
+          "coversAllAltitudes": [
+            {
+              "value": false
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "testimony": {
+              "testimonyType": "edge-execution-testimony.v1",
+              "graphId": "graph:sink",
+              "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "edgeId": "edge:cell:unplanned",
+              "edgeAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "sourceCellExecutionId": "execution:graph:sink:cell:root:1",
+              "sourceOutcomeDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "destinationCellId": "cell:unplanned",
+              "destinationPortId": "cell:unplanned:input",
+              "admissionDisposition": "admitted",
+              "logicalOrder": 1
+            }
+          },
+          "expected": {
+            "value": null,
+            "observed": {},
+            "sequence": [
+              "coversAll"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "failure-at-every-altitude",
+      "purpose": "Failure testimony is emitted whatever the selected altitudes.",
+      "configuration": {
+        "value": {
+          "selectedAltitudes": [
+            "scenario"
+          ],
+          "planAltitudeByCellId": {
+            "cell:root": "scenario",
+            "cell:mechanic": "mechanic"
+          },
+          "coversAllAltitudes": [
+            {
+              "value": false
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "testimony": {
+              "observationType": "execution-failure-testimony.v1",
+              "phase": "executeDeclaredGraph",
+              "failureCode": "SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING",
+              "failureMessage": "SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING",
+              "disposition": "failed",
+              "observedAt": "2026-12-02T00:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": null,
+            "sequence": [
+              "sink"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-record-is-dropped",
+      "purpose": "A record that is neither cell, edge nor failure testimony emits nothing.",
+      "configuration": {
+        "value": {
+          "selectedAltitudes": [
+            "scenario"
+          ],
+          "planAltitudeByCellId": {
+            "cell:root": "scenario",
+            "cell:mechanic": "mechanic"
+          },
+          "coversAllAltitudes": [
+            {
+              "value": false
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "testimony": {
+              "observationType": "delivery-phase",
+              "phase": "compile",
+              "status": "started",
+              "observedAt": "2026-12-02T00:00:00.000Z"
+            }
+          },
+          "expected": {
+            "value": null,
+            "observed": {},
+            "sequence": []
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "one-sink-many-records",
+      "purpose": "One sink filters each record on its own, in order.",
+      "configuration": {
+        "value": {
+          "selectedAltitudes": [
+            "scenario"
+          ],
+          "planAltitudeByCellId": {
+            "cell:root": "scenario",
+            "cell:mechanic": "mechanic"
+          },
+          "coversAllAltitudes": [
+            {
+              "value": false
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "testimony": {
+              "testimonyType": "cell-execution-testimony.v1",
+              "graphId": "graph:sink",
+              "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "realizedGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "cellId": "cell:root",
+              "cellAltitude": "scenario",
+              "cellExecutionId": "execution:graph:sink:cell:root:1",
+              "rootExecutionId": "execution:graph:sink",
+              "parentCellExecutionId": null,
+              "occurrenceId": "execution:graph:sink:cell:root:1",
+              "inputContractId": "objective-request.v1",
+              "inputDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "executionAuthorityId": "authority:cell:root",
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "outcomeContractId": "outcome.v1",
+              "outcomeDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "outcomeVariant": "SUCCESS",
+              "disposition": "completed",
+              "selectedEdgeIds": [],
+              "logicalOrder": 0
+            }
+          },
+          "expected": {
+            "value": null,
+            "sequence": [
+              "sink"
+            ]
+          }
+        },
+        {
+          "input": {
+            "testimony": {
+              "testimonyType": "cell-execution-testimony.v1",
+              "graphId": "graph:sink",
+              "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "realizedGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "cellId": "cell:mechanic",
+              "cellAltitude": "mechanic",
+              "cellExecutionId": "execution:graph:sink:cell:mechanic:1",
+              "rootExecutionId": "execution:graph:sink",
+              "parentCellExecutionId": null,
+              "occurrenceId": "execution:graph:sink:cell:mechanic:1",
+              "inputContractId": "objective-request.v1",
+              "inputDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "executionAuthorityId": "authority:cell:mechanic",
+              "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "outcomeContractId": "outcome.v1",
+              "outcomeDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "outcomeVariant": "SUCCESS",
+              "disposition": "completed",
+              "selectedEdgeIds": [],
+              "logicalOrder": 0
+            }
+          },
+          "expected": {
+            "value": null,
+            "observed": {},
+            "sequence": []
+          }
+        },
+        {
+          "input": {
+            "testimony": {
+              "testimonyType": "edge-execution-testimony.v1",
+              "graphId": "graph:sink",
+              "canonicalGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "edgeId": "edge:cell:root",
+              "edgeAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "sourceCellExecutionId": "execution:graph:sink:cell:root:1",
+              "sourceOutcomeDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "destinationCellId": "cell:root",
+              "destinationPortId": "cell:root:input",
+              "admissionDisposition": "admitted",
+              "logicalOrder": 1
+            }
+          },
+          "expected": {
+            "value": null,
+            "sequence": [
+              "coversAll",
+              "sink"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

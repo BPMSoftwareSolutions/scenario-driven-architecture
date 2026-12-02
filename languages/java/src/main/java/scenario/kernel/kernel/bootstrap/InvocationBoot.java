@@ -347,11 +347,9 @@ public final class InvocationBoot {
                     // The root's own admission evidence rides the observation
                     // channel immediately before the graph-capture observation; a
                     // nested child's admission is its own fact at the provider seam.
-                    if (invocation.rootExecutionId == null) {
-                        observe.accept(ExecutionFactEnvelope.stamp(ExecutionFactEnvelope.ingressCaptureRecord(rootIdentity)));
-                        Map<String, Object> correlation =
-                            ExecutionFactEnvelope.correlationCaptureRecord(rootIdentity, decided);
-                        if (correlation != null) observe.accept(ExecutionFactEnvelope.stamp(correlation));
+                    for (Map<String, Object> admission
+                        : ExecutionFactEnvelope.rootAdmissionFacts(stateGraph, invocation.rootExecutionId, decided)) {
+                        observe.accept(ExecutionFactEnvelope.stamp(admission));
                     }
                     observe.accept(ExecutionFactEnvelope.stamp(record));
                 }

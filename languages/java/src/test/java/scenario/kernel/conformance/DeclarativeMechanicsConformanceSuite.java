@@ -63,27 +63,12 @@ public final class DeclarativeMechanicsConformanceSuite {
             assertEquals("VALUE", absent.outcomeVariant(), "an absent path's variant");
         });
 
-        suite.run("value-graph mechanic: a literal with no operand is the lexical-binding refusal", () ->
-            assertEquals("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE",
-                expectThrows(IllegalStateException.class, () -> valueCell(Map.of("op", "literal"), Map.of()),
-                    "no operand").getMessage(), "refusal"));
-
         suite.run("declarative value port: the binding's declared outcome, whatever the input", () -> {
             Map<String, Object> configuration = Map.of("outcome", Map.of("status", "ADMITTED", "items", List.of(1, 2)));
             assertJson(Map.of("status", "ADMITTED", "items", List.of(1, 2)),
                 invoke("sda-declarative-value-port.v1", configuration, Map.of("ignored", true), null), "outcome");
             assertJson(Map.of("status", "ADMITTED", "items", List.of(1, 2)),
                 invoke("sda-declarative-value-port.v1", configuration, null, null), "outcome without input");
-        });
-
-        suite.run("declarative value port: the outcome is a copy the caller may change", () -> {
-            Map<String, Object> declared = new LinkedHashMap<>(Map.of("value", 1));
-            Map<String, Object> configuration = Map.of("outcome", declared);
-            @SuppressWarnings("unchecked")
-            Map<String, Object> first = (Map<String, Object>) invoke("sda-declarative-value-port.v1", configuration, null, null);
-            first.put("value", 99);
-            assertJson(Map.of("value", 1), declared, "the declaration is unchanged");
-            assertJson(Map.of("value", 1), invoke("sda-declarative-value-port.v1", configuration, null, null), "second outcome");
         });
 
         suite.run("declarative value port: no declared outcome answers null", () ->

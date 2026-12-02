@@ -50,10 +50,23 @@
       }
     },
     "requestSchemaId": {
-      "description": "The request schema the contract carries as requestSchema, by its identity.",
+      "description": "The identifier of the request schema the contract carries: the CLI invocation request contract.",
       "const": "https://schemas.scenario-driven.dev/kernel/cli-invocation-request.v1.schema.json"
     },
-    "requestSchema": { "type": "object", "minProperties": 1 },
+    "requestSchema": {
+      "description": "The request schema itself, carried so one authority read resolves the invocation surface. It is the schema requestSchemaId names, and its properties are exactly the declared request fields.",
+      "type": "object",
+      "minProperties": 1,
+      "required": ["$id", "properties"],
+      "properties": {
+        "$id": { "const": "https://schemas.scenario-driven.dev/kernel/cli-invocation-request.v1.schema.json" },
+        "properties": {
+          "type": "object",
+          "minProperties": 14,
+          "propertyNames": { "$ref": "#/$defs/requestField" }
+        }
+      }
+    },
     "deliveryObservationSchemaId": { "type": "string", "minLength": 1 },
     "deliveryObservationSchema": { "type": "object", "minProperties": 1 },
     "operationSchemaId": { "type": "string", "minLength": 1 },
@@ -73,10 +86,11 @@
     },
     "operationsAuthorityId": { "const": "sda-kernel-command-operations.v1" },
     "requestFields": {
+      "description": "The request members, exactly the request schema's properties.",
       "type": "array",
-      "minItems": 1,
+      "minItems": 14,
       "uniqueItems": true,
-      "items": { "type": "string", "minLength": 1 }
+      "items": { "$ref": "#/$defs/requestField" }
     },
     "inputTypes": {
       "type": "array",
@@ -123,6 +137,12 @@
         "operation": { "type": "string", "minLength": 1 },
         "request": { "type": "object", "minProperties": 1 }
       }
+    }
+  },
+  "$defs": {
+    "requestField": {
+      "description": "A member of a CLI invocation request: requestFields lists each once, and the carried request schema declares each as a property.",
+      "enum": ["object", "verb", "subject", "namespace", "input", "inputType", "query", "as", "scenario", "format", "display", "observationAltitudes", "trustedContext", "crossings"]
     }
   }
 }

@@ -12,37 +12,7 @@ public sealed class SemanticExecutionGraphDispatchAdmissionTests
 {
     private const string FixtureDigest = "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
 
-    // ---- shared SEJ authoring boundary ----
-
-    [Theory]
-    [InlineData("admits-concurrent-pair")]
-    [InlineData("admits-serial-single")]
-    public void Admission_matches_the_shared_admission_vectors(string vectorId)
-    {
-        var vector = Vector(vectorId);
-
-        var admitted = GraphDispatchPolicy.Admit(AuthorityInput(vector), FeatureInput(vector));
-
-        Assert.True(JsonNode.DeepEquals(vector["expected"], admitted), admitted.ToJsonString());
-    }
-
-    [Theory]
-    [InlineData("refuses-unknown-mode", "DISPATCH_MODE_UNSUPPORTED")]
-    [InlineData("refuses-concurrent-capacity-below-two", "DISPATCH_CAPACITY_INSUFFICIENT")]
-    [InlineData("refuses-serial-capacity-not-one", "DISPATCH_BOUNDS_INVALID")]
-    [InlineData("refuses-ready-order-not-declared", "DISPATCH_READY_ORDER_UNSUPPORTED")]
-    [InlineData("refuses-branch-failure-not-collect", "DISPATCH_BRANCH_FAILURE_UNSUPPORTED")]
-    [InlineData("refuses-ownership-not-join-before-return", "DISPATCH_OWNERSHIP_UNSUPPORTED")]
-    public void Shared_dispatch_refusals_propagate_their_exact_codes(string vectorId, string expectedCode)
-    {
-        var vector = Vector(vectorId);
-
-        var refusal = Assert.Throws<SemanticTransformationRefusalException>(() =>
-            GraphDispatchPolicy.Admit(AuthorityInput(vector), FeatureInput(vector)));
-
-        Assert.Equal(vector["refused"]!.GetValue<string>(), refusal.Code);
-        Assert.Equal(expectedCode, refusal.Code);
-    }
+    // ---- host facts (the shared SEJ program's own vectors are graph-dispatch.v1) ----
 
     [Fact]
     public void An_authority_above_the_declared_host_ceiling_refuses()
@@ -64,32 +34,6 @@ public sealed class SemanticExecutionGraphDispatchAdmissionTests
             GraphDispatchPolicy.Admit(ConcurrentPairAuthorities(), new JsonArray("undeclared-feature.v1")));
 
         Assert.Equal("DISPATCH_FEATURE_UNSUPPORTED", refusal.Code);
-    }
-
-    [Fact]
-    public void Plan_reduce_and_join_execute_the_shared_reducer()
-    {
-        var planned = Vector("plans-concurrent-up-to-capacity");
-        Assert.True(JsonNode.DeepEquals(planned["expected"], GraphDispatchPolicy.Plan(
-            planned["input"]!["dispatchAuthority"]!.AsObject(),
-            planned["input"]!["ready"]!.AsArray(),
-            planned["input"]!["activeCount"]!.GetValue<int>(),
-            planned["input"]!["availableBranchPermits"]!.GetValue<int>(),
-            planned["input"]!["availableEffectPermits"]!.GetValue<int>(),
-            planned["input"]!["cancelled"]!.GetValue<bool>(),
-            planned["input"]!["deadlineExpired"]!.GetValue<bool>())));
-
-        var reduced = Vector("settles-last-required-admits");
-        Assert.True(JsonNode.DeepEquals(reduced["expected"], GraphDispatchPolicy.Reduce(
-            reduced["input"]!["dispatchAuthority"]!.AsObject(),
-            reduced["input"]!["joinAuthority"]!.AsObject(),
-            reduced["input"]!["completion"]!.AsObject(),
-            reduced["input"]!["state"]!.AsObject())));
-
-        var joined = Vector("join-admits-when-all-present");
-        Assert.True(JsonNode.DeepEquals(joined["expected"], GraphDispatchPolicy.Join(
-            joined["input"]!["joinAuthority"]!.AsObject(),
-            joined["input"]!["slots"]!.AsObject())));
     }
 
     // ---- native admission before providers ----
@@ -336,9 +280,6 @@ public sealed class SemanticExecutionGraphDispatchAdmissionTests
 
     private static JsonArray AuthorityInput(JsonObject vector) =>
         (JsonArray)vector["input"]!["dispatchAuthorities"]!.DeepClone();
-
-    private static JsonArray FeatureInput(JsonObject vector) =>
-        (JsonArray)vector["input"]!["requiredExecutionFeatures"]!.DeepClone();
 
     private static JsonArray ConcurrentPairAuthorities() =>
         AuthorityInput(Vector("admits-concurrent-pair"));

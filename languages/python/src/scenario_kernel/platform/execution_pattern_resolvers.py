@@ -9,9 +9,12 @@ the model declares: `selection.defaultDecisionId`, `join.policy`,
 `forEach.collectionValuePath`, `forEach.maximumIterations`,
 `forEach.bodyCellId`. Selection `decisions` pair a route `field` with the
 `values` that select it and an optional `default: true` route. The fold body is
-`forEach.bodyCellId`; a recurrence body is every participant in order. A join
-whose legs are buffered by the carrier walker supplies the admitted slot values
-as `join.slotValues`; the resolver then only steps the declared join cell.
+`forEach.bodyCellId`; a recurrence body is every participant in order.
+
+The walker a resolver steps cells through is the context: `step(cellId, input,
+options)`, where options is None unless the resolver declares some (a fold's
+`iterationId`); `stepMany(cellIds, input)`, optional, which a walker may
+overlap; and `cancelled()`, optional, absent meaning never cancelled.
 """
 
 from __future__ import annotations
@@ -88,8 +91,6 @@ def _value_at(value: Any, declared_path: str) -> Any:
 
 def _step(context: Context, cell_id: str, value: Any, options: Mapping[str, Any] | None = None) -> Outcome:
     step = cast(Callable[..., Outcome], context["step"])
-    if options is None:
-        return step(cell_id, value)
     return step(cell_id, value, options)
 
 
@@ -171,10 +172,6 @@ def _execute_join(instance: Instance, input_value: Any, context: Context) -> Out
     join_cell_id = declared.get("joinCellId")
     if join_cell_id is None:
         raise RuntimeError(f"JOIN_INPUT_UNSATISFIED: '{instance['patternId']}'")
-    supplied = declared.get("slotValues")
-    if isinstance(supplied, Mapping):
-        buffered = {str(slot): value for slot, value in supplied.items()}
-        return _step(context, str(join_cell_id), dict(sorted(buffered.items())))
     participants = [str(cell_id) for cell_id in instance.get("participantCellIds") or []]
     legs = [cell_id for cell_id in participants if cell_id != str(join_cell_id)]
     required = declared.get("requiredSlotIds")
@@ -530,3 +527,14 @@ codegen_execution_pattern_resolvers = (
     codegen_selection,
     codegen_recurrence,
 )
+
+CODEGEN_PATTERN_RESOLVERS: dict[str, CodegenPatternResolver] = {
+    resolver.pattern_type: resolver for resolver in codegen_execution_pattern_resolvers
+}
+
+
+def emit_pattern(instance: Instance, context: Mapping[str, Any]) -> str:
+    resolver = CODEGEN_PATTERN_RESOLVERS.get(str(instance.get("patternType") or ""))
+    if resolver is None:
+        raise RuntimeError(f"CODEGEN_PATTERN_UNSUPPORTED: '{instance.get('patternType')}'")
+    return resolver(instance, context)

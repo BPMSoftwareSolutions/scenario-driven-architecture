@@ -1,0 +1,114 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/execution-graph-captured-emission.v1",
+  "operation": "sda-kernel-execution-graph-captured-emission.v1",
+  "subject": {
+    "meaning": "The graph capture emitter at plan capture: from a captured plan state holding a compiled graph and its digest it emits the public record once, stamped, and answers whether it emitted; a state without a compiled graph or its digest emits nothing.",
+    "authority": [
+      "kernel/schemas/execution-graph-captured.v1.schema.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "plan": {
+      "file": "conformance/execution-graph/fixtures/cross-target-selection.plan.v3.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "emissions-by-order",
+      "question": "How is what the graph capture emitter emits held, when each emission is stamped with the emission instant?",
+      "ruling": "By whether it emits and how often, through sequence; a call that emits nothing also declares observed {}. The record it emits is execution-graph-captured-record.v1, whole. The stamp it applies is execution-fact-stamp.v1. The emitted members are not compared: a fact without an observed-at instant takes the emission instant as occurredAt, a wall-clock reading, and the driver compares an emission whole.",
+      "rationale": "Instants are clock readings, not conformance outcomes, until the clock is a host port.",
+      "evidence": "csharp is the one kernel with the graph capture emitter as a standalone emitter; java, python and node emit the same records inline in their boots, so they are not embodied here."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-compiled-state-emits-its-record-once",
+      "purpose": "A state with a compiled graph and its digest emits the record once.",
+      "steps": [
+        {
+          "input": {
+            "planState": {
+              "$document": "plan",
+              "path": "plan"
+            },
+            "rootExecutionId": null
+          },
+          "expected": {
+            "value": true,
+            "sequence": [
+              "emit"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-nested-child-emits-its-record-once",
+      "purpose": "A nested child emits its own record once, under its own root.",
+      "steps": [
+        {
+          "input": {
+            "planState": {
+              "$document": "plan",
+              "path": "plan"
+            },
+            "rootExecutionId": "nested:execution:graph:parent:cell:invoke:1"
+          },
+          "expected": {
+            "value": true,
+            "sequence": [
+              "emit"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-uncompiled-state-emits-nothing",
+      "purpose": "A plan state without a compiled graph emits nothing.",
+      "steps": [
+        {
+          "input": {
+            "planState": {
+              "input": "uncompiled"
+            },
+            "rootExecutionId": null
+          },
+          "expected": {
+            "value": false,
+            "observed": {},
+            "sequence": []
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-graph-without-its-digest-emits-nothing",
+      "purpose": "A compiled graph without its digest emits nothing.",
+      "steps": [
+        {
+          "input": {
+            "planState": {
+              "canonicalGraph": {
+                "$document": "plan",
+                "path": "plan.canonicalGraph"
+              }
+            },
+            "rootExecutionId": null
+          },
+          "expected": {
+            "value": false,
+            "observed": {},
+            "sequence": []
+          }
+        }
+      ]
+    }
+  ]
+}

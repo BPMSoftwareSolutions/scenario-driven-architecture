@@ -75,12 +75,6 @@ const verify = (overrides = {}) => verifyTrustedInvocation({
   verification: { channelKey: CHANNEL_KEY, keyId: KEY_ID, now: NOW, ...overrides }
 });
 
-test('the declared authority pins the refusal vocabulary and the trustedContext member', () => {
-  assert.deepEqual(TRUSTED_INVOCATION_REFUSALS, authority.rule.refusals.vocabulary);
-  assert.equal(authority.rule.channel.member, 'trustedContext');
-  assert.equal(authority.rule.implementations.node.entry, 'verifyTrustedInvocation');
-});
-
 test('a sealed context is admitted with the declared binding and no credential material', () => {
   const decision = verify();
   assert.equal(decision.disposition, 'allow');

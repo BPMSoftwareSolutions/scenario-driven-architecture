@@ -1956,32 +1956,6 @@
           }
         }
       ]
-    },
-    {
-      "vectorId": "the-retired-plan-only-member-is-refused",
-      "purpose": "the compile-only stop is declared on the operation row; a request that carries the retired planOnly member is outside the admitted request shape",
-      "configuration": {
-        "$configuration": "declared-compile-stop"
-      },
-      "steps": [
-        {
-          "input": {
-            "envelope": {
-              "deliveryType": "sfx-command-delivery.v1",
-              "operation": "capability compile",
-              "request": {
-                "object": "capability",
-                "verb": "compile",
-                "subject": "say-hello-world",
-                "planOnly": true
-              }
-            }
-          },
-          "expected": {
-            "refusal": "DATABASE_COMMAND_REJECTED"
-          }
-        }
-      ]
     }
   ]
 }

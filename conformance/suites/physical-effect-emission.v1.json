@@ -1,0 +1,358 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/physical-effect-emission.v1",
+  "operation": "sda-kernel-physical-effect-emission.v1",
+  "subject": {
+    "meaning": "A physical cell's graph-issued execution context runs a declared physical effect and emits one physical-effect record to its effect sink: the effect identity (cell execution and primitive profile), the bound provider profile and the canonical digests of the effect's input and outcome. An effect the context did not issue is refused before it runs and emits nothing; an effect that fails emits nothing.",
+    "authority": [
+      "kernel/schemas/physical-effect.v1.schema.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "embodied-where-the-context-is-constructible",
+      "question": "Which targets hold the physical-effect emission?",
+      "ruling": "java, whose ExecutionContext is a public record taking its effect sink. node emits the same record from a context its scheduler builds internally, so it is held only through a scheduler run; csharp's GraphExecutionContext and python's scheduler emit no physical-effect record.",
+      "rationale": "The record is deterministic (identities and canonical digests, no instant), so it is compared whole; a target that emits none has nothing to hold.",
+      "evidence": "java SemanticExecutionGraphScheduler.ExecutionContext.invokePhysicalEffect; node scheduler.js effectSink; csharp GraphExecutionContext.InvokePhysicalEffectAsync emits nothing."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-declared-effect-emits-its-record",
+      "purpose": "The declared primitive profile of a physical cell runs once and emits its record; the effect's outcome is the call's result.",
+      "configuration": {
+        "value": {
+          "graphId": "graph:effect",
+          "cellId": "cell:physical:write",
+          "cellExecutionId": "execution:graph:effect:cell:physical:write:1",
+          "rootExecutionId": "execution:graph:effect",
+          "providerProfileId": "provider:write.v1",
+          "configuration": {
+            "target": "declared"
+          },
+          "primitiveProfileId": "primitive:write.v1",
+          "rootInput": {
+            "question": "effect"
+          },
+          "foldIndex": null,
+          "altitude": "physical",
+          "executionKind": "provider",
+          "decompositionInput": null,
+          "iterationId": null
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "requestedProfileId": "primitive:write.v1",
+            "effectInput": {
+              "path": "out/a.txt",
+              "text": "hello"
+            },
+            "effect": [
+              {
+                "value": {
+                  "written": true,
+                  "bytes": 12
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "written": true,
+              "bytes": 12
+            },
+            "calls": {
+              "effect": [
+                []
+              ]
+            },
+            "observed": {
+              "effects": [
+                {
+                  "effectId": "execution:graph:effect:cell:physical:write:1:primitive:write.v1",
+                  "primitiveProfileId": "primitive:write.v1",
+                  "cellExecutionId": "execution:graph:effect:cell:physical:write:1",
+                  "providerProfileId": "provider:write.v1",
+                  "inputDigest": "sha256:eede61c7d2b02fdd477a3b8918f5ad871de3569e2f714b54bbfa863a1a8fa3c1",
+                  "outcomeDigest": "sha256:d5de8374accf66761c5bc6823e976b01d2b90541b410f298c285aa074623435a"
+                }
+              ]
+            },
+            "sequence": [
+              "effect",
+              "effects"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "each-effect-emits-once",
+      "purpose": "Two effects of one context emit one record each, in order, each with its own input and outcome digests.",
+      "configuration": {
+        "value": {
+          "graphId": "graph:effect",
+          "cellId": "cell:physical:write",
+          "cellExecutionId": "execution:graph:effect:cell:physical:write:1",
+          "rootExecutionId": "execution:graph:effect",
+          "providerProfileId": "provider:write.v1",
+          "configuration": {
+            "target": "declared"
+          },
+          "primitiveProfileId": "primitive:write.v1",
+          "rootInput": {
+            "question": "effect"
+          },
+          "foldIndex": null,
+          "altitude": "physical",
+          "executionKind": "provider",
+          "decompositionInput": null,
+          "iterationId": null
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "requestedProfileId": "primitive:write.v1",
+            "effectInput": "first",
+            "effect": [
+              {
+                "value": "one"
+              }
+            ]
+          },
+          "expected": {
+            "value": "one",
+            "observed": {
+              "effects": [
+                {
+                  "effectId": "execution:graph:effect:cell:physical:write:1:primitive:write.v1",
+                  "primitiveProfileId": "primitive:write.v1",
+                  "cellExecutionId": "execution:graph:effect:cell:physical:write:1",
+                  "providerProfileId": "provider:write.v1",
+                  "inputDigest": "sha256:de5f2cbf4c10a0d146f2a671aac363e8640fefc469ad42ac25364f19e4bc194f",
+                  "outcomeDigest": "sha256:49e9fcfb5617aad332d56d58ffd0c7020d29ec1d0d0a03b7d7c47f268820acf3"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "requestedProfileId": "primitive:write.v1",
+            "effectInput": null,
+            "effect": [
+              {
+                "value": null
+              }
+            ]
+          },
+          "expected": {
+            "value": null,
+            "observed": {
+              "effects": [
+                {
+                  "effectId": "execution:graph:effect:cell:physical:write:1:primitive:write.v1",
+                  "primitiveProfileId": "primitive:write.v1",
+                  "cellExecutionId": "execution:graph:effect:cell:physical:write:1",
+                  "providerProfileId": "provider:write.v1",
+                  "inputDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                  "outcomeDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-profile-is-refused-before-it-runs",
+      "purpose": "A primitive profile the context did not issue is refused; the effect never runs and nothing is emitted.",
+      "configuration": {
+        "value": {
+          "graphId": "graph:effect",
+          "cellId": "cell:physical:write",
+          "cellExecutionId": "execution:graph:effect:cell:physical:write:1",
+          "rootExecutionId": "execution:graph:effect",
+          "providerProfileId": "provider:write.v1",
+          "configuration": {
+            "target": "declared"
+          },
+          "primitiveProfileId": "primitive:write.v1",
+          "rootInput": {
+            "question": "effect"
+          },
+          "foldIndex": null,
+          "altitude": "physical",
+          "executionKind": "provider",
+          "decompositionInput": null,
+          "iterationId": null
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "requestedProfileId": "primitive:delete.v1",
+            "effectInput": "x",
+            "effect": [
+              {
+                "value": "never"
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "UNDECLARED_PHYSICAL_EFFECT",
+            "calls": {},
+            "observed": {},
+            "sequence": []
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-cell-that-is-not-physical-runs-no-effect",
+      "purpose": "A context issued to a cell that is not physical refuses every physical effect.",
+      "configuration": {
+        "value": {
+          "graphId": "graph:effect",
+          "cellId": "cell:physical:write",
+          "cellExecutionId": "execution:graph:effect:cell:physical:write:1",
+          "rootExecutionId": "execution:graph:effect",
+          "providerProfileId": "provider:write.v1",
+          "configuration": {
+            "target": "declared"
+          },
+          "primitiveProfileId": "primitive:write.v1",
+          "rootInput": {
+            "question": "effect"
+          },
+          "foldIndex": null,
+          "altitude": "provider",
+          "executionKind": "provider",
+          "decompositionInput": null,
+          "iterationId": null
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "requestedProfileId": "primitive:write.v1",
+            "effectInput": "x",
+            "effect": [
+              {
+                "value": "never"
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "UNDECLARED_PHYSICAL_EFFECT",
+            "calls": {},
+            "observed": {},
+            "sequence": []
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-cell-without-a-provider-binding-runs-no-effect",
+      "purpose": "A physical cell bound to no provider profile refuses every physical effect.",
+      "configuration": {
+        "value": {
+          "graphId": "graph:effect",
+          "cellId": "cell:physical:write",
+          "cellExecutionId": "execution:graph:effect:cell:physical:write:1",
+          "rootExecutionId": "execution:graph:effect",
+          "providerProfileId": null,
+          "configuration": {
+            "target": "declared"
+          },
+          "primitiveProfileId": "primitive:write.v1",
+          "rootInput": {
+            "question": "effect"
+          },
+          "foldIndex": null,
+          "altitude": "physical",
+          "executionKind": "provider",
+          "decompositionInput": null,
+          "iterationId": null
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "requestedProfileId": "primitive:write.v1",
+            "effectInput": "x",
+            "effect": [
+              {
+                "value": "never"
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "UNDECLARED_PHYSICAL_EFFECT",
+            "calls": {},
+            "observed": {},
+            "sequence": []
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-failed-effect-emits-nothing",
+      "purpose": "An effect that fails is the call's refusal and emits no record.",
+      "configuration": {
+        "value": {
+          "graphId": "graph:effect",
+          "cellId": "cell:physical:write",
+          "cellExecutionId": "execution:graph:effect:cell:physical:write:1",
+          "rootExecutionId": "execution:graph:effect",
+          "providerProfileId": "provider:write.v1",
+          "configuration": {
+            "target": "declared"
+          },
+          "primitiveProfileId": "primitive:write.v1",
+          "rootInput": {
+            "question": "effect"
+          },
+          "foldIndex": null,
+          "altitude": "physical",
+          "executionKind": "provider",
+          "decompositionInput": null,
+          "iterationId": null
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "requestedProfileId": "primitive:write.v1",
+            "effectInput": "x",
+            "effect": [
+              {
+                "refusal": "EFFECT_TARGET_UNAVAILABLE: the declared target refused the write"
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "EFFECT_TARGET_UNAVAILABLE",
+            "calls": {
+              "effect": [
+                []
+              ]
+            },
+            "observed": {},
+            "sequence": [
+              "effect"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

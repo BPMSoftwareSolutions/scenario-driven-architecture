@@ -8,7 +8,7 @@ code here only hands data to them. Policy, rules and register:
 
 | Path | What it is | Contract |
 | --- | --- | --- |
-| [manifest.json](manifest.json) | Names the machinery's own contracts, the schema sets, every governed document with its contract, where suites and bindings live, the observed contracts and the closed directories | `conformance-manifest.v1` |
+| [manifest.json](manifest.json) | Names the machinery's own contracts, the schema sets, every governed document with its contract, where suites and bindings live, the observed contracts, the closed directories and the documents kept as copies in several homes | `conformance-manifest.v1` |
 | suites (the manifest's `suites` locations) | One declared operation held to its vectors; each vector is a sequence of steps with exact declared outcomes and any rulings in `decisions` | `conformance-suite.v1` |
 | [bindings/](bindings) | One document per target: how its bridge is built and started, and each operation as a provider resolution profile (ADR-0016) with its call's arguments as data | `conformance-bindings.v1` |
 | [boundaries.json](boundaries.json) | Every architecture boundary's contracts and how each is enforced, plus the ledger of contracts nothing enforces yet | `conformance-boundaries.v1` |

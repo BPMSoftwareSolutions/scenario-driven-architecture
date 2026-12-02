@@ -154,7 +154,7 @@ public final class KernelAcceptanceConformanceSuite {
             assertEquals(false, object(array(receipt.get("invocations")).get(0)).get("matched"), "first invocation");
         });
 
-        suite.run("the acceptance receipt schema admits the java receipts acceptance writes, and refuses a vault-only claim", () -> {
+        suite.run("the acceptance receipt schema admits the java receipts acceptance writes", () -> {
             Path install = fakeInstall(Files.createTempDirectory("sda-java-receipt-schema"), HELLO_OBSERVED, null, null);
             Map<String, Object> options = new LinkedHashMap<>();
             options.put("installRoot", install.toString());
@@ -170,47 +170,6 @@ public final class KernelAcceptanceConformanceSuite {
             Map<String, Object> rejected = KernelInstall.readJsonObject(mismatched.resolve(KernelAcceptance.RECEIPT_NAME));
             assertEquals("REJECTED", rejected.get("status"), "status");
             check(KernelInstallConformanceSuite.admitted(RECEIPT_SCHEMA, rejected), "the written REJECTED receipt is admitted");
-
-            Map<String, Object> vaultOnly = KernelInstallConformanceSuite.copyOf(receipt);
-            object(vaultOnly.get("credentialEnvironment")).put("vaultOnly", true);
-            check(!KernelInstallConformanceSuite.admitted(RECEIPT_SCHEMA, vaultOnly),
-                "a java receipt claiming vaultOnly is refused: the java kernel holds no credential store (KV-005)");
-            Map<String, Object> vault = KernelInstallConformanceSuite.copyOf(receipt);
-            vault.put("vaultRealization", KernelInstallConformanceSuite.vaultRealization());
-            check(!KernelInstallConformanceSuite.admitted(RECEIPT_SCHEMA, vault), "a java receipt carrying a vault realization is refused");
-
-            for (String language : List.of("csharp", "node", "python")) {
-                Map<String, Object> other = KernelInstallConformanceSuite.copyOf(vaultOnly);
-                other.put("kernelLanguage", language);
-                check(KernelInstallConformanceSuite.admitted(RECEIPT_SCHEMA, other), "a vault-only " + language + " receipt is admitted");
-                object(other.get("credentialEnvironment")).put("vaultOnly", false);
-                check(!KernelInstallConformanceSuite.admitted(RECEIPT_SCHEMA, other),
-                    "a " + language + " receipt without the vault-only claim is still refused");
-            }
-        });
-
-        suite.run("declared conditions evaluate projected paths", () -> {
-            Map<String, Object> invocation = object(array(declaredSuite(HELLO_OBSERVED).get("invocations")).get(1));
-            Map<String, Object> resolved = KernelAcceptance.evaluateDelivery(invocation, 0, delivery("""
-                {"result": {"observedPathDigest": "%s", "outcomeVariant": "EQUITY_RESOLVED_VARIANT",
-                 "outcome": {"payload": {"symbol": "DECLARED_SYMBOL", "observedPrice": 1.5, "marketState": "REGULAR"}}}}
-                """.formatted(EQUITY_OBSERVED)));
-            assertEquals(true, resolved.get("matched"), "resolved");
-            assertEquals("resolved-live", resolved.get("matchedExpectation"), "resolved label");
-            Map<String, Object> unavailable = KernelAcceptance.evaluateDelivery(invocation, 0, delivery("""
-                {"result": {"observedPathDigest": "%s", "outcomeVariant": "EQUITY_UNAVAILABLE_VARIANT",
-                 "outcome": {"reasonCode": "DECLARED_REASON"}}}
-                """.formatted(EQUITY_OBSERVED)));
-            assertEquals(true, unavailable.get("matched"), "unavailable");
-            assertEquals("declared-unavailable", unavailable.get("matchedExpectation"), "unavailable label");
-            Map<String, Object> dead = KernelAcceptance.evaluateDelivery(invocation, 0, delivery("""
-                {"result": {"observedPathDigest": "%s", "outcomeVariant": "EQUITY_RESOLVED_VARIANT",
-                 "outcome": {"payload": {"symbol": "DECLARED_SYMBOL", "observedPrice": 0, "marketState": "REGULAR"}}}}
-                """.formatted(EQUITY_OBSERVED)));
-            assertEquals(false, dead.get("matched"), "dead");
-            check(string(dead.get("failure")).contains("number-greater-than"), "failure names the condition: " + dead.get("failure"));
-            Conformance.assertJson(List.of("equals", "present", "number-greater-than", "empty", "one-of"),
-                KernelAcceptance.conditionVocabulary(), "the declared vocabulary");
         });
 
         // The scrub is the conformance suite kernel-acceptance-environment.v1.

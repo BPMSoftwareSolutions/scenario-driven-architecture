@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/execution-ingress-capture.v1.schema.json",
+  "title": "SDA execution ingress capture v1",
+  "description": "The root invocation's process-delivery ingress capture: the execution-ingress.v1 members emitted as an admission fact at the runtime's own entry, once, just before the graph-capture observation (conformance/corpus/runtime-facts/execution-fact-kinds.v1.json, recordTypes execution-ingress-capture.v1). The process surface holds no authenticated client and captures no caller-supplied label, so the classification is authored UNKNOWN with its basis and the absent captures are explicit nulls, never inferred from the endpoint or upgraded from a caller's claim. Root invocations only: a nested child's admission is nested-capability-invocation.v1. Flat scalar members only; the producer stamps kind and occurredAt, never the host's runId, recordedAt or eventId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "observationType",
+    "rootExecutionId",
+    "surface",
+    "receiptRef",
+    "authenticatedClientRef",
+    "classification",
+    "classificationBasis",
+    "callerSuppliedLabel"
+  ],
+  "properties": {
+    "observationType": { "const": "execution-ingress-capture.v1" },
+    "rootExecutionId": { "type": "string", "minLength": 1 },
+    "surface": { "type": "string", "minLength": 1 },
+    "receiptRef": { "type": ["string", "null"] },
+    "authenticatedClientRef": { "type": ["string", "null"] },
+    "classification": { "type": "string", "minLength": 1 },
+    "classificationBasis": { "type": "string", "minLength": 1 },
+    "callerSuppliedLabel": { "type": ["string", "null"] },
+    "kind": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/kind" },
+    "occurredAt": { "$ref": "execution-fact-envelope.v1.schema.json#/$defs/instant" }
+  },
+  "examples": [
+    {
+      "observationType": "execution-ingress-capture.v1",
+      "rootExecutionId": "execution:graph:envelope",
+      "surface": "cli:process-delivery",
+      "receiptRef": null,
+      "authenticatedClientRef": null,
+      "classification": "UNKNOWN",
+      "classificationBasis": "direct process delivery: no authenticated client and no caller-supplied label are captured at this surface",
+      "callerSuppliedLabel": null
+    }
+  ]
+}

@@ -170,45 +170,6 @@ public sealed class ObservationFailureAndModelResponseTests
     }
 
     [Fact]
-    public void Failure_message_is_clipped_to_the_declared_payload_bound_by_the_filter()
-    {
-        var safe = KernelObservation.CreateObservationFilter(Authority(payloadByteBound: 32))(new JsonObject
-        {
-            ["observationType"] = GraphObservationFailures.ObservationType,
-            ["failureCode"] = "GRAPH_COMPILER_INVALID_SCENARIO_EVENT",
-            ["failureMessage"] = new string('y', 512),
-            ["cellId"] = "cell:scenario:root",
-            ["credential"] = "secret-credential"
-        });
-
-        Assert.Equal("GRAPH_COMPILER_INVALID_SCENARIO_EVENT", safe["failureCode"]!.GetValue<string>());
-        var message = safe["failureMessage"]!.GetValue<string>();
-        Assert.True(Encoding.UTF8.GetByteCount(message) <= 32, message);
-        Assert.EndsWith("\u2026", message);
-        Assert.Null(safe["credential"]);
-    }
-
-    [Fact]
-    public void Testimony_sink_admits_failure_testimony_at_any_selected_altitude()
-    {
-        var observed = new List<JsonObject>();
-        var sink = KernelObservation.CreateTestimonySink(
-            new HashSet<string>(StringComparer.Ordinal) { "scenario" },
-            new Dictionary<string, string?>(StringComparer.Ordinal),
-            () => false,
-            entry => observed.Add(entry));
-
-        sink(GraphObservationFailures.Record(
-            "executeDeclaredGraph",
-            "SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING",
-            "SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING: 'sda-canonical-capability-feature-resolution-port.v1'"));
-
-        var failure = Assert.Single(observed);
-        Assert.Equal(GraphObservationFailures.ObservationType, failure["observationType"]!.GetValue<string>());
-        Assert.NotNull(failure["observedAt"]);
-    }
-
-    [Fact]
     public void Model_response_is_promoted_to_its_own_bounded_observation_event()
     {
         var payload = new JsonObject { ["exchangeKind"] = "model-provider", ["lineageId"] = "lineage:model" };

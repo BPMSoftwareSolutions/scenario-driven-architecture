@@ -1,0 +1,148 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-root-admission-facts.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.invocation_boot",
+      "providerExport": "root_admission_facts",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "canonicalGraph"
+        },
+        {
+          "from": "input",
+          "path": "options.rootExecutionId"
+        },
+        {
+          "from": "input",
+          "path": "options.trustedDecision"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-observation-admission.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario_kernel.kernel.bootstrap.delivery_observation",
+      "providerExport": "delivery_observation_decision",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "envelope"
+        },
+        {
+          "from": "input",
+          "path": "processObservation"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-scheduler-provider-authority.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario_kernel.kernel.bootstrap.mechanic_registry",
+      "providerExport": "resolve_scheduler_providers",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "pathlib",
+            "providerExport": "Path",
+            "arguments": [
+              {
+                "literal": ".",
+                "encoding": "path"
+              }
+            ]
+          }
+        },
+        {
+          "literal": {}
+        },
+        {
+          "from": "directory",
+          "path": "host/providers.json"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-testimony-sink.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario_kernel.kernel.bootstrap.observation",
+      "providerExport": "create_testimony_sink",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "selectedAltitudes"
+        },
+        {
+          "from": "configuration",
+          "path": "planAltitudeByCellId"
+        },
+        {
+          "stub": {
+            "id": "coversAll",
+            "answers": {
+              "from": "configuration",
+              "path": "coversAllAltitudes"
+            }
+          }
+        },
+        {
+          "observer": {
+            "id": "sink"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "testimony"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-testimony-sink-observer-failure.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario_kernel.kernel.bootstrap.observation",
+      "providerExport": "create_testimony_sink",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "selectedAltitudes"
+        },
+        {
+          "from": "configuration",
+          "path": "planAltitudeByCellId"
+        },
+        {
+          "stub": {
+            "id": "coversAll",
+            "answers": {
+              "from": "configuration",
+              "path": "coversAllAltitudes"
+            }
+          }
+        },
+        {
+          "stub": {
+            "id": "sink",
+            "answers": [
+              {
+                "refusal": "OBSERVER_FAILED: the observer failed"
+              }
+            ]
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "testimony"
+        }
+      ]
+    }
+  ]
+}

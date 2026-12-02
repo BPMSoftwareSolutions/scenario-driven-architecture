@@ -282,6 +282,33 @@
         "eventByteBudget": 300,
         "invocationByteBudget": 406
       }
+    },
+    "captured": {
+      "observationFields": [
+        "observationType",
+        "graphId",
+        "canonicalGraphDigest"
+      ],
+      "entryFields": [
+        "status",
+        "text"
+      ],
+      "objectFields": {
+        "display": [
+          "entry"
+        ],
+        "providerEvidence": [
+          "reachedStage"
+        ]
+      }
+    }
+  },
+  "documents": {
+    "cross-target-selection-captured": {
+      "file": "conformance/execution-graph/fixtures/cross-target-selection.captured.json"
+    },
+    "captured-records": {
+      "file": "conformance/suites/execution-graph-captured-record.v1.json"
     }
   },
   "decisions": [
@@ -562,6 +589,38 @@
           "expected": {
             "value": {
               "observationType": "cell-execution-testimony.v1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "display-entry-undeclared-member-not-copied",
+      "purpose": "A display entry keeps only its declared entry members; an undeclared member is never copied.",
+      "configuration": {
+        "$configuration": "canonical"
+      },
+      "steps": [
+        {
+          "input": {
+            "observationType": "cell-execution-testimony.v1",
+            "display": {
+              "entry": {
+                "status": "observed",
+                "text": "resolved",
+                "undeclaredMember": "never copied"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "cell-execution-testimony.v1",
+              "display": {
+                "entry": {
+                  "status": "observed",
+                  "text": "resolved"
+                }
+              }
             }
           }
         }
@@ -1562,6 +1621,46 @@
                   "byteLength": 3
                 }
               }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-captured-graph-record-survives-the-filter",
+      "purpose": "The public record of a composed graph (execution-graph-captured.v1) passes the declared filter unchanged: its cells and edges, with their declared authorityId, outcome variants and classifications, travel whole under an authority that declares only the record's identity scalars.",
+      "configuration": {
+        "$configuration": "captured"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "cross-target-selection-captured"
+          },
+          "expected": {
+            "value": {
+              "$document": "cross-target-selection-captured"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-captured-record-of-a-leaking-graph-survives-the-filter",
+      "purpose": "The record projected from a graph whose cells carry configuration, bindings and credential locators passes the filter unchanged: the projection already left them out.",
+      "configuration": {
+        "$configuration": "captured"
+      },
+      "steps": [
+        {
+          "input": {
+            "$document": "captured-records",
+            "path": "vectors.6.steps.0.expected.value"
+          },
+          "expected": {
+            "value": {
+              "$document": "captured-records",
+              "path": "vectors.6.steps.0.expected.value"
             }
           }
         }

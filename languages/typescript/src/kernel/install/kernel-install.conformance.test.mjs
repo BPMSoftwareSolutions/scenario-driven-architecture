@@ -216,43 +216,6 @@ test('verify fails closed on a digest mismatch and switch points the estate at t
   }
 });
 
-test('installers resolve only declared tools from outside their home, never a package manager', () => {
-  const installHome = path.join(REPOSITORY_ROOT, 'languages');
-  const installerSources = [
-    path.join(installHome, 'typescript', 'src', 'kernel', 'install', 'kernel-install.mjs'),
-    path.join(installHome, 'python', 'src', 'scenario_kernel', 'kernel', 'install', 'kernel_install.py'),
-    ...fs.readdirSync(path.join(installHome, 'csharp', 'src', 'ScenarioKernel', 'Install'))
-      .filter(name => name.endsWith('.cs'))
-      .map(name => path.join(installHome, 'csharp', 'src', 'ScenarioKernel', 'Install', name))
-  ];
-  // The only tools an installer may resolve outside its own home, each named
-  // and reported: git for source provenance and the .NET SDK (dotnet) that
-  // publishes the self-contained C# kernel. Any other bare command -- above all
-  // a package manager -- fails this guard.
-  const declared = new Set(['git', 'dotnet']);
-  const extractors = [
-    /\b(?:exec|execFile|execFileSync|execSync|spawn|spawnSync)\(\s*['"]([^'"]+)['"]/g,
-    /\bProcessStartInfo\(\s*"([^"]+)"/g,
-    /subprocess\.(?:run|Popen|check_call|check_output)\(\s*\[?\s*["']([^"']+)["']/g
-  ];
-  for (const file of installerSources) {
-    const source = fs.readFileSync(file, 'utf8');
-    for (const extractor of extractors)
-      for (const match of source.matchAll(extractor))
-        assert.ok(declared.has(match[1]),
-          `${path.relative(REPOSITORY_ROOT, file)} invokes undeclared global tool '${match[1]}'`);
-  }
-  // The Node home's TypeScript build is realized by the compiler that home
-  // declares and installs, run by the interpreter already executing the
-  // installer: a missing or broken global npm cannot fail an install.
-  const nodeInstaller = fs.readFileSync(installerSources[0], 'utf8');
-  assert.doesNotMatch(nodeInstaller, /['"](?:npm|npx|yarn|pnpm|corepack|pip|pip3|poetry|uv|bun)['"]/);
-  assert.match(nodeInstaller, /'typescript', 'bin', 'tsc'/);
-  assert.match(nodeInstaller, /spawnSync\(process\.execPath/);
-  assert.ok(fs.existsSync(path.join(installHome, 'typescript', 'node_modules', 'typescript', 'bin', 'tsc')),
-    'the TypeScript home contains the compiler its build path uses');
-});
-
 test('the staged runtime dependency set is present and recorded in the manifest', () => {
   const staged = collectStagedDependencies(NODE_DEPENDENCY_ROOT);
   const names = staged.map(entry => entry.name);

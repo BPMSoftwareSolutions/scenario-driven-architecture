@@ -1,0 +1,62 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/scheduler-provider-authority.v1",
+  "operation": "sda-kernel-scheduler-provider-authority.v1",
+  "subject": {
+    "meaning": "A host provider authority overlays the language's scheduler provider registry: it may add profiles without an SDA change, but a profile the registry already declares is a conflict, refused before any host module is loaded (ADR-0018).",
+    "authority": [
+      "docs/decisions/0018-no-code-platform-only-language-resolvers.md"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "an-added-provider-is-not-a-json-value",
+      "question": "Is the overlay that adds a host provider held here?",
+      "ruling": "No: the resolved registry maps profile identities to callables, which have no JSON form, so the bridge cannot answer it and its key set cannot be observed. It stays in the native runners.",
+      "rationale": "A value without a JSON form faults VALUE_NOT_JSON in every bridge."
+    },
+    {
+      "id": "bound-where-the-native-twin-was",
+      "question": "Which targets hold the duplicate refusal here?",
+      "ruling": "python and node, whose native runners held it (resolve_scheduler_providers, resolveSchedulerProviders). csharp MechanicRegistry.Read and java MechanicRegistry.merge refuse the same duplicate through their own entries.",
+      "rationale": "One suite per entry shape; the duplicate rule is the registry merge every language shares."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-host-authority-cannot-replace-an-sda-profile",
+      "purpose": "A host entry naming a profile the SDA registry declares is refused as a duplicate, before its module is loaded.",
+      "directories": {
+        "host": {
+          "files": {
+            "providers.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "schedulerProviders": [
+                  {
+                    "providerProfileId": "sda-platform-effect-graph-provider.v1",
+                    "providerModule": "provider-module",
+                    "providerExport": "create",
+                    "factory": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "PROVIDER_AUTHORITY_DUPLICATE"
+          }
+        }
+      ]
+    }
+  ]
+}

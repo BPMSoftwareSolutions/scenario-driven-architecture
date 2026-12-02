@@ -169,6 +169,22 @@ test('every target has one bridge document, binds each operation once, and binds
   assert.deepEqual(failures, []);
 });
 
+// A document kept in several homes is one document: every copy, less its
+// marker naming the canonical, is the same JSON value as the canonical, or
+// with no canonical as every other copy.
+for (const group of manifest.copies ?? []) {
+  const reference = group.canonical ?? group.copies[0];
+  test(`copies of ${reference} are one document`, () => {
+    assert.ok((group.canonical ? 1 : 0) + group.copies.length >= 2, `${reference}: a copy group holds at least two documents`);
+    const expected = readJson(reference);
+    for (const file of group.copies) {
+      const { [group.marker]: named, ...rest } = readJson(file);
+      if (group.marker) assert.equal(named, group.canonical, `${file}: ${group.marker} must name ${group.canonical}`);
+      assert.deepStrictEqual(group.marker ? rest : readJson(file), expected, `${file} is not a copy of ${reference}`);
+    }
+  });
+}
+
 for (const closed of manifest.closedDirectories) {
   test(`closed directory ${closed.dir}: every matching file has a contract`, () => {
     const accepted = new Set([

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/execution-fact-envelope.v1.schema.json",
+  "title": "SDA execution fact envelope members v1",
+  "description": "The envelope members a producer stamps on every execution fact it emits, declared by kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json. kind is the shared mapping's kind for the record's own declared type (conformance/corpus/runtime-facts/execution-fact-kinds.v1.json); a record type the mapping does not name carries none. occurredAt is when the fact occurred at its producer: the record's own observed-at instant where it stamps one, otherwise the emission instant. observedAt is the observed-at instant a record or a sink stamps. The admitting host's stamps (runId, recordedAt, eventId) are never a producer's members. Each record contract references these definitions for the members it admits.",
+  "$defs": {
+    "kind": {
+      "description": "One value of the envelope's kindVocabulary.",
+      "type": "string",
+      "enum": ["admission", "activity", "return", "failure", "testimony", "correlation", "interaction", "gap"],
+      "examples": ["testimony"]
+    },
+    "instant": {
+      "description": "An RFC 3339 UTC instant.",
+      "type": "string",
+      "format": "date-time",
+      "examples": ["2026-12-02T00:00:00.000Z"]
+    }
+  }
+}

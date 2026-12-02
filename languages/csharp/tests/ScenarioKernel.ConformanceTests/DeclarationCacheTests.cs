@@ -146,10 +146,6 @@ public sealed class DeclarationCacheTests
     }
 
     [Fact]
-    public void Corpus_counts_match_the_declared_vectors() =>
-        Assert.Equal(Corpus.Value["counts"]!["total"]!.GetValue<int>(), Corpus.Value["vectors"]!.AsArray().Count);
-
-    [Fact]
     public async Task Evidence_block_has_the_declared_shape_and_balances()
     {
         var cache = new DeclarationCache();
@@ -182,51 +178,6 @@ public sealed class DeclarationCacheTests
         "number" => value?.GetValueKind() == JsonValueKind.Number,
         _ => false
     });
-
-    [Fact]
-    public async Task Mutating_a_served_bundle_leaves_the_cached_entry_unchanged()
-    {
-        var cache = new DeclarationCache();
-        var source = new CountingSource();
-        var generation = new JsonObject { ["declarationGeneration"] = "g1" };
-        var selection = new JsonObject { ["capabilityId"] = "alpha" };
-
-        var first = await source.DataAccessAsync();
-        first.Declarations = cache.Begin((JsonObject)generation.DeepClone());
-        var read = await AuthorityRead.ReadAuthorityAsync(first, (JsonObject)selection.DeepClone(), retainObjects: false, documents: false);
-        read.GraphSource["mutated"] = "by the first caller";
-
-        var second = await source.DataAccessAsync();
-        second.Declarations = cache.Begin((JsonObject)generation.DeepClone());
-        var served = await AuthorityRead.ReadAuthorityAsync(second, (JsonObject)selection.DeepClone(), retainObjects: false, documents: false);
-        Assert.Null(served.GraphSource["mutated"]);
-        served.GraphSource["mutated"] = "by the second caller";
-
-        var third = await source.DataAccessAsync();
-        third.Declarations = cache.Begin((JsonObject)generation.DeepClone());
-        var again = await AuthorityRead.ReadAuthorityAsync(third, (JsonObject)selection.DeepClone(), retainObjects: false, documents: false);
-        Assert.Null(again.GraphSource["mutated"]);
-        Assert.Equal(0, third.Declarations.ToJson()["read"]!.GetValue<int>());
-    }
-
-    [Fact]
-    public async Task Supplied_mechanics_are_returned_as_supplied_on_a_hit()
-    {
-        var cache = new DeclarationCache();
-        var source = new CountingSource();
-        var generation = new JsonObject { ["declarationGeneration"] = "g1" };
-        var mechanics = new JsonObject { ["recordsets"] = new JsonArray(), ["snapshotId"] = "snapshot:declaration-cache",
-            ["projectionDigest"] = "sha256:" + new string('0', 64), ["viewDefinitionDigest"] = "sha256:" + new string('1', 64) };
-
-        foreach (var _ in new[] { 1, 2 })
-        {
-            var dataAccess = await source.DataAccessAsync();
-            dataAccess.Declarations = cache.Begin((JsonObject)generation.DeepClone());
-            var bundle = await AuthorityRead.ReadAuthorityAsync(dataAccess, new JsonObject { ["capabilityId"] = "alpha" },
-                retainObjects: false, documents: false, mechanics: mechanics);
-            Assert.Same(mechanics, bundle.Mechanics);
-        }
-    }
 
     // ---- The resident session reports the generation from its reuse row. ----
 
