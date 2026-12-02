@@ -65,12 +65,9 @@ public static class MechanicRegistry
         foreach (var section in new[] { "graphProviderProfiles", "schedulerProviders", "contractAdmissions", "eventPorts", "stateProjections", "executionPatterns", "overlayBindings", "declaredProviders" })
         {
             if (host[section] is not JsonArray hostEntries) continue;
-            var target = merged[section] as JsonArray;
-            if (target is null)
-            {
-                merged[section] = (JsonArray)hostEntries.DeepClone();
-                continue;
-            }
+            // A section the built-in registry lacks starts empty: the host's own
+            // entries are held to one identity each, as in every kernel.
+            if (merged[section] is not JsonArray target) merged[section] = target = [];
             var identity = section switch
             {
                 "schedulerProviders" or "declaredProviders" => "providerProfileId",

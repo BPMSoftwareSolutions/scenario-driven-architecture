@@ -18,10 +18,10 @@
   },
   "decisions": [
     {
-      "id": "the-corpus-carrier-vectors-stay-native",
+      "id": "the-corpus-carrier-vectors-are-their-own-suite",
       "question": "The corpus's three vectors create the port on a carrier whose declared reads answer the compile fixture's sources and a run-declared-graph runner. Why are they not vectors of this suite?",
-      "ruling": "They stay in the native runners until every kernel creates the port on a carrier from declared data: the carrier is a different native shape in each kernel (node: a readAuthority function answering authority bundles; python: a DataAccess over a read function answering declared-read results; csharp: a CarrierContext over a DataAccess; java: a DeclaredReads over a declared estate), and the host provider authority is a file path the port reads.",
-      "rationale": "A stub collaborator answers one call shape; four carrier shapes would make the suite restate each kernel. The parity entry that closes this is one carrier built from a declared-read provider (declared-read-request.v1 to declared-read-result.v1) and a host provider authority document in every kernel."
+      "ruling": "They are conformance/suites/provider-requirements-carrier.v1.json: the port created on each kernel's declared-read carrier (declaredReadCarrier, one entry in every kernel) whose reads a declared stub answers and whose host provider authority is a document in a fresh directory. A suite binds one factory, and this suite's port is created with no carrier.",
+      "rationale": "The two creations differ only in the factory's argument, which a binding declares once per operation."
     }
   ],
   "vectors": [

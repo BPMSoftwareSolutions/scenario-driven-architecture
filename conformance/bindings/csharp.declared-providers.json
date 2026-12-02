@@ -46,6 +46,22 @@
           "literal": null
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-provider-registry.v1",
+      "effectClassification": "observation",
+      "providerModule": "ScenarioKernel.Bootstrap.MechanicRegistry",
+      "providerExport": "Read",
+      "arguments": [
+        {
+          "literal": ".",
+          "encoding": "path"
+        },
+        {
+          "from": "directory",
+          "path": "host/provider-authority.json"
+        }
+      ]
     }
   ]
 }

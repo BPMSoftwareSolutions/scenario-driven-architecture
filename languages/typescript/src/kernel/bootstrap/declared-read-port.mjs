@@ -50,6 +50,20 @@ export async function readThroughDeclaredReadPort(provider, readId, input, optio
   return result;
 }
 
+// A delivery's carrier whose every declared read is served by one declared-read
+// provider (D1): `read` answers each declared-read-request.v1 with its
+// declared-read-result.v1, and no built-in source serves anything. The carrier
+// merges the host provider authority at `providerAuthorityPath` into its
+// registry. It is the same carrier in every kernel (the JSON boundary of a
+// delivery's reads).
+export async function declaredReadCarrier(read, providerAuthorityPath, sdaRoot) {
+  const [{ createDataAccess }, { readAuthority }] = await Promise.all([
+    import('./data-access.mjs'), import('./authority-read.mjs')]);
+  const dataAccess = await createDataAccess({ authority: { reads: [] }, declaredRead: async request => read(request) });
+  return { sdaRoot, ...(providerAuthorityPath ? { providerAuthorityPath } : {}), dataAccess,
+    readAuthority: (selection, options) => readAuthority(selection, { ...options, dataAccess }) };
+}
+
 // A delivery's declared-read provider rides its query runner identity, exactly
 // as the resolved ground authority and the declaration envelope do: every data
 // access created on a bound runner reads through the provider.

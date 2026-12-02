@@ -22,6 +22,49 @@
           "literal": null
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-provider-requirements-carrier.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "scenario.kernel.platform.ProviderRequirementsProvider",
+      "providerExport": "createProviderRequirementsProvider",
+      "factoryArguments": [
+        {
+          "call": {
+            "providerModule": "scenario.kernel.kernel.bootstrap.DeclaredReadPort",
+            "providerExport": "declaredReadCarrier",
+            "arguments": [
+              {
+                "stub": {
+                  "id": "read",
+                  "answers": {
+                    "from": "configuration",
+                    "path": "reads"
+                  }
+                }
+              },
+              {
+                "from": "directory",
+                "path": "host/provider-authority.json"
+              },
+              {
+                "literal": ".",
+                "encoding": "path"
+              }
+            ]
+          }
+        }
+      ],
+      "invoke": "execute",
+      "arguments": [
+        {
+          "from": "input"
+        },
+        {
+          "literal": null
+        }
+      ]
     }
   ]
 }

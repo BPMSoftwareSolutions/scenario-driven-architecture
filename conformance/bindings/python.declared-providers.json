@@ -49,6 +49,30 @@
           "literal": null
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-provider-registry.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario_kernel.kernel.bootstrap.mechanic_registry",
+      "providerExport": "read_python_mechanic_registry",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "pathlib",
+            "providerExport": "Path",
+            "arguments": [
+              {
+                "literal": ".",
+                "encoding": "path"
+              }
+            ]
+          }
+        },
+        {
+          "from": "directory",
+          "path": "host/provider-authority.json"
+        }
+      ]
     }
   ]
 }

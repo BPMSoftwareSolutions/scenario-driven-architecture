@@ -86,3 +86,28 @@ def read_through_declared_read_port(
     if not isinstance(result, dict) or not isinstance(result.get("recordsets"), list):
         raise RuntimeError("DECLARED_READ_RESULT_INVALID:" + read_id)
     return result
+
+
+def declared_read_carrier(
+    read: Callable[[Mapping[str, Any]], object],
+    provider_authority_path: object,
+    sda_root: object,
+) -> dict[str, Any]:
+    """A delivery's carrier whose every declared read is served by one
+    declared-read provider (D1): ``read`` answers each declared-read-request.v1
+    with its declared-read-result.v1, and no built-in source serves anything.
+    The carrier merges the host provider authority at ``provider_authority_path``
+    into its registry. It is the same carrier in every kernel (the JSON boundary
+    of a delivery's reads)."""
+
+    from .data_access import create_data_access
+
+    def unserved(*_: object) -> object:
+        raise RuntimeError("DECLARED_READ_BUILT_IN_SOURCE_ABSENT")
+
+    data_access = create_data_access(query=unserved, authority={"reads": []},
+                                     declared_read=lambda request, _context: read(request))
+    carrier: dict[str, Any] = {"dataAccess": data_access, "sdaRoot": str(sda_root)}
+    if provider_authority_path:
+        carrier["providerAuthorityPath"] = str(provider_authority_path)
+    return carrier

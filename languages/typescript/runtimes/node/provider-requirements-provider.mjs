@@ -1,6 +1,7 @@
 import { DECLARED_GRAPH_RUNNER, executeDeclaredCapability, readExecutionConfiguration }
   from "../../src/kernel/bootstrap/declared-operation-carrier.mjs";
 import { readNodeMechanicRegistry } from "../../src/kernel/bootstrap/mechanic-registry.mjs";
+import { readExecutionDelivery } from "../../src/kernel/bootstrap/delivery-read.mjs";
 import { PROVIDER_REQUIREMENTS_REQUEST_SCHEMA, admitBySchema } from "../../src/kernel/bootstrap/delivery-scope.mjs";
 import { realizeOverlay } from "./semantic-execution-graph-execution-provider.mjs";
 
@@ -25,7 +26,11 @@ export function createProviderRequirementsProvider(host = {}) {
     }
     const request = admitBySchema(host.sdaRoot, PROVIDER_REQUIREMENTS_REQUEST_SCHEMA, structuredClone(input),
       "PROVIDER_REQUIREMENTS_REQUEST_INVALID");
-    const target = host.deliveryTarget === undefined ? {} : { target: host.deliveryTarget };
+    // The delivery's target, as every kernel reads it: the carrier's, or its
+    // execution delivery's default target when the carrier has read none.
+    const deliveryTarget = host.deliveryTarget
+      ?? (await readExecutionDelivery({ readQuery: host.readQuery, dataAccess: host.dataAccess })).defaultTarget;
+    const target = { target: deliveryTarget };
     const bundle = await host.readAuthority({ capabilityId: request.capabilityId, ...target,
       ...(request.namespaceId === undefined ? {} : { namespaceId: request.namespaceId }) },
     { retainObjects: false, documents: false });
@@ -35,7 +40,7 @@ export function createProviderRequirementsProvider(host = {}) {
     // plan capture never sees this plan.
     const compiled = await executeDeclaredCapability({ capabilityId: DECLARED_GRAPH_RUNNER },
       structuredClone(bundle.graphSource),
-      { ...host, onState: undefined, stopWhen: state => object(state) && object(state.canonicalGraph) });
+      { ...host, deliveryTarget, onState: undefined, stopWhen: state => object(state) && object(state.canonicalGraph) });
     if (!object(compiled) || !object(compiled.canonicalGraph)
       || typeof compiled.canonicalGraphDigest !== "string" || compiled.canonicalGraphDigest.length === 0) {
       throw new Error("CAPABILITY_PLAN_NOT_COMPILED");
