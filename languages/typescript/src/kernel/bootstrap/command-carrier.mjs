@@ -1,6 +1,6 @@
 import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
 import { resolveOutput } from './command-output.mjs';
-import { outcomeReturnedFact, stampExecutionFact } from './execution-fact-envelope.mjs';
+import { failureTestimonyRecord, outcomeReturnedFact, stampExecutionFact } from './execution-fact-envelope.mjs';
 import { createHash } from 'node:crypto';
 import { DECLARED_GRAPH_RUNNER, executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
@@ -394,6 +394,10 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
     }
     catch (error) {
       observe({ observationType: 'delivery-phase', phase: name, status: 'failed', observedAt: new Date().toISOString() });
+      // The failure is attributable on the lane, not only on stderr: the
+      // phase, the code and the bounded message travel as their own declared
+      // failure testimony.
+      observe(failureTestimonyRecord(name, error?.message));
       throw error;
     }
     finally { timings[name] = performance.now() - start; }
@@ -800,6 +804,11 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
     }
     circuitView = presentationOutcome?.outcome ?? null;
   }
+  // The invocation's result is assembled under its own lifecycle phase, as in
+  // every kernel's boot: started before the evidence, completed before the
+  // return fact.
+  if (directInvocation)
+    observe({ observationType: 'delivery-phase', phase: 'delivery-finalization', status: 'started', observedAt: new Date().toISOString() });
   const observedPathDigest = requestSpec.observationAltitudes === true && typeof outcome?.observedPathDigest === 'string'
     ? outcome.observedPathDigest : undefined;
   // The invocation's declared outcome is resolved and assembled: the delivery
@@ -814,6 +823,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // inactivity. The fact carries only the members this instance genuinely
   // holds; its absent members stay absent, never synthesized.
   if (directInvocation) {
+    observe({ observationType: 'delivery-phase', phase: 'delivery-finalization', status: 'completed', observedAt: new Date().toISOString() });
     const returnFact = outcomeReturnedFact(outcome, instanceRootExecutionId);
     if (returnFact !== null) observe(returnFact);
   }
@@ -838,12 +848,17 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
 // what a host binds to the declared-read port (ADR-0020), called with each
 // read's identity and input; the delivery has no session of its own, so no
 // read reaches anything but the provider. The vocabulary and the contract are
-// supplied, as a host that resolved them supplies them.
-export async function deliverOnDeclaredReads(envelope, commandOperations, cliInvocationContract, read) {
+// supplied, as a host that resolved them supplies them. The host may also bind
+// the delivery's observation sink, onObservation(fact), and the root execution
+// identity a nested child's delivery runs under; absent, the delivery observes
+// nothing and mints its own root.
+export async function deliverOnDeclaredReads(envelope, commandOperations, cliInvocationContract, read, onObservation, rootExecutionId) {
   const readQuery = async () => { throw new Error('DECLARED_READ_SESSION_NOT_BOUND'); };
   primeDataAccessAuthority(readQuery, { reads: [] });
   bindDeclaredReadProvider(readQuery, async request => read(request.readId, request.input ?? null));
   return executeDatabaseCommand(envelope, { sdaRoot: SDA_KERNEL_ROOT, readQuery, sessionEvidence: {},
     readAuthority: (selection, options) => readAuthority(selection, { ...options, query: readQuery }),
-    commandOperations, cliInvocationContract });
+    commandOperations, cliInvocationContract,
+    ...(typeof onObservation === 'function' ? { onObservation } : {}),
+    ...(typeof rootExecutionId === 'string' ? { rootExecutionId } : {}) });
 }

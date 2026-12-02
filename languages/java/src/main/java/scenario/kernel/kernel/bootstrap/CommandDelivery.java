@@ -35,6 +35,7 @@ public interface CommandDelivery {
      * @param cliInvocationContract the contract already read for this delivery, or null to read it
      * @param onObservation the delivery's observation sink (already redacted and filtered), or null
      * @param outputContext the declared output context, or null
+     * @param rootExecutionId the root a nested child's delivery runs under, or null to mint its own
      */
     record Request(
         Path sdaRoot,
@@ -42,5 +43,18 @@ public interface CommandDelivery {
         Map<String, Object> commandOperations,
         Map<String, Object> cliInvocationContract,
         Consumer<Map<String, Object>> onObservation,
-        Map<String, Object> outputContext) {}
+        Map<String, Object> outputContext,
+        String rootExecutionId) {
+
+        /** A delivery that runs under its own root. */
+        public Request(
+            Path sdaRoot,
+            DeclaredReadPort.DeclaredReads reads,
+            Map<String, Object> commandOperations,
+            Map<String, Object> cliInvocationContract,
+            Consumer<Map<String, Object>> onObservation,
+            Map<String, Object> outputContext) {
+            this(sdaRoot, reads, commandOperations, cliInvocationContract, onObservation, outputContext, null);
+        }
+    }
 }

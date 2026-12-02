@@ -26,6 +26,7 @@ import copy
 import hashlib
 import json
 import math
+import re
 from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from functools import cache
@@ -49,6 +50,66 @@ def observation_timestamp() -> str:
 # runtime consumes it and keeps no second copy, so no language's facts diverge.
 EXECUTION_FACT_KINDS_CONFORMANCE_TYPE = "kernel-execution-fact-kinds-conformance.v1"
 EXECUTION_FACT_KINDS_REFERENCE = "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json"
+
+
+FAILURE_MESSAGE_CHARACTER_BOUND = 512
+_FAILURE_CODE = re.compile(r"\b[A-Z][A-Z0-9_]{2,}\b")
+
+
+def failure_testimony_record(phase: str, failure_message: object) -> dict[str, Any]:
+    """The failure testimony a failed delivery phase publishes on the
+    observation channel (execution-failure-testimony.v1, the shared mapping's
+    failure kind): the phase, the failure code (the first upper-case code
+    token of the message, or SIDEFX_FAILURE where it names none), the message
+    bounded to 512 characters and the failed disposition, at the instant it was
+    observed. Every kernel's boot publishes it when a measured phase fails, so
+    a lane-only consumer can explain the failure."""
+
+    message = failure_message if isinstance(failure_message, str) else ""
+    match = _FAILURE_CODE.search(message)
+    return {
+        "observationType": "execution-failure-testimony.v1",
+        "phase": phase,
+        "failureCode": match.group(0) if match else "SIDEFX_FAILURE",
+        "failureMessage": message if len(message) <= FAILURE_MESSAGE_CHARACTER_BOUND
+        else message[: FAILURE_MESSAGE_CHARACTER_BOUND - 1] + "\u2026",
+        "disposition": "failed",
+        "observedAt": observation_timestamp(),
+    }
+
+
+def nested_capability_admission(
+    capability_id: object, namespace_id: object, scenario_id: object, invoking_cell: object
+) -> dict[str, Any] | None:
+    """The nested child's admission (nested-capability-invocation.v1, the
+    shared mapping's admission kind), stamped: the child invocation identity
+    minted from the invoking parent cell's execution identity
+    (nested:<cellExecutionId>) with the parent linkage beside it - the parent's
+    root, the invoking cell and its execution - and the child's declared
+    namespace and scenario where it names them, at the instant it was observed.
+    No invoking cell execution, no admission: a direct event-port entry has no
+    parent cell to link back to. The request-named provider of every kernel
+    emits this record."""
+
+    if not isinstance(invoking_cell, Mapping):
+        return None
+    cell_execution_id = invoking_cell.get("cellExecutionId")
+    if not isinstance(cell_execution_id, str) or not cell_execution_id:
+        return None
+    admission: dict[str, Any] = {
+        "observationType": "nested-capability-invocation.v1",
+        "capabilityId": capability_id,
+        "rootExecutionId": "nested:" + str(cell_execution_id),
+        "parentRootExecutionId": invoking_cell.get("rootExecutionId"),
+        "invokingCellId": invoking_cell.get("cellId"),
+        "invokingCellExecutionId": cell_execution_id,
+        "observedAt": observation_timestamp(),
+    }
+    if namespace_id is not None:
+        admission["namespaceId"] = namespace_id
+    if scenario_id is not None:
+        admission["scenarioId"] = scenario_id
+    return stamp_execution_fact(admission)
 
 
 @cache

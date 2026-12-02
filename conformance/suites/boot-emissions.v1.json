@@ -1,0 +1,1811 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/boot-emissions.v1",
+  "operation": "sda-kernel-command-delivery-observed.v1",
+  "subject": {
+    "meaning": "The execution facts one delivery emits on its observation channel, in order, as a host that binds the delivery's observation sink receives them: the delivery phases, the root admission capture, the graph capture, the return fact at outcome resolution and the failure testimony of a failed phase. The delivery is the carrier family's deliverOnDeclaredReads, served by a declared-read provider stub, with an observer and, for a nested child, the root it runs under.",
+    "rules": [
+      "Each measured delivery phase (readExecutionDelivery, readAuthority, executeDeclaredGraph) is observed started, then completed or failed; an invocation that resolves its outcome assembles its result under delivery-finalization, started then completed, before the return fact. A phase maps to no kind.",
+      "A root invocation emits its process-ingress admission (kind admission, surface cli:process-delivery, classification UNKNOWN) immediately before the graph capture; a nested child emits no admission, and its graph capture carries the root it was given.",
+      "The graph capture (kind activity) carries the compiled graph's identity and digest under the run root: execution: and the graph identity for a root, the carried root for a nested child.",
+      "The declared outcome resolution emits exactly one return fact (kind return) under the instance's own root, carrying only the members the resolved outcome holds: the compile runner's state holds no contract, disposition or variant, so none is synthesized. The compile-only stop resolves no outcome and a failed invocation never reaches the seam, so neither emits one.",
+      "A failed measured phase publishes its failure testimony (kind failure): the phase, the code the message names, the message, disposition failed.",
+      "No producer-stamped fact carries the admitting host's stamps (runId, recordedAt, eventId) or the members the runtime does not hold (admissionRef, authorityRevision)."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code",
+    "instants": [
+      "occurredAt"
+    ]
+  },
+  "observe": [
+    "disposition"
+  ],
+  "observeEmissions": {
+    "facts": [
+      "observationType",
+      "phase",
+      "status",
+      "kind",
+      "occurredAt",
+      "rootExecutionId",
+      "graphId",
+      "canonicalGraphDigest",
+      "surface",
+      "classification",
+      "correlationRef",
+      "outcomeContractId",
+      "disposition",
+      "outcomeVariant",
+      "failureCode",
+      "failureMessage",
+      "runId",
+      "recordedAt",
+      "eventId",
+      "admissionRef",
+      "authorityRevision"
+    ]
+  },
+  "decisions": [
+    {
+      "id": "the-observer-is-the-delivery-s-sink",
+      "question": "deliverOnDeclaredReads took no observer and always minted its own root. How does a host receive the boot's facts?",
+      "ruling": "Every kernel's entry gained the same two optional trailing parameters, the delivery's observation sink and the root execution identity a nested child's delivery runs under (node deliverOnDeclaredReads, python deliver_on_declared_reads, csharp DeliverOnDeclaredReadsAsync, java deliverOnDeclaredReads); csharp, python and java thread the root through their carrier to the boot, as node's carrier already took it. The observer is a declared {observer}, and its emissions in order are the step's observed.",
+      "rationale": "The boot's facts are what a host receives on the observation channel; the entry is the host seam every kernel already shares."
+    },
+    {
+      "id": "instants-compare-by-form",
+      "question": "Every fact carries occurredAt, a reading of the kernel's own clock. How is it compared?",
+      "ruling": "By form (comparison.instants): it must be a well-formed RFC 3339 instant, whatever its value. observedAt is not projected.",
+      "rationale": "A wall-clock value is never compared; that the fact is stamped is the law."
+    },
+    {
+      "id": "emissions-are-projected",
+      "question": "The graph capture carries the whole compiled graph, and a phase carries its duration where the producer measures one. What of each emission is compared?",
+      "ruling": "Each emission is projected (observeEmissions) to its type, phase and status, kind, occurredAt, root, the graph's identity and digest, the admission's surface and classification, the correlation, the return fact's outcome members, the failure's phase, code, message and disposition, and the host's stamps. A member the record does not carry projects to null.",
+      "rationale": "The whole captured record is execution-graph-captured-record.v1's, the whole admission record root-admission-facts.v1's and the return fact's exact members execution-outcome-returned-fact.v1's; these vectors hold what the boot emits, in what order, under which root. A duration is a clock reading."
+    },
+    {
+      "id": "every-kernel-measures-the-same-phases",
+      "question": "csharp alone assembled its result under a delivery-finalization phase (and on the compile-only stop completed it without starting it), published failure testimony for a failed phase and stamped no occurredAt on its phases. Which is the law?",
+      "ruling": "The csharp lane's: node, python and java now assemble an invoked result under delivery-finalization (started before the evidence, completed before the return fact) and publish the failure testimony of a failed phase (each kernel gained the same record builder: node failureTestimonyRecord, python failure_testimony_record, java ExecutionFactEnvelope.failureTestimonyRecord), and csharp stamps its phases and no longer completes a finalization it never started on the stop.",
+      "rationale": "The shared kind mapping declares failure testimony a fact every sink admits, and the lane is the same lane in every kernel."
+    },
+    {
+      "id": "outcome-members-are-the-pure-suite-s",
+      "question": "The native cases resolved a scheduler-shaped outcome (contract, disposition, variant) through test mechanics or the authority-transformation port. How are the return fact's members held?",
+      "ruling": "The boot's seam calls the shared outcomeReturnedFact entry, whose members for every outcome shape are execution-outcome-returned-fact.v1's; these vectors hold the emission, its root and its absence. The compile runner's resolved state holds no contract, disposition or variant, so the emitted fact carries none.",
+      "rationale": "No assemble port resolves on every kernel's registry (node binds sda-authority-transformation-port.v1 for graph cells only and python declares none), and test mechanics are per-language modules; every check runs once."
+    },
+    {
+      "id": "the-correlation-capture-needs-the-host-channel",
+      "question": "A verified trusted context adds the correlation capture between the admission and the graph capture. Why is it not a vector here?",
+      "ruling": "It stays native in java and python: verifying the context needs the trusted channel's material, which the host supplies (java's Host, the process environment in csharp, node and python, KV-005), and the delivery entry carries no host channel. The correlation record and its order beside the admission are root-admission-facts.v1's, through the same entry the boot emits from.",
+      "rationale": "Credential custody is host-bound; the entry stays a declared-read seam."
+    }
+  ],
+  "documents": {
+    "contract": {
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    }
+  },
+  "configurations": {
+    "compile-stop": {
+      "operations": {
+        "operations": {
+          "compile": {
+            "object": "capability",
+            "verb": "compile",
+            "subject": true,
+            "execution": "invocation",
+            "subjectField": "capabilityId",
+            "input": "optional",
+            "inputType": true,
+            "stopWhen": {
+              "stateMember": "canonicalGraph"
+            }
+          }
+        },
+        "defaultView": "meaning",
+        "defaultFormat": "text"
+      },
+      "contract": {
+        "$document": "contract"
+      },
+      "reads": [
+        {
+          "match": [
+            "execution-delivery",
+            null
+          ],
+          "value": {
+            "snapshotId": "snapshot:command-delivery",
+            "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "recordsets": [
+              [
+                {
+                  "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                  "provider_id": "conformance-provider"
+                }
+              ],
+              [
+                {
+                  "default_target": "conformance-target"
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "match": [
+            "capability-authority",
+            {
+              "capabilityId": "host-locator-invariance",
+              "target": "conformance-target",
+              "includeDocuments": 0
+            }
+          ],
+          "value": {
+            "snapshotId": "snapshot:command-delivery",
+            "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "recordsets": [
+              [
+                {
+                  "scenario_id": "root",
+                  "graph_source": "{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\",\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "match": [
+            "capability-authority",
+            {
+              "capabilityId": "run-declared-graph",
+              "target": "conformance-target",
+              "includeDocuments": 0
+            }
+          ],
+          "value": {
+            "snapshotId": "snapshot:command-delivery",
+            "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "recordsets": [
+              [
+                {
+                  "scenario_id": "root",
+                  "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "value": {
+            "snapshotId": "snapshot:command-delivery",
+            "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "recordsets": [
+              []
+            ]
+          }
+        }
+      ]
+    },
+    "compile-runs": {
+      "operations": {
+        "operations": {
+          "compile": {
+            "object": "capability",
+            "verb": "compile",
+            "subject": true,
+            "execution": "invocation",
+            "subjectField": "capabilityId",
+            "input": "optional",
+            "inputType": true
+          }
+        },
+        "defaultView": "meaning",
+        "defaultFormat": "text"
+      },
+      "contract": {
+        "$document": "contract"
+      },
+      "reads": [
+        {
+          "match": [
+            "execution-delivery",
+            null
+          ],
+          "value": {
+            "snapshotId": "snapshot:command-delivery",
+            "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "recordsets": [
+              [
+                {
+                  "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                  "provider_id": "conformance-provider"
+                }
+              ],
+              [
+                {
+                  "default_target": "conformance-target"
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "match": [
+            "capability-authority",
+            {
+              "capabilityId": "host-locator-invariance",
+              "target": "conformance-target",
+              "includeDocuments": 0
+            }
+          ],
+          "value": {
+            "snapshotId": "snapshot:command-delivery",
+            "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "recordsets": [
+              [
+                {
+                  "scenario_id": "root",
+                  "graph_source": "{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\",\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "match": [
+            "capability-authority",
+            {
+              "capabilityId": "run-declared-graph",
+              "target": "conformance-target",
+              "includeDocuments": 0
+            }
+          ],
+          "value": {
+            "snapshotId": "snapshot:command-delivery",
+            "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "recordsets": [
+              [
+                {
+                  "scenario_id": "root",
+                  "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}}]}}"
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "value": {
+            "snapshotId": "snapshot:command-delivery",
+            "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "recordsets": [
+              []
+            ]
+          }
+        }
+      ]
+    },
+    "a-later-port-refuses": {
+      "operations": {
+        "operations": {
+          "compile": {
+            "object": "capability",
+            "verb": "compile",
+            "subject": true,
+            "execution": "invocation",
+            "subjectField": "capabilityId",
+            "input": "optional",
+            "inputType": true
+          }
+        },
+        "defaultView": "meaning",
+        "defaultFormat": "text"
+      },
+      "contract": {
+        "$document": "contract"
+      },
+      "reads": [
+        {
+          "match": [
+            "execution-delivery",
+            null
+          ],
+          "value": {
+            "snapshotId": "snapshot:command-delivery",
+            "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "recordsets": [
+              [
+                {
+                  "configuration": "{\"capabilityId\":\"run-declared-graph\",\"requestExpression\":\"request\",\"resultExpression\":\"result\"}",
+                  "provider_id": "conformance-provider"
+                }
+              ],
+              [
+                {
+                  "default_target": "conformance-target"
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "match": [
+            "capability-authority",
+            {
+              "capabilityId": "host-locator-invariance",
+              "target": "conformance-target",
+              "includeDocuments": 0
+            }
+          ],
+          "value": {
+            "snapshotId": "snapshot:command-delivery",
+            "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "recordsets": [
+              [
+                {
+                  "scenario_id": "root",
+                  "graph_source": "{\"capabilityId\":\"host-locator-invariance\",\"rootScenarioId\":\"root\",\"scenarios\":[{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"root-input\",\"contract\":{\"contractId\":\"intent.v1\"}},\"event\":{\"eventId\":\"root-event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"root-outcome\",\"contract\":{\"contractId\":\"result.v1\"},\"terminal\":true}}],\"transitions\":[],\"executionAuthorities\":[{\"id\":\"root.v1\",\"owningScenarioId\":\"root\",\"operations\":[{\"operationId\":\"hold-credential\",\"cellId\":\"cell:mechanic:root.hold-credential\",\"kind\":\"invoke-port\",\"portId\":\"hold-credential-port\",\"inputContractId\":\"intent.v1\",\"outcomeContractId\":\"binding.v1\"},{\"operationId\":\"cheque-exchange\",\"cellId\":\"cell:mechanic:root.cheque-exchange\",\"kind\":\"invoke-port\",\"portId\":\"cheque-exchange-port\",\"inputContractId\":\"binding.v1\",\"outcomeContractId\":\"result.v1\"}]}],\"interfaceAuthority\":{\"interfaceAuthorityType\":\"consumer-interface-authority.v1\",\"contractValidatorCapabilityId\":\"sda-schema-contract-admission.v1\",\"interfaces\":[],\"portBindings\":[{\"portId\":\"hold-credential-port\",\"platformCapabilityId\":\"sda-external-credential-reference-binding-port.v1\",\"configuration\":{\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"maximumSecretBytes\":4096,\"credentialAuthorities\":[{\"referenceName\":\"VECTOR_KEY_WINDOWS\",\"source\":\"vault\",\"storeLocator\":\"%LOCALAPPDATA%\\\\sfx\\\\vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_MACOS\",\"source\":\"vault\",\"storeLocator\":\"~/Library/Application Support/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}},{\"referenceName\":\"VECTOR_KEY_LINUX\",\"source\":\"vault\",\"storeLocator\":\"${XDG_DATA_HOME:-~/.local/share}/sfx/vault\",\"requestingCapabilityIds\":[\"host-locator-invariance\"],\"endpointAuthorityDigests\":[\"sha256:0000000000000000000000000000000000000000000000000000000000000001\"],\"effectScopes\":[\"ONE_BOUNDED_HTTPS_EXCHANGE\"],\"lifetimeMilliseconds\":120000,\"injectionRule\":{\"id\":\"vector-header.v1\",\"headerName\":\"x-vector-key\"}}]}},{\"portId\":\"cheque-exchange-port\",\"platformCapabilityId\":\"sda-governed-http-exchange-port.v1\",\"configuration\":{}}],\"projectionBindings\":[]}}"
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "match": [
+            "capability-authority",
+            {
+              "capabilityId": "run-declared-graph",
+              "target": "conformance-target",
+              "includeDocuments": 0
+            }
+          ],
+          "value": {
+            "snapshotId": "snapshot:command-delivery",
+            "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "recordsets": [
+              [
+                {
+                  "scenario_id": "root",
+                  "graph_source": "{\"capabilityId\":\"run-declared-graph\",\"rootScenarioId\":\"root\",\"executionAuthorities\":[{\"owningScenarioId\":\"root\",\"operations\":[{\"kind\":\"invoke-port\",\"portId\":\"compile\"},{\"kind\":\"invoke-port\",\"portId\":\"later\"}]}],\"interfaceAuthority\":{\"portBindings\":[{\"portId\":\"compile\",\"platformCapabilityId\":\"sda-semantic-execution-graph-compilation-port.v1\",\"configuration\":{}},{\"portId\":\"later\",\"platformCapabilityId\":\"conformance-undeclared-later-port.v1\",\"configuration\":{}}]}}"
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "value": {
+            "snapshotId": "snapshot:command-delivery",
+            "projectionDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "viewDefinitionDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "recordsets": [
+              []
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "a-root-compile-stop-emits-the-admission-before-the-graph-capture",
+      "purpose": "the compile-only stop of a root delivery: its phases, the ingress admission immediately before the graph capture under the run root, and no return fact",
+      "configuration": {
+        "$configuration": "compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated"
+            },
+            "observed": {
+              "facts": [
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readExecutionDelivery",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readExecutionDelivery",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readAuthority",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readAuthority",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "executeDeclaredGraph",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-ingress-capture.v1",
+                  "phase": null,
+                  "status": null,
+                  "kind": "admission",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": "execution:graph:host-locator-invariance",
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": "cli:process-delivery",
+                  "classification": "UNKNOWN",
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-graph-captured.v1",
+                  "phase": null,
+                  "status": null,
+                  "kind": "activity",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": "execution:graph:host-locator-invariance",
+                  "graphId": "graph:host-locator-invariance",
+                  "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "executeDeclaredGraph",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-nested-compile-stop-emits-no-admission-and-keeps-its-root",
+      "purpose": "a nested child's compile-only stop: no ingress admission, and the graph capture under the root the child was given",
+      "configuration": {
+        "$configuration": "compile-stop"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            },
+            "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1"
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated"
+            },
+            "observed": {
+              "facts": [
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readExecutionDelivery",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readExecutionDelivery",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readAuthority",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readAuthority",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "executeDeclaredGraph",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-graph-captured.v1",
+                  "phase": null,
+                  "status": null,
+                  "kind": "activity",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+                  "graphId": "graph:host-locator-invariance",
+                  "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "executeDeclaredGraph",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-root-run-emits-one-return-fact-under-its-root",
+      "purpose": "without a stop the outcome resolves: the result is assembled under delivery-finalization and exactly one return fact follows, under the run root, holding no member the resolved state lacks",
+      "configuration": {
+        "$configuration": "compile-runs"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated"
+            },
+            "observed": {
+              "facts": [
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readExecutionDelivery",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readExecutionDelivery",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readAuthority",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readAuthority",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "executeDeclaredGraph",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-ingress-capture.v1",
+                  "phase": null,
+                  "status": null,
+                  "kind": "admission",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": "execution:graph:host-locator-invariance",
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": "cli:process-delivery",
+                  "classification": "UNKNOWN",
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-graph-captured.v1",
+                  "phase": null,
+                  "status": null,
+                  "kind": "activity",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": "execution:graph:host-locator-invariance",
+                  "graphId": "graph:host-locator-invariance",
+                  "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "executeDeclaredGraph",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "delivery-finalization",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "delivery-finalization",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-outcome-returned.v1",
+                  "phase": null,
+                  "status": null,
+                  "kind": "return",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": "execution:graph:host-locator-invariance",
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-nested-run-emits-its-own-return-fact-under-its-nested-root",
+      "purpose": "a nested child resolves its outcome: its return fact carries its own nested root, never the run default",
+      "configuration": {
+        "$configuration": "compile-runs"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            },
+            "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1"
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated"
+            },
+            "observed": {
+              "facts": [
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readExecutionDelivery",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readExecutionDelivery",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readAuthority",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readAuthority",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "executeDeclaredGraph",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-graph-captured.v1",
+                  "phase": null,
+                  "status": null,
+                  "kind": "activity",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+                  "graphId": "graph:host-locator-invariance",
+                  "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "executeDeclaredGraph",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "delivery-finalization",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "delivery-finalization",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-outcome-returned.v1",
+                  "phase": null,
+                  "status": null,
+                  "kind": "return",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-failed-root-run-emits-its-failure-and-no-return-fact",
+      "purpose": "a later port no registry resolves fails the run after the graph capture: the failed phase and its failure testimony are emitted, the delivery refuses, and no outcome resolved, so no return fact exists",
+      "configuration": {
+        "$configuration": "a-later-port-refuses"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "PLATFORM_MECHANIC_NOT_DECLARED",
+            "observed": {
+              "facts": [
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readExecutionDelivery",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readExecutionDelivery",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readAuthority",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readAuthority",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "executeDeclaredGraph",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-ingress-capture.v1",
+                  "phase": null,
+                  "status": null,
+                  "kind": "admission",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": "execution:graph:host-locator-invariance",
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": "cli:process-delivery",
+                  "classification": "UNKNOWN",
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-graph-captured.v1",
+                  "phase": null,
+                  "status": null,
+                  "kind": "activity",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": "execution:graph:host-locator-invariance",
+                  "graphId": "graph:host-locator-invariance",
+                  "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "executeDeclaredGraph",
+                  "status": "failed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-failure-testimony.v1",
+                  "phase": "executeDeclaredGraph",
+                  "status": null,
+                  "kind": "failure",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": "failed",
+                  "outcomeVariant": null,
+                  "failureCode": "PLATFORM_MECHANIC_NOT_DECLARED",
+                  "failureMessage": "PLATFORM_MECHANIC_NOT_DECLARED:run-declared-graph:later",
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-failed-nested-run-emits-no-admission-and-no-return-fact",
+      "purpose": "the same failure in a nested child: no ingress admission, the failure testimony, no return fact",
+      "configuration": {
+        "$configuration": "a-later-port-refuses"
+      },
+      "steps": [
+        {
+          "input": {
+            "envelope": {
+              "deliveryType": "sfx-command-delivery.v1",
+              "operation": "capability compile",
+              "request": {
+                "object": "capability",
+                "verb": "compile",
+                "subject": "host-locator-invariance"
+              }
+            },
+            "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1"
+          },
+          "expected": {
+            "refusal": "PLATFORM_MECHANIC_NOT_DECLARED",
+            "observed": {
+              "facts": [
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readExecutionDelivery",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readExecutionDelivery",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readAuthority",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "readAuthority",
+                  "status": "completed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "executeDeclaredGraph",
+                  "status": "started",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-graph-captured.v1",
+                  "phase": null,
+                  "status": null,
+                  "kind": "activity",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+                  "graphId": "graph:host-locator-invariance",
+                  "canonicalGraphDigest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "delivery-phase",
+                  "phase": "executeDeclaredGraph",
+                  "status": "failed",
+                  "kind": null,
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": null,
+                  "outcomeVariant": null,
+                  "failureCode": null,
+                  "failureMessage": null,
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                },
+                {
+                  "observationType": "execution-failure-testimony.v1",
+                  "phase": "executeDeclaredGraph",
+                  "status": null,
+                  "kind": "failure",
+                  "occurredAt": "2026-01-01T00:00:00.000Z",
+                  "rootExecutionId": null,
+                  "graphId": null,
+                  "canonicalGraphDigest": null,
+                  "surface": null,
+                  "classification": null,
+                  "correlationRef": null,
+                  "outcomeContractId": null,
+                  "disposition": "failed",
+                  "outcomeVariant": null,
+                  "failureCode": "PLATFORM_MECHANIC_NOT_DECLARED",
+                  "failureMessage": "PLATFORM_MECHANIC_NOT_DECLARED:run-declared-graph:later",
+                  "runId": null,
+                  "recordedAt": null,
+                  "eventId": null,
+                  "admissionRef": null,
+                  "authorityRevision": null
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

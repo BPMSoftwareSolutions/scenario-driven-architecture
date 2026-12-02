@@ -37,9 +37,36 @@ public final class ExecutionFactEnvelope {
         "direct process delivery: no authenticated client and no caller-supplied label "
             + "are captured at this surface";
 
+    public static final String FAILURE_TESTIMONY_TYPE = "execution-failure-testimony.v1";
+    public static final int FAILURE_MESSAGE_CHARACTER_BOUND = 512;
+    private static final java.util.regex.Pattern FAILURE_CODE = java.util.regex.Pattern.compile("\\b[A-Z][A-Z0-9_]{2,}\\b");
+
     private static volatile Map<String, String> kinds;
 
     private ExecutionFactEnvelope() {}
+
+    /**
+     * The failure testimony a failed delivery phase publishes on the observation
+     * channel ({@code execution-failure-testimony.v1}, the shared mapping's
+     * failure kind): the phase, the failure code (the first upper-case code token
+     * of the message, or {@code SIDEFX_FAILURE} where it names none), the message
+     * bounded to 512 characters and the failed disposition, at the instant it was
+     * observed. Every kernel's boot publishes it when a measured phase fails, so
+     * a lane-only consumer can explain the failure.
+     */
+    public static Map<String, Object> failureTestimonyRecord(String phase, String failureMessage) {
+        String message = failureMessage == null ? "" : failureMessage;
+        java.util.regex.Matcher code = FAILURE_CODE.matcher(message);
+        Map<String, Object> record = new LinkedHashMap<>();
+        record.put("observationType", FAILURE_TESTIMONY_TYPE);
+        record.put("phase", phase);
+        record.put("failureCode", code.find() ? code.group() : "SIDEFX_FAILURE");
+        record.put("failureMessage", message.length() > FAILURE_MESSAGE_CHARACTER_BOUND
+            ? message.substring(0, FAILURE_MESSAGE_CHARACTER_BOUND - 1) + "…" : message);
+        record.put("disposition", "failed");
+        record.put("observedAt", KernelObservation.timestamp());
+        return record;
+    }
 
     /**
      * The declared record-type to execution-fact kind mapping, read once from the
@@ -184,6 +211,35 @@ public final class ExecutionFactEnvelope {
      * holds one; disposition and outcome variant ride where the carrier holds
      * them. A member genuinely not held stays absent.
      */
+    /**
+     * The nested child's admission ({@code nested-capability-invocation.v1}, the
+     * shared mapping's admission kind), stamped: the child invocation identity
+     * minted from the invoking parent cell's execution identity
+     * ({@code nested:<cellExecutionId>}) with the parent linkage beside it - the
+     * parent's root, the invoking cell and its execution - and the child's
+     * declared namespace and scenario where it names them, at the instant it was
+     * observed. No invoking cell execution, no admission: a direct event-port
+     * entry has no parent cell to link back to. The request-named provider of
+     * every kernel emits this record.
+     */
+    public static Map<String, Object> nestedCapabilityAdmission(
+        String capabilityId, String namespaceId, String scenarioId, Map<String, Object> invokingCell
+    ) {
+        if (invokingCell == null || !(invokingCell.get("cellExecutionId") instanceof String cellExecutionId)
+            || cellExecutionId.isEmpty()) return null;
+        Map<String, Object> admission = new LinkedHashMap<>();
+        admission.put("observationType", "nested-capability-invocation.v1");
+        admission.put("capabilityId", capabilityId);
+        admission.put("rootExecutionId", "nested:" + cellExecutionId);
+        admission.put("parentRootExecutionId", invokingCell.get("rootExecutionId"));
+        admission.put("invokingCellId", invokingCell.get("cellId"));
+        admission.put("invokingCellExecutionId", cellExecutionId);
+        admission.put("observedAt", KernelObservation.timestamp());
+        if (namespaceId != null) admission.put("namespaceId", namespaceId);
+        if (scenarioId != null) admission.put("scenarioId", scenarioId);
+        return stamp(admission);
+    }
+
     public static Map<String, Object> outcomeReturnedRecord(Object result, Object rootExecutionId) {
         if (!(rootExecutionId instanceof String root) || root.isEmpty()) return null;
         Map<String, Object> fact = new LinkedHashMap<>();

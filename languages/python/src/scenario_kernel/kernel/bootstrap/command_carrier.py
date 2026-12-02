@@ -226,8 +226,12 @@ def execute_database_command(
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
     output_context: Mapping[str, Any] | None = None,
     cli_invocation_contract: Mapping[str, Any] | None = None,
+    root_execution_id: str | None = None,
 ) -> dict[str, Any]:
-    """Execute one closed command envelope through declared reads and the carrier."""
+    """Execute one closed command envelope through declared reads and the carrier.
+
+    ``root_execution_id`` is the root a nested child's delivery runs under;
+    absent, the invocation mints its own."""
 
     authority = command_operations if command_operations is not None else read_command_operations(data_access)
     contract = (cli_invocation_contract if cli_invocation_contract is not None
@@ -269,6 +273,7 @@ def execute_database_command(
             on_plan=capture_plan if captures_plan else None,
             stop_when_state_member=stop_when_state_member,
             output_context=output_context,
+            root_execution_id=root_execution_id,
         )
         if captures_plan and request.get("format") is not None:
             return _apply_observation_presentation(
@@ -567,6 +572,8 @@ def deliver_on_declared_reads(
     command_operations: Mapping[str, Any],
     cli_invocation_contract: Mapping[str, Any],
     read: Callable[[str, object], object],
+    on_observation: Callable[[Mapping[str, Any]], None] | None = None,
+    root_execution_id: str | None = None,
 ) -> dict[str, Any]:
     """One closed command envelope delivered on a declared-read provider alone.
 
@@ -575,7 +582,10 @@ def deliver_on_declared_reads(
     what a host binds to the declared-read port (ADR-0020), called with each
     read's identity and input; the delivery has no session of its own, so no
     read reaches anything but the provider. The vocabulary and the contract are
-    supplied, as a host that resolved them supplies them.
+    supplied, as a host that resolved them supplies them. The host may also
+    bind the delivery's observation sink, ``on_observation(fact)``, and the
+    root execution identity a nested child's delivery runs under; absent, the
+    delivery observes nothing and mints its own root.
     """
 
     from .data_access import create_data_access
@@ -595,5 +605,7 @@ def deliver_on_declared_reads(
         read_query=unbound_session,
         command_operations=command_operations,
         cli_invocation_contract=cli_invocation_contract,
+        on_observation=on_observation if callable(on_observation) else None,
+        root_execution_id=root_execution_id if isinstance(root_execution_id, str) else None,
     )
 

@@ -47,7 +47,6 @@ public final class RequestNamedCapabilityInvocationProvider {
     private static final String DATABASE_AUTHORITY_SOURCE = "DATABASE";
     private static final String RETAIN_NESTED_EXECUTION = "retain-nested-execution";
     private static final String TERMINATED_DISPOSITION = "terminated";
-    private static final String NESTED_ADMISSION_TYPE = "nested-capability-invocation.v1";
     private static final Set<String> PROTOTYPE_SEGMENTS = Set.of("__proto__", "prototype", "constructor");
     // The delivery's lifetime travels with the child too: a child on the
     // parent's reads is part of the parent's delivery (D18).
@@ -187,25 +186,20 @@ public final class RequestNamedCapabilityInvocationProvider {
         // rides the same event. The child then executes under this root, so the
         // child graph, its testimony and its provider shapes join back to the
         // parent cell on the same lane.
-        String nestedRootExecutionId = null;
+        Map<String, Object> cell = null;
         if (invokingCell != null) {
-            nestedRootExecutionId = "nested:" + invokingCell.cellExecutionId();
-            Map<String, Object> admission = new LinkedHashMap<>();
-            admission.put("observationType", NESTED_ADMISSION_TYPE);
-            admission.put("capabilityId", capabilityId);
-            admission.put("rootExecutionId", nestedRootExecutionId);
-            admission.put("parentRootExecutionId", invokingCell.rootExecutionId());
-            admission.put("invokingCellId", invokingCell.cellId());
-            admission.put("invokingCellExecutionId", invokingCell.cellExecutionId());
-            admission.put("observedAt", KernelObservation.timestamp());
-            if (namespaceId != null) admission.put("namespaceId", namespaceId);
-            if (scenarioId != null) admission.put("scenarioId", scenarioId);
-            if (onObservation != null) {
-                try {
-                    onObservation.accept(ExecutionFactEnvelope.stamp(admission));
-                } catch (RuntimeException ignored) {
-                    // Observation is not execution authority.
-                }
+            cell = new LinkedHashMap<>();
+            cell.put("cellId", invokingCell.cellId());
+            cell.put("cellExecutionId", invokingCell.cellExecutionId());
+            cell.put("rootExecutionId", invokingCell.rootExecutionId());
+        }
+        Map<String, Object> admission = ExecutionFactEnvelope.nestedCapabilityAdmission(capabilityId, namespaceId, scenarioId, cell);
+        String nestedRootExecutionId = admission == null ? null : (String) admission.get("rootExecutionId");
+        if (admission != null && onObservation != null) {
+            try {
+                onObservation.accept(admission);
+            } catch (RuntimeException ignored) {
+                // Observation is not execution authority.
             }
         }
         List<String> extended = new ArrayList<>(invocationChain);

@@ -20,7 +20,7 @@ from typing import Any
 
 from scenario_kernel.adapters.semantic_transformation_evaluator import value_at
 from scenario_kernel.kernel.bootstrap.delivery_scope import DELIVERY_SCOPE, KERNEL_LANGUAGE, declared_crossing
-from scenario_kernel.kernel.bootstrap.observation import observation_timestamp, stamp_execution_fact
+from scenario_kernel.kernel.bootstrap.observation import nested_capability_admission
 from scenario_kernel.kernel.bootstrap.trusted_invocation_authority import (
     narrow_trusted_invocation_context,
     trusted_invocation_request_digest,
@@ -172,29 +172,14 @@ def _invoke(
     # the same event. The child boot then executes under this root, so the child
     # graph, its testimony and its provider shapes join back to the parent cell
     # on the same lane.
-    nested_root_execution_id: str | None = None
-    if invoking_cell is not None:
-        cell_execution_id = invoking_cell.get("cellExecutionId")
-        nested_root_execution_id = "nested:" + str(cell_execution_id)
-        admission: dict[str, Any] = {
-            "observationType": "nested-capability-invocation.v1",
-            "capabilityId": capability_id,
-            "rootExecutionId": nested_root_execution_id,
-            "parentRootExecutionId": invoking_cell.get("rootExecutionId"),
-            "invokingCellId": invoking_cell.get("cellId"),
-            "invokingCellExecutionId": cell_execution_id,
-            "observedAt": observation_timestamp(),
-        }
-        if namespace_id is not None:
-            admission["namespaceId"] = namespace_id
-        if scenario_id is not None:
-            admission["scenarioId"] = scenario_id
-        observer = host.get("onObservation")
-        if callable(observer):
-            try:
-                observer(stamp_execution_fact(admission))
-            except Exception:  # noqa: BLE001 - observation is not execution authority
-                pass
+    admission = nested_capability_admission(capability_id, namespace_id, scenario_id, invoking_cell)
+    nested_root_execution_id: str | None = None if admission is None else str(admission["rootExecutionId"])
+    observer = host.get("onObservation")
+    if admission is not None and callable(observer):
+        try:
+            observer(admission)
+        except Exception:  # noqa: BLE001 - observation is not execution authority
+            pass
     nested_chain = (*invocation_chain, capability_id)
     read_query = host.get("readQuery")
     data_access = host.get("dataAccess")

@@ -4,7 +4,7 @@ import { KERNEL_LANGUAGE, deliveryScope } from "../../src/kernel/bootstrap/deliv
 import { invokeDeclaredCapabilityInSession } from "../../src/kernel/bootstrap/invocation-boot.mjs";
 import { DECLARED_GRAPH_RUNNER, carryAuthority, executeDeclaredCapability } from "../../src/kernel/bootstrap/declared-operation-carrier.mjs";
 import { readExecutionDelivery } from "../../src/kernel/bootstrap/delivery-read.mjs";
-import { stampExecutionFact } from "../../src/kernel/bootstrap/execution-fact-envelope.mjs";
+import { nestedCapabilityAdmission } from "../../src/kernel/bootstrap/execution-fact-envelope.mjs";
 import { narrowTrustedInvocationContext, trustedInvocationRequestDigest }
   from "../../src/kernel/bootstrap/trusted-invocation-authority.mjs";
 
@@ -132,23 +132,10 @@ async function invokeAsync(configuration, input, host, invokingCell = null) {
   // the same event. The child boot then executes under this root, so the child
   // graph, its testimony and its provider shapes join back to the parent cell
   // on the same lane.
-  let nestedRootExecutionId = null;
-  if (invokingCell !== null && invokingCell !== undefined) {
-    nestedRootExecutionId = "nested:" + invokingCell.cellExecutionId;
-    const admission = {
-      observationType: "nested-capability-invocation.v1",
-      capabilityId,
-      rootExecutionId: nestedRootExecutionId,
-      parentRootExecutionId: invokingCell.rootExecutionId,
-      invokingCellId: invokingCell.cellId,
-      invokingCellExecutionId: invokingCell.cellExecutionId,
-      observedAt: new Date().toISOString()
-    };
-    if (namespaceId !== null) admission.namespaceId = namespaceId;
-    if (scenarioId !== null) admission.scenarioId = scenarioId;
-    if (typeof host.onObservation === "function") {
-      try { host.onObservation(stampExecutionFact(admission)); } catch { /* Observation is not execution authority. */ }
-    }
+  const admission = nestedCapabilityAdmission(capabilityId, namespaceId, scenarioId, invokingCell ?? null);
+  const nestedRootExecutionId = admission === null ? null : admission.rootExecutionId;
+  if (admission !== null && typeof host.onObservation === "function") {
+    try { host.onObservation(admission); } catch { /* Observation is not execution authority. */ }
   }
   // The declared request is the target's own CLI input: the direct entry path
   // binds it through the target's declared input mapping and reads, compiles

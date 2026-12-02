@@ -170,19 +170,26 @@ public static class CommandCarrier
     /// called with each read's identity and input; the delivery has no session
     /// of its own, so no read reaches anything but the provider. The vocabulary
     /// and the contract are supplied, as a host that resolved them supplies them.
+    /// The host may also bind the delivery's observation sink,
+    /// <paramref name="onObservation"/>(fact), and the root execution identity a
+    /// nested child's delivery runs under; absent, the delivery observes nothing
+    /// and mints its own root.
     /// </summary>
     public static async Task<JsonObject> DeliverOnDeclaredReadsAsync(
         JsonObject envelope,
         JsonObject commandOperations,
         JsonObject cliInvocationContract,
-        Func<string, JsonNode?, Task<JsonNode?>> read)
+        Func<string, JsonNode?, Task<JsonNode?>> read,
+        Action<JsonObject>? onObservation = null,
+        string? rootExecutionId = null)
     {
         var dataAccess = await DataAccess.CreateAsync(
             (_, _, _) => throw new InvalidOperationException("DECLARED_READ_SESSION_NOT_BOUND"),
             new JsonObject { ["reads"] = new JsonArray() },
             declaredRead: DeclaredReadProvider.Of(read));
         return await ExecuteDatabaseCommandAsync(envelope, RuntimeConfiguration.SdaKernelRoot, dataAccess,
-            new ReadSessionEvidence(), new UnboundReadSession(), commandOperations, cliInvocationContract: cliInvocationContract);
+            new ReadSessionEvidence(), new UnboundReadSession(), commandOperations, onObservation,
+            cliInvocationContract: cliInvocationContract, rootExecutionId: rootExecutionId);
     }
 
     // The session of a delivery whose reads the declared-read provider serves:
@@ -210,7 +217,8 @@ public static class CommandCarrier
         IReadOnlyDictionary<string, string>? vaultLocatorBindings = null,
         DeclaredChangeExecution? executeDeclaredChange = null,
         string? providerAuthorityPath = null,
-        JsonObject? cliInvocationContract = null)
+        JsonObject? cliInvocationContract = null,
+        string? rootExecutionId = null)
     {
         var authority = commandOperations ?? await ReadOperationsAsync(dataAccess, cancellationToken);
         var contract = cliInvocationContract ?? await CliInvocationContract.ReadAsync(dataAccess);
@@ -244,7 +252,8 @@ public static class CommandCarrier
                 stopWhenStateMember: stopWhenStateMember,
                 outputContext: outputContext,
                 onPresentation: onPresentation, vaultLocatorBindings: vaultLocatorBindings,
-                executeDeclaredChange: executeDeclaredChange, providerAuthorityPath: providerAuthorityPath);
+                executeDeclaredChange: executeDeclaredChange, providerAuthorityPath: providerAuthorityPath,
+                rootExecutionId: rootExecutionId);
             if (capturesPlan && request["format"] is not null)
                 return await ApplyObservationPresentationAsync(
                     request, authority, contract, result, observedPlan, sdaRoot, dataAccess, sessionEvidence, readQuery,

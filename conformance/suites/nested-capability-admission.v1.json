@@ -1,0 +1,264 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/nested-capability-admission.v1",
+  "operation": "sda-kernel-nested-capability-admission.v1",
+  "subject": {
+    "meaning": "The admission a nested child invocation publishes on the observation channel (nested-capability-invocation.v1), stamped: its own root minted from the invoking parent cell's execution identity, the parent linkage, and the child's declared namespace and scenario. The request-named provider of every kernel emits it through this entry before it invokes the child.",
+    "rules": [
+      "The child root is nested:<invokingCellExecutionId>; it is never the parent's root, and each invoking cell execution mints its own.",
+      "The record links back to the parent: parentRootExecutionId, invokingCellId and invokingCellExecutionId are the invoking cell's.",
+      "namespaceId and scenarioId ride only where the child names them; absent, they are absent.",
+      "The record carries the shared mapping's kind (admission) and occurredAt, its own observed-at instant, and none of the admitting host's stamps.",
+      "No invoking cell execution, no admission: a direct event-port entry has no parent cell to link back to."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code",
+    "instants": [
+      "observedAt",
+      "occurredAt"
+    ]
+  },
+  "decisions": [
+    {
+      "id": "one-entry-the-provider-emits-from",
+      "question": "The admission was built inline in each kernel's request-named provider (a ledgered surface, KV-001), reachable only through a whole nested invocation on a host session. How is it held?",
+      "ruling": "Every kernel gained the same entry and its provider emits from it: node nestedCapabilityAdmission, python nested_capability_admission, csharp ExecutionFactEnvelope.NestedCapabilityAdmission, java ExecutionFactEnvelope.nestedCapabilityAdmission (capabilityId, namespaceId, scenarioId, invokingCell {cellId, cellExecutionId, rootExecutionId}), answering the stamped record, or null without an invoking cell execution.",
+      "rationale": "The emitted fact's shape is what KV-001's exit criteria keep in SDA; the child's session-bound invocation is the host's."
+    },
+    {
+      "id": "instants-compare-by-form",
+      "question": "observedAt is the kernel's clock reading and occurredAt is stamped from it. How are they compared?",
+      "ruling": "By form (comparison.instants): each must be a well-formed RFC 3339 instant. That occurredAt is the record's own observedAt is execution-fact-stamp.v1's.",
+      "rationale": "A wall-clock value is never compared."
+    },
+    {
+      "id": "the-corpus-is-named-by-path",
+      "question": "Where do the invoking cells and the expected records come from?",
+      "ruling": "From conformance/corpus/nested-capability-observation/nested-invocation.v1.json and conformance/corpus/runtime-facts/nested-call.v1.json by path; the expected records are the corpus's expected members with the stamp beside them.",
+      "rationale": "The corpus is the specification; nothing is copied."
+    }
+  ],
+  "documents": {
+    "nested": {
+      "file": "conformance/corpus/nested-capability-observation/nested-invocation.v1.json"
+    },
+    "nested-call": {
+      "file": "conformance/corpus/runtime-facts/nested-call.v1.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "admission-carries-child-identity-and-parent-cell-linkage",
+      "purpose": "the corpus vector: the child identity, its minted root and the parent cell linkage, stamped",
+      "steps": [
+        {
+          "input": {
+            "capabilityId": {
+              "$document": "nested",
+              "path": "vectors.0.nested.capabilityId"
+            },
+            "namespaceId": {
+              "$document": "nested",
+              "path": "vectors.0.nested.namespaceId"
+            },
+            "scenarioId": {
+              "$document": "nested",
+              "path": "vectors.0.nested.scenarioId"
+            },
+            "invokingCell": {
+              "$document": "nested",
+              "path": "vectors.0.invoking"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "nested-capability-invocation.v1",
+              "capabilityId": "child-capability",
+              "namespaceId": "sidefx:conformance",
+              "scenarioId": "child-scenario",
+              "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+              "parentRootExecutionId": "execution:graph:parent-capability",
+              "invokingCellId": "cell:scenario:parent-capability:invoke-child",
+              "invokingCellExecutionId": "execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+              "kind": "admission",
+              "observedAt": "2026-01-01T00:00:00.000Z",
+              "occurredAt": "2026-01-01T00:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "repeated-invocations-mint-distinct-child-roots",
+      "purpose": "the corpus vector: two executions of one invoking cell mint two child roots",
+      "observe": [
+        "rootExecutionId"
+      ],
+      "steps": [
+        {
+          "input": {
+            "capabilityId": {
+              "$document": "nested",
+              "path": "vectors.1.nested.capabilityId"
+            },
+            "invokingCell": {
+              "$document": "nested",
+              "path": "vectors.1.invoking.0"
+            }
+          },
+          "expected": {
+            "value": {
+              "rootExecutionId": {
+                "$document": "nested",
+                "path": "vectors.1.expectedRoots.0"
+              }
+            }
+          }
+        },
+        {
+          "input": {
+            "capabilityId": {
+              "$document": "nested",
+              "path": "vectors.1.nested.capabilityId"
+            },
+            "invokingCell": {
+              "$document": "nested",
+              "path": "vectors.1.invoking.1"
+            }
+          },
+          "expected": {
+            "value": {
+              "rootExecutionId": {
+                "$document": "nested",
+                "path": "vectors.1.expectedRoots.1"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-child-naming-no-namespace-or-scenario-carries-neither",
+      "purpose": "namespaceId and scenarioId are absent, never synthesized, when the child names neither",
+      "steps": [
+        {
+          "input": {
+            "capabilityId": {
+              "$document": "nested",
+              "path": "vectors.1.nested.capabilityId"
+            },
+            "invokingCell": {
+              "$document": "nested",
+              "path": "vectors.1.invoking.0"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "nested-capability-invocation.v1",
+              "capabilityId": "child-capability",
+              "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+              "parentRootExecutionId": "execution:graph:parent-capability",
+              "invokingCellId": "cell:scenario:parent-capability:invoke-child",
+              "invokingCellExecutionId": "execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+              "kind": "admission",
+              "observedAt": "2026-01-01T00:00:00.000Z",
+              "occurredAt": "2026-01-01T00:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-runtime-facts-nested-call-pins-the-admission",
+      "purpose": "the runtime-facts nested-call vector (R2): the child root nested:<invokingCellExecutionId> and the real flat parent facts",
+      "steps": [
+        {
+          "input": {
+            "capabilityId": {
+              "$document": "nested-call",
+              "path": "inputs.nested.capabilityId"
+            },
+            "namespaceId": {
+              "$document": "nested-call",
+              "path": "inputs.nested.namespaceId"
+            },
+            "scenarioId": {
+              "$document": "nested-call",
+              "path": "inputs.nested.scenarioId"
+            },
+            "invokingCell": {
+              "cellId": {
+                "$document": "nested-call",
+                "path": "inputs.invoking.cellId"
+              },
+              "cellExecutionId": {
+                "$document": "nested-call",
+                "path": "inputs.invoking.cellExecutionId"
+              },
+              "rootExecutionId": {
+                "$document": "nested-call",
+                "path": "inputs.parentRun.rootExecutionId"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "nested-capability-invocation.v1",
+              "capabilityId": {
+                "$document": "nested-call",
+                "path": "inputs.nested.capabilityId"
+              },
+              "namespaceId": {
+                "$document": "nested-call",
+                "path": "inputs.nested.namespaceId"
+              },
+              "scenarioId": {
+                "$document": "nested-call",
+                "path": "inputs.nested.scenarioId"
+              },
+              "rootExecutionId": {
+                "$document": "nested-call",
+                "path": "inputs.nested.childRootExecutionId"
+              },
+              "parentRootExecutionId": {
+                "$document": "nested-call",
+                "path": "inputs.parentRun.rootExecutionId"
+              },
+              "invokingCellId": {
+                "$document": "nested-call",
+                "path": "inputs.invoking.cellId"
+              },
+              "invokingCellExecutionId": {
+                "$document": "nested-call",
+                "path": "inputs.invoking.cellExecutionId"
+              },
+              "kind": "admission",
+              "observedAt": "2026-01-01T00:00:00.000Z",
+              "occurredAt": "2026-01-01T00:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "no-invoking-cell-admits-nothing",
+      "purpose": "a direct event-port entry has no invoking cell, so no child admission and no minted root",
+      "steps": [
+        {
+          "input": {
+            "capabilityId": {
+              "$document": "nested",
+              "path": "vectors.0.nested.capabilityId"
+            },
+            "invokingCell": null
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    }
+  ]
+}

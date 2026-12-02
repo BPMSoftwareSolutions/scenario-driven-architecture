@@ -462,6 +462,10 @@ public final class InvocationBoot {
                 return null;
             });
         }
+        // The invocation's result is assembled under its own lifecycle phase, as in
+        // every kernel's boot: started before the evidence, completed before the
+        // return fact.
+        observe.accept(Phases.phase("delivery-finalization", "started"));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("outputExperience", outputExperience);
         evidence.put("timings", timings);
@@ -491,6 +495,7 @@ public final class InvocationBoot {
         if (observedPathDigest != null) resolved.put("observedPathDigest", observedPathDigest);
         resolved.put("evidence", evidence);
         Map<String, Object> result = terminated(resolved);
+        observe.accept(Phases.phase("delivery-finalization", "completed"));
         // The invocation's declared outcome is resolved and assembled. The return
         // fact rides the observation channel once, at this resolution and nowhere
         // else: every failure path above threw, so an invocation that never
@@ -837,6 +842,10 @@ public final class InvocationBoot {
                     value = work.call();
                 } catch (Exception | Error error) {
                     observe.accept(phase(name, "failed"));
+                    // The failure is attributable on the lane, not only on stderr: the
+                    // phase, the code and the bounded message travel as their own
+                    // declared failure testimony.
+                    observe.accept(ExecutionFactEnvelope.stamp(ExecutionFactEnvelope.failureTestimonyRecord(name, error.getMessage())));
                     throw error;
                 }
                 observe.accept(phase(name, "completed"));

@@ -200,24 +200,15 @@ public static class RequestNamedCapabilityInvocationProvider
         // linkage rides the same event. The child boot then executes under this
         // root, so the child graph, its testimony and its provider shapes join
         // back to the parent cell on the same lane.
-        string? nestedRootExecutionId = null;
-        if (invokingCell is not null)
-        {
-            nestedRootExecutionId = "nested:" + invokingCell.CellExecutionId;
-            var admission = new JsonObject
+        var admission = invokingCell is null ? null : ExecutionFactEnvelope.NestedCapabilityAdmission(
+            capabilityId, namespaceId, scenarioId, new JsonObject
             {
-                ["observationType"] = "nested-capability-invocation.v1",
-                ["capabilityId"] = capabilityId,
-                ["rootExecutionId"] = nestedRootExecutionId,
-                ["parentRootExecutionId"] = invokingCell.RootExecutionId,
-                ["invokingCellId"] = invokingCell.CellId,
-                ["invokingCellExecutionId"] = invokingCell.CellExecutionId,
-                ["observedAt"] = KernelObservation.Timestamp()
-            };
-            if (namespaceId is not null) admission["namespaceId"] = namespaceId;
-            if (scenarioId is not null) admission["scenarioId"] = scenarioId;
-            carrier.OnObservation?.Invoke(ExecutionFactEnvelope.Stamp(admission));
-        }
+                ["cellId"] = invokingCell.CellId,
+                ["cellExecutionId"] = invokingCell.CellExecutionId,
+                ["rootExecutionId"] = invokingCell.RootExecutionId
+            });
+        var nestedRootExecutionId = admission?["rootExecutionId"]?.GetValue<string>();
+        if (admission is not null) carrier.OnObservation?.Invoke(admission);
         // The declared request is the target's own CLI input: the direct entry
         // path binds it through the target's declared input mapping and reads,
         // compiles and executes the target's graph, so every mechanic resolves

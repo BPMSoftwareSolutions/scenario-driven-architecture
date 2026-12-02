@@ -93,10 +93,24 @@ public final class CommandCarrier {
         Map<String, Object> envelope, Map<String, Object> commandOperations, Map<String, Object> cliInvocationContract,
         java.util.function.BiFunction<String, Object, Object> read
     ) throws Exception {
+        return deliverOnDeclaredReads(envelope, commandOperations, cliInvocationContract, read, null, null);
+    }
+
+    /**
+     * The same delivery with the host's observation sink and the root execution
+     * identity a nested child's delivery runs under; either may be null, and the
+     * delivery then observes nothing or mints its own root.
+     */
+    public static Map<String, Object> deliverOnDeclaredReads(
+        Map<String, Object> envelope, Map<String, Object> commandOperations, Map<String, Object> cliInvocationContract,
+        java.util.function.BiFunction<String, Object, Object> read, java.util.function.Consumer<Map<String, Object>> onObservation,
+        String rootExecutionId
+    ) throws Exception {
         DeclaredReadPort.DeclaredReads reads = new DeclaredReadPort.DeclaredReads(
             (request, context) -> read.apply((String) request.get("readId"), request.get("input")), null);
         return DELIVERY.execute(envelope, new CommandDelivery.Request(
-            RuntimeConfiguration.sdaKernelRoot(), reads, commandOperations, cliInvocationContract, null, null));
+            RuntimeConfiguration.sdaKernelRoot(), reads, commandOperations, cliInvocationContract, onObservation, null,
+            rootExecutionId));
     }
 
     /**
@@ -266,6 +280,7 @@ public final class CommandCarrier {
             .onObservation(request.onObservation())
             .stopWhenStateMember(stopWhenStateMember)
             .outputContext(request.outputContext());
+        if (request.rootExecutionId() != null) invocation.rootExecutionId(request.rootExecutionId());
         if (capturesPlan) {
             invocation.onPlan(state -> observedPlan.putIfAbsent("plan", DeclarationCache.copyJson(state)));
         }

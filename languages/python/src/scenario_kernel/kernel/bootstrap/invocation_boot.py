@@ -33,7 +33,12 @@ from .database_connect_boundary import connection_string, create_database_connec
 from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
 from .declared_operation_carrier import DECLARED_GRAPH_RUNNER, CarrierContext, execute_declared_capability
 from .delivery_read import read_execution_delivery
-from .observation import create_testimony_sink, observation_timestamp, stamp_execution_fact
+from .observation import (
+    create_testimony_sink,
+    failure_testimony_record,
+    observation_timestamp,
+    stamp_execution_fact,
+)
 from .runtime_configuration import KernelBootConfiguration
 from .trusted_invocation_authority import (
     TRUSTED_CONTEXT_INVALID,
@@ -471,9 +476,13 @@ def invoke_declared_capability_in_session(
                                           "observedAt": observation_timestamp()}))
             try:
                 value = work()
-            except BaseException:
+            except BaseException as error:
                 observe(stamp_execution_fact({"observationType": "delivery-phase", "phase": name, "status": "failed",
                                               "observedAt": observation_timestamp()}))
+                # The failure is attributable on the lane, not only on stderr:
+                # the phase, the code and the bounded message travel as their
+                # own declared failure testimony.
+                observe(stamp_execution_fact(failure_testimony_record(name, str(error))))
                 raise
             observe(stamp_execution_fact({"observationType": "delivery-phase", "phase": name, "status": "completed",
                                           "observedAt": observation_timestamp()}))
@@ -794,6 +803,11 @@ def invoke_declared_capability_in_session(
                     })
                     display_projection = {"document": document, "as": display.get("as", "json")}
                     break
+    # The invocation's result is assembled under its own lifecycle phase, as in
+    # every kernel's boot: started before the evidence, completed before the
+    # return fact.
+    observe(stamp_execution_fact({"observationType": "delivery-phase", "phase": "delivery-finalization",
+                                  "status": "started", "observedAt": observation_timestamp()}))
     evidence: dict[str, Any] = {
         "outputExperience": output_experience,
         "timings": timings,
@@ -844,6 +858,8 @@ def invoke_declared_capability_in_session(
     # path to this fact, and a missing fact establishes nothing about
     # completion, failure or inactivity. The fact carries only the members
     # this instance genuinely holds; its absent members stay absent.
+    observe(stamp_execution_fact({"observationType": "delivery-phase", "phase": "delivery-finalization",
+                                  "status": "completed", "observedAt": observation_timestamp()}))
     return_fact = execution_outcome_returned_record(outcome, instance_root.get("value"))
     if return_fact is not None:
         observe(stamp_execution_fact(return_fact))

@@ -110,3 +110,51 @@ export function outcomeReturnedFact(result, rootExecutionId) {
   }
   return fact;
 }
+
+// The failure testimony a failed delivery phase publishes on the observation
+// channel (execution-failure-testimony.v1, the shared mapping's failure kind):
+// the phase, the failure code (the first upper-case code token of the message,
+// or SIDEFX_FAILURE where it names none), the message bounded to 512
+// characters and the failed disposition, at the instant it was observed. It is
+// the record every kernel's boot publishes when a measured phase fails, so a
+// lane-only consumer can explain the failure.
+export const FAILURE_MESSAGE_CHARACTER_BOUND = 512;
+
+export function failureTestimonyRecord(phase, failureMessage) {
+  const message = typeof failureMessage === 'string' ? failureMessage : '';
+  const code = /\b[A-Z][A-Z0-9_]{2,}\b/u.exec(message)?.[0] ?? 'SIDEFX_FAILURE';
+  return {
+    observationType: 'execution-failure-testimony.v1',
+    phase,
+    failureCode: code,
+    failureMessage: message.length > FAILURE_MESSAGE_CHARACTER_BOUND
+      ? message.slice(0, FAILURE_MESSAGE_CHARACTER_BOUND - 1) + '…' : message,
+    disposition: 'failed',
+    observedAt: new Date().toISOString()
+  };
+}
+
+// The nested child's admission (nested-capability-invocation.v1, the shared
+// mapping's admission kind), stamped: the child invocation identity minted
+// from the invoking parent cell's execution identity (nested:<cellExecutionId>)
+// with the parent linkage beside it - the parent's root, the invoking cell and
+// its execution - and the child's declared namespace and scenario where it
+// names them, at the instant it was observed. No invoking cell execution, no
+// admission: a direct event-port entry has no parent cell to link back to. The
+// request-named provider of every kernel emits this record.
+export function nestedCapabilityAdmission(capabilityId, namespaceId, scenarioId, invokingCell) {
+  if (invokingCell === null || typeof invokingCell !== 'object' || Array.isArray(invokingCell)
+    || typeof invokingCell.cellExecutionId !== 'string' || invokingCell.cellExecutionId.length === 0) return null;
+  const admission = {
+    observationType: 'nested-capability-invocation.v1',
+    capabilityId,
+    rootExecutionId: 'nested:' + invokingCell.cellExecutionId,
+    parentRootExecutionId: invokingCell.rootExecutionId ?? null,
+    invokingCellId: invokingCell.cellId ?? null,
+    invokingCellExecutionId: invokingCell.cellExecutionId ?? null,
+    observedAt: new Date().toISOString()
+  };
+  if (namespaceId !== null && namespaceId !== undefined) admission.namespaceId = namespaceId;
+  if (scenarioId !== null && scenarioId !== undefined) admission.scenarioId = scenarioId;
+  return stampExecutionFact(admission);
+}

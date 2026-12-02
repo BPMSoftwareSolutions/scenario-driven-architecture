@@ -1,0 +1,69 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-command-delivery-observed.v1",
+      "effectClassification": "observation",
+      "providerModule": "src/kernel/bootstrap/command-carrier.mjs",
+      "providerExport": "deliverOnDeclaredReads",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "envelope"
+        },
+        {
+          "from": "configuration",
+          "path": "operations"
+        },
+        {
+          "from": "configuration",
+          "path": "contract"
+        },
+        {
+          "stub": {
+            "id": "reads",
+            "async": true,
+            "answers": {
+              "from": "configuration",
+              "path": "reads"
+            }
+          }
+        },
+        {
+          "observer": {
+            "id": "facts"
+          }
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-nested-capability-admission.v1",
+      "effectClassification": "observation",
+      "providerModule": "src/kernel/bootstrap/execution-fact-envelope.mjs",
+      "providerExport": "nestedCapabilityAdmission",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "capabilityId"
+        },
+        {
+          "from": "input",
+          "path": "namespaceId"
+        },
+        {
+          "from": "input",
+          "path": "scenarioId"
+        },
+        {
+          "from": "input",
+          "path": "invokingCell"
+        }
+      ]
+    }
+  ]
+}

@@ -69,6 +69,34 @@ public static class ExecutionFactEnvelope
         return stamped;
     }
 
+    /// <summary>The nested child's admission (nested-capability-invocation.v1,
+    /// the shared mapping's admission kind), stamped: the child invocation
+    /// identity minted from the invoking parent cell's execution identity
+    /// (nested:&lt;cellExecutionId&gt;) with the parent linkage beside it - the
+    /// parent's root, the invoking cell and its execution - and the child's
+    /// declared namespace and scenario where it names them, at the instant it was
+    /// observed. No invoking cell execution, no admission: a direct event-port
+    /// entry has no parent cell to link back to. The request-named provider of
+    /// every kernel emits this record.</summary>
+    public static JsonObject? NestedCapabilityAdmission(
+        string? capabilityId, string? namespaceId, string? scenarioId, JsonObject? invokingCell)
+    {
+        if (StringMember(invokingCell ?? new JsonObject(), "cellExecutionId") is not { Length: > 0 } cellExecutionId) return null;
+        var admission = new JsonObject
+        {
+            ["observationType"] = "nested-capability-invocation.v1",
+            ["capabilityId"] = capabilityId,
+            ["rootExecutionId"] = "nested:" + cellExecutionId,
+            ["parentRootExecutionId"] = invokingCell!["rootExecutionId"]?.DeepClone(),
+            ["invokingCellId"] = invokingCell["cellId"]?.DeepClone(),
+            ["invokingCellExecutionId"] = cellExecutionId,
+            ["observedAt"] = KernelObservation.Timestamp()
+        };
+        if (namespaceId is not null) admission["namespaceId"] = namespaceId;
+        if (scenarioId is not null) admission["scenarioId"] = scenarioId;
+        return Stamp(admission);
+    }
+
     /// <summary>The invocation's declared outcome resolved and captured: the
     /// return fact the producer emits at the boot's outcome resolution (the
     /// runtime-facts request R8; the envelope's outcome-honesty rule). The

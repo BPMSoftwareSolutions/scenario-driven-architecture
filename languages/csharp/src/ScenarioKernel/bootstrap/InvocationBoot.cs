@@ -55,7 +55,9 @@ public static class InvocationBoot
                 ["observedAt"] = KernelObservation.Timestamp()
             };
             if (durationMilliseconds is not null) record["durationMilliseconds"] = durationMilliseconds;
-            Observe(record);
+            // A phase carries the envelope's occurredAt from its own observed-at
+            // instant, as every kernel stamps it; it maps to no kind.
+            Observe(ExecutionFactEnvelope.Stamp(record));
         }
 
         async Task<T> MeasureAsync<T>(string name, Func<Task<T>> work)
@@ -326,7 +328,8 @@ public static class InvocationBoot
             if (outcome is not JsonObject compiled || compiled[stopWhenStateMember] is not JsonObject planGraph
                 || compiled["canonicalGraphDigest"]?.GetValue<string>() is not { Length: > 0 } planDigest)
                 throw new InvalidOperationException("CAPABILITY_PLAN_NOT_COMPILED");
-            ObservePhase("delivery-finalization", "completed");
+            // The stop assembles no evidence, so no finalization phase runs: a
+            // phase never started does not complete.
             return new JsonObject
             {
                 ["disposition"] = "terminated",
