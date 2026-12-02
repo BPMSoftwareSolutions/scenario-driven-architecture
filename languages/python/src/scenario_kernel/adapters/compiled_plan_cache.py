@@ -35,6 +35,26 @@ class CompiledPlanCache:
     def held_bytes(self) -> int:
         return self._held_bytes
 
+    def statistics(self) -> dict[str, int]:
+        """The cache's account as a JSON value: plans held, hits, misses, bytes held."""
+
+        with self._gate:
+            return {"count": len(self._entries), "hits": self.hits, "misses": self.misses, "heldBytes": self._held_bytes}
+
+    def compile_receipt(self, input_value: object) -> dict[str, Any]:
+        """The receipt of one compile of the input's declared sources through this
+        cache: the served plan's canonical graph digest, the invocation input it
+        carries, and the cache's account after the compile."""
+
+        from .semantic_execution_graph_compilation_provider import compile_through
+
+        plan = compile_through(self, input_value)
+        receipt: dict[str, Any] = {"canonicalGraphDigest": plan["canonicalGraphDigest"]}
+        if "input" in plan:
+            receipt["input"] = plan["input"]
+        receipt["statistics"] = self.statistics()
+        return receipt
+
     def clear(self) -> None:
         with self._gate:
             self._entries.clear()

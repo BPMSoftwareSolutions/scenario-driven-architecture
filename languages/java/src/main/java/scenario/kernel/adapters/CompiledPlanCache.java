@@ -59,6 +59,30 @@ public final class CompiledPlanCache {
         return heldBytes;
     }
 
+    /** The cache's account as a JSON value: plans held, hits, misses, bytes held. */
+    public synchronized Map<String, Object> statistics() {
+        Map<String, Object> statistics = new LinkedHashMap<>();
+        statistics.put("count", entries.size());
+        statistics.put("hits", hits);
+        statistics.put("misses", misses);
+        statistics.put("heldBytes", heldBytes);
+        return statistics;
+    }
+
+    /**
+     * The receipt of one compile of the input's declared sources through this
+     * cache: the served plan's canonical graph digest, the invocation input it
+     * carries, and the cache's account after the compile.
+     */
+    public Map<String, Object> compileReceipt(Object input) {
+        Map<String, Object> plan = scenario.kernel.platform.SemanticExecutionGraphCompilationProvider.compileThrough(this, input);
+        Map<String, Object> receipt = new LinkedHashMap<>();
+        receipt.put("canonicalGraphDigest", plan.get("canonicalGraphDigest"));
+        if (plan.containsKey("input")) receipt.put("input", plan.get("input"));
+        receipt.put("statistics", statistics());
+        return receipt;
+    }
+
     public synchronized void clear() {
         entries.clear();
         heldBytes = 0;

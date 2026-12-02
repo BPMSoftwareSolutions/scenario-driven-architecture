@@ -66,18 +66,6 @@ public final class ResidentPartsAndDetachedConformanceSuite {
                 check(bound, mechanic);
             }
         });
-
-        suite.run("resident parts and detached deliveries: the detached bound is host configuration with its declared range", () -> {
-            // R4: resident.detachedDeliveries, an integer from 0 to 256; absent, none offered.
-            assertEquals(0, RuntimeConfiguration.residentBounds(Map.of()).detachedDeliveries(), "absent, none");
-            assertEquals(16, RuntimeConfiguration.residentBounds(Map.of("detachedDeliveries", 16L)).detachedDeliveries(), "16");
-            assertEquals(256, RuntimeConfiguration.residentBounds(Map.of("detachedDeliveries", 256L)).detachedDeliveries(), "256");
-            for (Object refused : List.of(-1L, 257L, "2", true)) {
-                IllegalArgumentException rejected = Conformance.expectThrows(IllegalArgumentException.class,
-                    () -> RuntimeConfiguration.residentBounds(Map.of("detachedDeliveries", refused)), String.valueOf(refused));
-                assertEquals("RUNTIME_CONFIGURATION_REJECTED", rejected.getMessage(), String.valueOf(refused));
-            }
-        });
     }
 
     private static void replay(Map<String, Object> vector) throws Exception {

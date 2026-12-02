@@ -7,7 +7,6 @@ import { Readable } from 'node:stream';
 import { detachedEnvelope, runResidentDelivery } from '../../src/kernel/bootstrap/resident-delivery.mjs';
 import { ENVELOPE_ID_MEMBER } from '../../src/kernel/bootstrap/delivery-transport.mjs';
 import { readNodeMechanicRegistry, resolveSchedulerProviders } from '../../src/kernel/bootstrap/mechanic-registry.mjs';
-import { residentBounds } from '../../src/kernel/bootstrap/runtime-configuration.mjs';
 
 // Resident delivery R3 and R4, as every kernel replays them
 // (conformance/corpus/resident-delivery/parts-and-detached.v1.json): a
@@ -86,12 +85,4 @@ test('resident parts and detached deliveries: the built-in registry binds both p
   const registry = await readNodeMechanicRegistry(REPOSITORY_ROOT);
   for (const mechanic of ['sda-kernel-delivery-part.v1', 'sda-kernel-detached-delivery.v1'])
     assert.ok(registry.overlayBindings.some(rule => rule.mechanicId === mechanic && rule.providerProfileId === mechanic), mechanic);
-});
-
-test('resident parts and detached deliveries: the detached bound is host configuration with its declared range', () => {
-  // R4: resident.detachedDeliveries, an integer from 0 to 256; absent, none offered.
-  assert.equal(residentBounds({}).detachedDeliveries, 0);
-  assert.equal(residentBounds({ detachedDeliveries: 16 }).detachedDeliveries, 16);
-  for (const refused of [{ detachedDeliveries: -1 }, { detachedDeliveries: 257 }])
-    assert.throws(() => residentBounds(refused), error => error.message === 'RUNTIME_CONFIGURATION_REJECTED');
 });

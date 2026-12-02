@@ -1,5 +1,11 @@
 import { sha256 } from "./canonical-json.js";
 import { canonicalGraphDigest } from "./normalizer.js";
+
+// The canonical entity order is the root collation, pinned by name: with no
+// locale, or with "und", localeCompare resolves to the host default locale,
+// which follows LANG/LC_ALL on POSIX hosts and would move every digest.
+const COLLATION = "en";
+
 export function observedPathDigest(cells, edges) {
     return sha256({
         cells: [...cells].sort((left, right) => left.logicalOrder - right.logicalOrder).map((item) => ({ cellId: item.cellId, occurrenceId: item.occurrenceId, iterationId: item.iterationId ?? null, outcomeVariant: item.outcomeVariant, disposition: item.disposition })),
@@ -33,7 +39,7 @@ export function verifyObservedTopology(graph, cells, edges, effects = []) {
         else if (!effect.providerProfileId)
             findings.push({ code: "PROVIDER_TESTIMONY_GAP", subjectId: effect.effectId, message: "Effect has no provider testimony." });
     }
-    findings.sort((left, right) => left.code.localeCompare(right.code) || left.subjectId.localeCompare(right.subjectId));
+    findings.sort((left, right) => left.code.localeCompare(right.code, COLLATION) || left.subjectId.localeCompare(right.subjectId, COLLATION));
     return Object.freeze({
         conformanceType: "execution-topology-conformance.v1", graphId: graph.graphId, canonicalGraphDigest: canonicalGraphDigest(graph), observedPathDigest: observedPathDigest(cells, edges),
         disposition: findings.length === 0 ? "CONFORMING" : "NON_CONFORMING",

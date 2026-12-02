@@ -10,7 +10,6 @@ const origin = 'sidefx-memory://body/';
 // unchanged. Only its storage/import boundary is different. This is not a
 // security sandbox or an admitted replacement for the estate execution surface.
 export async function loadMemoryScenario(plan) {
-  if (!vm.SourceTextModule) throw new Error('MEMORY_MODULE_FLAG_REQUIRED: use --experimental-vm-modules');
   const files = new Map();
   for (const file of plan.files.filter(f => f.relativePath.includes('/body/'))) {
     const url = new URL(file.relativePath, origin);
@@ -34,12 +33,30 @@ export async function loadMemoryScenario(plan) {
       return selectedEncoding ? bytes.toString(selectedEncoding) : bytes;
     }
   });
-  const packages = [...files.values()].filter(f => f.relativePath.endsWith('/body/package.json')).map(f => JSON.parse(f.content));
-  const dependencyVersions = new Set(packages.map(p => p.dependencies?.ajv));
-  if (dependencyVersions.size !== 1 || !dependencyVersions.has(require('ajv/package.json').version)) throw new Error('MEMORY_EXTERNAL_DEPENDENCY_VERSION_MISMATCH');
+  // The body's declared dependencies (its package.json `dependencies`) are each
+  // admitted by the plan's admittedExternalDependencies and installed at the
+  // pinned and admitted versions, as the python, java and csharp loaders hold.
+  const admitted = new Map((plan.admittedExternalDependencies ?? []).map(entry => [String(entry.name), entry]));
+  const externalDependencies = [];
+  for (const file of files.values()) {
+    if (!file.relativePath.endsWith('/body/package.json')) continue;
+    for (const [name, pinned] of Object.entries(JSON.parse(file.content).dependencies ?? {})) {
+      const entry = admitted.get(name);
+      if (entry === undefined) throw new Error('MEMORY_EXTERNAL_DEPENDENCY_NOT_ADMITTED:' + name);
+      let observed;
+      try { observed = require(`${name}/package.json`).version; }
+      catch { throw new Error('MEMORY_EXTERNAL_DEPENDENCY_VERSION_MISMATCH:' + name); }
+      if ((pinned !== undefined && pinned !== null && String(pinned) !== observed)
+        || (entry.version !== undefined && entry.version !== null && String(entry.version) !== observed))
+        throw new Error('MEMORY_EXTERNAL_DEPENDENCY_VERSION_MISMATCH:' + name);
+      externalDependencies.push({ name, version: observed });
+    }
+  }
   const boundRequire = specifier => {
-    if (specifier !== 'ajv/dist/2020') throw new Error('MEMORY_EXTERNAL_DEPENDENCY_UNBOUND:' + specifier);
-    accesses.push({ kind: 'installed-dependency', specifier, version: require('ajv/package.json').version });
+    const name = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
+    const dependency = externalDependencies.find(candidate => candidate.name === name);
+    if (dependency === undefined) throw new Error('MEMORY_EXTERNAL_DEPENDENCY_UNBOUND:' + specifier);
+    accesses.push({ kind: 'installed-dependency', specifier, version: dependency.version });
     return require(specifier);
   };
   const builtinValues = new Map([
@@ -68,6 +85,7 @@ export async function loadMemoryScenario(plan) {
   };
   const entry = plan.receipts.find(r => r.plan.scenarioId === plan.selectedScenarioId);
   if (!entry) throw new Error('MEMORY_SELECTED_SCENARIO_MISSING');
+  if (!vm.SourceTextModule) throw new Error('MEMORY_MODULE_FLAG_REQUIRED: use --experimental-vm-modules');
   const root = moduleFor(origin + entry.base + '/body/composition.mjs');
   await root.link((specifier, parent) => {
     if (builtinValues.has(specifier)) return moduleFor(specifier);
@@ -79,7 +97,7 @@ export async function loadMemoryScenario(plan) {
     createScenario: root.namespace.createScenario,
     accesses,
     modules: [...modules].filter(([id]) => id.startsWith(origin)).map(([id]) => ({ id, digest: files.get(id).digest })),
-    externalDependencies: [{ name: 'ajv', version: require('ajv/package.json').version }]
+    externalDependencies
   };
 }
 
