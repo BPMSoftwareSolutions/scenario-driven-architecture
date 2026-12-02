@@ -1,0 +1,76 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-scheduler-structural-admission.v1",
+  "operation": "sda-kernel-graph-scheduler-structural-admission.v1",
+  "subject": {
+    "meaning": "The scheduler admits a graph through the structural validator when it is created: a graph with structural findings is refused GRAPH_SCHEDULER_ADMISSION_REJECTED before any provider runs."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "python-and-csharp-are-not-embodied",
+      "question": "Which kernels hold structural admission?",
+      "ruling": "node, java and go: their schedulers validate the graph when created. python and csharp have no structural validator, so they do not bind this operation and the run reports it not embodied; the missing validator is a recorded defect (docs/testing.md, Defects). The operation binds the same plan entry as sda-kernel-graph-scheduler.v1.",
+      "rationale": "Not embodied is reported as data; a suite never skips a target that binds it."
+    },
+    {
+      "id": "findings-are-not-compared",
+      "question": "The refusal message carries the validator's findings. Are they compared?",
+      "ruling": "No: the refusal compares by code. Each vector's purpose names the finding the graph was built to raise; the three kernels word the finding list differently.",
+      "rationale": "The code is the declared refusal; the finding list is diagnostic."
+    }
+  ],
+  "documents": {
+    "routes": {
+      "file": "conformance/execution-graph/fixtures/scheduler-routes.plans.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "an-undeclared-cycle-is-refused-before-any-provider-runs",
+      "purpose": "A sequence cycle no recurrence authority declares is refused when the scheduler is created (finding UNDECLARED_RECURRENCE); no provider runs.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.invalid-cycle"
+            },
+            "input": {},
+            "answers": []
+          },
+          "expected": {
+            "refusal": "GRAPH_SCHEDULER_ADMISSION_REJECTED",
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-recurrence-edge-selecting-an-undeclared-continuation-is-refused",
+      "purpose": "A recurrence edge selecting a variant its authority does not declare as a continuation is refused when the scheduler is created (finding RECURRENCE_CONTINUATION_VARIANT_MISMATCH); no provider runs.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.continuation-mismatch"
+            },
+            "input": {
+              "attemptBudget": 2,
+              "count": 0
+            },
+            "answers": []
+          },
+          "expected": {
+            "refusal": "GRAPH_SCHEDULER_ADMISSION_REJECTED",
+            "calls": {}
+          }
+        }
+      ]
+    }
+  ]
+}

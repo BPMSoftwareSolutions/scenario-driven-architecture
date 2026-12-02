@@ -35,17 +35,21 @@ import (
 )
 
 var exports = map[string]any{
-	"platform.TransformInScope":              platform.TransformInScope,
-	"platform.NewTransformationProgram":      platform.NewTransformationProgram,
-	"platform.LoadTransformationProgram":     platform.LoadTransformationProgram,
-	"platform.CompileSemanticExecutionGraph": platform.CompileSemanticExecutionGraph,
-	"platform.ExecuteScenario":               platform.ExecuteScenario,
-	"platform.ExecuteGeneratedScenario":      platform.ExecuteGeneratedScenario,
-	"io.Copy":                                io.Copy,
-	"os.ReadFile":                            os.ReadFile,
-	"regexp.MustCompile":                     regexp.MustCompile,
-	"strings.FieldsFunc":                     strings.FieldsFunc,
-	"strings.Map":                            strings.Map,
+	"platform.TransformInScope":                     platform.TransformInScope,
+	"platform.NewTransformationProgram":             platform.NewTransformationProgram,
+	"platform.LoadTransformationProgram":            platform.LoadTransformationProgram,
+	"platform.CompileSemanticExecutionGraph":        platform.CompileSemanticExecutionGraph,
+	"platform.ExecuteScenario":                      platform.ExecuteScenario,
+	"platform.ExecuteGeneratedScenario":             platform.ExecuteGeneratedScenario,
+	"io.Copy":                                       io.Copy,
+	"os.ReadFile":                                   os.ReadFile,
+	"regexp.MustCompile":                            regexp.MustCompile,
+	"strings.FieldsFunc":                            strings.FieldsFunc,
+	"strings.Map":                                   strings.Map,
+	"platform.BuildSemanticExecutionGraphOverlay":   platform.BuildSemanticExecutionGraphOverlay,
+	"platform.GraphDispatchPolicy.Admit":            platform.GraphDispatchPolicy{}.Admit,
+	"platform.ExecuteSemanticExecutionGraphPlan":    platform.ExecuteSemanticExecutionGraphPlan,
+	"platform.ExecuteSemanticExecutionGraphThrough": platform.ExecuteSemanticExecutionGraphThrough,
 }
 
 var root = os.Getenv("SDA_CONFORMANCE_ROOT")

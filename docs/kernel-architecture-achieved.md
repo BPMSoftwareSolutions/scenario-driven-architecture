@@ -114,9 +114,10 @@ where today:
   for node, csharp, go, java; `BLOCKED` for python and cpp (behavioral lane did
   not run); and `equivalentCount: 0` of `totalFixtures: 5` in
   `artifacts/conformance/cross-language.conformance-result.json`.
-- All six graph targets — node, csharp, python, java, go, cpp — are `ADMITTED`
-  for graph scheduling in
-  `conformance/execution-graph/language-graph-v1-conformance.json:6-38`.
+- Graph scheduling is held by the conformance suites
+  `conformance/suites/graph-scheduler*.v1.json` on node, csharp, python, java and
+  go (cpp keeps its native `execution_graph_test.cpp`); the former
+  `language-graph-v1-conformance.json` record was retired for them on 2026-12-02.
 - The single bootstrap compiler is closed: ADR-0014
   (`docs/decisions/0014-admit-one-versioned-execution-graph-bootstrap-compiler.md`
   §Closure) records the projected successor, 20-of-20 digest-equivalent
@@ -776,10 +777,10 @@ evidence, not failure, because testimony granularity differs per target
 (`:524-525`). Per-cell durations are read from testimony only; absent timing
 fields report `PER_CELL_TIMING_UNAVAILABLE` (`:13-14`).
 
-Deterministic graph parity itself is declared:
-`conformance/execution-graph/language-graph-v1-conformance.json` pins
-`canonicalGraphDigest sha256:c0851cb6324f493e2cb6241e07afd12a590dd738200228cfcfddfaefe2ec8c8a`
-with six `ADMITTED` target schedulers.
+Deterministic graph parity itself is declared: `conformance/suites/graph-scheduler.v1.json`
+holds the cross-target-selection plan (`canonicalGraphDigest
+sha256:c0851cb6324f493e2cb6241e07afd12a590dd738200228cfcfddfaefe2ec8c8a`) and its
+observed path digest on five targets.
 
 ### 5.5 Disposition: the projector is not a per-language carrier
 

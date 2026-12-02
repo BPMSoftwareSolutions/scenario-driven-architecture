@@ -1184,7 +1184,7 @@ public final class SemanticExecutionGraphScheduler {
                     new BindingContext(edge, cell, cells.get(text(object(edge.get("to")).get("cellId"))),
                         rootExecutionId, executionId));
             }
-            recordEdgeTestimony(invocation, edge, executionId, "admitted", edgeIterationId);
+            recordEdgeTestimony(invocation, edge, executionId, outcome.outcomeValue(), edgeInput, "admitted", edgeIterationId);
             String destination = text(object(edge.get("to")).get("cellId"));
             Map<String, Object> destinationCell = cells.get(destination);
             String iterationId = "recurrence".equals(text(edge.get("kind")))
@@ -1311,7 +1311,7 @@ public final class SemanticExecutionGraphScheduler {
                     token.broadcastActivationKey(), null, 0, 0L, null));
             }
         }
-        recordEdgeTestimony(invocation, edge, executionId, admission, edgeIterationId);
+        recordEdgeTestimony(invocation, edge, executionId, outcome.outcomeValue(), outcome.outcomeValue(), admission, edgeIterationId);
     }
 
     private static Map<String, Object> initialJoinState(Map<String, Object> joinAuthority) {
@@ -1330,19 +1330,32 @@ public final class SemanticExecutionGraphScheduler {
         throw new IllegalStateException("GRAPH_DISPATCH_BROADCAST_EDGE_UNDECLARED: '" + edgeId + "'.");
     }
 
+    // The graph-v2 edge testimony carries every member edge-execution-testimony
+    // requires, as the graph-v1 loop and every other kernel's do.
     private void recordEdgeTestimony(
         InvocationFrame invocation,
         Map<String, Object> edge,
         String sourceExecutionId,
+        Object sourceOutcome,
+        Object edgeInput,
         String admission,
         String iterationId
     ) {
         Map<String, Object> target = cells.get(text(object(edge.get("to")).get("cellId")));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("testimonyType", "edge-execution-testimony.v1");
+        evidence.put("graphId", graph.get("graphId"));
+        evidence.put("canonicalGraphDigest", GraphNormalizer.canonicalGraphDigest(graph));
         evidence.put("edgeId", edge.get("edgeId"));
+        evidence.put("edgeAuthorityDigest", edge.get("authorityDigest"));
         evidence.put("sourceCellExecutionId", sourceExecutionId);
+        evidence.put("sourceOutcomeDigest", GraphNormalizer.sha256(sourceOutcome));
+        if (edge.get("bindingAuthorityId") != null) {
+            evidence.put("bindingAuthorityId", edge.get("bindingAuthorityId"));
+            evidence.put("bindingResultDigest", GraphNormalizer.sha256(edgeInput));
+        }
         evidence.put("destinationCellId", object(edge.get("to")).get("cellId"));
+        evidence.put("destinationPortId", object(edge.get("to")).get("portId"));
         if (edge.get("groupId") != null) evidence.put("groupId", edge.get("groupId"));
         evidence.put("admissionDisposition", admission);
         evidence.put("logicalOrder", invocation.logicalOrder++);

@@ -1,0 +1,113 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-observed-shape.v1",
+  "operation": "sda-kernel-graph-observed-shape.v1",
+  "subject": {
+    "meaning": "The observed shape of an admitted value: its declared contract and the payload, or over the declared observation bound (4096 bytes of compact UTF-8 JSON) only the canonical digest and byte length of the payload."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "only-csharp-embodies-it",
+      "question": "Which kernels hold this operation?",
+      "ruling": "csharp alone: its scheduler sends admitted input and outcome shapes to the observation channel; no other kernel observes shapes. The other kernels report it not embodied.",
+      "rationale": "Not embodied is reported as data; the suite is the operation's authority wherever it is embodied."
+    }
+  ],
+  "documents": {
+    "at-bound": {
+      "text": [
+        {
+          "repeat": "x",
+          "count": 4085
+        }
+      ]
+    },
+    "over-bound": {
+      "text": [
+        {
+          "repeat": "x",
+          "count": 4086
+        }
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "a-small-payload-keeps-the-payload",
+      "purpose": "An admitted value within the observation bound is observed whole with its declared contract.",
+      "steps": [
+        {
+          "input": {
+            "contractId": "model-response.v1",
+            "payload": {
+              "ok": true
+            }
+          },
+          "expected": {
+            "value": {
+              "contractId": "model-response.v1",
+              "payload": {
+                "ok": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-payload-at-the-bound-keeps-the-payload",
+      "purpose": "A value whose compact UTF-8 JSON is exactly the bound is observed whole.",
+      "steps": [
+        {
+          "input": {
+            "contractId": "model-response.v1",
+            "payload": {
+              "blob": {
+                "$document": "at-bound"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "contractId": "model-response.v1",
+              "payload": {
+                "blob": {
+                  "$document": "at-bound"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-payload-over-the-bound-is-referenced",
+      "purpose": "A value over the bound is observed as its canonical digest and its byte length only.",
+      "steps": [
+        {
+          "input": {
+            "contractId": "model-response.v1",
+            "payload": {
+              "blob": {
+                "$document": "over-bound"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "contractId": "model-response.v1",
+              "payloadRef": {
+                "digest": "sha256:44c8133c33671fcda6ca65eb84bcfc85f6e079d58025dff8147f0548282285b5",
+                "byteLength": 4097
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

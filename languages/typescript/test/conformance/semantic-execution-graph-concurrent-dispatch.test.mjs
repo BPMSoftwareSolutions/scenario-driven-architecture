@@ -3,15 +3,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { SemanticExecutionGraphCompiler } from '../../runtimes/node/semantic-execution-graph/compiler.js';
 import { compilationSources } from '../../runtimes/node/semantic-execution-graph-compilation-provider.mjs';
-import { executeSemanticExecutionGraph } from '../../runtimes/node/semantic-execution-graph-execution-provider.mjs';
-import {
-    admitDispatch,
-    admitJoin,
-    planDispatch,
-    reduceCompletion
-} from '../../runtimes/node/semantic-execution-graph/graph-dispatch-policy.mjs';
 import { canonicalGraphDigest } from '../../runtimes/node/semantic-execution-graph/normalizer.js';
-import { createPlanV3 } from '../../runtimes/node/semantic-execution-graph/plan-v3.js';
 import { createPlanV4 } from '../../runtimes/node/semantic-execution-graph/plan-v4.js';
 import { GraphTokenScheduler } from '../../runtimes/node/semantic-execution-graph/scheduler.js';
 
@@ -313,70 +305,6 @@ function settlementSlots(result) {
     return result.outcome.map((item) => item.slotId);
 }
 
-// ---- shared SEJ admission and refusals ----
-
-test('graph v2 plan admission stores the shared SEJ ruling before any provider runs', () => {
-    const { plan } = buildPlan(['a', 'p']);
-    let calls = 0;
-    const scheduler = new GraphTokenScheduler(plan, {
-        providers: { 'provider:cell:root': async () => { calls += 1; return null; } }
-    });
-    assert.equal(scheduler.planType, 'consumer-execution-embodiment-plan.v4');
-    assert.deepEqual(scheduler.dispatchAdmission, vector('admits-concurrent-pair').expected);
-    assert.equal(calls, 0);
-});
-
-test('shared dispatch refusals propagate their exact codes', () => {
-    const refusalCodes = [
-        ['refuses-unknown-mode', 'DISPATCH_MODE_UNSUPPORTED'],
-        ['refuses-concurrent-capacity-below-two', 'DISPATCH_CAPACITY_INSUFFICIENT'],
-        ['refuses-serial-capacity-not-one', 'DISPATCH_BOUNDS_INVALID'],
-        ['refuses-ready-order-not-declared', 'DISPATCH_READY_ORDER_UNSUPPORTED'],
-        ['refuses-branch-failure-not-collect', 'DISPATCH_BRANCH_FAILURE_UNSUPPORTED'],
-        ['refuses-ownership-not-join-before-return', 'DISPATCH_OWNERSHIP_UNSUPPORTED']
-    ];
-    for (const [id, code] of refusalCodes) {
-        const input = vector(id).input;
-        assert.throws(() => admitDispatch(input.dispatchAuthorities, input.requiredExecutionFeatures), (error) => error.code === code, id);
-    }
-    assert.throws(
-        () => admitDispatch(vector('admits-concurrent-pair').input.dispatchAuthorities, ['undeclared-feature.v1']),
-        (error) => error.code === 'DISPATCH_FEATURE_UNSUPPORTED');
-    const aboveCeiling = structuredClone(vector('admits-concurrent-pair').input.dispatchAuthorities);
-    aboveCeiling[0].maximumActiveBranches = 9;
-    aboveCeiling[0].maximumInFlightEffects = 9;
-    assert.throws(
-        () => admitDispatch(aboveCeiling, ['declared-concurrent-dispatch.v1']),
-        (error) => error.code === 'DISPATCH_CAPACITY_INSUFFICIENT');
-    // The shared entries this host exposes are the pinned authority's entries.
-    const planned = vector('plans-concurrent-up-to-capacity');
-    assert.deepEqual(planDispatch(
-        planned.input.dispatchAuthority, planned.input.ready, planned.input.activeCount,
-        planned.input.availableBranchPermits, planned.input.availableEffectPermits,
-        planned.input.cancelled, planned.input.deadlineExpired), planned.expected);
-    const reduced = vector('settles-last-required-admits');
-    assert.deepEqual(reduceCompletion(
-        reduced.input.dispatchAuthority, reduced.input.joinAuthority,
-        reduced.input.completion, reduced.input.state), reduced.expected);
-    const joined = vector('join-admits-when-all-present');
-    assert.deepEqual(admitJoin(joined.input.joinAuthority, joined.input.slots), joined.expected);
-});
-
-test('the accepted graph and plan pairs are exact', () => {
-    const { graph, overlay, plan } = buildPlan(['a', 'p']);
-    assert.throws(() => createPlanV4({ ...graph, graphType: 'sda-semantic-execution-graph.v1' }, overlay, {}), /PLAN_V4_REQUIRES_GRAPH_V2/);
-    assert.throws(() => createPlanV3(graph, overlay, {}), /PLAN_V3_REQUIRES_GRAPH_V1/);
-    const v2UnderV3 = structuredClone(plan);
-    v2UnderV3.executionEmbodimentPlanType = 'consumer-execution-embodiment-plan.v3';
-    assert.throws(() => new GraphTokenScheduler(v2UnderV3, { providers: {} }), (error) => error.message === 'GRAPH_SCHEDULER_REQUIRES_PLAN_V4');
-    const v1Fixture = read('conformance/execution-graph/fixtures/graph-host-effect.plan.v3.json');
-    assert.throws(() => new GraphTokenScheduler(v1Fixture.plan.canonicalGraph, v1Fixture.plan.realizationOverlay, {
-        providers: {}, planType: 'consumer-execution-embodiment-plan.v4'
-    }), (error) => error.message === 'GRAPH_SCHEDULER_REQUIRES_PLAN_V3');
-    const v3 = createPlanV3(v1Fixture.plan.canonicalGraph, v1Fixture.plan.realizationOverlay, {});
-    assert.equal(v3.executionEmbodimentPlanType, 'consumer-execution-embodiment-plan.v3');
-});
-
 // ---- concurrent coordinator ----
 
 test('concurrent broadcast starts both branches before either is released', async () => {
@@ -492,25 +420,6 @@ test('concurrent dispatch never exceeds the declared bounds or declared order', 
     assert.deepEqual(settlementSlots(result), ['a', 'b', 'c']);
 });
 
-test('a failed branch settles collect without cancelling its sibling', async () => {
-    const { plan } = buildPlan(['a', 'p']);
-    const harness = dispatchHarness(['a', 'p'], { failing: 'a' });
-    const scheduler = new GraphTokenScheduler(plan, { providers: harness.providers });
-    const execution = scheduler.execute({ request: 1 });
-
-    await waitFor(() => harness.starts.length === 2, 'both branches to start');
-    harness.released.p.resolve(true);
-    const result = await execution;
-
-    assert.equal(result.disposition, 'completed');
-    const outcomes = result.outcome;
-    assert.deepEqual(settlementSlots(result), ['a', 'p']);
-    assert.equal(outcomes[0].settlement.disposition, 'failed');
-    assert.equal(outcomes[0].settlement.terminal, true);
-    assert.equal(outcomes[1].settlement.disposition, 'completed');
-    assert.ok(harness.completed.has('p'));
-});
-
 test('the deadline stops new starts and drains started work', async () => {
     const { plan } = buildPlan(['a', 'b', 'c'], { mode: 'concurrent', capacity: 2, effectPermits: 2, deadlineMs: 1 });
     const harness = dispatchHarness(['a', 'b', 'c']);
@@ -565,75 +474,4 @@ test('compiler v2 preserves the dispatch declaration and compiler v1 stays uncha
     const fixtureGraph = compiler.compile(fixture.sources).graph;
     assert.equal(fixtureGraph.graphType, 'sda-semantic-execution-graph.v1');
     assert.equal(canonicalGraphDigest(fixtureGraph), fixture.expectedGraphDigest);
-});
-
-test('a compiled graph v2 executes after admission', async () => {
-    const sources = v2CompilationSources();
-    const graph = new SemanticExecutionGraphCompiler().compile(sources).graph;
-    const overlay = overlayFor(graph);
-    const plan = createPlanV4(graph, overlay, {});
-    let calls = 0;
-    const scheduler = new GraphTokenScheduler(plan, {
-        providers: {
-            'provider:cell:root.op': async (input) => {
-                calls += 1;
-                return { outcomeValue: { echo: input }, outcomeVariant: 'SUCCESS' };
-            }
-        }
-    });
-    assert.equal(scheduler.dispatchAdmission.status, 'ADMITTED');
-    const result = await scheduler.execute({ request: 1 });
-    assert.equal(calls, 1);
-    assert.equal(result.disposition, 'completed');
-    assert.deepEqual(result.outcome, { echo: { request: 1 } });
-});
-
-test('the carrier entry stamps plan v4 and preserves the dispatch declaration', async () => {
-    const sources = v2CompilationSources({
-        dispatchAuthorities: structuredClone(vector('admits-concurrent-pair').input.dispatchAuthorities)
-    });
-    const graph = new SemanticExecutionGraphCompiler().compile(sources).graph;
-    let calls = 0;
-    const result = await executeSemanticExecutionGraph(
-        {
-            targetId: 'node',
-            overlayBindings: [{
-                mechanicId: 'sda-declarative-value-port.v1',
-                providerProfileId: 'provider:cell:root.op',
-                providerProfileDigest: ZeroDigest,
-                implementationRef: 'fixture-provider'
-            }]
-        },
-        { plan: { canonicalGraph: structuredClone(graph) }, input: { request: 1 } },
-        {
-            providers: {
-                'provider:cell:root.op': async (input) => {
-                    calls += 1;
-                    return { outcomeValue: { echo: input }, outcomeVariant: 'SUCCESS' };
-                }
-            }
-        });
-    assert.equal(calls, 1);
-    assert.equal(result.disposition, 'completed');
-    assert.deepEqual(result.outcome, { echo: { request: 1 } });
-});
-
-test('graph v1 plans still execute byte-identically on the serial token loop', async () => {
-    const fixture = read('conformance/execution-graph/fixtures/graph-host-effect.plan.v3.json');
-    const scheduler = new GraphTokenScheduler(fixture.plan, {
-        rootExecutionId: fixture.rootExecutionId,
-        providers: {
-            'host:effect-provider': async (input) => ({ outcomeValue: input, outcomeVariant: 'SUCCESS' })
-        }
-    });
-    assert.equal(scheduler.planType, 'consumer-execution-embodiment-plan.v3');
-    assert.equal(scheduler.dispatchAdmission, undefined);
-    const result = await scheduler.execute(fixture.input);
-    assert.equal(result.disposition, 'completed');
-    // The Node host provider observes the declared read, so the realized
-    // outcome is the provider payload; the cross-target fixture wraps it in its
-    // own observed-exchange envelope.
-    assert.deepEqual(result.outcome, fixture.input);
-    assert.equal(result.observedPathDigest, fixture.expected.observedPathDigest);
-    assert.equal(result.cellTestimony.length, 2);
 });

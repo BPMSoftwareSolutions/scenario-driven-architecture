@@ -130,6 +130,37 @@ function resolveContractAdmission(plan, context) {
     : undefined;
 }
 
+// What a host provider operation is told of the cell it serves: its identity,
+// the executing scenario's root input and the entering decomposition input,
+// null when absent.
+const providerContext = context => ({
+  cellId: context?.cellId ?? null,
+  rootInput: context?.rootInput ?? null,
+  decompositionInput: context?.decompositionInput ?? null
+});
+
+// The plan entry: executes a materialized plan whose every bound provider
+// profile is invoked through one host-supplied generic provider operation,
+// `invokeProvider(providerProfileId, input, context)`, answering a provider result
+// envelope ({outcomeValue, outcomeVariant?, disposition?}) or a bare value. A
+// refusal of the operation is the cell's failure, as any provider's is. The
+// host may also bind edge projection, `projectBinding(bindingAuthorityId,
+// input)`, and contract admission, `admitContract(contractId, value)`; a
+// collaborator it does not bind is absent, as it is to the scheduler.
+export async function executeSemanticExecutionGraphPlan(plan, input, rootExecutionId, invokeProvider, projectBinding, admitContract) {
+  const providers = {};
+  for (const binding of plan?.realizationOverlay?.providerBindings ?? []) {
+    const profileId = binding.providerProfileId;
+    providers[profileId] = (value, context) => invokeProvider(profileId, value, providerContext(context));
+  }
+  return new GraphTokenScheduler(plan, {
+    providers,
+    ...(typeof rootExecutionId === "string" ? { rootExecutionId } : {}),
+    ...(typeof projectBinding === "function" ? { projectBinding: (bindingAuthorityId, value) => projectBinding(bindingAuthorityId, value) } : {}),
+    ...(typeof admitContract === "function" ? { admitContract: (contractId, value) => admitContract(contractId, value) } : {})
+  }).execute(input);
+}
+
 export async function executeSemanticExecutionGraph(configuration, input, context = {}) {
   // The registry's declared providers join the runner's own; a profile both
   // declare is refused as a duplicate by the declared-provider resolver.
@@ -157,4 +188,19 @@ export async function executeSemanticExecutionGraph(configuration, input, contex
     ...(typeof context.monotonic === "function" ? { monotonic: context.monotonic } : {}),
     ...(onTestimony ? { onTestimony } : {})
   }).execute(caseInput);
+}
+
+// The carrier entry with its providers supplied by one host-supplied generic
+// provider operation: every profile the realized plan binds, except the
+// kernel-native contract admission, is invoked as
+// `invokeProvider(providerProfileId, input, context)`, exactly as the plan entry's are.
+export async function executeSemanticExecutionGraphThrough(configuration, input, context, invokeProvider) {
+  const declaredContext = isObject(context) ? context : {};
+  const plan = resolvePlan(input, configuration, declaredContext);
+  const providers = {};
+  for (const binding of plan.realizationOverlay?.providerBindings ?? []) {
+    const profileId = binding.providerProfileId;
+    if (profileId !== NATIVE_CONTRACT_ADMISSION_ID) providers[profileId] = (value, context) => invokeProvider(profileId, value, providerContext(context));
+  }
+  return executeSemanticExecutionGraph(configuration, input, { ...declaredContext, providers });
 }

@@ -186,16 +186,6 @@ public sealed class SemanticExecutionGraphShapeObservationTests
     }
 
     [Fact]
-    public void Observed_shape_of_a_small_payload_keeps_the_payload()
-    {
-        var shape = SemanticExecutionGraphScheduler.ObservedShape(
-            JsonValue.Create("model-response.v1"), new JsonObject { ["ok"] = true });
-        Assert.Equal("model-response.v1", shape["contractId"]!.GetValue<string>());
-        Assert.True(shape["payload"]!["ok"]!.GetValue<bool>());
-        Assert.Null(shape["payloadRef"]);
-    }
-
-    [Fact]
     public async Task Observed_shapes_survive_the_declared_observation_filter_and_drop_undeclared_material()
     {
         var (scheduler, observed) = Build(new Dictionary<string, GraphProvider>(StringComparer.Ordinal)

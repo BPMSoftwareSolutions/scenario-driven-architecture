@@ -943,7 +943,12 @@ func (s *SemanticExecutionGraphScheduler) recordDispatchCellTestimony(
 	if token.iterationID != "" {
 		testimony["iterationId"] = token.iterationID
 	}
-	if profile != "" {
+	if binding := s.bindings[textValue(objectValue(cell["execution"])["providerSlotId"])]; binding != nil {
+		// The binding of the cell's provider slot names its profile and digest,
+		// as the graph-v1 loop and every target's testimony do.
+		testimony["providerProfileId"] = binding["providerProfileId"]
+		testimony["providerProfileDigest"] = binding["providerProfileDigest"]
+	} else if profile != "" {
 		testimony["providerProfileId"] = profile
 	}
 	invocation.cellTestimony = append(invocation.cellTestimony, testimony)

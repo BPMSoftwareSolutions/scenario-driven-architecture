@@ -1,0 +1,211 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-scheduler-contract-admission.v1",
+  "operation": "sda-kernel-graph-scheduler-contract-admission.v1",
+  "subject": {
+    "meaning": "The graph scheduler with the host's contract admission bound: each cell's input and outcome, and a recurrence budget, are admitted under their declared contracts by admitContract(contractId, value), and a rejection settles the cell rejected (INPUT_REJECTED, OUTCOME_REJECTED) or refuses the run (RECURRENCE_BUDGET_CONTRACT_REJECTED)."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "providers-are-one-declared-stub",
+      "question": "How does a suite declare the providers a plan binds, when csharp, java and go cannot take a stub collaborator for a provider map?",
+      "ruling": "Every kernel gained the same plan entry: it binds each provider profile the plan's overlay names to one host provider operation, invokeProvider(providerProfileId, input, context), answering a provider result envelope ({outcomeValue, outcomeVariant?, disposition?}) or a bare value; a refusal of the operation is the cell's failure. context tells the provider what the scheduler tells every provider of the cell it serves and no provider may infer from its input: the executing scenario's root input and the entering decomposition input, null when absent. The vector declares the operation's answer table, one answer per call it makes, matched on the call's arguments.",
+      "rationale": "The provider boundary is the profile identity plus a generic operation (ADR-0016); one operation keyed by the profile is that boundary as data, and every bridge can fill it with a declared stub. The answer tables are the tests' provider functions, evaluated once and written down."
+    },
+    {
+      "id": "wall-clock-members-are-not-compared",
+      "question": "Testimony carries startedAt, completedAt and durationMilliseconds. How are they held?",
+      "ruling": "They are not compared: every vector observes only deterministic members (observe). The clock-injection cases (injected wall and monotonic clocks stamping testimony, the observed path digest unchanged by timing) stay native until a clock collaborator answering by call index exists.",
+      "rationale": "A wall-clock reading is not deterministic, so it is not a conformance outcome (testing.md §3)."
+    },
+    {
+      "id": "the-route-is-observed-cell-by-cell",
+      "question": "How is the route a run took compared?",
+      "ruling": "A routed vector observes the result's disposition, outcome, outcomeVariant and observedPathDigest, every cell and edge testimony's identity in order (and edges' admission dispositions), and the index one past each list, which is null, so the count is held too. Where the test asserted the provider calls, expected.calls holds every call in order.",
+      "rationale": "The observed path digest is the cross-target identity of the route; naming the cells and edges makes each vector readable and localizes a divergence."
+    },
+    {
+      "id": "admission-is-asked-by-contract-and-value",
+      "question": "node, java and go also pass the direction and the cell to their admission callback; python and csharp do not. What does the host admission receive?",
+      "ruling": "admitContract(contractId, value), in every kernel. The tests that rejected by direction reject by the cell's distinct input and outcome contracts instead; the answer table rejects by match and admits by default. Calls are not compared: csharp and java stop asking once a cell's input is rejected while node, python and go still ask the outcome contract, with the same disposition.",
+      "rationale": "Admission is a contract's verdict on a value; the common shape of the five kernels is the boundary."
+    }
+  ],
+  "documents": {
+    "routes": {
+      "file": "conformance/execution-graph/fixtures/scheduler-routes.plans.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "a-rejected-input-contract-rejects-the-cell",
+      "purpose": "A cell whose input contract the host does not admit settles rejected with INPUT_REJECTED before its provider runs.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1",
+        "edgeTestimony.0"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.contract"
+            },
+            "input": {
+              "value": 1
+            },
+            "answers": [],
+            "admissions": [
+              {
+                "match": [
+                  "in.v1",
+                  {
+                    "value": 1
+                  }
+                ],
+                "value": false
+              },
+              {
+                "value": true
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "rejected",
+              "outcome": {
+                "value": 1
+              },
+              "outcomeVariant": "INPUT_REJECTED",
+              "observedPathDigest": "sha256:92ad4579ac68671fac8c2f4f5ac870d176d250cc95b2d276d169acd790fc7d1f",
+              "cellTestimony.0.cellId": "cell:contract",
+              "cellTestimony.1": null,
+              "edgeTestimony.0": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-rejected-outcome-contract-rejects-the-cell",
+      "purpose": "A cell whose outcome the host does not admit under the outcome contract settles rejected with OUTCOME_REJECTED.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1",
+        "edgeTestimony.0"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.contract"
+            },
+            "input": {
+              "value": 1
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:contract",
+                  {
+                    "value": 1
+                  },
+                  {
+                    "cellId": "cell:contract",
+                    "rootInput": {
+                      "value": 1
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "value": 1
+                  }
+                }
+              }
+            ],
+            "admissions": [
+              {
+                "match": [
+                  "out.v1",
+                  {
+                    "value": 1
+                  }
+                ],
+                "value": false
+              },
+              {
+                "value": true
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "rejected",
+              "outcome": {
+                "value": 1
+              },
+              "outcomeVariant": "OUTCOME_REJECTED",
+              "observedPathDigest": "sha256:5f5210f0f70375d62cf3103f0f6d9b5eba9b100db10778aabcc7d280cf008674",
+              "cellTestimony.0.cellId": "cell:contract",
+              "cellTestimony.1": null,
+              "edgeTestimony.0": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-rejected-budget-contract-is-refused",
+      "purpose": "A recurrence budget whose declared contract the host does not admit refuses the run before any provider runs.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.budgeted-recurrence"
+            },
+            "input": {
+              "attemptBudget": 2,
+              "count": 0
+            },
+            "answers": [],
+            "admissions": [
+              {
+                "match": [
+                  "request.v1",
+                  {
+                    "attemptBudget": 2,
+                    "count": 0
+                  }
+                ],
+                "value": false
+              },
+              {
+                "value": true
+              }
+            ]
+          },
+          "expected": {
+            "refusal": "RECURRENCE_BUDGET_CONTRACT_REJECTED"
+          }
+        }
+      ]
+    }
+  ]
+}

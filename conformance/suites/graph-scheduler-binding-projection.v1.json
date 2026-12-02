@@ -1,0 +1,290 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-scheduler-binding-projection.v1",
+  "operation": "sda-kernel-graph-scheduler-binding-projection.v1",
+  "subject": {
+    "meaning": "The graph scheduler with the host's edge projection bound: an edge that declares a bindingAuthorityId carries projectBinding(bindingAuthorityId, value) to its destination, and its testimony names the authority and the projected value's digest."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "providers-are-one-declared-stub",
+      "question": "How does a suite declare the providers a plan binds, when csharp, java and go cannot take a stub collaborator for a provider map?",
+      "ruling": "Every kernel gained the same plan entry: it binds each provider profile the plan's overlay names to one host provider operation, invokeProvider(providerProfileId, input, context), answering a provider result envelope ({outcomeValue, outcomeVariant?, disposition?}) or a bare value; a refusal of the operation is the cell's failure. context tells the provider what the scheduler tells every provider of the cell it serves and no provider may infer from its input: the executing scenario's root input and the entering decomposition input, null when absent. The vector declares the operation's answer table, one answer per call it makes, matched on the call's arguments.",
+      "rationale": "The provider boundary is the profile identity plus a generic operation (ADR-0016); one operation keyed by the profile is that boundary as data, and every bridge can fill it with a declared stub. The answer tables are the tests' provider functions, evaluated once and written down."
+    },
+    {
+      "id": "wall-clock-members-are-not-compared",
+      "question": "Testimony carries startedAt, completedAt and durationMilliseconds. How are they held?",
+      "ruling": "They are not compared: every vector observes only deterministic members (observe). The clock-injection cases (injected wall and monotonic clocks stamping testimony, the observed path digest unchanged by timing) stay native until a clock collaborator answering by call index exists.",
+      "rationale": "A wall-clock reading is not deterministic, so it is not a conformance outcome (testing.md §3)."
+    },
+    {
+      "id": "the-route-is-observed-cell-by-cell",
+      "question": "How is the route a run took compared?",
+      "ruling": "A routed vector observes the result's disposition, outcome, outcomeVariant and observedPathDigest, every cell and edge testimony's identity in order (and edges' admission dispositions), and the index one past each list, which is null, so the count is held too. Where the test asserted the provider calls, expected.calls holds every call in order.",
+      "rationale": "The observed path digest is the cross-target identity of the route; naming the cells and edges makes each vector readable and localizes a divergence."
+    },
+    {
+      "id": "a-separate-operation-for-the-bound-projection",
+      "question": "Why is the bound projection its own operation?",
+      "ruling": "The plan entry takes the host's edge projection and contract admission as optional collaborators. A binding fixes each argument's kind, so sda-kernel-graph-scheduler.v1 binds neither (an edge projection no host binds is refused, a vector there) and this operation binds the projection as a stub.",
+      "rationale": "The bridge protocol fixes each argument's kind per binding."
+    }
+  ],
+  "documents": {
+    "routes": {
+      "file": "conformance/execution-graph/fixtures/scheduler-routes.plans.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "an-all-required-join-waits-for-every-projected-leg",
+      "purpose": "A broadcast to three legs joins all-required: each join edge's input is the host's projection for its binding authority, two slots buffer, and the join completes with the three projected values.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "outcomeVariant",
+        "observedPathDigest",
+        "cellTestimony.0.cellId",
+        "cellTestimony.1.cellId",
+        "cellTestimony.2.cellId",
+        "cellTestimony.3.cellId",
+        "cellTestimony.4.cellId",
+        "cellTestimony.5",
+        "edgeTestimony.0.edgeId",
+        "edgeTestimony.0.admissionDisposition",
+        "edgeTestimony.1.edgeId",
+        "edgeTestimony.1.admissionDisposition",
+        "edgeTestimony.2.edgeId",
+        "edgeTestimony.2.admissionDisposition",
+        "edgeTestimony.3.edgeId",
+        "edgeTestimony.3.admissionDisposition",
+        "edgeTestimony.4.edgeId",
+        "edgeTestimony.4.admissionDisposition",
+        "edgeTestimony.5.edgeId",
+        "edgeTestimony.5.admissionDisposition",
+        "edgeTestimony.6",
+        "edgeTestimony.3.bindingAuthorityId",
+        "edgeTestimony.3.bindingResultDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.broadcast-join"
+            },
+            "input": "start",
+            "answers": [
+              {
+                "match": [
+                  "provider:cell:broadcast",
+                  "start",
+                  {
+                    "cellId": "cell:broadcast",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "cell:broadcast"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:a",
+                  "cell:broadcast",
+                  {
+                    "cellId": "cell:a",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "cell:a"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:b",
+                  "cell:broadcast",
+                  {
+                    "cellId": "cell:b",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "cell:b"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:c",
+                  "cell:broadcast",
+                  {
+                    "cellId": "cell:c",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "cell:c"
+                }
+              },
+              {
+                "match": [
+                  "provider:cell:join",
+                  {
+                    "a": "binding:join:a:cell:a",
+                    "b": "binding:join:b:cell:b",
+                    "c": "binding:join:c:cell:c"
+                  },
+                  {
+                    "cellId": "cell:join",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "a": "binding:join:a:cell:a",
+                    "b": "binding:join:b:cell:b",
+                    "c": "binding:join:c:cell:c"
+                  }
+                }
+              }
+            ],
+            "projections": [
+              {
+                "match": [
+                  "binding:join:a",
+                  "cell:a"
+                ],
+                "value": "binding:join:a:cell:a"
+              },
+              {
+                "match": [
+                  "binding:join:b",
+                  "cell:b"
+                ],
+                "value": "binding:join:b:cell:b"
+              },
+              {
+                "match": [
+                  "binding:join:c",
+                  "cell:c"
+                ],
+                "value": "binding:join:c:cell:c"
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "a": "binding:join:a:cell:a",
+                "b": "binding:join:b:cell:b",
+                "c": "binding:join:c:cell:c"
+              },
+              "outcomeVariant": "SUCCESS",
+              "observedPathDigest": "sha256:5de917aa1e3e81c2f8aefa3b9d585e1f88a779c0f7d973981c1608e1919331a9",
+              "cellTestimony.0.cellId": "cell:broadcast",
+              "cellTestimony.1.cellId": "cell:a",
+              "cellTestimony.2.cellId": "cell:b",
+              "cellTestimony.3.cellId": "cell:c",
+              "cellTestimony.4.cellId": "cell:join",
+              "cellTestimony.5": null,
+              "edgeTestimony.0.edgeId": "edge:broadcast:cell:a",
+              "edgeTestimony.0.admissionDisposition": "admitted",
+              "edgeTestimony.1.edgeId": "edge:broadcast:cell:b",
+              "edgeTestimony.1.admissionDisposition": "admitted",
+              "edgeTestimony.2.edgeId": "edge:broadcast:cell:c",
+              "edgeTestimony.2.admissionDisposition": "admitted",
+              "edgeTestimony.3.edgeId": "edge:join:a",
+              "edgeTestimony.3.admissionDisposition": "buffered",
+              "edgeTestimony.4.edgeId": "edge:join:b",
+              "edgeTestimony.4.admissionDisposition": "buffered",
+              "edgeTestimony.5.edgeId": "edge:join:c",
+              "edgeTestimony.5.admissionDisposition": "admitted",
+              "edgeTestimony.6": null,
+              "edgeTestimony.3.bindingAuthorityId": "binding:join:a",
+              "edgeTestimony.3.bindingResultDigest": "sha256:392e78cfbd688b5b7b333d9aa957165193d06276c9fc002fffb9533890dab025"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:cell:broadcast",
+                  "start",
+                  {
+                    "cellId": "cell:broadcast",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:cell:a",
+                  "cell:broadcast",
+                  {
+                    "cellId": "cell:a",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:cell:b",
+                  "cell:broadcast",
+                  {
+                    "cellId": "cell:b",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:cell:c",
+                  "cell:broadcast",
+                  {
+                    "cellId": "cell:c",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:cell:join",
+                  {
+                    "a": "binding:join:a:cell:a",
+                    "b": "binding:join:b:cell:b",
+                    "c": "binding:join:c:cell:c"
+                  },
+                  {
+                    "cellId": "cell:join",
+                    "rootInput": "start",
+                    "decompositionInput": null
+                  }
+                ]
+              ],
+              "projectBinding": [
+                [
+                  "binding:join:a",
+                  "cell:a"
+                ],
+                [
+                  "binding:join:b",
+                  "cell:b"
+                ],
+                [
+                  "binding:join:c",
+                  "cell:c"
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

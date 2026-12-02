@@ -95,6 +95,92 @@ public static class SemanticExecutionGraphExecutionProvider
         }
     }
 
+    /// <summary>
+    /// The plan entry: executes a materialized plan whose every bound provider
+    /// profile is invoked through one host-supplied generic provider operation,
+    /// <paramref name="invokeProvider"/>(providerProfileId, input, context), answering a
+    /// provider result envelope ({outcomeValue, outcomeVariant?, disposition?})
+    /// or a bare value. A refusal of the operation is the cell's failure, as any
+    /// provider's is. The host may also bind edge projection,
+    /// <paramref name="projectBinding"/>(bindingAuthorityId, input), and contract
+    /// admission, <paramref name="admitContract"/>(contractId, value); a
+    /// collaborator it does not bind is absent, as it is to the scheduler.
+    /// </summary>
+    public static async ValueTask<JsonObject> ExecuteSemanticExecutionGraphPlan(
+        JsonObject plan,
+        JsonNode? input,
+        string? rootExecutionId,
+        GraphProviderOperation invokeProvider,
+        Func<string, JsonNode?, JsonNode?>? projectBinding = null,
+        Func<string, JsonNode?, bool>? admitContract = null,
+        CancellationToken cancellationToken = default)
+    {
+        var providers = new Dictionary<string, GraphProvider>(StringComparer.Ordinal);
+        foreach (var binding in (plan["realizationOverlay"]?["providerBindings"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (binding["providerProfileId"] is not JsonValue declared || !declared.TryGetValue<string>(out var profileId)) continue;
+            providers[profileId] = async (value, context, _) => ProviderResult(await invokeProvider(profileId, value?.DeepClone(), ProviderContext(context)));
+        }
+        GraphBindingProjector? projector = projectBinding is null ? null
+            : (bindingAuthorityId, value, _) => ValueTask.FromResult(projectBinding(bindingAuthorityId, value?.DeepClone())?.DeepClone());
+        Func<string, JsonNode?, CancellationToken, ValueTask<bool>>? admission = admitContract is null ? null
+            : (contractId, value, _) => ValueTask.FromResult(admitContract(contractId, value?.DeepClone()));
+        return await new SemanticExecutionGraphScheduler(plan, providers, projector, admission)
+            .ExecuteAsync(input?.DeepClone(), rootExecutionId, cancellationToken);
+    }
+
+    /// <summary>
+    /// The carrier entry with its providers supplied by one host-supplied generic
+    /// provider operation: every profile the realized plan binds, except the
+    /// kernel-native contract admission, is invoked as
+    /// <paramref name="invokeProvider"/>(providerProfileId, input, context), exactly as the
+    /// plan entry's are.
+    /// </summary>
+    public static ValueTask<JsonObject> ExecuteSemanticExecutionGraphThrough(
+        JsonObject configuration,
+        JsonNode? input,
+        JsonObject? context,
+        GraphProviderOperation invokeProvider,
+        CancellationToken cancellationToken = default)
+    {
+        var plan = ResolvePlan(input, WithDeclaredProviders(configuration, context), context);
+        var providers = new Dictionary<string, GraphProvider>(StringComparer.Ordinal);
+        foreach (var binding in (plan["realizationOverlay"]?["providerBindings"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (binding["providerProfileId"] is not JsonValue declared || !declared.TryGetValue<string>(out var profileId)
+                || profileId == NativeContractAdmissionId) continue;
+            providers[profileId] = async (value, context, _) => ProviderResult(await invokeProvider(profileId, value?.DeepClone(), ProviderContext(context)));
+        }
+        return ExecuteSemanticExecutionGraph(
+            configuration,
+            input,
+            providers,
+            rootExecutionId: context?["rootExecutionId"]?.GetValue<string>() ?? configuration["rootExecutionId"]?.GetValue<string>(),
+            rootInput: context?["rootInput"],
+            cancellationToken: cancellationToken,
+            context: context);
+    }
+
+    // What a host provider operation is told of the cell it serves: its identity,
+    // the executing scenario's root input and the entering decomposition input,
+    // null when absent.
+    private static JsonObject ProviderContext(GraphExecutionContext context) => new()
+    {
+        ["cellId"] = context.CellId,
+        ["rootInput"] = context.RootInput?.DeepClone(),
+        ["decompositionInput"] = context.DecompositionInput?.DeepClone()
+    };
+
+    // A provider result envelope carries its outcomeValue member; any other value is the bare outcome.
+    private static GraphProviderOutcome ProviderResult(JsonNode? result)
+    {
+        if (result is not JsonObject envelope || !envelope.ContainsKey("outcomeValue")) return new GraphProviderOutcome(result?.DeepClone());
+        return new GraphProviderOutcome(
+            envelope["outcomeValue"]?.DeepClone(),
+            envelope["outcomeVariant"] is JsonValue variant && variant.TryGetValue<string>(out var named) ? named : null,
+            envelope["disposition"] is JsonValue disposition && disposition.TryGetValue<string>(out var settled) ? settled : "completed");
+    }
+
     // A graph that declares the contract-admission mechanic resolves it to the
     // kernel-native provider; admission itself is enforced through admitContract.
     private static IReadOnlyDictionary<string, GraphProvider> ResolveNativeProviders(

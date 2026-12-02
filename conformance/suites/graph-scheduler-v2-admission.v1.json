@@ -1,0 +1,121 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-scheduler-v2-admission.v1",
+  "operation": "sda-kernel-graph-scheduler.v1",
+  "subject": {
+    "meaning": "A graph-v2 plan the host cannot admit is refused when the scheduler is created, before any provider runs: required execution features missing or not admitted by this host, a broadcast naming an undeclared dispatch authority, a ready arbitration other than causal activation order."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "any"
+  },
+  "decisions": [
+    {
+      "id": "providers-are-one-declared-stub",
+      "question": "How does a suite declare the providers a plan binds, when csharp, java and go cannot take a stub collaborator for a provider map?",
+      "ruling": "Every kernel gained the same plan entry: it binds each provider profile the plan's overlay names to one host provider operation, invokeProvider(providerProfileId, input, context), answering a provider result envelope ({outcomeValue, outcomeVariant?, disposition?}) or a bare value; a refusal of the operation is the cell's failure. context tells the provider what the scheduler tells every provider of the cell it serves and no provider may infer from its input: the executing scenario's root input and the entering decomposition input, null when absent. The vector declares the operation's answer table, one answer per call it makes, matched on the call's arguments.",
+      "rationale": "The provider boundary is the profile identity plus a generic operation (ADR-0016); one operation keyed by the profile is that boundary as data, and every bridge can fill it with a declared stub. The answer tables are the tests' provider functions, evaluated once and written down."
+    },
+    {
+      "id": "which-admission-refuses-first",
+      "question": "node, java and go admit every graph through the structural validator before the graph-v2 dispatch admission, so a graph without required execution features is refused GRAPH_SCHEDULER_ADMISSION_REJECTED (finding MISSING_REQUIRED_EXECUTION_FEATURES); python and csharp have no structural validator and refuse REQUIRED_EXECUTION_FEATURE_UNSUPPORTED. Which code does the suite hold?",
+      "ruling": "The refusal itself, before any provider runs: refusals compare as any, each vector names the code of the dispatch admission, and calls {} holds that no provider ran. The missing structural validator in python and csharp is a recorded defect (docs/testing.md, Defects), not a ruling on the codes.",
+      "rationale": "Both are the declared refusal of an inadmissible plan at creation; which admission stage speaks first is the validator parity gap, recorded where it can be closed."
+    }
+  ],
+  "documents": {
+    "routes": {
+      "file": "conformance/execution-graph/fixtures/scheduler-routes.plans.json"
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "a-graph-v2-plan-without-features-is-refused",
+      "purpose": "A graph-v2 graph that declares no required execution features is refused before any provider runs.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.dispatch-without-features"
+            },
+            "input": {
+              "request": 1
+            },
+            "answers": []
+          },
+          "expected": {
+            "refusal": "REQUIRED_EXECUTION_FEATURE_UNSUPPORTED",
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-graph-v2-plan-unadmitted-feature-is-refused",
+      "purpose": "A graph-v2 graph requiring a feature this host does not admit is refused before any provider runs.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.dispatch-unadmitted-feature"
+            },
+            "input": {
+              "request": 1
+            },
+            "answers": []
+          },
+          "expected": {
+            "refusal": "REQUIRED_EXECUTION_FEATURE_UNSUPPORTED",
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-graph-v2-plan-undeclared-authority-is-refused",
+      "purpose": "A broadcast naming a dispatch authority the graph does not declare is refused before any provider runs.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.dispatch-undeclared-authority"
+            },
+            "input": {
+              "request": 1
+            },
+            "answers": []
+          },
+          "expected": {
+            "refusal": "GRAPH_DISPATCH_AUTHORITY_NOT_DECLARED",
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-graph-v2-plan-unsupported-arbitration-is-refused",
+      "purpose": "A graph-v2 graph declaring a ready arbitration other than causal activation order is refused before any provider runs.",
+      "steps": [
+        {
+          "input": {
+            "plan": {
+              "$document": "routes",
+              "path": "plans.dispatch-unsupported-arbitration"
+            },
+            "input": {
+              "request": 1
+            },
+            "answers": []
+          },
+          "expected": {
+            "refusal": "READY_ARBITRATION_UNSUPPORTED",
+            "calls": {}
+          }
+        }
+      ]
+    }
+  ]
+}

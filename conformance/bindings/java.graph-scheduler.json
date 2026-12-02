@@ -1,0 +1,263 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "java",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-graph-scheduler.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario.kernel.platform.SemanticExecutionGraphExecutionProvider",
+      "providerExport": "executeSemanticExecutionGraphPlan",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plan"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        },
+        {
+          "stub": {
+            "id": "provider",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-scheduler-binding-projection.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario.kernel.platform.SemanticExecutionGraphExecutionProvider",
+      "providerExport": "executeSemanticExecutionGraphPlan",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plan"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        },
+        {
+          "stub": {
+            "id": "provider",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        },
+        {
+          "stub": {
+            "id": "projectBinding",
+            "answers": {
+              "from": "input",
+              "path": "projections"
+            }
+          }
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-scheduler-contract-admission.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario.kernel.platform.SemanticExecutionGraphExecutionProvider",
+      "providerExport": "executeSemanticExecutionGraphPlan",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plan"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        },
+        {
+          "stub": {
+            "id": "provider",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        },
+        {
+          "literal": null
+        },
+        {
+          "stub": {
+            "id": "admitContract",
+            "answers": {
+              "from": "input",
+              "path": "admissions"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-execution.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario.kernel.platform.SemanticExecutionGraphExecutionProvider",
+      "providerExport": "executeSemanticExecutionGraphThrough",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "context"
+        },
+        {
+          "stub": {
+            "id": "provider",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-scheduler-structural-admission.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario.kernel.platform.SemanticExecutionGraphExecutionProvider",
+      "providerExport": "executeSemanticExecutionGraphPlan",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "plan"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "rootExecutionId"
+        },
+        {
+          "stub": {
+            "id": "provider",
+            "answers": {
+              "from": "input",
+              "path": "answers"
+            }
+          }
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-dispatch-admit.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.GraphDispatchPolicy",
+      "providerExport": "admit",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "dispatchAuthorities"
+        },
+        {
+          "from": "input",
+          "path": "requiredExecutionFeatures"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-declarative-value-port.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.DeclarativeMechanics",
+      "providerExport": "declaredOutcome",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-declarative-state-projection.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.DeclarativeMechanics",
+      "providerExport": "declaredOutput",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-authority-transformation.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.DeclarativeMechanics",
+      "providerExport": "authorityTransformation",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "context"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-overlay.v1",
+      "effectClassification": "pure",
+      "providerModule": "scenario.kernel.platform.SemanticExecutionGraphOverlayProvider",
+      "providerExport": "buildSemanticExecutionGraphOverlay",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
+    }
+  ]
+}

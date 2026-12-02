@@ -115,29 +115,6 @@ public sealed class SemanticExecutionGraphConcurrentDispatchTests
     }
 
     [Fact]
-    public async Task FailedBranchSettlesCollectWithoutCancellingSibling()
-    {
-        var harness = new DispatchHarness(["a", "p"]);
-        var scheduler = new SemanticExecutionGraphScheduler(
-            BuildPlan(["a", "p"], mode: "concurrent", capacity: 2, effectPermits: 2),
-            harness.Providers(failing: "a"));
-        var execute = scheduler.ExecuteAsync(new JsonObject { ["request"] = 1 }, "test:root").AsTask();
-
-        await WaitForAsync(() => harness.StartCount == 2, "both branches to start");
-        harness.Released["p"].TrySetResult(true);
-        var result = await execute.WaitAsync(WaitTimeout);
-
-        Assert.Equal("completed", result["disposition"]!.GetValue<string>());
-        var settlements = result["outcome"]!.AsArray();
-        Assert.Equal(["a", "p"], settlements.Select(item => item!["slotId"]!.GetValue<string>()));
-        Assert.Equal("failed", settlements[0]!["settlement"]!["disposition"]!.GetValue<string>());
-        Assert.True(settlements[0]!["settlement"]!["terminal"]!.GetValue<bool>());
-        Assert.Equal("completed", settlements[1]!["settlement"]!["disposition"]!.GetValue<string>());
-        Assert.True(harness.Settled["p"].Task.IsCompleted);
-        Assert.False(execute.IsCanceled);
-    }
-
-    [Fact]
     public async Task DeadlineStopsNewStartsAndDrainsStarted()
     {
         var harness = new DispatchHarness(["a", "b", "c"]);
