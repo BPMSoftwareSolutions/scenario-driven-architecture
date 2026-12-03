@@ -400,7 +400,7 @@ static class Bridge
                 Microsoft.CodeAnalysis.Emit.EmitResult emitted;
                 using (var output = File.Create(assemblyPath)) emitted = compilation.Emit(output);
                 if (!emitted.Success)
-                    throw new Fault("VARIANT_NOT_COMPILED", $"{source}: {string.Join("; ", emitted.Diagnostics.Where(item => item.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error).Select(item => item.ToString()))}");
+                    throw new Fault("VARIANT_NOT_COMPILED", $"{source}: {string.Join("; ", emitted.Diagnostics.Where(item => item.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error).Select(item => item.GetMessage()))}");
                 Compiled[source] = assemblyPath;
             }
         JsonNode? Replacement(JsonNode? node)
