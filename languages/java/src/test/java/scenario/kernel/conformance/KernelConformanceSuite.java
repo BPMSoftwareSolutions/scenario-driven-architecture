@@ -29,8 +29,6 @@ public final class KernelConformanceSuite {
         new Entry("MECHANIC REGISTRY", MechanicRegistryConformanceSuite::register),
         new Entry("DECLARED READ PORT", DeclaredReadPortConformanceSuite::register),
         new Entry("TRUSTED INVOCATION AUTHORITY", TrustedInvocationAuthorityConformanceSuite::register),
-        new Entry("DECLARED CHANGE", DeclaredChangeConformanceSuite::register),
-        new Entry("DECLARED CHANGE PROVIDER", DeclaredChangeProviderConformanceSuite::register),
         new Entry("COMMAND CARRIER", CommandCarrierConformanceSuite::register),
         new Entry("INVOCATION BOOT", InvocationBootConformanceSuite::register),
         new Entry("DECLARED READ DELIVERY", DeclaredReadDeliveryConformanceSuite::register),

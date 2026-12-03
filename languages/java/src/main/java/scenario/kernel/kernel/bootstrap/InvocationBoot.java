@@ -15,7 +15,6 @@ import scenario.kernel.adapters.SemanticTransformationEngine;
 import scenario.kernel.platform.ExecutionGraphCaptured;
 import scenario.kernel.platform.GraphNormalizer;
 import scenario.kernel.platform.SemanticContractCatalogAdmission;
-import scenario.kernel.platform.SemanticExecutionGraphDeclaredChangeProvider;
 import scenario.kernel.platform.SemanticExecutionGraphExecutionProvider;
 
 /**
@@ -95,8 +94,7 @@ public final class InvocationBoot {
                 .onTestimony(onTestimony)
                 .outputContext(Map.of("json", true))
                 .providerAuthorityPath(delivery.providerAuthorityPath)
-                .trustedVerification(delivery.trustedVerification)
-                .executeDeclaredChange(delivery.executeDeclaredChange));
+                .trustedVerification(delivery.trustedVerification));
     }
 
     /** What one invocation runs with. Every member but the request, the reads and the root is optional. */
@@ -110,7 +108,6 @@ public final class InvocationBoot {
         String stopWhenStateMember;
         Map<String, Object> outputContext;
         List<String> invocationChain;
-        SemanticExecutionGraphDeclaredChangeProvider.DeclaredChangeExecutor executeDeclaredChange;
         String rootExecutionId;
         Object providerAuthorityPath;
         Map<String, Object> trustedVerification;
@@ -131,11 +128,6 @@ public final class InvocationBoot {
         public Invocation stopWhenStateMember(String value) { stopWhenStateMember = value; return this; }
         public Invocation outputContext(Map<String, Object> value) { outputContext = value; return this; }
         public Invocation invocationChain(List<String> value) { invocationChain = value; return this; }
-        /** The host's declared-change runner (the transaction is the host's, KV-001). */
-        public Invocation executeDeclaredChange(SemanticExecutionGraphDeclaredChangeProvider.DeclaredChangeExecutor value) {
-            executeDeclaredChange = value;
-            return this;
-        }
         /** The carried root of a request-named nested child; a root invocation leaves it null. */
         public Invocation rootExecutionId(String value) { rootExecutionId = value; return this; }
         /** The host's clock every observed instant is read from; absent, the process's own wall clock (KV-006 debt). */
@@ -384,7 +376,6 @@ public final class InvocationBoot {
         host.put("resolveDeclaredApplication", declaredApplicationResolver(reads));
         host.put(DELIVERY_INVOCATION, deliveryInvocation(invocation));
         if (invocation.providerAuthorityPath != null) host.put("providerAuthorityPath", invocation.providerAuthorityPath);
-        if (invocation.executeDeclaredChange != null) host.put("executeDeclaredChange", invocation.executeDeclaredChange);
         Consumer<Map<String, Object>> testimonySink = invocation.onTestimony;
         if (observing) {
             testimonySink = KernelObservation.createTestimonySink(altitudes, planAltitudes, () -> coverage[0], observe, invocation.clock);

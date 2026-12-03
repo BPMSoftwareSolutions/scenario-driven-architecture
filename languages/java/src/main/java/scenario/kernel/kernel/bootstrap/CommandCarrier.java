@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import scenario.kernel.platform.SemanticExecutionGraphDeclaredChangeProvider;
 
 /**
  * The kernel carrier's declared operation vocabulary and command execution
@@ -39,17 +38,14 @@ public final class CommandCarrier {
      * The host's process configuration a carrier executes under: the host's
      * provider authority (merged into the registry, D15), the host trusted
      * channel's verification material for a carried trusted context (null fails
-     * the context closed; the kernel reads no environment, KV-005), and the host's
-     * declared-change runner (the transaction is the host's, KV-001). Each member
-     * may be null.
+     * the context closed; the kernel reads no environment, KV-005), Each member may be null.
      */
     public record Host(
         Object providerAuthorityPath,
-        Supplier<Map<String, Object>> trustedChannel,
-        SemanticExecutionGraphDeclaredChangeProvider.DeclaredChangeExecutor executeDeclaredChange) {
+        Supplier<Map<String, Object>> trustedChannel) {
 
         /** A host that declares none of them. */
-        public static final Host NONE = new Host(null, null, null);
+        public static final Host NONE = new Host(null, null);
 
         Map<String, Object> verification() {
             return trustedChannel == null ? null : trustedChannel.get();
@@ -331,9 +327,7 @@ public final class CommandCarrier {
 
         private InvocationBoot.Invocation invocation(Map<String, Object> request) {
             return new InvocationBoot.Invocation(request, reads, sdaRoot)
-                .providerAuthorityPath(host.providerAuthorityPath())
-                .trustedVerification(host.verification())
-                .executeDeclaredChange(host.executeDeclaredChange());
+                .providerAuthorityPath(host.providerAuthorityPath()).trustedVerification(host.verification());
         }
 
         /**

@@ -281,7 +281,7 @@ public final class InvocationBootConformanceSuite {
             request.put("trustedContext", TrustedInvocationAuthority.sealTrustedInvocationContext(
                 claim(capability, scenario, request, "context:carrier:session-1"), CHANNEL_KEY, KEY_ID));
             CommandCarrier.Host channel = new CommandCarrier.Host(null,
-                () -> TrustedInvocationAuthority.verificationFromChannel(CHANNEL_KEY, KEY_ID), null);
+                () -> TrustedInvocationAuthority.verificationFromChannel(CHANNEL_KEY, KEY_ID));
             Map<String, Object> allowed = CarrierHarness.deliver(channel, compileEstate(sources), null, envelope,
                 CarrierHarness.compileOperations(true), CarrierHarness.contract());
             assertEquals("terminated", allowed.get("disposition"), "the verified context executes");
