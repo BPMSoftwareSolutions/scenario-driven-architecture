@@ -1,7 +1,7 @@
 """The scenario kernel at a JSON boundary.
 
-execute_scenario(scenario, options, admit, resolve, execute, observe=None) runs
-the canonical execution vector over a scenario declared as JSON and answers the
+execute_scenario(scenario, options, admit, resolve, execute, observe=None, clock=None)
+runs the canonical execution vector over a scenario declared as JSON and answers the
 ScenarioExecution as JSON; execute_generated_scenario does the same through the
 projected kernel. The three adapter-variable ports are plain callables over JSON
 values, so any host (or a declared stub) can serve them:
@@ -109,7 +109,17 @@ class _Ports:
 
     def observe(self, observation: ExecutionStepObservation) -> None:
         if self._observe is not None:
-            self._observe(observation)
+            self._observe({
+                "observationType": observation.observation_type,
+                "executionId": observation.execution_id,
+                "rootExecutionId": observation.root_execution_id,
+                "parentExecutionId": observation.parent_execution_id,
+                "scenarioId": observation.scenario_id,
+                "stepId": observation.step_id,
+                "sequence": observation.sequence,
+                "status": observation.status,
+                "observedAt": observation.observed_at,
+            })
 
 
 def _execution_json(execution: ScenarioExecution) -> dict[str, Any]:
@@ -132,10 +142,11 @@ async def execute_scenario(
     resolve: Port,
     execute: Port,
     observe: Port | None = None,
+    clock: Callable[[], str] | None = None,
 ) -> dict[str, Any]:
     ports = _Ports(admit, resolve, execute, observe)
     kernel = ScenarioKernel(contracts=ports, authority_resolver=ports, executor=ports,
-                            dispositions=DispositionResolver(), observer=ports)
+                            dispositions=DispositionResolver(), observer=ports, clock=clock)
     execution = await kernel.execute(_scenario(scenario), ExecuteOptions(
         execution_id=options["executionId"], root_execution_id=options["rootExecutionId"],
         input=options.get("input"), parent_execution_id=options.get("parentExecutionId")))
@@ -149,10 +160,11 @@ async def execute_generated_scenario(
     resolve: Port,
     execute: Port,
     observe: Port | None = None,
+    clock: Callable[[], str] | None = None,
 ) -> dict[str, Any]:
     ports = _Ports(admit, resolve, execute, observe)
     kernel = GeneratedScenarioKernel(contracts=ports, authority_resolver=ports, executor=ports,
-                                     dispositions=GeneratedDispositionResolver(), observer=ports)
+                                     dispositions=GeneratedDispositionResolver(), observer=ports, clock=clock)
     execution = await kernel.execute(_scenario(scenario), GeneratedExecuteOptions(
         execution_id=options["executionId"], root_execution_id=options["rootExecutionId"],
         input=options.get("input"), parent_execution_id=options.get("parentExecutionId")))

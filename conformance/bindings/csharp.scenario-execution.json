@@ -42,6 +42,19 @@
               "path": "execute"
             }
           }
+        },
+        {
+          "observer": {
+            "id": "trace"
+          }
+        },
+        {
+          "clock": {
+            "instants": {
+              "from": "input",
+              "path": "clock.instants"
+            }
+          }
         }
       ]
     },
@@ -83,6 +96,19 @@
             "answers": {
               "from": "input",
               "path": "execute"
+            }
+          }
+        },
+        {
+          "observer": {
+            "id": "trace"
+          }
+        },
+        {
+          "clock": {
+            "instants": {
+              "from": "input",
+              "path": "clock.instants"
             }
           }
         }

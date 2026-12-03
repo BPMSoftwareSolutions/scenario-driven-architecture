@@ -38,7 +38,7 @@
     },
     {
       "relativePath": "scenario_kernel_execution.py",
-      "digest": "sha256:818a157888ac8752a421837f0c623ade2026c266789fd06e5a2b1ea0d83b9c15",
+      "digest": "sha256:08d06d758e9e6bb94a98537addb56ff936e2455f66369edb39327cf34318db62",
       "sourcePointers": [
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",

@@ -49,6 +49,11 @@ export function executionFactKind(recordType) {
   return executionFactKinds()[recordType];
 }
 
+// The instant every stamp reads: a clock the host supplies (a function
+// answering an RFC 3339 instant), as the host's clock is a host-owned port.
+// Absent, the process's own wall clock is read (KV-006 debt).
+const wallClockInstant = () => new Date().toISOString();
+
 // A record's own declared type identity: the observation records carry
 // observationType, the scheduler's testimony records carry testimonyType.
 const recordTypeOf = fact => typeof fact?.observationType === 'string' ? fact.observationType
@@ -60,13 +65,13 @@ const recordTypeOf = fact => typeof fact?.observationType === 'string' ? fact.ob
 // where it already stamps one for the same occurrence, otherwise the emission
 // instant. The record's own observationType/testimonyType is never replaced,
 // and an unmapped record type is emitted without a kind.
-export function stampExecutionFact(fact) {
+export function stampExecutionFact(fact, clock = wallClockInstant) {
   const stamped = { ...fact };
   const kind = executionFactKind(recordTypeOf(stamped));
   if (kind !== undefined) stamped.kind = kind;
   if (stamped.occurredAt === undefined || stamped.occurredAt === null) {
     stamped.occurredAt = typeof stamped.observedAt === 'string' && stamped.observedAt.length > 0
-      ? stamped.observedAt : new Date().toISOString();
+      ? stamped.observedAt : clock();
   }
   return stamped;
 }
@@ -120,7 +125,7 @@ export function outcomeReturnedFact(result, rootExecutionId) {
 // lane-only consumer can explain the failure.
 export const FAILURE_MESSAGE_CHARACTER_BOUND = 512;
 
-export function failureTestimonyRecord(phase, failureMessage) {
+export function failureTestimonyRecord(phase, failureMessage, clock = wallClockInstant) {
   const message = typeof failureMessage === 'string' ? failureMessage : '';
   const code = /\b[A-Z][A-Z0-9_]{2,}\b/u.exec(message)?.[0] ?? 'SIDEFX_FAILURE';
   return {
@@ -130,7 +135,7 @@ export function failureTestimonyRecord(phase, failureMessage) {
     failureMessage: message.length > FAILURE_MESSAGE_CHARACTER_BOUND
       ? message.slice(0, FAILURE_MESSAGE_CHARACTER_BOUND - 1) + '…' : message,
     disposition: 'failed',
-    observedAt: new Date().toISOString()
+    observedAt: clock()
   };
 }
 
@@ -142,7 +147,7 @@ export function failureTestimonyRecord(phase, failureMessage) {
 // names them, at the instant it was observed. No invoking cell execution, no
 // admission: a direct event-port entry has no parent cell to link back to. The
 // request-named provider of every kernel emits this record.
-export function nestedCapabilityAdmission(capabilityId, namespaceId, scenarioId, invokingCell) {
+export function nestedCapabilityAdmission(capabilityId, namespaceId, scenarioId, invokingCell, clock = wallClockInstant) {
   if (invokingCell === null || typeof invokingCell !== 'object' || Array.isArray(invokingCell)
     || typeof invokingCell.cellExecutionId !== 'string' || invokingCell.cellExecutionId.length === 0) return null;
   const admission = {
@@ -152,9 +157,9 @@ export function nestedCapabilityAdmission(capabilityId, namespaceId, scenarioId,
     parentRootExecutionId: invokingCell.rootExecutionId ?? null,
     invokingCellId: invokingCell.cellId ?? null,
     invokingCellExecutionId: invokingCell.cellExecutionId ?? null,
-    observedAt: new Date().toISOString()
+    observedAt: clock()
   };
   if (namespaceId !== null && namespaceId !== undefined) admission.namespaceId = namespaceId;
   if (scenarioId !== null && scenarioId !== undefined) admission.scenarioId = scenarioId;
-  return stampExecutionFact(admission);
+  return stampExecutionFact(admission, clock);
 }

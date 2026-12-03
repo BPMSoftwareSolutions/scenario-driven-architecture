@@ -37,6 +37,14 @@
         {
           "from": "input",
           "path": "rootExecutionId"
+        },
+        {
+          "clock": {
+            "instants": {
+              "from": "configuration",
+              "path": "clock.instants"
+            }
+          }
         }
       ]
     },
@@ -61,6 +69,14 @@
         {
           "from": "input",
           "path": "invokingCell"
+        },
+        {
+          "clock": {
+            "instants": {
+              "from": "configuration",
+              "path": "clock.instants"
+            }
+          }
         }
       ]
     }

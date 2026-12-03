@@ -181,7 +181,8 @@ public static class CommandCarrier
         JsonObject cliInvocationContract,
         Func<string, JsonNode?, Task<JsonNode?>> read,
         Action<JsonObject>? onObservation = null,
-        string? rootExecutionId = null)
+        string? rootExecutionId = null,
+        Func<DateTimeOffset>? wallClock = null)
     {
         var dataAccess = await DataAccess.CreateAsync(
             (_, _, _) => throw new InvalidOperationException("DECLARED_READ_SESSION_NOT_BOUND"),
@@ -189,7 +190,7 @@ public static class CommandCarrier
             declaredRead: DeclaredReadProvider.Of(read));
         return await ExecuteDatabaseCommandAsync(envelope, RuntimeConfiguration.SdaKernelRoot, dataAccess,
             new ReadSessionEvidence(), new UnboundReadSession(), commandOperations, onObservation,
-            cliInvocationContract: cliInvocationContract, rootExecutionId: rootExecutionId);
+            cliInvocationContract: cliInvocationContract, rootExecutionId: rootExecutionId, wallClock: wallClock);
     }
 
     // The session of a delivery whose reads the declared-read provider serves:
@@ -218,7 +219,8 @@ public static class CommandCarrier
         DeclaredChangeExecution? executeDeclaredChange = null,
         string? providerAuthorityPath = null,
         JsonObject? cliInvocationContract = null,
-        string? rootExecutionId = null)
+        string? rootExecutionId = null,
+        Func<DateTimeOffset>? wallClock = null)
     {
         var authority = commandOperations ?? await ReadOperationsAsync(dataAccess, cancellationToken);
         var contract = cliInvocationContract ?? await CliInvocationContract.ReadAsync(dataAccess);
@@ -253,7 +255,7 @@ public static class CommandCarrier
                 outputContext: outputContext,
                 onPresentation: onPresentation, vaultLocatorBindings: vaultLocatorBindings,
                 executeDeclaredChange: executeDeclaredChange, providerAuthorityPath: providerAuthorityPath,
-                rootExecutionId: rootExecutionId);
+                rootExecutionId: rootExecutionId, wallClock: wallClock);
             if (capturesPlan && request["format"] is not null)
                 return await ApplyObservationPresentationAsync(
                     request, authority, contract, result, observedPlan, sdaRoot, dataAccess, sessionEvidence, readQuery,

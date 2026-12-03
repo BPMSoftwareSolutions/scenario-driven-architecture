@@ -352,7 +352,8 @@ export function createObservationFilter(authority) {
 export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVault, onObservation, spawnDeclared, outputContext,
   readAuthority: suppliedAuthorityReader, readQuery, sessionEvidence, rootExecutionId, signal, collectProviderExecution, effectContextOverrides,
   evaluateExpression: suppliedEvaluateExpression, resolveMechanic, dataAccess: suppliedDataAccess, commandOperations: suppliedCommandOperations,
-  cliInvocationContract: suppliedCliInvocationContract, declaredChangeRunner }) {
+  cliInvocationContract: suppliedCliInvocationContract, declaredChangeRunner,
+  clock = () => new Date().toISOString() }) {
   const authoritiesFrom = assembledAuthorityCount(readQuery);
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
@@ -362,7 +363,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // (or the emission instant where it stamps none). The host's stamps and the
   // members the runtime does not hold stay absent.
   const observe = value => {
-    const fact = stampExecutionFact(value);
+    const fact = stampExecutionFact(value, clock);
     observations.push(fact);
     try { onObservation?.(fact); } catch { /* Observation is not execution authority. */ }
   };
@@ -386,18 +387,18 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   };
   const measure = async (name, work) => timed(name, async () => {
     const start = performance.now();
-    observe({ observationType: 'delivery-phase', phase: name, status: 'started', observedAt: new Date().toISOString() });
+    observe({ observationType: 'delivery-phase', phase: name, status: 'started', observedAt: clock() });
     try {
       const result = await work();
-      observe({ observationType: 'delivery-phase', phase: name, status: 'completed', observedAt: new Date().toISOString() });
+      observe({ observationType: 'delivery-phase', phase: name, status: 'completed', observedAt: clock() });
       return result;
     }
     catch (error) {
-      observe({ observationType: 'delivery-phase', phase: name, status: 'failed', observedAt: new Date().toISOString() });
+      observe({ observationType: 'delivery-phase', phase: name, status: 'failed', observedAt: clock() });
       // The failure is attributable on the lane, not only on stderr: the
       // phase, the code and the bounded message travel as their own declared
       // failure testimony.
-      observe(failureTestimonyRecord(name, error?.message));
+      observe(failureTestimonyRecord(name, error?.message, clock));
       throw error;
     }
     finally { timings[name] = performance.now() - start; }
@@ -671,7 +672,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
         } else if (type === 'edge-execution-testimony.v1') {
           if (!coversAllAltitudes && !selectedAltitudes.has(planAltitudeByCellId?.get(testimony.destinationCellId))) return;
         } else return;
-        observe({ ...testimony, observedAt: new Date().toISOString() });
+        observe({ ...testimony, observedAt: clock() });
       } catch { /* Testimony is not execution authority. */ }
     };
     config.onState = value => { capturePlan(value); updateAltitudeCoverage(); };
@@ -808,7 +809,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // every kernel's boot: started before the evidence, completed before the
   // return fact.
   if (directInvocation)
-    observe({ observationType: 'delivery-phase', phase: 'delivery-finalization', status: 'started', observedAt: new Date().toISOString() });
+    observe({ observationType: 'delivery-phase', phase: 'delivery-finalization', status: 'started', observedAt: clock() });
   const observedPathDigest = requestSpec.observationAltitudes === true && typeof outcome?.observedPathDigest === 'string'
     ? outcome.observedPathDigest : undefined;
   // The invocation's declared outcome is resolved and assembled: the delivery
@@ -823,7 +824,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // inactivity. The fact carries only the members this instance genuinely
   // holds; its absent members stay absent, never synthesized.
   if (directInvocation) {
-    observe({ observationType: 'delivery-phase', phase: 'delivery-finalization', status: 'completed', observedAt: new Date().toISOString() });
+    observe({ observationType: 'delivery-phase', phase: 'delivery-finalization', status: 'completed', observedAt: clock() });
     const returnFact = outcomeReturnedFact(outcome, instanceRootExecutionId);
     if (returnFact !== null) observe(returnFact);
   }
@@ -852,7 +853,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
 // the delivery's observation sink, onObservation(fact), and the root execution
 // identity a nested child's delivery runs under; absent, the delivery observes
 // nothing and mints its own root.
-export async function deliverOnDeclaredReads(envelope, commandOperations, cliInvocationContract, read, onObservation, rootExecutionId) {
+export async function deliverOnDeclaredReads(envelope, commandOperations, cliInvocationContract, read, onObservation, rootExecutionId, clock) {
   const readQuery = async () => { throw new Error('DECLARED_READ_SESSION_NOT_BOUND'); };
   primeDataAccessAuthority(readQuery, { reads: [] });
   bindDeclaredReadProvider(readQuery, async request => read(request.readId, request.input ?? null));
@@ -860,5 +861,6 @@ export async function deliverOnDeclaredReads(envelope, commandOperations, cliInv
     readAuthority: (selection, options) => readAuthority(selection, { ...options, query: readQuery }),
     commandOperations, cliInvocationContract,
     ...(typeof onObservation === 'function' ? { onObservation } : {}),
-    ...(typeof rootExecutionId === 'string' ? { rootExecutionId } : {}) });
+    ...(typeof rootExecutionId === 'string' ? { rootExecutionId } : {}),
+    ...(typeof clock === 'function' ? { clock } : {}) });
 }

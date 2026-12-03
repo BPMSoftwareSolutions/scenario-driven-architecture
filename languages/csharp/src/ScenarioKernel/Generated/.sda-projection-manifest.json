@@ -16,7 +16,7 @@
     },
     {
       "relativePath": "ScenarioKernel.cs",
-      "digest": "sha256:ba34e0c9d0a520b0edf361ba6128b56855402d427f4f6c45a2d28b3d73024426",
+      "digest": "sha256:ccf35525f01a021127a4155c374bb5c693f0a3d34f0fa99520627f26670438c7",
       "sourcePointers": [
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",

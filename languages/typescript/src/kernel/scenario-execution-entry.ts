@@ -12,7 +12,7 @@ import { ScenarioKernel } from "./scenario-kernel.js";
 /**
  * The scenario kernel at a JSON boundary.
  *
- * executeScenario(scenario, options, admit, resolve, execute, observe?) runs the
+ * executeScenario(scenario, options, admit, resolve, execute, observe?, clock?) runs the
  * canonical execution vector over a scenario declared as JSON and answers the
  * ScenarioExecution as JSON; executeGeneratedScenario does the same through the
  * projected kernel. The three adapter-variable ports are plain callables over
@@ -91,7 +91,9 @@ function ports(admit: Port, resolve: Port, execute: Port, observe?: Port) {
   };
 }
 
-const clock = { now: () => new Date().toISOString() };
+// The clock a host supplies, answering an RFC 3339 instant; absent, the
+// process's own wall clock is read (KV-006 debt).
+const hostClock = (clock?: () => string) => ({ now: clock ?? (() => new Date().toISOString()) });
 
 function executionJson(execution: {
   executionId: string;
@@ -130,10 +132,11 @@ export async function executeScenario(
   admit: Port,
   resolve: Port,
   execute: Port,
-  observe?: Port
+  observe?: Port,
+  clock?: () => string
 ): Promise<Record<string, unknown>> {
   const adapters = ports(admit, resolve, execute, observe);
-  const kernel = new ScenarioKernel(adapters, adapters, adapters, new DispositionResolver(), adapters, clock);
+  const kernel = new ScenarioKernel(adapters, adapters, adapters, new DispositionResolver(), adapters, hostClock(clock));
   return executionJson(await kernel.execute(scenario, optionsOf(options)));
 }
 
@@ -143,9 +146,10 @@ export async function executeGeneratedScenario(
   admit: Port,
   resolve: Port,
   execute: Port,
-  observe?: Port
+  observe?: Port,
+  clock?: () => string
 ): Promise<Record<string, unknown>> {
   const adapters = ports(admit, resolve, execute, observe);
-  const kernel = new GeneratedScenarioKernel(adapters, adapters, adapters, new GeneratedDispositionResolver(), adapters, clock);
+  const kernel = new GeneratedScenarioKernel(adapters, adapters, adapters, new GeneratedDispositionResolver(), adapters, hostClock(clock));
   return executionJson(await kernel.execute(scenario, optionsOf(options)));
 }

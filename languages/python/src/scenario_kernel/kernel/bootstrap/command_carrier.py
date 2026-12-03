@@ -227,6 +227,7 @@ def execute_database_command(
     output_context: Mapping[str, Any] | None = None,
     cli_invocation_contract: Mapping[str, Any] | None = None,
     root_execution_id: str | None = None,
+    clock: Callable[[], str] | None = None,
 ) -> dict[str, Any]:
     """Execute one closed command envelope through declared reads and the carrier.
 
@@ -274,6 +275,7 @@ def execute_database_command(
             stop_when_state_member=stop_when_state_member,
             output_context=output_context,
             root_execution_id=root_execution_id,
+            clock=clock,
         )
         if captures_plan and request.get("format") is not None:
             return _apply_observation_presentation(
@@ -574,6 +576,7 @@ def deliver_on_declared_reads(
     read: Callable[[str, object], object],
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
     root_execution_id: str | None = None,
+    clock: Callable[[], str] | None = None,
 ) -> dict[str, Any]:
     """One closed command envelope delivered on a declared-read provider alone.
 
@@ -607,5 +610,6 @@ def deliver_on_declared_reads(
         cli_invocation_contract=cli_invocation_contract,
         on_observation=on_observation if callable(on_observation) else None,
         root_execution_id=root_execution_id if isinstance(root_execution_id, str) else None,
+        clock=clock if callable(clock) else None,
     )
 
