@@ -48,13 +48,6 @@
       "factory": true
     },
     {
-      "providerProfileId": "sda-declared-read-graph-provider.v1",
-      "effectClassification": "effect",
-      "providerModule": "graph/execution_graph_declared_read_provider.cpp",
-      "providerExport": "create_declared_read_provider",
-      "factory": true
-    },
-    {
       "providerProfileId": "sda-platform-effect-graph-provider.v1",
       "effectClassification": "effect",
       "providerModule": "graph/execution_graph_effect_provider.cpp",

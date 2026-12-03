@@ -27,7 +27,7 @@ public final class SemanticExecutionGraphDeclaredChangeProvider {
             Map<String, Object> result = HostSession.dispatchDeclaredChange(
                 (providerConfiguration, envelope) -> {
                     try {
-                        return session.change(null, envelope);
+                        return session.change(null, envelope, providerConfiguration);
                     } catch (RuntimeException error) {
                         throw error;
                     } catch (Exception error) {

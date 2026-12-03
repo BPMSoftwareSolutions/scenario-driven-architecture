@@ -297,12 +297,6 @@
     {
       "language": "cpp",
       "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
-      "boundaryPath": "languages/cpp/graph/execution_graph_declared_read_provider.cpp",
-      "role": "INTERPRETER"
-    },
-    {
-      "language": "cpp",
-      "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
       "boundaryPath": "languages/cpp/graph/execution_graph_effect_provider.cpp",
       "role": "INTERPRETER"
     },
@@ -509,12 +503,6 @@
     {
       "language": "csharp",
       "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
-      "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphDeclaredReadProvider.cs",
-      "role": "INTERPRETER"
-    },
-    {
-      "language": "csharp",
-      "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
       "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphEffectProvider.cs",
       "role": "INTERPRETER"
     },
@@ -570,12 +558,6 @@
       "language": "go",
       "manifestRef": "kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json",
       "boundaryPath": "languages/go/platform/graph_consumer_host.go",
-      "role": "INTERPRETER"
-    },
-    {
-      "language": "go",
-      "manifestRef": "kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json",
-      "boundaryPath": "languages/go/platform/graph_declared_read_provider.go",
       "role": "INTERPRETER"
     },
     {
@@ -745,12 +727,6 @@
     {
       "language": "java",
       "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
-      "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphDeclaredReadProvider.java",
-      "role": "INTERPRETER"
-    },
-    {
-      "language": "java",
-      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
       "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphEffectProvider.java",
       "role": "INTERPRETER"
     },
@@ -800,12 +776,6 @@
       "language": "python",
       "manifestRef": "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
       "boundaryPath": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_compilation_provider.py",
-      "role": "INTERPRETER"
-    },
-    {
-      "language": "python",
-      "manifestRef": "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
-      "boundaryPath": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_declared_read_provider.py",
       "role": "INTERPRETER"
     },
     {
@@ -1138,12 +1108,6 @@
       "language": "node",
       "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
       "boundaryPath": "languages/typescript/runtimes/node/semantic-execution-graph-compilation-provider.mjs",
-      "role": "INTERPRETER"
-    },
-    {
-      "language": "node",
-      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
-      "boundaryPath": "languages/typescript/runtimes/node/semantic-execution-graph-declared-read-provider.mjs",
       "role": "INTERPRETER"
     },
     {

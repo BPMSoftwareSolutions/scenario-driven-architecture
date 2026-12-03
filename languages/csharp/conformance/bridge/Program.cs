@@ -403,6 +403,19 @@ static class Bridge
                     throw new Fault("VARIANT_NOT_COMPILED", $"{source}: {string.Join("; ", emitted.Diagnostics.Where(item => item.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error).Select(item => item.GetMessage()))}");
                 Compiled[source] = assemblyPath;
             }
+        // A JSON document of a directory (a provider authority) that names a compiled source crosses as its assembly, too.
+        foreach (var directory in directories.Select(entry => entry.Value!.GetValue<string>()).Where(Directory.Exists))
+            foreach (var document in Directory.EnumerateFiles(directory, "*.json", SearchOption.AllDirectories))
+            {
+                var text = File.ReadAllText(document);
+                var rewritten = text;
+                foreach (var (source, assembly) in Compiled)
+                {
+                    static string Encoded(string value) => JsonSerializer.Serialize(value)[1..^1];
+                    rewritten = rewritten.Replace(Encoded(source), Encoded(assembly), StringComparison.Ordinal);
+                }
+                if (!ReferenceEquals(rewritten, text) && rewritten != text) File.WriteAllText(document, rewritten);
+            }
         JsonNode? Replacement(JsonNode? node)
         {
             if (node is JsonValue value && value.TryGetValue<string>(out var text) && Compiled.TryGetValue(text, out var assembly)) return JsonValue.Create(assembly);
@@ -1029,6 +1042,32 @@ static class Bridge
             var all = parameters.Select(parameter => parameter.DefaultValue).ToArray();
             for (var position = 0; position < given.Count; position++) all[given[position]] = converted[position];
             return constructor.Invoke(all);
+        }
+        // A type with no matching constructor but a parameterless one and writable (init) members
+        // becomes an instance whose named members are set from the bag.
+        if (parameterType.GetConstructor(Type.EmptyTypes) is { } parameterless)
+        {
+            var writable = parameterType.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Where(property => property.SetMethod is not null)
+                .ToDictionary(property => property.Name, StringComparer.OrdinalIgnoreCase);
+            if (bag.Members.Keys.All(writable.ContainsKey))
+            {
+                var instance = parameterless.Invoke([]);
+                foreach (var (name, member) in bag.Members)
+                {
+                    var property = writable[name];
+                    object? value = member switch
+                    {
+                        null => null,
+                        Collaborator collaborator => CollaboratorFor(collaborator, property.PropertyType, operationId, index),
+                        _ when property.PropertyType.IsInstanceOfType(member) => member,
+                        JsonNode node => node.Deserialize(property.PropertyType, Serializer),
+                        _ => throw new Fault("ARGUMENT_NOT_CONVERTIBLE", $"{operationId}: object member {name} as argument {index} to {parameterType.Name}")
+                    };
+                    property.SetValue(instance, value);
+                }
+                return instance;
+            }
         }
         throw new Fault("ARGUMENT_NOT_CONVERTIBLE", $"{operationId}: object as argument {index} to {parameterType.Name}");
     }

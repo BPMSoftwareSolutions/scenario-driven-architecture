@@ -1,0 +1,109 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "csharp",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-declared-step-host-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "ScenarioKernel.Bootstrap.MechanicRegistry",
+      "providerExport": "ResolveSchedulerProviders",
+      "arguments": [
+        {
+          "literal": ".",
+          "encoding": "path"
+        },
+        {
+          "object": {
+            "ExecuteDeclaredChange": {
+              "call": {
+                "providerModule": "ScenarioKernel.Bootstrap.HostChanges",
+                "providerExport": "Create",
+                "arguments": [
+                  {
+                    "literal": ".",
+                    "encoding": "path"
+                  },
+                  {
+                    "from": "directory",
+                    "path": "host/csharp.provider-authority.json"
+                  },
+                  {
+                    "literal": "s"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "literal": null
+        },
+        {
+          "from": "directory",
+          "path": "host/csharp.provider-authority.json"
+        }
+      ],
+      "members": {
+        "provider": {
+          "member": "get_Item",
+          "target": {
+            "from": "kept",
+            "path": "providers"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "profileId"
+            }
+          ]
+        },
+        "call": {
+          "member": "Invoke",
+          "target": {
+            "from": "kept",
+            "path": "provider"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "input"
+            },
+            {
+              "object": {
+                "graphId": {
+                  "literal": "g"
+                },
+                "cellId": {
+                  "literal": "cell:step"
+                },
+                "cellExecutionId": {
+                  "literal": "e"
+                },
+                "rootExecutionId": {
+                  "literal": "re"
+                },
+                "providerProfileId": {
+                  "from": "input",
+                  "path": "profileId"
+                },
+                "configuration": {
+                  "from": "input",
+                  "path": "configuration"
+                },
+                "primitiveProfileId": {
+                  "literal": null
+                },
+                "decompositionInput": {
+                  "literal": null
+                }
+              }
+            },
+            {
+              "cancellation": "live"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

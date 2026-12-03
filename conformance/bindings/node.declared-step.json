@@ -1,0 +1,87 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-declared-step-host-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "src/kernel/bootstrap/mechanic-registry.mjs",
+      "providerExport": "resolveSchedulerProviders",
+      "arguments": [
+        {
+          "literal": ".",
+          "encoding": "path"
+        },
+        {
+          "object": {
+            "sdaRoot": {
+              "literal": ".",
+              "encoding": "path"
+            },
+            "providerAuthorityPath": {
+              "from": "directory",
+              "path": "host/node.provider-authority.json"
+            }
+          }
+        },
+        {
+          "from": "directory",
+          "path": "host/node.provider-authority.json"
+        }
+      ],
+      "members": {
+        "call": {
+          "providerModule": "globalThis",
+          "providerExport": "Reflect.apply",
+          "arguments": [
+            {
+              "from": "kept",
+              "path": "provider"
+            },
+            {
+              "literal": null
+            },
+            {
+              "call": {
+                "providerModule": "globalThis",
+                "providerExport": "Array.of",
+                "arguments": [
+                  {
+                    "from": "input",
+                    "path": "input"
+                  },
+                  {
+                    "object": {
+                      "configuration": {
+                        "from": "input",
+                        "path": "configuration"
+                      },
+                      "providerProfileId": {
+                        "from": "input",
+                        "path": "profileId"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "provider": {
+          "providerModule": "globalThis",
+          "providerExport": "Reflect.get",
+          "arguments": [
+            {
+              "from": "kept",
+              "path": "providers"
+            },
+            {
+              "from": "input",
+              "path": "profileId"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

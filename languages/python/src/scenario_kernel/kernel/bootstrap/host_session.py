@@ -69,9 +69,9 @@ class HostSession:
             raise HostSessionRefusal("DECLARED_READ_RESULT_INVALID:" + str(request.get("readId")))
         return result
 
-    def change(self, session: str, envelope: Mapping[str, Any]) -> dict[str, Any]:
+    def change(self, session: str | None, envelope: Mapping[str, Any], configuration: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """A declared change on the session: the generic operation envelope in, the provider's result envelope out, unchanged (S4)."""
-        result = self._send("change", session, envelope)
+        result = self._send("change", session, envelope, configuration)  # type: ignore[call-arg]
         if not _is_object(result):
             raise HostSessionRefusal("HOST_SESSION_RESULT_INVALID:change")
         return result
@@ -96,7 +96,7 @@ def resolve_host_session(sda_root: object, provider_authority_path: object = Non
     if provider_authority_path is not None:
         context["providerAuthorityPath"] = provider_authority_path
 
-    def send(operation: str, session: str | None, input_value: object) -> object:
+    def send(operation: str, session: str | None, input_value: object, change_configuration: Mapping[str, Any] | None = None) -> object:
         if resolved is None:
             raise HostSessionRefusal("HOST_SESSION_PORT_NOT_BOUND:" + operation)
         mechanic, entry = resolved
@@ -106,6 +106,8 @@ def resolve_host_session(sda_root: object, provider_authority_path: object = Non
             request["session"] = session
         if input_value is not None:
             request["input"] = copy.deepcopy(input_value)
+        if change_configuration is not None:
+            request["configuration"] = copy.deepcopy(dict(change_configuration))
         return mechanic(copy.deepcopy(dict(configuration)), request, dict(context))
 
     return HostSession(send, resolved is not None)

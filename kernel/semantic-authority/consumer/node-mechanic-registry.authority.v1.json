@@ -96,15 +96,15 @@
     {
       "providerProfileId": "sda-declared-read-graph-provider.v1",
       "effectClassification": "effect",
-      "providerModule": "semantic-execution-graph-declared-read-provider.mjs",
-      "providerExport": "createDeclaredReadProvider",
+      "providerModule": "semantic-execution-graph-declared-change-provider.mjs",
+      "providerExport": "createDeclaredChangeProvider",
       "factory": true
     },
     {
       "providerProfileId": "sda-declared-write-graph-provider.v1",
       "effectClassification": "effect",
-      "providerModule": "semantic-execution-graph-declared-write-provider.mjs",
-      "providerExport": "createDeclaredWriteProvider",
+      "providerModule": "semantic-execution-graph-declared-change-provider.mjs",
+      "providerExport": "createDeclaredChangeProvider",
       "factory": true
     },
     {

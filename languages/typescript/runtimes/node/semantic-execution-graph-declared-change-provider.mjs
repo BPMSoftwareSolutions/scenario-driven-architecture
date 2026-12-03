@@ -12,7 +12,7 @@ export function createDeclaredChangeProvider(host = {}) {
     const session = await resolveHostSession({ sdaRoot: host.sdaRoot, providerAuthorityPath: host.providerAuthorityPath });
     const configuration = context?.configuration?.binding?.configuration ?? context?.configuration;
     const result = await dispatchDeclaredChange(
-      (_configuration, envelope) => session.change(undefined, envelope),
+      (changeConfiguration, envelope) => session.change(undefined, envelope, changeConfiguration),
       configuration, context?.providerProfileId, input);
     return { outcomeValue: result };
   };

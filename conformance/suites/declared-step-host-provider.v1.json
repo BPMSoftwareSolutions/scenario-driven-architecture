@@ -1,0 +1,327 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/declared-step-host-provider.v1",
+  "operation": "sda-kernel-declared-step-host-provider.v1",
+  "subject": {
+    "meaning": "The graph read, write and change steps are one generic operation under their own profile ids (host-session port S4): each target's registry-resolved scheduler provider for the profile sends the host session's change the envelope {operation: <the profile id>, input} and returns the host's result envelope as the cell's outcome. The kernel reads no statement, result column or recordset.",
+    "authority": [
+      "kernel/semantic-authority/execution/host-session-port.semantic-authority.json",
+      "docs/decisions/0020-host-authority-is-served-by-a-host-selected-provider.md",
+      "governance/kernel-violation-ledger.v1.json#KV-001"
+    ],
+    "operationInput": "{profileId, input, configuration}: the cell's profile, its input and its binding configuration."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "node-host": {
+      "text": [
+        "export function host(configuration, request) { return request; }\n"
+      ]
+    },
+    "python-host": {
+      "text": [
+        "def host(configuration, request, *args, **kwargs):\n    return request\n"
+      ]
+    },
+    "java-host": {
+      "text": [
+        "package host.fixture;\nimport java.util.Map;\npublic final class SessionPort {\n  public static Object host(Map<String, Object> configuration, Map<String, Object> request, Map<String, Object> context) {\n    return request;\n  }\n}\n"
+      ]
+    },
+    "csharp-host": {
+      "text": [
+        "using System.Text.Json.Nodes;\nnamespace Host.Fixture;\npublic static class SessionPort\n{\n    public static JsonNode? Host(JsonObject configuration, JsonNode? input) => input?.DeepClone();\n}\n"
+      ]
+    }
+  },
+  "decisions": [
+    {
+      "id": "one-operation-three-profiles",
+      "question": "What distinguishes the statement-shaped read and write steps from the declared change?",
+      "ruling": "Nothing in the kernel: the registry declares the two profile ids at the declared-change adapter's module and export, so the adapter sends {operation: <its profile id>, input} to the host session's change under every profile. The statement-shaped read and write modules are deleted; a host that needs a statement declares its own provider profile (ADR-0018).",
+      "rationale": "S4: a declared change is one generic provider operation; the kernel interprets no statement, result column or recordset."
+    },
+    {
+      "id": "the-host-answers-the-request-it-received",
+      "question": "How does a vector observe what the host saw?",
+      "ruling": "The host module of each language, bound to sda-kernel-host-session-port.v1 in the vector's own provider authority, answers a request with the request it received. The vector compares the request's operation, input and configuration; the session is the host's and not compared (csharp's change executor opens its own session unless one is named).",
+      "rationale": "The envelope is the contract; the host's answer is its own."
+    },
+    {
+      "id": "the-binding-configuration-travels-on-the-change-request",
+      "question": "Where does the cell binding's configuration reach the host?",
+      "ruling": "A change sent on a session carries the cell binding's configuration unchanged as the request's configuration member (S4; host-session-request.v1). Without it a host cannot run a statement-shaped step.",
+      "rationale": "The step's statement and result column are the binding's data; the kernel hands them over and reads none."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "each-step-profile-sends-its-own-operation-to-the-host-change",
+      "purpose": "A cell bound to each of the three graph step profiles reaches the host's change with its own profile id as the operation and its input unchanged, and the host's envelope is the outcome.",
+      "directories": {
+        "host": {
+          "files": {
+            "node.host.mjs": {
+              "text": {
+                "$document": "node-host"
+              }
+            },
+            "python.host.py": {
+              "text": {
+                "$document": "python-host"
+              }
+            },
+            "java.SessionPort.java": {
+              "text": {
+                "$document": "java-host"
+              }
+            },
+            "node.provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-kernel-host-session-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": {
+                      "$directory": "host/node.host.mjs"
+                    },
+                    "providerExport": "host"
+                  }
+                ]
+              }
+            },
+            "python.provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-kernel-host-session-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": {
+                      "$directory": "host/python.host.py"
+                    },
+                    "providerExport": "host"
+                  }
+                ]
+              }
+            },
+            "java.provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-kernel-host-session-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host.fixture.SessionPort",
+                    "providerAssembly": {
+                      "$directory": "host"
+                    },
+                    "providerExport": "host"
+                  }
+                ]
+              }
+            },
+            "csharp.SessionPort.cs": {
+              "text": {
+                "$document": "csharp-host"
+              }
+            },
+            "csharp.provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-kernel-host-session-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "Host.Fixture.SessionPort",
+                    "providerAssembly": {
+                      "$directory": "host/csharp.SessionPort.cs"
+                    },
+                    "providerExport": "Host"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "keep": "providers",
+          "observe": [],
+          "expected": {
+            "value": {}
+          }
+        },
+        {
+          "input": {
+            "profileId": "sda-declared-read-graph-provider.v1"
+          },
+          "invoke": "provider",
+          "keep": "provider",
+          "expected": {
+            "value": {
+              "$native": true
+            }
+          }
+        },
+        {
+          "invoke": "call",
+          "input": {
+            "profileId": "sda-declared-read-graph-provider.v1",
+            "input": {
+              "payload": {
+                "name": "alpha"
+              }
+            },
+            "configuration": {
+              "kind": "invoke-port",
+              "portId": "p",
+              "binding": {
+                "configuration": {
+                  "statement": "probe",
+                  "resultColumn": "value"
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue.input": {
+                "operation": "sda-declared-read-graph-provider.v1",
+                "input": {
+                  "payload": {
+                    "name": "alpha"
+                  }
+                }
+              },
+              "outcomeValue.configuration": {
+                "statement": "probe",
+                "resultColumn": "value"
+              }
+            }
+          },
+          "observe": [
+            "outcomeValue.input",
+            "outcomeValue.configuration"
+          ]
+        },
+        {
+          "input": {
+            "profileId": "sda-declared-write-graph-provider.v1"
+          },
+          "invoke": "provider",
+          "keep": "provider",
+          "expected": {
+            "value": {
+              "$native": true
+            }
+          }
+        },
+        {
+          "invoke": "call",
+          "input": {
+            "profileId": "sda-declared-write-graph-provider.v1",
+            "input": {
+              "payload": {
+                "name": "alpha"
+              }
+            },
+            "configuration": {
+              "kind": "invoke-port",
+              "portId": "p",
+              "binding": {
+                "configuration": {
+                  "statement": "probe",
+                  "resultColumn": "value"
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue.input": {
+                "operation": "sda-declared-write-graph-provider.v1",
+                "input": {
+                  "payload": {
+                    "name": "alpha"
+                  }
+                }
+              },
+              "outcomeValue.configuration": {
+                "statement": "probe",
+                "resultColumn": "value"
+              }
+            }
+          },
+          "observe": [
+            "outcomeValue.input",
+            "outcomeValue.configuration"
+          ]
+        },
+        {
+          "input": {
+            "profileId": "sda-declared-change-graph-provider.v1"
+          },
+          "invoke": "provider",
+          "keep": "provider",
+          "expected": {
+            "value": {
+              "$native": true
+            }
+          }
+        },
+        {
+          "invoke": "call",
+          "input": {
+            "profileId": "sda-declared-change-graph-provider.v1",
+            "input": {
+              "payload": {
+                "name": "alpha"
+              }
+            },
+            "configuration": {
+              "kind": "invoke-port",
+              "portId": "p",
+              "binding": {
+                "configuration": {
+                  "statement": "probe",
+                  "resultColumn": "value"
+                }
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue.input": {
+                "operation": "sda-declared-change-graph-provider.v1",
+                "input": {
+                  "payload": {
+                    "name": "alpha"
+                  }
+                }
+              },
+              "outcomeValue.configuration": {
+                "statement": "probe",
+                "resultColumn": "value"
+              }
+            }
+          },
+          "observe": [
+            "outcomeValue.input",
+            "outcomeValue.configuration"
+          ]
+        }
+      ]
+    }
+  ]
+}

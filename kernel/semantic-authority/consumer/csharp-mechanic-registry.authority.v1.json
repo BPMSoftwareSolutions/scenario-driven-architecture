@@ -60,8 +60,15 @@
     {
       "providerProfileId": "sda-declared-read-graph-provider.v1",
       "effectClassification": "effect",
-      "providerModule": "Graph/SemanticExecutionGraphDeclaredReadProvider.cs",
-      "providerExport": "CreateDeclaredReadProvider",
+      "providerModule": "Graph/SemanticExecutionGraphDeclaredChangeProvider.cs",
+      "providerExport": "CreateDeclaredChangeProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-declared-write-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "Graph/SemanticExecutionGraphDeclaredChangeProvider.cs",
+      "providerExport": "CreateDeclaredChangeProvider",
       "factory": true
     },
     {

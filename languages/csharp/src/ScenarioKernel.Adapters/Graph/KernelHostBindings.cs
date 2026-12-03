@@ -26,8 +26,6 @@ public sealed class KernelHostBindings
 {
     public JsonObject? Metadata { get; init; }
 
-    public Func<string, JsonNode?, DeclaredReadResult>? ReadQuery { get; init; }
-
     public DeclaredChangeExecution? ExecuteDeclaredChange { get; init; }
 
     public Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>? InvokePlatformEffect { get; init; }

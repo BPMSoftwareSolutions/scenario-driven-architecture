@@ -20,10 +20,11 @@ export async function resolveHostSession({ sdaRoot, providerAuthorityPath } = {}
   const context = { sdaRoot, ...(providerAuthorityPath ? { providerAuthorityPath } : {}) };
   const resolved = await resolvePlatformBinding({ platformCapabilityId: HOST_SESSION_PORT_ID }, context);
   const configuration = resolved?.entry.configuration ?? {};
-  const send = (operation, session, input) => {
+  const send = (operation, session, input, changeConfiguration) => {
     if (resolved === null) throw coded('HOST_SESSION_PORT_NOT_BOUND:' + operation);
     const request = { operation, ...(session === undefined ? {} : { session }) };
     if (input !== undefined && input !== null) request.input = structuredClone(input);
+    if (changeConfiguration !== undefined && changeConfiguration !== null) request.configuration = structuredClone(changeConfiguration);
     return resolved.mechanic(structuredClone(configuration), request, { ...context });
   };
   return hostSession(send);
@@ -49,8 +50,8 @@ export function hostSession(send) {
     },
     // A declared change on the session: the generic operation envelope in, the
     // provider's result envelope out, unchanged (S4).
-    async change(session, envelope) {
-      const result = await send('change', session, envelope);
+    async change(session, envelope, configuration) {
+      const result = await send('change', session, envelope, configuration);
       if (!object(result)) throw coded('HOST_SESSION_RESULT_INVALID:change');
       return result;
     },
