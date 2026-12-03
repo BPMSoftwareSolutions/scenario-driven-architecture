@@ -50,10 +50,8 @@
       "steps": [
         {
           "input": {
-            "binding": {
-              "providerConfiguration": {
-                "target": "host-owned"
-              }
+            "configuration": {
+              "target": "host-owned"
             },
             "operation": "apply",
             "input": {
@@ -64,16 +62,18 @@
                 }
               }
             },
-            "host": {
-              "answer": {
-                "outcomeValue": {
-                  "contractId": "change-receipt.v1",
-                  "changeId": "change-1",
-                  "disposition": "COMMITTED"
-                },
-                "classification": "effect"
+            "host": [
+              {
+                "value": {
+                  "outcomeValue": {
+                    "contractId": "change-receipt.v1",
+                    "changeId": "change-1",
+                    "disposition": "COMMITTED"
+                  },
+                  "classification": "effect"
+                }
               }
-            }
+            ]
           },
           "expected": {
             "value": {
@@ -82,21 +82,27 @@
                 "changeId": "change-1",
                 "disposition": "COMMITTED"
               },
-              "classification": "effect",
-              "envelope": {
-                "operation": "apply",
-                "input": {
-                  "change": {
-                    "id": "change-1",
-                    "fields": {
-                      "a": 1
+              "classification": "effect"
+            },
+            "calls": {
+              "host": [
+                [
+                  {
+                    "target": "host-owned"
+                  },
+                  {
+                    "operation": "apply",
+                    "input": {
+                      "change": {
+                        "id": "change-1",
+                        "fields": {
+                          "a": 1
+                        }
+                      }
                     }
                   }
-                }
-              },
-              "providerConfiguration": {
-                "target": "host-owned"
-              }
+                ]
+              ]
             }
           }
         }
@@ -108,10 +114,8 @@
       "steps": [
         {
           "input": {
-            "binding": {
-              "providerConfiguration": {
-                "grantExecuteOn": "not-a-list"
-              }
+            "configuration": {
+              "grantExecuteOn": "not-a-list"
             },
             "operation": "apply",
             "input": {
@@ -119,16 +123,18 @@
                 "id": "change-1"
               }
             },
-            "host": {
-              "answer": {
-                "outcomeValue": {
-                  "contractId": "change-receipt.v1",
-                  "changeId": "change-1",
-                  "disposition": "COMMITTED"
-                },
-                "classification": "effect"
+            "host": [
+              {
+                "value": {
+                  "outcomeValue": {
+                    "contractId": "change-receipt.v1",
+                    "changeId": "change-1",
+                    "disposition": "COMMITTED"
+                  },
+                  "classification": "effect"
+                }
               }
-            }
+            ]
           },
           "expected": {
             "value": {
@@ -137,18 +143,24 @@
                 "changeId": "change-1",
                 "disposition": "COMMITTED"
               },
-              "classification": "effect",
-              "envelope": {
-                "operation": "apply",
-                "input": {
-                  "change": {
-                    "id": "change-1"
+              "classification": "effect"
+            },
+            "calls": {
+              "host": [
+                [
+                  {
+                    "grantExecuteOn": "not-a-list"
+                  },
+                  {
+                    "operation": "apply",
+                    "input": {
+                      "change": {
+                        "id": "change-1"
+                      }
+                    }
                   }
-                }
-              },
-              "providerConfiguration": {
-                "grantExecuteOn": "not-a-list"
-              }
+                ]
+              ]
             }
           }
         }
@@ -160,9 +172,7 @@
       "steps": [
         {
           "input": {
-            "binding": {
-              "providerConfiguration": {}
-            },
+            "configuration": {},
             "operation": "apply",
             "input": {
               "anything": [
@@ -171,16 +181,18 @@
                 "reads"
               ]
             },
-            "host": {
-              "answer": {
-                "outcomeValue": {
-                  "contractId": "change-receipt.v1",
-                  "changeId": "change-1",
-                  "disposition": "COMMITTED"
-                },
-                "classification": "effect"
+            "host": [
+              {
+                "value": {
+                  "outcomeValue": {
+                    "contractId": "change-receipt.v1",
+                    "changeId": "change-1",
+                    "disposition": "COMMITTED"
+                  },
+                  "classification": "effect"
+                }
               }
-            }
+            ]
           },
           "expected": {
             "value": {
@@ -189,18 +201,24 @@
                 "changeId": "change-1",
                 "disposition": "COMMITTED"
               },
-              "classification": "effect",
-              "envelope": {
-                "operation": "apply",
-                "input": {
-                  "anything": [
-                    "the",
-                    "host",
-                    "reads"
-                  ]
-                }
-              },
-              "providerConfiguration": {}
+              "classification": "effect"
+            },
+            "calls": {
+              "host": [
+                [
+                  {},
+                  {
+                    "operation": "apply",
+                    "input": {
+                      "anything": [
+                        "the",
+                        "host",
+                        "reads"
+                      ]
+                    }
+                  }
+                ]
+              ]
             }
           }
         }
@@ -212,35 +230,41 @@
       "steps": [
         {
           "input": {
-            "binding": {
-              "providerConfiguration": {}
-            },
+            "configuration": {},
             "operation": "apply",
             "input": {
               "change": {
                 "id": "change-2"
               }
             },
-            "host": {
-              "answer": {
-                "outcomeValue": "applied",
-                "classification": "effect"
+            "host": [
+              {
+                "value": {
+                  "outcomeValue": "applied",
+                  "classification": "effect"
+                }
               }
-            }
+            ]
           },
           "expected": {
             "value": {
               "outcomeValue": "applied",
-              "classification": "effect",
-              "envelope": {
-                "operation": "apply",
-                "input": {
-                  "change": {
-                    "id": "change-2"
+              "classification": "effect"
+            },
+            "calls": {
+              "host": [
+                [
+                  {},
+                  {
+                    "operation": "apply",
+                    "input": {
+                      "change": {
+                        "id": "change-2"
+                      }
+                    }
                   }
-                }
-              },
-              "providerConfiguration": {}
+                ]
+              ]
             }
           }
         }
@@ -252,24 +276,24 @@
       "steps": [
         {
           "input": {
-            "binding": {
-              "providerConfiguration": {}
-            },
+            "configuration": {},
             "operation": "apply",
             "input": {
               "change": {
                 "id": "change-3"
               }
             },
-            "host": {
-              "refusal": {
-                "code": "HOST_CHANGE_REJECTED",
-                "message": "HOST_CHANGE_REJECTED: the host declined the change",
-                "details": {
-                  "reason": "declined"
+            "host": [
+              {
+                "refusal": {
+                  "code": "HOST_CHANGE_REJECTED",
+                  "message": "HOST_CHANGE_REJECTED: the host declined the change",
+                  "details": {
+                    "reason": "declined"
+                  }
                 }
               }
-            }
+            ]
           },
           "expected": {
             "refusal": {
@@ -277,6 +301,21 @@
               "details": {
                 "reason": "declined"
               }
+            },
+            "calls": {
+              "host": [
+                [
+                  {},
+                  {
+                    "operation": "apply",
+                    "input": {
+                      "change": {
+                        "id": "change-3"
+                      }
+                    }
+                  }
+                ]
+              ]
             }
           }
         }

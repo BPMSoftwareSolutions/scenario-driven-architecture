@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/host-session-request.v1.schema.json",
+  "title": "SDA Host Session Request v1",
+  "description": "Provider contract: one operation on the session the host binds to sda-kernel-host-session-port.v1. open begins one envelope's work and answers its session; read carries a declared-read-request.v1 and answers a declared-read-result.v1; change carries the generic operation envelope {operation, input} of a declared change and answers the provider's result envelope unchanged; settle ends the envelope's work on its session, the host reverting whatever it holds for it; close releases the provider's own resources when the kernel's loop ends. The kernel names no source, credential, transaction, statement or change kind: how a host opens, pins, reads, changes, reverts and closes its session is the provider's.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["operation"],
+  "properties": {
+    "operation": { "enum": ["open", "read", "change", "settle", "close"] },
+    "session": { "type": "string", "minLength": 1 },
+    "input": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "operation": { "enum": ["read", "change", "settle"] } } },
+      "then": { "required": ["session"] }
+    },
+    {
+      "if": { "properties": { "operation": { "enum": ["read", "change"] } } },
+      "then": { "required": ["input"] }
+    },
+    {
+      "if": { "properties": { "operation": { "enum": ["open", "close"] } } },
+      "then": { "not": { "anyOf": [{ "required": ["session"] }, { "required": ["input"] }] } }
+    }
+  ]
+}

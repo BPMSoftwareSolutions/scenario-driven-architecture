@@ -13,6 +13,8 @@ import { admitDeliveryObservation } from './delivery-observation.mjs';
 import { HOST_INVOCATION_REQUEST_SCHEMA, admitBySchema, admitDeliveryCrossings, admitDetachedRequest, deliveryScope }
   from './delivery-scope.mjs';
 import { scenarioOutput } from '../../../runtimes/node/scenario-output.mjs';
+import { Readable } from 'node:stream';
+import { SDA_KERNEL_ROOT } from './runtime-configuration.mjs';
 
 export const MAXIMUM_RESIDENT_LINE_BYTES = 8 * 1024 * 1024;
 
@@ -476,4 +478,33 @@ export async function runResidentDelivery({ stdin, stdout, executeEnvelope, time
     catch (error) { if ((exitCode ?? 0) === 0) exitCode = error.exitCode ?? 4; }
   }
   return exitCode ?? 0;
+}
+
+// The resident loop over a host session (S5, S6): the loop owns the framing, the
+// admission and the refusal envelopes; each envelope's work runs on its own
+// session opened and settled around it, and the loop's end releases the
+// provider. A refusal that carries an exit code ends the loop with it, after its
+// failed line (the host marks it fatal by the code); any other refusal fails
+// that envelope alone. `executor` is the delivery's work on the opened session.
+export function serveResidentSession({ stdin, stdout, timeoutMs = 600000, executor, session, ...bounds }) {
+  const executeEnvelope = async envelope => {
+    const handle = await session.open();
+    try { return await executor(envelope, handle); }
+    catch (error) {
+      if (Number.isInteger(error?.exitCode)) error.fatal = true;
+      throw error;
+    } finally { await session.settle(handle); }
+  };
+  return runResidentDelivery({ stdin, stdout, timeoutMs, executeEnvelope, teardown: () => session.close(),
+    sdaRoot: SDA_KERNEL_ROOT, ...bounds });
+}
+
+// The loop's receipt at the JSON boundary: its exit, everything it wrote, and
+// each written line parsed.
+export async function residentSessionReceipt(stdinText, timeoutMs, executor, session) {
+  const written = [];
+  const exit = await serveResidentSession({ stdin: Readable.from([Buffer.from(stdinText ?? '', 'utf8')]),
+    stdout: { write: text => { written.push(text); return true; } }, timeoutMs: timeoutMs ?? undefined, executor, session });
+  const stdout = written.join('');
+  return { exit, stdout, lines: stdout.split('\n').filter(line => line.length > 0).map(line => JSON.parse(line)) };
 }

@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { observationBounds } from './observation-channel.mjs';
+import { admitBySchema } from './delivery-scope.mjs';
 
 // Boot configuration: the delivery's own database ground. This is resolver (0)
 // boot config (docs/transistor-model.md corollary 2), not declared capability
@@ -15,6 +16,7 @@ import { observationBounds } from './observation-channel.mjs';
 // configuration; the key stays in the OS keystore. The kernel resolves its own
 // root from this module's location.
 export const SDA_KERNEL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+const RETIRED_MEMBERS_SCHEMA = 'kernel/schemas/sda-kernel-runtime-configuration-retired-members.v1.schema.json';
 export const DEFAULT_CONNECTION_CREDENTIAL_REFERENCE = 'DB_CONNECTION_STRING';
 export const DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR = '%LOCALAPPDATA%\\sfx\\vault';
 export const DEFAULT_CREDENTIAL_VAULT_MAXIMUM_SECRET_BYTES = 8192;
@@ -68,26 +70,21 @@ export async function readRuntimeConfiguration(configurationFile) {
   const declared = JSON.parse(await fs.readFile(configFile, 'utf8'));
   if (declared === null || typeof declared !== 'object' || Array.isArray(declared)) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
   if (declared.configurationType !== 'sfx-database-memory-runtime.v1') throw new Error('RUNTIME_CONFIGURATION_REJECTED');
-  if (declared.connectionEnvironmentVariable !== undefined) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
+  // The retired members (the connection environment variable, and every data
+  // source, credential, row limit and change mode: ADR-0020) refuse the file.
+  admitBySchema(SDA_KERNEL_ROOT, RETIRED_MEMBERS_SCHEMA, declared, 'RUNTIME_CONFIGURATION_REJECTED');
   const config = readKernelBootConfiguration();
   if (typeof declared.sdaRoot === 'string') config.sdaRoot = path.resolve(path.dirname(configFile), declared.sdaRoot);
-  if (typeof declared.connectionCredentialReference === 'string' && declared.connectionCredentialReference.length > 0) {
-    config.connectionCredentialReference = declared.connectionCredentialReference;
-  }
   config.credentialVault = credentialVaultConfiguration(declared);
   if (typeof declared.providerAuthorityPath === 'string' && declared.providerAuthorityPath.length > 0) {
     config.providerAuthorityPath = path.resolve(path.dirname(configFile), declared.providerAuthorityPath);
   }
   // The read bounds are integers, as every kernel reads them; anything else
   // refuses the file.
-  for (const key of ['queryRowLimit', 'requestTimeoutMs']) {
+  for (const key of ['requestTimeoutMs']) {
     if (declared[key] === undefined) continue;
     if (!Number.isInteger(declared[key])) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
     config[key] = declared[key];
-  }
-  if (declared.declaredChangeMode !== undefined) {
-    if (!['preflight', 'install'].includes(declared.declaredChangeMode)) throw new Error('DECLARED_CHANGE_RUNNER_MODE_INVALID');
-    config.declaredChangeMode = declared.declaredChangeMode;
   }
   if (declared.observation !== undefined) config.observation = observationBounds(declared.observation);
   if (declared.resident !== undefined) config.resident = residentBounds(declared.resident);

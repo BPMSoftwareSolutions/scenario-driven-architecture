@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/sda-kernel-runtime-configuration-retired-members.v1.schema.json",
+  "title": "SDA Kernel Boot Configuration, Retired Members v1",
+  "description": "The members a kernel's boot configuration file no longer carries. A file that names one is refused whole with RUNTIME_CONFIGURATION_REJECTED, never honored or defaulted: which source answers a read, with what credential, row limit or change mode, is the host provider's own configuration (ADR-0020). Each kernel admits the file against this document before it reads any member.",
+  "type": "object",
+  "not": {
+    "anyOf": [
+      { "required": ["connectionEnvironmentVariable"] },
+      { "required": ["connectionCredentialReference"] },
+      { "required": ["connectionString"] },
+      { "required": ["dataSource"] },
+      { "required": ["queryRowLimit"] },
+      { "required": ["declaredChangeMode"] }
+    ]
+  }
+}

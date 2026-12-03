@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/host-session-result.v1.schema.json",
+  "title": "SDA Host Session Result v1",
+  "description": "Provider contract: the result of one host-session operation. open answers {session}, the name every later operation on that envelope's work carries; read answers a declared-read-result.v1; change answers the host's result envelope, which the kernel maps unchanged; settle and close answer nothing the kernel reads. A failure is the generic failure envelope {code, message, details?}; a failure that carries an exitCode ends a resident loop with it after its failed line, and any other failure fails that envelope alone.",
+  "oneOf": [
+    {
+      "title": "open",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session"],
+      "properties": { "session": { "type": "string", "minLength": 1 } }
+    },
+    { "title": "read", "$ref": "declared-read-result.v1.schema.json" },
+    {
+      "title": "change",
+      "type": "object",
+      "required": ["outcomeValue"],
+      "properties": { "outcomeValue": {} }
+    },
+    { "title": "settle or close", "type": "null" }
+  ]
+}

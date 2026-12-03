@@ -1,0 +1,89 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "node",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-resident-session.v1",
+      "effectClassification": "effect",
+      "providerModule": "src/kernel/bootstrap/resident-delivery.mjs",
+      "providerExport": "residentSessionReceipt",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "stdin"
+        },
+        {
+          "from": "input",
+          "path": "timeoutMs"
+        },
+        {
+          "stub": {
+            "id": "executor",
+            "async": true,
+            "answers": {
+              "from": "input",
+              "path": "executor"
+            }
+          }
+        },
+        {
+          "stub": {
+            "id": "session",
+            "members": {
+              "open": {
+                "async": true,
+                "answers": [
+                  {
+                    "value": "s"
+                  }
+                ]
+              },
+              "settle": {
+                "async": true,
+                "answers": [
+                  {}
+                ]
+              },
+              "close": {
+                "async": true,
+                "answers": [
+                  {}
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-declared-change-dispatch.v1",
+      "effectClassification": "effect",
+      "providerModule": "src/kernel/bootstrap/host-session.mjs",
+      "providerExport": "dispatchDeclaredChange",
+      "arguments": [
+        {
+          "stub": {
+            "id": "host",
+            "async": true,
+            "answers": {
+              "from": "input",
+              "path": "host"
+            }
+          }
+        },
+        {
+          "from": "input",
+          "path": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "operation"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
+    }
+  ]
+}

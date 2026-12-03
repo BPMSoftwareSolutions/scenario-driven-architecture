@@ -1,0 +1,61 @@
+{
+  "semanticAuthorityId": "execution.host-session-port.v1",
+  "title": "Host Session Port",
+  "kernelSpecification": "scenario-kernel.v1",
+  "appliesTo": {
+    "contracts": [
+      "host-session-request.v1",
+      "host-session-result.v1"
+    ],
+    "port": "sda-kernel-host-session-port.v1",
+    "records": "The session a delivery's work runs on: its reads, its declared changes and the lifetime the resident loop gives each envelope.",
+    "producers": [
+      "csharp",
+      "node",
+      "python",
+      "java"
+    ]
+  },
+  "law": "ADR-0016, ADR-0019 sections 1, 3 and 7, ADR-0020, KV-001's exit: the delivery's session is a host provider. The kernel owns the port identity and the envelopes, never the connection, the credential, the pin, the statement or the transaction.",
+  "rule": {
+    "binding": "The host binds sda-kernel-host-session-port.v1 in its provider authority with an eventPorts entry exactly as it binds sda-kernel-declared-read-port.v1: platformCapabilityId, kind direct, invocation configuration, providerModule, providerExport, and providerAssembly, providerModuleRoot or credentialPointers as for any port. No built-in registry binds it.",
+    "operation": "One invocation per session operation through the generic port signature (configuration, input, context): configuration the binding's declared configuration or {}, input a host-session-request.v1 {operation, session?, input?}, and context carrying the delivery's sdaRoot and providerAuthorityPath. The provider returns a host-session-result.v1.",
+    "rules": [
+      {
+        "ruleId": "S1.binding",
+        "statement": "The kernel resolves the provider the host binds to the port through the generic resolver, with the binding's declared configuration passed unchanged ({} when it declares none). With nothing bound, every session operation refuses HOST_SESSION_PORT_NOT_BOUND:<operation>: the kernel has no built-in session, no connection of its own and no fallback."
+      },
+      {
+        "ruleId": "S2.open",
+        "statement": "open begins one envelope's work and answers {session}, a non-empty name that every later operation on that work carries. An answer without one is refused HOST_SESSION_RESULT_INVALID:open. One envelope in flight holds one session; tagged envelopes in flight hold one each."
+      },
+      {
+        "ruleId": "S3.read",
+        "statement": "read carries the declared-read-request.v1 of the read as its input and answers a declared-read-result.v1, whose identity fields are the identity of the authority assembled from them (declared-read port D6). A result that is not an object with a recordsets array is refused DECLARED_READ_RESULT_INVALID:<readId>. Which source answers, under which pin, is the provider's."
+      },
+      {
+        "ruleId": "S4.change",
+        "statement": "A declared change is one generic provider operation: the provider the cell's binding names receives exactly {operation, input} under the binding's own configuration, handed to it unchanged, and its result envelope is the call's result unchanged, whatever its outcomeValue; a provider failure is the call's refusal with its code and details. The kernel interprets no change kind, receipt shape, transaction, SQL grant or database identity. A change sent on a session is the same envelope as the operation input of a request with operation change."
+      },
+      {
+        "ruleId": "S5.lifetime",
+        "statement": "A resident loop opens one session around each envelope's work and settles it when the work ends, whatever its outcome: the host reverts whatever it holds for that work. close is sent once, when the loop ends, whatever its exit, and releases the provider's own resources. A refusal that carries an exitCode ends the loop with that exit code after its failed line; any other refusal fails that envelope alone and the loop serves the next."
+      },
+      {
+        "ruleId": "S6.framing",
+        "statement": "The resident loop keeps only generic framing over the session: one closed sfx-command-delivery.v1 envelope per UTF-8 line (a CR before the LF, a first-line byte-order mark and whitespace-only lines are not part of an envelope), a line bound of 8 MiB (INPUT_TOO_LARGE), the transport's tagged envelope ids, the per-envelope timeout (DELIVERY_TIMEOUT, session torn down, exit 4) and the admission and refusal envelopes (DELIVERY_PROTOCOL_REJECTED). Held by conformance/suites/resident-session-envelopes.v1.json."
+      },
+      {
+        "ruleId": "S7.failure",
+        "statement": "A provider failure fails the operation that invoked the port, through the same failure mapping as any port."
+      }
+    ]
+  },
+  "rationale": "A delivery's session is host provider semantics: how a source is connected, pinned, impersonated, read, changed and reverted is the host's. The kernel's declared-read port already makes the reads one generic operation; this port is the same boundary for the lifetime the resident loop needs and for the declared change, so no SQL session, lease, statement or grant exists in the kernel.",
+  "enforcement": {
+    "structural": "kernel/schemas/host-session-request.v1.schema.json and kernel/schemas/host-session-result.v1.schema.json are the operation's contracts.",
+    "semantic": "conformance/suites/resident-session-envelopes.v1.json holds S5 and S6 in every kernel; conformance/suites/declared-change-host-provider.v1.json holds S4."
+  },
+  "request": "governance/kernel-violation-ledger.v1.json#KV-001",
+  "status": "admitted 2026-12-02 (KV-001 boot conversion); csharp, node, python and java embody the resident loop and the declared-change dispatch; the kernels' entries still run their own SQL session until the deletions of KV-001 land"
+}
