@@ -102,39 +102,6 @@ func TestMechanicProviderContinuesCollectionOccurrences(t *testing.T) {
 	}
 }
 
-func TestDeclaredReadProviderExecutesDeclaredStatement(t *testing.T) {
-	var observedOptions map[string]any
-	provider := platform.CreateDeclaredReadProvider(map[string]any{
-		"readQuery": func(statement string, options map[string]any) (map[string]any, error) {
-			observedOptions = options
-			return map[string]any{"truncated": false, "recordsets": []any{[]any{map[string]any{"graph_source": `{"answer":42}`}}}}, nil
-		},
-	})
-	outcome, err := provider(map[string]any{"payload": map[string]any{"name": "alpha"}}, platform.GraphExecutionContext{
-		CellID: "cell:read",
-		Configuration: map[string]any{
-			"kind": "invoke-port", "portId": "p",
-			"binding": map[string]any{"configuration": map[string]any{"statement": "SELECT graph_source", "resultColumn": "graph_source"}},
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(outcome.OutcomeValue, map[string]any{"answer": float64(42)}) {
-		t.Fatalf("outcome: %#v", outcome.OutcomeValue)
-	}
-	if observedOptions["rowLimit"] != 1 || observedOptions["retainObjects"] != false {
-		t.Fatalf("options: %#v", observedOptions)
-	}
-	if observedOptions["input"] == nil {
-		t.Fatalf("input option missing")
-	}
-
-	if _, err := provider(map[string]any{}, platform.GraphExecutionContext{CellID: "cell:empty", Configuration: map[string]any{}}); err == nil || !strings.Contains(err.Error(), "DECLARED_READ_STATEMENT_MISSING") {
-		t.Fatalf("missing statement: %v", err)
-	}
-}
-
 func TestPlatformEffectProviderDispatchesHostEffect(t *testing.T) {
 	provider := platform.CreatePlatformEffectProvider(map[string]any{
 		"effects": map[string]any{

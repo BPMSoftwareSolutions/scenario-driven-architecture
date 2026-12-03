@@ -138,7 +138,6 @@ public static class MechanicRegistry
         || parameterType == typeof(CarrierContext)
         || parameterType == typeof(Action<JsonObject>)
         || parameterType == typeof(DeclaredChangeExecution)
-        || parameterType == typeof(Func<string, JsonNode?, DeclaredReadResult>)
         || parameterType == typeof(Func<string, JsonObject, JsonNode?, JsonObject?, JsonNode?>)
         || parameterType == typeof(Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>)
         || parameterType == typeof(Func<string, string, CancellationToken, ValueTask<JsonObject?>>)
@@ -365,8 +364,6 @@ public static class MechanicRegistry
                 arguments[index] = bindings?.ExecuteDeclaredChange;
             else if (parameterType == typeof(GraphBindingProjector))
                 arguments[index] = null;
-            else if (parameterType == typeof(Func<string, JsonNode?, DeclaredReadResult>))
-                arguments[index] = bindings?.ReadQuery;
             else if (parameterType == typeof(Action<JsonObject>))
                 arguments[index] = bindings?.ObservationSink;
             else if (parameterType == typeof(BuiltInDeclaredRead))
