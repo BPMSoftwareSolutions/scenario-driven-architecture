@@ -14,14 +14,6 @@ from scenario_kernel.adapters import (
 from scenario_kernel.platform.execution_graph import GraphExecutionContext
 
 
-def test_pure_mechanic_provider_passes_a_cell_with_no_configuration_through() -> None:
-    # The path and object expressions are held by value-graph-cell-outcome.v1; the identity cell is a divergence
-    # that suite records (node refuses an undeclared mechanic), so it stays a guard here.
-    provider = create_mechanic_provider()
-    identity = provider({"kept": True}, GraphExecutionContext("g", "cell:identity", "e", "re", None, None))
-    assert identity["outcomeValue"] == {"kept": True}  # type: ignore[index]
-
-
 def test_platform_effect_provider_dispatches_the_declared_effect_port() -> None:
     provider = create_platform_effect_provider({
         "effects": {"sda-governed-http-exchange-port.v1": lambda configuration, input_value, options, effect_context: {"observed": input_value}}

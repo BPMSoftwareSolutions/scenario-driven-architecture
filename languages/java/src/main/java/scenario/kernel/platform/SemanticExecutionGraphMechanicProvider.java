@@ -53,7 +53,11 @@ public final class SemanticExecutionGraphMechanicProvider {
                 }
                 return new SemanticExecutionGraphScheduler.ProviderOutcome(outcomeValue, null, null);
             }
-            return new SemanticExecutionGraphScheduler.ProviderOutcome(input, "VALUE", null);
+            // Only the declared identity authority passes the carrier through; any other mechanic is undeclared.
+            if ("mechanic:identity.v1".equals(context.authorityId())) {
+                return new SemanticExecutionGraphScheduler.ProviderOutcome(input, "VALUE", null);
+            }
+            throw new IllegalStateException("UNDECLARED_EXECUTION_MECHANIC: '" + context.cellId() + "'");
         };
     }
 

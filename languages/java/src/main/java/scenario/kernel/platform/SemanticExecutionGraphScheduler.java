@@ -141,8 +141,29 @@ public final class SemanticExecutionGraphScheduler {
         String executionKind,
         Object decompositionInput,
         String iterationId,
-        EffectSink effectSink
+        EffectSink effectSink,
+        String authorityId
     ) {
+        public ExecutionContext(
+            String graphId,
+            String cellId,
+            String cellExecutionId,
+            String rootExecutionId,
+            String providerProfileId,
+            Map<String, Object> configuration,
+            String primitiveProfileId,
+            Object rootInput,
+            Integer foldIndex,
+            String altitude,
+            String executionKind,
+            Object decompositionInput,
+            String iterationId,
+            EffectSink effectSink
+        ) {
+            this(graphId, cellId, cellExecutionId, rootExecutionId, providerProfileId, configuration, primitiveProfileId,
+                rootInput, foldIndex, altitude, executionKind, decompositionInput, iterationId, effectSink, null);
+        }
+
         public ExecutionContext(
             String graphId,
             String cellId,
@@ -155,7 +176,7 @@ public final class SemanticExecutionGraphScheduler {
             Integer foldIndex
         ) {
             this(graphId, cellId, cellExecutionId, rootExecutionId, providerProfileId, configuration, primitiveProfileId,
-                rootInput, foldIndex, null, null, null, null, null);
+                rootInput, foldIndex, null, null, null, null, null, null);
         }
 
         public Object invokePhysicalEffect(String requestedProfileId, Object effectInput, Effect effect) throws Exception {
@@ -951,7 +972,7 @@ public final class SemanticExecutionGraphScheduler {
             execution.get("configuration") instanceof Map<?, ?> raw ? object(raw) : null,
             nullableText(execution.get("primitiveProfileId")), scenarioRoot, null,
             nullableText(cell.get("altitude")), nullableText(execution.get("kind")),
-            decompositionInput, token.iterationId(), effectiveOptions.effectSink());
+            decompositionInput, token.iterationId(), effectiveOptions.effectSink(), nullableText(execution.get("authorityId")));
         return new PreparedCell(cell, executionId, profile, invocationInput, provider, context, null);
     }
 
@@ -1536,7 +1557,7 @@ public final class SemanticExecutionGraphScheduler {
             execution.get("configuration") instanceof Map<?, ?> raw ? object(raw) : null,
             nullableText(execution.get("primitiveProfileId")), scenarioRoot, null,
             nullableText(cell.get("altitude")), nullableText(execution.get("kind")),
-            decompositionInput, token.iterationId(), effectiveOptions.effectSink());
+            decompositionInput, token.iterationId(), effectiveOptions.effectSink(), nullableText(execution.get("authorityId")));
         if (provider == null && "junction".equals(text(execution.get("kind")))
             && "junction:boolean-selection.v1".equals(text(execution.get("authorityId")))) {
             return new Executed(new ProviderOutcome(token.input(), truthy(token.input()) ? "TRUE" : "FALSE", "completed"), profile);
@@ -1591,7 +1612,7 @@ public final class SemanticExecutionGraphScheduler {
                 text(graph.get("graphId")), text(cell.get("cellId")), cellExecutionId, rootExecutionId, profile,
                 configuration, nullableText(execution.get("primitiveProfileId")), scenarioRoot, index,
                 nullableText(cell.get("altitude")), nullableText(execution.get("kind")),
-                null, null, effectiveOptions.effectSink());
+                null, null, effectiveOptions.effectSink(), nullableText(execution.get("authorityId")));
             results.add(providerOutcome(provider.execute(items.get(index), context), cell).outcomeValue());
         }
         return new Executed(new ProviderOutcome(results, "SUCCESS", "completed"), profile);
