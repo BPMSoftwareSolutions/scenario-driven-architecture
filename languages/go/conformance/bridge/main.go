@@ -59,7 +59,7 @@ var exports = map[string]any{
 	"platform.NewGraphConsumerHost":                          platform.NewGraphConsumerHost,
 	"bytes.NewBufferString":                                  bytes.NewBufferString,
 	"math.Pi":                                                math.Pi,
-	"platform.ValueCellOutcome":                              platform.ValueCellOutcome,
+	"platform.CreateMechanicProvider":                        platform.CreateMechanicProvider,
 	"platform.NewSemanticContractCatalogAdmission":           platform.NewSemanticContractCatalogAdmission,
 	"platform.LoadMemoryScenarioDocument":                    platform.LoadMemoryScenarioDocument,
 	"platform.SettlementOutcomeEnvelope":                     platform.SettlementOutcomeEnvelope,
@@ -106,7 +106,21 @@ type clockDeclaration struct {
 	Reads    string          `json:"reads"`
 }
 
+// selection names a member of the step's input or of the vector's configuration.
+type selection struct {
+	From string  `json:"from"`
+	Path *string `json:"path"`
+}
+
+// typedDeclaration is a typed value declared as data: it becomes the native value of the
+// parameter's own type through its JSON form, a member the value omits taking its zero value.
+type typedDeclaration struct {
+	value any
+}
+
 type argument struct {
+	Declared     *selection                  `json:"declared"`
+	Typed        *selection                  `json:"typed"`
 	From         string                      `json:"from"`
 	Path         *string                     `json:"path"`
 	Literal      json.RawMessage             `json:"literal"`
@@ -1214,6 +1228,25 @@ func argumentsOf(declared *[]argument, request any, fallback string, owner opera
 	values := make([]any, 0, len(specs))
 	for _, spec := range specs {
 		switch {
+		case spec.Declared != nil:
+			// A collaborator the suite declares as data: the selected member is itself an argument.
+			encoded, err := json.Marshal(selectFrom(request, spec.Declared.From, spec.Declared.Path))
+			if err != nil {
+				return nil, err
+			}
+			var declaredArgument argument
+			if err := json.Unmarshal(encoded, &declaredArgument); err != nil {
+				return nil, &fault{"ARGUMENT_NOT_CONVERTIBLE", owner.ProviderProfileID + ": a declared argument is not an argument: " + err.Error()}
+			}
+			built, err := argumentsOf(&[]argument{declaredArgument}, request, "", owner, collaborators)
+			if err != nil {
+				return nil, err
+			}
+			values = append(values, built...)
+			continue
+		case spec.Typed != nil:
+			values = append(values, typedDeclaration{value: selectFrom(request, spec.Typed.From, spec.Typed.Path)})
+			continue
 		case spec.Object != nil:
 			bag := &collaborator{kind: "object", id: "object", fields: map[string]any{}}
 			for member, declared := range spec.Object {
@@ -1708,6 +1741,19 @@ func convertCollaborator(declared *collaborator, parameter reflect.Type, index i
 // converted, a cancellation context as a func() bool where the parameter is one, a
 // value assignable as it is, or a whole number as an integer.
 func nativeFor(argument any, parameter reflect.Type, index int, operationID string) (reflect.Value, error) {
+	if declared, isTyped := argument.(typedDeclaration); isTyped {
+		// An interface parameter takes the plain decoded JSON (map[string]any, []any); a struct its members.
+		if parameter.Kind() == reflect.Interface && parameter.NumMethod() == 0 {
+			if plain := generic(declared.value); plain != nil {
+				return reflect.ValueOf(plain), nil
+			}
+			return reflect.Zero(parameter), nil
+		}
+		if parameter.Kind() != reflect.Struct {
+			return reflect.Value{}, &fault{"ARGUMENT_NOT_CONVERTIBLE", fmt.Sprintf("%s: typed argument %d to %s", operationID, index, parameter)}
+		}
+		return typed(generic(declared.value), parameter)
+	}
 	if declared, isCollaborator := argument.(*collaborator); isCollaborator {
 		return convertCollaborator(declared, parameter, index, operationID)
 	}

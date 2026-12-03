@@ -320,6 +320,20 @@
           "path": "right"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-typed-context.v1",
+      "effectClassification": "observation",
+      "providerModule": "globalThis",
+      "providerExport": "Object",
+      "arguments": [
+        {
+          "typed": {
+            "from": "input",
+            "path": "context"
+          }
+        }
+      ]
     }
   ]
 }

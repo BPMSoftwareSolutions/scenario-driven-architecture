@@ -38,13 +38,3 @@ export function createMechanicProvider() {
     throw new Error(`UNDECLARED_EXECUTION_MECHANIC: '${String(context?.cellId)}'`);
   };
 }
-
-// The value one value-graph cell answers for its declared expression, over the
-// cell's input and the root input: the provider the scheduler invokes, called
-// once on a fresh cell whose binding carries the expression as a realized graph
-// binds an authority transformation. The JSON boundary of a value-graph cell's
-// outcome (conformance/suites/value-graph-cell-outcome.v1.json).
-export function valueCellOutcome(expression, input, root) {
-  const context = { cellId: "value-cell", rootInput: root, configuration: { binding: { configuration: { expression } } } };
-  return createMechanicProvider()(input, context).outcomeValue;
-}

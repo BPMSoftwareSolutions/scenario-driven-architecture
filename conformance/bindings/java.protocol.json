@@ -383,6 +383,21 @@
           "path": "right"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-typed-context.v1",
+      "effectClassification": "observation",
+      "construct": true,
+      "providerModule": "scenario.kernel.platform.SemanticExecutionGraphScheduler$ExecutionContext",
+      "providerExport": "ExecutionContext",
+      "arguments": [
+        {
+          "typed": {
+            "from": "input",
+            "path": "context"
+          }
+        }
+      ]
     }
   ]
 }

@@ -50,22 +50,51 @@
       ]
     },
     {
-      "providerProfileId": "sda-kernel-value-graph-cell-outcome.v1",
-      "effectClassification": "pure",
-      "providerModule": "scenario_kernel.adapters.semantic_execution_graph_mechanic_provider",
-      "providerExport": "value_cell_outcome",
+      "providerProfileId": "sda-kernel-graph-execution-context-effect.v1",
+      "effectClassification": "effect",
+      "factory": true,
+      "construct": true,
+      "providerModule": "scenario_kernel.platform.execution_graph",
+      "providerExport": "GraphExecutionContext",
+      "factoryArguments": [
+        {
+          "typed": {
+            "from": "input",
+            "path": "context"
+          }
+        }
+      ],
+      "invoke": "invoke_physical_effect",
       "arguments": [
         {
           "from": "input",
-          "path": "expression"
+          "path": "requested"
         },
+        {
+          "declared": {
+            "from": "input",
+            "path": "effect"
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-value-graph-cell-outcome.v1",
+      "effectClassification": "pure",
+      "factory": true,
+      "providerModule": "scenario_kernel.adapters.semantic_execution_graph_mechanic_provider",
+      "providerExport": "create_mechanic_provider",
+      "factoryArguments": [],
+      "arguments": [
         {
           "from": "input",
           "path": "input"
         },
         {
-          "from": "input",
-          "path": "root"
+          "typed": {
+            "from": "input",
+            "path": "context"
+          }
         }
       ]
     }

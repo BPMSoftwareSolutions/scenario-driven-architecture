@@ -53,20 +53,3 @@ def create_mechanic_provider(_host: object = None) -> Provider:
         return {"outcomeValue": input_value, "outcomeVariant": "VALUE"}
 
     return cast(Provider, evaluate_mechanic)
-
-
-def value_cell_outcome(expression: JsonValue, input_value: JsonValue, root: JsonValue) -> JsonValue:
-    """The value one value-graph cell answers for its declared expression.
-
-    Over the cell's input and the root input: the provider the scheduler
-    invokes, called once on a fresh cell whose binding carries the expression as
-    a realized graph binds an authority transformation. The JSON boundary of a
-    value-graph cell's outcome (conformance/suites/value-graph-cell-outcome.v1.json).
-    """
-
-    context = GraphExecutionContext(
-        "value-cell", "value-cell", "value-cell", "value-cell", None,
-        {"binding": {"configuration": {"expression": expression}}}, root_input=root,
-    )
-    answered = cast(Mapping[str, Any], create_mechanic_provider()(input_value, context))
-    return cast(JsonValue, answered["outcomeValue"])

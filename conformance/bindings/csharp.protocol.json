@@ -369,6 +369,21 @@
           "path": "right"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-typed-context.v1",
+      "effectClassification": "observation",
+      "construct": true,
+      "providerModule": "ScenarioKernel.Adapters.Graph.GraphExecutionContext",
+      "providerExport": "GraphExecutionContext",
+      "arguments": [
+        {
+          "typed": {
+            "from": "input",
+            "path": "context"
+          }
+        }
+      ]
     }
   ]
 }

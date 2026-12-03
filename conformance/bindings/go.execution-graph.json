@@ -20,20 +20,26 @@
     {
       "providerProfileId": "sda-kernel-value-graph-cell-outcome.v1",
       "effectClassification": "pure",
+      "factory": true,
       "providerModule": "platform",
-      "providerExport": "ValueCellOutcome",
+      "providerExport": "CreateMechanicProvider",
+      "factoryArguments": [
+        {
+          "literal": null
+        }
+      ],
       "arguments": [
         {
-          "from": "input",
-          "path": "expression"
+          "typed": {
+            "from": "input",
+            "path": "input"
+          }
         },
         {
-          "from": "input",
-          "path": "input"
-        },
-        {
-          "from": "input",
-          "path": "root"
+          "typed": {
+            "from": "input",
+            "path": "context"
+          }
         }
       ]
     }

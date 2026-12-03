@@ -57,24 +57,6 @@ public final class SemanticExecutionGraphMechanicProvider {
         };
     }
 
-    /**
-     * The value one value-graph cell answers for its declared expression, over
-     * the cell's input and the root input: the provider the scheduler invokes,
-     * called once on a fresh cell whose binding carries the expression as a
-     * realized graph binds an authority transformation. The JSON boundary of a
-     * value-graph cell's outcome (conformance/suites/value-graph-cell-outcome.v1.json).
-     */
-    public static Object valueCellOutcome(Object expression, Object input, Object root) throws Exception {
-        Map<String, Object> bindingConfiguration = new LinkedHashMap<>();
-        bindingConfiguration.put("expression", expression);
-        Map<String, Object> binding = new LinkedHashMap<>();
-        binding.put("configuration", bindingConfiguration);
-        Map<String, Object> configuration = new LinkedHashMap<>();
-        configuration.put("binding", binding);
-        return createMechanicProvider().execute(input, new SemanticExecutionGraphScheduler.ExecutionContext(
-            "value-cell", "value-cell", "value-cell", "value-cell", null, configuration, null, root, null)).outcomeValue();
-    }
-
     @SuppressWarnings("unchecked")
     private static Map<String, Object> cast(Object value) {
         return (Map<String, Object>) value;

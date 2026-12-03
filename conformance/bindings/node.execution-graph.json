@@ -52,20 +52,20 @@
     {
       "providerProfileId": "sda-kernel-value-graph-cell-outcome.v1",
       "effectClassification": "pure",
+      "factory": true,
       "providerModule": "runtimes/node/semantic-execution-graph-mechanic-provider.mjs",
-      "providerExport": "valueCellOutcome",
+      "providerExport": "createMechanicProvider",
+      "factoryArguments": [],
       "arguments": [
-        {
-          "from": "input",
-          "path": "expression"
-        },
         {
           "from": "input",
           "path": "input"
         },
         {
-          "from": "input",
-          "path": "root"
+          "typed": {
+            "from": "input",
+            "path": "context"
+          }
         }
       ]
     }

@@ -24,6 +24,7 @@ import re
 import sys
 import threading
 import time
+import typing
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 
@@ -152,7 +153,7 @@ def json_form(value, native):
     if isinstance(value, (list, tuple)):
         return [json_form(item, native) for item in value]
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return {field.name: json_form(getattr(value, field.name), native) for field in dataclasses.fields(value)}
+        return {camel_case(field.name): json_form(getattr(value, field.name), native) for field in dataclasses.fields(value)}
     if not callable(value) and hasattr(value, "__dict__") and not isinstance(value, (type, io.IOBase)):
         return {key: json_form(member, native) for key, member in vars(value).items() if not key.startswith("_")}
     return native(value)
@@ -185,6 +186,58 @@ def same_json(left, right) -> bool:
 
 def snake_case(name):
     return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+
+
+def camel_case(name):
+    first, *rest = name.split("_")
+    return first + "".join(part[:1].upper() + part[1:] for part in rest)
+
+
+class TypedValue:
+    """A typed value declared as data: it becomes the native value of the parameter's own type."""
+
+    def __init__(self, value):
+        self.value = value
+
+
+def typed_from(cls, declared, label):
+    """A dataclass from its declared members (camelCase as snake_case): a member the value omits takes the
+    type's default, or None where the type declares none."""
+    if not (inspect.isclass(cls) and dataclasses.is_dataclass(cls)) or not isinstance(declared, dict):
+        raise Fault("ARGUMENT_NOT_CONVERTIBLE", f"{label}: a typed value is not a dataclass built from an object")
+    fields = {field.name: field for field in dataclasses.fields(cls)}
+    given = {snake_case(member): value for member, value in declared.items()}
+    unknown = sorted(set(given) - set(fields))
+    if unknown:
+        raise Fault("ARGUMENT_NOT_CONVERTIBLE", f"{label}: {cls.__name__} has no member {unknown[0]}")
+    arguments = {name: given[name] for name in fields if name in given}
+    for name, field in fields.items():
+        if name not in given and field.default is dataclasses.MISSING and field.default_factory is dataclasses.MISSING:
+            arguments[name] = None
+    return cls(**arguments)
+
+
+def typed_arguments(callable_, arguments, label):
+    """Typed values built for the callable: its class when one is the only argument of a construction, else
+    the dataclass its parameter's annotation names. Returns (arguments, built) where built is MISSING unless
+    the construction was the whole call."""
+    if not any(isinstance(argument, TypedValue) for argument in arguments):
+        return arguments, MISSING
+    if inspect.isclass(callable_) and len(arguments) == 1:
+        return arguments, typed_from(callable_, arguments[0].value, label)
+    try:
+        parameters = list(inspect.signature(callable_).parameters.values())
+        hints = typing.get_type_hints(callable_)
+    except (TypeError, ValueError, NameError) as error:
+        raise Fault("ARGUMENT_NOT_CONVERTIBLE", f"{label}: {error}") from error
+    built = []
+    for index, argument in enumerate(arguments):
+        if isinstance(argument, TypedValue):
+            if index >= len(parameters) or parameters[index].name not in hints:
+                raise Fault("ARGUMENT_NOT_CONVERTIBLE", f"{label}: typed argument {index} has no annotated parameter")
+            argument = typed_from(hints[parameters[index].name], argument.value, label)
+        built.append(argument)
+    return built, MISSING
 
 
 # ---- gates ----
@@ -575,6 +628,9 @@ def arguments_of(declared, request, fallback, operation, collaborators):
         if "stub" in argument:
             values.append(stub_of(argument["stub"], request, collaborators))
             continue
+        if "typed" in argument:
+            values.append(TypedValue(copy.deepcopy(selected(argument["typed"], request))))
+            continue
         if "declared" in argument:
             # A collaborator the suite declares as data: the selected member is itself an argument.
             values.extend(arguments_of([selected(argument["declared"], request)], request, None, operation, collaborators))
@@ -658,6 +714,9 @@ def settle(value):
 
 def call_unchanged(operation, callable_, arguments):
     """A provider declared pure may not change what it was given."""
+    arguments, built = typed_arguments(callable_, arguments, operation["providerProfileId"])
+    if built is not MISSING:
+        return built
     before = json.dumps(arguments, default=repr) if operation.get("effectClassification") == "pure" else None
     result = settle(callable_(*arguments))
     if before is not None and json.dumps(arguments, default=repr) != before:
