@@ -115,6 +115,85 @@
           }
         }
       ]
+    },
+    {
+      "vectorId": "includes-finds-a-substring-of-a-string",
+      "purpose": "includes over a string container answers whether it contains the value.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "expression": {
+                "op": "includes",
+                "in": {
+                  "op": "literal",
+                  "value": "if (value)"
+                },
+                "value": {
+                  "op": "literal",
+                  "value": "if ("
+                }
+              }
+            },
+            "input": {},
+            "context": {}
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "includes-finds-a-member-of-an-array",
+      "purpose": "includes over an array container answers whether it holds the member.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "expression": {
+                "op": "includes",
+                "in": {
+                  "op": "literal",
+                  "value": [
+                    "branch",
+                    "throw"
+                  ]
+                },
+                "value": {
+                  "op": "literal",
+                  "value": "throw"
+                }
+              }
+            },
+            "input": {},
+            "context": {}
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-undeclared-operation-is-refused",
+      "purpose": "An expression operation no mechanic declares is refused, never guessed.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "expression": {
+                "op": "unknown"
+              }
+            },
+            "input": {},
+            "context": {}
+          },
+          "expected": {
+            "refusal": "MISSING_SDA_PLATFORM_CAPABILITY"
+          }
+        }
+      ]
     }
   ]
 }

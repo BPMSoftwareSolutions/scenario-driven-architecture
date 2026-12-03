@@ -461,6 +461,216 @@
           }
         }
       ]
+    },
+    {
+      "vectorId": "a-collection-recurrence-continues-once-per-member-then-stops",
+      "purpose": "One provider instance executing the same map cell four times over three members answers CONTINUE for each member and STOP after the last: the occurrence count lives with the instance.",
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "cases": [
+                {
+                  "caseId": "a"
+                },
+                {
+                  "caseId": "b"
+                },
+                {
+                  "caseId": "c"
+                }
+              ]
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:map",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "map",
+                "from": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "cases"
+                },
+                "as": "item",
+                "value": {
+                  "op": "literal",
+                  "value": 1
+                }
+              }
+            }
+          },
+          "observe": [
+            "outcomeVariant",
+            "outcomeValue"
+          ],
+          "expected": {
+            "value": {
+              "outcomeVariant": "CONTINUE",
+              "outcomeValue": [
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "input": {
+              "cases": [
+                {
+                  "caseId": "a"
+                },
+                {
+                  "caseId": "b"
+                },
+                {
+                  "caseId": "c"
+                }
+              ]
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:map",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "map",
+                "from": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "cases"
+                },
+                "as": "item",
+                "value": {
+                  "op": "literal",
+                  "value": 1
+                }
+              }
+            }
+          },
+          "observe": [
+            "outcomeVariant",
+            "outcomeValue"
+          ],
+          "expected": {
+            "value": {
+              "outcomeVariant": "CONTINUE",
+              "outcomeValue": [
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "input": {
+              "cases": [
+                {
+                  "caseId": "a"
+                },
+                {
+                  "caseId": "b"
+                },
+                {
+                  "caseId": "c"
+                }
+              ]
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:map",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "map",
+                "from": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "cases"
+                },
+                "as": "item",
+                "value": {
+                  "op": "literal",
+                  "value": 1
+                }
+              }
+            }
+          },
+          "observe": [
+            "outcomeVariant",
+            "outcomeValue"
+          ],
+          "expected": {
+            "value": {
+              "outcomeVariant": "CONTINUE",
+              "outcomeValue": [
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "input": {
+              "cases": [
+                {
+                  "caseId": "a"
+                },
+                {
+                  "caseId": "b"
+                },
+                {
+                  "caseId": "c"
+                }
+              ]
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:map",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "map",
+                "from": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "cases"
+                },
+                "as": "item",
+                "value": {
+                  "op": "literal",
+                  "value": 1
+                }
+              }
+            }
+          },
+          "observe": [
+            "outcomeVariant",
+            "outcomeValue"
+          ],
+          "expected": {
+            "value": {
+              "outcomeVariant": "STOP",
+              "outcomeValue": [
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        }
+      ]
     }
   ],
   "observe": [
