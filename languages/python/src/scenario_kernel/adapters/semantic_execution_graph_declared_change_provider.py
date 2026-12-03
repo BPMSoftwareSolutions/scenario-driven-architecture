@@ -26,8 +26,9 @@ def create_declared_change_provider(host: Mapping[str, Any] | None = None) -> Pr
             binding = cell_configuration.get("binding")
             if isinstance(binding, Mapping) and isinstance(binding.get("configuration"), Mapping):
                 configuration = cast(Mapping[str, Any], binding["configuration"])
-        return dispatch_declared_change(
+        result = dispatch_declared_change(
             lambda _configuration, envelope: session.change(None, envelope),  # type: ignore[arg-type]
             configuration, str(context.provider_profile_id), input_value)
+        return {"outcomeValue": result}
 
     return cast(Provider, write_declared)

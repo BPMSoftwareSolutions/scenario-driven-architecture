@@ -73,6 +73,13 @@
       "factory": true
     },
     {
+      "providerProfileId": "sda-declared-write-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "adapters/semantic_execution_graph_declared_change_provider.py",
+      "providerExport": "create_declared_change_provider",
+      "factory": true
+    },
+    {
       "providerProfileId": "sda-declared-change-graph-provider.v1",
       "effectClassification": "effect",
       "providerModule": "adapters/semantic_execution_graph_declared_change_provider.py",

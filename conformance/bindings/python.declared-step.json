@@ -1,0 +1,106 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-declared-step-host-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario_kernel.kernel.bootstrap.mechanic_registry",
+      "providerExport": "resolve_scheduler_providers",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "pathlib",
+            "providerExport": "Path",
+            "arguments": [
+              {
+                "literal": ".",
+                "encoding": "path"
+              }
+            ]
+          }
+        },
+        {
+          "object": {
+            "sdaRoot": {
+              "call": {
+                "providerModule": "pathlib",
+                "providerExport": "Path",
+                "arguments": [
+                  {
+                    "literal": ".",
+                    "encoding": "path"
+                  }
+                ]
+              }
+            },
+            "providerAuthorityPath": {
+              "from": "directory",
+              "path": "host/python.provider-authority.json"
+            }
+          }
+        },
+        {
+          "from": "directory",
+          "path": "host/python.provider-authority.json"
+        }
+      ],
+      "members": {
+        "call": {
+          "providerModule": "operator",
+          "providerExport": "call",
+          "arguments": [
+            {
+              "call": {
+                "providerModule": "operator",
+                "providerExport": "getitem",
+                "arguments": [
+                  {
+                    "from": "kept",
+                    "path": "providers"
+                  },
+                  {
+                    "from": "input",
+                    "path": "profileId"
+                  }
+                ]
+              }
+            },
+            {
+              "from": "input",
+              "path": "input"
+            },
+            {
+              "call": {
+                "providerModule": "scenario_kernel.platform.execution_graph",
+                "providerExport": "GraphExecutionContext",
+                "arguments": [
+                  {
+                    "literal": "g"
+                  },
+                  {
+                    "literal": "cell:step"
+                  },
+                  {
+                    "literal": "e"
+                  },
+                  {
+                    "literal": "re"
+                  },
+                  {
+                    "from": "input",
+                    "path": "profileId"
+                  },
+                  {
+                    "from": "input",
+                    "path": "configuration"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
