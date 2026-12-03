@@ -442,30 +442,14 @@ csharp, go value-graph cells, catalog admission and memory loader, install
 delivery-type parsing, built-in read on csharp and java, the join settlement
 envelope, the operations one kernel alone bound).
 
-**What remains is owed, and stated as failing suites.** Each unit below is a
-cross-language request whose behavior is already written as owed suites in
-`conformance/owed/` ([testing.md §3, Owed behavior](testing.md#owed-behavior)).
-Every target runs them and fails them today; a target that meets one in full
-fails its run until the suite is promoted, so a unit is done when its suites
-are promoted on every target in the same change.
-
-3. **The clock as a host port (KV-006).** `boot-emissions-host-clock`,
-   `nested-capability-admission-host-clock`, `execution-fact-stamp-host-clock`,
-   `scenario-execution-trace` and `scenario-execution-generated-trace`: every
-   instant a kernel stamps is the host clock's reading, and the execution trace
-   the native trace tests held is answered through an observer.
-4. **The resident loop's generic envelopes and the KV-001 boot.**
-   `resident-session-envelopes` (one session contract: framing, admission and
-   refusal envelopes over a host session), `boot-authority-host-read` (no
-   data-access member in a boot configuration) and
-   `declared-change-host-provider` (a declared change is one generic provider
-   operation).
-5. **Typed contexts, per-language modules and collaborators at construction.**
-   The owed `protocol-*` suites and the cases that wait on them.
-6. **Host-owned provider families (KV-001, KV-003 to KV-008, KV-011).**
-   `host-owned-provider-ports`: no built-in registry holds a port or scheduler
-   profile whose module a ledger entry lists, so a host declares it without a
-   duplicate.
+**What was owed is done (2026-12-02).** The owed suites of the clock as a host
+port, the host-owned provider ports, the protocol pieces and KV-001's boot
+conversion are promoted and pass on every target that binds them; KV-001 and
+KV-002 are closed. One owed suite remains: `released-credentials-classified-provider`,
+which waits on the kernels' platform-mechanic resolvers taking one call shape.
+Next: the statement-shaped graph read and write steps become host adapters, and
+the vectors testing.md §4 lists as owed (provider-binding divergence, the
+projected-capability resolver cases, the credential pointers) are written.
 
 Ledgered-surface tests (KV-001 data access and sessions, KV-003/004/005
 effects and credential custody, KV-006 process, KV-008 tooling) remain native

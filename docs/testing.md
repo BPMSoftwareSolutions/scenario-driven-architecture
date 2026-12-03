@@ -132,8 +132,11 @@ unledgered twins of KV-001 paths joined KV-001: java `DeclaredChange`,
 node `execute-declared-change`, java `RequestNamedCapabilityInvocationProvider`,
 and the four declared-change graph provider
 adapters, which carry the SQL grant vocabulary (`grantExecuteOn`) into a declared
-change. The resident loop (R1–R6) is therefore ledgered in every kernel that
-embodies it, and its tests are ledgered-surface tests.
+change. On the same day KV-001 and KV-002 closed: every kernel serves its reads,
+changes and resident loop through the host (the declared-read port and the
+host-session port, `host-session-request.v1`/`host-session-result.v1`), and the
+kernels hold no connection, session, SQL text or data source. The resident
+loop's framing is `resident-session-envelopes.v1`; its SQL session left with KV-001.
 
 ### Owed behavior
 
@@ -162,9 +165,6 @@ The owed suites, and how each fails today:
 
 | Owed suite | Owed by | Fails today because |
 | --- | --- | --- |
-| `boot-authority-host-read` | KV-001 | Every kernel's runtime configuration still admits data-access members (connection credential, connection string, data source, row limit, change mode); after the exit they are the host provider's configuration and are refused. Promoting it reverses the members `runtime-configuration.v1` admits |
-| `declared-change-host-provider` | KV-001 | No kernel dispatches a declared change as one generic provider operation: the graph provider adapters add a change kind, hoist `grantExecuteOn` and require a receipt shape (owed and not embodied) |
-| `resident-session-envelopes` | KV-001 | The resident loop's framing, admission and refusal envelopes have no session contract a host session can serve; each kernel's loop owns a SQL session (owed and not embodied) |
 | `released-credentials-classified-provider` | request §10 | Each kernel resolves a platform mechanic through a call of its own shape (node `resolvePlatformMechanic(binding, {sdaRoot, providerAuthorityPath})`, python keyword-only arguments, csharp ten parameters, java over a merged registry), so one binding cannot register a classified provider in every kernel; the resolvers agree on one generic shape first |
 
 ## 4. Where the removed tests' rules live now
@@ -173,6 +173,7 @@ Every rule a removed test held is recorded here, so nothing is dropped silently.
 
 | Removed | Now |
 | --- | --- |
+| The KV-001 data-access, resident-session and declared-change tests: csharp `DataAccessSourceRegistryTests`, `DatabaseResidentSessionTests`, `SqlResidentSessionGroundTests`, `DeclaredChangeGrantTests`, `DeclaredChangeProviderTests`, `HostProviderBindingsInDeliveryConformanceTests`, `ResidentConcurrentEnvelopesConformanceTests`, `ResidentDeliveryTests` and the SQL cases of `DeclaredReadPortConformanceTests`; python `test_data_access_authority_schema.py`, `test_data_source_resolvers.py`, `test_declared_change.py`, `test_declared_change_execution.py`, `test_host_provider_bindings_in_delivery.py`, `test_kernel_resident_delivery.py`; node `declared-change-runner`, `declared-change`, `data-source-resolvers`, the declared-change graph provider test, `bootstrap-authority-schema-projection` and the built-in pass-through cases; java `DeclaredChangeConformanceSuite`, `DeclaredChangeProviderConformanceSuite` and the runner cases of `HostBoundPortsConformanceSuite` | Their surfaces left SDA with KV-001 and KV-002 (closed 2026-12-02), so their SQL rules leave with them. What SDA keeps is `resident-session-envelopes.v1`, `declared-change-host-provider.v1`, `boot-authority-host-read.v1` and the declared-read-port suites, on csharp, node, python and java |
 | java `ConformanceSuite` consumer cases `routeCancelledRecurrence`, `physicalEffectAdmission`, `concurrentDispatchConformance`, `concurrentCompilerPassThrough`, `loadMemoryScenarioGraphLoader`, `projectedConsumerGraphHost`, `governedEffectHostDispatch`, `authorityTransformation`, `semanticExecutionGraphMechanicProvider`, `semanticExecutionGraphEffectProvider` | `graph-recurrence-cancellation.v1`; `graph-physical-effect.v1` and `physical-effect-emission.v1`; `graph-concurrent-dispatch.v1` and `semantic-execution-graph-compile.v1`; `memory-scenario-loader.v1`; `graph-consumer-host.v1`; `authority-transformation.v1` (gained the `includes` and undeclared-operation vectors); `value-graph-cell-outcome.v1` (gained the identity and collection-recurrence vectors) |
 | csharp `Pure_mechanic_provider_evaluates_scheduler_shaped_cells`, go `TestMechanicProviderEvaluatesExpressionsAndIdentity`, python's identity guard | `value-graph-cell-outcome.v1` on all five targets, through the real mechanic provider with a typed context |
 | go `TestGraphConsumerHost*` | `graph-consumer-host.v1` (go and java) |
@@ -519,3 +520,6 @@ Every rule a removed test held is recorded here, so nothing is dropped silently.
 
 - **csharp, python and java passed any cell with no configuration through.** The compilers declare one identity authority (`mechanic:identity.v1`); node passed only that and refused any other with `UNDECLARED_EXECUTION_MECHANIC`. Every kernel now carries the cell's `authorityId` in its execution context and does what node did (`value-graph-cell-outcome.v1`).
 - **Native tests still kept, each with its reason**: java `ConformanceSuite` `durableArtifactMaterialization` and `filesystemArtifactStoreGraphProvider` (KV-004), `governedCredentialBinding` (KV-005), `governedExchangeEndpointAdmission` and `governedLoopbackExchange` (KV-003), `consumerPhysicalMechanics` and `zeroCodeConsumerDelivery` (KV-007), `semanticExecutionGraphDeclaredReadProvider` (KV-001, SQL-shaped); node `semantic-execution-graph-declared-write-provider` (KV-001); csharp and python governed-effect, vault and filesystem tests and node's vault and HTTP address tests (KV-003 to KV-005); the Avalonia and WPF tests (KV-010); csharp's `PROVIDER_BINDING_DIVERGENCE` case and carrier observation-sink case, the projected-capability-invocation natives (reference resolution across levels, cycle refusal, digest divergence) and the credential-pointer tests, each owed a vector; go `TestContextCancellationRemainsPhysical` (ruled out as a vector by `scenario-execution.v1`'s `cancellation` decision).
+
+- **Every kernel but java opened its own estate session**, read its credential, row limit and change mode from the boot file, and interpreted a declared change's kind, grant and receipt. The session is now a host provider (`sda-kernel-host-session-port.v1`); the boot file is a closed contract (`sfx-database-memory-runtime.v1.schema.json`, copied into each kernel home) with no data-access member; a declared change is one generic provider operation, the graph adapter handing the cell's configuration to the host unchanged with its profile id as the operation. The SQL client packages left csharp and python (node's `mssql` and `mysql2` remain in `package.json` until its lock can be regenerated).
+- **The statement-shaped graph read and write steps** (`sda-declared-read-graph-provider.v1`, `sda-declared-write-graph-provider.v1`) took their executor from the kernel's own session; nothing binds it now, so they refuse until they become host adapters like the declared change.
