@@ -3,8 +3,6 @@ package scenario.kernel.conformance;
 import static scenario.kernel.conformance.Conformance.assertEquals;
 import static scenario.kernel.conformance.Conformance.assertJson;
 import static scenario.kernel.conformance.Conformance.check;
-import static scenario.kernel.conformance.Conformance.expectThrows;
-import static scenario.kernel.conformance.Conformance.object;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -17,13 +15,12 @@ import scenario.kernel.adapters.JsonDocuments;
 import scenario.kernel.adapters.ProviderModules;
 import scenario.kernel.kernel.bootstrap.HostBoundPorts;
 import scenario.kernel.kernel.bootstrap.ReleasedCredentials;
-import scenario.kernel.platform.SemanticExecutionGraphDeclaredChangeProvider;
 
 /**
- * The host-bound kernel ports (rules H1-H4 of
+ * The host-bound kernel ports (rules H1-H2 of
  * kernel/semantic-authority/execution/host-bound-kernel-ports.semantic-authority.json):
- * the trusted channel's material and the declared-change runner reach the java
- * kernel only through providers the host binds in its provider authority.
+ * the trusted channel's material reaches the java kernel only through a provider
+ * the host binds in its provider authority.
  */
 public final class HostBoundPortsConformanceSuite {
     private HostBoundPortsConformanceSuite() {}
@@ -34,19 +31,9 @@ public final class HostBoundPortsConformanceSuite {
         + "public final class HostBoundFixture {\n"
         + "  public static int channelCalls;\n"
         + "  public static Object channelAnswer;\n"
-        + "  public static final List<Object> changes = new ArrayList<>();\n"
         + "  public static Object lastConfiguration;\n"
         + "  public static Object channel(Object configuration, Object input, Object context) {\n"
         + "    channelCalls++; lastConfiguration = configuration; return channelAnswer;\n"
-        + "  }\n"
-        + "  public static Object run(Object configuration, Object change, Object context) {\n"
-        + "    changes.add(change); lastConfiguration = configuration;\n"
-        + "    if (change instanceof Map && \"fail\".equals(((Map<?, ?>) change).get(\"kind\"))) {\n"
-        + "      throw new IllegalStateException(\"HOST_TRANSACTION_FAILED\");\n"
-        + "    }\n"
-        + "    Map<String, Object> receipt = new LinkedHashMap<>();\n"
-        + "    receipt.put(\"disposition\", \"COMMITTED\"); receipt.put(\"change\", change);\n"
-        + "    return receipt;\n"
         + "  }\n"
         + "}\n";
 
@@ -56,10 +43,9 @@ public final class HostBoundPortsConformanceSuite {
         suite.finish();
     }
 
-    private static Path authority(Path classes, String name, boolean channel, boolean runner) throws Exception {
+    private static Path authority(Path classes, String name, boolean channel) throws Exception {
         List<Object> ports = new ArrayList<>();
         if (channel) ports.add(port(classes, HostBoundPorts.TRUSTED_CHANNEL_PORT_ID, "channel", Map.of("channel", "declared")));
-        if (runner) ports.add(port(classes, HostBoundPorts.DECLARED_CHANGE_RUNNER_PORT_ID, "run", null));
         Map<String, Object> authority = new LinkedHashMap<>();
         authority.put("registryType", "host-provider-authority.v1");
         authority.put("eventPorts", ports);
@@ -84,8 +70,8 @@ public final class HostBoundPortsConformanceSuite {
         Path sdaRoot = Conformance.root();
         Path classes = HostModules.compile("host.fixture.HostBoundFixture", HOST_MODULE);
         Class<?> fixture = Class.forName("host.fixture.HostBoundFixture", true, ProviderModules.assembly(classes.toString(), null));
-        Path both = authority(classes, "both", true, true);
-        Path neither = authority(classes, "neither", false, false);
+        Path both = authority(classes, "both", true);
+        Path neither = authority(classes, "neither", false);
 
         suite.run("H2: a bound trusted channel answers its material through the generic resolver", () -> {
             fixture.getField("channelAnswer").set(null, Map.of("channelKey", "host-channel-key-0001", "keyId", "k1"));
@@ -111,31 +97,10 @@ public final class HostBoundPortsConformanceSuite {
             check(HostBoundPorts.trustedChannel(sdaRoot, neither).get() == null, "unbound, no material");
             assertEquals(before, fixture.getField("channelCalls").get(null), "no invocation");
         });
-
-        suite.run("H3: a bound runner executes the declared change and answers its receipt", () -> {
-            SemanticExecutionGraphDeclaredChangeProvider.DeclaredChangeExecutor runner =
-                HostBoundPorts.declaredChangeRunner(sdaRoot, both);
-            check(runner != null, "a runner is bound");
-            Object receipt = runner.execute(Map.of("kind", "declare", "payload", Map.of("a", 1)));
-            assertEquals("COMMITTED", object(receipt).get("disposition"), "receipt");
-            assertJson(Map.of("kind", "declare", "payload", Map.of("a", 1)), object(receipt).get("change"), "change");
-        });
-
-        suite.run("H3: nothing bound supplies no runner", () ->
-            check(HostBoundPorts.declaredChangeRunner(sdaRoot, neither) == null, "unbound, no runner"));
-
-        suite.run("H4: a runner failure fails the operation as itself", () -> {
-            IllegalStateException failure = expectThrows(IllegalStateException.class,
-                () -> HostBoundPorts.declaredChangeRunner(sdaRoot, both).execute(Map.of("kind", "fail")), "runner failure");
-            assertEquals("HOST_TRANSACTION_FAILED", failure.getMessage(), "failure");
-        });
-
-        suite.run("H1: the carrier host carries the provider authority and both ports", () -> {
+        suite.run("H1: the carrier host carries the provider authority and the trusted channel", () -> {
             var host = HostBoundPorts.host(sdaRoot, both);
             assertEquals(both, host.providerAuthorityPath(), "provider authority");
-            check(host.trustedChannel() != null && host.executeDeclaredChange() != null, "both ports reach the carrier");
-            var bare = HostBoundPorts.host(sdaRoot, neither);
-            check(bare.executeDeclaredChange() == null, "an unbound runner stays absent");
+            check(host.trustedChannel() != null, "the port reaches the carrier");
         });
     }
 }

@@ -6,31 +6,27 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
-import scenario.kernel.platform.SemanticExecutionGraphDeclaredChangeProvider;
 
 /**
  * The host concerns a delivery reaches besides its declared reads, each one
  * generic operation on a provider the host binds in its provider authority
  * (kernel/semantic-authority/execution/host-bound-kernel-ports.semantic-authority.json,
- * rules H1-H5): the trusted channel's verification material and the declared
- * change runner. The kernel owns the port identities and the envelope; the
- * credential transport (KV-005) and the transaction (KV-001) are the host's.
+ * rules H1-H5): the trusted channel's verification material. The kernel owns the port
+ * identity and the envelope; the credential transport (KV-005) is the host's.
  */
 public final class HostBoundPorts {
     public static final String TRUSTED_CHANNEL_PORT_ID = "sda-kernel-trusted-channel-port.v1";
-    public static final String DECLARED_CHANGE_RUNNER_PORT_ID = "sda-kernel-declared-change-runner-port.v1";
 
     // One resolution per registry and port for the process (H1).
     private static final Map<String, Optional<MechanicRegistry.Binding>> RESOLVED = new ConcurrentHashMap<>();
 
     private HostBoundPorts() {}
 
-    /** The carrier's host for a delivery: its provider authority and the two host-bound ports. */
+    /** The carrier's host for a delivery: its provider authority and the trusted-channel port. */
     public static CommandCarrier.Host host(Path sdaRoot, Object providerAuthorityPath) {
         return new CommandCarrier.Host(
             providerAuthorityPath,
-            trustedChannel(sdaRoot, providerAuthorityPath),
-            declaredChangeRunner(sdaRoot, providerAuthorityPath));
+            trustedChannel(sdaRoot, providerAuthorityPath));
     }
 
     /**
@@ -57,16 +53,6 @@ public final class HostBoundPorts {
             return verification;
         };
     }
-
-    /** The host's declared-change runner (H3), or null when nothing binds the port. */
-    public static SemanticExecutionGraphDeclaredChangeProvider.DeclaredChangeExecutor declaredChangeRunner(
-        Path sdaRoot, Object providerAuthorityPath
-    ) {
-        MechanicRegistry.Binding binding = binding(sdaRoot, providerAuthorityPath, DECLARED_CHANGE_RUNNER_PORT_ID);
-        if (binding == null) return null;
-        return change -> binding.invoke(configuration(binding), change, context(sdaRoot, providerAuthorityPath));
-    }
-
     private static MechanicRegistry.Binding binding(Path sdaRoot, Object providerAuthorityPath, String portId) {
         String key = sdaRoot + "\0" + (providerAuthorityPath == null ? "" : providerAuthorityPath) + "\0" + portId;
         return RESOLVED.computeIfAbsent(key, ignored -> Optional.ofNullable(MechanicRegistry.resolvePlatformBinding(

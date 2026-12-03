@@ -72,7 +72,7 @@ public final class CommandCarrierConformanceSuite {
         Path host = CarrierHarness.hostAuthority("command-carrier", Map.of("eventPorts", List.of(
             CarrierHarness.eventPort("test-compile", CarrierHarness.Mechanics.class, "compileFixed"),
             CarrierHarness.eventPort("test-execute", CarrierHarness.Mechanics.class, "executeRecorded"))));
-        CommandCarrier.Host carrierHost = new CommandCarrier.Host(host, null, null);
+        CommandCarrier.Host carrierHost = new CommandCarrier.Host(host, null);
 
         // The declared stop, a delivery without one, compile-only input (U13b) and
         // the execution's input binding and refusal are the conformance suite

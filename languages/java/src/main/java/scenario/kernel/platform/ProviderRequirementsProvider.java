@@ -35,7 +35,7 @@ public final class ProviderRequirementsProvider {
     private static final String STOP_MEMBER = "canonicalGraph";
     /** What the compile reaches of the carrier's host: its effect seams and authorities. */
     private static final List<String> CARRIED_HOST_MEMBERS =
-        List.of("effectContext", "resolveDeclaredApplication", "executeDeclaredChange", "providerAuthorityPath");
+        List.of("effectContext", "resolveDeclaredApplication", "providerAuthorityPath");
 
     private ProviderRequirementsProvider() {}
 
