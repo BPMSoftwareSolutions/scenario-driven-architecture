@@ -5,10 +5,6 @@
   "owedBy": [
     {
       "document": "governance/kernel-violation-ledger.v1.json",
-      "entry": "KV-001"
-    },
-    {
-      "document": "governance/kernel-violation-ledger.v1.json",
       "entry": "KV-003"
     },
     {
@@ -40,7 +36,7 @@
     }
   ],
   "subject": {
-    "meaning": "The host owns every provider family the violation ledger records (ADR-0016, ADR-0018, ADR-0019): HTTP and external observation (KV-003), filesystem and repository effects (KV-004), credential custody (KV-005), process and argument reading (KV-006), the node platform providers (KV-007), tooling (KV-008) and data access and request-named invocation (KV-001). So no built-in registry holds their ports or scheduler profiles (KV-011), and a host authority that declares one adds it instead of colliding with a built-in entry (PROVIDER_AUTHORITY_DUPLICATE). Each vector's host authority declares one such entry and the merge must admit it.",
+    "meaning": "The host owns every provider family the violation ledger records (ADR-0016, ADR-0018, ADR-0019): HTTP and external observation (KV-003), filesystem and repository effects (KV-004), credential custody (KV-005), process and argument reading (KV-006), the node platform providers (KV-007) and tooling (KV-008). So no built-in registry holds their ports or scheduler profiles (KV-011), and a host authority that declares one adds it instead of colliding with a built-in entry (PROVIDER_AUTHORITY_DUPLICATE). Each vector's host authority declares one such entry and the merge must admit it.",
     "note": "The registry merge is the kernel's (provider-registry.v1); which entries are host-owned is the ledger's, each entry taken from a built-in registry entry whose module the ledger lists. A vector a target meets today is one its registry never held; the suite is owed while any target still holds one.",
     "authority": [
       "governance/kernel-violation-ledger.v1.json",
@@ -60,6 +56,12 @@
       "question": "The merged registry's sections differ by language. What does a vector compare?",
       "ruling": "That the merge answers a registry rather than refusing: a host entry that no built-in entry duplicates is admitted (provider-registry.v1#a-host-authority-adds-its-declared-providers holds what it adds).",
       "rationale": "The violation is the built-in entry; the duplicate refusal is how it shows, and its absence is the exit."
+    },
+    {
+      "id": "kv-001-mechanics-stay-generic",
+      "question": "KV-001 lists the request-named capability invocation provider and the declared-change graph provider adapters. Are their registry entries host-owned?",
+      "ruling": "No. They are SDA's generic mechanics; what KV-001 moves to the host is the data access inside them (a database session, the SQL grant vocabulary). Their exit is the generic resolver path, held by declared-change-host-provider and the request-named suites, so the built-in registries keep their entries.",
+      "rationale": "The ledger lists a file when it holds a violation; the exit criterion, not the file, decides what leaves."
     }
   ],
   "vectors": [
@@ -655,163 +657,6 @@
                     "invocation": "configuration",
                     "providerModule": "host-provider",
                     "providerExport": "invoke"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "steps": [
-        {
-          "input": {},
-          "expected": {
-            "value": {}
-          }
-        }
-      ]
-    },
-    {
-      "vectorId": "the-host-binds-node-consumer-runtime",
-      "purpose": "KV-001: the request-named capability invocation is a host provider module, so a host authority that declares its port (sda-node-consumer-runtime.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
-      "directories": {
-        "host": {
-          "files": {
-            "provider-authority.json": {
-              "json": {
-                "registryType": "host-provider-authority.v1",
-                "eventPorts": [
-                  {
-                    "platformCapabilityId": "sda-node-consumer-runtime.v1",
-                    "kind": "direct",
-                    "invocation": "configuration",
-                    "providerModule": "host-provider",
-                    "providerExport": "invoke"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "steps": [
-        {
-          "input": {},
-          "expected": {
-            "value": {}
-          }
-        }
-      ]
-    },
-    {
-      "vectorId": "the-host-binds-generic-capability-invocation",
-      "purpose": "KV-001: the request-named generic capability invocation is a host provider module, so a host authority that declares its port (generic-capability-invocation.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
-      "directories": {
-        "host": {
-          "files": {
-            "provider-authority.json": {
-              "json": {
-                "registryType": "host-provider-authority.v1",
-                "eventPorts": [
-                  {
-                    "platformCapabilityId": "generic-capability-invocation.v1",
-                    "kind": "direct",
-                    "invocation": "configuration",
-                    "providerModule": "host-provider",
-                    "providerExport": "invoke"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "steps": [
-        {
-          "input": {},
-          "expected": {
-            "value": {}
-          }
-        }
-      ]
-    },
-    {
-      "vectorId": "the-host-supplies-declared-change-graph-provider",
-      "purpose": "KV-001: the declared-change graph provider is a host provider module, so a host authority that supplies its profile (sda-declared-change-graph-provider.v1) adds it; no built-in profile holds it.",
-      "directories": {
-        "host": {
-          "files": {
-            "provider-authority.json": {
-              "json": {
-                "registryType": "host-provider-authority.v1",
-                "schedulerProviders": [
-                  {
-                    "providerProfileId": "sda-declared-change-graph-provider.v1",
-                    "providerModule": "host-provider",
-                    "providerExport": "create",
-                    "factory": true
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "steps": [
-        {
-          "input": {},
-          "expected": {
-            "value": {}
-          }
-        }
-      ]
-    },
-    {
-      "vectorId": "the-host-supplies-generic-capability-invocation-provider",
-      "purpose": "KV-001: the request-named capability invocation provider is a host provider module, so a host authority that supplies its profile (generic-capability-invocation-provider.v1) adds it; no built-in profile holds it.",
-      "directories": {
-        "host": {
-          "files": {
-            "provider-authority.json": {
-              "json": {
-                "registryType": "host-provider-authority.v1",
-                "schedulerProviders": [
-                  {
-                    "providerProfileId": "generic-capability-invocation-provider.v1",
-                    "providerModule": "host-provider",
-                    "providerExport": "create",
-                    "factory": true
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "steps": [
-        {
-          "input": {},
-          "expected": {
-            "value": {}
-          }
-        }
-      ]
-    },
-    {
-      "vectorId": "the-host-supplies-node-consumer-runtime-scheduler-provider",
-      "purpose": "KV-001: the node consumer runtime invocation provider is a host provider module, so a host authority that supplies its profile (node:provider:sda-node-consumer-runtime.v1) adds it; no built-in profile holds it.",
-      "directories": {
-        "host": {
-          "files": {
-            "provider-authority.json": {
-              "json": {
-                "registryType": "host-provider-authority.v1",
-                "schedulerProviders": [
-                  {
-                    "providerProfileId": "node:provider:sda-node-consumer-runtime.v1",
-                    "providerModule": "host-provider",
-                    "providerExport": "create",
-                    "factory": true
                   }
                 ]
               }
