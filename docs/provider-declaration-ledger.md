@@ -290,7 +290,7 @@ register a scheduler provider; it needs a compiled C# factory plus a kernel rein
 > `SDA_SQLSERVER_TEST_CONNECTION`; the Python
 > `test_consumer_sql_server_vault_live_wiring.py` uses
 > `SDA_PYODBC_TEST_CONNECTION`. The fractal provider proof remains
-> `ProjectedCapabilityInvocationProviderTests`.
+> `conformance/suites/projected-capability-invocation.v1.json` (the native tests were converted on 2026-12-02).
 
 ### 8.6 Standardized capability authoring procedures (sfx-embody `bde1d72`)
 

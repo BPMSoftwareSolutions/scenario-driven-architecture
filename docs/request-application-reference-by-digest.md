@@ -144,6 +144,11 @@ Per-language tests:
 - csharp `languages/csharp/tests/ScenarioKernel.ConformanceTests/ProjectedCapabilityInvocationProviderTests.cs`;
 - python `languages/python/tests/test_projected_capability_invocation.py`.
 
+(2026-12-02: these native tests are deleted. Their assertions are vectors of
+`conformance/suites/projected-capability-invocation.v1.json` and
+`conformance/suites/declared-application-resolver.v1.json`, run on csharp, node,
+python and java.)
+
 Assertions: (a) a shared reference used at two levels is resolved and composed
 **once** (instrumented resolver or composition counter = 1); (b) digest
 mismatch refuses; (c) unresolved refuses; (d) a reference cycle refuses;
@@ -260,6 +265,10 @@ per fixture, with csharp gating live acceptance.
       AVGO provider evidence.
 
 ## 8. Implementation landed
+
+(2026-12-02: the per-language tests named below are deleted;
+`conformance/suites/projected-capability-invocation.v1.json` and
+`conformance/suites/declared-application-resolver.v1.json` hold their rules.)
 
 - csharp: `ProjectedConsumerPlatform` (`applicationRef`, `DeclaredApplicationSession`
   digest memo/cycle chain, resolver seam in `ProjectedCapabilityInvocationProvider`),

@@ -188,5 +188,10 @@ Local evidence:
 | python: `test_observation_credential_redaction.py` (18) | Pass: the vectors, the resolver hook, and a one-shot delivery whose channel carries the marker and neither the probe nor its base64 form. |
 | python: full suite | 1071 passed, 19 failed, 1 skipped. All 19 failures are the existing `test_windows_launcher.py` cases. |
 
+(2026-12-02: the native tests in this table are deleted. Their rules are
+`conformance/suites/released-credentials-redaction.v1.json` and
+`conformance/suites/released-credentials-classified-provider.v1.json`, on csharp, node,
+python and java; the channel rule is held through the registry's redacting `sink`.)
+
 The host's step is section 5: add `credentialPointers` to the provider-authority entries of the vault
 reference providers. Until then, only credentials the kernel's own boundary releases are redacted.

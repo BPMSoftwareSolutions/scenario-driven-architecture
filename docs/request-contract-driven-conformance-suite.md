@@ -442,14 +442,14 @@ csharp, go value-graph cells, catalog admission and memory loader, install
 delivery-type parsing, built-in read on csharp and java, the join settlement
 envelope, the operations one kernel alone bound).
 
-**What was owed is done (2026-12-02).** The owed suites of the clock as a host
-port, the host-owned provider ports, the protocol pieces and KV-001's boot
-conversion are promoted and pass on every target that binds them; KV-001 and
-KV-002 are closed. One owed suite remains: `released-credentials-classified-provider`,
-which waits on the kernels' platform-mechanic resolvers taking one call shape.
-Next: the statement-shaped graph read and write steps become host adapters, and
-the vectors testing.md §4 lists as owed (provider-binding divergence, the
-projected-capability resolver cases, the credential pointers) are written.
+**What was owed is done (2026-12-02).** Every owed suite is promoted and passes on
+every target that binds it, the last being `released-credentials-classified-provider`
+once the platform-mechanic resolvers took one call shape; KV-001 and KV-002 are
+closed. The statement-shaped graph steps are the declared change on the host session
+(`declared-step-host-provider.v1`), and the native tests testing.md §4 listed as
+owed a vector (provider-binding divergence, the projected-capability references, the
+credential pointers and the channel, the carrier observation sink) are vectors. What
+stays native is the ledgered surfaces, each until its entry's exit.
 
 Ledgered-surface tests (KV-001 data access and sessions, KV-003/004/005
 effects and credential custody, KV-006 process, KV-008 tooling) remain native
