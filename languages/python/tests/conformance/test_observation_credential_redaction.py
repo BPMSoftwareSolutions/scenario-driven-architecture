@@ -1,9 +1,9 @@
 """Issue #2: no released credential on the observation channel.
 
-Redaction (C3, C4) and registration at declared pointers (C1) are the
-conformance suite conformance/suites/released-credentials-redaction.v1.json. A host provider-authority entry with credentialPointers registers
-its provider's result through the resolver, and the entry's channel writes no
-registered credential.
+Redaction (C3, C4) and registration at declared pointers (C1, C5) are the
+conformance suites conformance/suites/released-credentials-redaction.v1.json and
+released-credentials-classified-provider.v1.json. What stays here is the entry's
+channel, which writes no registered credential: a leak is silent and severe.
 """
 
 from __future__ import annotations
@@ -12,43 +12,15 @@ import base64
 import io
 import json
 import uuid
-from pathlib import Path
 from typing import Any
 
 import pytest
 
 from scenario_kernel.kernel.bootstrap import entry as bootstrap_entry
-from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_platform_mechanic
 from scenario_kernel.kernel.bootstrap.released_credentials import (
     MARKER,
     PROCESS_CREDENTIALS,
 )
-
-REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
-
-
-def test_a_classified_provider_registers_its_result_before_any_cell_sees_it(tmp_path: Path) -> None:
-    probe = f"probe-{uuid.uuid4().hex}"
-    module = tmp_path / "release_provider.py"
-    module.write_text("def release(configuration, *args, **kwargs):\n    return dict(configuration['result'])\n",
-                      encoding="utf-8")
-    authority = tmp_path / "provider-authority.json"
-    authority.write_text(json.dumps({"eventPorts": [{
-        "platformCapabilityId": "conformance-credential-release-port.v1", "kind": "direct",
-        "providerModule": str(module), "providerExport": "release", "invocation": "configuration",
-        "credentialPointers": ["/value"],
-    }]}), encoding="utf-8")
-
-    mechanic = resolve_platform_mechanic(
-        {"platformCapabilityId": "conformance-credential-release-port.v1"}, REPOSITORY_ROOT,
-        provider_authority_path=authority)
-    assert callable(mechanic)
-    result = mechanic({"result": {"value": probe, "disposition": "RELEASED"}}, {}, {})
-
-    # The result reaches execution unchanged (C5).
-    assert result["value"] == probe
-    assert PROCESS_CREDENTIALS.redact({"headerValue": f"Bearer {probe}", "disposition": "RELEASED"}) == {
-        "headerValue": MARKER, "disposition": "RELEASED"}
 
 
 def test_the_entry_channel_writes_no_released_credential(monkeypatch: pytest.MonkeyPatch) -> None:

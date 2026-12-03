@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json.Nodes;
-using ScenarioKernel.Adapters.Graph;
 using ScenarioKernel.Bootstrap;
 using Xunit;
 
@@ -9,63 +8,12 @@ namespace ScenarioKernel.ConformanceTests;
 /// <summary>
 /// Issue #2: no released credential on the observation channel. Redaction (C3,
 /// C4) and registration at declared pointers (C1) are the conformance suite
-/// conformance/suites/released-credentials-redaction.v1.json. The resolver hook registers a classified provider's result
-/// through a host provider-authority entry, and the channel redacts what it
-/// writes.
+/// conformance/suites/released-credentials-redaction.v1.json and registration by a
+/// classified provider (C1, C5) are released-credentials-classified-provider.v1.json.
+/// What stays here is the channel, which redacts what it writes: a leak is silent and severe.
 /// </summary>
 public sealed class ObservationCredentialRedactionConformanceTests
 {
-
-    [Fact]
-    public async Task A_classified_provider_registers_its_result_before_any_cell_sees_it()
-    {
-        var probe = "probe-" + Guid.NewGuid().ToString("N");
-        var root = Path.Combine(Path.GetTempPath(), "sda-credential-pointers-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(root);
-        try
-        {
-            // A host entry classifies a provider's result at /value; the provider
-            // is the kernel's own declared-expression evaluator.
-            var authority = Path.Combine(root, "provider-authority.json");
-            File.WriteAllText(authority, new JsonObject
-            {
-                ["eventPorts"] = new JsonArray(new JsonObject
-                {
-                    ["platformCapabilityId"] = "conformance-credential-release-port.v1",
-                    ["kind"] = "direct",
-                    ["providerModule"] = "Consumer/SemanticTransformationEngine.cs",
-                    ["providerExport"] = "EvaluateDeclaredExpression",
-                    ["invocation"] = "configuration",
-                    ["credentialPointers"] = new JsonArray("/value")
-                })
-            }.ToJsonString());
-            var mechanic = MechanicRegistry.ResolvePlatformMechanic(
-                new JsonObject { ["platformCapabilityId"] = "conformance-credential-release-port.v1" },
-                RepositoryPaths.RepositoryRoot, new Dictionary<string, GraphProvider>(),
-                providerAuthorityPath: authority);
-            Assert.NotNull(mechanic);
-
-            var result = await mechanic!(new JsonObject
-            {
-                ["expression"] = new JsonObject
-                {
-                    ["op"] = "literal",
-                    ["value"] = new JsonObject { ["value"] = probe, ["disposition"] = "RELEASED" }
-                }
-            }, new JsonObject(), null);
-
-            // The result itself reaches execution unchanged (C5).
-            Assert.Equal(probe, result!["value"]!.GetValue<string>());
-            var observed = ReleasedCredentials.Process.Redact(new JsonObject
-            {
-                ["headerValue"] = "Bearer " + probe,
-                ["disposition"] = "RELEASED"
-            });
-            Assert.True(JsonNode.DeepEquals(ReleasedCredentials.Marker(), observed["headerValue"]));
-            Assert.Equal("RELEASED", observed["disposition"]!.GetValue<string>());
-        }
-        finally { Directory.Delete(root, true); }
-    }
 
     private sealed class CollectingWriter : TextWriter
     {
