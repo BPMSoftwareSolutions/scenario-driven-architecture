@@ -58,6 +58,12 @@
       "question": "How do csharp and java declare their modules?",
       "ruling": "The vector's directory holds each language's source as a variant (csharp.ParityGraphProviders.cs, java.ParityGraphProviders.java) that the bridge compiles before the step; their configurations name the type, method and the variant as {\"$directory\"}, which crosses as what it compiled to.",
       "rationale": "The parity providers are per-language host modules (G6); a compiled language's module is its source in the vector."
+    },
+    {
+      "id": "a-missing-entry-is-a-binding-divergence",
+      "question": "What does a plan do whose cells name a provider profile that nothing declares?",
+      "ruling": "It refuses PROVIDER_BINDING_DIVERGENCE naming the slot, in every target (compared by code), under the same declaration (an empty providers list): a cell naming a provider with no declared entry diverges (runtime-facts-mechanic-parity; the csharp and go validators).",
+      "rationale": "The profile is the plan's and the entry the host's, so a missing entry is the binding's divergence, not a language failure (ADR-0019 4a). node's carrier entry once refused SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING for an empty list; it now leaves the profile to the scheduler. The csharp native Csharp_runtime_keeps_binding_divergence_for_a_provider_with_no_declared_entry is this vector."
     }
   ],
   "vectors": [
@@ -198,6 +204,59 @@
           }
         }
       }
+    },
+    {
+      "vectorId": "a-cell-naming-a-provider-with-no-entry-diverges",
+      "purpose": "A plan whose cells name providers that no configuration.providers entry (and no host) declares refuses PROVIDER_BINDING_DIVERGENCE naming the profile: the profile is the plan's, the entry the host's, so the divergence is the binding's, not the language's.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "node": {
+                "rootExecutionId": {
+                  "$document": "for-each-parity",
+                  "path": "rootExecutionId"
+                },
+                "providers": []
+              },
+              "python": {
+                "rootExecutionId": {
+                  "$document": "for-each-parity",
+                  "path": "rootExecutionId"
+                },
+                "providers": []
+              },
+              "csharp": {
+                "rootExecutionId": {
+                  "$document": "for-each-parity",
+                  "path": "rootExecutionId"
+                },
+                "providers": []
+              },
+              "java": {
+                "rootExecutionId": {
+                  "$document": "for-each-parity",
+                  "path": "rootExecutionId"
+                },
+                "providers": []
+              }
+            },
+            "input": {
+              "plan": {
+                "$document": "for-each-parity",
+                "path": "plan"
+              },
+              "input": {
+                "$document": "for-each-parity",
+                "path": "input"
+              }
+            }
+          },
+          "expected": {
+            "refusal": "PROVIDER_BINDING_DIVERGENCE"
+          }
+        }
+      ]
     }
   ]
 }

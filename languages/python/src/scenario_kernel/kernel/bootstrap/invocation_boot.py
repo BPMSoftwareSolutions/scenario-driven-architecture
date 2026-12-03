@@ -69,7 +69,10 @@ def create_declared_application_resolver(
         first = recordsets[0]
         if not isinstance(first, list) or not first or not isinstance(first[0], Mapping):
             return None
-        document = json.loads(content_bytes(first[0].get("content_bytes")).decode("utf-8"))
+        try:
+            document = json.loads(content_bytes(first[0].get("content_bytes")).decode("utf-8"))
+        except ValueError as malformed:
+            raise RuntimeError("PROJECTED_APPLICATION_DOCUMENT_NOT_JSON") from malformed
         if not isinstance(document, dict):
             raise RuntimeError("PROJECTED_APPLICATION_DOCUMENT_NOT_OBJECT")
         return {str(key): value for key, value in document.items()}

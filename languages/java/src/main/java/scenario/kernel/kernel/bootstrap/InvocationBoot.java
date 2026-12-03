@@ -150,7 +150,13 @@ public final class InvocationBoot {
                 || !(first.get(0) instanceof Map<?, ?> row)) {
                 return null;
             }
-            if (!(AuthorityRead.contentDocument(row.get("content_bytes")) instanceof Map<?, ?> document)) {
+            Object parsed;
+            try {
+                parsed = AuthorityRead.contentDocument(row.get("content_bytes"));
+            } catch (RuntimeException malformed) {
+                throw new IllegalStateException("PROJECTED_APPLICATION_DOCUMENT_NOT_JSON", malformed);
+            }
+            if (!(parsed instanceof Map<?, ?> document)) {
                 throw new IllegalStateException("PROJECTED_APPLICATION_DOCUMENT_NOT_OBJECT");
             }
             return AuthorityRead.cast(document);

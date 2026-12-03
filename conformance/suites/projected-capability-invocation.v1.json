@@ -25,6 +25,36 @@
       "text": [
         "{\"bindingType\":\"projected-consumer-application-binding.v2\",\"executionPlan\":\"execution-plans/consumer-execution-plan.node.json\",\"executionPlanDigest\":\"sha256:69a196b3f4c5274c7ecc7d1e2630574a6b463654fe31b3ff5f4a7dca804b4c23\",\"fixtures\":\"fixtures/fixtures.json\",\"mechanicalSterility\":\"projection-conformance.json\"}"
       ]
+    },
+    "grandchild-plan": {
+      "text": [
+        "{\"executionEmbodimentPlanType\":\"consumer-execution-embodiment-plan.v2\",\"target\":\"node\",\"capabilityId\":\"grandchild\",\"source\":{\"capabilityAuthorityDigest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"rootNodeId\":\"root\",\"nodes\":[{\"nodeId\":\"root\",\"scenario\":{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"in\",\"contract\":{\"contractId\":\"test.v1\"}},\"event\":{\"eventId\":\"event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"out\",\"contract\":{\"contractId\":\"test.v1\"},\"terminal\":true}},\"operations\":[{\"operationId\":\"root.port:echo\",\"kind\":\"invoke-port\",\"mechanicBindingId\":\"port:echo\"}],\"transition\":null}],\"mechanicBindings\":[{\"bindingId\":\"contract-admission\",\"mechanicType\":\"contract-admission\",\"providerCapabilityId\":\"sda-schema-contract-admission.v1\",\"configuration\":{\"contractAuthorities\":{\"contracts\":{\"test.v1\":{\"schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"https://schemas.scenario-driven.dev/test.v1.schema.json\"}}}}}},{\"bindingId\":\"port:echo\",\"mechanicType\":\"event-port\",\"providerCapabilityId\":\"sda-authority-transformation-port.v1\",\"configuration\":{\"expression\":{\"op\":\"path\",\"from\":\"input\",\"path\":\"\"}}}]}"
+      ]
+    },
+    "grandchild-binding": {
+      "text": [
+        "{\"bindingType\":\"projected-consumer-application-binding.v2\",\"executionPlan\":\"execution-plans/consumer-execution-plan.node.json\",\"executionPlanDigest\":\"sha256:d85863195178a0bce95a92002986ddd99c69b61ae34e07898933f49ae6eebd90\",\"fixtures\":\"fixtures/fixtures.json\",\"mechanicalSterility\":\"projection-conformance.json\"}"
+      ]
+    },
+    "parent-shared-plan": {
+      "text": [
+        "{\"executionEmbodimentPlanType\":\"consumer-execution-embodiment-plan.v2\",\"target\":\"node\",\"capabilityId\":\"parent\",\"source\":{\"capabilityAuthorityDigest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"rootNodeId\":\"root\",\"nodes\":[{\"nodeId\":\"root\",\"scenario\":{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"in\",\"contract\":{\"contractId\":\"test.v1\"}},\"event\":{\"eventId\":\"event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"out\",\"contract\":{\"contractId\":\"test.v1\"},\"terminal\":true}},\"operations\":[{\"operationId\":\"root.port:child-call\",\"kind\":\"invoke-port\",\"mechanicBindingId\":\"port:child-call\"}],\"transition\":null}],\"mechanicBindings\":[{\"bindingId\":\"contract-admission\",\"mechanicType\":\"contract-admission\",\"providerCapabilityId\":\"sda-schema-contract-admission.v1\",\"configuration\":{\"contractAuthorities\":{\"contracts\":{\"test.v1\":{\"schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"https://schemas.scenario-driven.dev/test.v1.schema.json\"}}}}}},{\"bindingId\":\"port:child-call\",\"mechanicType\":\"event-port\",\"providerCapabilityId\":\"sda-projected-capability-invocation-port.v2\",\"configuration\":{\"bindingRef\":\"first.json\",\"bindingDigest\":\"sha256:326e935d48ecd622e81a0372bcffbcbfcb0bfc172c2c7bdcd7684264f8a9a797\",\"capabilityAuthorityDigest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"requestPath\":\"value\",\"resultPath\":\"result\",\"lineageMode\":\"retain-nested-execution\"}}]}"
+      ]
+    },
+    "parent-shared-binding": {
+      "text": [
+        "{\"bindingType\":\"projected-consumer-application-binding.v2\",\"executionPlan\":\"execution-plans/consumer-execution-plan.node.json\",\"executionPlanDigest\":\"sha256:5a3b0897e0829d7a667b772f50d2efe057e526c25a4b86e0532d2fefbc9c2f1f\",\"fixtures\":\"fixtures/fixtures.json\",\"mechanicalSterility\":\"projection-conformance.json\"}"
+      ]
+    },
+    "parent-port-plan": {
+      "text": [
+        "{\"executionEmbodimentPlanType\":\"consumer-execution-embodiment-plan.v2\",\"target\":\"node\",\"capabilityId\":\"parent\",\"source\":{\"capabilityAuthorityDigest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"rootNodeId\":\"root\",\"nodes\":[{\"nodeId\":\"root\",\"scenario\":{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"in\",\"contract\":{\"contractId\":\"test.v1\"}},\"event\":{\"eventId\":\"event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"out\",\"contract\":{\"contractId\":\"test.v1\"},\"terminal\":true}},\"operations\":[{\"operationId\":\"root.port:child-call\",\"kind\":\"invoke-port\",\"mechanicBindingId\":\"port:child-call\"}],\"transition\":null}],\"mechanicBindings\":[{\"bindingId\":\"contract-admission\",\"mechanicType\":\"contract-admission\",\"providerCapabilityId\":\"sda-schema-contract-admission.v1\",\"configuration\":{\"contractAuthorities\":{\"contracts\":{\"test.v1\":{\"schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"https://schemas.scenario-driven.dev/test.v1.schema.json\"}}}}}},{\"bindingId\":\"port:child-call\",\"mechanicType\":\"event-port\",\"providerCapabilityId\":\"sda-projected-capability-invocation-port.v2\",\"configuration\":{\"applicationRef\":{\"ref\":\"fixture:child\",\"digest\":\"sha256:b96a9297b016d70c532378fa55315a7f5f744ad271639ff49d88ddc98a0b15a0\"},\"bindingDigest\":\"sha256:326e935d48ecd622e81a0372bcffbcbfcb0bfc172c2c7bdcd7684264f8a9a797\",\"capabilityAuthorityDigest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"requestPath\":\"value\",\"resultPath\":\"result\",\"lineageMode\":\"retain-nested-execution\"}}]}"
+      ]
+    },
+    "parent-port-binding": {
+      "text": [
+        "{\"bindingType\":\"projected-consumer-application-binding.v2\",\"executionPlan\":\"execution-plans/consumer-execution-plan.node.json\",\"executionPlanDigest\":\"sha256:e188514cbb3e7745301299c1e9992809d82e5c527b66bb965ca5720fabf006d9\",\"fixtures\":\"fixtures/fixtures.json\",\"mechanicalSterility\":\"projection-conformance.json\"}"
+      ]
     }
   },
   "configurations": {
@@ -99,6 +129,87 @@
       "requestPath": "request",
       "resultPath": "result",
       "lineageMode": "retain-nested-execution"
+    },
+    "reference-child": {
+      "applicationRef": {
+        "ref": "fixture:child",
+        "digest": "sha256:b96a9297b016d70c532378fa55315a7f5f744ad271639ff49d88ddc98a0b15a0"
+      },
+      "bindingDigest": "sha256:326e935d48ecd622e81a0372bcffbcbfcb0bfc172c2c7bdcd7684264f8a9a797",
+      "capabilityAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "requestPath": "request",
+      "resultPath": "result",
+      "lineageMode": "retain-nested-execution"
+    },
+    "reference-divergent-digest": {
+      "applicationRef": {
+        "ref": "fixture:child",
+        "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "bindingDigest": "sha256:326e935d48ecd622e81a0372bcffbcbfcb0bfc172c2c7bdcd7684264f8a9a797",
+      "capabilityAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "requestPath": "request",
+      "resultPath": "result",
+      "lineageMode": "retain-nested-execution"
+    },
+    "reference-cycle": {
+      "applicationRef": {
+        "ref": "fixture:a",
+        "digest": "sha256:1fca64545b63985cdfa05925108afa17ecc6fecba275c36e8136721c0bd7b88c"
+      },
+      "bindingDigest": "sha256:326e935d48ecd622e81a0372bcffbcbfcb0bfc172c2c7bdcd7684264f8a9a797",
+      "capabilityAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "requestPath": "request",
+      "resultPath": "result",
+      "lineageMode": "retain-nested-execution"
+    },
+    "parent-shared": {
+      "declaredApplication": {
+        "bindingDocument": {
+          "$document": "parent-shared-binding"
+        },
+        "executionPlanDocument": {
+          "$document": "parent-shared-plan"
+        },
+        "fixturesDocument": "{}",
+        "mechanicalSterilityDocument": "{}",
+        "nestedApplications": {
+          "first.json": {
+            "applicationRef": {
+              "ref": "fixture:child",
+              "digest": "sha256:90cdc2fdf8ad3a6b7871fdd16eadb0330d86a719ab652c6cd22d12094cebfc16"
+            }
+          },
+          "second.json": {
+            "applicationRef": {
+              "ref": "fixture:grandchild",
+              "digest": "sha256:78085722694724d63af22225f1293c3792e78ef67593741bb4a79231a1c1c4e9"
+            }
+          }
+        }
+      },
+      "bindingDigest": "sha256:24b93eff6a48122a3de3e104af6f131a871d9d7c73d15d82f0e9ebcb81e923da",
+      "capabilityAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "requestPath": "request",
+      "resultPath": "result",
+      "lineageMode": "retain-nested-execution"
+    },
+    "parent-port": {
+      "declaredApplication": {
+        "bindingDocument": {
+          "$document": "parent-port-binding"
+        },
+        "executionPlanDocument": {
+          "$document": "parent-port-plan"
+        },
+        "fixturesDocument": "{}",
+        "mechanicalSterilityDocument": "{}"
+      },
+      "bindingDigest": "sha256:bbb09f3028fafb213b56440c5e18d8aa82e287e9b6cbe565b7e05ee41e1eb4b1",
+      "capabilityAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "requestPath": "request",
+      "resultPath": "result",
+      "lineageMode": "retain-nested-execution"
     }
   },
   "decisions": [
@@ -109,10 +220,16 @@
       "rationale": "The four runners each built the same application in code; as data it is one fixture every target composes, digests and executes."
     },
     {
-      "id": "reference-equivalence-needs-a-resolver",
-      "question": "How is the corpus's reference-backed-invocation-equivalence vector held?",
-      "ruling": "Its declared outcome is the corpus inlineOutcome, which the inline vectors hold here. The reference-backed invocation itself needs the host's resolveDeclaredApplication seam, a callable a suite cannot declare; it, with the digest-mismatch, unresolved, cycle and resolved-once vectors, stays in the native runners until declared stub collaborators land (request §10 unit 5).",
-      "rationale": "A resolver is a host collaborator, not data; a JSON context binds none, which is exactly the reference-missing vector."
+      "id": "the-resolver-is-a-declared-stub",
+      "question": "How does a suite hold the reference vectors that need the host's resolveDeclaredApplication seam?",
+      "ruling": "The seam is a {stub} collaborator bound through the step input's resolver member: its answers are the referenced application documents, selected by call index (the typed kernels pass a cancellation token as a third argument, so no answer matches on the whole argument list), and each stub call is compared through its (reference, digest) pair. A vector with no resolver binds {literal: null}, which is the reference-missing and inline vectors. node and python receive the stub as the resolveDeclaredApplication member of the context; csharp and java take it as an explicit resolver parameter of the direct entry, because their context is JSON.",
+      "rationale": "A resolver is a host collaborator; the bridge protocol now declares collaborators as data, so the reference corpus's equivalence, resolved-once, cycle, unresolved and digest-mismatch vectors are suite vectors and their native tests are retired."
+    },
+    {
+      "id": "reference-digests-are-canonical-encoding-digests",
+      "question": "How were the reference and binding digests computed?",
+      "ruling": "Every digest is the SHA-256 of the declared canonical encoding (conformance/corpus/kernel/canonical-encoding.v1.json, RFC 8785) of its document: a reference digest of the declared application object (binding, plan, fixtures and sterility documents as the declared text, with nestedApplications where it declares them), a binding digest of the parsed binding document, and a binding's executionPlanDigest of the plan's text. They were computed once with the node kernel's canonical-application-digest and checked against the python, csharp and java kernels by these vectors.",
+      "rationale": "One document has one digest on every host; the vectors are the evidence."
     }
   ],
   "vectors": [
@@ -131,7 +248,10 @@
                 "path": "request"
               }
             },
-            "context": {}
+            "context": {},
+            "resolver": {
+              "literal": null
+            }
           },
           "expected": {
             "value": {
@@ -159,6 +279,9 @@
             },
             "context": {
               "rootExecutionId": "provider.test.execution"
+            },
+            "resolver": {
+              "literal": null
             }
           },
           "expected": {
@@ -185,7 +308,10 @@
                 "path": "request"
               }
             },
-            "context": {}
+            "context": {},
+            "resolver": {
+              "literal": null
+            }
           },
           "expected": {
             "refusal": "PROJECTED_CAPABILITY_APPLICATION_REFERENCE_MISSING"
@@ -208,10 +334,363 @@
                 "path": "request"
               }
             },
-            "context": {}
+            "context": {},
+            "resolver": {
+              "literal": null
+            }
           },
           "expected": {
             "refusal": "PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "reference-outcome",
+      "purpose": "the corpus's reference-backed-invocation-equivalence vector: a reference resolves through the host seam, is verified and composed, and yields the outcome the inline vectors declare",
+      "configuration": {
+        "$configuration": "reference-child"
+      },
+      "steps": [
+        {
+          "input": {
+            "state": {
+              "request": {
+                "$document": "corpus",
+                "path": "request"
+              }
+            },
+            "context": {
+              "rootExecutionId": "provider.test.execution"
+            },
+            "resolver": {
+              "stub": {
+                "id": "resolver",
+                "answers": [
+                  {
+                    "value": {
+                      "bindingDocument": {
+                        "$document": "child-binding"
+                      },
+                      "executionPlanDocument": {
+                        "$document": "child-plan"
+                      },
+                      "fixturesDocument": "{}",
+                      "mechanicalSterilityDocument": "{}"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "$document": "corpus",
+              "path": "inlineOutcome"
+            },
+            "calls": {
+              "resolver": [
+                {
+                  "0": "fixture:child",
+                  "1": "sha256:b96a9297b016d70c532378fa55315a7f5f744ad271639ff49d88ddc98a0b15a0"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "observeEmissions": {
+        "resolver": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    {
+      "vectorId": "reference-shared-resolves-once",
+      "purpose": "the corpus's shared-reference-composed-once vector: a grandchild referenced at two levels resolves once per distinct digest (child, then grandchild) and composes once; the outcome nests the two invocations",
+      "configuration": {
+        "$configuration": "parent-shared"
+      },
+      "steps": [
+        {
+          "input": {
+            "state": {
+              "request": {
+                "$document": "corpus",
+                "path": "request"
+              }
+            },
+            "context": {
+              "rootExecutionId": "provider.test.execution"
+            },
+            "resolver": {
+              "stub": {
+                "id": "resolver",
+                "answers": [
+                  {
+                    "call": 0,
+                    "value": {
+                      "bindingDocument": {
+                        "$document": "child-binding"
+                      },
+                      "executionPlanDocument": {
+                        "$document": "child-plan"
+                      },
+                      "fixturesDocument": "{}",
+                      "mechanicalSterilityDocument": "{}",
+                      "nestedApplications": {
+                        "grandchild.json": {
+                          "applicationRef": {
+                            "ref": "fixture:grandchild",
+                            "digest": "sha256:78085722694724d63af22225f1293c3792e78ef67593741bb4a79231a1c1c4e9"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "call": 1,
+                    "value": {
+                      "bindingDocument": {
+                        "$document": "grandchild-binding"
+                      },
+                      "executionPlanDocument": {
+                        "$document": "grandchild-plan"
+                      },
+                      "fixturesDocument": "{}",
+                      "mechanicalSterilityDocument": "{}"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "request": {
+                "value": 5
+              },
+              "result": {
+                "value": 5,
+                "result": 5
+              }
+            },
+            "calls": {
+              "resolver": [
+                {
+                  "0": "fixture:child",
+                  "1": "sha256:90cdc2fdf8ad3a6b7871fdd16eadb0330d86a719ab652c6cd22d12094cebfc16"
+                },
+                {
+                  "0": "fixture:grandchild",
+                  "1": "sha256:78085722694724d63af22225f1293c3792e78ef67593741bb4a79231a1c1c4e9"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "observeEmissions": {
+        "resolver": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    {
+      "vectorId": "reference-port-resolves-through-the-session",
+      "purpose": "a port application reference inside a declared plan resolves through the invocation session",
+      "configuration": {
+        "$configuration": "parent-port"
+      },
+      "steps": [
+        {
+          "input": {
+            "state": {
+              "request": {
+                "$document": "corpus",
+                "path": "request"
+              }
+            },
+            "context": {
+              "rootExecutionId": "provider.test.execution"
+            },
+            "resolver": {
+              "stub": {
+                "id": "resolver",
+                "answers": [
+                  {
+                    "value": {
+                      "bindingDocument": {
+                        "$document": "child-binding"
+                      },
+                      "executionPlanDocument": {
+                        "$document": "child-plan"
+                      },
+                      "fixturesDocument": "{}",
+                      "mechanicalSterilityDocument": "{}"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "request": {
+                "value": 5
+              },
+              "result": {
+                "value": 5,
+                "result": 5
+              }
+            },
+            "calls": {
+              "resolver": [
+                {
+                  "0": "fixture:child",
+                  "1": "sha256:b96a9297b016d70c532378fa55315a7f5f744ad271639ff49d88ddc98a0b15a0"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "observeEmissions": {
+        "resolver": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    {
+      "vectorId": "reference-cycle",
+      "purpose": "a reference chain that revisits a composed digest refuses before it composes",
+      "configuration": {
+        "$configuration": "reference-cycle"
+      },
+      "steps": [
+        {
+          "input": {
+            "state": {
+              "request": {
+                "$document": "corpus",
+                "path": "request"
+              }
+            },
+            "context": {
+              "rootExecutionId": "provider.test.execution"
+            },
+            "resolver": {
+              "stub": {
+                "id": "resolver",
+                "answers": [
+                  {
+                    "value": {
+                      "bindingDocument": {
+                        "$document": "child-binding"
+                      },
+                      "executionPlanDocument": {
+                        "$document": "child-plan"
+                      },
+                      "fixturesDocument": "{}",
+                      "mechanicalSterilityDocument": "{}",
+                      "nestedApplications": {
+                        "b.json": {
+                          "applicationRef": {
+                            "ref": "fixture:b",
+                            "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "expected": {
+            "refusal": "PROJECTED_CAPABILITY_APPLICATION_CYCLE"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "reference-unresolved",
+      "purpose": "a resolver that answers nothing for the reference refuses",
+      "configuration": {
+        "$configuration": "reference-child"
+      },
+      "steps": [
+        {
+          "input": {
+            "state": {
+              "request": {
+                "$document": "corpus",
+                "path": "request"
+              }
+            },
+            "context": {
+              "rootExecutionId": "provider.test.execution"
+            },
+            "resolver": {
+              "stub": {
+                "id": "resolver",
+                "answers": [
+                  {
+                    "value": null
+                  }
+                ]
+              }
+            }
+          },
+          "expected": {
+            "refusal": "PROJECTED_CAPABILITY_APPLICATION_UNRESOLVED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "reference-digest-mismatch",
+      "purpose": "a resolved document whose digest differs from the reference's refuses before composition",
+      "configuration": {
+        "$configuration": "reference-divergent-digest"
+      },
+      "steps": [
+        {
+          "input": {
+            "state": {
+              "request": {
+                "$document": "corpus",
+                "path": "request"
+              }
+            },
+            "context": {
+              "rootExecutionId": "provider.test.execution"
+            },
+            "resolver": {
+              "stub": {
+                "id": "resolver",
+                "answers": [
+                  {
+                    "value": {
+                      "bindingDocument": {
+                        "$document": "child-binding"
+                      },
+                      "executionPlanDocument": {
+                        "$document": "child-plan"
+                      },
+                      "fixturesDocument": "{}",
+                      "mechanicalSterilityDocument": "{}"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "expected": {
+            "refusal": "PROJECTED_CAPABILITY_APPLICATION_DIGEST_MISMATCH"
           }
         }
       ]

@@ -64,8 +64,18 @@
           "path": "state"
         },
         {
-          "from": "input",
-          "path": "context"
+          "object": {
+            "rootExecutionId": {
+              "from": "input",
+              "path": "context.rootExecutionId"
+            },
+            "resolveDeclaredApplication": {
+              "declared": {
+                "from": "input",
+                "path": "resolver"
+              }
+            }
+          }
         }
       ]
     },

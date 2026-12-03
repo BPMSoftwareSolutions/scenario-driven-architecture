@@ -1,0 +1,146 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-execution-observation-sink.v1",
+  "operation": "sda-kernel-graph-execution-observed.v1",
+  "subject": {
+    "meaning": "The carrier entry of sda-semantic-execution-graph-execution-port.v1 given an observation sink: the sink receives the observation copy of every cell and edge testimony the run returns, in the returned logical order, each stamped with its start, completion and duration; the returned testimony carries no such stamp members.",
+    "authority": [
+      "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code",
+    "instants": [
+      "startedAt",
+      "completedAt"
+    ]
+  },
+  "documents": {
+    "for-each-parity": {
+      "file": "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    },
+    "csharp-parity": {
+      "text": [
+        "using System;\nusing System.Linq;\nusing System.Threading;\nusing System.Threading.Tasks;\nusing System.Text.Json.Nodes;\nusing ScenarioKernel.Adapters.Graph;\nnamespace Host.Observed;\npublic static class ObservedGraphProviders\n{\n    public static ValueTask<GraphProviderOutcome> FoldBody(JsonNode? element, GraphExecutionContext context, CancellationToken cancellationToken) =>\n        ValueTask.FromResult(new GraphProviderOutcome(new JsonObject\n        {\n            [\"caseId\"] = element![\"caseId\"]!.DeepClone(),\n            [\"actual\"] = element[\"actual\"]!.DeepClone(),\n            [\"expected\"] = element[\"expected\"]!.DeepClone()\n        }));\n\n    public static ValueTask<GraphProviderOutcome> Compare(JsonNode? results, GraphExecutionContext context, CancellationToken cancellationToken) =>\n        ValueTask.FromResult(new GraphProviderOutcome(new JsonObject\n        {\n            [\"passed\"] = results!.AsArray().All(item => JsonNode.DeepEquals(item![\"actual\"], item[\"expected\"])),\n            [\"cases\"] = new JsonArray(results.AsArray().Select(item => JsonValue.Create(item![\"caseId\"]!.GetValue<string>())).ToArray())\n        }));\n}\n"
+      ]
+    }
+  },
+  "observe": [
+    "disposition"
+  ],
+  "decisions": [
+    {
+      "id": "only-csharp-takes-a-sink",
+      "question": "Which targets bind the observation sink?",
+      "ruling": "csharp only: its carrier entry takes the sink as a parameter. node, python and java emit nothing through this entry; their observation of an execution is the testimony the entry returns and the delivery observation and boot emission suites, so the operation is bound on csharp alone.",
+      "rationale": "A parameter one kernel's entry has and the others do not is that kernel's host seam, not a mechanic the four owe; the vector holds the seam where it exists."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-sink-receives-every-testimony-in-order",
+      "purpose": "The sink receives the observation copy of each returned cell and edge testimony, in logical order, with its start, completion and duration.",
+      "observeEmissions": {
+        "sink": [
+          "testimonyType",
+          "logicalOrder",
+          "startedAt",
+          "completedAt"
+        ]
+      },
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "csharp": {
+                "rootExecutionId": {
+                  "$document": "for-each-parity",
+                  "path": "rootExecutionId"
+                },
+                "providers": [
+                  {
+                    "providerProfileId": "provider:parity.fold:body",
+                    "type": "Host.Observed.ObservedGraphProviders",
+                    "method": "FoldBody",
+                    "assembly": {
+                      "$directory": "host/csharp.ObservedGraphProviders.cs"
+                    }
+                  },
+                  {
+                    "providerProfileId": "provider:parity.compare",
+                    "type": "Host.Observed.ObservedGraphProviders",
+                    "method": "Compare",
+                    "assembly": {
+                      "$directory": "host/csharp.ObservedGraphProviders.cs"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": {
+              "plan": {
+                "$document": "for-each-parity",
+                "path": "plan"
+              },
+              "input": {
+                "$document": "for-each-parity",
+                "path": "input"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed"
+            },
+            "observed": {
+              "sink": [
+                {
+                  "testimonyType": "cell-execution-testimony.v1",
+                  "logicalOrder": 0,
+                  "startedAt": "2026-01-01T00:00:00.000Z",
+                  "completedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "testimonyType": "edge-execution-testimony.v1",
+                  "logicalOrder": 1,
+                  "startedAt": "2026-01-01T00:00:00.000Z",
+                  "completedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "testimonyType": "cell-execution-testimony.v1",
+                  "logicalOrder": 2,
+                  "startedAt": "2026-01-01T00:00:00.000Z",
+                  "completedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "testimonyType": "edge-execution-testimony.v1",
+                  "logicalOrder": 3,
+                  "startedAt": "2026-01-01T00:00:00.000Z",
+                  "completedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "testimonyType": "cell-execution-testimony.v1",
+                  "logicalOrder": 4,
+                  "startedAt": "2026-01-01T00:00:00.000Z",
+                  "completedAt": "2026-01-01T00:00:00.000Z"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "directories": {
+        "host": {
+          "files": {
+            "csharp.ObservedGraphProviders.cs": {
+              "text": {
+                "$document": "csharp-parity"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

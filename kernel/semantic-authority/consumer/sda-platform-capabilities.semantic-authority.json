@@ -1502,7 +1502,7 @@
         "pinned-capability-binding"
       ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/ProjectedCapabilityInvocationProvider.cs",
-      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/ProjectedCapabilityInvocationProviderTests.cs"
+      "conformanceRef": "conformance/suites/projected-capability-invocation.v1.json"
     },
     {
       "capabilityId": "sda-projected-capability-invocation-port.v2",
@@ -1518,7 +1518,7 @@
         "pinned-capability-binding"
       ],
       "implementationRef": "languages/python/src/scenario_kernel/platform/projected_capability_invocation_provider.py",
-      "conformanceRef": "languages/python/tests/conformance/test_projected_capability_invocation.py"
+      "conformanceRef": "conformance/suites/projected-capability-invocation.v1.json"
     },
     {
       "capabilityId": "sda-projected-capability-invocation-port.v2",
@@ -1534,7 +1534,7 @@
         "pinned-capability-binding"
       ],
       "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/ProjectedCapabilityInvocationProvider.java",
-      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ProjectedCapabilityInvocationConformanceSuite.java"
+      "conformanceRef": "conformance/suites/projected-capability-invocation.v1.json"
     },
     {
       "capabilityId": "sda-semantic-execution-graph-compilation-port.v1",

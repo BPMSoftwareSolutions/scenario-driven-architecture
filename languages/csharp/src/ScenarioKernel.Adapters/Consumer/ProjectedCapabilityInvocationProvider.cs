@@ -45,14 +45,16 @@ public static class ProjectedCapabilityInvocationProvider
     /// The direct entry, the same shape in every kernel: (configuration, state,
     /// context). The configuration is the port's declared configuration (a bound
     /// cell's <c>{binding: {configuration}}</c> is unwrapped), the state is the
-    /// parent carrier, and the context carries the invocation root. A JSON
-    /// context binds no application resolver, so a reference form fails closed
-    /// here exactly as it does with no resolver bound. The value is the
-    /// invocation's outcome value.
+    /// parent carrier, and the context carries the invocation root. A JSON context
+    /// cannot carry the host's application resolver, so it is the explicit
+    /// <paramref name="resolveDeclaredApplication"/> seam; with none bound a
+    /// reference form fails closed. The value is the invocation's outcome value.
     /// </summary>
     public static ValueTask<JsonNode?> InvokeProjectedCapability(
-        JsonObject? configuration, JsonNode? state, JsonObject? context = null, CancellationToken cancellationToken = default) =>
-        new ProjectedConsumerPlatform().InvokeBindingV2Async(
+        JsonObject? configuration, JsonNode? state, JsonObject? context = null,
+        Func<string, string, CancellationToken, ValueTask<JsonObject?>>? resolveDeclaredApplication = null,
+        CancellationToken cancellationToken = default) =>
+        new ProjectedConsumerPlatform(resolveDeclaredApplication: resolveDeclaredApplication).InvokeBindingV2Async(
             configuration ?? new JsonObject(),
             state,
             context?["rootExecutionId"] is JsonValue root && root.TryGetValue<string>(out var rootExecutionId) && rootExecutionId.Length > 0

@@ -1,0 +1,583 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/declared-application-resolver.v1",
+  "operation": "sda-kernel-declared-application-resolver.v1",
+  "subject": {
+    "meaning": "The kernel's declared-application resolver, the host seam the projected capability invocation port resolves a reference through: it reads the declared read 'projected-application-document' with the reference and digest and a row limit of one, and answers the one row's content bytes parsed as a document; no row answers nothing; a document that is not an object refuses PROJECTED_APPLICATION_DOCUMENT_NOT_OBJECT. The reads are a stub, never an estate. Content that is not JSON refuses PROJECTED_APPLICATION_DOCUMENT_NOT_JSON (node's refusal, once a bare SyntaxError, now declared in every kernel)."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "the-reads-are-a-stub",
+      "question": "What answers the declared read?",
+      "ruling": "A stub collaborator answering the read for the reference and digest the step passes, written per language under the step's answers (node and python read (readId, input, options); csharp and java read the declared-read-request, so their answers match no argument list but are only reached through the resolver).",
+      "rationale": "The resolver is a host-port read; the vector holds what it reads and how it answers, with no estate."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-row-is-the-declared-application",
+      "purpose": "The reference and digest are read through the declared read; the row's content bytes parse as the declared application.",
+      "steps": [
+        {
+          "input": {
+            "ref": "fixture:child",
+            "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "answers": {
+              "node": [
+                {
+                  "match": [
+                    "projected-application-document",
+                    {
+                      "ref": "fixture:child",
+                      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    {
+                      "rowLimit": 1
+                    }
+                  ],
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "eyJkZWNsYXJlZCI6ImFwcGxpY2F0aW9uIiwibiI6MX0="
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "python": [
+                {
+                  "match": [
+                    "projected-application-document",
+                    {
+                      "ref": "fixture:child",
+                      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    {
+                      "rowLimit": 1
+                    }
+                  ],
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "eyJkZWNsYXJlZCI6ImFwcGxpY2F0aW9uIiwibiI6MX0="
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "csharp": [
+                {
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "eyJkZWNsYXJlZCI6ImFwcGxpY2F0aW9uIiwibiI6MX0="
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "java": [
+                {
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "eyJkZWNsYXJlZCI6ImFwcGxpY2F0aW9uIiwibiI6MX0="
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "declared": "application",
+              "n": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "no-row-resolves-nothing",
+      "purpose": "A read that answers no row resolves nothing.",
+      "steps": [
+        {
+          "input": {
+            "ref": "fixture:child",
+            "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "answers": {
+              "node": [
+                {
+                  "match": [
+                    "projected-application-document",
+                    {
+                      "ref": "fixture:child",
+                      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    {
+                      "rowLimit": 1
+                    }
+                  ],
+                  "value": {
+                    "recordsets": [
+                      []
+                    ]
+                  }
+                }
+              ],
+              "python": [
+                {
+                  "match": [
+                    "projected-application-document",
+                    {
+                      "ref": "fixture:child",
+                      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    {
+                      "rowLimit": 1
+                    }
+                  ],
+                  "value": {
+                    "recordsets": [
+                      []
+                    ]
+                  }
+                }
+              ],
+              "csharp": [
+                {
+                  "value": {
+                    "recordsets": [
+                      []
+                    ]
+                  }
+                }
+              ],
+              "java": [
+                {
+                  "value": {
+                    "recordsets": [
+                      []
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-document-that-is-not-an-object-refuses",
+      "purpose": "A row whose content is not a JSON object is refused.",
+      "steps": [
+        {
+          "input": {
+            "ref": "fixture:child",
+            "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "answers": {
+              "node": [
+                {
+                  "match": [
+                    "projected-application-document",
+                    {
+                      "ref": "fixture:child",
+                      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    {
+                      "rowLimit": 1
+                    }
+                  ],
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "WzFd"
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "python": [
+                {
+                  "match": [
+                    "projected-application-document",
+                    {
+                      "ref": "fixture:child",
+                      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    {
+                      "rowLimit": 1
+                    }
+                  ],
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "WzFd"
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "csharp": [
+                {
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "WzFd"
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "java": [
+                {
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "WzFd"
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "PROJECTED_APPLICATION_DOCUMENT_NOT_OBJECT"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-null-document-refuses",
+      "purpose": "A row whose content is JSON null is refused.",
+      "steps": [
+        {
+          "input": {
+            "ref": "fixture:child",
+            "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "answers": {
+              "node": [
+                {
+                  "match": [
+                    "projected-application-document",
+                    {
+                      "ref": "fixture:child",
+                      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    {
+                      "rowLimit": 1
+                    }
+                  ],
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "bnVsbA=="
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "python": [
+                {
+                  "match": [
+                    "projected-application-document",
+                    {
+                      "ref": "fixture:child",
+                      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    {
+                      "rowLimit": 1
+                    }
+                  ],
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "bnVsbA=="
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "csharp": [
+                {
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "bnVsbA=="
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "java": [
+                {
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "bnVsbA=="
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "PROJECTED_APPLICATION_DOCUMENT_NOT_OBJECT"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-string-document-refuses",
+      "purpose": "A row whose content is a JSON string is refused.",
+      "steps": [
+        {
+          "input": {
+            "ref": "fixture:child",
+            "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "answers": {
+              "node": [
+                {
+                  "match": [
+                    "projected-application-document",
+                    {
+                      "ref": "fixture:child",
+                      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    {
+                      "rowLimit": 1
+                    }
+                  ],
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "InRleHQi"
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "python": [
+                {
+                  "match": [
+                    "projected-application-document",
+                    {
+                      "ref": "fixture:child",
+                      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    {
+                      "rowLimit": 1
+                    }
+                  ],
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "InRleHQi"
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "csharp": [
+                {
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "InRleHQi"
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "java": [
+                {
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "InRleHQi"
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "PROJECTED_APPLICATION_DOCUMENT_NOT_OBJECT"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-malformed-document-is-refused",
+      "purpose": "A row whose content is not JSON is refused, never answered as a document.",
+      "steps": [
+        {
+          "input": {
+            "ref": "fixture:child",
+            "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "answers": {
+              "node": [
+                {
+                  "match": [
+                    "projected-application-document",
+                    {
+                      "ref": "fixture:child",
+                      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    {
+                      "rowLimit": 1
+                    }
+                  ],
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "ew=="
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "python": [
+                {
+                  "match": [
+                    "projected-application-document",
+                    {
+                      "ref": "fixture:child",
+                      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    {
+                      "rowLimit": 1
+                    }
+                  ],
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "ew=="
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "csharp": [
+                {
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "ew=="
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "java": [
+                {
+                  "value": {
+                    "recordsets": [
+                      [
+                        {
+                          "content_bytes": {
+                            "base64": "ew=="
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refusal": "PROJECTED_APPLICATION_DOCUMENT_NOT_JSON"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -86,6 +86,12 @@
         {
           "from": "input",
           "path": "context"
+        },
+        {
+          "declared": {
+            "from": "input",
+            "path": "resolver"
+          }
         }
       ]
     },

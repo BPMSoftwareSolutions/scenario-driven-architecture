@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "csharp",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-declared-application-resolver.v1",
+      "effectClassification": "effect",
+      "providerModule": "ScenarioKernel.Bootstrap.InvocationBoot",
+      "providerExport": "CreateDeclaredApplicationResolver",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "object": {
+            "provider": {
+              "object": {
+                "answer": {
+                  "stub": {
+                    "id": "reads",
+                    "answers": {
+                      "from": "input",
+                      "path": "answers.csharp"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "invoke": "Invoke",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "ref"
+        },
+        {
+          "from": "input",
+          "path": "digest"
+        },
+        {
+          "cancellation": "live"
+        }
+      ]
+    }
+  ]
+}
