@@ -8,7 +8,7 @@
       "The boot configuration names no connection credential reference, connection string or data source.",
       "The boot configuration names no query row limit or declared-change mode: those are SQL read and change semantics of a host provider.",
       "A refused member refuses the whole file, as every other undeclared member of a retired contract does (runtime-configuration.v1).",
-      "The refusal is the boot's own: the file is read before any declared root is trusted and an installed closure carries no schema directory, so each kernel holds the retired members as its own list (connectionEnvironmentVariable, connectionCredentialReference, connectionString, dataSource, queryRowLimit, declaredChangeMode) and a member's presence refuses the file, whatever its value."
+      "The boot file is the declared contract kernel/schemas/sfx-database-memory-runtime.v1.schema.json, closed: each kernel admits the file against its projected copy (conformance/manifest.json copies) and any member it does not declare, whatever its value, refuses the whole file."
     ],
     "authority": [
       "docs/decisions/0020-host-authority-is-served-by-a-host-selected-provider.md",
@@ -41,10 +41,10 @@
       "rationale": "ADR-0020 point 3: the pin, the bundle and the source are provider semantics, never kernel configuration."
     },
     {
-      "id": "no-schema-for-the-retired-members",
-      "question": "Why is the retired list not a declared schema every kernel admits the file against, as the delivery's other declared shapes are?",
-      "ruling": "The boot configuration is read before any declared root is trusted, and an installed closure carries kernel/semantic-authority but no kernel/schemas, so a schema read at boot would fail every installed boot. The list is each kernel's own constant, held identical by these vectors.",
-      "rationale": "A vector per member holds the list in every kernel; a fifth declaration would be a second authority."
+      "id": "the-boot-file-is-a-closed-contract",
+      "question": "Where is the list of members the boot refuses?",
+      "ruling": "Nowhere: there is no list. The boot file is a closed declared contract, projected into each kernel home so an installed closure carries it (node, python and csharp beside their boot readers; java reads the canonical under the kernel root as it does its other schemas). A member the contract does not declare is refused, so the data-access members are refused as every other undeclared member is.",
+      "rationale": "A hardcoded vocabulary in a resolver is a defect; the declared schema is the one authority."
     }
   ],
   "vectors": [

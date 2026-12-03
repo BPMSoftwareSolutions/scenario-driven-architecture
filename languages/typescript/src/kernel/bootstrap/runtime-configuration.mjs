@@ -1,4 +1,6 @@
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
+import Ajv2020 from 'ajv/dist/2020.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { observationBounds } from './observation-channel.mjs';
@@ -15,13 +17,19 @@ import { observationBounds } from './observation-channel.mjs';
 // configuration; the key stays in the OS keystore. The kernel resolves its own
 // root from this module's location.
 export const SDA_KERNEL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
-// The members a boot file no longer carries: the retired connection environment
-// variable, and every data source, credential, row limit and change mode, which
-// are the host provider's own configuration (ADR-0020). A file that names one is
-// refused whole. The list is the boot's own: the file is read before any declared
-// root is trusted, and an installed closure carries no schema directory.
-const RETIRED_BOOT_MEMBERS = Object.freeze(['connectionEnvironmentVariable', 'connectionCredentialReference',
-  'connectionString', 'dataSource', 'queryRowLimit', 'declaredChangeMode']);
+// The boot file is a declared contract (sfx-database-memory-runtime.v1), projected
+// into this home so an installed closure carries it: a member it does not declare
+// refuses the whole file, whatever its value.
+const BOOT_SCHEMA_FILE = 'sfx-database-memory-runtime.v1.schema.json';
+let bootValidator;
+function admitBootFile(declared) {
+  if (bootValidator === undefined) {
+    const projected = JSON.parse(fsSync.readFileSync(new URL('./' + BOOT_SCHEMA_FILE, import.meta.url), 'utf8'));
+    delete projected['x-projected-from'];
+    bootValidator = new Ajv2020({ strict: true }).compile(projected);
+  }
+  if (!bootValidator(declared)) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
+}
 export const DEFAULT_CONNECTION_CREDENTIAL_REFERENCE = 'DB_CONNECTION_STRING';
 export const DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR = '%LOCALAPPDATA%\\sfx\\vault';
 export const DEFAULT_CREDENTIAL_VAULT_MAXIMUM_SECRET_BYTES = 8192;
@@ -73,11 +81,7 @@ export async function readRuntimeConfiguration(configurationFile) {
   if (configurationFile === undefined) return readKernelBootConfiguration();
   const configFile = path.resolve(configurationFile);
   const declared = JSON.parse(await fs.readFile(configFile, 'utf8'));
-  if (declared === null || typeof declared !== 'object' || Array.isArray(declared)) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
-  if (declared.configurationType !== 'sfx-database-memory-runtime.v1') throw new Error('RUNTIME_CONFIGURATION_REJECTED');
-  // The retired members (the connection environment variable, and every data
-  // source, credential, row limit and change mode: ADR-0020) refuse the file.
-  if (RETIRED_BOOT_MEMBERS.some(member => Object.hasOwn(declared, member))) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
+  admitBootFile(declared);
   const config = readKernelBootConfiguration();
   if (typeof declared.sdaRoot === 'string') config.sdaRoot = path.resolve(path.dirname(configFile), declared.sdaRoot);
   config.credentialVault = credentialVaultConfiguration(declared);
@@ -86,11 +90,7 @@ export async function readRuntimeConfiguration(configurationFile) {
   }
   // The read bounds are integers, as every kernel reads them; anything else
   // refuses the file.
-  for (const key of ['requestTimeoutMs']) {
-    if (declared[key] === undefined) continue;
-    if (!Number.isInteger(declared[key])) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
-    config[key] = declared[key];
-  }
+  if (declared.requestTimeoutMs !== undefined) config.requestTimeoutMs = declared.requestTimeoutMs;
   if (declared.observation !== undefined) config.observation = observationBounds(declared.observation);
   if (declared.resident !== undefined) config.resident = residentBounds(declared.resident);
   return config;

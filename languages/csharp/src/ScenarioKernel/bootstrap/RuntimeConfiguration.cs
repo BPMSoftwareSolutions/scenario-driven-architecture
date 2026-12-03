@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Schema;
+using ScenarioKernel.Contracts;
 
 namespace ScenarioKernel.Bootstrap;
 
@@ -52,17 +54,6 @@ public static class RuntimeConfiguration
     public const string DefaultCredentialStoreRealizationId = "dpapi-credential-store-provider";
     public const int DefaultQueryRowLimit = 1000;
     public const int DefaultRequestTimeoutMs = 600000;
-    // The members a boot file no longer carries: the retired connection environment
-    // variable, and every data source, credential, row limit and change mode, which
-    // are the host provider's own configuration (ADR-0020). A file that names one is
-    // refused whole. The list is the boot's own: the file is read before any declared
-    // root is trusted, and an installed closure carries no schema directory.
-    private static readonly string[] RetiredBootMembers =
-    [
-        "connectionEnvironmentVariable", "connectionCredentialReference", "connectionString",
-        "dataSource", "queryRowLimit", "declaredChangeMode"
-    ];
-
     public const string RuntimeConfigurationType = "sfx-database-memory-runtime.v1";
 
     public static readonly string SdaKernelRoot = FindRepositoryRoot(AppContext.BaseDirectory);
@@ -89,12 +80,9 @@ public static class RuntimeConfiguration
         var configFile = Path.GetFullPath(configurationFile);
         var declared = JsonNode.Parse(File.ReadAllText(configFile)) as JsonObject
             ?? throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
-        if (declared["configurationType"]?.GetValue<string>() != RuntimeConfigurationType)
-            throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
         // The retired members (the connection environment variable, and every data
         // source, credential, row limit and change mode: ADR-0020) refuse the file.
-        if (RetiredBootMembers.Any(declared.ContainsKey))
-            throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
+        BootConfigurationSchema.Admit(declared);
         var config = ReadKernelBootConfiguration();
         var sdaRoot = declared["sdaRoot"]?.GetValue<string>();
         var root = sdaRoot is null
@@ -198,5 +186,41 @@ public static class RuntimeConfiguration
             current = current.Parent;
         }
         throw new InvalidOperationException("SDA_KERNEL_ROOT_NOT_FOUND");
+    }
+}
+
+/// <summary>
+/// The boot file is a declared contract (sfx-database-memory-runtime.v1), projected
+/// into this home so an installed closure carries it: a member it does not declare
+/// refuses the whole file, whatever its value.
+/// </summary>
+internal static class BootConfigurationSchema
+{
+    private const string SchemaFileName = "sfx-database-memory-runtime.v1.schema.json";
+    private static readonly Lazy<JsonSchemaContractValidator> Admission = new(Create);
+
+    public static void Admit(JsonNode? declared)
+    {
+        try
+        {
+            Admission.Value.AdmitAsync(new ContractReference(SchemaFileName), declared).AsTask().GetAwaiter().GetResult();
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED", error);
+        }
+    }
+
+    private static JsonSchemaContractValidator Create()
+    {
+        var assembly = typeof(BootConfigurationSchema).Assembly;
+        var resource = assembly.GetManifestResourceNames().Single(name => name.EndsWith(SchemaFileName, StringComparison.Ordinal));
+        using var stream = assembly.GetManifestResourceStream(resource)!;
+        var projected = JsonNode.Parse(JsonDocument.Parse(stream).RootElement.GetRawText())!.AsObject();
+        projected.Remove("x-projected-from");
+        return new JsonSchemaContractValidator(new KernelSchemaRegistry(new[]
+        {
+            KeyValuePair.Create(SchemaFileName, JsonDocument.Parse(projected.ToJsonString()))
+        }));
     }
 }

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/sfx-database-memory-runtime.v1.schema.json",
+  "x-projected-from": "kernel/schemas/sfx-database-memory-runtime.v1.schema.json",
+  "title": "SDA Kernel Boot Configuration v1",
+  "description": "The kernel's boot file: the kernel root, the host's provider authority (which binds the declared-read port and the host-session port, ADR-0020), the request bound, the credential vault locator the host realizes, and the delivery and observation bounds. Closed: a member this document does not declare, including every data source, connection, credential reference, row limit and declared-change mode, refuses the whole file with RUNTIME_CONFIGURATION_REJECTED. Which source answers a read, with what credential, row limit or change mode, is the host provider's own configuration.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["configurationType"],
+  "properties": {
+    "configurationType": { "const": "sfx-database-memory-runtime.v1" },
+    "sdaRoot": { "type": "string" },
+    "providerAuthorityPath": { "type": "string" },
+    "requestTimeoutMs": { "type": "integer" },
+    "credentialVaultStoreLocator": { "type": "string" },
+    "credentialVaultMaximumSecretBytes": { "type": "integer" },
+    "credentialVaultLocatorBindings": { "type": "object", "additionalProperties": { "type": "string" } },
+    "credentialStoreRealization": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "providerProfileId": { "type": "string" },
+        "module": { "type": "string" },
+        "export": { "type": "string" }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "queueEvents": { "type": "integer", "minimum": 1, "maximum": 100000 },
+        "queueBytes": { "type": "integer", "minimum": 64, "maximum": 1073741824 },
+        "drainDeadlineMs": { "type": "integer", "minimum": 1, "maximum": 60000 }
+      }
+    },
+    "resident": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "concurrentEnvelopes": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "detachedDeliveries": { "type": "integer", "minimum": 0, "maximum": 256 }
+      }
+    }
+  }
+}

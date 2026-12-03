@@ -29,16 +29,10 @@ public final class RuntimeConfiguration {
     public static final int DEFAULT_REQUEST_TIMEOUT_MS = 600000;
 
     /**
-     * The members a boot file no longer carries: the retired connection
-     * environment variable, and every data source, credential, row limit and change
-     * mode, which are the host provider's own configuration (ADR-0020). A file that
-     * names one is refused whole. The list is the boot's own: the file is read
-     * before any declared root is trusted, and an installed closure carries no
-     * schema directory.
+     * The boot file is a declared contract (sfx-database-memory-runtime.v1): a
+     * member it does not declare refuses the whole file, whatever its value.
      */
-    private static final java.util.List<String> RETIRED_BOOT_MEMBERS = java.util.List.of(
-        "connectionEnvironmentVariable", "connectionCredentialReference", "connectionString",
-        "dataSource", "queryRowLimit", "declaredChangeMode");
+    public static final String BOOT_SCHEMA = "kernel/schemas/sfx-database-memory-runtime.v1.schema.json";
 
     private static volatile Path kernelRoot;
 
@@ -131,12 +125,11 @@ public final class RuntimeConfiguration {
     public static KernelBootConfiguration readRuntimeConfiguration(Path configurationFile) throws java.io.IOException {
         Path file = configurationFile.toAbsolutePath().normalize();
         Object parsed = JsonDocuments.read(file);
-        if (!(parsed instanceof Map<?, ?> declared)
-            || !RUNTIME_CONFIGURATION_TYPE.equals(declared.get("configurationType"))) {
+        if (!(parsed instanceof Map<?, ?> declared)) throw rejected();
+        try {
+            DeliveryScope.admitBySchema(sdaKernelRoot(), BOOT_SCHEMA, parsed, "RUNTIME_CONFIGURATION_REJECTED");
+        } catch (IllegalStateException refused) {
             throw rejected();
-        }
-        for (String retired : RETIRED_BOOT_MEMBERS) {
-            if (declared.containsKey(retired)) throw rejected();
         }
         KernelBootConfiguration defaults = readKernelBootConfiguration();
         Path directory = file.getParent();

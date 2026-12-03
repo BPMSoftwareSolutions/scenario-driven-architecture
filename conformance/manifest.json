@@ -185,6 +185,16 @@
         "languages/typescript/src/kernel/install/sfx-kernel-install-manifest.v1.schema.json"
       ],
       "description": "The install manifest schema: one document in every installer home, with no canonical outside them."
+    },
+    {
+      "canonical": "kernel/schemas/sfx-database-memory-runtime.v1.schema.json",
+      "copies": [
+        "languages/csharp/src/ScenarioKernel/bootstrap/sfx-database-memory-runtime.v1.schema.json",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/sfx-database-memory-runtime.v1.schema.json",
+        "languages/typescript/src/kernel/bootstrap/sfx-database-memory-runtime.v1.schema.json"
+      ],
+      "marker": "x-projected-from",
+      "description": "The boot configuration schema, projected into every kernel home that reads the boot file, so an installed closure carries it."
     }
   ]
 }

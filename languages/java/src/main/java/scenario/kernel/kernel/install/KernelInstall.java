@@ -87,8 +87,9 @@ public final class KernelInstall {
     public static final String MAIN_SOURCE_ROOT = "languages/java/src/main/java";
     public static final String ENTRY_CLASS = "scenario.kernel.kernel.bootstrap.KernelEntry";
     public static final String STAGED_CLASSES = "languages/java/classes";
-    /** The SDA root files the installed kernel reads: its semantic authority and the execution-fact kinds mapping. */
-    public static final List<String> SDA_ROOT_INPUTS = List.of("kernel/semantic-authority", ExecutionFactEnvelope.KINDS_REFERENCE);
+    /** The SDA root files the installed kernel reads: its semantic authority, the execution-fact kinds mapping and the boot file's contract. */
+    public static final List<String> SDA_ROOT_INPUTS = List.of("kernel/semantic-authority", ExecutionFactEnvelope.KINDS_REFERENCE,
+        scenario.kernel.kernel.bootstrap.RuntimeConfiguration.BOOT_SCHEMA);
 
     private static final String HELP = """
         SideFX Java kernel install (resolver 0)

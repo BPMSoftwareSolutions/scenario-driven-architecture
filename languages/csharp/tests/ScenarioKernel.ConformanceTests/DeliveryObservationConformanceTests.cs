@@ -292,44 +292,4 @@ public sealed class DeliveryObservationConformanceTests
         Assert.Contains("\"disposition\":\"terminated\"", output.ToString());
         Assert.Contains("\"capabilityId\":\"resident-a\"", output.ToString());
     }
-
-    [Fact]
-    public async Task A_one_shot_delivery_queues_its_closing_frame_with_its_failure_line()
-    {
-        var root = Path.Combine(Path.GetTempPath(), "sda-delivery-observation-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(root);
-        try
-        {
-            // A data-access authority without reads fails at session start, after
-            // admission, so the delivery's stream must open and close empty.
-            File.WriteAllText(Path.Combine(root, "data-access.json"), "{}");
-            File.WriteAllText(Path.Combine(root, "kernel-host.json"), new JsonObject
-            {
-                ["configurationType"] = RuntimeConfiguration.RuntimeConfigurationType,
-                ["dataAccessAuthorityPath"] = "data-access.json"
-            }.ToJsonString());
-            var envelope = CompileEnvelope("one-shot", new JsonObject
-            {
-                ["observation"] = new JsonObject { ["sample"] = true, ["ref"] = "run:9" }
-            });
-            var stdout = new StringWriter();
-            var stderr = new StringWriter();
-
-            var exit = await KernelEntry.RunKernelEntryAsync(
-                ["--stdin-envelope", "--config", Path.Combine(root, "kernel-host.json")],
-                stdout, stderr, new StringReader(envelope.ToJsonString(Compact)));
-
-            Assert.Equal(4, exit);
-            var channel = stderr.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                .Where(line => line.StartsWith("SFX_OBSERVATION ", StringComparison.Ordinal))
-                .Select(line => JsonNode.Parse(line["SFX_OBSERVATION ".Length..])!.AsObject())
-                .ToList();
-            foreach (var frame in channel) AssertFrame(frame, "one-shot");
-            Assert.Equal(["opened@run:9", "closed:0@run:9"], channel.Select(Token).ToList());
-            var failure = JsonNode.Parse(stdout.ToString())!;
-            Assert.Equal("failed", failure["disposition"]!.GetValue<string>());
-            Assert.Equal("DATA_ACCESS_AUTHORITY_MALFORMED", failure["errorCode"]!.GetValue<string>());
-        }
-        finally { Directory.Delete(root, true); }
-    }
 }

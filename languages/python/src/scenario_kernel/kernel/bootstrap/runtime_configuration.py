@@ -21,13 +21,19 @@ from .observation_channel import ObservationBounds, observation_bounds
 # languages/python/src/scenario_kernel/kernel/bootstrap/runtime_configuration.py
 #   bootstrap -> kernel -> scenario_kernel -> src -> python -> languages -> repo
 SDA_KERNEL_ROOT = Path(__file__).resolve().parents[6]
-# The members a boot file no longer carries: the retired connection environment
-# variable, and every data source, credential, row limit and change mode, which are
-# the host provider's own configuration (ADR-0020). A file that names one is refused
-# whole. The list is the boot's own: the file is read before any declared root is
-# trusted, and an installed closure carries no schema directory.
-_RETIRED_BOOT_MEMBERS = ("connectionEnvironmentVariable", "connectionCredentialReference", "connectionString",
-                         "dataSource", "queryRowLimit", "declaredChangeMode")
+# The boot file is a declared contract (sfx-database-memory-runtime.v1), projected
+# into this home so an installed closure carries it: a member it does not declare
+# refuses the whole file, whatever its value.
+_BOOT_SCHEMA_PATH = Path(__file__).resolve().with_name("sfx-database-memory-runtime.v1.schema.json")
+
+
+def _admit_boot_file(declared: object) -> None:
+    from scenario_kernel.adapters.core import _matches_schema
+
+    schema = json.loads(_BOOT_SCHEMA_PATH.read_text(encoding="utf-8"))
+    schema.pop("x-projected-from", None)
+    if not _matches_schema(schema, declared):
+        raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
 
 DEFAULT_CONNECTION_CREDENTIAL_REFERENCE = "DB_CONNECTION_STRING"
 DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR = "%LOCALAPPDATA%\\sfx\\vault"
@@ -139,12 +145,7 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
 
     config_file = Path(configuration_file).resolve()
     declared = json.loads(config_file.read_text(encoding="utf-8"))
-    if not isinstance(declared, dict) or declared.get("configurationType") != RUNTIME_CONFIGURATION_TYPE:
-        raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
-    # The retired members (the connection environment variable, and every data
-    # source, credential, row limit and change mode: ADR-0020) refuse the file.
-    if any(member in declared for member in _RETIRED_BOOT_MEMBERS):
-        raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
+    _admit_boot_file(declared)
     config = read_kernel_boot_configuration()
     sda_root = declared.get("sdaRoot")
     if isinstance(sda_root, str):
@@ -157,8 +158,6 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
             provider_authority_path=config.provider_authority_path,
         )
     request_timeout_ms = declared.get("requestTimeoutMs", config.request_timeout_ms)
-    if not isinstance(request_timeout_ms, int) or isinstance(request_timeout_ms, bool):
-        raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
     return KernelBootConfiguration(
         sda_root=config.sda_root,
         connection_credential_reference=config.connection_credential_reference,
