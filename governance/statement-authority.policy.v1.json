@@ -5,9 +5,9 @@
   "disposition": "UNENUMERATED_RESOLVER_STATEMENT",
   "description": "The enumerated ground for K031. Every database statement that may be executed by a resolver or boot body is either listed below with its site, its purpose and a written justification for why no declaration could replace it, or it is resolved from declared authority at runtime (see declaredStatementSources). Statement text may never be constructed by interpolation, concatenation or formatting of a runtime value; values reach a statement only as driver-bound parameters. Identifiers that T-SQL cannot bind as parameters reach the two enumerated guard toggles only as quoted identities resolved from the declared guard set. The repository-wide statement scan extracts statement-shaped literals from every resolver body and requires each to match an enumerated ground entry at its own site; any other occurrence yields UNENUMERATED_RESOLVER_STATEMENT. The ground count is a shrink-only baseline.",
   "baseline": {
-    "groundStatements": 21,
-    "recordedAt": "2026-10-06",
-    "revision": "64d49b5",
+    "groundStatements": 0,
+    "recordedAt": "2026-12-02",
+    "revision": "bbb8149",
     "disposition": "SHRINK_ONLY"
   },
   "declaredStatementSources": [
