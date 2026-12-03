@@ -23,9 +23,9 @@ from scenario_kernel.adapters.semantic_execution_graph_execution_provider import
 
 PROVIDER_REQUIREMENTS_REQUEST_SCHEMA = "kernel/schemas/provider-requirements-request.v1.schema.json"
 _STOP_MEMBER = "canonicalGraph"
-# What the compile reaches of the carrier's host: its read session, effect seams and authorities.
-_CARRIED_HOST = ("readQuery", "effects", "effectContext", "resolveDeclaredApplication", "sessionEvidence",
-                 "dataAccess", "providerAuthorityPath", "builtInRead", "executeDeclaredChange")
+# What the compile reaches of the carrier's host: its declared reads, effect seams and authorities.
+_CARRIED_HOST = ("effects", "effectContext", "resolveDeclaredApplication",
+                 "declaredReads", "providerAuthorityPath", "builtInRead", "declaredChange")
 
 
 def _admit(sda_root: object, request: object) -> Mapping[str, Any]:
@@ -52,17 +52,17 @@ def provider_requirements(request: Mapping[str, Any], host: Mapping[str, Any]) -
     from scenario_kernel.kernel.bootstrap.delivery_read import read_execution_delivery
     from scenario_kernel.kernel.bootstrap.mechanic_registry import read_python_mechanic_registry
 
-    data_access = host["dataAccess"]
+    reads = host["declaredReads"]
     # The scheduler's host carries the SDA root as text; the carrier and the
     # registry read it as a path.
     sda_root = Path(str(host["sdaRoot"])) if host.get("sdaRoot") is not None else None
     authority_path = host.get("providerAuthorityPath")
     capability_id = str(request["capabilityId"])
-    delivery = read_execution_delivery(data_access)
+    delivery = read_execution_delivery(reads)
     selection: dict[str, Any] = {"capabilityId": capability_id, "target": delivery["defaultTarget"]}
     if request.get("namespaceId") is not None:
         selection["namespaceId"] = request["namespaceId"]
-    bundle = read_authority(data_access, selection, retain_objects=False, documents=False)
+    bundle = read_authority(reads, selection, retain_objects=False, documents=False)
     recordsets = bundle.authority.get("recordsets")
     if not isinstance(recordsets, list) or not recordsets or not recordsets[0]:
         raise RuntimeError("CAPABILITY_NOT_FOUND")
@@ -70,7 +70,7 @@ def provider_requirements(request: Mapping[str, Any], host: Mapping[str, Any]) -
     graph_source["input"] = None
     context = CarrierContext(
         sda_root=sda_root,
-        data_access=data_access,
+        reads=reads,
         delivery_target=delivery["defaultTarget"],
         host={key: host[key] for key in _CARRIED_HOST if key in host},
         mechanics=bundle.mechanics,
@@ -114,7 +114,7 @@ def provider_requirements(request: Mapping[str, Any], host: Mapping[str, Any]) -
 
 def create_provider_requirements_provider(host: Mapping[str, Any]) -> Callable[..., object]:
     def provide(input_value: object, context: object = None) -> dict[str, object]:
-        if not isinstance(host, Mapping) or host.get("dataAccess") is None:
+        if not isinstance(host, Mapping) or host.get("declaredReads") is None:
             raise RuntimeError("PROVIDER_REQUIREMENTS_NOT_BOUND")
         request = _admit(host.get("sdaRoot"), input_value)
         return {"outcomeValue": provider_requirements(request, host)}

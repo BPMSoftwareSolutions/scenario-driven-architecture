@@ -26,8 +26,7 @@ from scenario_kernel.adapters.semantic_execution_graph_compilation_provider impo
     compile_semantic_execution_graph,
 )
 from scenario_kernel.kernel.bootstrap import declared_operation_carrier
-from scenario_kernel.kernel.bootstrap.data_access import DataAccess
-from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
+from scenario_kernel.kernel.bootstrap.declared_read_port import DeclaredReads
 from scenario_kernel.kernel.bootstrap.invocation_boot import invoke_declared_capability_in_session
 from scenario_kernel.kernel.bootstrap.trusted_invocation_authority import (
     TRUSTED_AUTHORITY_STALE,
@@ -422,7 +421,7 @@ _SESSION_IDENTITY: dict[str, Any] = {
 }
 
 
-def _compile_data_access() -> DataAccess:
+def _compile_data_access() -> DeclaredReads:
     def read(
         read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None
     ) -> object:
@@ -451,7 +450,7 @@ def _compile_data_access() -> DataAccess:
             }
         return {"recordsets": [[]], **_SESSION_IDENTITY}
 
-    return DataAccess(authority={}, read=read)
+    return DeclaredReads(read=read)
 
 
 def _run_compile(
@@ -470,10 +469,8 @@ def _run_compile(
     monkeypatch.setattr(declared_operation_carrier, "resolve_platform_mechanic", resolve_compile_mechanic)
     return invoke_declared_capability_in_session(
         request=request,
-        read_query=lambda statement, options=None: {},
-        data_access=_compile_data_access(),
+        reads=_compile_data_access(),
         sda_root=REPOSITORY_ROOT,
-        session_evidence=ReadSessionEvidence(),
         on_plan=plan_holder.append,
         stop_when_state_member="canonicalGraph",
         output_context={"json": True},
@@ -554,21 +551,20 @@ _PROVIDER_CONFIGURATION: dict[str, Any] = {
 }
 
 
-def _child_data_access() -> DataAccess:
+def _child_data_access() -> DeclaredReads:
     def read(
         read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None
     ) -> object:
         return {"recordsets": [[]]}
 
-    return DataAccess(authority={}, read=read)
+    return DeclaredReads(read=read)
 
 
 def _provider_host(**overrides: Any) -> dict[str, Any]:
     host: dict[str, Any] = {
         "sdaRoot": REPOSITORY_ROOT,
-        "readQuery": lambda statement, options=None: {},
-        "dataAccess": _child_data_access(),
-        "sessionEvidence": ReadSessionEvidence(),
+        "effectContext": object(),
+        "declaredReads": _child_data_access(),
         "invocationChain": (),
     }
     host.update(overrides)

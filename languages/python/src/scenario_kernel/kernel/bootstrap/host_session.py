@@ -13,7 +13,8 @@ from __future__ import annotations
 import copy
 import io
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -45,8 +46,14 @@ class HostSession:
     """The kernel's view of a session provider, over one send function (the generic
     provider call with the operation named): S2-S6."""
 
-    def __init__(self, send: Callable[[str, str | None, object], object]) -> None:
+    def __init__(self, send: Callable[[str, str | None, object], object], bound: bool = True) -> None:
         self._send = send
+        self._bound = bound
+
+    @property
+    def bound(self) -> bool:
+        """Whether the host binds a provider to the port (S1); unbound, every operation refuses."""
+        return self._bound
 
     def open(self) -> str:
         """One session for one envelope's work; the answer names it."""
@@ -101,7 +108,43 @@ def resolve_host_session(sda_root: object, provider_authority_path: object = Non
             request["input"] = copy.deepcopy(input_value)
         return mechanic(copy.deepcopy(dict(configuration)), request, dict(context))
 
-    return HostSession(send)
+    return HostSession(send, resolved is not None)
+
+
+def session_read_provider(host: HostSession, session: str | None) -> Callable[..., object] | None:
+    """The delivery's reads on its host session, as a declared-read provider; None
+    when the host binds no session, so a read refuses at the declared-read port."""
+
+    if session is None:
+        return None
+    return lambda request, _context=None: host.read(session, request)
+
+
+def session_change_provider(host: HostSession, session: str | None) -> Callable[..., object] | None:
+    """The delivery's declared changes on its host session (S4): the request
+    {operation, input} is the session's change envelope."""
+
+    if session is None:
+        return None
+    return lambda _configuration, request: host.change(session, request)
+
+
+@contextmanager
+def host_delivery(sda_root: object, provider_authority_path: object = None) -> Iterator[tuple[HostSession, str | None]]:
+    """One delivery's host session (S2, S5): opened when the host binds the port,
+    settled when the delivery ends and the provider closed. With nothing bound the
+    session is None and the delivery's reads refuse at the declared-read port."""
+
+    host = resolve_host_session(sda_root, provider_authority_path)
+    session = host.open() if host.bound else None
+    try:
+        yield host, session
+    finally:
+        if session is not None:
+            try:
+                host.settle(session)
+            finally:
+                host.close()
 
 
 def dispatch_declared_change(
@@ -146,6 +189,10 @@ class HostEnvelopeSession:
 
     def __init__(self, host: HostSession) -> None:
         self._host = host
+
+    @property
+    def host(self) -> HostSession:
+        return self._host
 
     def run_envelope(self, envelope: Mapping[str, Any], execute: Callable[[Any, Any], Any]) -> Any:
         handle = self._host.open()

@@ -16,8 +16,7 @@ from typing import Any
 import pytest
 
 from scenario_kernel.kernel.bootstrap import declared_operation_carrier
-from scenario_kernel.kernel.bootstrap.data_access import DataAccess
-from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
+from scenario_kernel.kernel.bootstrap.declared_read_port import DeclaredReads
 from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_platform_mechanic, resolve_scheduler_providers
 from scenario_kernel.platform.request_named_capability_invocation_provider import (
     create_request_named_capability_invocation_provider,
@@ -36,7 +35,7 @@ OBSERVATION_CORPUS = json.loads(
 REFUSAL_VECTORS = [vector for vector in CORPUS["vectors"] if vector["family"] == "refuse"]
 
 
-def _fake_data_access(selections: list[dict[str, Any]]) -> DataAccess:
+def _fake_data_access(selections: list[dict[str, Any]]) -> DeclaredReads:
     graph_source = {
         "executionAuthorities": [{"owningScenarioId": "child", "operations": []}],
         "interfaceAuthority": {"portBindings": []},
@@ -48,12 +47,12 @@ def _fake_data_access(selections: list[dict[str, Any]]) -> DataAccess:
             return {"recordsets": [[{"scenario_id": "child", "graph_source": json.dumps(graph_source)}]]}
         return {"recordsets": [[]]}
 
-    return DataAccess(authority={"reads": []}, read=read)
+    return DeclaredReads(read=read)
 
 
 def test_direct_entry_binds_the_declared_envelope_and_threads_selection() -> None:
     selections: list[dict[str, Any]] = []
-    host = {"sdaRoot": REPOSITORY_ROOT, "dataAccess": _fake_data_access(selections), "invocationChain": ()}
+    host = {"sdaRoot": REPOSITORY_ROOT, "declaredReads": _fake_data_access(selections), "invocationChain": ()}
     envelope = invoke_request_named_capability(
         CORPUS["configuration"],
         {"capabilityId": "child", "input": {"greeting": "hello"}, "namespace": "ns", "scenario": "sc"},
@@ -76,7 +75,7 @@ def test_direct_entry_binds_the_envelope_at_the_declared_dotted_paths() -> None:
         "capabilityIdPath": "envelope.capabilityId",
         "resultPath": "envelope.result",
     }
-    host = {"sdaRoot": REPOSITORY_ROOT, "dataAccess": _fake_data_access(selections), "invocationChain": ()}
+    host = {"sdaRoot": REPOSITORY_ROOT, "declaredReads": _fake_data_access(selections), "invocationChain": ()}
     envelope = invoke_request_named_capability(
         configuration, {"envelope": {"capabilityId": "child"}, "input": {"greeting": "hello"}}, host
     )
@@ -88,7 +87,7 @@ def test_direct_entry_binds_the_envelope_at_the_declared_dotted_paths() -> None:
 
 def test_scheduler_factory_returns_the_outcome_value_shape() -> None:
     selections: list[dict[str, Any]] = []
-    host = {"sdaRoot": REPOSITORY_ROOT, "dataAccess": _fake_data_access(selections), "invocationChain": ()}
+    host = {"sdaRoot": REPOSITORY_ROOT, "declaredReads": _fake_data_access(selections), "invocationChain": ()}
     provider = create_request_named_capability_invocation_provider(host)
     carrier = {"capabilityId": "child", "input": {"greeting": "hello"}}
     outcome = provider(carrier, {
@@ -126,7 +125,7 @@ def test_nested_admission_publishes_the_declared_child_identity_and_mints_its_ro
                   if item["vectorId"] == "admission-carries-child-identity-and-parent-cell-linkage")
     observed: list[dict[str, Any]] = []
     selections: list[dict[str, Any]] = []
-    host = {"sdaRoot": REPOSITORY_ROOT, "dataAccess": _fake_data_access(selections),
+    host = {"sdaRoot": REPOSITORY_ROOT, "declaredReads": _fake_data_access(selections),
             "invocationChain": (), "onObservation": observed.append}
     provider = create_request_named_capability_invocation_provider(host)
     provider(
@@ -148,7 +147,7 @@ def test_repeated_invocations_of_one_graph_mint_distinct_child_roots() -> None:
     for invoking in vector["invoking"]:
         observed: list[dict[str, Any]] = []
         selections: list[dict[str, Any]] = []
-        host = {"sdaRoot": REPOSITORY_ROOT, "dataAccess": _fake_data_access(selections),
+        host = {"sdaRoot": REPOSITORY_ROOT, "declaredReads": _fake_data_access(selections),
                 "invocationChain": (), "onObservation": observed.append}
         provider = create_request_named_capability_invocation_provider(host)
         provider(
@@ -194,7 +193,7 @@ _CHILD_GRAPH_SOURCE: dict[str, Any] = {
 }
 
 
-def _child_boot_data_access() -> DataAccess:
+def _child_boot_data_access() -> DeclaredReads:
     def read(
         read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None
     ) -> object:
@@ -226,15 +225,14 @@ def _child_boot_data_access() -> DataAccess:
             }
         return {"recordsets": [[]], **_SESSION_IDENTITY}
 
-    return DataAccess(authority={}, read=read)
+    return DeclaredReads(read=read)
 
 
 def _child_boot_host(observed: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "sdaRoot": REPOSITORY_ROOT,
-        "readQuery": lambda statement, options=None: {},
-        "dataAccess": _child_boot_data_access(),
-        "sessionEvidence": ReadSessionEvidence(),
+        "effectContext": object(),
+        "declaredReads": _child_boot_data_access(),
         "invocationChain": (),
         "onObservation": observed.append,
     }

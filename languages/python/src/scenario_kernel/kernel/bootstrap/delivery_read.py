@@ -10,19 +10,19 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from .data_access import DataAccess
+from .declared_read_port import DeclaredReads
 
 
-def read_execution_delivery(data_access: DataAccess) -> dict[str, Any]:
+def read_execution_delivery(reads: DeclaredReads) -> dict[str, Any]:
     """Resolve through the envelope's declaration cache, like the authority read."""
 
-    return data_access.declarations.resolve(
-        {"read": "execution-delivery"}, lambda: _read_declared_delivery(data_access)
+    return reads.declarations.resolve(
+        {"read": "execution-delivery"}, lambda: _read_declared_delivery(reads)
     )
 
 
-def _read_declared_delivery(data_access: DataAccess) -> dict[str, Any]:
-    result = data_access.read("execution-delivery", None, {"retainObjects": False, "rowLimit": 100})
+def _read_declared_delivery(reads: DeclaredReads) -> dict[str, Any]:
+    result = reads.read("execution-delivery", None, {"retainObjects": False, "rowLimit": 100})
     if not isinstance(result, Mapping) or result.get("truncated"):
         raise RuntimeError("EXECUTION_DELIVERY_NOT_RESOLVED")
     recordsets = result.get("recordsets")

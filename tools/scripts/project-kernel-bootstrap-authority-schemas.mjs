@@ -10,7 +10,6 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 const canonicalRelative = 'kernel/schemas/sda-kernel-boot-data-access-authority.v1.schema.json';
 const homes = [
   'languages/csharp/src/ScenarioKernel/bootstrap/sda-kernel-boot-data-access-authority.v1.schema.json',
-  'languages/python/src/scenario_kernel/kernel/bootstrap/sda-kernel-boot-data-access-authority.v1.schema.json',
   'languages/typescript/src/kernel/bootstrap/sda-kernel-boot-data-access-authority.v1.schema.json'
 ];
 

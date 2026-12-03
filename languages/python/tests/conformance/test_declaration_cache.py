@@ -1,8 +1,7 @@
 """The resolver's declaration cache (docs/request-declaration-generation-cache.md, section 5).
 
 The corpus and the cache's own rules are conformance/suites/declaration-cache.v1.json.
-What stays here is the resident session's generation source (KV-001) and the
-cached-versus-uncached equivalence through the declared compile seam.
+What stays here is the cached-versus-uncached equivalence through the declared compile seam.
 """
 
 from __future__ import annotations
@@ -22,17 +21,14 @@ from scenario_kernel.adapters.semantic_execution_graph_compilation_provider impo
 from scenario_kernel.kernel.bootstrap import declared_operation_carrier
 from scenario_kernel.kernel.bootstrap.authority_read import read_authority
 from scenario_kernel.kernel.bootstrap.command_carrier import execute_database_command
-from scenario_kernel.kernel.bootstrap.data_access import DataAccess
-from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
+from scenario_kernel.kernel.bootstrap.declared_read_port import DeclaredReads
 from scenario_kernel.kernel.bootstrap.declaration_cache import (
     DeclarationCache,
     DeclarationEnvelope,
     uncached_declarations,
 )
-from scenario_kernel.kernel.bootstrap.resident_session import DECLARATION_GENERATION_COLUMN, ResidentReadSession
 
 from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
-from .test_kernel_resident_delivery import ENVELOPE, _authority, _FakeDatabase, _resultset
 
 _IDENTITY = {
     "snapshotId": "snapshot:declaration-cache",
@@ -48,7 +44,7 @@ class _CountingSource:
     def __init__(self) -> None:
         self.source_reads = 0
 
-    def data_access(self, declarations: DeclarationEnvelope) -> DataAccess:
+    def reads(self, declarations: DeclarationEnvelope) -> DeclaredReads:
         def read(read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None) -> object:
             if read_id == "capability-authority":
                 self.source_reads += 1
@@ -80,69 +76,7 @@ class _CountingSource:
                 return {"recordsets": [[]], **_IDENTITY}
             raise RuntimeError("DECLARATION_CACHE_READ_NOT_DECLARED:" + read_id)
 
-        return DataAccess(authority={}, read=read, declarations=declarations)
-
-
-# ---- The resident session reports the generation from its reuse row. ----
-
-
-class _GenerationDatabase(_FakeDatabase):
-    def __init__(self) -> None:
-        super().__init__(_authority())
-        self.declaration_generation: object = "declaration-generation-1"
-        self.snapshot_id = "sha256:" + "a" * 64
-
-    def result_sets(self, statement: str) -> list[dict[str, object]]:
-        if "current_model" in statement:
-            return [_resultset(
-                ["estate_model_pk", "snapshot_id", "projection_id"], [(1, self.snapshot_id, "sha256:" + "b" * 64)]
-            )]
-        if "reuse_key" in statement and self.declaration_generation is not None:
-            return [_resultset(
-                ["reuse_key", DECLARATION_GENERATION_COLUMN], [(self.reuse_key, self.declaration_generation)]
-            )]
-        return super().result_sets(statement)
-
-
-def _envelope_evidence(session: ResidentReadSession) -> dict[str, Any]:
-    def execute(session_state: Any, evidence: Any) -> dict[str, Any]:
-        return cast(DeclarationEnvelope, session_state.declarations).as_dict()
-
-    return session.run_envelope(ENVELOPE, execute=execute)
-
-
-def test_resident_session_reports_the_declared_generation_joined_with_the_pin() -> None:
-    database = _GenerationDatabase()
-    session = ResidentReadSession(
-        connect=database.connect, query_row_limit=1000, request_timeout_ms=600000,
-        declaration_cache=DeclarationCache(),
-    )
-    first = _envelope_evidence(session)
-    second = _envelope_evidence(session)
-    database.snapshot_id = "sha256:" + "c" * 64
-    repinned = _envelope_evidence(session)
-    database.declaration_generation = "declaration-generation-2"
-    regenerated = _envelope_evidence(session)
-    assert re.fullmatch(r"sha256:[0-9a-f]{64}", first["generationDigest"])
-    assert first["generationReused"] is False
-    assert second["generationReused"] is True
-    assert second["generationDigest"] == first["generationDigest"]
-    assert repinned["generationReused"] is False
-    assert regenerated["generationReused"] is False
-    assert regenerated["generationDigest"] != repinned["generationDigest"]
-
-
-def test_a_reuse_row_without_the_declared_column_reports_no_generation() -> None:
-    database = _GenerationDatabase()
-    database.declaration_generation = None
-    session = ResidentReadSession(
-        connect=database.connect, query_row_limit=1000, request_timeout_ms=600000,
-        declaration_cache=DeclarationCache(),
-    )
-    for _ in range(2):
-        evidence = _envelope_evidence(session)
-        assert evidence["generationDigest"] is None
-        assert evidence["generationReused"] is None
+        return DeclaredReads(read=read, declarations=declarations)
 
 
 # ---- Cached and uncached boots are equal (SLO-5). ----
@@ -163,7 +97,7 @@ def _root_scenario_id(sources: Mapping[str, Any]) -> str:
     return str(capability["rootScenarioId"]) if isinstance(capability, Mapping) else str(sources["rootScenarioId"])
 
 
-def _boot_data_access(declarations: DeclarationEnvelope) -> DataAccess:
+def _boot_reads(declarations: DeclarationEnvelope) -> DeclaredReads:
     sources = cast(Mapping[str, Any], _COMPILE_FIXTURE["sources"])
 
     def read(read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None) -> object:
@@ -189,7 +123,7 @@ def _boot_data_access(declarations: DeclarationEnvelope) -> DataAccess:
             }
         return {"recordsets": [[]], **_IDENTITY}
 
-    return DataAccess(authority={}, read=read, declarations=declarations)
+    return DeclaredReads(read=read, declarations=declarations)
 
 
 def _compile_operations() -> dict[str, Any]:
@@ -223,9 +157,7 @@ def _boot(declarations: DeclarationEnvelope) -> tuple[dict[str, Any], dict[str, 
             },
         },
         sda_root=REPOSITORY_ROOT,
-        data_access=_boot_data_access(declarations),
-        session_evidence=ReadSessionEvidence(),
-        read_query=lambda statement, options=None: {},
+        reads=_boot_reads(declarations),
         command_operations=_compile_operations(),
         cli_invocation_contract=declared_cli_invocation_contract(),
     )

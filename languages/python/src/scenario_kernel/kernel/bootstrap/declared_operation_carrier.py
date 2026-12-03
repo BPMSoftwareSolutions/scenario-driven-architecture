@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .authority_read import AuthorityBundle, read_authority
-from .data_access import DataAccess
+from .declared_read_port import DeclaredReads
 from .delivery_lifetime import DELIVERY_LIFETIME_MEMBER
 from .mechanic_registry import read_python_mechanic_registry, resolve_platform_mechanic, resolve_scheduler_providers
 
@@ -34,7 +34,7 @@ class CarrierContext:
     """The invocation context the carrier threads through declared operations."""
 
     sda_root: Any
-    data_access: DataAccess
+    reads: DeclaredReads
     delivery_target: str | None = None
     on_state: Callable[[State, Mapping[str, Any], Mapping[str, Any] | None], None] | None = None
     on_testimony: Callable[[Mapping[str, Any]], None] | None = None
@@ -130,7 +130,7 @@ def _selected_authority(context: CarrierContext, selection: Mapping[str, Any]) -
     key = _declaration_key(selection)
     if key not in context.declarations:
         bundle = read_authority(
-            context.data_access,
+            context.reads,
             selection,
             retain_objects=False,
             documents=False,
@@ -193,7 +193,7 @@ def execute_declared_capability(
         **context.host,
         "invocationChain": context.invocation_chain,
         "sessionEvidence": context.host.get("sessionEvidence"),
-        "dataAccess": context.data_access,
+        "declaredReads": context.reads,
         **({"onObservation": context.on_observation} if context.on_observation is not None else {}),
         **({"onTestimony": context.on_testimony} if context.on_testimony is not None else {}),
         **({"trustedContext": context.trusted_context} if context.trusted_context is not None else {}),
@@ -244,9 +244,7 @@ def execute_declared_capability(
                 "sdaRoot": str(context.sda_root),
                 "providers": scheduler_providers,
                 "invocationChain": context.invocation_chain,
-                "sessionEvidence": context.host.get("sessionEvidence"),
-                "dataAccess": context.data_access,
-                "readQuery": context.host.get("readQuery"),
+                "declaredReads": context.reads,
                 "effectContext": context.host.get("effectContext"),
             }
             if context.root_execution_id is not None:

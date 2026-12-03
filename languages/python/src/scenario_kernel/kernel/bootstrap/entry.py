@@ -43,18 +43,22 @@ from .delivery_scope import (
     answered_value,
 )
 from .delivery_transport import DELIVERY_TYPE, ENVELOPE_ID_MEMBER, ENVELOPE_ID_PATTERN
-from .data_access import create_data_access
-from .declared_read_port import resolve_declared_read_port
-from .database_connect_boundary import connection_string, create_database_connect_boundary
-from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
+from .declared_read_port import create_declared_reads, resolve_declared_read_port
+from .host_session import (
+    HostEnvelopeSession,
+    HostSession,
+    ResidentSessionFatal,
+    host_delivery,
+    resolve_host_session,
+    session_change_provider,
+    session_read_provider,
+)
 from .delivery_observation import DELIVERY_OBSERVATION_MEMBER, DeliveryObservation
 from .display_output import StreamClock, emit_display, observation_line
-from .invocation_boot import counting_query
 from .observation import create_observation_filter
 from .observation_channel import ObservationChannel, ObservationSinks, descriptor_writer
 from .released_credentials import PROCESS_CREDENTIALS
 from .process_isolation import restrict_memory_process
-from .resident_session import ResidentReadSession, ResidentSessionFatal
 from .runtime_configuration import (
     SDA_KERNEL_ROOT,
     KernelBootConfiguration,
@@ -429,46 +433,42 @@ def _with_timeout(timeout_ms: int, work: Callable[[], Any]) -> Any:
     return outcome.get("value")
 
 
-def _connect_boundary(boot_configuration: KernelBootConfiguration) -> Any:
-    return create_database_connect_boundary(
-        connection_string_value=connection_string(boot_configuration),
-        connection_name=boot_configuration.connection_credential_reference,
-        request_timeout_ms=boot_configuration.request_timeout_ms,
+def _delivery_reads(
+    boot_configuration: KernelBootConfiguration, host: HostSession, session: str | None, lifetime: Any = None
+) -> Any:
+    """One delivery's declared reads: the provider the host binds to the declared-read
+    port serves them (D1), else the delivery's host session; with neither bound a
+    read refuses DECLARED_READ_PORT_NOT_BOUND:<readId> (D17)."""
+
+    return create_declared_reads(
+        provider=resolve_declared_read_port(boot_configuration),
+        session_provider=session_read_provider(host, session),
+        lifetime=lifetime,
     )
 
 
 @timed("command-vocabulary")
 def load_command_operations_for_entry(boot_configuration: KernelBootConfiguration) -> dict[str, Any]:
-    """Resolve the declared operation vocabulary on one pinned read session.
+    """Resolve the declared operation vocabulary on one host session.
 
-    The physical entry's grammar is the database's declared operation
-    vocabulary; a direct argv invocation resolves that authority -- the same
-    retained row the delivery validates envelopes against -- before the grammar
-    decides anything.
+    The physical entry's grammar is the declared operation vocabulary; a direct
+    argv invocation resolves that authority -- the same retained row the delivery
+    validates envelopes against -- before the grammar decides anything.
     """
 
-    with with_database_read_session(
-        connect=_connect_boundary(boot_configuration),
-        query_row_limit=boot_configuration.query_row_limit,
-        request_timeout_ms=boot_configuration.request_timeout_ms,
-    ) as (session, session_evidence):
-        data_access = create_data_access(
-            query=counting_query(session, session_evidence), authority=session.authority,
-            declared_read=resolve_declared_read_port(boot_configuration),
-        )
+    with host_delivery(boot_configuration.sda_root, boot_configuration.provider_authority_path) as (host, session):
+        reads = _delivery_reads(boot_configuration, host, session)
         try:
-            return read_command_operations(data_access)
+            return read_command_operations(reads)
         finally:
             # The vocabulary's reads are a delivery of their own (D18).
-            data_access.end()
+            reads.end()
 
 
 def _read_observation_telemetry(
     *,
     boot_configuration: KernelBootConfiguration,
-    data_access: Any,
-    session_evidence: ReadSessionEvidence,
-    read_query: Any,
+    reads: Any,
     command_operations: Mapping[str, Any] | None,
     cli_invocation_contract: Mapping[str, Any] | None = None,
 ) -> Callable[[Mapping[str, Any]], Any]:
@@ -480,13 +480,11 @@ def _read_observation_telemetry(
     resolves nothing.
     """
 
-    contract = cli_invocation_contract if cli_invocation_contract is not None else read_cli_invocation_contract(data_access)
+    contract = cli_invocation_contract if cli_invocation_contract is not None else read_cli_invocation_contract(reads)
     telemetry = execute_database_command(
         telemetry_envelope(contract),
         sda_root=boot_configuration.sda_root,
-        data_access=data_access,
-        session_evidence=session_evidence,
-        read_query=read_query,
+        reads=reads,
         command_operations=command_operations,
         cli_invocation_contract=contract,
     )
@@ -509,12 +507,12 @@ def _refuse_crossings_outside_resident(envelope: object) -> None:
         raise RuntimeError("HOST_INVOCATION_NOT_BOUND")
 
 
-def _execute_kernel_command_in_session(
+def _execute_kernel_command_on_host(
     envelope: Mapping[str, Any],
     *,
     boot_configuration: KernelBootConfiguration,
-    session: ReadQuerySession,
-    session_evidence: ReadSessionEvidence,
+    host: HostSession,
+    session: str | None,
     command_operations: Mapping[str, Any] | None = None,
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
     prepare_envelope: Callable[[Mapping[str, Any], Mapping[str, Any]], Mapping[str, Any]] | None = None,
@@ -523,29 +521,21 @@ def _execute_kernel_command_in_session(
     started: float | None = None,
     declared_telemetry: bool | None = None,
 ) -> dict[str, Any]:
-    """One command envelope on an already-pinned read session.
+    """One command envelope on the delivery's host session.
 
     The one-shot carrier and the resident carrier both drive this exact path;
     only who owns the session differs.
     """
 
     _refuse_crossings_outside_resident(envelope)
-    read_query = counting_query(session, session_evidence)
-    # The provider the host binds to the declared-read port serves the
-    # delivery's declared reads (D1). The delivery's lifetime is the
-    # session's when its envelope began one (a resident envelope's, D18).
-    data_access = create_data_access(
-        query=read_query, authority=session.authority, declarations=session.declarations,
-        declared_read=resolve_declared_read_port(boot_configuration),
-        lifetime=getattr(session, "lifetime", None),
-    )
+    reads = _delivery_reads(boot_configuration, host, session)
     try:
         cli_invocation_contract: Mapping[str, Any] | None = None
         if prepare_envelope is not None:
-            # Resolve grammar and delivery under this same authority/model pin.
+            # Resolve grammar and delivery under these same reads.
             with span("command-vocabulary"):
-                command_operations = read_command_operations(data_access)
-                cli_invocation_contract = read_cli_invocation_contract(data_access)
+                command_operations = read_command_operations(reads)
+                cli_invocation_contract = read_cli_invocation_contract(reads)
                 envelope = prepare_envelope(command_operations, cli_invocation_contract)
                 _refuse_crossings_outside_resident(envelope)
         # A released credential never reaches the observation channel: every record
@@ -560,9 +550,7 @@ def _execute_kernel_command_in_session(
         if on_observation is not None and telemetry_declared:
             filter_observation = _read_observation_telemetry(
                 boot_configuration=boot_configuration,
-                data_access=data_access,
-                session_evidence=session_evidence,
-                read_query=read_query,
+                reads=reads,
                 command_operations=command_operations,
                 cli_invocation_contract=cli_invocation_contract,
             )
@@ -570,20 +558,18 @@ def _execute_kernel_command_in_session(
         result = execute_database_command(
             envelope,
             sda_root=boot_configuration.sda_root,
-            data_access=data_access,
-            session_evidence=session_evidence,
-            read_query=read_query,
+            reads=reads,
             command_operations=command_operations,
             on_observation=observation_sink,
             output_context=output_context,
             cli_invocation_contract=cli_invocation_contract,
+            declared_change=session_change_provider(host, session),
         )
         outcome = result.get("outcome")
         if isinstance(outcome, dict):
             evidence = outcome.get("evidence")
             if isinstance(evidence, dict):
-                evidence["readSession"] = session_evidence.as_dict()
-                evidence["declarations"] = data_access.declarations.as_dict()
+                evidence["declarations"] = reads.declarations.as_dict()
                 timings = evidence.get("timings")
                 if not isinstance(timings, dict):
                     timings = {"unit": "milliseconds", "queries": {}}
@@ -596,7 +582,7 @@ def _execute_kernel_command_in_session(
         return result
     finally:
         # The delivery ends after its last read, whatever its disposition (D18).
-        data_access.end()
+        reads.end()
 
 
 @timed("command-delivery")
@@ -610,26 +596,20 @@ def execute_kernel_command(
     output_context: Mapping[str, Any] | None = None,
     declared_telemetry: bool | None = None,
 ) -> dict[str, Any]:
-    """One command envelope on the kernel ground: one pinned read session."""
+    """One command envelope on the host's session: one session per delivery."""
 
     started = time.perf_counter()
-    connect = _connect_boundary(boot_configuration)
-    setup_time = (time.perf_counter() - started) * 1000.0
-    with with_database_read_session(
-        connect=connect,
-        query_row_limit=boot_configuration.query_row_limit,
-        request_timeout_ms=boot_configuration.request_timeout_ms,
-    ) as (session, session_evidence):
-        return _execute_kernel_command_in_session(
+    with host_delivery(boot_configuration.sda_root, boot_configuration.provider_authority_path) as (host, session):
+        return _execute_kernel_command_on_host(
             envelope,
             boot_configuration=boot_configuration,
+            host=host,
             session=session,
-            session_evidence=session_evidence,
             command_operations=command_operations,
             on_observation=on_observation,
             prepare_envelope=prepare_envelope,
             output_context=output_context,
-            setup_time=setup_time,
+            setup_time=(time.perf_counter() - started) * 1000.0,
             started=started,
             declared_telemetry=declared_telemetry,
         )
@@ -724,14 +704,6 @@ def _resident_envelope(line: str) -> dict[str, Any]:
     if not isinstance(envelope, dict) or envelope.get("deliveryType") != DELIVERY_TYPE:
         raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", f"Expected a closed {DELIVERY_TYPE} envelope.", 2)
     return envelope
-
-
-def _resident_session(*, boot_configuration: KernelBootConfiguration) -> ResidentReadSession:
-    return ResidentReadSession(
-        connect=_connect_boundary(boot_configuration),
-        query_row_limit=boot_configuration.query_row_limit,
-        request_timeout_ms=boot_configuration.request_timeout_ms,
-    )
 
 
 class _ResidentOutput:
@@ -1026,7 +998,7 @@ def run_resident_envelopes(
     stdout: TextIO,
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
     output_context: Mapping[str, Any] | None = None,
-    session: ResidentReadSession | None = None,
+    session: HostEnvelopeSession | None = None,
     process_observation: bool = False,
     observation_channel: ObservationSinks | None = None,
     concurrent_envelopes: int | None = None,
@@ -1064,10 +1036,15 @@ def run_resident_envelopes(
     detached_bound = detached_deliveries if detached_deliveries is not None else (
         resident.detached_deliveries if resident is not None else 0)
     root = sda_root if sda_root is not None else getattr(boot_configuration, "sda_root", None)
+    # The loop's sessions are the host's (S5): with none supplied, the one the
+    # host's provider authority binds, which the loop closes when it ends.
+    owned_host: HostSession | None = None
+    if session is None and session_factory is None:
+        owned_host = resolve_host_session(root, getattr(boot_configuration, "provider_authority_path", None))
+        session = HostEnvelopeSession(owned_host)
     sessions = _ResidentSessionPool(
-        session if session is not None else (session_factory() if session_factory is not None
-                                             else _resident_session(boot_configuration=boot_configuration)),
-        session_factory if session_factory is not None else (lambda: _resident_session(boot_configuration=boot_configuration)),
+        session if session is not None else session_factory(),  # type: ignore[misc]
+        session_factory if session_factory is not None else (lambda: session),
     )
     output = _ResidentOutput(stdout)
     invocations = _HostInvocations(output)
@@ -1139,21 +1116,17 @@ def run_resident_envelopes(
 
         active_session = sessions.rent()
 
-        def deliver(
-            session_state: ReadQuerySession,
-            session_evidence: ReadSessionEvidence,
-        ) -> dict[str, Any]:
+        def deliver(handle: Any, _evidence: Any = None) -> dict[str, Any]:
             if executor is not None:
                 # The delivery's work on a host session (host-session port S5).
-                return executor(envelope, session_state)
-            return _execute_kernel_command_in_session(
+                return executor(envelope, handle)
+            return _execute_kernel_command_on_host(
                 envelope,
                 boot_configuration=boot_configuration,
-                session=session_state,
-                session_evidence=session_evidence,
+                host=getattr(active_session, "host", None),
+                session=handle,
                 on_observation=delivery.observe,
                 output_context=output_context,
-                setup_time=session_evidence.setup_ms,
                 started=envelope_started,
                 declared_telemetry=delivery.sampled,
             )
@@ -1309,6 +1282,8 @@ def run_resident_envelopes(
         detached.close()
         detached.drain()
         sessions.close()
+        if owned_host is not None and owned_host.bound:
+            owned_host.close()
 
 
 def run_kernel_entry(

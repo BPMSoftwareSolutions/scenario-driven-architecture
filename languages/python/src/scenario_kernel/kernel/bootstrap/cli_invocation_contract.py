@@ -21,7 +21,7 @@ from typing import Any
 from scenario_kernel.adapters.core import _matches_schema
 from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
 
-from .data_access import DataAccess, content_bytes
+from .declared_read_port import DeclaredReads, content_bytes
 
 CLI_INVOCATION_CONTRACT_AUTHORITY_ID = "sda-kernel-cli-invocation-contract.v1"
 CLI_INVOCATION_CONTRACT_READ_ID = "provider-authority"
@@ -68,8 +68,8 @@ def contract_document(authority: object) -> dict[str, Any]:
     return dict(authority)
 
 
-def _read_declared_contract(data_access: DataAccess) -> dict[str, Any]:
-    result = data_access.read(
+def _read_declared_contract(reads: DeclaredReads) -> dict[str, Any]:
+    result = reads.read(
         CLI_INVOCATION_CONTRACT_READ_ID,
         {"authorityId": CLI_INVOCATION_CONTRACT_AUTHORITY_ID},
         {"retainObjects": False, "rowLimit": 10},
@@ -85,12 +85,12 @@ def _read_declared_contract(data_access: DataAccess) -> dict[str, Any]:
     return contract_document(document)
 
 
-def read_cli_invocation_contract(data_access: DataAccess) -> dict[str, Any]:
+def read_cli_invocation_contract(reads: DeclaredReads) -> dict[str, Any]:
     """The declared contract, once per generation and pin through the envelope's declarations."""
 
-    return data_access.declarations.resolve(
+    return reads.declarations.resolve(
         {"read": "cli-invocation-contract", "authorityId": CLI_INVOCATION_CONTRACT_AUTHORITY_ID},
-        lambda: _read_declared_contract(data_access),
+        lambda: _read_declared_contract(reads),
         lambda contract: contract_document(copy.deepcopy(contract)),
     )
 

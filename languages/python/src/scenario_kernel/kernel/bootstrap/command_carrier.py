@@ -17,8 +17,7 @@ from typing import Any
 from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
 
 from .authority_read import authorities_since, read_authority
-from .data_access import DataAccess, content_bytes
-from .database_read_session import ReadSessionEvidence
+from .declared_read_port import DeclaredReads, content_bytes, create_declared_reads
 from .declared_operation_carrier import DECLARED_GRAPH_RUNNER, CarrierContext, execute_declared_capability
 from .cli_invocation_contract import (
     admit_command_operations,
@@ -145,18 +144,18 @@ class DatabaseCommandRejected(RuntimeError):
     """A command envelope the declared vocabulary does not admit."""
 
 
-def read_command_operations(data_access: DataAccess) -> dict[str, Any]:
+def read_command_operations(reads: DeclaredReads) -> dict[str, Any]:
     """The vocabulary is a declaration like any other: a resident kernel reads it
     once per generation and pin, through the envelope's declaration cache."""
 
-    return data_access.declarations.resolve(
+    return reads.declarations.resolve(
         {"read": "command-operations", "authorityId": COMMAND_OPERATIONS_AUTHORITY_ID},
-        lambda: _read_declared_operations(data_access),
+        lambda: _read_declared_operations(reads),
     )
 
 
-def _read_declared_operations(data_access: DataAccess) -> dict[str, Any]:
-    result = data_access.read(
+def _read_declared_operations(reads: DeclaredReads) -> dict[str, Any]:
+    result = reads.read(
         COMMAND_OPERATIONS_READ_ID,
         {"authorityId": COMMAND_OPERATIONS_AUTHORITY_ID},
         {"retainObjects": False, "rowLimit": 10},
@@ -219,24 +218,23 @@ def execute_database_command(
     envelope: Mapping[str, Any],
     *,
     sda_root: Path,
-    data_access: DataAccess,
-    session_evidence: ReadSessionEvidence,
-    read_query: Callable[..., dict[str, Any]],
+    reads: DeclaredReads,
     command_operations: Mapping[str, Any] | None = None,
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
     output_context: Mapping[str, Any] | None = None,
     cli_invocation_contract: Mapping[str, Any] | None = None,
     root_execution_id: str | None = None,
     clock: Callable[[], str] | None = None,
+    declared_change: Callable[[Mapping[str, Any], Mapping[str, Any]], object] | None = None,
 ) -> dict[str, Any]:
     """Execute one closed command envelope through declared reads and the carrier.
 
     ``root_execution_id`` is the root a nested child's delivery runs under;
     absent, the invocation mints its own."""
 
-    authority = command_operations if command_operations is not None else read_command_operations(data_access)
+    authority = command_operations if command_operations is not None else read_command_operations(reads)
     contract = (cli_invocation_contract if cli_invocation_contract is not None
-                else read_cli_invocation_contract(data_access))
+                else read_cli_invocation_contract(reads))
     request = validate_database_command(envelope, authority, contract)
     spec = _resolved_operation(authority, envelope.get("operation"), request, contract)
     if not isinstance(spec, Mapping):
@@ -266,16 +264,15 @@ def execute_database_command(
 
         result = invoke_declared_capability_in_session(
             request=request,
-            read_query=read_query,
-            data_access=data_access,
+            reads=reads,
             sda_root=sda_root,
-            session_evidence=session_evidence,
             on_observation=on_observation,
             on_plan=capture_plan if captures_plan else None,
             stop_when_state_member=stop_when_state_member,
             output_context=output_context,
             root_execution_id=root_execution_id,
             clock=clock,
+            declared_change=declared_change,
         )
         if captures_plan and request.get("format") is not None:
             return _apply_observation_presentation(
@@ -285,9 +282,7 @@ def execute_database_command(
                 observed_plan.get("plan"),
                 contract=contract,
                 sda_root=sda_root,
-                data_access=data_access,
-                session_evidence=session_evidence,
-                read_query=read_query,
+                reads=reads,
             )
         return result
     return _serve_reader_operation(
@@ -295,9 +290,8 @@ def execute_database_command(
         authority,
         contract=contract,
         sda_root=sda_root,
-        data_access=data_access,
-        session_evidence=session_evidence,
-        read_query=read_query,
+        reads=reads,
+        declared_change=declared_change,
     )
 
 
@@ -309,9 +303,7 @@ def _apply_observation_presentation(
     *,
     contract: Mapping[str, Any],
     sda_root: Path,
-    data_access: DataAccess,
-    session_evidence: ReadSessionEvidence,
-    read_query: Callable[..., dict[str, Any]],
+    reads: DeclaredReads,
 ) -> dict[str, Any]:
     """Serve the declared presentation a named observation format selects.
 
@@ -348,9 +340,7 @@ def _apply_observation_presentation(
         authority,
         contract=contract,
         sda_root=sda_root,
-        data_access=data_access,
-        session_evidence=session_evidence,
-        read_query=read_query,
+        reads=reads,
         testimony=observation_result if isinstance(observation_result, Mapping) else None,
         plan=plan,
     )
@@ -372,13 +362,12 @@ def _serve_reader_operation(
     *,
     contract: Mapping[str, Any],
     sda_root: Path,
-    data_access: DataAccess,
-    session_evidence: ReadSessionEvidence,
-    read_query: Callable[..., dict[str, Any]],
+    reads: DeclaredReads,
     testimony: Mapping[str, Any] | None = None,
     plan: Mapping[str, Any] | None = None,
+    declared_change: Callable[[Mapping[str, Any], Mapping[str, Any]], object] | None = None,
 ) -> dict[str, Any]:
-    authorities_from = len(data_access.assembled_authorities)
+    authorities_from = len(reads.assembled_authorities)
     spec = _declared_operation(authority, request, contract)
     if not isinstance(spec, Mapping):
         raise RuntimeError("DATABASE_OPERATION_NOT_OFFERED")
@@ -396,7 +385,7 @@ def _serve_reader_operation(
     reader_capability = _declared_reader(spec, view)
     if not isinstance(reader_capability, str):
         raise RuntimeError("CAPABILITY_READER_NOT_DECLARED:" + verb)
-    bundle = read_authority(data_access, {"capabilityId": reader_capability}, retain_objects=False, documents=False)
+    bundle = read_authority(reads, {"capabilityId": reader_capability}, retain_objects=False, documents=False)
     root_recordsets = bundle.authority.get("recordsets")
     if not isinstance(root_recordsets, list) or not root_recordsets or not root_recordsets[0]:
         raise RuntimeError("CAPABILITY_NOT_FOUND")
@@ -448,11 +437,10 @@ def _serve_reader_operation(
 
             subject_result = invoke_declared_capability_in_session(
                 request=subject_request,
-                read_query=read_query,
-                data_access=data_access,
+                reads=reads,
                 sda_root=sda_root,
-                session_evidence=session_evidence,
                 on_plan=capture_plan,
+                declared_change=declared_change,
             )
             subject_outcome = subject_result.get("outcome", {}).get("result")
             subject_plan = plan_holder.get("graph")
@@ -492,7 +480,7 @@ def _serve_reader_operation(
             _apply_input_projection(reader_input, view_projections.get(view))
     graph_source: dict[str, Any] = copy.deepcopy(dict(bundle.graph_source))
     graph_source["input"] = reader_input
-    context = CarrierContext(sda_root=sda_root, data_access=data_access, host={"readQuery": read_query})
+    context = CarrierContext(sda_root=sda_root, reads=reads, host={})
     outcome = execute_declared_capability(DECLARED_GRAPH_RUNNER, graph_source, context)
     if isinstance(outcome, Mapping) and (
         outcome.get("disposition") == "failed" or outcome.get("code") == "CELL_EXECUTION_FAILED"
@@ -538,8 +526,7 @@ def _serve_reader_operation(
         "snapshotId": bundle.authority.get("snapshotId"),
         "projectionDigest": bundle.authority.get("projectionDigest"),
         "viewDefinitionDigest": bundle.authority.get("viewDefinitionDigest"),
-        "authorities": authorities_since(data_access, authorities_from),
-        "readSession": session_evidence.as_dict(),
+        "authorities": authorities_since(reads, authorities_from),
     }
     provider_object = spec.get("object") == "provider"
     return {
@@ -591,11 +578,7 @@ def deliver_on_declared_reads(
     delivery observes nothing and mints its own root.
     """
 
-    from .data_access import create_data_access
     from .runtime_configuration import SDA_KERNEL_ROOT
-
-    def unbound_session(*_: object, **__: object) -> dict[str, Any]:
-        raise RuntimeError("DECLARED_READ_SESSION_NOT_BOUND")
 
     def provider(request: Mapping[str, Any], _context: object = None) -> object:
         return read(request["readId"], request.get("input"))
@@ -603,9 +586,7 @@ def deliver_on_declared_reads(
     return execute_database_command(
         envelope,
         sda_root=SDA_KERNEL_ROOT,
-        data_access=create_data_access(query=unbound_session, authority={"reads": []}, declared_read=provider),
-        session_evidence=ReadSessionEvidence(),
-        read_query=unbound_session,
+        reads=create_declared_reads(provider=provider),
         command_operations=command_operations,
         cli_invocation_contract=cli_invocation_contract,
         on_observation=on_observation if callable(on_observation) else None,

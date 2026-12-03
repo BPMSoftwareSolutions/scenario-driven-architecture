@@ -16,7 +16,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
-from .data_access import DataAccess, ensure_object
+from .declared_read_port import DeclaredReads, ensure_object
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,7 @@ def _coherent(result: Mapping[str, Any], authority: Mapping[str, Any]) -> bool:
 
 
 def read_authority(
-    data_access: DataAccess,
+    reads: DeclaredReads,
     selection: Mapping[str, Any],
     *,
     retain_objects: bool = True,
@@ -80,10 +80,10 @@ def read_authority(
         "documents": documents,
         "mechanicsSupplied": mechanics is not None,
     }
-    bundle = data_access.declarations.resolve(
+    bundle = reads.declarations.resolve(
         entry,
         lambda: _read_declared_authority(
-            data_access,
+            reads,
             selection,
             retain_objects=retain_objects,
             resolution=resolution,
@@ -94,7 +94,7 @@ def read_authority(
     )
     if mechanics is not None and _same_source(mechanics, bundle.authority):
         bundle = replace(bundle, mechanics=mechanics)
-    data_access.assembled_authorities.append({
+    reads.assembled_authorities.append({
         "capabilityId": bundle.selection.get("capabilityId"),
         "scenarioId": bundle.selection.get("scenarioId"),
         "snapshotId": bundle.authority.get("snapshotId"),
@@ -104,14 +104,14 @@ def read_authority(
     return bundle
 
 
-def authorities_since(data_access: DataAccess, start: int) -> list[dict[str, Any]]:
+def authorities_since(reads: DeclaredReads, start: int) -> list[dict[str, Any]]:
     """The distinct capability authorities assembled through the data access
     from record ``start`` on, in read order: a delivery's own and those of every
     capability it composed (D10)."""
 
     seen: set[str] = set()
     authorities: list[dict[str, Any]] = []
-    for identity in data_access.assembled_authorities[start:]:
+    for identity in reads.assembled_authorities[start:]:
         key = json.dumps(identity, sort_keys=True, separators=(",", ":"))
         if key not in seen:
             seen.add(key)
@@ -120,7 +120,7 @@ def authorities_since(data_access: DataAccess, start: int) -> list[dict[str, Any
 
 
 def _read_declared_authority(
-    data_access: DataAccess,
+    reads: DeclaredReads,
     selection: Mapping[str, Any],
     *,
     retain_objects: bool,
@@ -141,7 +141,7 @@ def _read_declared_authority(
         return measure(
             name,
             lambda: ensure_object(
-                data_access.read(read_id, input_value, {"rowLimit": 100000, "retainObjects": retain_objects}),
+                reads.read(read_id, input_value, {"rowLimit": 100000, "retainObjects": retain_objects}),
                 "DATABASE_AUTHORITY_NOT_COHERENT",
             ),
         )
