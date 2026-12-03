@@ -115,6 +115,30 @@
         "$ref": "#/$defs/document"
       }
     },
+    "owedBy": {
+      "description": "What an owed suite is owed by: the violation-ledger entries whose exit it states and the request documents that design the change. Every owed suite declares it and no admitted suite does; it leaves the suite when the suite is promoted.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "document"
+        ],
+        "properties": {
+          "document": {
+            "description": "The repository-relative path of the ledger or request document.",
+            "type": "string",
+            "minLength": 1
+          },
+          "entry": {
+            "description": "For a ledger, the id of one of its entries.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
     "decisions": {
       "type": "array",
       "items": {

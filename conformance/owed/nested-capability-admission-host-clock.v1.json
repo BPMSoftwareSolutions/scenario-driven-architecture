@@ -1,0 +1,221 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/owed/nested-capability-admission-host-clock.v1",
+  "operation": "sda-kernel-nested-capability-admission.v1",
+  "owedBy": [
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-006"
+    },
+    {
+      "document": "docs/request-contract-driven-conformance-suite.md"
+    }
+  ],
+  "subject": {
+    "meaning": "The admission a nested child invocation publishes on the observation channel (nested-capability-invocation.v1), stamped: its own root minted from the invoking parent cell's execution identity, the parent linkage, and the child's declared namespace and scenario. The request-named provider of every kernel emits it through this entry before it invokes the child.",
+    "rules": [
+      "The child root is nested:<invokingCellExecutionId>; it is never the parent's root, and each invoking cell execution mints its own.",
+      "The record links back to the parent: parentRootExecutionId, invokingCellId and invokingCellExecutionId are the invoking cell's.",
+      "namespaceId and scenarioId ride only where the child names them; absent, they are absent.",
+      "The record carries the shared mapping's kind (admission) and occurredAt, its own observed-at instant, and none of the admitting host's stamps.",
+      "No invoking cell execution, no admission: a direct event-port entry has no parent cell to link back to."
+    ],
+    "note": "nested-capability-admission.v1 with the host's clock: its vectors that carry an instant, each configuration declaring the host clock's readings, and observedAt and occurredAt compared by value instead of by form. It is promoted, replacing nested-capability-admission.v1's instant comparison, when every kernel takes its clock from the host (KV-006) and its binding passes the declared clock."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "configurations": {
+    "host-clock": {
+      "clock": {
+        "instants": [
+          "2026-01-01T00:00:00.000Z"
+        ]
+      }
+    }
+  },
+  "documents": {
+    "nested": {
+      "file": "conformance/corpus/nested-capability-observation/nested-invocation.v1.json"
+    },
+    "nested-call": {
+      "file": "conformance/corpus/runtime-facts/nested-call.v1.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "one-entry-the-provider-emits-from",
+      "question": "The admission was built inline in each kernel's request-named provider (a ledgered surface, KV-001), reachable only through a whole nested invocation on a host session. How is it held?",
+      "ruling": "Every kernel gained the same entry and its provider emits from it: node nestedCapabilityAdmission, python nested_capability_admission, csharp ExecutionFactEnvelope.NestedCapabilityAdmission, java ExecutionFactEnvelope.nestedCapabilityAdmission (capabilityId, namespaceId, scenarioId, invokingCell {cellId, cellExecutionId, rootExecutionId}), answering the stamped record, or null without an invoking cell execution.",
+      "rationale": "The emitted fact's shape is what KV-001's exit criteria keep in SDA; the child's session-bound invocation is the host's."
+    },
+    {
+      "id": "the-corpus-is-named-by-path",
+      "question": "Where do the invoking cells and the expected records come from?",
+      "ruling": "From conformance/corpus/nested-capability-observation/nested-invocation.v1.json and conformance/corpus/runtime-facts/nested-call.v1.json by path; the expected records are the corpus's expected members with the stamp beside them.",
+      "rationale": "The corpus is the specification; nothing is copied."
+    },
+    {
+      "id": "instants-are-the-host-clock-s",
+      "question": "Every emission carries observedAt and occurredAt. Once the clock is a host provider (KV-006), what is compared?",
+      "ruling": "The value: the configuration declares the host clock's readings (a fixed reading, so the value does not depend on how often a kernel reads it), the binding passes it to the kernel's clock port, and observedAt and occurredAt is that reading. The admitted suite compares by form only because each kernel reads its own wall clock today.",
+      "rationale": "An instant the host supplies is a value, not a form; comparing it is what makes the clock a host port."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "admission-carries-child-identity-and-parent-cell-linkage",
+      "purpose": "the corpus vector: the child identity, its minted root and the parent cell linkage, stamped",
+      "configuration": {
+        "$configuration": "host-clock"
+      },
+      "steps": [
+        {
+          "input": {
+            "capabilityId": {
+              "$document": "nested",
+              "path": "vectors.0.nested.capabilityId"
+            },
+            "namespaceId": {
+              "$document": "nested",
+              "path": "vectors.0.nested.namespaceId"
+            },
+            "scenarioId": {
+              "$document": "nested",
+              "path": "vectors.0.nested.scenarioId"
+            },
+            "invokingCell": {
+              "$document": "nested",
+              "path": "vectors.0.invoking"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "nested-capability-invocation.v1",
+              "capabilityId": "child-capability",
+              "namespaceId": "sidefx:conformance",
+              "scenarioId": "child-scenario",
+              "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+              "parentRootExecutionId": "execution:graph:parent-capability",
+              "invokingCellId": "cell:scenario:parent-capability:invoke-child",
+              "invokingCellExecutionId": "execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+              "kind": "admission",
+              "observedAt": "2026-01-01T00:00:00.000Z",
+              "occurredAt": "2026-01-01T00:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-child-naming-no-namespace-or-scenario-carries-neither",
+      "purpose": "namespaceId and scenarioId are absent, never synthesized, when the child names neither",
+      "configuration": {
+        "$configuration": "host-clock"
+      },
+      "steps": [
+        {
+          "input": {
+            "capabilityId": {
+              "$document": "nested",
+              "path": "vectors.1.nested.capabilityId"
+            },
+            "invokingCell": {
+              "$document": "nested",
+              "path": "vectors.1.invoking.0"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "nested-capability-invocation.v1",
+              "capabilityId": "child-capability",
+              "rootExecutionId": "nested:execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+              "parentRootExecutionId": "execution:graph:parent-capability",
+              "invokingCellId": "cell:scenario:parent-capability:invoke-child",
+              "invokingCellExecutionId": "execution:graph:parent-capability:cell:scenario:parent-capability:invoke-child:1",
+              "kind": "admission",
+              "observedAt": "2026-01-01T00:00:00.000Z",
+              "occurredAt": "2026-01-01T00:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-runtime-facts-nested-call-pins-the-admission",
+      "purpose": "the runtime-facts nested-call vector (R2): the child root nested:<invokingCellExecutionId> and the real flat parent facts",
+      "configuration": {
+        "$configuration": "host-clock"
+      },
+      "steps": [
+        {
+          "input": {
+            "capabilityId": {
+              "$document": "nested-call",
+              "path": "inputs.nested.capabilityId"
+            },
+            "namespaceId": {
+              "$document": "nested-call",
+              "path": "inputs.nested.namespaceId"
+            },
+            "scenarioId": {
+              "$document": "nested-call",
+              "path": "inputs.nested.scenarioId"
+            },
+            "invokingCell": {
+              "cellId": {
+                "$document": "nested-call",
+                "path": "inputs.invoking.cellId"
+              },
+              "cellExecutionId": {
+                "$document": "nested-call",
+                "path": "inputs.invoking.cellExecutionId"
+              },
+              "rootExecutionId": {
+                "$document": "nested-call",
+                "path": "inputs.parentRun.rootExecutionId"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": "nested-capability-invocation.v1",
+              "capabilityId": {
+                "$document": "nested-call",
+                "path": "inputs.nested.capabilityId"
+              },
+              "namespaceId": {
+                "$document": "nested-call",
+                "path": "inputs.nested.namespaceId"
+              },
+              "scenarioId": {
+                "$document": "nested-call",
+                "path": "inputs.nested.scenarioId"
+              },
+              "rootExecutionId": {
+                "$document": "nested-call",
+                "path": "inputs.nested.childRootExecutionId"
+              },
+              "parentRootExecutionId": {
+                "$document": "nested-call",
+                "path": "inputs.parentRun.rootExecutionId"
+              },
+              "invokingCellId": {
+                "$document": "nested-call",
+                "path": "inputs.invoking.cellId"
+              },
+              "invokingCellExecutionId": {
+                "$document": "nested-call",
+                "path": "inputs.invoking.cellExecutionId"
+              },
+              "kind": "admission",
+              "observedAt": "2026-01-01T00:00:00.000Z",
+              "occurredAt": "2026-01-01T00:00:00.000Z"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

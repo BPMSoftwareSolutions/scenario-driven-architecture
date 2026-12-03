@@ -55,7 +55,9 @@ protocol changes.
 5. **An observed contract needs an observation.**
 6. **Every check runs once.** Authority checks run once; kernel behavior runs
    once per target.
-7. **A divergence is ruled, not skipped.** A target that fails a vector is fixed,
+7. **A divergence is ruled, not skipped.** Behavior the kernels do not have yet
+   is not a known failure either: it is an owed suite (§3, Owed behavior), run
+   on every target and promoted when every target meets it. A target that fails a vector is fixed,
    or the vector is ruled wrong in the suite's `decisions`. There is no
    per-target skip list and no "known failure".
 8. **Tests never reach an estate or a vault**, by default or behind an opt-in
@@ -118,6 +120,11 @@ is part of that entry's debt. It is decided once, here, for every such test:
   resolver path and refusal envelopes"). The request-named refusal and output
   suites are that. What moves to the host (SQL sessions and grants, vault
   custody, filesystem, HTTP and process effects) stays native.
+- **Its exit is an owed suite.** What SDA keeps once the surface leaves (a host
+  provider in place of the built-in one, a boot with no data-access member, a
+  clock read from the host) is stated as an owed suite that names the entry and
+  fails until the surface leaves (Owed behavior, below). The native test leaves
+  when that suite is promoted.
 
 The same surface is the same violation in every language. On 2026-12-02 the
 unledgered twins of KV-001 paths joined KV-001: java `DeclaredChange`,
@@ -127,6 +134,43 @@ and the four declared-change graph provider
 adapters, which carry the SQL grant vocabulary (`grantExecuteOn`) into a declared
 change. The resident loop (R1–R6) is therefore ledgered in every kernel that
 embodies it, and its tests are ledgered-surface tests.
+
+### Owed behavior
+
+Behavior the kernels owe but do not have yet is stated before the change, as
+data: an owed suite in [conformance/owed/](../conformance/owed) (the manifest's
+`owed` locations). It is an ordinary `conformance-suite.v1` suite that also
+names what it is owed by (`owedBy`): a violation-ledger entry whose exit it
+states, a request whose design it states, or both.
+
+- **Every target runs it.** The driver reports each owed vector a target fails,
+  with what it declared and what the target answered, and each owed suite whose
+  operation the target does not bind yet (owed and not embodied). Neither fails
+  the run: the debt is recorded, not hidden, and the conformance bar stays the
+  admitted suites.
+- **Meeting it fails the run until it is promoted.** A target that passes every
+  vector of an owed suite fails with `OWED_SUITE_MET`. Promotion moves the suite
+  to `conformance/suites/`, drops `owedBy`, binds it on every target and retires
+  what it replaces (an instant compared by form, a native ledgered-surface test,
+  a refusal it reverses). A kernel change is a cross-language request, so every
+  target meets the suite in the same change.
+- **It enforces nothing yet.** A contract only an owed suite names stays in the
+  unenforced-contracts ledger.
+- **It never reaches an estate or a vault** (rule 8), like every suite.
+
+The owed suites, and how each fails today:
+
+| Owed suite | Owed by | Fails today because |
+| --- | --- | --- |
+| `host-owned-provider-ports` | KV-001, KV-003–KV-008, KV-011 | Each built-in registry still holds the host-owned ports and scheduler profiles its ledgered modules implement, so a host declaring one is refused `PROVIDER_AUTHORITY_DUPLICATE`: node 23 vectors, csharp 12, python 10, java 8 (go binds no registry merge) |
+| `boot-authority-host-read` | KV-001 | Every kernel's runtime configuration still admits data-access members (connection credential, connection string, data source, row limit, change mode); after the exit they are the host provider's configuration and are refused. Promoting it reverses the members `runtime-configuration.v1` admits |
+| `declared-change-host-provider` | KV-001 | No kernel dispatches a declared change as one generic provider operation: the graph provider adapters add a change kind, hoist `grantExecuteOn` and require a receipt shape (owed and not embodied) |
+| `resident-session-envelopes` | KV-001 | The resident loop's framing, admission and refusal envelopes have no session contract a host session can serve; each kernel's loop owns a SQL session (owed and not embodied) |
+| `boot-emissions-host-clock`, `nested-capability-admission-host-clock`, `execution-fact-stamp-host-clock` | KV-006 | Every kernel stamps `occurredAt` and `observedAt` from its own wall clock, so the host clock's declared reading is not the value (go binds none of the three) |
+| `scenario-execution-trace`, `scenario-execution-generated-trace` | KV-006 | No kernel's entry takes a host clock and an observer, so the trace the native tests held is not answered; once it is, `observedAt` is the host clock's reading. Fails on all five targets |
+| `protocol-factory-collaborators`, `delivery-observation-frames` | request §10 | No binding can pass a collaborator (`{stub}`, `{stubs}`, `{observer}`, `{object}`) where it constructs its instance, so the delivery-frame cases (java `DeliveryObservationConformanceSuite`) stay native (owed and not embodied) |
+| `protocol-typed-context`, `graph-execution-context-physical-effect`, `graph-mechanic-provider-context` | request §10 | No binding can build a native typed execution context from a declared value (REC), so the physical-effect call through the context and the scheduler-shaped mechanic provider stay native (owed and not embodied) |
+| `protocol-fixture-module-variants`, `graph-execution-declared-provider-modules`, `released-credentials-classified-provider` | request §10 | No bridge selects a per-language provider module (G6): the graph-execution case runs on every target and fails `STUB_UNANSWERED`, and the classified-provider registration is owed and not embodied. These suites propose `{"$directory": "<name>/<file>"}`, a path inside a vector directory, which the protocol gains with them |
 
 ## 4. Where the removed tests' rules live now
 

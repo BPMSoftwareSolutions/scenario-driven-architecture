@@ -1,0 +1,863 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/owed/host-owned-provider-ports.v1",
+  "operation": "sda-kernel-provider-registry.v1",
+  "owedBy": [
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-001"
+    },
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-003"
+    },
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-004"
+    },
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-005"
+    },
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-006"
+    },
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-007"
+    },
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-008"
+    },
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-011"
+    },
+    {
+      "document": "docs/request-contract-driven-conformance-suite.md"
+    }
+  ],
+  "subject": {
+    "meaning": "The host owns every provider family the violation ledger records (ADR-0016, ADR-0018, ADR-0019): HTTP and external observation (KV-003), filesystem and repository effects (KV-004), credential custody (KV-005), process and argument reading (KV-006), the node platform providers (KV-007), tooling (KV-008) and data access and request-named invocation (KV-001). So no built-in registry holds their ports or scheduler profiles (KV-011), and a host authority that declares one adds it instead of colliding with a built-in entry (PROVIDER_AUTHORITY_DUPLICATE). Each vector's host authority declares one such entry and the merge must admit it.",
+    "note": "The registry merge is the kernel's (provider-registry.v1); which entries are host-owned is the ledger's, each entry taken from a built-in registry entry whose module the ledger lists. A vector a target meets today is one its registry never held; the suite is owed while any target still holds one.",
+    "authority": [
+      "governance/kernel-violation-ledger.v1.json",
+      "docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md",
+      "docs/decisions/0018-no-code-platform-only-language-resolvers.md",
+      "docs/decisions/0019-the-profile-schema-is-the-architecture-boundary.md"
+    ]
+  },
+  "observe": [],
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "admission-is-the-observation",
+      "question": "The merged registry's sections differ by language. What does a vector compare?",
+      "ruling": "That the merge answers a registry rather than refusing: a host entry that no built-in entry duplicates is admitted (provider-registry.v1#a-host-authority-adds-its-declared-providers holds what it adds).",
+      "rationale": "The violation is the built-in entry; the duplicate refusal is how it shows, and its absence is the exit."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-host-binds-governed-http-exchange-port",
+      "purpose": "KV-003: the governed HTTP exchange is a host provider module, so a host authority that declares its port (sda-governed-http-exchange-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+                    "kind": "direct",
+                    "invocation": "effects",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-external-observation-port",
+      "purpose": "KV-003: external observation is a host provider module, so a host authority that declares its port (sda-external-observation-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-external-observation-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-generic-llm-connector-port",
+      "purpose": "KV-003: the generic LLM connector is a host provider module, so a host authority that declares its port (sda-generic-llm-connector-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-generic-llm-connector-port.v1",
+                    "kind": "direct",
+                    "invocation": "llm",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-filesystem-artifact-store",
+      "purpose": "KV-004: the filesystem artifact store is a host provider module, so a host authority that declares its port (sda-filesystem-artifact-store.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-filesystem-artifact-store.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-governed-filesystem-output-port",
+      "purpose": "KV-004: governed filesystem output is a host provider module, so a host authority that declares its port (sda-governed-filesystem-output-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-filesystem-output-port.v1",
+                    "kind": "direct",
+                    "invocation": "effects",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-governed-repository-observation-port",
+      "purpose": "KV-004: repository observation is a host provider module, so a host authority that declares its port (sda-governed-repository-observation-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-repository-observation-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-governed-external-root-observation-port",
+      "purpose": "KV-004: external root observation is a host provider module, so a host authority that declares its port (sda-governed-external-root-observation-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-external-root-observation-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-governed-file-system-shaping-port",
+      "purpose": "KV-004: file-system shaping is a host provider module, so a host authority that declares its port (sda-governed-file-system-shaping-port.v2) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-file-system-shaping-port.v2",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-governed-external-root-batch-materialization-port",
+      "purpose": "KV-004: external root batch materialization is a host provider module, so a host authority that declares its port (sda-governed-external-root-batch-materialization-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-external-root-batch-materialization-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-governed-external-root-consumer-projection-port",
+      "purpose": "KV-004: external root consumer projection is a host provider module, so a host authority that declares its port (sda-governed-external-root-consumer-projection-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-external-root-consumer-projection-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-governed-disposable-root-lifecycle-port",
+      "purpose": "KV-004: the disposable root lifecycle is a host provider module, so a host authority that declares its port (sda-governed-disposable-root-lifecycle-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-disposable-root-lifecycle-port.v1",
+                    "kind": "direct",
+                    "invocation": "effects",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-credential-vault-port",
+      "purpose": "KV-005: the credential vault is a host provider module, so a host authority that declares its port (sda-credential-vault-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-credential-vault-port.v1",
+                    "kind": "direct",
+                    "invocation": "effects",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-external-credential-reference-binding-port",
+      "purpose": "KV-005: external credential reference binding is a host provider module, so a host authority that declares its port (sda-external-credential-reference-binding-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
+                    "kind": "direct",
+                    "invocation": "effects",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-os-environment-credential-port",
+      "purpose": "KV-005: the OS environment credential is a host provider module, so a host authority that declares its port (sda-os-environment-credential-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-os-environment-credential-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-governed-target-execution-observation-port",
+      "purpose": "KV-006: target execution observation is a host provider module, so a host authority that declares its port (sda-governed-target-execution-observation-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-target-execution-observation-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-argv-reading-port",
+      "purpose": "KV-006: process argument reading is a host provider module, so a host authority that declares its port (sda-argv-reading-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-argv-reading-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-semantic-vector-index",
+      "purpose": "KV-007: the semantic vector index is a host provider module, so a host authority that declares its port (sda-semantic-vector-index.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-semantic-vector-index.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-governed-tooling-binding-transaction-port",
+      "purpose": "KV-008: the tooling binding transaction is a host provider module, so a host authority that declares its port (sda-governed-tooling-binding-transaction-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-tooling-binding-transaction-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-governed-tooling-migration-operation-port",
+      "purpose": "KV-008: the tooling migration operation is a host provider module, so a host authority that declares its port (sda-governed-tooling-migration-operation-port.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-tooling-migration-operation-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-node-consumer-runtime",
+      "purpose": "KV-001: the request-named capability invocation is a host provider module, so a host authority that declares its port (sda-node-consumer-runtime.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-node-consumer-runtime.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-generic-capability-invocation",
+      "purpose": "KV-001: the request-named generic capability invocation is a host provider module, so a host authority that declares its port (generic-capability-invocation.v1) adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "generic-capability-invocation.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-supplies-declared-change-graph-provider",
+      "purpose": "KV-001: the declared-change graph provider is a host provider module, so a host authority that supplies its profile (sda-declared-change-graph-provider.v1) adds it; no built-in profile holds it.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "schedulerProviders": [
+                  {
+                    "providerProfileId": "sda-declared-change-graph-provider.v1",
+                    "providerModule": "host-provider",
+                    "providerExport": "create",
+                    "factory": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-supplies-generic-capability-invocation-provider",
+      "purpose": "KV-001: the request-named capability invocation provider is a host provider module, so a host authority that supplies its profile (generic-capability-invocation-provider.v1) adds it; no built-in profile holds it.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "schedulerProviders": [
+                  {
+                    "providerProfileId": "generic-capability-invocation-provider.v1",
+                    "providerModule": "host-provider",
+                    "providerExport": "create",
+                    "factory": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-supplies-node-consumer-runtime-scheduler-provider",
+      "purpose": "KV-001: the node consumer runtime invocation provider is a host provider module, so a host authority that supplies its profile (node:provider:sda-node-consumer-runtime.v1) adds it; no built-in profile holds it.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "schedulerProviders": [
+                  {
+                    "providerProfileId": "node:provider:sda-node-consumer-runtime.v1",
+                    "providerModule": "host-provider",
+                    "providerExport": "create",
+                    "factory": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-supplies-argv-reading-port-scheduler-provider",
+      "purpose": "KV-006: the process argument provider is a host provider module, so a host authority that supplies its profile (node:provider:sda-argv-reading-port.v1) adds it; no built-in profile holds it.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "schedulerProviders": [
+                  {
+                    "providerProfileId": "node:provider:sda-argv-reading-port.v1",
+                    "providerModule": "host-provider",
+                    "providerExport": "create",
+                    "factory": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    }
+  ]
+}

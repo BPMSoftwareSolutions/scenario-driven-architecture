@@ -75,6 +75,13 @@
         "$ref": "#/$defs/files"
       }
     },
+    "owed": {
+      "description": "Where the owed suites are. An owed suite states behavior the kernels owe but do not have yet: it satisfies the protocol suite contract, names what it is owed by, and every target runs it and reports each vector it fails. A target that passes every vector of an owed suite fails its run until the suite is promoted to a suite location. No file is both a suite and an owed suite.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/files"
+      }
+    },
     "bindings": {
       "description": "Where each target's bindings are. Every file matched satisfies the protocol's bindings contract.",
       "$ref": "#/$defs/files"

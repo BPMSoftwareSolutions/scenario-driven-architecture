@@ -1,0 +1,177 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/owed/boot-authority-host-read.v1",
+  "operation": "sda-kernel-runtime-configuration.v1",
+  "subject": {
+    "meaning": "The kernel's boot takes its authority and declared reads from the provider the host binds to the declared-read port (ADR-0020); the boot configuration carries no data-access authority. A boot configuration that names a data source, a connection credential or a SQL read or change setting is refused RUNTIME_CONFIGURATION_REJECTED, never honored or defaulted: which source answers a read, with what credential, row limit or change mode, is the host provider's own configuration. A delivery's authority identity reports the host provider's pin (ADR-0020 point 5).",
+    "rules": [
+      "The boot configuration names no connection credential reference, connection string or data source.",
+      "The boot configuration names no query row limit or declared-change mode: those are SQL read and change semantics of a host provider.",
+      "A refused member refuses the whole file, as every other undeclared member of a retired contract does (runtime-configuration.v1)."
+    ],
+    "authority": [
+      "docs/decisions/0020-host-authority-is-served-by-a-host-selected-provider.md",
+      "docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md",
+      "docs/decisions/0019-the-profile-schema-is-the-architecture-boundary.md",
+      "governance/kernel-violation-ledger.v1.json#KV-001"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "what-passes-today",
+      "question": "What does conformance/suites/runtime-configuration.v1 and command-delivery.v1 already hold?",
+      "ruling": "runtime-configuration holds the admitted file (it still admits connectionCredentialReference, queryRowLimit and declaredChangeMode: the vector a-declared-configuration-is-admitted changes when this suite is promoted), the retired connectionEnvironmentVariable and the resident and observation bounds; command-delivery holds a delivery whose every read is a declared-read request a host stub answers. Neither is repeated here.",
+      "rationale": "Only what the kernels do not yet do is owed; each vector below is accepted by every kernel today (observed: the member is read into the boot record, with DB_CONNECTION_STRING defaulted when absent)."
+    },
+    {
+      "id": "physical-boot-is-not-exercised",
+      "question": "Why no vector boots the kernel with no host provider bound, to show the built-in SQL reads are gone?",
+      "ruling": "None does: without a bound provider today's boot reads the estate through the connection credential (ADR-0020 point 2, KV-001 debt), and a vector may never reach an estate or a vault (docs/testing.md rule 8). The refusal of the data-access boot members is the part that can be held without one.",
+      "rationale": "A vector that reaches the physical entry with default configuration could release a developer's vault credential."
+    },
+    {
+      "id": "the-pin-is-the-hosts",
+      "question": "Where is the delivery's reported pin held?",
+      "ruling": "In the host provider's result identity, which command-delivery's host stub already answers (snapshotId, projectionDigest, viewDefinitionDigest); nothing in the boot configuration may select or pin a source.",
+      "rationale": "ADR-0020 point 3: the pin, the bundle and the source are provider semantics, never kernel configuration."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-connection-credential-reference-is-refused",
+      "purpose": "the boot names the credential of a data source",
+      "directories": {
+        "host": {
+          "files": {
+            "kernel-host.json": {
+              "json": {
+                "configurationType": "sfx-database-memory-runtime.v1",
+                "connectionCredentialReference": "DB_CONNECTION_STRING"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-connection-string-is-refused",
+      "purpose": "the boot names a connection string",
+      "directories": {
+        "host": {
+          "files": {
+            "kernel-host.json": {
+              "json": {
+                "configurationType": "sfx-database-memory-runtime.v1",
+                "connectionString": "Server=unreachable.invalid;Database=none"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-data-source-is-refused",
+      "purpose": "the boot names a data source",
+      "directories": {
+        "host": {
+          "files": {
+            "kernel-host.json": {
+              "json": {
+                "configurationType": "sfx-database-memory-runtime.v1",
+                "dataSource": {
+                  "kind": "sql",
+                  "endpoint": "unreachable.invalid"
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-query-row-limit-is-refused",
+      "purpose": "a SQL read's row limit is the host provider's",
+      "directories": {
+        "host": {
+          "files": {
+            "kernel-host.json": {
+              "json": {
+                "configurationType": "sfx-database-memory-runtime.v1",
+                "queryRowLimit": 5
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-declared-change-mode-is-refused",
+      "purpose": "a SQL change's mode is the host provider's",
+      "directories": {
+        "host": {
+          "files": {
+            "kernel-host.json": {
+              "json": {
+                "configurationType": "sfx-database-memory-runtime.v1",
+                "declaredChangeMode": "install"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    }
+  ],
+  "owedBy": [
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-001"
+    },
+    {
+      "document": "docs/request-contract-driven-conformance-suite.md"
+    }
+  ]
+}

@@ -8,15 +8,18 @@
 // sends each vector's steps as conformance-bridge-request.v1 lines, holds each
 // answer to conformance-bridge-answer.v1, and compares it with the step's
 // declared outcome by the suite's declared comparison. A suite whose operation
-// the target does not bind is reported as not embodied. Nothing here names a
-// suite, operation, contract or target.
+// the target does not bind is reported as not embodied. An owed suite (the
+// manifest's owed locations) is run the same way and reported apart: each
+// vector it fails is behavior the target owes. A target that passes every
+// vector of an owed suite fails its run until the suite is promoted. Nothing
+// here names a suite, operation, contract or target.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import {
-  ROOT, readJson, loadManifest, suiteFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration,
+  ROOT, readJson, loadManifest, suiteFiles, owedFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration,
   vectorEnvironment, vectorDirectories, createDirectories, observedPaths, observe, unorderedPaths, unordered, emissionPaths, observeEmissions, instantsByForm, formatErrors
 } from './lib.mjs';
 
@@ -44,8 +47,8 @@ const bindings = { ...bridgeDocument, operations: documents.flatMap(document => 
 const bindingsFile = path.join(os.tmpdir(), `sda-conformance-bindings-${options.target}-${process.pid}.json`);
 fs.writeFileSync(bindingsFile, JSON.stringify(bindings));
 const bound = new Set(bindings.operations.map(operation => operation.providerProfileId));
-const suites = suiteFiles(manifest)
-  .map(file => ({ file, suite: readJson(file) }))
+const suites = [...suiteFiles(manifest).map(file => ({ file, owed: false })), ...owedFiles(manifest).map(file => ({ file, owed: true }))]
+  .map(({ file, owed }) => ({ file, owed, suite: readJson(file) }))
   .filter(({ file }) => options.suite === undefined || file.includes(options.suite));
 
 function words(command) {
@@ -190,10 +193,13 @@ const declared = expected => withAccompaniments('value' in expected ? JSON.strin
   : `refuse ${typeof expected.refusal === 'string' ? expected.refusal : JSON.stringify(expected.refusal)}`, expected, expected);
 const clipped = text => text.length > 2000 ? `${text.slice(0, 2000)}... (${text.length} characters)` : text;
 
-const report = { target: options.target, suites: 0, notEmbodied: [], vectorsPassed: 0, vectorsFailed: 0, failures: [] };
-for (const { file, suite } of suites) {
-  if (!bound.has(suite.operation)) { report.notEmbodied.push(file); continue; }
-  report.suites++;
+const tally = () => ({ suites: 0, notEmbodied: [], vectorsPassed: 0, vectorsFailed: 0, failures: [] });
+const report = { target: options.target, ...tally(), owed: { ...tally(), met: [] } };
+for (const { file, suite, owed } of suites) {
+  const record = owed ? report.owed : report;
+  if (!bound.has(suite.operation)) { record.notEmbodied.push(file); continue; }
+  record.suites++;
+  const failedBefore = record.vectorsFailed;
   const resolve = documentResolver(suite);
   for (const vector of suite.vectors) {
     const instance = `${suite.suiteId}#${vector.vectorId}`;
@@ -238,9 +244,11 @@ for (const { file, suite } of suites) {
     }
     try { await ask({ release: instance }); } catch { /* the bridge's end is reported by the next request */ }
     for (const directory of Object.values(directories)) fs.rmSync(directory, { recursive: true, force: true });
-    if (failures.length) { report.vectorsFailed++; report.failures.push({ file, vectorId: vector.vectorId, failures }); }
-    else report.vectorsPassed++;
+    if (failures.length) { record.vectorsFailed++; record.failures.push({ file, vectorId: vector.vectorId, failures }); }
+    else record.vectorsPassed++;
   }
+  // An owed suite the target meets in full is no longer owed by it: promote it.
+  if (owed && record.vectorsFailed === failedBefore) report.owed.met.push(file);
 }
 for (const bridge of bridges.values()) bridge.end();
 
@@ -254,4 +262,16 @@ for (const failure of report.failures) {
   for (const step of failure.failures) console.log(`      step ${step.step}\n         declared: ${step.declared}\n         observed: ${step.observed}`);
 }
 if (report.notEmbodied.length) console.log(`\nnot embodied by ${report.target}:\n${report.notEmbodied.map(file => `  ${file}`).join('\n')}`);
-process.exitCode = report.vectorsFailed ? 1 : 0;
+// The owed behavior: reported, not judged, except a suite the target now meets in full.
+const vectorsOf = file => suites.find(entry => entry.file === file).suite.vectors.length;
+console.log(`\nowed suites run          : ${report.owed.suites}`);
+console.log(`owed suites not embodied : ${report.owed.notEmbodied.length} (${report.owed.notEmbodied.reduce((sum, file) => sum + vectorsOf(file), 0)} vectors)`);
+console.log(`owed vectors failing     : ${report.owed.vectorsFailed}`);
+console.log(`owed vectors met         : ${report.owed.vectorsPassed}`);
+for (const failure of report.owed.failures) {
+  const [first] = failure.failures;
+  console.log(`\n  owed ${failure.file} #${failure.vectorId}\n      step ${first.step}\n         declared: ${first.declared.slice(0, 400)}\n         observed: ${first.observed.slice(0, 400)}`);
+}
+if (report.owed.notEmbodied.length) console.log(`\nowed and not embodied by ${report.target}:\n${report.owed.notEmbodied.map(file => `  ${file}`).join('\n')}`);
+for (const file of report.owed.met) console.log(`\nOWED_SUITE_MET: ${report.target} passes every vector of ${file}; promote it to a suite location, with every target meeting it`);
+process.exitCode = report.vectorsFailed || report.owed.met.length ? 1 : 0;

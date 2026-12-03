@@ -1,0 +1,517 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/owed/delivery-observation-frames.v1",
+  "operation": "sda-kernel-delivery-observation-frames.v1",
+  "owedBy": [
+    {
+      "document": "docs/request-contract-driven-conformance-suite.md"
+    }
+  ],
+  "subject": {
+    "meaning": "An admitted delivery observation (S2-S8): an explicitly sampled delivery frames its stream on the channel (one opening frame, its records on the channel, one closing frame that counts the records queued and the records the full queue refused); an unframed delivery writes no frame; a delivery that never opened never closes; opening and closing happen once.",
+    "authority": [
+      "kernel/semantic-authority/execution/delivery-observation-sampling.semantic-authority.json",
+      "kernel/schemas/observation-stream-frame.v1.schema.json"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code",
+    "instants": [
+      "observedAt"
+    ]
+  },
+  "decisions": [
+    {
+      "id": "the-channel-and-sinks-are-constructor-collaborators",
+      "question": "admit takes the process sink and the channel's record and frame writers. How does a vector hold what they received?",
+      "ruling": "They are declared in the vector's configuration as collaborators of the factory that admits the delivery: the process sink and the channel's record and frame as stubs (the channel as an options bag of them). Each step names the admitted delivery's member (open, observe, close) and compares the calls the stubs received. This is protocol-factory-collaborators.v1's piece.",
+      "rationale": "The admitted delivery carries callables that have no JSON form (delivery-observation-admission.v1, decision the-decision-is-its-members); what it does with them is observable only through collaborators that outlive the step that built them.",
+      "evidence": "java DeliveryObservationConformanceSuite \"an unframed delivery writes no frame and a framed one opens and closes once\"; node admitDeliveryObservation and python DeliveryObservation.admit take the same sinks."
+    },
+    {
+      "id": "frames-are-compared-by-form-at-the-instant",
+      "question": "A frame carries observedAt, a clock reading.",
+      "ruling": "The suite compares instants by form (comparison.instants): the declared frames write any well-formed instant.",
+      "rationale": "The wall clock is the host's port (KV-006); the frame's shape and the counts are the rule."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-framed-delivery-opens-and-closes-once",
+      "purpose": "Closing before opening writes nothing; opening twice writes one opening frame; the closing frame counts the one record queued; closing twice writes one closing frame.",
+      "configuration": {
+        "value": {
+          "envelope": {
+            "observation": {
+              "sample": true,
+              "ref": "run:7"
+            }
+          },
+          "processObservation": false,
+          "processSink": {
+            "stub": {
+              "id": "process",
+              "answers": [
+                {
+                  "value": true
+                }
+              ]
+            }
+          },
+          "channel": {
+            "object": {
+              "record": {
+                "stub": {
+                  "id": "record",
+                  "answers": [
+                    {
+                      "value": true
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "stub": {
+                  "id": "frame",
+                  "answers": [
+                    {
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "invoke": "close",
+          "input": {},
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {}
+          }
+        },
+        {
+          "invoke": "open",
+          "input": {},
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {
+              "frame": [
+                [
+                  {
+                    "observationType": "observation-stream-opened.v1",
+                    "ref": "run:7",
+                    "observedAt": "2026-01-01T00:00:00.000Z"
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "invoke": "open",
+          "input": {},
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {}
+          }
+        },
+        {
+          "invoke": "observe",
+          "input": {
+            "record": {
+              "observationType": "fixture-record.v1"
+            }
+          },
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {
+              "record": [
+                [
+                  {
+                    "observationType": "fixture-record.v1"
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "invoke": "close",
+          "input": {},
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {
+              "frame": [
+                [
+                  {
+                    "observationType": "observation-stream-closed.v1",
+                    "ref": "run:7",
+                    "observedAt": "2026-01-01T00:00:00.000Z",
+                    "records": 1,
+                    "dropped": 0
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "invoke": "close",
+          "input": {},
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unframed-delivery-writes-no-frame",
+      "purpose": "A delivery that declares sample false, under a process default that samples, opens and closes without a single frame.",
+      "configuration": {
+        "value": {
+          "envelope": {
+            "observation": {
+              "sample": false
+            }
+          },
+          "processObservation": true,
+          "processSink": {
+            "stub": {
+              "id": "process",
+              "answers": [
+                {
+                  "value": true
+                }
+              ]
+            }
+          },
+          "channel": {
+            "object": {
+              "record": {
+                "stub": {
+                  "id": "record",
+                  "answers": [
+                    {
+                      "value": true
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "stub": {
+                  "id": "frame",
+                  "answers": [
+                    {
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "invoke": "open",
+          "input": {},
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {}
+          }
+        },
+        {
+          "invoke": "close",
+          "input": {},
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-framed-delivery-records-on-the-channel-not-the-process-sink",
+      "purpose": "An explicitly sampled delivery's record goes to the channel and the process default's sink receives nothing.",
+      "configuration": {
+        "value": {
+          "envelope": {
+            "observation": {
+              "sample": true,
+              "ref": "run:7"
+            }
+          },
+          "processObservation": true,
+          "processSink": {
+            "stub": {
+              "id": "process",
+              "answers": [
+                {
+                  "value": true
+                }
+              ]
+            }
+          },
+          "channel": {
+            "object": {
+              "record": {
+                "stub": {
+                  "id": "record",
+                  "answers": [
+                    {
+                      "value": true
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "stub": {
+                  "id": "frame",
+                  "answers": [
+                    {
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "invoke": "observe",
+          "input": {
+            "record": {
+              "observationType": "fixture-record.v1"
+            }
+          },
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {
+              "record": [
+                [
+                  {
+                    "observationType": "fixture-record.v1"
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-process-default-delivery-records-on-the-process-sink",
+      "purpose": "A delivery with no observation member under a process default that samples records on the process sink, and is never framed.",
+      "configuration": {
+        "value": {
+          "envelope": {},
+          "processObservation": true,
+          "processSink": {
+            "stub": {
+              "id": "process",
+              "answers": [
+                {
+                  "value": true
+                }
+              ]
+            }
+          },
+          "channel": {
+            "object": {
+              "record": {
+                "stub": {
+                  "id": "record",
+                  "answers": [
+                    {
+                      "value": true
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "stub": {
+                  "id": "frame",
+                  "answers": [
+                    {
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "invoke": "open",
+          "input": {},
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {}
+          }
+        },
+        {
+          "invoke": "observe",
+          "input": {
+            "record": {
+              "observationType": "fixture-record.v1"
+            }
+          },
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {
+              "process": [
+                [
+                  {
+                    "observationType": "fixture-record.v1"
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "invoke": "close",
+          "input": {},
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-closing-frame-counts-the-records-the-full-queue-refused",
+      "purpose": "A channel whose record writer refuses (answers false) makes the record dropped, not queued: the closing frame counts zero queued and one dropped.",
+      "configuration": {
+        "value": {
+          "envelope": {
+            "observation": {
+              "sample": true,
+              "ref": "run:7"
+            }
+          },
+          "processObservation": false,
+          "processSink": {
+            "stub": {
+              "id": "process",
+              "answers": [
+                {
+                  "value": true
+                }
+              ]
+            }
+          },
+          "channel": {
+            "object": {
+              "record": {
+                "stub": {
+                  "id": "record",
+                  "answers": [
+                    {
+                      "value": false
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "stub": {
+                  "id": "frame",
+                  "answers": [
+                    {
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "invoke": "open",
+          "input": {},
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {
+              "frame": [
+                [
+                  {
+                    "observationType": "observation-stream-opened.v1",
+                    "ref": "run:7",
+                    "observedAt": "2026-01-01T00:00:00.000Z"
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "invoke": "observe",
+          "input": {
+            "record": {
+              "observationType": "fixture-record.v1"
+            }
+          },
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {
+              "record": [
+                [
+                  {
+                    "observationType": "fixture-record.v1"
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "invoke": "close",
+          "input": {},
+          "observe": [],
+          "expected": {
+            "value": {},
+            "calls": {
+              "frame": [
+                [
+                  {
+                    "observationType": "observation-stream-closed.v1",
+                    "ref": "run:7",
+                    "observedAt": "2026-01-01T00:00:00.000Z",
+                    "records": 0,
+                    "dropped": 1
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

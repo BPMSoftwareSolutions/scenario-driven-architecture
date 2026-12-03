@@ -1,0 +1,977 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/owed/scenario-execution-generated-trace.v1",
+  "operation": "sda-kernel-scenario-execution-generated.v1",
+  "owedBy": [
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-006"
+    },
+    {
+      "document": "docs/request-contract-driven-conformance-suite.md"
+    }
+  ],
+  "subject": {
+    "meaning": "The observation trace of the generated scenario kernel (scenario-execution-observation.schema.json), as the host observer receives it, over the five canonical fixtures: an exact, gap-free prefix of the canonical step order (admit-input, resolve-event-authority, execute-event-authority, admit-outcome, resolve-disposition), each observation carrying the execution's lineage, its sequence, its status (observed, or the failure status of the step that stopped the run) and observedAt, the host clock's reading. The clock is a host provider (KV-006): the vector's input declares the host clock's readings, and every kernel stamps observedAt from it, never from its own wall clock.",
+    "note": "The run's value is scenario-execution-generated.v1's; this suite adds the trace and the host clock. It is promoted when every kernel takes its clock from the host and its binding passes the declared clock and an observer {observer: {id: \"trace\"}}; scenario-execution-generated.v1 then holds the trace too.",
+    "authority": [
+      "kernel/contracts/execution/scenario-kernel-execution-vector.json",
+      "kernel/schemas/scenario-execution-observation.schema.json",
+      "governance/kernel-violation-ledger.v1.json"
+    ]
+  },
+  "contracts": {
+    "output": "https://schemas.scenario-driven.dev/kernel/scenario-execution.v1.schema.json"
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "execution-failure": {
+      "file": "conformance/corpus/execution/execution-failure.json"
+    },
+    "execution-failure.expected": {
+      "file": "conformance/expectations/execution/execution-failure.expected.json"
+    },
+    "happy-path": {
+      "file": "conformance/corpus/execution/happy-path.json"
+    },
+    "happy-path.expected": {
+      "file": "conformance/expectations/execution/happy-path.expected.json"
+    },
+    "input-admission-failure": {
+      "file": "conformance/corpus/execution/input-admission-failure.json"
+    },
+    "input-admission-failure.expected": {
+      "file": "conformance/expectations/execution/input-admission-failure.expected.json"
+    },
+    "outcome-admission-failure": {
+      "file": "conformance/corpus/execution/outcome-admission-failure.json"
+    },
+    "outcome-admission-failure.expected": {
+      "file": "conformance/expectations/execution/outcome-admission-failure.expected.json"
+    },
+    "terminal-outcome": {
+      "file": "conformance/corpus/execution/terminal-outcome.json"
+    },
+    "terminal-outcome.expected": {
+      "file": "conformance/expectations/execution/terminal-outcome.expected.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "the-trace-is-the-host-observers",
+      "question": "The native trace tests asserted the step order, lineage, sequence and terminal status but never observedAt, which each kernel read from its own clock. What does the owed vector compare?",
+      "ruling": "The whole trace, observedAt included: the host declares its clock, so every reading is known, and a fixed reading makes the value independent of how often a kernel reads it.",
+      "rationale": "An instant the host supplies is a value, not a form; comparing it is what makes the clock a host port."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "execution-failure",
+      "purpose": "Input is admitted, but the resolved execution authority throws. Outcome admission is never reached, so admitOutcome is intentionally absent. Its trace is the canonical prefix the run reached, each observation stamped with the host clock's reading.",
+      "steps": [
+        {
+          "input": {
+            "scenario": {
+              "$document": "execution-failure",
+              "path": "scenario"
+            },
+            "options": {
+              "executionId": "scenario-execution.execution-failure.v1.execution",
+              "rootExecutionId": "scenario-execution.execution-failure.v1.execution",
+              "input": {
+                "$document": "execution-failure",
+                "path": "input"
+              }
+            },
+            "admit": [
+              {
+                "match": [
+                  {
+                    "contractId": "conformance-input-contract.v1"
+                  },
+                  {
+                    "$document": "execution-failure",
+                    "path": "input"
+                  }
+                ],
+                "value": {
+                  "$document": "execution-failure",
+                  "path": "admitInput.admittedValue"
+                }
+              }
+            ],
+            "resolve": [
+              {
+                "match": [
+                  {
+                    "eventId": "conformance-event",
+                    "executionAuthorityId": "conformance-authority.v1"
+                  }
+                ],
+                "value": {
+                  "executionAuthorityId": "conformance-authority.v1"
+                }
+              }
+            ],
+            "execute": [
+              {
+                "match": [
+                  {
+                    "executionAuthorityId": "conformance-authority.v1"
+                  },
+                  {
+                    "$document": "execution-failure",
+                    "path": "admitInput.admittedValue"
+                  }
+                ],
+                "refusal": "EXECUTION_FAILED: the authority did not complete"
+              }
+            ],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "executionId": "scenario-execution.execution-failure.v1.execution",
+              "scenarioId": {
+                "$document": "execution-failure",
+                "path": "scenario.scenarioId"
+              },
+              "rootExecutionId": "scenario-execution.execution-failure.v1.execution",
+              "parentExecutionId": null,
+              "event": {
+                "$document": "execution-failure",
+                "path": "scenario.event"
+              },
+              "input": {
+                "$document": "execution-failure",
+                "path": "admitInput.admittedValue"
+              },
+              "outcome": null,
+              "disposition": {
+                "$document": "execution-failure.expected",
+                "path": "expected.disposition"
+              }
+            },
+            "calls": {
+              "admit": [
+                [
+                  {
+                    "contractId": "conformance-input-contract.v1"
+                  },
+                  {
+                    "$document": "execution-failure",
+                    "path": "input"
+                  }
+                ]
+              ],
+              "resolve": [
+                [
+                  {
+                    "eventId": "conformance-event",
+                    "executionAuthorityId": "conformance-authority.v1"
+                  }
+                ]
+              ],
+              "execute": [
+                [
+                  {
+                    "executionAuthorityId": "conformance-authority.v1"
+                  },
+                  {
+                    "$document": "execution-failure",
+                    "path": "admitInput.admittedValue"
+                  }
+                ]
+              ]
+            },
+            "observed": {
+              "trace": [
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.execution-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.execution-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "admit-input",
+                  "sequence": 0,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.execution-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.execution-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "resolve-event-authority",
+                  "sequence": 1,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.execution-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.execution-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "execute-event-authority",
+                  "sequence": 2,
+                  "status": "execution-failed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "happy-path",
+      "purpose": "Valid input is admitted, execution succeeds, the candidate outcome is admitted, and the scenario's outcome is non-terminal. Its trace is the canonical prefix the run reached, each observation stamped with the host clock's reading.",
+      "steps": [
+        {
+          "input": {
+            "scenario": {
+              "$document": "happy-path",
+              "path": "scenario"
+            },
+            "options": {
+              "executionId": "scenario-execution.happy-path.v1.execution",
+              "rootExecutionId": "scenario-execution.happy-path.v1.execution",
+              "input": {
+                "$document": "happy-path",
+                "path": "input"
+              }
+            },
+            "admit": [
+              {
+                "match": [
+                  {
+                    "contractId": "conformance-input-contract.v1"
+                  },
+                  {
+                    "$document": "happy-path",
+                    "path": "input"
+                  }
+                ],
+                "value": {
+                  "$document": "happy-path",
+                  "path": "admitInput.admittedValue"
+                }
+              },
+              {
+                "match": [
+                  {
+                    "contractId": "conformance-outcome-contract.v1"
+                  },
+                  {
+                    "$document": "happy-path",
+                    "path": "executeEventAuthority.candidateOutcome"
+                  }
+                ],
+                "value": {
+                  "$document": "happy-path",
+                  "path": "admitOutcome.admittedValue"
+                }
+              }
+            ],
+            "resolve": [
+              {
+                "match": [
+                  {
+                    "eventId": "conformance-event",
+                    "executionAuthorityId": "conformance-authority.v1"
+                  }
+                ],
+                "value": {
+                  "executionAuthorityId": "conformance-authority.v1"
+                }
+              }
+            ],
+            "execute": [
+              {
+                "match": [
+                  {
+                    "executionAuthorityId": "conformance-authority.v1"
+                  },
+                  {
+                    "$document": "happy-path",
+                    "path": "admitInput.admittedValue"
+                  }
+                ],
+                "value": {
+                  "$document": "happy-path",
+                  "path": "executeEventAuthority.candidateOutcome"
+                }
+              }
+            ],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "executionId": "scenario-execution.happy-path.v1.execution",
+              "scenarioId": {
+                "$document": "happy-path",
+                "path": "scenario.scenarioId"
+              },
+              "rootExecutionId": "scenario-execution.happy-path.v1.execution",
+              "parentExecutionId": null,
+              "event": {
+                "$document": "happy-path",
+                "path": "scenario.event"
+              },
+              "input": {
+                "$document": "happy-path",
+                "path": "admitInput.admittedValue"
+              },
+              "outcome": {
+                "$document": "happy-path",
+                "path": "admitOutcome.admittedValue"
+              },
+              "disposition": {
+                "$document": "happy-path.expected",
+                "path": "expected.disposition"
+              }
+            },
+            "calls": {
+              "admit": [
+                [
+                  {
+                    "contractId": "conformance-input-contract.v1"
+                  },
+                  {
+                    "$document": "happy-path",
+                    "path": "input"
+                  }
+                ],
+                [
+                  {
+                    "contractId": "conformance-outcome-contract.v1"
+                  },
+                  {
+                    "$document": "happy-path",
+                    "path": "executeEventAuthority.candidateOutcome"
+                  }
+                ]
+              ],
+              "resolve": [
+                [
+                  {
+                    "eventId": "conformance-event",
+                    "executionAuthorityId": "conformance-authority.v1"
+                  }
+                ]
+              ],
+              "execute": [
+                [
+                  {
+                    "executionAuthorityId": "conformance-authority.v1"
+                  },
+                  {
+                    "$document": "happy-path",
+                    "path": "admitInput.admittedValue"
+                  }
+                ]
+              ]
+            },
+            "observed": {
+              "trace": [
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.happy-path.v1.execution",
+                  "rootExecutionId": "scenario-execution.happy-path.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "admit-input",
+                  "sequence": 0,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.happy-path.v1.execution",
+                  "rootExecutionId": "scenario-execution.happy-path.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "resolve-event-authority",
+                  "sequence": 1,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.happy-path.v1.execution",
+                  "rootExecutionId": "scenario-execution.happy-path.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "execute-event-authority",
+                  "sequence": 2,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.happy-path.v1.execution",
+                  "rootExecutionId": "scenario-execution.happy-path.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "admit-outcome",
+                  "sequence": 3,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.happy-path.v1.execution",
+                  "rootExecutionId": "scenario-execution.happy-path.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "resolve-disposition",
+                  "sequence": 4,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "input-admission-failure",
+      "purpose": "Input fails admission against the scenario's input contract. Execution and outcome admission are never reached, so executeEventAuthority/admitOutcome are intentionally absent. Its trace is the canonical prefix the run reached, each observation stamped with the host clock's reading.",
+      "steps": [
+        {
+          "input": {
+            "scenario": {
+              "$document": "input-admission-failure",
+              "path": "scenario"
+            },
+            "options": {
+              "executionId": "scenario-execution.input-admission-failure.v1.execution",
+              "rootExecutionId": "scenario-execution.input-admission-failure.v1.execution",
+              "input": {
+                "$document": "input-admission-failure",
+                "path": "input"
+              }
+            },
+            "admit": [
+              {
+                "match": [
+                  {
+                    "contractId": "conformance-input-contract.v1"
+                  },
+                  {
+                    "$document": "input-admission-failure",
+                    "path": "input"
+                  }
+                ],
+                "refusal": "CONTRACT_ADMISSION_REJECTED: the value does not satisfy the contract"
+              }
+            ],
+            "resolve": [
+              {
+                "match": [
+                  {
+                    "eventId": "conformance-event",
+                    "executionAuthorityId": "conformance-authority.v1"
+                  }
+                ],
+                "value": {
+                  "executionAuthorityId": "conformance-authority.v1"
+                }
+              }
+            ],
+            "execute": [],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "executionId": "scenario-execution.input-admission-failure.v1.execution",
+              "scenarioId": {
+                "$document": "input-admission-failure",
+                "path": "scenario.scenarioId"
+              },
+              "rootExecutionId": "scenario-execution.input-admission-failure.v1.execution",
+              "parentExecutionId": null,
+              "event": {
+                "$document": "input-admission-failure",
+                "path": "scenario.event"
+              },
+              "input": {
+                "$document": "input-admission-failure",
+                "path": "input"
+              },
+              "outcome": null,
+              "disposition": {
+                "$document": "input-admission-failure.expected",
+                "path": "expected.disposition"
+              }
+            },
+            "calls": {
+              "admit": [
+                [
+                  {
+                    "contractId": "conformance-input-contract.v1"
+                  },
+                  {
+                    "$document": "input-admission-failure",
+                    "path": "input"
+                  }
+                ]
+              ]
+            },
+            "observed": {
+              "trace": [
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.input-admission-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.input-admission-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "admit-input",
+                  "sequence": 0,
+                  "status": "admission-rejected",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "outcome-admission-failure",
+      "purpose": "Input is admitted and execution succeeds, but the candidate outcome fails admission against the scenario's outcome contract. Its trace is the canonical prefix the run reached, each observation stamped with the host clock's reading.",
+      "steps": [
+        {
+          "input": {
+            "scenario": {
+              "$document": "outcome-admission-failure",
+              "path": "scenario"
+            },
+            "options": {
+              "executionId": "scenario-execution.outcome-admission-failure.v1.execution",
+              "rootExecutionId": "scenario-execution.outcome-admission-failure.v1.execution",
+              "input": {
+                "$document": "outcome-admission-failure",
+                "path": "input"
+              }
+            },
+            "admit": [
+              {
+                "match": [
+                  {
+                    "contractId": "conformance-input-contract.v1"
+                  },
+                  {
+                    "$document": "outcome-admission-failure",
+                    "path": "input"
+                  }
+                ],
+                "value": {
+                  "$document": "outcome-admission-failure",
+                  "path": "admitInput.admittedValue"
+                }
+              },
+              {
+                "match": [
+                  {
+                    "contractId": "conformance-outcome-contract.v1"
+                  },
+                  {
+                    "$document": "outcome-admission-failure",
+                    "path": "executeEventAuthority.candidateOutcome"
+                  }
+                ],
+                "refusal": "CONTRACT_ADMISSION_REJECTED: the value does not satisfy the contract"
+              }
+            ],
+            "resolve": [
+              {
+                "match": [
+                  {
+                    "eventId": "conformance-event",
+                    "executionAuthorityId": "conformance-authority.v1"
+                  }
+                ],
+                "value": {
+                  "executionAuthorityId": "conformance-authority.v1"
+                }
+              }
+            ],
+            "execute": [
+              {
+                "match": [
+                  {
+                    "executionAuthorityId": "conformance-authority.v1"
+                  },
+                  {
+                    "$document": "outcome-admission-failure",
+                    "path": "admitInput.admittedValue"
+                  }
+                ],
+                "value": {
+                  "$document": "outcome-admission-failure",
+                  "path": "executeEventAuthority.candidateOutcome"
+                }
+              }
+            ],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "executionId": "scenario-execution.outcome-admission-failure.v1.execution",
+              "scenarioId": {
+                "$document": "outcome-admission-failure",
+                "path": "scenario.scenarioId"
+              },
+              "rootExecutionId": "scenario-execution.outcome-admission-failure.v1.execution",
+              "parentExecutionId": null,
+              "event": {
+                "$document": "outcome-admission-failure",
+                "path": "scenario.event"
+              },
+              "input": {
+                "$document": "outcome-admission-failure",
+                "path": "admitInput.admittedValue"
+              },
+              "outcome": {
+                "$document": "outcome-admission-failure",
+                "path": "executeEventAuthority.candidateOutcome"
+              },
+              "disposition": {
+                "$document": "outcome-admission-failure.expected",
+                "path": "expected.disposition"
+              }
+            },
+            "calls": {
+              "admit": [
+                [
+                  {
+                    "contractId": "conformance-input-contract.v1"
+                  },
+                  {
+                    "$document": "outcome-admission-failure",
+                    "path": "input"
+                  }
+                ],
+                [
+                  {
+                    "contractId": "conformance-outcome-contract.v1"
+                  },
+                  {
+                    "$document": "outcome-admission-failure",
+                    "path": "executeEventAuthority.candidateOutcome"
+                  }
+                ]
+              ],
+              "resolve": [
+                [
+                  {
+                    "eventId": "conformance-event",
+                    "executionAuthorityId": "conformance-authority.v1"
+                  }
+                ]
+              ],
+              "execute": [
+                [
+                  {
+                    "executionAuthorityId": "conformance-authority.v1"
+                  },
+                  {
+                    "$document": "outcome-admission-failure",
+                    "path": "admitInput.admittedValue"
+                  }
+                ]
+              ]
+            },
+            "observed": {
+              "trace": [
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "admit-input",
+                  "sequence": 0,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "resolve-event-authority",
+                  "sequence": 1,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "execute-event-authority",
+                  "sequence": 2,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "admit-outcome",
+                  "sequence": 3,
+                  "status": "admission-rejected",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "terminal-outcome",
+      "purpose": "Same as the happy path, but the scenario's outcome is declared terminal. Its trace is the canonical prefix the run reached, each observation stamped with the host clock's reading.",
+      "steps": [
+        {
+          "input": {
+            "scenario": {
+              "$document": "terminal-outcome",
+              "path": "scenario"
+            },
+            "options": {
+              "executionId": "scenario-execution.terminal-outcome.v1.execution",
+              "rootExecutionId": "scenario-execution.terminal-outcome.v1.execution",
+              "input": {
+                "$document": "terminal-outcome",
+                "path": "input"
+              }
+            },
+            "admit": [
+              {
+                "match": [
+                  {
+                    "contractId": "conformance-input-contract.v1"
+                  },
+                  {
+                    "$document": "terminal-outcome",
+                    "path": "input"
+                  }
+                ],
+                "value": {
+                  "$document": "terminal-outcome",
+                  "path": "admitInput.admittedValue"
+                }
+              },
+              {
+                "match": [
+                  {
+                    "contractId": "conformance-outcome-contract.v1"
+                  },
+                  {
+                    "$document": "terminal-outcome",
+                    "path": "executeEventAuthority.candidateOutcome"
+                  }
+                ],
+                "value": {
+                  "$document": "terminal-outcome",
+                  "path": "admitOutcome.admittedValue"
+                }
+              }
+            ],
+            "resolve": [
+              {
+                "match": [
+                  {
+                    "eventId": "conformance-event",
+                    "executionAuthorityId": "conformance-authority.v1"
+                  }
+                ],
+                "value": {
+                  "executionAuthorityId": "conformance-authority.v1"
+                }
+              }
+            ],
+            "execute": [
+              {
+                "match": [
+                  {
+                    "executionAuthorityId": "conformance-authority.v1"
+                  },
+                  {
+                    "$document": "terminal-outcome",
+                    "path": "admitInput.admittedValue"
+                  }
+                ],
+                "value": {
+                  "$document": "terminal-outcome",
+                  "path": "executeEventAuthority.candidateOutcome"
+                }
+              }
+            ],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
+          },
+          "expected": {
+            "value": {
+              "executionId": "scenario-execution.terminal-outcome.v1.execution",
+              "scenarioId": {
+                "$document": "terminal-outcome",
+                "path": "scenario.scenarioId"
+              },
+              "rootExecutionId": "scenario-execution.terminal-outcome.v1.execution",
+              "parentExecutionId": null,
+              "event": {
+                "$document": "terminal-outcome",
+                "path": "scenario.event"
+              },
+              "input": {
+                "$document": "terminal-outcome",
+                "path": "admitInput.admittedValue"
+              },
+              "outcome": {
+                "$document": "terminal-outcome",
+                "path": "admitOutcome.admittedValue"
+              },
+              "disposition": {
+                "$document": "terminal-outcome.expected",
+                "path": "expected.disposition"
+              }
+            },
+            "calls": {
+              "admit": [
+                [
+                  {
+                    "contractId": "conformance-input-contract.v1"
+                  },
+                  {
+                    "$document": "terminal-outcome",
+                    "path": "input"
+                  }
+                ],
+                [
+                  {
+                    "contractId": "conformance-outcome-contract.v1"
+                  },
+                  {
+                    "$document": "terminal-outcome",
+                    "path": "executeEventAuthority.candidateOutcome"
+                  }
+                ]
+              ],
+              "resolve": [
+                [
+                  {
+                    "eventId": "conformance-event",
+                    "executionAuthorityId": "conformance-authority.v1"
+                  }
+                ]
+              ],
+              "execute": [
+                [
+                  {
+                    "executionAuthorityId": "conformance-authority.v1"
+                  },
+                  {
+                    "$document": "terminal-outcome",
+                    "path": "admitInput.admittedValue"
+                  }
+                ]
+              ]
+            },
+            "observed": {
+              "trace": [
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "rootExecutionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.terminal-scenario",
+                  "stepId": "admit-input",
+                  "sequence": 0,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "rootExecutionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.terminal-scenario",
+                  "stepId": "resolve-event-authority",
+                  "sequence": 1,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "rootExecutionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.terminal-scenario",
+                  "stepId": "execute-event-authority",
+                  "sequence": 2,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "rootExecutionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.terminal-scenario",
+                  "stepId": "admit-outcome",
+                  "sequence": 3,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "rootExecutionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.terminal-scenario",
+                  "stepId": "resolve-disposition",
+                  "sequence": 4,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,295 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/owed/declared-change-host-provider.v1",
+  "operation": "sda-kernel-declared-change-dispatch.v1",
+  "subject": {
+    "meaning": "A declared change is one generic provider operation. The kernel resolves the provider the cell's binding names through the generic resolver, sends it the generic operation envelope {operation, input}, and maps the host's result envelope (outcomeValue and the declared observation/effect classification) or failure envelope (a refusal with its code and details) unchanged. The kernel owns no change vocabulary: no change kind, receipt shape, transaction, SQL grant or database identity is interpreted, validated or hoisted into the envelope; those are the host provider's semantics.",
+    "rules": [
+      "The host provider receives exactly {operation, input}: no contractId, changeKind or grant member is added by the kernel.",
+      "The binding's configuration is the host provider's own data: the kernel hands it to the provider's factory verbatim and never reads a member of it (a grantExecuteOn member is the host's, valid or not).",
+      "The host's result envelope is the call's result unchanged: its outcomeValue need not be an object, and the kernel requires no receipt shape.",
+      "The effect classification is the operation's declaration, carried in the result; the kernel does not infer it from a change.",
+      "A host provider failure is the call's refusal envelope: its code and details unchanged."
+    ],
+    "authority": [
+      "docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md",
+      "docs/decisions/0019-the-profile-schema-is-the-architecture-boundary.md",
+      "governance/kernel-violation-ledger.v1.json#KV-001",
+      "docs/testing.md#3"
+    ],
+    "operationInput": "{binding: {providerConfiguration}, operation, input, host: {answer} | {refusal: {code, message, details?}}}; the answer is {outcomeValue, classification, envelope (what the host provider received), providerConfiguration (what its factory received)}."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "the-host-is-a-stub",
+      "question": "What runs the change?",
+      "ruling": "A host change provider declared as a stub the resolver's provider instance calls; it answers the declared result or refusal. No transaction, session, grant or SQL exists in the operation.",
+      "rationale": "KV-001 moves the declared-change runner (DeclaredChange, ExecuteDeclaredChange) to the host; SDA keeps the generic envelope path."
+    },
+    {
+      "id": "the-graph-provider-adapters-are-the-violation",
+      "question": "Why not bind the existing graph-physical-effect or declared-provider-operation operations?",
+      "ruling": "They already pass: they hold the generic scheduler and declared-provider paths. The owed behavior is that the declared-change graph provider adapters (csharp SemanticExecutionGraphDeclaredChangeProvider, java and python twins, node's) are retired and a declared change goes through that generic path with no adapter of its own; this operation names the dispatch a target binds when it does.",
+      "rationale": "A vector bound to a passing operation would not state what is owed; the ledgered adapters are the only code that hoists grantExecuteOn and demands a receipt object."
+    },
+    {
+      "id": "unbound-operation",
+      "question": "Why is sda-kernel-declared-change-dispatch.v1 bound by no target?",
+      "ruling": "Today a declared change reaches the host through an adapter that names declared-change.v1, changeKind, payload and grantExecuteOn (the four adapters' own native tests assert exactly those); no target has a generic dispatch of that shape.",
+      "rationale": "Binding the adapters would make the SQL grant vocabulary part of conformance (docs/testing.md section 3)."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-change-goes-through-the-resolver-to-the-host-provider",
+      "purpose": "the host provider receives {operation, input} and its result envelope is the call's, classified as an effect",
+      "steps": [
+        {
+          "input": {
+            "binding": {
+              "providerConfiguration": {
+                "target": "host-owned"
+              }
+            },
+            "operation": "apply",
+            "input": {
+              "change": {
+                "id": "change-1",
+                "fields": {
+                  "a": 1
+                }
+              }
+            },
+            "host": {
+              "answer": {
+                "outcomeValue": {
+                  "contractId": "change-receipt.v1",
+                  "changeId": "change-1",
+                  "disposition": "COMMITTED"
+                },
+                "classification": "effect"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "contractId": "change-receipt.v1",
+                "changeId": "change-1",
+                "disposition": "COMMITTED"
+              },
+              "classification": "effect",
+              "envelope": {
+                "operation": "apply",
+                "input": {
+                  "change": {
+                    "id": "change-1",
+                    "fields": {
+                      "a": 1
+                    }
+                  }
+                }
+              },
+              "providerConfiguration": {
+                "target": "host-owned"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "no-sql-grant-vocabulary-reaches-the-envelope",
+      "purpose": "a grantExecuteOn member of the binding configuration is host data, handed to the provider's factory untouched, valid or not; the envelope carries no grant member",
+      "steps": [
+        {
+          "input": {
+            "binding": {
+              "providerConfiguration": {
+                "grantExecuteOn": "not-a-list"
+              }
+            },
+            "operation": "apply",
+            "input": {
+              "change": {
+                "id": "change-1"
+              }
+            },
+            "host": {
+              "answer": {
+                "outcomeValue": {
+                  "contractId": "change-receipt.v1",
+                  "changeId": "change-1",
+                  "disposition": "COMMITTED"
+                },
+                "classification": "effect"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "contractId": "change-receipt.v1",
+                "changeId": "change-1",
+                "disposition": "COMMITTED"
+              },
+              "classification": "effect",
+              "envelope": {
+                "operation": "apply",
+                "input": {
+                  "change": {
+                    "id": "change-1"
+                  }
+                }
+              },
+              "providerConfiguration": {
+                "grantExecuteOn": "not-a-list"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-kernel-names-no-change-kind",
+      "purpose": "an input that declares no change kind or payload member reaches the host unchanged; the kernel does not refuse it",
+      "steps": [
+        {
+          "input": {
+            "binding": {
+              "providerConfiguration": {}
+            },
+            "operation": "apply",
+            "input": {
+              "anything": [
+                "the",
+                "host",
+                "reads"
+              ]
+            },
+            "host": {
+              "answer": {
+                "outcomeValue": {
+                  "contractId": "change-receipt.v1",
+                  "changeId": "change-1",
+                  "disposition": "COMMITTED"
+                },
+                "classification": "effect"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "contractId": "change-receipt.v1",
+                "changeId": "change-1",
+                "disposition": "COMMITTED"
+              },
+              "classification": "effect",
+              "envelope": {
+                "operation": "apply",
+                "input": {
+                  "anything": [
+                    "the",
+                    "host",
+                    "reads"
+                  ]
+                }
+              },
+              "providerConfiguration": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-result-envelope-needs-no-receipt-shape",
+      "purpose": "a host outcomeValue that is not an object is the call's value; the kernel demands no receipt",
+      "steps": [
+        {
+          "input": {
+            "binding": {
+              "providerConfiguration": {}
+            },
+            "operation": "apply",
+            "input": {
+              "change": {
+                "id": "change-2"
+              }
+            },
+            "host": {
+              "answer": {
+                "outcomeValue": "applied",
+                "classification": "effect"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": "applied",
+              "classification": "effect",
+              "envelope": {
+                "operation": "apply",
+                "input": {
+                  "change": {
+                    "id": "change-2"
+                  }
+                }
+              },
+              "providerConfiguration": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-host-failure-is-the-refusal-envelope",
+      "purpose": "the host's refusal is the call's refusal with its code and details unchanged",
+      "steps": [
+        {
+          "input": {
+            "binding": {
+              "providerConfiguration": {}
+            },
+            "operation": "apply",
+            "input": {
+              "change": {
+                "id": "change-3"
+              }
+            },
+            "host": {
+              "refusal": {
+                "code": "HOST_CHANGE_REJECTED",
+                "message": "HOST_CHANGE_REJECTED: the host declined the change",
+                "details": {
+                  "reason": "declined"
+                }
+              }
+            }
+          },
+          "expected": {
+            "refusal": {
+              "code": "HOST_CHANGE_REJECTED",
+              "details": {
+                "reason": "declined"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "owedBy": [
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-001"
+    },
+    {
+      "document": "docs/request-contract-driven-conformance-suite.md"
+    }
+  ]
+}

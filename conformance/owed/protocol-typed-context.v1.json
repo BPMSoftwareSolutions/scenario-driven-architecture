@@ -1,0 +1,103 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/owed/protocol-typed-context.v1",
+  "operation": "sda-conformance-protocol-typed-context.v1",
+  "owedBy": [
+    {
+      "document": "docs/request-contract-driven-conformance-suite.md"
+    }
+  ],
+  "subject": {
+    "meaning": "A parameter whose native type is a typed record or class with members (csharp record with methods, python dataclass, java interface, go struct) is filled from a declared JSON value: each declared member becomes the native member of the same meaning, and a member the value omits takes its type's default.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-suite.v1, conformance-bridge-answer.v1) over a standard-library or generated export each target already has, because no kernel entry takes that collaborator in every language yet. It is owed: the bindings contract cannot yet express the piece, so no target binds it and it is reported owed and not embodied until the bridges and the bindings grow it."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "the-typed-value-is-spelled-as-its-members",
+      "question": "How does a vector declare a native typed value a bridge must construct?",
+      "ruling": "As a JSON object of its members under the input member the binding marks as typed ({typed: {from: \"input\", path}}): the bridge constructs the parameter's type from them (constructor parameters by name in csharp and python, record components in java, struct fields in go, a plain object in node) and the type's own members stay native.",
+      "rationale": "The options-bag marker ({object}) builds a record from member arguments but not a dataclass with methods or an interface; one declared value keeps the member list in data."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-member-of-the-typed-value-is-read-back",
+      "purpose": "The members the vector declares are the members the typed value answers.",
+      "steps": [
+        {
+          "input": {
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:a",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": "provider:a",
+              "configuration": null,
+              "foldIndex": 2
+            },
+            "member": "cellId"
+          },
+          "expected": {
+            "value": "cell:a"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-omitted-member-takes-its-default",
+      "purpose": "A member the value omits (the fold index) answers the type's default, null.",
+      "steps": [
+        {
+          "input": {
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:a",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": "provider:a",
+              "configuration": null
+            },
+            "member": "foldIndex"
+          },
+          "expected": {
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-nested-member-keeps-its-json-form",
+      "purpose": "A member that is itself a JSON value (the configuration) is the same value back.",
+      "steps": [
+        {
+          "input": {
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:a",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "path",
+                "from": "input",
+                "path": "x"
+              }
+            },
+            "member": "configuration"
+          },
+          "expected": {
+            "value": {
+              "op": "path",
+              "from": "input",
+              "path": "x"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -433,40 +433,41 @@ Landed on main and green in CI:
     (generic resolver path, envelopes, refusals, contracts) is converted.
   - A test that never ran in CI, or that skips, is removed.
 
-In flight:
+Landed since, also green in CI: protocol wave 3 (gated collaborators and
+concurrent steps, injectable clocks and cancellation, instants compared by
+form, maps of stubs, kept results and per-step members, stub answers that call
+back into the kernel, refusal details, static fields) and the cases it
+unblocked, and the kernel parity gaps (the structural validator in python and
+csharp, go value-graph cells, catalog admission and memory loader, install
+delivery-type parsing, built-in read on csharp and java, the join settlement
+envelope, the operations one kernel alone bound).
 
-1. **Protocol wave 3**, then the cases it unblocks:
-   - gated collaborators and concurrent steps;
-   - injectable clocks and cancellation;
-   - instants compared by format;
-   - maps of stubs;
-   - kept results and per-step members;
-   - stub answers that call back into the kernel;
-   - refusal details;
-   - static fields.
-   It then converts the concurrency, deadline, clock, cancellation and timestamped-emission cases the families left native, and the cache-aliasing vectors (testing.md §3).
-2. **Kernel parity gaps.** These cover:
-   - the structural validator in python and csharp;
-   - go value-graph cells, catalog admission and memory loader;
-   - install delivery-type parsing;
-   - built-in read on csharp and java;
-   - the join settlement envelope;
-   - the operations one kernel alone binds.
+**What remains is owed, and stated as failing suites.** Each unit below is a
+cross-language request whose behavior is already written as owed suites in
+`conformance/owed/` ([testing.md §3, Owed behavior](testing.md#owed-behavior)).
+Every target runs them and fails them today; a target that meets one in full
+fails its run until the suite is promoted, so a unit is done when its suites
+are promoted on every target in the same change.
 
-Next units after those, each a cross-language request:
-
-3. **The clock as a host port (KV-006).** Kernels that read the wall clock
-   directly stamp emissions and observation traces with it. Instants compared by
-   format hold the shape. The values become vectors when every kernel takes
-   the clock from a host port, as KV-006 requires.
-4. **The resident loop's generic envelopes.** The line reader, framing,
-   admission and refusal envelopes would need one session contract across the
-   four kernels. That is the host provider contract KV-001's boot conversion
-   defines, so they convert with it.
-5. **Typed contexts and per-language modules.** A few direct tests need a native
-   typed execution context built from data (REC) or a per-language fixture
-   module variant (G6). They are listed in each family's §4 row.
+3. **The clock as a host port (KV-006).** `boot-emissions-host-clock`,
+   `nested-capability-admission-host-clock`, `execution-fact-stamp-host-clock`,
+   `scenario-execution-trace` and `scenario-execution-generated-trace`: every
+   instant a kernel stamps is the host clock's reading, and the execution trace
+   the native trace tests held is answered through an observer.
+4. **The resident loop's generic envelopes and the KV-001 boot.**
+   `resident-session-envelopes` (one session contract: framing, admission and
+   refusal envelopes over a host session), `boot-authority-host-read` (no
+   data-access member in a boot configuration) and
+   `declared-change-host-provider` (a declared change is one generic provider
+   operation).
+5. **Typed contexts, per-language modules and collaborators at construction.**
+   The owed `protocol-*` suites and the cases that wait on them.
+6. **Host-owned provider families (KV-001, KV-003 to KV-008, KV-011).**
+   `host-owned-provider-ports`: no built-in registry holds a port or scheduler
+   profile whose module a ledger entry lists, so a host declares it without a
+   duplicate.
 
 Ledgered-surface tests (KV-001 data access and sessions, KV-003/004/005
 effects and credential custody, KV-006 process, KV-008 tooling) remain native
-by ruling, and leave with their surfaces.
+by ruling, and leave with their surfaces, when the owed suite naming their
+entry is promoted.

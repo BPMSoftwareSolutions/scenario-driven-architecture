@@ -116,6 +116,12 @@
       "match": "\\.v1\\.json$"
     }
   ],
+  "owed": [
+    {
+      "dir": "conformance/owed",
+      "match": ".v1.json$"
+    }
+  ],
   "bindings": {
     "dir": "conformance/bindings",
     "match": "\\.json$"
@@ -142,6 +148,10 @@
     },
     {
       "dir": "conformance/suites",
+      "match": "."
+    },
+    {
+      "dir": "conformance/owed",
       "match": "."
     }
   ],

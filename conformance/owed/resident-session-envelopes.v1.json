@@ -1,0 +1,486 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/owed/resident-session-envelopes.v1",
+  "operation": "sda-kernel-resident-session.v1",
+  "subject": {
+    "meaning": "The resident loop's generic transport as one session contract (R1-R6 framing): one closed sfx-command-delivery.v1 envelope per UTF-8 line in, one compact result line out per envelope, in order, with the declared admission and refusal envelopes. The session the loop serves is a host collaborator (a stub that answers each envelope by its subject), never a database session: how a host opens, pins and reverts its own session is host provider semantics, not the kernel's.",
+    "rules": [
+      "A line ends at LF; a CR before it, a first-line byte-order mark and a line of only whitespace are not part of an envelope, and blank lines are skipped.",
+      "A trailing line without a newline is served; the end of the input exits 0 and writes nothing of its own.",
+      "A line that is not JSON, not an object, or not a closed envelope of the declared delivery type is DELIVERY_PROTOCOL_REJECTED: one failed line, exit 2, no envelope executed.",
+      "A line over 8 MiB is INPUT_TOO_LARGE: one failed line, exit 2.",
+      "An envelope the host session refuses writes one failed line carrying the refusal's code and the loop serves the next envelope (exit 0); a refusal the host marks fatal writes its failed line and ends the loop with the host's exit code.",
+      "An envelope that exceeds the declared timeout writes DELIVERY_TIMEOUT, tears the session down and exits 4.",
+      "An envelope that carries the transport's envelope id is answered with that id first; an id outside the transport's id shape is DELIVERY_PROTOCOL_REJECTED."
+    ],
+    "authority": [
+      "docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md",
+      "docs/decisions/0019-the-profile-schema-is-the-architecture-boundary.md",
+      "governance/kernel-violation-ledger.v1.json#KV-001",
+      "docs/request-resident-kernel-delivery.md",
+      "docs/testing.md#3"
+    ],
+    "operationInput": "{stdin: text | {repeat, times, then}, host: {<subject>: {answer} | {refusal: {code, message}} | {refusal, fatal: true, exitCode} | {never: true}}, timeoutMs?}; the answer is {exit, stdout, lines (stdout's lines parsed), executed (subjects the host session was given, in order), tornDown}."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "the-session-is-a-host-stub",
+      "question": "What serves the envelopes the loop reads?",
+      "ruling": "A host collaborator the operation declares as data (host): each envelope's subject selects its answer, refusal, fatal refusal or never-answers. No SQL session, lease or connection exists in the operation.",
+      "rationale": "KV-001's exit criterion moves the database session to the host provider; what SDA keeps is the loop's generic envelopes."
+    },
+    {
+      "id": "failure-message-text-is-not-compared",
+      "question": "Node, csharp, python and java word protocol-rejection messages differently (for example the JSON parser's own error text). Compared?",
+      "ruling": "No. A failure line compares by disposition, errorCode and error.code; a vector that needs the whole line states it in stdout.",
+      "rationale": "The parser's message belongs to each language's JSON parser; the code is the contract (every native test asserts the code only)."
+    },
+    {
+      "id": "values-from-the-native-tests",
+      "question": "Where do the expected values come from?",
+      "ruling": "The native resident delivery tests that pass in every kernel that embodies them: node resident-envelopes.conformance.test.mjs, csharp ResidentDeliveryTests, python test_kernel_resident_delivery.py and java ResidentDeliveryConformanceSuite. They agree on exits (0, 2, 4), codes and the compact line shape; no kernel disagreement needed a ruling beyond the message text above.",
+      "rationale": "A rule four passing suites already assert is declared once as data."
+    },
+    {
+      "id": "r2-r6-beyond-framing",
+      "question": "Does this suite carry concurrent envelopes (R2), detached deliveries (R4), host invocations (R5) and crossings (R6)?",
+      "ruling": "Only the tagged answer's id (R2). The others stay in conformance/corpus/resident-delivery until the session operation embodies them.",
+      "rationale": "Each needs gates and a stand-in host answering lines; it is owed after this suite's operation is bound."
+    },
+    {
+      "id": "unbound-operation",
+      "question": "Why is sda-kernel-resident-session.v1 bound by no target?",
+      "ruling": "Today the loop is a ledgered KV-001 surface wired to a SQL ground (ResidentDelivery, DatabaseResidentSession); a kernel binds this operation when the loop takes its session through a host provider.",
+      "rationale": "Binding it to the ledgered surface would make the violation part of conformance (docs/testing.md section 3)."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "blank-lines-bom-and-crlf-are-framing",
+      "purpose": "a first-line BOM, CRLF line ends and whitespace-only lines are not envelopes; two envelopes give two ordered compact lines",
+      "steps": [
+        {
+          "input": {
+            "stdin": "\ufeff{\"deliveryType\":\"sfx-command-delivery.v1\",\"operation\":\"invoke\",\"request\":{\"object\":\"capability\",\"verb\":\"invoke\",\"subject\":\"first\"}}\r\n   \r\n\n{\"deliveryType\":\"sfx-command-delivery.v1\",\"operation\":\"invoke\",\"request\":{\"object\":\"capability\",\"verb\":\"invoke\",\"subject\":\"second\"}}\n",
+            "host": {
+              "first": {
+                "answer": {
+                  "disposition": "terminated",
+                  "outcome": {
+                    "subject": "first"
+                  }
+                }
+              },
+              "second": {
+                "answer": {
+                  "disposition": "terminated",
+                  "outcome": {
+                    "subject": "second"
+                  }
+                }
+              }
+            }
+          },
+          "observe": [
+            "exit",
+            "stdout",
+            "executed",
+            "tornDown"
+          ],
+          "expected": {
+            "value": {
+              "exit": 0,
+              "stdout": "{\"disposition\":\"terminated\",\"outcome\":{\"subject\":\"first\"}}\n{\"disposition\":\"terminated\",\"outcome\":{\"subject\":\"second\"}}\n",
+              "executed": [
+                "first",
+                "second"
+              ],
+              "tornDown": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "end-of-input-exits-zero",
+      "purpose": "a final line without a newline is served; an empty input exits 0 with no output",
+      "steps": [
+        {
+          "input": {
+            "stdin": "{\"deliveryType\":\"sfx-command-delivery.v1\",\"operation\":\"invoke\",\"request\":{\"object\":\"capability\",\"verb\":\"invoke\",\"subject\":\"only\"}}",
+            "host": {
+              "only": {
+                "answer": {
+                  "disposition": "terminated",
+                  "outcome": {
+                    "subject": "only"
+                  }
+                }
+              }
+            }
+          },
+          "observe": [
+            "exit",
+            "stdout",
+            "executed",
+            "tornDown"
+          ],
+          "expected": {
+            "value": {
+              "exit": 0,
+              "stdout": "{\"disposition\":\"terminated\",\"outcome\":{\"subject\":\"only\"}}\n",
+              "executed": [
+                "only"
+              ],
+              "tornDown": true
+            }
+          }
+        },
+        {
+          "input": {
+            "stdin": "",
+            "host": {}
+          },
+          "observe": [
+            "exit",
+            "stdout",
+            "executed",
+            "tornDown"
+          ],
+          "expected": {
+            "value": {
+              "exit": 0,
+              "stdout": "",
+              "executed": [],
+              "tornDown": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-line-that-is-not-a-closed-envelope-is-rejected",
+      "purpose": "not JSON, another delivery type and a non-object each write one failed line and exit 2 before anything executes",
+      "steps": [
+        {
+          "input": {
+            "stdin": "not json\n",
+            "host": {}
+          },
+          "observe": [
+            "exit",
+            "executed",
+            "lines.0.disposition",
+            "lines.0.errorCode",
+            "lines.0.error.code"
+          ],
+          "expected": {
+            "value": {
+              "exit": 2,
+              "executed": [],
+              "lines.0.disposition": "failed",
+              "lines.0.errorCode": "DELIVERY_PROTOCOL_REJECTED",
+              "lines.0.error.code": "DELIVERY_PROTOCOL_REJECTED"
+            }
+          }
+        },
+        {
+          "input": {
+            "stdin": "{\"deliveryType\": \"other.v1\"}\n",
+            "host": {}
+          },
+          "observe": [
+            "exit",
+            "executed",
+            "lines.0.disposition",
+            "lines.0.errorCode",
+            "lines.0.error.code"
+          ],
+          "expected": {
+            "value": {
+              "exit": 2,
+              "executed": [],
+              "lines.0.disposition": "failed",
+              "lines.0.errorCode": "DELIVERY_PROTOCOL_REJECTED",
+              "lines.0.error.code": "DELIVERY_PROTOCOL_REJECTED"
+            }
+          }
+        },
+        {
+          "input": {
+            "stdin": "[]\n",
+            "host": {}
+          },
+          "observe": [
+            "exit",
+            "executed",
+            "lines.0.disposition",
+            "lines.0.errorCode",
+            "lines.0.error.code"
+          ],
+          "expected": {
+            "value": {
+              "exit": 2,
+              "executed": [],
+              "lines.0.disposition": "failed",
+              "lines.0.errorCode": "DELIVERY_PROTOCOL_REJECTED",
+              "lines.0.error.code": "DELIVERY_PROTOCOL_REJECTED"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-host-refusal-fails-that-envelope-alone",
+      "purpose": "the refusal's code is the failed line's; the next envelope is served",
+      "steps": [
+        {
+          "input": {
+            "stdin": "{\"deliveryType\":\"sfx-command-delivery.v1\",\"operation\":\"invoke\",\"request\":{\"object\":\"capability\",\"verb\":\"invoke\",\"subject\":\"refused\"}}\n{\"deliveryType\":\"sfx-command-delivery.v1\",\"operation\":\"invoke\",\"request\":{\"object\":\"capability\",\"verb\":\"invoke\",\"subject\":\"next\"}}\n",
+            "host": {
+              "refused": {
+                "refusal": {
+                  "code": "CAPABILITY_INPUT_JSON_REJECTED",
+                  "message": "CAPABILITY_INPUT_JSON_REJECTED: bad input"
+                }
+              },
+              "next": {
+                "answer": {
+                  "disposition": "terminated",
+                  "outcome": {
+                    "subject": "next"
+                  }
+                }
+              }
+            }
+          },
+          "observe": [
+            "exit",
+            "executed",
+            "lines.0.disposition",
+            "lines.0.errorCode",
+            "lines.0.error.code",
+            "lines.1"
+          ],
+          "expected": {
+            "value": {
+              "exit": 0,
+              "executed": [
+                "refused",
+                "next"
+              ],
+              "lines.0.disposition": "failed",
+              "lines.0.errorCode": "CAPABILITY_INPUT_JSON_REJECTED",
+              "lines.0.error.code": "CAPABILITY_INPUT_JSON_REJECTED",
+              "lines.1": {
+                "disposition": "terminated",
+                "outcome": {
+                  "subject": "next"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-fatal-host-refusal-ends-the-loop",
+      "purpose": "the failed line is written, the host's exit code is the loop's, and the next envelope is never executed",
+      "steps": [
+        {
+          "input": {
+            "stdin": "{\"deliveryType\":\"sfx-command-delivery.v1\",\"operation\":\"invoke\",\"request\":{\"object\":\"capability\",\"verb\":\"invoke\",\"subject\":\"fatal\"}}\n{\"deliveryType\":\"sfx-command-delivery.v1\",\"operation\":\"invoke\",\"request\":{\"object\":\"capability\",\"verb\":\"invoke\",\"subject\":\"never\"}}\n",
+            "host": {
+              "fatal": {
+                "refusal": {
+                  "code": "SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE",
+                  "message": "the declared impersonation returned no cookie"
+                },
+                "fatal": true,
+                "exitCode": 4
+              },
+              "never": {
+                "answer": {
+                  "disposition": "terminated",
+                  "outcome": {
+                    "subject": "never"
+                  }
+                }
+              }
+            }
+          },
+          "observe": [
+            "exit",
+            "executed",
+            "tornDown",
+            "lines.0.disposition",
+            "lines.0.errorCode",
+            "lines.0.error.code"
+          ],
+          "expected": {
+            "value": {
+              "exit": 4,
+              "executed": [
+                "fatal"
+              ],
+              "tornDown": true,
+              "lines.0.disposition": "failed",
+              "lines.0.errorCode": "SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE",
+              "lines.0.error.code": "SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-envelope-past-the-timeout-ends-the-loop",
+      "purpose": "DELIVERY_TIMEOUT is written, the session is torn down and the exit is 4",
+      "steps": [
+        {
+          "input": {
+            "stdin": "{\"deliveryType\":\"sfx-command-delivery.v1\",\"operation\":\"invoke\",\"request\":{\"object\":\"capability\",\"verb\":\"invoke\",\"subject\":\"slow\"}}\n",
+            "host": {
+              "slow": {
+                "never": true
+              }
+            },
+            "timeoutMs": 30
+          },
+          "observe": [
+            "exit",
+            "executed",
+            "tornDown",
+            "lines.0.disposition",
+            "lines.0.errorCode",
+            "lines.0.error.code"
+          ],
+          "expected": {
+            "value": {
+              "exit": 4,
+              "executed": [
+                "slow"
+              ],
+              "tornDown": true,
+              "lines.0.disposition": "failed",
+              "lines.0.errorCode": "DELIVERY_TIMEOUT",
+              "lines.0.error.code": "DELIVERY_TIMEOUT"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-line-over-8-mib-is-too-large",
+      "purpose": "INPUT_TOO_LARGE, exit 2, nothing executed",
+      "steps": [
+        {
+          "input": {
+            "stdin": {
+              "repeat": "x",
+              "times": 8388609,
+              "then": "\n"
+            },
+            "host": {}
+          },
+          "observe": [
+            "exit",
+            "executed",
+            "lines.0.disposition",
+            "lines.0.errorCode",
+            "lines.0.error.code"
+          ],
+          "expected": {
+            "value": {
+              "exit": 2,
+              "executed": [],
+              "lines.0.disposition": "failed",
+              "lines.0.errorCode": "INPUT_TOO_LARGE",
+              "lines.0.error.code": "INPUT_TOO_LARGE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-tagged-envelope-is-answered-with-its-id",
+      "purpose": "the answer carries the transport's envelope id first; an id outside the transport's shape is rejected",
+      "steps": [
+        {
+          "input": {
+            "stdin": "{\"envelopeId\":\"a\",\"deliveryType\":\"sfx-command-delivery.v1\",\"operation\":\"invoke\",\"request\":{\"object\":\"capability\",\"verb\":\"invoke\",\"subject\":\"a\"}}\n",
+            "host": {
+              "a": {
+                "answer": {
+                  "disposition": "terminated",
+                  "outcome": {
+                    "subject": "a"
+                  }
+                }
+              }
+            }
+          },
+          "observe": [
+            "exit",
+            "stdout",
+            "executed",
+            "tornDown"
+          ],
+          "expected": {
+            "value": {
+              "exit": 0,
+              "stdout": "{\"envelopeId\":\"a\",\"disposition\":\"terminated\",\"outcome\":{\"subject\":\"a\"}}\n",
+              "executed": [
+                "a"
+              ],
+              "tornDown": true
+            }
+          }
+        },
+        {
+          "input": {
+            "stdin": "{\"envelopeId\":\"not an id!\",\"deliveryType\":\"sfx-command-delivery.v1\",\"operation\":\"invoke\",\"request\":{\"object\":\"capability\",\"verb\":\"invoke\",\"subject\":\"b\"}}\n",
+            "host": {
+              "b": {
+                "answer": {
+                  "disposition": "terminated",
+                  "outcome": {
+                    "subject": "b"
+                  }
+                }
+              }
+            }
+          },
+          "observe": [
+            "exit",
+            "executed",
+            "lines.0.disposition",
+            "lines.0.errorCode",
+            "lines.0.error.code"
+          ],
+          "expected": {
+            "value": {
+              "exit": 2,
+              "executed": [],
+              "lines.0.disposition": "failed",
+              "lines.0.errorCode": "DELIVERY_PROTOCOL_REJECTED",
+              "lines.0.error.code": "DELIVERY_PROTOCOL_REJECTED"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "owedBy": [
+    {
+      "document": "governance/kernel-violation-ledger.v1.json",
+      "entry": "KV-001"
+    },
+    {
+      "document": "docs/request-contract-driven-conformance-suite.md"
+    }
+  ]
+}

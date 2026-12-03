@@ -66,6 +66,9 @@ a local edit:
   plus a binding entry per target in `conformance/bindings/`. Never a
   per-language test file; a rule no schema or vector can express is a guard
   only when its failure is silent and severe (docs/testing.md rule 9).
+- State behavior the kernels owe but lack (a ledger entry's exit, a requested
+  design) as an owed suite in `conformance/owed/` before the change: it fails
+  until every target meets it, then it is promoted (docs/testing.md §3).
 - Never a local hack, and never a specific capability, scenario, contract or
   provider identity named in runtime code.
 

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import {
-  ROOT, MANIFEST, readJson, loadManifest, filesOf, expandSources, suiteFiles, bindingFiles,
+  ROOT, MANIFEST, readJson, loadManifest, filesOf, expandSources, suiteFiles, owedFiles, bindingFiles,
   createValidator, nonFragmentReferences, documentResolver, vectorConfiguration, vectorEnvironment, vectorDirectories,
   observedPaths, formatErrors
 } from './lib.mjs';
@@ -19,7 +19,14 @@ const manifest = loadManifest();
 const { ajv, schemas, identifierOf } = createValidator(manifest);
 const { protocol } = manifest;
 const sources = expandSources(manifest);
-const suites = suiteFiles(manifest).map(file => ({ file, suite: readJson(file) }));
+// Admitted suites and owed suites are held to the same suite contract; only
+// an admitted suite's contracts count as enforced.
+const admittedFiles = suiteFiles(manifest);
+const owedSuiteFiles = owedFiles(manifest);
+const suites = [
+  ...admittedFiles.map(file => ({ file, suite: readJson(file), owed: false })),
+  ...owedSuiteFiles.map(file => ({ file, suite: readJson(file), owed: true }))
+];
 const bindings = bindingFiles(manifest).map(file => ({ file, document: readJson(file) }));
 const registry = readJson(manifest.boundaries);
 
@@ -100,9 +107,24 @@ for (const source of sources) {
   });
 }
 
-for (const { file, suite } of suites) {
+test('no file is both a suite and an owed suite', () => {
+  const admitted = new Set(admittedFiles);
+  assert.deepEqual(owedSuiteFiles.filter(file => admitted.has(file)), []);
+});
+
+for (const { file, suite, owed } of suites) {
   test(`suite ${file} satisfies the suite contract and the contracts it declares`, () => {
     holds(protocol.suite, suite, file);
+    // An owed suite names what it is owed by, and each thing it names exists;
+    // an admitted suite owes nothing.
+    assert.equal('owedBy' in suite, owed, owed ? `${file}: an owed suite declares owedBy` : `${file}: an admitted suite declares no owedBy`);
+    for (const owing of suite.owedBy ?? []) {
+      assert.ok(fs.existsSync(path.join(ROOT, owing.document)), `${file}: owedBy names ${owing.document}, which does not exist`);
+      if ('entry' in owing) {
+        const entries = readJson(owing.document).entries ?? [];
+        assert.ok(entries.some(entry => entry.id === owing.entry), `${file}: owedBy names entry ${owing.entry}, which ${owing.document} does not record`);
+      }
+    }
     const declared = suite.contracts ?? {};
     const configurations = suite.configurations ?? {};
     // Every document reference resolves; values are held to contracts as the targets receive them.
@@ -206,7 +228,7 @@ for (const closed of manifest.closedDirectories) {
 // every authored schema, belongs to a boundary.
 const listed = registry.boundaries.flatMap(boundary => boundary.contracts.map(contract => ({ boundary: boundary.id, ...contract })));
 const sourced = new Set(manifest.sources.map(source => source.schema));
-const suiteContracts = new Set(suites.flatMap(({ suite }) => Object.values(suite.contracts ?? {})));
+const suiteContracts = new Set(suites.filter(({ owed }) => !owed).flatMap(({ suite }) => Object.values(suite.contracts ?? {})));
 const observed = new Set((manifest.observed ?? []).map(entry => entry.schema));
 const protocolContracts = new Set([manifest.$schema, ...Object.values(protocol)]);
 const referencesOf = id => {
