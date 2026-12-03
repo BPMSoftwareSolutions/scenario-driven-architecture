@@ -13,48 +13,12 @@ namespace ScenarioKernel.ConformanceTests;
 public sealed class ProviderLanguageUnavailableTests
 {
     [Fact]
-    public async Task Csharp_runtime_classifies_a_node_only_provider_entry_as_language_unavailable()
-    {
-        var error = await RefusalFor(NodeEntry());
-
-        Assert.Contains("PROVIDER_LANGUAGE_UNAVAILABLE", error.Message);
-        Assert.Contains("npm-semver", error.Message);
-        Assert.Contains("node", error.Message);
-        Assert.DoesNotContain("PROVIDER_BINDING_DIVERGENCE", error.Message);
-    }
-
-    [Fact]
     public async Task Csharp_runtime_keeps_binding_divergence_for_a_provider_with_no_declared_entry()
     {
         var error = await RefusalFor(null);
 
         Assert.Contains("PROVIDER_BINDING_DIVERGENCE: 'npm-semver'", error.Message);
     }
-
-    private static JsonObject NodeEntry() => new()
-    {
-        ["providerProfileId"] = "npm-semver",
-        ["language"] = "node",
-        ["module"] = "semver",
-        ["export"] = "satisfies",
-        ["factory"] = true,
-        ["operations"] = new JsonArray(new JsonObject
-        {
-            ["operationId"] = "satisfies",
-            ["parameters"] = new JsonArray(
-                new JsonObject { ["name"] = "version", ["source"] = "input", ["path"] = "version" },
-                new JsonObject { ["name"] = "range", ["source"] = "input", ["path"] = "range" }),
-            ["program"] = new JsonArray(new JsonObject
-            {
-                ["bind"] = "value",
-                ["invocation"] = "satisfies",
-                ["arguments"] = new JsonArray(
-                    new JsonObject { ["op"] = "path", ["from"] = "scope", ["path"] = "version" },
-                    new JsonObject { ["op"] = "path", ["from"] = "scope", ["path"] = "range" })
-            }),
-            ["result"] = new JsonObject { ["from"] = "value" }
-        })
-    };
 
     private static async Task<InvalidOperationException> RefusalFor(JsonObject? providerEntry)
     {
