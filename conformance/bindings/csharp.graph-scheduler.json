@@ -266,6 +266,27 @@
           "path": "context"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-execution-declared-providers.v1",
+      "effectClassification": "observation",
+      "providerModule": "ScenarioKernel.Adapters.Graph.SemanticExecutionGraphExecutionProvider",
+      "providerExport": "ExecuteSemanticExecutionGraph",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration.csharp"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "literal": {
+            "sdaRoot": "."
+          }
+        }
+      ]
     }
   ]
 }

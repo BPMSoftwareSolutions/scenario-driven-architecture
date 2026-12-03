@@ -44,7 +44,8 @@ public sealed record GraphExecutionContext(
     JsonNode? DecompositionInput,
     int? FoldIndex = null,
     JsonNode? RootInput = null,
-    string? Altitude = null)
+    string? Altitude = null,
+    string? AuthorityId = null)
 {
     public async ValueTask<JsonNode?> InvokePhysicalEffectAsync(
         string requestedPrimitiveProfileId,
@@ -1582,7 +1583,8 @@ public sealed class SemanticExecutionGraphScheduler
         var context = new GraphExecutionContext(
             Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
             execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>(),
-            decompositionInput?.DeepClone(), RootInput: scenarioRoot?.DeepClone(), Altitude: cell["altitude"]?.GetValue<string>());
+            decompositionInput?.DeepClone(), RootInput: scenarioRoot?.DeepClone(), Altitude: cell["altitude"]?.GetValue<string>(),
+            AuthorityId: execution["authorityId"]?.GetValue<string>());
         return new PreparedCell(cell, executionId, profile, invocationInput, provider, context, null);
     }
 
@@ -1664,7 +1666,7 @@ public sealed class SemanticExecutionGraphScheduler
             var context = new GraphExecutionContext(
                 Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
                 configuration, execution["primitiveProfileId"]?.GetValue<string>(), null, index, scenarioRoot?.DeepClone(),
-                cell["altitude"]?.GetValue<string>());
+                cell["altitude"]?.GetValue<string>(), execution["authorityId"]?.GetValue<string>());
             var raw = await provider(array[index]?.DeepClone(), context, cancellationToken);
             results.Add(raw.OutcomeValue?.DeepClone());
         }

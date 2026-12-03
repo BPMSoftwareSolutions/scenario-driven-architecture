@@ -21,6 +21,16 @@
   "documents": {
     "for-each-parity": {
       "file": "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    },
+    "csharp-parity": {
+      "text": [
+        "using System;\nusing System.Linq;\nusing System.Threading;\nusing System.Threading.Tasks;\nusing System.Text.Json.Nodes;\nusing ScenarioKernel.Adapters.Graph;\nnamespace Host.Parity;\npublic static class ParityGraphProviders\n{\n    public static ValueTask<GraphProviderOutcome> FoldBody(JsonNode? element, GraphExecutionContext context, CancellationToken cancellationToken) =>\n        ValueTask.FromResult(new GraphProviderOutcome(new JsonObject\n        {\n            [\"caseId\"] = element![\"caseId\"]!.DeepClone(),\n            [\"actual\"] = element[\"actual\"]!.DeepClone(),\n            [\"expected\"] = element[\"expected\"]!.DeepClone()\n        }));\n\n    public static ValueTask<GraphProviderOutcome> Compare(JsonNode? results, GraphExecutionContext context, CancellationToken cancellationToken) =>\n        ValueTask.FromResult(new GraphProviderOutcome(new JsonObject\n        {\n            [\"passed\"] = results!.AsArray().All(item => JsonNode.DeepEquals(item![\"actual\"], item[\"expected\"])),\n            [\"cases\"] = new JsonArray(results.AsArray().Select(item => JsonValue.Create(item![\"caseId\"]!.GetValue<string>())).ToArray())\n        }));\n}\n"
+      ]
+    },
+    "java-parity": {
+      "text": [
+        "package host.parity;\nimport java.util.ArrayList;\nimport java.util.LinkedHashMap;\nimport java.util.List;\nimport java.util.Map;\npublic final class ParityGraphProviders {\n  public static Object foldBody(Object element) {\n    Map<?, ?> item = (Map<?, ?>) element;\n    Map<String, Object> value = new LinkedHashMap<>();\n    value.put(\"caseId\", item.get(\"caseId\"));\n    value.put(\"actual\", item.get(\"actual\"));\n    value.put(\"expected\", item.get(\"expected\"));\n    return value;\n  }\n  public static Object compare(Object results) {\n    boolean passed = true;\n    List<Object> cases = new ArrayList<>();\n    for (Object each : (List<?>) results) {\n      Map<?, ?> item = (Map<?, ?>) each;\n      passed &= java.util.Objects.equals(item.get(\"actual\"), item.get(\"expected\"));\n      cases.add(item.get(\"caseId\"));\n    }\n    Map<String, Object> value = new LinkedHashMap<>();\n    value.put(\"passed\", passed);\n    value.put(\"cases\", cases);\n    return value;\n  }\n}\n"
+      ]
     }
   },
   "decisions": [
@@ -44,10 +54,10 @@
       "rationale": "One entry per language selected by the binding keeps the per-language data in the vector."
     },
     {
-      "id": "csharp-and-java-await-the-compiled-variants",
-      "question": "Are csharp and java embodied?",
-      "ruling": "Not yet: their providers are host classes compiled from source (protocol-fixture-module-variants.v1 describes the variant), and their bridges do not yet compile a vector's variants, so the suite binds node and python; csharp's native ParityGraphProviders and java's remain the evidence for them.",
-      "rationale": "A bridge that compiles a vector's own source is the remaining piece for the compiled languages."
+      "id": "csharp-and-java-compile-their-variants",
+      "question": "How do csharp and java declare their modules?",
+      "ruling": "The vector's directory holds each language's source as a variant (csharp.ParityGraphProviders.cs, java.ParityGraphProviders.java) that the bridge compiles before the step; their configurations name the type, method and the variant as {\"$directory\"}, which crosses as what it compiled to.",
+      "rationale": "The parity providers are per-language host modules (G6); a compiled language's module is its source in the vector."
     }
   ],
   "vectors": [
@@ -102,13 +112,45 @@
                 "providers": [
                   {
                     "providerProfileId": "provider:parity.fold:body",
-                    "type": "ScenarioKernel.ConformanceTests.ParityGraphProviders",
-                    "method": "FoldBody"
+                    "type": "Host.Parity.ParityGraphProviders",
+                    "method": "FoldBody",
+                    "assembly": {
+                      "$directory": "host/csharp.ParityGraphProviders.cs"
+                    }
                   },
                   {
                     "providerProfileId": "provider:parity.compare",
-                    "type": "ScenarioKernel.ConformanceTests.ParityGraphProviders",
-                    "method": "Compare"
+                    "type": "Host.Parity.ParityGraphProviders",
+                    "method": "Compare",
+                    "assembly": {
+                      "$directory": "host/csharp.ParityGraphProviders.cs"
+                    }
+                  }
+                ]
+              },
+              "java": {
+                "rootExecutionId": {
+                  "$document": "for-each-parity",
+                  "path": "rootExecutionId"
+                },
+                "providers": [
+                  {
+                    "providerProfileId": "provider:parity.fold:body",
+                    "language": "java",
+                    "type": "host.parity.ParityGraphProviders",
+                    "method": "foldBody",
+                    "assembly": {
+                      "$directory": "host/java.ParityGraphProviders.java"
+                    }
+                  },
+                  {
+                    "providerProfileId": "provider:parity.compare",
+                    "language": "java",
+                    "type": "host.parity.ParityGraphProviders",
+                    "method": "compare",
+                    "assembly": {
+                      "$directory": "host/java.ParityGraphProviders.java"
+                    }
                   }
                 ]
               }
@@ -139,7 +181,23 @@
             }
           }
         }
-      ]
+      ],
+      "directories": {
+        "host": {
+          "files": {
+            "csharp.ParityGraphProviders.cs": {
+              "text": {
+                "$document": "csharp-parity"
+              }
+            },
+            "java.ParityGraphProviders.java": {
+              "text": {
+                "$document": "java-parity"
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

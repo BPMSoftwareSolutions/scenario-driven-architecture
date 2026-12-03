@@ -63,32 +63,6 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
     }
 
     [Fact]
-    public async Task Pure_mechanic_provider_evaluates_scheduler_shaped_cells()
-    {
-        var provider = SemanticExecutionGraphMechanicProvider.CreateMechanicProvider();
-        var readContext = new GraphExecutionContext(
-            "g", "cell:path", "e", "re", null,
-            new JsonObject { ["op"] = "path", ["from"] = "input", ["path"] = "carrier.value" }, null, null);
-        var read = await provider(new JsonObject { ["carrier"] = new JsonObject { ["value"] = 7 } }, readContext, CancellationToken.None);
-        Assert.Equal(7, read.OutcomeValue!.GetValue<int>());
-
-        var builtContext = new GraphExecutionContext(
-            "g", "cell:object", "e", "re", null,
-            new JsonObject
-            {
-                ["op"] = "object",
-                ["fields"] = new JsonObject { ["doubled"] = new JsonObject { ["op"] = "path", ["from"] = "input", ["path"] = "value" } }
-            },
-            null, new JsonObject { ["value"] = 2 }, null, new JsonObject { ["value"] = 2 });
-        var built = await provider(new JsonObject { ["value"] = 2 }, builtContext, CancellationToken.None);
-        Assert.Equal("""{"doubled":2}""", built.OutcomeValue!.ToJsonString());
-
-        var identity = await provider(new JsonObject { ["kept"] = true },
-            new GraphExecutionContext("g", "cell:identity", "e", "re", null, null, null, null), CancellationToken.None);
-        Assert.Equal("""{"kept":true}""", identity.OutcomeValue!.ToJsonString());
-    }
-
-    [Fact]
     public async Task Carrier_callable_entry_forwards_the_observation_sink()
     {
         var fixturePath = Path.Combine(

@@ -78,31 +78,6 @@ func parityProviders() map[string]platform.GraphProvider {
 	}
 }
 
-func TestMechanicProviderEvaluatesExpressionsAndIdentity(t *testing.T) {
-	provider := platform.CreateMechanicProvider(nil)
-
-	built, err := provider(map[string]any{"value": 2}, platform.GraphExecutionContext{
-		CellID:             "cell:object",
-		Configuration:      map[string]any{"op": "object", "fields": map[string]any{"doubled": map[string]any{"op": "path", "from": "input", "path": "value"}}},
-		DecompositionInput: map[string]any{"value": 2},
-		RootInput:          map[string]any{"value": 2},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(built.OutcomeValue, map[string]any{"doubled": 2}) {
-		t.Fatalf("object: %#v", built.OutcomeValue)
-	}
-
-	identity, err := provider(map[string]any{"kept": true}, platform.GraphExecutionContext{CellID: "cell:identity"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if identity.OutcomeVariant != "VALUE" || !reflect.DeepEqual(identity.OutcomeValue, map[string]any{"kept": true}) {
-		t.Fatalf("identity: %#v %q", identity.OutcomeValue, identity.OutcomeVariant)
-	}
-}
-
 func TestMechanicProviderContinuesCollectionOccurrences(t *testing.T) {
 	provider := platform.CreateMechanicProvider(nil)
 	expression := map[string]any{

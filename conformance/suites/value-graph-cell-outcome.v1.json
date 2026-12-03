@@ -7,7 +7,8 @@
     "rules": [
       "Each kernel's scheduler-shaped mechanic provider is called once on a fresh cell with the context a scheduler would hand it, built from the declared value (protocol-typed-context.v1): the expression is the context's configuration (as a realized graph binds it, under binding.configuration.expression, or directly), the input is the call's, and the root input and the decomposition input are the context's.",
       "Absence is one value: a null, whether declared or an absent path, is the cell's outcome value and never a refusal.",
-      "Only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE."
+      "Only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE.",
+      "A cell with no expression passes its input through only when its context declares the identity authority; otherwise it is refused UNDECLARED_EXECUTION_MECHANIC."
     ]
   },
   "comparison": {
@@ -38,9 +39,9 @@
     {
       "id": "a-cell-with-no-expression",
       "question": "What does the provider answer for a cell whose context carries no expression?",
-      "ruling": "Not ruled here. csharp, python, java and go pass the input through as the outcome (VALUE); node answers the identity only for a context that declares the identity authority (mechanic:identity.v1) and refuses any other with UNDECLARED_EXECUTION_MECHANIC, and the typed context carries no authority member in the others.",
-      "rationale": "The kernels disagree and no declaration settles whether an undeclared non-expression mechanic is an identity or a refusal; ruling it changes the provider's authority handling, not the cell outcome this suite compares.",
-      "evidence": "Measured on 2026-12-02 with each target's provider over a context whose configuration is null."
+      "ruling": "Only the declared identity authority (mechanic:identity.v1, the authority every compiler emits for an identity cell) passes the input through; a context declaring no authority is an undeclared mechanic, refused UNDECLARED_EXECUTION_MECHANIC. The context carries the cell's authority as authorityId (set by each scheduler from the cell's execution).",
+      "rationale": "A mechanic no authority declares is not a rule to infer an identity for (ADR-0019); node already refused it, and csharp, python, java and go now do.",
+      "evidence": "the identity cell the csharp and node compilers emit declares authorityId mechanic:identity.v1."
     }
   ],
   "vectors": [
@@ -403,6 +404,269 @@
               "outcomeValue": {
                 "doubled": 2
               }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-cell-with-the-identity-authority-passes-its-input-through",
+      "purpose": "A cell declaring the identity authority and no configuration answers its input.",
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "kept": true
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:m",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": null,
+              "authorityId": "mechanic:identity.v1"
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "kept": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-cell-with-no-expression-and-no-authority-is-undeclared",
+      "purpose": "A cell declaring neither an expression nor an authority is an undeclared mechanic.",
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "kept": true
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:m",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": null
+            }
+          },
+          "expected": {
+            "refusal": "UNDECLARED_EXECUTION_MECHANIC: 'cell:m'"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-collection-recurrence-continues-once-per-member-then-stops",
+      "purpose": "One provider instance executing the same map cell four times over three members answers CONTINUE for each member and STOP after the last: the occurrence count lives with the instance.",
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "cases": [
+                {
+                  "caseId": "a"
+                },
+                {
+                  "caseId": "b"
+                },
+                {
+                  "caseId": "c"
+                }
+              ]
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:map",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "map",
+                "from": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "cases"
+                },
+                "as": "item",
+                "value": {
+                  "op": "literal",
+                  "value": 1
+                }
+              }
+            }
+          },
+          "observe": [
+            "outcomeVariant",
+            "outcomeValue"
+          ],
+          "expected": {
+            "value": {
+              "outcomeVariant": "CONTINUE",
+              "outcomeValue": [
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "input": {
+              "cases": [
+                {
+                  "caseId": "a"
+                },
+                {
+                  "caseId": "b"
+                },
+                {
+                  "caseId": "c"
+                }
+              ]
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:map",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "map",
+                "from": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "cases"
+                },
+                "as": "item",
+                "value": {
+                  "op": "literal",
+                  "value": 1
+                }
+              }
+            }
+          },
+          "observe": [
+            "outcomeVariant",
+            "outcomeValue"
+          ],
+          "expected": {
+            "value": {
+              "outcomeVariant": "CONTINUE",
+              "outcomeValue": [
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "input": {
+              "cases": [
+                {
+                  "caseId": "a"
+                },
+                {
+                  "caseId": "b"
+                },
+                {
+                  "caseId": "c"
+                }
+              ]
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:map",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "map",
+                "from": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "cases"
+                },
+                "as": "item",
+                "value": {
+                  "op": "literal",
+                  "value": 1
+                }
+              }
+            }
+          },
+          "observe": [
+            "outcomeVariant",
+            "outcomeValue"
+          ],
+          "expected": {
+            "value": {
+              "outcomeVariant": "CONTINUE",
+              "outcomeValue": [
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "input": {
+              "cases": [
+                {
+                  "caseId": "a"
+                },
+                {
+                  "caseId": "b"
+                },
+                {
+                  "caseId": "c"
+                }
+              ]
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:map",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "map",
+                "from": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "cases"
+                },
+                "as": "item",
+                "value": {
+                  "op": "literal",
+                  "value": 1
+                }
+              }
+            }
+          },
+          "observe": [
+            "outcomeVariant",
+            "outcomeValue"
+          ],
+          "expected": {
+            "value": {
+              "outcomeVariant": "STOP",
+              "outcomeValue": [
+                1,
+                1,
+                1
+              ]
             }
           }
         }

@@ -49,7 +49,9 @@ def create_mechanic_provider(_host: object = None) -> Provider:
                 iterations = len(source) if isinstance(source, list) else 0
                 return {"outcomeValue": outcome, "outcomeVariant": "CONTINUE" if count < iterations else "STOP"}
             return {"outcomeValue": outcome}
-        # Identity and any other non-expression mechanic passes the carrier through.
-        return {"outcomeValue": input_value, "outcomeVariant": "VALUE"}
+        # Only the declared identity authority passes the carrier through; any other mechanic is undeclared.
+        if context.authority_id == "mechanic:identity.v1":
+            return {"outcomeValue": input_value, "outcomeVariant": "VALUE"}
+        raise RuntimeError(f"UNDECLARED_EXECUTION_MECHANIC: '{context.cell_id}'")
 
     return cast(Provider, evaluate_mechanic)

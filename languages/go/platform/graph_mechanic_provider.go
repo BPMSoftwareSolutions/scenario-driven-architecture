@@ -15,7 +15,11 @@ func CreateMechanicProvider(_ any) GraphProvider {
 		}
 		op, isExpression := expression["op"].(string)
 		if !isExpression {
-			return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: "VALUE"}, nil
+			// Only the declared identity authority passes the carrier through; any other mechanic is undeclared.
+			if context.AuthorityID == "mechanic:identity.v1" {
+				return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: "VALUE"}, nil
+			}
+			return GraphProviderOutcome{}, fmt.Errorf("UNDECLARED_EXECUTION_MECHANIC: '%s'", context.CellID)
 		}
 		transformationInput := input
 		if context.DecompositionInput != nil {

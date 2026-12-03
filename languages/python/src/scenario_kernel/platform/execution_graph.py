@@ -191,6 +191,8 @@ class GraphExecutionContext:
     primitive_profile_id: str | None = None
     # The altitude of the cell the context was issued to: only a physical cell runs a physical effect.
     altitude: str | None = None
+    # The declared authority of the cell's execution (for example the identity mechanic).
+    authority_id: str | None = None
 
     def invoke_physical_effect(
         self,
@@ -1031,6 +1033,7 @@ class SemanticExecutionGraphScheduler:
             configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
             primitive_profile_id=cast(str | None, execution.get("primitiveProfileId") or None),
             altitude=cast(str | None, cell.get("altitude")),
+            authority_id=cast(str | None, execution.get("authorityId")),
             decomposition_input=decomposition_input,
             root_input=scenario_root,
         )
@@ -1075,6 +1078,7 @@ class SemanticExecutionGraphScheduler:
                 configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
                 primitive_profile_id=cast(str | None, execution.get("primitiveProfileId") or None),
                 altitude=cast(str | None, cell.get("altitude")),
+                authority_id=cast(str | None, execution.get("authorityId")),
                 fold_index=index,
                 root_input=scenario_root,
             )
@@ -1577,6 +1581,7 @@ class SemanticExecutionGraphScheduler:
             configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
             primitive_profile_id=cast(str | None, execution.get("primitiveProfileId") or None),
             altitude=cast(str | None, cell.get("altitude")),
+            authority_id=cast(str | None, execution.get("authorityId")),
             decomposition_input=decomposition_input,
             root_input=scenario_root,
         )
@@ -1638,6 +1643,7 @@ class SemanticExecutionGraphScheduler:
                 configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
                 primitive_profile_id=cast(str | None, execution.get("primitiveProfileId") or None),
                 altitude=cast(str | None, cell.get("altitude")),
+                authority_id=cast(str | None, execution.get("authorityId")),
                 fold_index=index,
                 root_input=scenario_root,
             )

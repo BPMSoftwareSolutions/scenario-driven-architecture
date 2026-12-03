@@ -65,6 +65,54 @@
           "path": "host/provider-authority.json"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-fixture-module-variants.v1",
+      "effectClassification": "observation",
+      "providerModule": "runtimes/node/declared-provider-operation.mjs",
+      "providerExport": "resolveDeclaredProviders",
+      "arguments": [
+        {
+          "from": "configuration",
+          "path": "node"
+        },
+        {
+          "literal": {}
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ],
+      "members": {
+        "echo": {
+          "providerModule": "globalThis",
+          "providerExport": "Reflect.apply",
+          "arguments": [
+            {
+              "from": "kept",
+              "path": "providers.fixture-module"
+            },
+            {
+              "literal": null
+            },
+            {
+              "call": {
+                "providerModule": "globalThis",
+                "providerExport": "Array.of",
+                "arguments": [
+                  {
+                    "from": "input",
+                    "path": "value"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }

@@ -69,7 +69,8 @@ public static class SemanticExecutionGraphMechanicProvider
             }
             return new GraphProviderOutcome(outcome);
         }
-        // Identity and any other non-expression mechanic passes the carrier through.
-        return new GraphProviderOutcome(input?.DeepClone(), "VALUE");
+        // Only the declared identity authority passes the carrier through; any other mechanic is undeclared.
+        if (context.AuthorityId == "mechanic:identity.v1") return new GraphProviderOutcome(input?.DeepClone(), "VALUE");
+        throw new InvalidOperationException($"UNDECLARED_EXECUTION_MECHANIC: '{context.CellId}'");
     }
 }
