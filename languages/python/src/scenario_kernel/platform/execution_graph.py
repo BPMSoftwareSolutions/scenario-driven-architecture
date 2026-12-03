@@ -187,14 +187,17 @@ class GraphExecutionContext:
     decomposition_input: JsonValue | None = None
     fold_index: int | None = None
     root_input: JsonValue | None = None
+    # The primitive profile the scheduler admitted for the cell: what a physical effect may run.
+    primitive_profile_id: str | None = None
+    # The altitude of the cell the context was issued to: only a physical cell runs a physical effect.
+    altitude: str | None = None
 
     def invoke_physical_effect(
         self,
         primitive_profile_id: str,
-        admitted_primitive_profile_id: str | None,
         effect: Callable[[], JsonValue],
     ) -> JsonValue:
-        if admitted_primitive_profile_id != primitive_profile_id or self.provider_profile_id is None:
+        if self.altitude != "physical" or self.provider_profile_id is None or self.primitive_profile_id != primitive_profile_id:
             raise RuntimeError(f"UNDECLARED_PHYSICAL_EFFECT: '{primitive_profile_id}'")
         return effect()
 
@@ -1026,6 +1029,8 @@ class SemanticExecutionGraphScheduler:
             graph_id=str(self._graph["graphId"]), cell_id=str(cell["cellId"]), cell_execution_id=execution_id,
             root_execution_id=root_id, provider_profile_id=profile,
             configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
+            primitive_profile_id=cast(str | None, execution.get("primitiveProfileId") or None),
+            altitude=cast(str | None, cell.get("altitude")),
             decomposition_input=decomposition_input,
             root_input=scenario_root,
         )
@@ -1068,6 +1073,8 @@ class SemanticExecutionGraphScheduler:
                 graph_id=str(self._graph["graphId"]), cell_id=str(cell["cellId"]), cell_execution_id=execution_id,
                 root_execution_id=root_id, provider_profile_id=profile,
                 configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
+                primitive_profile_id=cast(str | None, execution.get("primitiveProfileId") or None),
+                altitude=cast(str | None, cell.get("altitude")),
                 fold_index=index,
                 root_input=scenario_root,
             )
@@ -1568,6 +1575,8 @@ class SemanticExecutionGraphScheduler:
             graph_id=str(self._graph["graphId"]), cell_id=str(cell["cellId"]), cell_execution_id=execution_id,
             root_execution_id=root_id, provider_profile_id=profile,
             configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
+            primitive_profile_id=cast(str | None, execution.get("primitiveProfileId") or None),
+            altitude=cast(str | None, cell.get("altitude")),
             decomposition_input=decomposition_input,
             root_input=scenario_root,
         )
@@ -1627,6 +1636,8 @@ class SemanticExecutionGraphScheduler:
                 graph_id=str(self._graph["graphId"]), cell_id=str(cell["cellId"]), cell_execution_id=execution_id,
                 root_execution_id=root_id, provider_profile_id=profile,
                 configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
+                primitive_profile_id=cast(str | None, execution.get("primitiveProfileId") or None),
+                altitude=cast(str | None, cell.get("altitude")),
                 fold_index=index,
                 root_input=scenario_root,
             )

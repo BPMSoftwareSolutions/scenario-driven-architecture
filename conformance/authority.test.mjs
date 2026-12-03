@@ -10,7 +10,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import {
   ROOT, MANIFEST, readJson, loadManifest, filesOf, expandSources, suiteFiles, owedFiles, bindingFiles,
-  createValidator, nonFragmentReferences, documentResolver, vectorConfiguration, vectorEnvironment, vectorDirectories,
+  createValidator, nonFragmentReferences, documentResolver, vectorConfiguration, vectorEnvironment, vectorDirectories, directoryReferences,
   observedPaths, formatErrors
 } from './lib.mjs';
 
@@ -143,10 +143,20 @@ for (const { file, suite, owed } of suites) {
         && Object.entries(environment).every(([name, value]) => /^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && typeof value === 'string'),
         `${label}: the environment does not resolve to an object of string variables`);
       // Every file of a declared fresh directory resolves to the text the driver writes.
-      for (const [name, files] of Object.entries(vectorDirectories(vector, resolve))) {
-        for (const [file, text] of Object.entries(files)) {
-          assert.equal(typeof text, 'string', `${label}: directory ${name} file ${file} does not resolve to text`);
+      const directories = vectorDirectories(vector, resolve);
+      for (const [name, files] of Object.entries(directories)) {
+        for (const [file, content] of Object.entries(files)) {
+          assert.ok('json' in content || typeof content.text === 'string', `${label}: directory ${name} file ${file} does not resolve to text`);
         }
+      }
+      // Every {"$directory"} names a declared directory of the vector, or a declared file of one.
+      const referenced = [configuration, ...vector.steps.map(step => resolve(step.input)),
+        ...Object.values(directories).flatMap(files => Object.values(files).filter(content => 'json' in content).map(content => content.json))]
+        .flatMap(value => directoryReferences(value));
+      for (const reference of referenced) {
+        const [name, ...inside] = reference.split('/');
+        assert.ok(name in directories && (inside.length === 0 || inside.join('/') in directories[name]),
+          `${label}: {"$directory": "${reference}"} names no declared directory or file of the vector`);
       }
       // An observed vector's expected values are projections: each names exactly
       // the observed paths, and the whole-value output contract does not apply.

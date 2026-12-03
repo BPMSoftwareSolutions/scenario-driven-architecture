@@ -88,19 +88,3 @@ func safeTransformScopedValue(value any, input any, root any) (outcome any, err 
 	return (SemanticTransformationEngine{}).TransformScoped(expression, input, root)
 }
 
-// ValueCellOutcome is the value one value-graph cell answers for its declared
-// expression, over the cell's input and the root input: the provider the
-// scheduler invokes, called once on a fresh cell whose binding carries the
-// expression as a realized graph binds an authority transformation. The JSON
-// boundary of a value-graph cell's outcome
-// (conformance/suites/value-graph-cell-outcome.v1.json); it takes decoded JSON
-// in either object representation of the platform.
-func ValueCellOutcome(expression any, input any, root any) (any, error) {
-	configuration := map[string]any{"binding": map[string]any{"configuration": map[string]any{"expression": hostDeepCopy(expression)}}}
-	context := GraphExecutionContext{CellID: "value-cell", Configuration: configuration, RootInput: hostDeepCopy(root)}
-	outcome, err := CreateMechanicProvider(nil)(hostDeepCopy(input), context)
-	if err != nil {
-		return nil, err
-	}
-	return outcome.OutcomeValue, nil
-}

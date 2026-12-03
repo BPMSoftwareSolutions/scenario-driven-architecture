@@ -5,7 +5,7 @@
   "subject": {
     "meaning": "How sda-semantic-value-graph-provider.v1 turns one cell's evaluated expression into the cell's outcome. The mechanics corpus (conformance/execution-graph/mechanics) rules what an expression evaluates to; this fixture rules what the cell answers with that value. Absence is one value: a null, whether declared or an absent path, is the cell's outcome value and never a refusal. Only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE.",
     "rules": [
-      "Each kernel exposes the cell outcome as a JSON boundary, (expression, input, root) -> outcome value: its scheduler-shaped mechanic provider called once on a fresh cell whose binding carries the expression ({binding: {configuration: {expression}}}), as a realized graph binds sda-authority-transformation-port.v1.",
+      "Each kernel's scheduler-shaped mechanic provider is called once on a fresh cell with the context a scheduler would hand it, built from the declared value (protocol-typed-context.v1): the expression is the context's configuration (as a realized graph binds it, under binding.configuration.expression, or directly), the input is the call's, and the root input and the decomposition input are the context's.",
       "Absence is one value: a null, whether declared or an absent path, is the cell's outcome value and never a refusal.",
       "Only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE."
     ]
@@ -32,8 +32,15 @@
     {
       "id": "json-boundary",
       "question": "How is a cell outcome reached in kernels whose provider takes a typed execution context?",
-      "ruling": "Each of csharp, node, python, java and go exposes valueCellOutcome (ValueCellOutcome, value_cell_outcome) beside its mechanic provider: it builds the fresh cell's context and returns the provider's outcome value. The suite binds that entry in all five.",
-      "rationale": "csharp (GraphExecutionContext), python (GraphExecutionContext), java (ExecutionContext) and go (GraphExecutionContext) take a typed context no bridge can build from JSON; one JSON entry per kernel over the same provider keeps the rule in data, as the task's cross-language request rules. go's provider answered an absent input or root path with false (variant FALSE) and refused a null literal; it now answers both as a null value (variant VALUE, as csharp and java) and refuses only a literal or let without a value member, in its mechanic provider and its consumer host alike."
+      "ruling": "By the provider itself, called with the context built from data: each of csharp, node, python, java binds its mechanic provider (a factory, so the collection recurrence's occurrence state is fresh per vector) and the step declares the context's members (protocol-typed-context.v1). The per-kernel valueCellOutcome entries (ValueCellOutcome, value_cell_outcome), which built a fresh cell's context in code beside each provider, are removed from csharp, node, python, java and go; their only job was to build a context.\nThe suite binds csharp, node, python and java.",
+      "rationale": "A resolver-shaped wrapper whose only job is to build a context is platform surface the no-code law does not admit (AGENTS.md, No-code platform); data-built contexts remove it. go's provider takes a Go struct whose members do not agree with the declared context (ProviderProfile and PrimitiveProfile for the profile members, FoldIndex without absence); go is held to this rule by its own provider tests until its context follows the declared members."
+    },
+    {
+      "id": "a-cell-with-no-expression",
+      "question": "What does the provider answer for a cell whose context carries no expression?",
+      "ruling": "Not ruled here. csharp, python, java and go pass the input through as the outcome (VALUE); node answers the identity only for a context that declares the identity authority (mechanic:identity.v1) and refuses any other with UNDECLARED_EXECUTION_MECHANIC, and the typed context carries no authority member in the others.",
+      "rationale": "The kernels disagree and no declaration settles whether an undeclared non-expression mechanic is an identity or a refusal; ruling it changes the provider's authority handling, not the cell outcome this suite compares.",
+      "evidence": "Measured on 2026-12-02 with each target's provider over a context whose configuration is null."
     }
   ],
   "vectors": [
@@ -43,19 +50,34 @@
       "steps": [
         {
           "input": {
-            "expression": {
-              "op": "literal",
-              "value": null
-            },
             "input": {
               "a": 1
             },
-            "root": {
-              "a": 1
+            "context": {
+              "graphId": "value-cell",
+              "cellId": "value-cell",
+              "cellExecutionId": "value-cell",
+              "rootExecutionId": "value-cell",
+              "providerProfileId": null,
+              "configuration": {
+                "binding": {
+                  "configuration": {
+                    "expression": {
+                      "op": "literal",
+                      "value": null
+                    }
+                  }
+                }
+              },
+              "rootInput": {
+                "a": 1
+              }
             }
           },
           "expected": {
-            "value": null
+            "value": {
+              "outcomeValue": null
+            }
           }
         }
       ]
@@ -66,20 +88,35 @@
       "steps": [
         {
           "input": {
-            "expression": {
-              "op": "path",
-              "from": "input",
-              "path": "missing"
-            },
             "input": {
               "a": 1
             },
-            "root": {
-              "a": 1
+            "context": {
+              "graphId": "value-cell",
+              "cellId": "value-cell",
+              "cellExecutionId": "value-cell",
+              "rootExecutionId": "value-cell",
+              "providerProfileId": null,
+              "configuration": {
+                "binding": {
+                  "configuration": {
+                    "expression": {
+                      "op": "path",
+                      "from": "input",
+                      "path": "missing"
+                    }
+                  }
+                }
+              },
+              "rootInput": {
+                "a": 1
+              }
             }
           },
           "expected": {
-            "value": null
+            "value": {
+              "outcomeValue": null
+            }
           }
         }
       ]
@@ -90,20 +127,35 @@
       "steps": [
         {
           "input": {
-            "expression": {
-              "op": "path",
-              "from": "root",
-              "path": "missing"
-            },
             "input": {
               "a": 1
             },
-            "root": {
-              "a": 1
+            "context": {
+              "graphId": "value-cell",
+              "cellId": "value-cell",
+              "cellExecutionId": "value-cell",
+              "rootExecutionId": "value-cell",
+              "providerProfileId": null,
+              "configuration": {
+                "binding": {
+                  "configuration": {
+                    "expression": {
+                      "op": "path",
+                      "from": "root",
+                      "path": "missing"
+                    }
+                  }
+                }
+              },
+              "rootInput": {
+                "a": 1
+              }
             }
           },
           "expected": {
-            "value": null
+            "value": {
+              "outcomeValue": null
+            }
           }
         }
       ]
@@ -114,30 +166,45 @@
       "steps": [
         {
           "input": {
-            "expression": {
-              "op": "if",
-              "when": {
-                "op": "literal",
-                "value": false
-              },
-              "then": {
-                "op": "literal",
-                "value": 1
-              },
-              "else": {
-                "op": "literal",
-                "value": null
-              }
-            },
             "input": {
               "a": 1
             },
-            "root": {
-              "a": 1
+            "context": {
+              "graphId": "value-cell",
+              "cellId": "value-cell",
+              "cellExecutionId": "value-cell",
+              "rootExecutionId": "value-cell",
+              "providerProfileId": null,
+              "configuration": {
+                "binding": {
+                  "configuration": {
+                    "expression": {
+                      "op": "if",
+                      "when": {
+                        "op": "literal",
+                        "value": false
+                      },
+                      "then": {
+                        "op": "literal",
+                        "value": 1
+                      },
+                      "else": {
+                        "op": "literal",
+                        "value": null
+                      }
+                    }
+                  }
+                }
+              },
+              "rootInput": {
+                "a": 1
+              }
             }
           },
           "expected": {
-            "value": null
+            "value": {
+              "outcomeValue": null
+            }
           }
         }
       ]
@@ -148,31 +215,46 @@
       "steps": [
         {
           "input": {
-            "expression": {
-              "op": "object",
-              "fields": {
-                "documents": {
-                  "op": "literal",
-                  "value": null
-                },
-                "carry": {
-                  "op": "path",
-                  "from": "input",
-                  "path": "a"
-                }
-              }
-            },
             "input": {
               "a": 1
             },
-            "root": {
-              "a": 1
+            "context": {
+              "graphId": "value-cell",
+              "cellId": "value-cell",
+              "cellExecutionId": "value-cell",
+              "rootExecutionId": "value-cell",
+              "providerProfileId": null,
+              "configuration": {
+                "binding": {
+                  "configuration": {
+                    "expression": {
+                      "op": "object",
+                      "fields": {
+                        "documents": {
+                          "op": "literal",
+                          "value": null
+                        },
+                        "carry": {
+                          "op": "path",
+                          "from": "input",
+                          "path": "a"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "rootInput": {
+                "a": 1
+              }
             }
           },
           "expected": {
             "value": {
-              "documents": null,
-              "carry": 1
+              "outcomeValue": {
+                "documents": null,
+                "carry": 1
+              }
             }
           }
         }
@@ -184,19 +266,34 @@
       "steps": [
         {
           "input": {
-            "expression": {
-              "op": "literal",
-              "value": "x"
-            },
             "input": {
               "a": 1
             },
-            "root": {
-              "a": 1
+            "context": {
+              "graphId": "value-cell",
+              "cellId": "value-cell",
+              "cellExecutionId": "value-cell",
+              "rootExecutionId": "value-cell",
+              "providerProfileId": null,
+              "configuration": {
+                "binding": {
+                  "configuration": {
+                    "expression": {
+                      "op": "literal",
+                      "value": "x"
+                    }
+                  }
+                }
+              },
+              "rootInput": {
+                "a": 1
+              }
             }
           },
           "expected": {
-            "value": "x"
+            "value": {
+              "outcomeValue": "x"
+            }
           }
         }
       ]
@@ -207,14 +304,27 @@
       "steps": [
         {
           "input": {
-            "expression": {
-              "op": "literal"
-            },
             "input": {
               "a": 1
             },
-            "root": {
-              "a": 1
+            "context": {
+              "graphId": "value-cell",
+              "cellId": "value-cell",
+              "cellExecutionId": "value-cell",
+              "rootExecutionId": "value-cell",
+              "providerProfileId": null,
+              "configuration": {
+                "binding": {
+                  "configuration": {
+                    "expression": {
+                      "op": "literal"
+                    }
+                  }
+                }
+              },
+              "rootInput": {
+                "a": 1
+              }
             }
           },
           "expected": {
@@ -222,6 +332,84 @@
           }
         }
       ]
+    },
+    {
+      "vectorId": "a-path-expression-in-the-configuration-reads-the-input",
+      "purpose": "A path expression that is the context's configuration itself answers the input's member.",
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "carrier": {
+                "value": 7
+              }
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:m",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "path",
+                "from": "input",
+                "path": "carrier.value"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": 7
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-decomposition-input-and-root-input-are-the-context-s",
+      "purpose": "An object expression over the context's decomposition input answers from it, not from the call's input.",
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "value": 99
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:m",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "object",
+                "fields": {
+                  "doubled": {
+                    "op": "path",
+                    "from": "input",
+                    "path": "value"
+                  }
+                }
+              },
+              "decompositionInput": {
+                "value": 2
+              },
+              "rootInput": {
+                "value": 2
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "doubled": 2
+              }
+            }
+          }
+        }
+      ]
     }
+  ],
+  "observe": [
+    "outcomeValue"
   ]
 }

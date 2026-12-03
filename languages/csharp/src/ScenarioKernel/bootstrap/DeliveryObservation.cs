@@ -28,16 +28,16 @@ public sealed class DeliveryObservation
     private bool opened;
     private bool closed;
 
-    private DeliveryObservation(bool sampled, bool framed, string? reference, IObservationChannel? channel)
+    private DeliveryObservation(bool sampled, bool framed, string? reference, Func<JsonObject, bool>? sink, IObservationChannel? channel)
     {
         Sampled = sampled;
         Framed = framed;
         Reference = reference;
         this.channel = channel;
-        if (sampled && channel is not null)
+        if (sink is not null)
             Observe = value =>
             {
-                if (channel.Record(value)) Interlocked.Increment(ref records);
+                if (sink(value)) Interlocked.Increment(ref records);
                 else Interlocked.Increment(ref dropped);
             };
     }
@@ -68,11 +68,23 @@ public sealed class DeliveryObservation
     /// <paramref name="channel"/>, whether the process default or its own
     /// member sampled it; only the member frames it.
     /// </summary>
-    public static DeliveryObservation Admit(JsonObject envelope, bool processObservation, IObservationChannel? channel)
+    public static DeliveryObservation Admit(JsonObject envelope, bool processObservation, IObservationChannel? channel) =>
+        Admit(envelope, processObservation, channel is null ? null : channel.Record, channel);
+
+    /// <summary>
+    /// The admission decision. <paramref name="processSink"/> records the process
+    /// default's records; <paramref name="channel"/> takes an explicitly sampled
+    /// delivery's records and frames. A record sink answers false when the full
+    /// queue refused it.
+    /// </summary>
+    public static DeliveryObservation Admit(
+        JsonObject envelope, bool processObservation, Func<JsonObject, bool>? processSink, IObservationChannel? channel)
     {
         var decision = Decision(envelope, processObservation);
-        return new DeliveryObservation(
-            decision["sampled"]!.GetValue<bool>(), decision["framed"]!.GetValue<bool>(), decision["ref"]?.GetValue<string>(), channel);
+        var sampled = decision["sampled"]!.GetValue<bool>();
+        var framed = decision["framed"]!.GetValue<bool>();
+        var sink = !sampled ? null : framed ? (channel is null ? null : channel.Record) : processSink;
+        return new DeliveryObservation(sampled, framed, decision["ref"]?.GetValue<string>(), sink, channel);
     }
 
     /// <summary>

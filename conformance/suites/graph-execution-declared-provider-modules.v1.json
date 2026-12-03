@@ -1,0 +1,145 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/graph-execution-declared-provider-modules.v1",
+  "operation": "sda-kernel-graph-execution-declared-providers.v1",
+  "subject": {
+    "meaning": "The carrier entry of sda-semantic-execution-graph-execution-port.v1 with the plan's providers declared in configuration.providers as per-language host modules (no host callback): the for-each parity plan completes with the fixture's outcome and observed path digest on every target that can resolve a declared module.",
+    "authority": [
+      "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json",
+      "docs/decisions/0019-the-profile-schema-is-the-architecture-boundary.md"
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "observe": [
+    "disposition",
+    "outcome",
+    "observedPathDigest"
+  ],
+  "documents": {
+    "for-each-parity": {
+      "file": "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "one-entry-per-profile-and-language",
+      "question": "The native tests declared each target's own entries (python module and export, csharp type and method, node module and export). How does one vector hold them?",
+      "ruling": "One configuration per target language under the target's name in the step's input, each holding that language's configuration.providers; each binding selects its own (declared-provider-merge.v1, decision one-configuration-per-target-language). The modules are the repository's fixture modules (conformance/execution-graph/providers).",
+      "rationale": "graph-execution.v1 decision declared-provider-modules-stay-native: the module is per-language data (G6). Listing every language's entry for one profile in one providers array is refused PROVIDER_AUTHORITY_DUPLICATE by csharp, node and python (measured 2026-12-02), so the per-language selection belongs to the step's input, not to the array.",
+      "evidence": "python test_carrier_callable_entry_resolves_providers_declared_in_the_configuration; csharp SemanticExecutionGraphExecutionProviderTests.Carrier_callable_entry_forwards_the_observation_sink (ParityGraphProviders); node parity-providers.node.mjs."
+    },
+    {
+      "id": "java-and-go-resolve-through-a-host-callback",
+      "question": "java and go have no configuration.providers module entry.",
+      "ruling": "They declare no variant here: a java provider is a host class compiled from source (protocol-fixture-module-variants.v1) and a go provider a registered func. They are not embodied until their kernels resolve a declared module.",
+      "rationale": "A provider the kernel cannot resolve from its profile is the host's: ADR-0016."
+    },
+    {
+      "id": "the-configuration-carries-the-root-and-the-host-root-is-the-repository",
+      "question": "Where do the root execution id and the module root go?",
+      "ruling": "Each language's configuration carries rootExecutionId beside its providers, as the native tests declared it, and the call's context is the host root (sdaRoot, the repository) the relative module paths resolve against. The operation is its own (sda-kernel-graph-execution-declared-providers.v1) because each binding selects its language's configuration from the step's input, which graph-execution.v1's binding does not.",
+      "rationale": "One entry per language selected by the binding keeps the per-language data in the vector."
+    },
+    {
+      "id": "csharp-and-java-await-the-compiled-variants",
+      "question": "Are csharp and java embodied?",
+      "ruling": "Not yet: their providers are host classes compiled from source (protocol-fixture-module-variants.v1 describes the variant), and their bridges do not yet compile a vector's variants, so the suite binds node and python; csharp's native ParityGraphProviders and java's remain the evidence for them.",
+      "rationale": "A bridge that compiles a vector's own source is the remaining piece for the compiled languages."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "the-parity-plan-completes-through-declared-provider-modules",
+      "purpose": "The for-each parity plan, its fold body and compare providers declared as modules, completes with the fixture's outcome and observed path digest.",
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "node": {
+                "rootExecutionId": {
+                  "$document": "for-each-parity",
+                  "path": "rootExecutionId"
+                },
+                "providers": [
+                  {
+                    "providerProfileId": "provider:parity.fold:body",
+                    "module": "conformance/execution-graph/providers/parity-providers.node.mjs",
+                    "export": "foldBody"
+                  },
+                  {
+                    "providerProfileId": "provider:parity.compare",
+                    "module": "conformance/execution-graph/providers/parity-providers.node.mjs",
+                    "export": "compare"
+                  }
+                ]
+              },
+              "python": {
+                "rootExecutionId": {
+                  "$document": "for-each-parity",
+                  "path": "rootExecutionId"
+                },
+                "providers": [
+                  {
+                    "providerProfileId": "provider:parity.fold:body",
+                    "module": "conformance/execution-graph/providers/parity_providers.py",
+                    "export": "fold_body"
+                  },
+                  {
+                    "providerProfileId": "provider:parity.compare",
+                    "module": "conformance/execution-graph/providers/parity_providers.py",
+                    "export": "compare"
+                  }
+                ]
+              },
+              "csharp": {
+                "rootExecutionId": {
+                  "$document": "for-each-parity",
+                  "path": "rootExecutionId"
+                },
+                "providers": [
+                  {
+                    "providerProfileId": "provider:parity.fold:body",
+                    "type": "ScenarioKernel.ConformanceTests.ParityGraphProviders",
+                    "method": "FoldBody"
+                  },
+                  {
+                    "providerProfileId": "provider:parity.compare",
+                    "type": "ScenarioKernel.ConformanceTests.ParityGraphProviders",
+                    "method": "Compare"
+                  }
+                ]
+              }
+            },
+            "input": {
+              "plan": {
+                "$document": "for-each-parity",
+                "path": "plan"
+              },
+              "input": {
+                "$document": "for-each-parity",
+                "path": "input"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "passed": true,
+                "cases": [
+                  "alpha",
+                  "beta",
+                  "gamma"
+                ]
+              },
+              "observedPathDigest": "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

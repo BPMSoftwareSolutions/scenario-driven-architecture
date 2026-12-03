@@ -14,9 +14,9 @@ import (
 
 // GraphProviderOutcome is the only provider-to-scheduler routing envelope.
 type GraphProviderOutcome struct {
-	OutcomeValue   any
-	OutcomeVariant string
-	Disposition    string
+	OutcomeValue   any    `json:"outcomeValue"`
+	OutcomeVariant string `json:"outcomeVariant"`
+	Disposition    string `json:"disposition"`
 }
 
 type GraphExecutionContext struct {

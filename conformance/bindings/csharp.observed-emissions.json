@@ -186,6 +186,54 @@
           "path": "testimony"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-observation-frames.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "ScenarioKernel.Bootstrap.DeliveryObservation",
+      "providerExport": "Admit",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "envelope"
+        },
+        {
+          "from": "configuration",
+          "path": "processObservation"
+        },
+        {
+          "declared": {
+            "from": "configuration",
+            "path": "processSink"
+          }
+        },
+        {
+          "declared": {
+            "from": "configuration",
+            "path": "channel"
+          }
+        }
+      ],
+      "members": {
+        "open": {
+          "member": "Open",
+          "arguments": []
+        },
+        "close": {
+          "member": "Close",
+          "arguments": []
+        },
+        "observe": {
+          "member": "Observe.Invoke",
+          "arguments": [
+            {
+              "from": "input",
+              "path": "record"
+            }
+          ]
+        }
+      }
     }
   ]
 }

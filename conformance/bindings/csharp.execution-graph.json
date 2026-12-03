@@ -50,22 +50,54 @@
       ]
     },
     {
-      "providerProfileId": "sda-kernel-value-graph-cell-outcome.v1",
-      "effectClassification": "pure",
-      "providerModule": "ScenarioKernel.Adapters.Graph.SemanticExecutionGraphMechanicProvider",
-      "providerExport": "ValueCellOutcome",
+      "providerProfileId": "sda-kernel-graph-execution-context-effect.v1",
+      "effectClassification": "effect",
+      "factory": true,
+      "construct": true,
+      "providerModule": "ScenarioKernel.Adapters.Graph.GraphExecutionContext",
+      "providerExport": "GraphExecutionContext",
+      "factoryArguments": [
+        {
+          "typed": {
+            "from": "input",
+            "path": "context"
+          }
+        }
+      ],
+      "invoke": "InvokePhysicalEffectAsync",
       "arguments": [
         {
           "from": "input",
-          "path": "expression"
+          "path": "requested"
         },
+        {
+          "declared": {
+            "from": "input",
+            "path": "effect"
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-value-graph-cell-outcome.v1",
+      "effectClassification": "pure",
+      "factory": true,
+      "providerModule": "ScenarioKernel.Adapters.Graph.SemanticExecutionGraphMechanicProvider",
+      "providerExport": "CreateMechanicProvider",
+      "factoryArguments": [],
+      "arguments": [
         {
           "from": "input",
           "path": "input"
         },
         {
-          "from": "input",
-          "path": "root"
+          "typed": {
+            "from": "input",
+            "path": "context"
+          }
+        },
+        {
+          "cancellation": "live"
         }
       ]
     }

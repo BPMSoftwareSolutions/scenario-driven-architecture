@@ -632,6 +632,20 @@ public final class ConformanceBridge {
         StubMap(Map<String, Collaborator> stubs) { this.stubs = stubs; }
     }
 
+    /** A typed value declared as data: it becomes the native value of the parameter's own type, component by component. */
+    private static final class TypedSpec {
+        final Object value;
+        TypedSpec(Object value) { this.value = value; }
+    }
+
+    // The value in the parameter's record type, each declared member converted to its component's type
+    // and an omitted one taking its type's default; null when the parameter is not a record of such members.
+    private static Object typedFor(TypedSpec typed, Class<?> parameter) {
+        if (!parameter.isRecord() || !(typed.value instanceof Map<?, ?>)) return null;
+        Object built = convert(typed.value, parameter);
+        return parameter.isInstance(built) ? built : null;
+    }
+
     /** An options bag of member arguments: it becomes a record of the parameter's record type. */
     private static final class ObjectSpec {
         final Map<String, Object> members;
@@ -987,6 +1001,13 @@ public final class ConformanceBridge {
             List<Object> arguments = declared == null
                 ? argumentsOf((List<Object>) operation.get("arguments"), request, "input", operation, collaborators)
                 : argumentsOf(declared.get("arguments") == null ? List.of() : (List<Object>) declared.get("arguments"), request, null, operation, collaborators);
+            // A dotted member reads each segment but the last (a field, or a method that takes nothing) and calls the last.
+            String[] segments = member.split("[.]");
+            for (int segment = 0; segment < segments.length - 1; segment++) {
+                if (target == null) throw new Fault("MEMBER_NOT_CALLABLE", operationId + ": " + segments[segment] + " of null");
+                target = callOrRead(target.getClass(), target, segments[segment], List.of(), operationId, false);
+            }
+            member = segments[segments.length - 1];
             if (target == null) throw new Fault("MEMBER_NOT_CALLABLE", operationId + ": " + member + " of null");
             return callOrRead(target.getClass(), target, member, arguments, operationId, pure);
         }
@@ -1127,6 +1148,12 @@ public final class ConformanceBridge {
 
     // Calls the named method of the type (or of the target), or its constructor when no name is given.
     private static Object call(Class<?> type, Object target, String export, List<Object> declared, String operationId, boolean pure) throws Throwable {
+        // A typed value as the only argument of a construction is the construction itself.
+        if (export == null && declared.size() == 1 && declared.get(0) instanceof TypedSpec sole) {
+            Object built = typedFor(sole, type);
+            if (built == null) throw new Fault("ARGUMENT_NOT_CONVERTIBLE", operationId + ": typed argument 0 to " + type.getSimpleName());
+            return built;
+        }
         List<Executable> candidates = new ArrayList<>();
         if (export == null) for (Constructor<?> constructor : type.getConstructors()) candidates.add(constructor);
         else candidates.addAll(methods(type, export));
@@ -1146,9 +1173,10 @@ public final class ConformanceBridge {
                     : given instanceof CancellationToken token ? cancellationFor(token, parameter)
                     : given instanceof StubMap map ? stubMapFor(map, executable.getGenericParameterTypes()[index])
                     : given instanceof ObjectSpec spec ? recordFor(spec, parameter)
+                    : given instanceof TypedSpec typed ? typedFor(typed, parameter)
                     : given instanceof Collaborator collaborator ? proxyFor(collaborator, parameter)
                     : convert(given, parameter);
-                if ((given instanceof Collaborator || given instanceof CancellationToken || given instanceof StubMap || given instanceof ObjectSpec) && argument == null) {
+                if ((given instanceof Collaborator || given instanceof CancellationToken || given instanceof StubMap || given instanceof ObjectSpec || given instanceof TypedSpec) && argument == null) {
                     fits = false;
                     last = new Fault("ARGUMENT_NOT_CONVERTIBLE", operationId + ": " + (given instanceof Collaborator collaborator ? collaborator.kind + " " + collaborator.id : given instanceof StubMap ? "stubs" : given instanceof ObjectSpec ? "object" : "cancellation") + " as argument " + index + " to " + parameter.getSimpleName());
                     break;
@@ -1241,6 +1269,16 @@ public final class ConformanceBridge {
             Map<String, Object> spec = (Map<String, Object>) item;
             if (spec.get("stub") instanceof Map<?, ?> stub) {
                 values.add(stubOf((Map<String, Object>) stub, request, collaborators));
+                continue;
+            }
+            if (spec.get("declared") instanceof Map<?, ?> declaredSelection) {
+                // A collaborator the suite declares as data: the selected member is itself an argument.
+                Object chosen = select(request.get((String) declaredSelection.get("from")), (String) declaredSelection.get("path"));
+                values.addAll(argumentsOf(List.of(chosen), request, null, operation, collaborators));
+                continue;
+            }
+            if (spec.get("typed") instanceof Map<?, ?> typedSelection) {
+                values.add(new TypedSpec(copy(select(request.get((String) typedSelection.get("from")), (String) typedSelection.get("path")))));
                 continue;
             }
             if (spec.get("object") instanceof Map<?, ?> object) {

@@ -14,22 +14,10 @@ from scenario_kernel.adapters import (
 from scenario_kernel.platform.execution_graph import GraphExecutionContext
 
 
-def test_pure_mechanic_provider_evaluates_scheduler_shaped_cells() -> None:
+def test_pure_mechanic_provider_passes_a_cell_with_no_configuration_through() -> None:
+    # The path and object expressions are held by value-graph-cell-outcome.v1; the identity cell is a divergence
+    # that suite records (node refuses an undeclared mechanic), so it stays a guard here.
     provider = create_mechanic_provider()
-    read = provider(
-        {"carrier": {"value": 7}},
-        GraphExecutionContext("g", "cell:path", "e", "re", None, {"op": "path", "from": "input", "path": "carrier.value"}),
-    )
-    assert read["outcomeValue"] == 7  # type: ignore[index]
-    built = provider(
-        {"value": 2},
-        GraphExecutionContext(
-            "g", "cell:object", "e", "re", None,
-            {"op": "object", "fields": {"doubled": {"op": "path", "from": "input", "path": "value"}}},
-            decomposition_input={"value": 2}, root_input={"value": 2},
-        ),
-    )
-    assert built["outcomeValue"] == {"doubled": 2}  # type: ignore[index]
     identity = provider({"kept": True}, GraphExecutionContext("g", "cell:identity", "e", "re", None, None))
     assert identity["outcomeValue"] == {"kept": True}  # type: ignore[index]
 
@@ -72,30 +60,6 @@ def test_declared_read_provider_executes_a_statement_declared_in_the_cell_bindin
         raise AssertionError("expected DECLARED_READ_STATEMENT_MISSING")
     except RuntimeError as error:
         assert "DECLARED_READ_STATEMENT_MISSING" in str(error)
-
-
-def test_carrier_callable_entry_resolves_providers_declared_in_the_configuration() -> None:
-    repository_root = Path(__file__).resolve().parents[4]
-    fixture = json.loads((
-        repository_root / "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
-    ).read_text())
-    configuration = {
-        "rootExecutionId": fixture["rootExecutionId"],
-        "providers": [
-            {"providerProfileId": "provider:parity.fold:body", "module": "conformance/execution-graph/providers/parity_providers.py", "export": "fold_body"},
-            {"providerProfileId": "provider:parity.compare", "module": "conformance/execution-graph/providers/parity_providers.py", "export": "compare"},
-        ],
-    }
-
-    result = execute_semantic_execution_graph(
-        configuration,
-        {"plan": fixture["plan"], "input": fixture["input"]},
-        {"sdaRoot": str(repository_root)},
-    )
-
-    assert result["disposition"] == "completed"
-    assert result["outcome"] == {"passed": True, "cases": ["alpha", "beta", "gamma"]}
-    assert result["observedPathDigest"] == "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
 
 
 def test_carrier_entry_forwards_the_observation_sink() -> None:

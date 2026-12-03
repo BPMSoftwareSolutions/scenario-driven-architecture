@@ -43,14 +43,16 @@ public sealed record GraphExecutionContext(
     string? PrimitiveProfileId,
     JsonNode? DecompositionInput,
     int? FoldIndex = null,
-    JsonNode? RootInput = null)
+    JsonNode? RootInput = null,
+    string? Altitude = null)
 {
     public async ValueTask<JsonNode?> InvokePhysicalEffectAsync(
         string requestedPrimitiveProfileId,
         Func<CancellationToken, ValueTask<JsonNode?>> effect,
         CancellationToken cancellationToken = default)
     {
-        if (ProviderProfileId is null || !string.Equals(PrimitiveProfileId, requestedPrimitiveProfileId, StringComparison.Ordinal))
+        if (Altitude != "physical" || ProviderProfileId is null
+            || !string.Equals(PrimitiveProfileId, requestedPrimitiveProfileId, StringComparison.Ordinal))
             throw new InvalidOperationException($"UNDECLARED_PHYSICAL_EFFECT: '{requestedPrimitiveProfileId}'");
         return await effect(cancellationToken);
     }
@@ -1580,7 +1582,7 @@ public sealed class SemanticExecutionGraphScheduler
         var context = new GraphExecutionContext(
             Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
             execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>(),
-            decompositionInput?.DeepClone(), RootInput: scenarioRoot?.DeepClone());
+            decompositionInput?.DeepClone(), RootInput: scenarioRoot?.DeepClone(), Altitude: cell["altitude"]?.GetValue<string>());
         return new PreparedCell(cell, executionId, profile, invocationInput, provider, context, null);
     }
 
@@ -1661,7 +1663,8 @@ public sealed class SemanticExecutionGraphScheduler
                 return (new GraphProviderOutcome(input?.DeepClone(), "INPUT_REJECTED", "rejected"), null);
             var context = new GraphExecutionContext(
                 Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
-                configuration, execution["primitiveProfileId"]?.GetValue<string>(), null, index, scenarioRoot?.DeepClone());
+                configuration, execution["primitiveProfileId"]?.GetValue<string>(), null, index, scenarioRoot?.DeepClone(),
+                cell["altitude"]?.GetValue<string>());
             var raw = await provider(array[index]?.DeepClone(), context, cancellationToken);
             results.Add(raw.OutcomeValue?.DeepClone());
         }

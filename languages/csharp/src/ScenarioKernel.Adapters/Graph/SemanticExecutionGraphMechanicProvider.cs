@@ -22,24 +22,6 @@ public static class SemanticExecutionGraphMechanicProvider
             ValueTask.FromResult(Evaluate(input, context, occurrenceByCell));
     }
 
-    /// <summary>
-    /// The value one value-graph cell answers for its declared expression, over
-    /// the cell's input and the root input: the provider the scheduler invokes,
-    /// called once on a fresh cell whose binding carries the expression as a
-    /// realized graph binds an authority transformation. The JSON boundary of a
-    /// value-graph cell's outcome (conformance/suites/value-graph-cell-outcome.v1.json).
-    /// </summary>
-    public static JsonNode? ValueCellOutcome(JsonNode? expression, JsonNode? input, JsonNode? root)
-    {
-        var configuration = new JsonObject
-        {
-            ["binding"] = new JsonObject { ["configuration"] = new JsonObject { ["expression"] = expression?.DeepClone() } }
-        };
-        var context = new GraphExecutionContext(
-            "value-cell", "value-cell", "value-cell", "value-cell", null, configuration, null, null, RootInput: root?.DeepClone());
-        return Evaluate(input?.DeepClone(), context, new Dictionary<string, int>(StringComparer.Ordinal)).OutcomeValue;
-    }
-
     private static GraphProviderOutcome Evaluate(
         JsonNode? input,
         GraphExecutionContext context,

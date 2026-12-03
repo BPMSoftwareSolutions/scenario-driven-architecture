@@ -343,6 +343,47 @@
           }
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-factory-collaborators.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "System.Collections.Generic.Comparer`1[[System.Object]]",
+      "providerExport": "Create",
+      "factoryArguments": [
+        {
+          "declared": {
+            "from": "configuration",
+            "path": "collaborator"
+          }
+        }
+      ],
+      "invoke": "Compare",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "left"
+        },
+        {
+          "from": "input",
+          "path": "right"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-typed-context.v1",
+      "effectClassification": "observation",
+      "construct": true,
+      "providerModule": "ScenarioKernel.Adapters.Graph.GraphExecutionContext",
+      "providerExport": "GraphExecutionContext",
+      "arguments": [
+        {
+          "typed": {
+            "from": "input",
+            "path": "context"
+          }
+        }
+      ]
     }
   ]
 }
