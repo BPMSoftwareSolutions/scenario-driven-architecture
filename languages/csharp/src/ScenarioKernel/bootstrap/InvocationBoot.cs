@@ -36,7 +36,8 @@ public static class InvocationBoot
         DeclaredChangeExecution? executeDeclaredChange = null,
         Action<JsonObject>? onTestimony = null,
         string? rootExecutionId = null,
-        string? providerAuthorityPath = null)
+        string? providerAuthorityPath = null,
+        Func<DateTimeOffset>? wallClock = null)
     {
         var authoritiesFrom = dataAccess.AssembledAuthorities.Count;
 
@@ -52,12 +53,12 @@ public static class InvocationBoot
                 ["observationType"] = "delivery-phase",
                 ["phase"] = phase,
                 ["status"] = status,
-                ["observedAt"] = KernelObservation.Timestamp()
+                ["observedAt"] = KernelObservation.Timestamp(wallClock)
             };
             if (durationMilliseconds is not null) record["durationMilliseconds"] = durationMilliseconds;
             // A phase carries the envelope's occurredAt from its own observed-at
             // instant, as every kernel stamps it; it maps to no kind.
-            Observe(ExecutionFactEnvelope.Stamp(record));
+            Observe(ExecutionFactEnvelope.Stamp(record, wallClock));
         }
 
         async Task<T> MeasureAsync<T>(string name, Func<Task<T>> work)
@@ -81,7 +82,7 @@ public static class InvocationBoot
                 // their own declared observation event.
                 var code = error is KernelEntry.CarrierError carrier ? carrier.Code
                     : GraphObservationFailures.CodeFrom(error.Message);
-                Observe(ExecutionFactEnvelope.Stamp(GraphObservationFailures.Record(name, code, error.Message)));
+                Observe(ExecutionFactEnvelope.Stamp(GraphObservationFailures.Record(name, code, error.Message, wallClock: wallClock), wallClock));
                 throw;
             }
         }
@@ -212,9 +213,9 @@ public static class InvocationBoot
                 captured["plan"] = stateObject.DeepClone();
                 if (instanceRootExecutionId is null)
                     instanceRootExecutionId = "execution:" + plannedGraph["graphId"]?.GetValue<string>();
-                try { TryEmitRootAdmissionFacts(stateObject, Observe, rootExecutionId, trustedDecision); }
+                try { TryEmitRootAdmissionFacts(stateObject, Observe, rootExecutionId, trustedDecision, wallClock); }
                 catch { /* Admission observation is not execution authority. */ }
-                try { TryEmitExecutionGraphCaptured(stateObject, Observe, rootExecutionId); }
+                try { TryEmitExecutionGraphCaptured(stateObject, Observe, rootExecutionId, wallClock); }
                 catch { /* Plan observation is not execution authority. */ }
                 if (onPlan is not null && stateObject["canonicalGraph"] is JsonObject canonicalGraph)
                 {
@@ -274,7 +275,7 @@ public static class InvocationBoot
         var observationSink = onTestimony
             ?? (observing && selectedAltitudes is not null
                 ? KernelObservation.CreateTestimonySink(
-                    selectedAltitudes, planAltitudeByCellId, () => coversAllAltitudes, Observe)
+                    selectedAltitudes, planAltitudeByCellId, () => coversAllAltitudes, Observe, wallClock)
                 : null);
         var hostBindings = new KernelHostBindings
         {
@@ -519,7 +520,7 @@ public static class InvocationBoot
         var returnFact = ExecutionFactEnvelope.OutcomeReturnedFact(outcome, instanceRootExecutionId);
         if (returnFact is not null)
         {
-            try { Observe(ExecutionFactEnvelope.Stamp(returnFact)); }
+            try { Observe(ExecutionFactEnvelope.Stamp(returnFact, wallClock)); }
             catch { /* Observation is not execution authority. */ }
         }
         return new JsonObject
@@ -730,12 +731,12 @@ public static class InvocationBoot
     /// </summary>
     public static bool TryEmitRootAdmissionFacts(
         JsonObject planState, Action<JsonObject> observe, string? rootExecutionId = null,
-        JsonObject? trustedDecision = null)
+        JsonObject? trustedDecision = null, Func<DateTimeOffset>? wallClock = null)
     {
         if (planState["canonicalGraph"] is not JsonObject canonicalGraph) return false;
         var facts = RootAdmissionFacts(canonicalGraph, rootExecutionId, trustedDecision);
         if (facts.Count == 0) return false;
-        foreach (var fact in facts) observe(ExecutionFactEnvelope.Stamp(fact!.AsObject()));
+        foreach (var fact in facts) observe(ExecutionFactEnvelope.Stamp(fact!.AsObject(), wallClock));
         return true;
     }
 
@@ -785,7 +786,8 @@ public static class InvocationBoot
     /// provider bindings, credential locators and invocation input stay out of
     /// the record; only the closed projection travels the observation channel.
     /// </summary>
-    public static bool TryEmitExecutionGraphCaptured(JsonObject planState, Action<JsonObject> observe, string? rootExecutionId = null)
+    public static bool TryEmitExecutionGraphCaptured(
+        JsonObject planState, Action<JsonObject> observe, string? rootExecutionId = null, Func<DateTimeOffset>? wallClock = null)
     {
         if (planState["canonicalGraph"] is not JsonObject canonicalGraph) return false;
         if (planState["canonicalGraphDigest"]?.GetValue<string>() is not { Length: > 0 } canonicalGraphDigest) return false;
@@ -797,7 +799,7 @@ public static class InvocationBoot
         record["rootExecutionId"] = string.IsNullOrEmpty(rootExecutionId)
             ? "execution:" + canonicalGraph["graphId"]?.GetValue<string>()
             : rootExecutionId;
-        observe(ExecutionFactEnvelope.Stamp(record));
+        observe(ExecutionFactEnvelope.Stamp(record, wallClock));
         return true;
     }
 

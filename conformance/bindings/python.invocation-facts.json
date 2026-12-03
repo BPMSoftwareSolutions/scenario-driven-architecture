@@ -11,6 +11,14 @@
         {
           "from": "input",
           "path": "fact"
+        },
+        {
+          "clock": {
+            "instants": {
+              "from": "configuration",
+              "path": "clock.instants"
+            }
+          }
         }
       ]
     },

@@ -295,6 +295,45 @@
           }
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-factory-collaborators.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "globalThis",
+      "providerExport": "Object",
+      "factoryArguments": [
+        {
+          "declared": {
+            "from": "configuration",
+            "path": "collaborator"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "left"
+        },
+        {
+          "from": "input",
+          "path": "right"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-typed-context.v1",
+      "effectClassification": "observation",
+      "providerModule": "globalThis",
+      "providerExport": "Object",
+      "arguments": [
+        {
+          "typed": {
+            "from": "input",
+            "path": "context"
+          }
+        }
+      ]
     }
   ]
 }

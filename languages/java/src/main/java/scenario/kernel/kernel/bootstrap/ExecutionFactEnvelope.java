@@ -55,6 +55,11 @@ public final class ExecutionFactEnvelope {
      * a lane-only consumer can explain the failure.
      */
     public static Map<String, Object> failureTestimonyRecord(String phase, String failureMessage) {
+        return failureTestimonyRecord(phase, failureMessage, null);
+    }
+
+    /** The same record observed at the host clock's reading ({@code null}: the process's own wall clock, KV-006 debt). */
+    public static Map<String, Object> failureTestimonyRecord(String phase, String failureMessage, java.time.Clock clock) {
         String message = failureMessage == null ? "" : failureMessage;
         java.util.regex.Matcher code = FAILURE_CODE.matcher(message);
         Map<String, Object> record = new LinkedHashMap<>();
@@ -64,7 +69,7 @@ public final class ExecutionFactEnvelope {
         record.put("failureMessage", message.length() > FAILURE_MESSAGE_CHARACTER_BOUND
             ? message.substring(0, FAILURE_MESSAGE_CHARACTER_BOUND - 1) + "…" : message);
         record.put("disposition", "failed");
-        record.put("observedAt", KernelObservation.timestamp());
+        record.put("observedAt", KernelObservation.timestamp(clock));
         return record;
     }
 
@@ -130,6 +135,11 @@ public final class ExecutionFactEnvelope {
      * {@code occurredAt}.
      */
     public static Map<String, Object> stamp(Map<String, Object> fact) {
+        return stamp(fact, null);
+    }
+
+    /** The same stamp reading the host clock where the fact holds no instant ({@code null}: the process's own wall clock, KV-006 debt). */
+    public static Map<String, Object> stamp(Map<String, Object> fact, java.time.Clock clock) {
         Map<String, Object> stamped = new LinkedHashMap<>(fact);
         String kind = kindOf(recordType(stamped));
         if (kind != null) stamped.put("kind", kind);
@@ -137,7 +147,7 @@ public final class ExecutionFactEnvelope {
             Object observedAt = stamped.get("observedAt");
             stamped.put("occurredAt", observedAt instanceof String instant && !instant.isEmpty()
                 ? instant
-                : KernelObservation.timestamp());
+                : KernelObservation.timestamp(clock));
         }
         return stamped;
     }
@@ -225,6 +235,13 @@ public final class ExecutionFactEnvelope {
     public static Map<String, Object> nestedCapabilityAdmission(
         String capabilityId, String namespaceId, String scenarioId, Map<String, Object> invokingCell
     ) {
+        return nestedCapabilityAdmission(capabilityId, namespaceId, scenarioId, invokingCell, null);
+    }
+
+    /** The same admission observed at the host clock's reading ({@code null}: the process's own wall clock, KV-006 debt). */
+    public static Map<String, Object> nestedCapabilityAdmission(
+        String capabilityId, String namespaceId, String scenarioId, Map<String, Object> invokingCell, java.time.Clock clock
+    ) {
         if (invokingCell == null || !(invokingCell.get("cellExecutionId") instanceof String cellExecutionId)
             || cellExecutionId.isEmpty()) return null;
         Map<String, Object> admission = new LinkedHashMap<>();
@@ -234,10 +251,10 @@ public final class ExecutionFactEnvelope {
         admission.put("parentRootExecutionId", invokingCell.get("rootExecutionId"));
         admission.put("invokingCellId", invokingCell.get("cellId"));
         admission.put("invokingCellExecutionId", cellExecutionId);
-        admission.put("observedAt", KernelObservation.timestamp());
+        admission.put("observedAt", KernelObservation.timestamp(clock));
         if (namespaceId != null) admission.put("namespaceId", namespaceId);
         if (scenarioId != null) admission.put("scenarioId", scenarioId);
-        return stamp(admission);
+        return stamp(admission, clock);
     }
 
     public static Map<String, Object> outcomeReturnedRecord(Object result, Object rootExecutionId) {

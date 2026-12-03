@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from collections.abc import Callable
 from datetime import datetime, timezone
 
 from ..contracts import Scenario, ScenarioExecution
@@ -61,12 +62,16 @@ class ScenarioKernel:
         executor: SemanticExecutor,
         dispositions: DispositionResolver,
         observer: ExecutionObserver,
+        clock: Callable[[], str] | None = None,
     ) -> None:
         self._contracts = contracts
         self._authority_resolver = authority_resolver
         self._executor = executor
         self._dispositions = dispositions
         self._observer = observer
+        # The host's clock: a callable answering an RFC 3339 instant. Absent, the
+        # process's own wall clock is read (KV-006 debt).
+        self._clock = clock if clock is not None else lambda: datetime.now(timezone.utc).isoformat()
 
     async def execute(self, scenario: Scenario, options: ExecuteOptions) -> ScenarioExecution:
         def observe(step_id: str, sequence: int, status: str) -> None:
@@ -79,7 +84,7 @@ class ScenarioKernel:
                     step_id=step_id,
                     sequence=sequence,
                     status=status,
-                    observed_at=datetime.now(timezone.utc).isoformat(),
+                    observed_at=self._clock(),
                 )
             )
 

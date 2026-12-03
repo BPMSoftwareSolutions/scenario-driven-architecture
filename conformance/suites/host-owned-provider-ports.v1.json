@@ -1,43 +1,10 @@
 {
   "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
-  "suiteId": "conformance/owed/host-owned-provider-ports.v1",
+  "suiteId": "conformance/suites/host-owned-provider-ports.v1",
   "operation": "sda-kernel-provider-registry.v1",
-  "owedBy": [
-    {
-      "document": "governance/kernel-violation-ledger.v1.json",
-      "entry": "KV-003"
-    },
-    {
-      "document": "governance/kernel-violation-ledger.v1.json",
-      "entry": "KV-004"
-    },
-    {
-      "document": "governance/kernel-violation-ledger.v1.json",
-      "entry": "KV-005"
-    },
-    {
-      "document": "governance/kernel-violation-ledger.v1.json",
-      "entry": "KV-006"
-    },
-    {
-      "document": "governance/kernel-violation-ledger.v1.json",
-      "entry": "KV-007"
-    },
-    {
-      "document": "governance/kernel-violation-ledger.v1.json",
-      "entry": "KV-008"
-    },
-    {
-      "document": "governance/kernel-violation-ledger.v1.json",
-      "entry": "KV-011"
-    },
-    {
-      "document": "docs/request-contract-driven-conformance-suite.md"
-    }
-  ],
   "subject": {
     "meaning": "The host owns every provider family the violation ledger records (ADR-0016, ADR-0018, ADR-0019): HTTP and external observation (KV-003), filesystem and repository effects (KV-004), credential custody (KV-005), process and argument reading (KV-006), the node platform providers (KV-007) and tooling (KV-008). So no built-in registry holds their ports or scheduler profiles (KV-011), and a host authority that declares one adds it instead of colliding with a built-in entry (PROVIDER_AUTHORITY_DUPLICATE). Each vector's host authority declares one such entry and the merge must admit it.",
-    "note": "The registry merge is the kernel's (provider-registry.v1); which entries are host-owned is the ledger's, each entry taken from a built-in registry entry whose module the ledger lists. A vector a target meets today is one its registry never held; the suite is owed while any target still holds one.",
+    "note": "The registry merge is the kernel's (provider-registry.v1); which entries are host-owned is the ledger's, each entry taken from a built-in registry entry whose module the ledger lists. The reference host ships its own default declarations as a host provider authority next to each built-in registry; the kernel never merges it implicitly.",
     "authority": [
       "governance/kernel-violation-ledger.v1.json",
       "docs/decisions/0016-provider-profile-and-generic-resolver-are-the-boundary.md",

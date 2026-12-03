@@ -192,7 +192,9 @@ public final class KernelInstallConformanceSuite {
             }
             Map<String, Object> boot = KernelInstall.readJsonObject(root.resolve(KernelInstall.BOOT_CONFIGURATION_NAME));
             assertEquals(".", boot.get("sdaRoot"), "the installed kernel's root is its install root");
-            check(!boot.containsKey("providerAuthorityPath"), "nothing is bound unless the host names its authority");
+            assertEquals(KernelInstall.REFERENCE_HOST_AUTHORITY, boot.get("providerAuthorityPath"),
+                "the host-owned ports are bound through the reference host's authority unless the host names its own");
+            check(Files.isRegularFile(root.resolve(string(boot.get("providerAuthorityPath")))), "the reference host authority is staged");
             Conformance.assertJson(List.of("-cp", KernelInstall.INSTALL_ROOT_TOKEN + "/" + KernelInstall.STAGED_CLASSES,
                 KernelInstall.ENTRY_CLASS, "--stdin-envelope", "--config", KernelInstall.BOOT_CONFIGURATION_NAME),
                 result.manifest().get("entryArgs"), "entry args");

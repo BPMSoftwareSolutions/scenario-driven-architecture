@@ -39,7 +39,8 @@ public static class GraphObservationFailures
                 ? string.Concat(message.AsSpan(0, FailureMessageCharacterBound - 1), "\u2026")
                 : message;
 
-    public static JsonObject Record(string phase, string failureCode, string? failureMessage, JsonObject? scope = null)
+    public static JsonObject Record(string phase, string failureCode, string? failureMessage, JsonObject? scope = null,
+        Func<DateTimeOffset>? wallClock = null)
     {
         var record = new JsonObject
         {
@@ -48,7 +49,7 @@ public static class GraphObservationFailures
             ["failureCode"] = failureCode,
             ["failureMessage"] = BoundedMessage(failureMessage),
             ["disposition"] = "failed",
-            ["observedAt"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
+            ["observedAt"] = (wallClock?.Invoke() ?? DateTimeOffset.UtcNow).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
         };
         if (scope is not null)
             foreach (var field in IdentityFields)

@@ -26,8 +26,10 @@ public static class KernelObservation
         WriteIndented = false
     };
 
-    public static string Timestamp() =>
-        DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+    /// <summary>The emission instant: the host's clock reading where the host
+    /// supplied a clock, otherwise the process's own wall clock (KV-006 debt).</summary>
+    public static string Timestamp(Func<DateTimeOffset>? wallClock = null) =>
+        (wallClock?.Invoke() ?? DateTimeOffset.UtcNow).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
     private static bool ScalarMember(JsonNode? value)
     {
@@ -280,7 +282,8 @@ public static class KernelObservation
         IEnumerable<string> selectedAltitudes,
         IDictionary<string, string?> planAltitudeByCellId,
         Func<bool> coversAllAltitudes,
-        Action<JsonObject> observe)
+        Action<JsonObject> observe,
+        Func<DateTimeOffset>? wallClock = null)
     {
         var selected = selectedAltitudes as IReadOnlySet<string> ?? selectedAltitudes.ToHashSet(StringComparer.Ordinal);
         return testimony =>
@@ -306,8 +309,8 @@ public static class KernelObservation
                     else return;
                 }
                 var observed = (JsonObject)testimony.DeepClone();
-                observed["observedAt"] = Timestamp();
-                observe(ExecutionFactEnvelope.Stamp(observed));
+                observed["observedAt"] = Timestamp(wallClock);
+                observe(ExecutionFactEnvelope.Stamp(observed, wallClock));
             }
             catch
             {

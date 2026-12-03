@@ -114,20 +114,6 @@
       "factory": true
     },
     {
-      "providerProfileId": "node:provider:sda-argv-reading-port.v1",
-      "effectClassification": "effect",
-      "providerModule": "Consumer/ProcessArgumentsProvider.cs",
-      "providerExport": "CreateProcessArgumentsProvider",
-      "factory": true
-    },
-    {
-      "providerProfileId": "csharp:provider:sda-argv-reading-port.v1",
-      "effectClassification": "effect",
-      "providerModule": "Consumer/ProcessArgumentsProvider.cs",
-      "providerExport": "CreateProcessArgumentsProvider",
-      "factory": true
-    },
-    {
       "providerProfileId": "sda-kernel-built-in-read.v1",
       "effectClassification": "effect",
       "providerModule": "bootstrap/BuiltInReadProvider.cs",
@@ -259,13 +245,6 @@
       "invocation": "configuration"
     },
     {
-      "platformCapabilityId": "sda-filesystem-artifact-store.v1",
-      "kind": "direct",
-      "providerModule": "Consumer/FilesystemArtifactStoreProvider.cs",
-      "providerExport": "StoreArtifact",
-      "invocation": "configuration"
-    },
-    {
       "platformCapabilityId": "sda-projected-capability-invocation-port.v2",
       "kind": "composed",
       "composition": "invoke-binding-v2",
@@ -294,41 +273,6 @@
       "providerModule": "bootstrap/RequestNamedCapabilityInvocationProvider.cs",
       "providerExport": "InvokeRequestNamedCapability",
       "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-argv-reading-port.v1",
-      "kind": "direct",
-      "providerModule": "Consumer/ProcessArgumentsProvider.cs",
-      "providerExport": "ReadProcessArguments",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
-      "kind": "direct",
-      "providerModule": "Graph/GovernedEffectPorts.cs",
-      "providerExport": "BindExternalCredentialReference",
-      "invocation": "effects"
-    },
-    {
-      "platformCapabilityId": "sda-governed-http-exchange-port.v1",
-      "kind": "direct",
-      "providerModule": "Graph/GovernedEffectPorts.cs",
-      "providerExport": "ObserveGovernedHttpExchange",
-      "invocation": "effects"
-    },
-    {
-      "platformCapabilityId": "sda-governed-filesystem-output-port.v1",
-      "kind": "direct",
-      "providerModule": "Graph/GovernedEffectPorts.cs",
-      "providerExport": "ObserveGovernedFilesystemOutput",
-      "invocation": "effects"
-    },
-    {
-      "platformCapabilityId": "sda-credential-vault-port.v1",
-      "kind": "direct",
-      "providerModule": "bootstrap/CredentialStore.cs",
-      "providerExport": "InvokeSecretVault",
-      "invocation": "effects"
     }
   ],
   "stateProjections": [],

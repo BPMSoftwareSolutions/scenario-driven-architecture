@@ -36,6 +36,7 @@ public interface CommandDelivery {
      * @param onObservation the delivery's observation sink (already redacted and filtered), or null
      * @param outputContext the declared output context, or null
      * @param rootExecutionId the root a nested child's delivery runs under, or null to mint its own
+     * @param clock the host's clock every observed instant is read from, or null to read the process's own wall clock (KV-006 debt)
      */
     record Request(
         Path sdaRoot,
@@ -44,7 +45,20 @@ public interface CommandDelivery {
         Map<String, Object> cliInvocationContract,
         Consumer<Map<String, Object>> onObservation,
         Map<String, Object> outputContext,
-        String rootExecutionId) {
+        String rootExecutionId,
+        java.time.Clock clock) {
+
+        /** A delivery that runs under the process's own clock. */
+        public Request(
+            Path sdaRoot,
+            DeclaredReadPort.DeclaredReads reads,
+            Map<String, Object> commandOperations,
+            Map<String, Object> cliInvocationContract,
+            Consumer<Map<String, Object>> onObservation,
+            Map<String, Object> outputContext,
+            String rootExecutionId) {
+            this(sdaRoot, reads, commandOperations, cliInvocationContract, onObservation, outputContext, rootExecutionId, null);
+        }
 
         /** A delivery that runs under its own root. */
         public Request(

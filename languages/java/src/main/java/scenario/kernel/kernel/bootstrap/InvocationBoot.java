@@ -114,6 +114,7 @@ public final class InvocationBoot {
         String rootExecutionId;
         Object providerAuthorityPath;
         Map<String, Object> trustedVerification;
+        java.time.Clock clock;
 
         public Invocation(Map<String, Object> request, DeclaredReadPort.DeclaredReads reads, Path sdaRoot) {
             this.request = request;
@@ -137,6 +138,8 @@ public final class InvocationBoot {
         }
         /** The carried root of a request-named nested child; a root invocation leaves it null. */
         public Invocation rootExecutionId(String value) { rootExecutionId = value; return this; }
+        /** The host's clock every observed instant is read from; absent, the process's own wall clock (KV-006 debt). */
+        public Invocation clock(java.time.Clock value) { clock = value; return this; }
         /** The host's provider authority, merged into the registry (D15). */
         public Invocation providerAuthorityPath(Object value) { providerAuthorityPath = value; return this; }
         /** The host trusted channel's verification material; null fails a carried context closed. */
@@ -229,7 +232,7 @@ public final class InvocationBoot {
         timings.put("unit", "milliseconds");
         Map<String, Object> queries = new LinkedHashMap<>();
         timings.put("queries", queries);
-        Phases phases = new Phases(observe, timings);
+        Phases phases = new Phases(observe, timings, invocation.clock);
 
         Map<String, Object> delivery = phases.measure("readExecutionDelivery", () -> DeliveryRead.readExecutionDelivery(reads));
         Map<String, Object> selection = new LinkedHashMap<>();
@@ -349,9 +352,9 @@ public final class InvocationBoot {
                     // nested child's admission is its own fact at the provider seam.
                     for (Map<String, Object> admission
                         : ExecutionFactEnvelope.rootAdmissionFacts(stateGraph, invocation.rootExecutionId, decided)) {
-                        observe.accept(ExecutionFactEnvelope.stamp(admission));
+                        observe.accept(ExecutionFactEnvelope.stamp(admission, invocation.clock));
                     }
-                    observe.accept(ExecutionFactEnvelope.stamp(record));
+                    observe.accept(ExecutionFactEnvelope.stamp(record, invocation.clock));
                 }
                 if (altitudes != null && stateGraph.get("cells") instanceof List<?> cells) {
                     planAltitudes.clear();
@@ -384,7 +387,7 @@ public final class InvocationBoot {
         if (invocation.executeDeclaredChange != null) host.put("executeDeclaredChange", invocation.executeDeclaredChange);
         Consumer<Map<String, Object>> testimonySink = invocation.onTestimony;
         if (observing) {
-            testimonySink = KernelObservation.createTestimonySink(altitudes, planAltitudes, () -> coverage[0], observe);
+            testimonySink = KernelObservation.createTestimonySink(altitudes, planAltitudes, () -> coverage[0], observe, invocation.clock);
         }
         DeclaredOperationCarrier.CarrierContext context = new DeclaredOperationCarrier.CarrierContext(invocation.sdaRoot, reads);
         context.deliveryTarget = String.valueOf(delivery.get("defaultTarget"));
@@ -465,7 +468,7 @@ public final class InvocationBoot {
         // The invocation's result is assembled under its own lifecycle phase, as in
         // every kernel's boot: started before the evidence, completed before the
         // return fact.
-        observe.accept(Phases.phase("delivery-finalization", "started"));
+        observe.accept(phases.phase("delivery-finalization", "started"));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("outputExperience", outputExperience);
         evidence.put("timings", timings);
@@ -495,13 +498,13 @@ public final class InvocationBoot {
         if (observedPathDigest != null) resolved.put("observedPathDigest", observedPathDigest);
         resolved.put("evidence", evidence);
         Map<String, Object> result = terminated(resolved);
-        observe.accept(Phases.phase("delivery-finalization", "completed"));
+        observe.accept(phases.phase("delivery-finalization", "completed"));
         // The invocation's declared outcome is resolved and assembled. The return
         // fact rides the observation channel once, at this resolution and nowhere
         // else: every failure path above threw, so an invocation that never
         // resolved its outcome emits none.
         Map<String, Object> returnFact = ExecutionFactEnvelope.outcomeReturnedRecord(outcome, instanceRoot[0]);
-        if (returnFact != null) observe.accept(ExecutionFactEnvelope.stamp(returnFact));
+        if (returnFact != null) observe.accept(ExecutionFactEnvelope.stamp(returnFact, invocation.clock));
         return result;
     }
 
@@ -827,10 +830,12 @@ public final class InvocationBoot {
     private static final class Phases {
         private final Consumer<Map<String, Object>> observe;
         private final Map<String, Object> timings;
+        private final java.time.Clock clock;
 
-        private Phases(Consumer<Map<String, Object>> observe, Map<String, Object> timings) {
+        private Phases(Consumer<Map<String, Object>> observe, Map<String, Object> timings, java.time.Clock clock) {
             this.observe = observe;
             this.timings = timings;
+            this.clock = clock;
         }
 
         <T> T measure(String name, CommandTimeline.Work<T> work) throws Exception {
@@ -845,7 +850,7 @@ public final class InvocationBoot {
                     // The failure is attributable on the lane, not only on stderr: the
                     // phase, the code and the bounded message travel as their own
                     // declared failure testimony.
-                    observe.accept(ExecutionFactEnvelope.stamp(ExecutionFactEnvelope.failureTestimonyRecord(name, error.getMessage())));
+                    observe.accept(ExecutionFactEnvelope.stamp(ExecutionFactEnvelope.failureTestimonyRecord(name, error.getMessage(), clock), clock));
                     throw error;
                 }
                 observe.accept(phase(name, "completed"));
@@ -854,13 +859,13 @@ public final class InvocationBoot {
             });
         }
 
-        private static Map<String, Object> phase(String name, String status) {
+        private Map<String, Object> phase(String name, String status) {
             Map<String, Object> fact = new LinkedHashMap<>();
             fact.put("observationType", "delivery-phase");
             fact.put("phase", name);
             fact.put("status", status);
-            fact.put("observedAt", KernelObservation.timestamp());
-            return ExecutionFactEnvelope.stamp(fact);
+            fact.put("observedAt", KernelObservation.timestamp(clock));
+            return ExecutionFactEnvelope.stamp(fact, clock);
         }
     }
 }

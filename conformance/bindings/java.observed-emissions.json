@@ -221,6 +221,52 @@
           "path": "testimony"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-observation-frames.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "scenario.kernel.kernel.bootstrap.DeliveryObservation",
+      "providerExport": "admit",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "envelope"
+        },
+        {
+          "from": "configuration",
+          "path": "processObservation"
+        },
+        {
+          "declared": {
+            "from": "configuration",
+            "path": "processSink"
+          }
+        },
+        {
+          "declared": {
+            "from": "configuration",
+            "path": "channel"
+          }
+        }
+      ],
+      "members": {
+        "open": {
+          "arguments": []
+        },
+        "close": {
+          "arguments": []
+        },
+        "observe": {
+          "member": "observe.accept",
+          "arguments": [
+            {
+              "from": "input",
+              "path": "record"
+            }
+          ]
+        }
+      }
     }
   ]
 }

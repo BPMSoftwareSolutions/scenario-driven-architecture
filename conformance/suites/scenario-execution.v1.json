@@ -3,7 +3,7 @@
   "suiteId": "conformance/suites/scenario-execution.v1",
   "operation": "sda-kernel-scenario-execution.v1",
   "subject": {
-    "meaning": "The scenario kernel: admit-input, resolve-event-authority, execute-event-authority, admit-outcome, resolve-disposition (kernel/contracts/execution/scenario-kernel-execution-vector.json), over the five canonical fixtures of conformance/corpus/execution with their expectations.",
+    "meaning": "The scenario kernel: admit-input, resolve-event-authority, execute-event-authority, admit-outcome, resolve-disposition (kernel/contracts/execution/scenario-kernel-execution-vector.json), over the five canonical fixtures of conformance/corpus/execution with their expectations. Each run's observation trace is held through the host observer, every observedAt the host clock's reading.",
     "authority": "kernel/contracts/execution/scenario-kernel-execution-vector.json"
   },
   "contracts": {
@@ -71,12 +71,6 @@
       "rationale": "Each typed kernel holds exactly these; an absent optional member is not a value."
     },
     {
-      "id": "observation-trace",
-      "question": "The native tests also held each run's observation trace (canonical step order, lineage, sequence, terminal status).",
-      "ruling": "Not here yet: every observation carries observedAt, a reading the kernels take from their own clock (only node takes a clock port), so no declared observed emission can equal it. The trace stays in the native tests, which run through these same entries with an observer (python, node and csharp take it as an optional last argument; java and go discard observations), until the clock is a host port of every kernel; then a binding passes an observer and a clock stub and the trace is the step's observed.",
-      "rationale": "Request §10 unit 4: emission instants need the clock as a host port."
-    },
-    {
       "id": "cancellation",
       "question": "Cancellation (a cancelled context, an AbortSignal, a cancelled future) propagates instead of producing a disposition.",
       "ruling": "Not a vector: the bridge protocol has no cancellation. go's TestContextCancellationRemainsPhysical stays native; java's cancellationPropagation and fatalErrorsPropagate never ran in CI and are removed.",
@@ -87,12 +81,18 @@
       "question": "What do the declared calls hold?",
       "ruling": "Which ports each run reached, in order, with what: the input contract before the outcome contract, the scenario's own event, the resolved authority with the admitted input. A run that stops early shows the ports it never reached by their absence.",
       "rationale": "The native java and go \"authority comes from scenario data\" cases asserted exactly this."
+    },
+    {
+      "id": "the-trace-is-the-host-observers",
+      "question": "The native trace tests asserted the step order, lineage, sequence and terminal status but never observedAt, which each kernel read from its own clock. What does the owed vector compare?",
+      "ruling": "The whole trace, observedAt included: the host declares its clock, so every reading is known, and a fixed reading makes the value independent of how often a kernel reads it.",
+      "rationale": "An instant the host supplies is a value, not a form; comparing it is what makes the clock a host port."
     }
   ],
   "vectors": [
     {
       "vectorId": "execution-failure",
-      "purpose": "Input is admitted, but the resolved execution authority throws. Outcome admission is never reached, so admitOutcome is intentionally absent.",
+      "purpose": "Input is admitted, but the resolved execution authority throws. Outcome admission is never reached, so admitOutcome is intentionally absent. Its trace is the canonical prefix the run reached, each observation stamped with the host clock's reading.",
       "steps": [
         {
           "input": {
@@ -151,7 +151,12 @@
                 ],
                 "refusal": "EXECUTION_FAILED: the authority did not complete"
               }
-            ]
+            ],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
           },
           "expected": {
             "value": {
@@ -207,6 +212,43 @@
                   }
                 ]
               ]
+            },
+            "observed": {
+              "trace": [
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.execution-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.execution-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "admit-input",
+                  "sequence": 0,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.execution-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.execution-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "resolve-event-authority",
+                  "sequence": 1,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.execution-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.execution-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "execute-event-authority",
+                  "sequence": 2,
+                  "status": "execution-failed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                }
+              ]
             }
           }
         }
@@ -214,7 +256,7 @@
     },
     {
       "vectorId": "happy-path",
-      "purpose": "Valid input is admitted, execution succeeds, the candidate outcome is admitted, and the scenario's outcome is non-terminal.",
+      "purpose": "Valid input is admitted, execution succeeds, the candidate outcome is admitted, and the scenario's outcome is non-terminal. Its trace is the canonical prefix the run reached, each observation stamped with the host clock's reading.",
       "steps": [
         {
           "input": {
@@ -291,7 +333,12 @@
                   "path": "executeEventAuthority.candidateOutcome"
                 }
               }
-            ]
+            ],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
           },
           "expected": {
             "value": {
@@ -359,6 +406,65 @@
                   }
                 ]
               ]
+            },
+            "observed": {
+              "trace": [
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.happy-path.v1.execution",
+                  "rootExecutionId": "scenario-execution.happy-path.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "admit-input",
+                  "sequence": 0,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.happy-path.v1.execution",
+                  "rootExecutionId": "scenario-execution.happy-path.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "resolve-event-authority",
+                  "sequence": 1,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.happy-path.v1.execution",
+                  "rootExecutionId": "scenario-execution.happy-path.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "execute-event-authority",
+                  "sequence": 2,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.happy-path.v1.execution",
+                  "rootExecutionId": "scenario-execution.happy-path.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "admit-outcome",
+                  "sequence": 3,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.happy-path.v1.execution",
+                  "rootExecutionId": "scenario-execution.happy-path.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "resolve-disposition",
+                  "sequence": 4,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                }
+              ]
             }
           }
         }
@@ -366,7 +472,7 @@
     },
     {
       "vectorId": "input-admission-failure",
-      "purpose": "Input fails admission against the scenario's input contract. Execution and outcome admission are never reached, so executeEventAuthority/admitOutcome are intentionally absent.",
+      "purpose": "Input fails admission against the scenario's input contract. Execution and outcome admission are never reached, so executeEventAuthority/admitOutcome are intentionally absent. Its trace is the canonical prefix the run reached, each observation stamped with the host clock's reading.",
       "steps": [
         {
           "input": {
@@ -409,7 +515,12 @@
                 }
               }
             ],
-            "execute": []
+            "execute": [],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
           },
           "expected": {
             "value": {
@@ -446,6 +557,21 @@
                   }
                 ]
               ]
+            },
+            "observed": {
+              "trace": [
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.input-admission-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.input-admission-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "admit-input",
+                  "sequence": 0,
+                  "status": "admission-rejected",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                }
+              ]
             }
           }
         }
@@ -453,7 +579,7 @@
     },
     {
       "vectorId": "outcome-admission-failure",
-      "purpose": "Input is admitted and execution succeeds, but the candidate outcome fails admission against the scenario's outcome contract.",
+      "purpose": "Input is admitted and execution succeeds, but the candidate outcome fails admission against the scenario's outcome contract. Its trace is the canonical prefix the run reached, each observation stamped with the host clock's reading.",
       "steps": [
         {
           "input": {
@@ -527,7 +653,12 @@
                   "path": "executeEventAuthority.candidateOutcome"
                 }
               }
-            ]
+            ],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
           },
           "expected": {
             "value": {
@@ -595,6 +726,54 @@
                   }
                 ]
               ]
+            },
+            "observed": {
+              "trace": [
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "admit-input",
+                  "sequence": 0,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "resolve-event-authority",
+                  "sequence": 1,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "execute-event-authority",
+                  "sequence": 2,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "rootExecutionId": "scenario-execution.outcome-admission-failure.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.scenario",
+                  "stepId": "admit-outcome",
+                  "sequence": 3,
+                  "status": "admission-rejected",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                }
+              ]
             }
           }
         }
@@ -602,7 +781,7 @@
     },
     {
       "vectorId": "terminal-outcome",
-      "purpose": "Same as the happy path, but the scenario's outcome is declared terminal.",
+      "purpose": "Same as the happy path, but the scenario's outcome is declared terminal. Its trace is the canonical prefix the run reached, each observation stamped with the host clock's reading.",
       "steps": [
         {
           "input": {
@@ -679,7 +858,12 @@
                   "path": "executeEventAuthority.candidateOutcome"
                 }
               }
-            ]
+            ],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
           },
           "expected": {
             "value": {
@@ -746,6 +930,65 @@
                     "path": "admitInput.admittedValue"
                   }
                 ]
+              ]
+            },
+            "observed": {
+              "trace": [
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "rootExecutionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.terminal-scenario",
+                  "stepId": "admit-input",
+                  "sequence": 0,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "rootExecutionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.terminal-scenario",
+                  "stepId": "resolve-event-authority",
+                  "sequence": 1,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "rootExecutionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.terminal-scenario",
+                  "stepId": "execute-event-authority",
+                  "sequence": 2,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "rootExecutionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.terminal-scenario",
+                  "stepId": "admit-outcome",
+                  "sequence": 3,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                },
+                {
+                  "observationType": "scenario-execution-observation.v1",
+                  "executionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "rootExecutionId": "scenario-execution.terminal-outcome.v1.execution",
+                  "parentExecutionId": null,
+                  "scenarioId": "conformance.execution-vector.terminal-scenario",
+                  "stepId": "resolve-disposition",
+                  "sequence": 4,
+                  "status": "observed",
+                  "observedAt": "2026-01-01T00:00:00.000Z"
+                }
               ]
             }
           }
@@ -832,7 +1075,12 @@
                   "path": "executeEventAuthority.candidateOutcome"
                 }
               }
-            ]
+            ],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
           },
           "expected": {
             "value": {
@@ -942,7 +1190,12 @@
                   "path": "executeEventAuthority.candidateOutcome"
                 }
               }
-            ]
+            ],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
           },
           "expected": {
             "value": {
@@ -1004,7 +1257,12 @@
               }
             ],
             "resolve": [],
-            "execute": []
+            "execute": [],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
           },
           "expected": {
             "refusal": "VALIDATOR_UNAVAILABLE",
@@ -1086,7 +1344,12 @@
                 "refusal": "AUTHORITY_UNRESOLVED: no authority answers the event"
               }
             ],
-            "execute": []
+            "execute": [],
+            "clock": {
+              "instants": [
+                "2026-01-01T00:00:00.000Z"
+              ]
+            }
           },
           "expected": {
             "refusal": "AUTHORITY_UNRESOLVED",

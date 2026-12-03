@@ -97,7 +97,6 @@ class DeliveryObservation:
     def admit(
         cls,
         envelope: Mapping[str, Any],
-        *,
         process_observation: bool = False,
         process_sink: Sink | None = None,
         channel: ObservationSinks | None = None,

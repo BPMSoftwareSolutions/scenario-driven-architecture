@@ -30,6 +30,7 @@ import scenario.kernel.generated.ContractReference;
 import scenario.kernel.generated.Scenario;
 import scenario.kernel.generated.ScenarioEvent;
 import scenario.kernel.generated.ScenarioInput;
+import scenario.kernel.kernel.bootstrap.MechanicRegistry;
 import scenario.kernel.generated.ScenarioOutcome;
 import scenario.kernel.platform.AdmittedConsumerPlatform;
 import scenario.kernel.platform.GraphNormalizer;
@@ -235,7 +236,7 @@ public final class ConformanceSuite {
             outcome.put("observedExchange", input);
             return outcome;
         });
-        SemanticExecutionGraphConsumerHost host = new SemanticExecutionGraphConsumerHost(eventPorts, Map.of());
+        SemanticExecutionGraphConsumerHost host = new SemanticExecutionGraphConsumerHost(eventPorts, Map.of(), null, referenceHostRegistry());
 
         Map<String, Object> result = host.executeGraphPlan(
             Map.of("plan", plan), fixture.get("input"), Map.of("rootExecutionId", rootExecutionId));
@@ -257,7 +258,7 @@ public final class ConformanceSuite {
             return Map.of();
         });
         SemanticExecutionGraphConsumerHost rejectingHost =
-            new SemanticExecutionGraphConsumerHost(rejectingPorts, Map.of());
+            new SemanticExecutionGraphConsumerHost(rejectingPorts, Map.of(), null, referenceHostRegistry());
         Map<String, Object> rejected = rejectingHost.executeGraphPlan(
             Map.of("plan", plan), Map.of("value", 42L), Map.of("rootExecutionId", rootExecutionId));
         equal("rejected", rejected.get("disposition"), "graph host rejects a wrong input contract");
@@ -422,11 +423,17 @@ public final class ConformanceSuite {
         }
     }
 
+    /** The registry a host holds for the host-owned ports: the built-in one with the reference host's default authority. */
+    private static Map<String, Object> referenceHostRegistry() {
+        return MechanicRegistry.read(Path.of("."),
+            Path.of("kernel", "semantic-authority", "consumer", "java-reference-host-provider-authority.v1.json"));
+    }
+
     private static void governedEffectHostDispatch() throws Exception {
         Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
             "conformance", "execution-graph", "fixtures", "graph-host-effect.plan.v3.json")));
         Map<String, Object> plan = object(fixture.get("plan"));
-        SemanticExecutionGraphConsumerHost host = new SemanticExecutionGraphConsumerHost(Map.of(), Map.of());
+        SemanticExecutionGraphConsumerHost host = new SemanticExecutionGraphConsumerHost(Map.of(), Map.of(), null, referenceHostRegistry());
         Map<String, Object> result = host.executeGraphPlan(
             Map.of("plan", plan), fixture.get("input"),
             Map.of("rootExecutionId", string(fixture.get("rootExecutionId"))));

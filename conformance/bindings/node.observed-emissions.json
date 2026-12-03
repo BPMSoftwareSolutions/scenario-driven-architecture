@@ -52,6 +52,55 @@
           "path": "host/providers.json"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-delivery-observation-frames.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "src/kernel/bootstrap/delivery-observation.mjs",
+      "providerExport": "admitDeliveryObservation",
+      "factoryArguments": [
+        {
+          "from": "configuration",
+          "path": "envelope"
+        },
+        {
+          "object": {
+            "processObservation": {
+              "from": "configuration",
+              "path": "processObservation"
+            },
+            "processSink": {
+              "declared": {
+                "from": "configuration",
+                "path": "processSink"
+              }
+            },
+            "channel": {
+              "declared": {
+                "from": "configuration",
+                "path": "channel"
+              }
+            }
+          }
+        }
+      ],
+      "members": {
+        "open": {
+          "arguments": []
+        },
+        "close": {
+          "arguments": []
+        },
+        "observe": {
+          "arguments": [
+            {
+              "from": "input",
+              "path": "record"
+            }
+          ]
+        }
+      }
     }
   ]
 }

@@ -456,6 +456,49 @@
           ]
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-factory-collaborators.v1",
+      "effectClassification": "observation",
+      "factory": true,
+      "providerModule": "typing",
+      "providerExport": "cast",
+      "factoryArguments": [
+        {
+          "literal": null
+        },
+        {
+          "declared": {
+            "from": "configuration",
+            "path": "collaborator"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "left"
+        },
+        {
+          "from": "input",
+          "path": "right"
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-typed-context.v1",
+      "effectClassification": "observation",
+      "construct": true,
+      "providerModule": "scenario_kernel.platform.execution_graph",
+      "providerExport": "GraphExecutionContext",
+      "arguments": [
+        {
+          "typed": {
+            "from": "input",
+            "path": "context"
+          }
+        }
+      ]
     }
   ]
 }

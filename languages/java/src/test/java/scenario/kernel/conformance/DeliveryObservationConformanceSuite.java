@@ -127,33 +127,6 @@ public final class DeliveryObservationConformanceSuite {
                 assertEquals(fails, exit != 0, "the exit");
             });
         }
-
-        suite.run("an unframed delivery writes no frame and a framed one opens and closes once", () -> {
-            List<Object> frames = new ArrayList<>();
-            ObservationSinks sinks = new ObservationSinks(value -> true, frames::add);
-            Map<String, Object> unframed = new LinkedHashMap<>();
-            unframed.put("observation", Map.of("sample", false));
-            DeliveryObservation silent = DeliveryObservation.admit(unframed, true, value -> true, sinks);
-            silent.open();
-            silent.close();
-            check(frames.isEmpty(), "an unframed delivery writes no frame");
-            Map<String, Object> framed = new LinkedHashMap<>();
-            framed.put("observation", Map.of("sample", true, "ref", "run:7"));
-            DeliveryObservation stream = DeliveryObservation.admit(framed, false, value -> true, sinks);
-            stream.close();
-            check(frames.isEmpty(), "a delivery that never opened never closes");
-            stream.open();
-            stream.open();
-            stream.observe().accept(Map.of("observationType", "fixture-record.v1"));
-            stream.close();
-            stream.close();
-            List<String> tokens = new ArrayList<>();
-            for (Object frame : frames) {
-                assertFrame(object(frame));
-                tokens.add(token(object(frame)));
-            }
-            Conformance.assertJson(List.of("opened@run:7", "closed:1@run:7"), tokens, "one frame pair");
-        });
     }
 
     private static Map<String, Object> envelope(String subject, Map<String, Object> vector) {

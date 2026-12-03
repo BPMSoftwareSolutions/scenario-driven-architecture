@@ -57,6 +57,8 @@ import scenario.kernel.kernel.bootstrap.RuntimeConfiguration;
  */
 public final class KernelInstall {
     public static final String MANIFEST_TYPE = "sfx-kernel-install-manifest.v1";
+    public static final String REFERENCE_HOST_AUTHORITY =
+        "kernel/semantic-authority/consumer/java-reference-host-provider-authority.v1.json";
     public static final String CARRIER_CONTRACT = "sfx-command-delivery.v1";
     public static final String KERNEL_SPECIFICATION = "scenario-kernel.v1";
     public static final String OBSERVATION_PREFIX = "SFX_OBSERVATION";
@@ -449,7 +451,10 @@ public final class KernelInstall {
         Map<String, Object> boot = new LinkedHashMap<>();
         boot.put("configurationType", RuntimeConfiguration.RUNTIME_CONFIGURATION_TYPE);
         boot.put("sdaRoot", ".");
-        if (providerAuthority != null) boot.put("providerAuthorityPath", providerAuthority.toString());
+        // The installed host binds the host-owned ports through its provider authority: the
+        // host's own when given, else the reference host's default published with the root.
+        boot.put("providerAuthorityPath", providerAuthority != null ? providerAuthority.toString()
+            : REFERENCE_HOST_AUTHORITY);
         writeJson(staging.resolve(BOOT_CONFIGURATION_NAME), boot);
         return classPath;
     }

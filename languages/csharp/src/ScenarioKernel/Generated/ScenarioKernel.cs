@@ -20,19 +20,22 @@ public sealed class ScenarioKernel
     private readonly ISemanticExecutor _executor;
     private readonly IDispositionResolver _dispositions;
     private readonly IExecutionObserver _observer;
+    private readonly Func<DateTimeOffset>? _wallClock;
 
     public ScenarioKernel(
         IContractValidator contracts,
         IExecutionAuthorityResolver authorityResolver,
         ISemanticExecutor executor,
         IDispositionResolver dispositions,
-        IExecutionObserver observer)
+        IExecutionObserver observer,
+        Func<DateTimeOffset>? wallClock = null)
     {
         _contracts = contracts;
         _authorityResolver = authorityResolver;
         _executor = executor;
         _dispositions = dispositions;
         _observer = observer;
+        _wallClock = wallClock;
     }
 
     public async ValueTask<ScenarioExecution> ExecuteAsync(
@@ -49,7 +52,9 @@ public sealed class ScenarioKernel
                 StepId: stepId,
                 Sequence: sequence,
                 Status: status,
-                ObservedAt: DateTime.UtcNow.ToString("o")));
+                ObservedAt: _wallClock is null
+                    ? DateTime.UtcNow.ToString("o")
+                    : _wallClock().UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture)));
 
         object? admittedInput;
         try

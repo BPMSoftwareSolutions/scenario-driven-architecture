@@ -167,7 +167,7 @@
       }
     },
     "argument": {
-      "description": "One positional argument of the provider call: a member of the step's input, of the vector's configuration or a path into one of the vector's fresh directories; a native value an earlier step kept; a literal; the native result of a nested call; a declared stub collaborator or a map of them; an observer; a captured text stream; a declared clock; or a cancellation token.",
+      "description": "One positional argument of the provider call: a member of the step's input, of the vector's configuration or a path into one of the vector's fresh directories; a native value an earlier step kept; a literal; the native result of a nested call; a declared stub collaborator or a map of them; an observer; a collaborator or typed value declared as data in the input or configuration; a captured text stream; a declared clock; or a cancellation token.",
       "oneOf": [
         {
           "type": "object",
@@ -420,6 +420,32 @@
                   }
                 }
               ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "declared"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "declared": {
+              "description": "A collaborator the suite declares as data: the member of the step's input or of the vector's configuration it selects is itself an argument of this grammar ({stub}, {stubs}, {observer}, {object} of such members), built exactly as if the binding had spelled it, so a vector keeps its collaborators in its own configuration (for the instance a factory creates) or input. The selected value has no JSON form of its own: it is the declaration of the native value that fills the parameter.",
+              "$ref": "#/$defs/selection"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "typed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "typed": {
+              "description": "A native typed value built from a declared JSON object: the member of the step's input or of the vector's configuration it selects holds the members of the parameter's own type, and each declared member becomes the native member of the same meaning (csharp and python constructor parameters by name, java record components, go struct fields, node a plain object, each member converted to its declared type), a member the object omits taking its type's default. The type's own members, methods included, stay native. As the only argument of a construct operation it is the construction itself: the operation's result is the type built from the declared members.",
+              "$ref": "#/$defs/selection"
             }
           }
         }

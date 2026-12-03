@@ -13,6 +13,15 @@
     "value": "json-value",
     "refusal": "code"
   },
+  "configurations": {
+    "host-clock": {
+      "clock": {
+        "instants": [
+          "2026-01-01T00:00:00.000Z"
+        ]
+      }
+    }
+  },
   "documents": {
     "kinds": {
       "file": "conformance/corpus/runtime-facts/execution-fact-kinds.v1.json"
@@ -44,10 +53,10 @@
       "evidence": "csharp kept an eight-row dictionary; it now reads the mapping from the nearest kernel root holding it, as java does."
     },
     {
-      "id": "the-emission-instant-is-not-a-vector",
+      "id": "the-emission-instant-is-the-host-clock-s",
       "question": "How is occurredAt held when the fact carries no observed-at instant?",
-      "ruling": "Not here. Every vector supplies a non-empty observedAt or a held occurredAt; the emission-instant fallback (no or empty observedAt) is a clock reading, not a deterministic outcome, and stays in the native runners until the clock is a host port.",
-      "rationale": "A conformance outcome must be exact; an RFC 3339 shape check is not a declared value."
+      "ruling": "The host's clock is a collaborator of the stamp: every vector declares its readings, and the fallback instant is the clock's reading, compared by value (a-fact-with-no-instant-is-stamped-with-the-host-clock, an-unmapped-fact-with-no-instant-is-stamped-with-the-host-clock). Where the fact holds an instant the clock is not read.",
+      "rationale": "A clock the host supplies is a declared value, not a wall-clock form; every kernel reads it from the entry's clock parameter and never from its own clock (KV-006)."
     }
   ],
   "vectors": [
@@ -82,7 +91,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-0.testimony-type",
@@ -115,7 +127,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-1.observation-type",
@@ -148,7 +163,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-1.testimony-type",
@@ -181,7 +199,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-2.observation-type",
@@ -214,7 +235,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-2.testimony-type",
@@ -247,7 +271,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-3.observation-type",
@@ -280,7 +307,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-3.testimony-type",
@@ -313,7 +343,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-4.observation-type",
@@ -346,7 +379,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-4.testimony-type",
@@ -379,7 +415,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-5.observation-type",
@@ -412,7 +451,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-5.testimony-type",
@@ -445,7 +487,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-6.observation-type",
@@ -478,7 +523,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-6.testimony-type",
@@ -511,7 +559,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-7.observation-type",
@@ -544,7 +595,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "mapped-row-7.testimony-type",
@@ -577,7 +631,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "nested-call-fact-1",
@@ -625,7 +682,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "nested-call-fact-3",
@@ -673,7 +733,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "nested-call-fact-4",
@@ -712,7 +775,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "held-occurred-at-is-kept",
@@ -744,7 +810,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "held-occurred-at-on-an-unmapped-record",
@@ -766,7 +835,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "explicit-null-occurred-at-is-stamped",
@@ -798,7 +870,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "unmapped-delivery-phase",
@@ -823,7 +898,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "unmapped-future-record",
@@ -844,7 +922,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "unmapped-testimony-type",
@@ -865,7 +946,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "no-record-type",
@@ -886,7 +970,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "observation-type-is-the-record-type",
@@ -915,7 +1002,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "a-non-string-observation-type-defers-to-testimony-type",
@@ -948,7 +1038,10 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "host-stamps-are-never-minted",
@@ -980,6 +1073,65 @@
                 "path": "recordTypes.0.kind"
               },
               "occurredAt": "2026-10-14T12:00:00.000Z"
+            }
+          }
+        }
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
+    },
+    {
+      "vectorId": "a-fact-with-no-instant-is-stamped-with-the-host-clock",
+      "purpose": "A mapped record type with neither occurredAt nor observedAt gains its kind and the host clock's reading as occurredAt.",
+      "configuration": {
+        "$configuration": "host-clock"
+      },
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.0.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance"
+            }
+          },
+          "expected": {
+            "value": {
+              "observationType": {
+                "$document": "kinds",
+                "path": "recordTypes.0.recordType"
+              },
+              "rootExecutionId": "execution:graph:conformance",
+              "kind": {
+                "$document": "kinds",
+                "path": "recordTypes.0.kind"
+              },
+              "occurredAt": "2026-01-01T00:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unmapped-fact-with-no-instant-is-stamped-with-the-host-clock",
+      "purpose": "A fact with no declared record type gains no kind, and still the host clock's reading as occurredAt.",
+      "configuration": {
+        "$configuration": "host-clock"
+      },
+      "steps": [
+        {
+          "input": {
+            "fact": {
+              "rootExecutionId": "execution:graph:conformance"
+            }
+          },
+          "expected": {
+            "value": {
+              "rootExecutionId": "execution:graph:conformance",
+              "occurredAt": "2026-01-01T00:00:00.000Z"
             }
           }
         }

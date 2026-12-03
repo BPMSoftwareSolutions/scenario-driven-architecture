@@ -1,0 +1,116 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-typed-context.v1",
+  "operation": "sda-conformance-protocol-typed-context.v1",
+  "subject": {
+    "meaning": "A parameter whose native type is a typed record or class with members (csharp record, python dataclass, java record, go struct) is filled from a declared JSON value: each declared member becomes the native member of the same meaning, and a member the value omits takes its type's default.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-suite.v1, conformance-bridge-answer.v1) over the kernel's own typed execution context, the one type every kernel declares for the generic provider operation (ADR-0019), because no standard-library type carries these members: the operation constructs the type from the declared value and answers its members."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "the-typed-value-is-spelled-as-its-members",
+      "question": "How does a vector declare a native typed value a bridge must construct?",
+      "ruling": "As a JSON object of its members under the input member the binding marks as typed ({typed: {from: \"input\", path}}): as the only argument of a construct operation it is the construction itself, and a parameter of the type elsewhere is filled the same way. The bridge constructs the type from the members (constructor parameters by name in csharp and python, record components in java, struct fields in go, a plain object in node) and the type's own members stay native. The step compares the members it names with observe.",
+      "rationale": "The options-bag marker ({object}) builds a record from member arguments but not a dataclass with methods or an interface; one declared value keeps the member list in data."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-member-of-the-typed-value-is-read-back",
+      "purpose": "The members the vector declares are the members the typed value answers.",
+      "steps": [
+        {
+          "input": {
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:a",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": "provider:a",
+              "configuration": null,
+              "foldIndex": 2
+            }
+          },
+          "observe": [
+            "cellId",
+            "foldIndex",
+            "providerProfileId"
+          ],
+          "expected": {
+            "value": {
+              "cellId": "cell:a",
+              "foldIndex": 2,
+              "providerProfileId": "provider:a"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-omitted-member-takes-its-default",
+      "purpose": "A member the value omits (the fold index) answers the type's default, null.",
+      "steps": [
+        {
+          "input": {
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:a",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": "provider:a",
+              "configuration": null
+            }
+          },
+          "observe": [
+            "foldIndex"
+          ],
+          "expected": {
+            "value": {
+              "foldIndex": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-nested-member-keeps-its-json-form",
+      "purpose": "A member that is itself a JSON value (the configuration) is the same value back.",
+      "steps": [
+        {
+          "input": {
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:a",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "path",
+                "from": "input",
+                "path": "x"
+              }
+            }
+          },
+          "observe": [
+            "configuration",
+            "providerProfileId"
+          ],
+          "expected": {
+            "value": {
+              "configuration": {
+                "op": "path",
+                "from": "input",
+                "path": "x"
+              },
+              "providerProfileId": null
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

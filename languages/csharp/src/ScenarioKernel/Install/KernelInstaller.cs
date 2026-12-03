@@ -116,6 +116,7 @@ public static class KernelInstaller
 
     public const string KernelProject = "languages/csharp/src/ScenarioKernel/ScenarioKernel.csproj";
     public const string MechanicAuthorityRoot = "kernel/semantic-authority";
+    public const string ReferenceHostAuthorityRef = MechanicAuthorityRoot + "/consumer/csharp-reference-host-provider-authority.v1.json";
     public const string BootConfigurationName = "kernel-host.json";
     public const int DefaultRequestTimeoutMs = 600_000;
 
@@ -427,6 +428,10 @@ public static class KernelInstaller
         {
             ["configurationType"] = "sfx-database-memory-runtime.v1",
             ["sdaRoot"] = ".",
+            // The installed host binds the host-owned ports through its provider
+            // authority: the reference host's default, published with the install
+            // root. A host that supplies its own authority points this at it.
+            ["providerAuthorityPath"] = ReferenceHostAuthorityRef,
             ["credentialVaultStoreLocator"] = VaultRealizations[hostOs]["storeLocator"]!.DeepClone(),
             ["credentialVaultLocatorBindings"] = new JsonObject
             {

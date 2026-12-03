@@ -123,6 +123,13 @@
         },
         {
           "literal": {}
+        },
+        {
+          "literal": null
+        },
+        {
+          "from": "configuration",
+          "path": "registry"
         }
       ],
       "invoke": "executeGraphPlan",

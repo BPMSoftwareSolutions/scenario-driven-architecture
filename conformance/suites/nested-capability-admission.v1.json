@@ -14,11 +14,16 @@
   },
   "comparison": {
     "value": "json-value",
-    "refusal": "code",
-    "instants": [
-      "observedAt",
-      "occurredAt"
-    ]
+    "refusal": "code"
+  },
+  "configurations": {
+    "host-clock": {
+      "clock": {
+        "instants": [
+          "2026-01-01T00:00:00.000Z"
+        ]
+      }
+    }
   },
   "decisions": [
     {
@@ -28,16 +33,16 @@
       "rationale": "The emitted fact's shape is what KV-001's exit criteria keep in SDA; the child's session-bound invocation is the host's."
     },
     {
-      "id": "instants-compare-by-form",
-      "question": "observedAt is the kernel's clock reading and occurredAt is stamped from it. How are they compared?",
-      "ruling": "By form (comparison.instants): each must be a well-formed RFC 3339 instant. That occurredAt is the record's own observedAt is execution-fact-stamp.v1's.",
-      "rationale": "A wall-clock value is never compared."
-    },
-    {
       "id": "the-corpus-is-named-by-path",
       "question": "Where do the invoking cells and the expected records come from?",
       "ruling": "From conformance/corpus/nested-capability-observation/nested-invocation.v1.json and conformance/corpus/runtime-facts/nested-call.v1.json by path; the expected records are the corpus's expected members with the stamp beside them.",
       "rationale": "The corpus is the specification; nothing is copied."
+    },
+    {
+      "id": "instants-are-the-host-clock-s",
+      "question": "Every emission carries observedAt and occurredAt. Once the clock is a host provider (KV-006), what is compared?",
+      "ruling": "The value: the configuration declares the host clock's readings (a fixed reading, so the value does not depend on how often a kernel reads it), the binding passes it to the kernel's clock port, and observedAt and occurredAt is that reading. The admitted suite compares by form only because each kernel reads its own wall clock today.",
+      "rationale": "An instant the host supplies is a value, not a form; comparing it is what makes the clock a host port."
     }
   ],
   "documents": {
@@ -52,6 +57,9 @@
     {
       "vectorId": "admission-carries-child-identity-and-parent-cell-linkage",
       "purpose": "the corpus vector: the child identity, its minted root and the parent cell linkage, stamped",
+      "configuration": {
+        "$configuration": "host-clock"
+      },
       "steps": [
         {
           "input": {
@@ -137,11 +145,17 @@
             }
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     },
     {
       "vectorId": "a-child-naming-no-namespace-or-scenario-carries-neither",
       "purpose": "namespaceId and scenarioId are absent, never synthesized, when the child names neither",
+      "configuration": {
+        "$configuration": "host-clock"
+      },
       "steps": [
         {
           "input": {
@@ -173,6 +187,9 @@
     {
       "vectorId": "the-runtime-facts-nested-call-pins-the-admission",
       "purpose": "the runtime-facts nested-call vector (R2): the child root nested:<invokingCellExecutionId> and the real flat parent facts",
+      "configuration": {
+        "$configuration": "host-clock"
+      },
       "steps": [
         {
           "input": {
@@ -258,7 +275,10 @@
             "value": null
           }
         }
-      ]
+      ],
+      "configuration": {
+        "$configuration": "host-clock"
+      }
     }
   ]
 }

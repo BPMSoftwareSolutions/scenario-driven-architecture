@@ -38,11 +38,12 @@ public static class ScenarioExecutionEntry
         Func<JsonNode?, JsonNode?, ValueTask<JsonNode?>> admit,
         Func<JsonNode?, ValueTask<JsonNode?>> resolve,
         Func<JsonNode?, JsonNode?, ValueTask<JsonNode?>> execute,
-        Action<object>? observe = null)
+        Action<object>? observe = null,
+        Func<DateTimeOffset>? wallClock = null)
     {
         var declared = ReadScenario(scenario);
         var ports = new Ports(admit, resolve, execute, observe);
-        var kernel = new ScenarioKernel(ports, ports, ports, new DispositionResolver(), ports);
+        var kernel = new ScenarioKernel(ports, ports, ports, new DispositionResolver(), ports, wallClock);
         var execution = await kernel.ExecuteAsync(
             declared,
             Text(options, "executionId"),
@@ -58,11 +59,12 @@ public static class ScenarioExecutionEntry
         Func<JsonNode?, JsonNode?, ValueTask<JsonNode?>> admit,
         Func<JsonNode?, ValueTask<JsonNode?>> resolve,
         Func<JsonNode?, JsonNode?, ValueTask<JsonNode?>> execute,
-        Action<object>? observe = null)
+        Action<object>? observe = null,
+        Func<DateTimeOffset>? wallClock = null)
     {
         var declared = ReadScenario(scenario);
         var ports = new GeneratedPorts(admit, resolve, execute, observe);
-        var kernel = new Generated.ScenarioKernel(ports, ports, ports, new Generated.DispositionResolver(), ports);
+        var kernel = new Generated.ScenarioKernel(ports, ports, ports, new Generated.DispositionResolver(), ports, wallClock);
         var execution = await kernel.ExecuteAsync(
             declared,
             new Generated.ExecuteOptions(

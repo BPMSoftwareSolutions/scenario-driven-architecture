@@ -32,6 +32,22 @@ func loadGraphHostEffectFixture(t *testing.T) (map[string]any, map[string]any) {
 	return fixture, plan
 }
 
+// referenceHostRegistry is the registry a host declares for the host-owned
+// ports: the reference host's default provider authority (the built-in registry
+// holds none of them, ADR-0018).
+func referenceHostRegistry(t *testing.T) map[string]any {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join(repositoryRoot(t), "kernel", "semantic-authority", "consumer", "go-reference-host-provider-authority.v1.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var registry map[string]any
+	if err := json.Unmarshal(content, &registry); err != nil {
+		t.Fatal(err)
+	}
+	return registry
+}
+
 func TestGraphConsumerHostDispatchesDeclaredEffect(t *testing.T) {
 	fixture, plan := loadGraphHostEffectFixture(t)
 	expected := fixture["expected"].(map[string]any)
@@ -49,7 +65,7 @@ func TestGraphConsumerHostDispatchesDeclaredEffect(t *testing.T) {
 			return map[string]any{"observedExchange": input}, nil
 		},
 	}
-	host := platform.NewGraphConsumerHost(eventPorts, nil)
+	host := platform.NewGraphConsumerHostWithRegistry(eventPorts, nil, nil, referenceHostRegistry(t))
 	result, err := host.ExecuteGraphPlan(
 		map[string]any{"plan": plan},
 		fixture["input"],

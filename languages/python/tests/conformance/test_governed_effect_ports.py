@@ -29,10 +29,15 @@ from scenario_kernel.kernel.bootstrap.mechanic_registry import (
 
 def test_registry_resolves_effects_only_for_the_declared_invocation_kind(tmp_path):
     root = Path(__file__).resolve().parents[4]
-    ports = resolve_effect_ports(root)
+    # The governed effect ports are host-owned (ADR-0018): the host declares them
+    # through its provider authority, here the reference host's default one.
+    host = root / "kernel" / "semantic-authority" / "consumer" / "python-reference-host-provider-authority.v1.json"
+    ports = resolve_effect_ports(root, host)
     identity = "sda-external-credential-reference-binding-port.v1"
-    assert resolve_platform_mechanic({"platformCapabilityId": identity}, root) is None
-    assert resolve_platform_mechanic({"platformCapabilityId": identity}, root, invocation="unknown") is None
+    assert identity not in resolve_effect_ports(root)
+    assert resolve_platform_mechanic({"platformCapabilityId": identity}, root, provider_authority_path=host) is None
+    assert resolve_platform_mechanic(
+        {"platformCapabilityId": identity}, root, invocation="unknown", provider_authority_path=host) is None
     context = _context()
     evidence = ports[identity](_credential_configuration(), _binding_request(), {"rootExecutionId": "execution:test"}, context)
     assert evidence["disposition"] == "BOUND"

@@ -456,9 +456,11 @@ def invoke_declared_capability_in_session(
     root_execution_id: str | None = None,
     vault_locator_bindings: Mapping[str, str] | None = None,
     provider_authority_path: object = None,
+    clock: Callable[[], str] | None = None,
 ) -> dict[str, Any]:
     """One invocation after the ground has opened its pinned read session."""
 
+    stamp_fact: Callable[[Mapping[str, Any]], dict[str, Any]] = lambda fact: stamp_execution_fact(fact, clock)
     authorities_from = len(data_access.assembled_authorities)
     timings: dict[str, Any] = {"unit": "milliseconds", "queries": {}}
 
@@ -472,20 +474,20 @@ def invoke_declared_capability_in_session(
     def measure(name: str, work: Callable[[], Any]) -> Any:
         with span(name):
             started = time.perf_counter()
-            observe(stamp_execution_fact({"observationType": "delivery-phase", "phase": name, "status": "started",
-                                          "observedAt": observation_timestamp()}))
+            observe(stamp_fact({"observationType": "delivery-phase", "phase": name, "status": "started",
+                                          "observedAt": observation_timestamp(clock)}))
             try:
                 value = work()
             except BaseException as error:
-                observe(stamp_execution_fact({"observationType": "delivery-phase", "phase": name, "status": "failed",
-                                              "observedAt": observation_timestamp()}))
+                observe(stamp_fact({"observationType": "delivery-phase", "phase": name, "status": "failed",
+                                              "observedAt": observation_timestamp(clock)}))
                 # The failure is attributable on the lane, not only on stderr:
                 # the phase, the code and the bounded message travel as their
                 # own declared failure testimony.
-                observe(stamp_execution_fact(failure_testimony_record(name, str(error))))
+                observe(stamp_fact(failure_testimony_record(name, str(error), clock)))
                 raise
-            observe(stamp_execution_fact({"observationType": "delivery-phase", "phase": name, "status": "completed",
-                                          "observedAt": observation_timestamp()}))
+            observe(stamp_fact({"observationType": "delivery-phase", "phase": name, "status": "completed",
+                                          "observedAt": observation_timestamp(clock)}))
             timings[name] = (time.perf_counter() - started) * 1000.0
             return value
 
@@ -636,8 +638,8 @@ def invoke_declared_capability_in_session(
                 # child's admission is its own nested-capability-invocation fact
                 # at the provider seam, so it emits neither here.
                 for admission in root_admission_facts(state_graph, root_execution_id, trusted_decision):
-                    observe(stamp_execution_fact(admission))
-                observe(stamp_execution_fact(record))
+                    observe(stamp_fact(admission))
+                observe(stamp_fact(record))
             try:
                 capture_altitudes(state)
             except Exception:  # noqa: BLE001 - state observation is not execution authority
@@ -675,7 +677,7 @@ def invoke_declared_capability_in_session(
     testimony_sink = on_testimony
     if observing and selected_altitudes is not None:
         testimony_sink = create_testimony_sink(
-            selected_altitudes, plan_altitudes, lambda: coverage["all"], observe
+            selected_altitudes, plan_altitudes, lambda: coverage["all"], observe, clock
         )
     # The declared stop (`stopWhen.stateMember` on the operation row): the
     # carrier returns the running state once it carries the declared member, so
@@ -806,8 +808,8 @@ def invoke_declared_capability_in_session(
     # The invocation's result is assembled under its own lifecycle phase, as in
     # every kernel's boot: started before the evidence, completed before the
     # return fact.
-    observe(stamp_execution_fact({"observationType": "delivery-phase", "phase": "delivery-finalization",
-                                  "status": "started", "observedAt": observation_timestamp()}))
+    observe(stamp_fact({"observationType": "delivery-phase", "phase": "delivery-finalization",
+                                  "status": "started", "observedAt": observation_timestamp(clock)}))
     evidence: dict[str, Any] = {
         "outputExperience": output_experience,
         "timings": timings,
@@ -858,11 +860,11 @@ def invoke_declared_capability_in_session(
     # path to this fact, and a missing fact establishes nothing about
     # completion, failure or inactivity. The fact carries only the members
     # this instance genuinely holds; its absent members stay absent.
-    observe(stamp_execution_fact({"observationType": "delivery-phase", "phase": "delivery-finalization",
-                                  "status": "completed", "observedAt": observation_timestamp()}))
+    observe(stamp_fact({"observationType": "delivery-phase", "phase": "delivery-finalization",
+                                  "status": "completed", "observedAt": observation_timestamp(clock)}))
     return_fact = execution_outcome_returned_record(outcome, instance_root.get("value"))
     if return_fact is not None:
-        observe(stamp_execution_fact(return_fact))
+        observe(stamp_fact(return_fact))
     return result
 
 

@@ -35,9 +35,13 @@ from typing import Any
 from scenario_kernel.platform.execution_graph_captured import EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE
 
 
-def observation_timestamp() -> str:
-    """The emission time in the kernel's canonical UTC millisecond form."""
+def observation_timestamp(clock: Callable[[], str] | None = None) -> str:
+    """The emission time: the host's clock reading where the host supplied a
+    clock (a callable answering an RFC 3339 instant), otherwise the process's
+    own wall clock in the kernel's canonical UTC millisecond form (KV-006 debt)."""
 
+    if clock is not None:
+        return clock()
     return (
         datetime.now(timezone.utc)
         .isoformat(timespec="milliseconds")
@@ -56,7 +60,9 @@ FAILURE_MESSAGE_CHARACTER_BOUND = 512
 _FAILURE_CODE = re.compile(r"\b[A-Z][A-Z0-9_]{2,}\b")
 
 
-def failure_testimony_record(phase: str, failure_message: object) -> dict[str, Any]:
+def failure_testimony_record(
+    phase: str, failure_message: object, clock: Callable[[], str] | None = None
+) -> dict[str, Any]:
     """The failure testimony a failed delivery phase publishes on the
     observation channel (execution-failure-testimony.v1, the shared mapping's
     failure kind): the phase, the failure code (the first upper-case code
@@ -74,12 +80,16 @@ def failure_testimony_record(phase: str, failure_message: object) -> dict[str, A
         "failureMessage": message if len(message) <= FAILURE_MESSAGE_CHARACTER_BOUND
         else message[: FAILURE_MESSAGE_CHARACTER_BOUND - 1] + "\u2026",
         "disposition": "failed",
-        "observedAt": observation_timestamp(),
+        "observedAt": observation_timestamp(clock),
     }
 
 
 def nested_capability_admission(
-    capability_id: object, namespace_id: object, scenario_id: object, invoking_cell: object
+    capability_id: object,
+    namespace_id: object,
+    scenario_id: object,
+    invoking_cell: object,
+    clock: Callable[[], str] | None = None,
 ) -> dict[str, Any] | None:
     """The nested child's admission (nested-capability-invocation.v1, the
     shared mapping's admission kind), stamped: the child invocation identity
@@ -103,13 +113,13 @@ def nested_capability_admission(
         "parentRootExecutionId": invoking_cell.get("rootExecutionId"),
         "invokingCellId": invoking_cell.get("cellId"),
         "invokingCellExecutionId": cell_execution_id,
-        "observedAt": observation_timestamp(),
+        "observedAt": observation_timestamp(clock),
     }
     if namespace_id is not None:
         admission["namespaceId"] = namespace_id
     if scenario_id is not None:
         admission["scenarioId"] = scenario_id
-    return stamp_execution_fact(admission)
+    return stamp_execution_fact(admission, clock)
 
 
 @cache
@@ -166,7 +176,7 @@ def _execution_fact_record_type(fact: Mapping[str, Any]) -> str | None:
     return testified if isinstance(testified, str) else None
 
 
-def stamp_execution_fact(fact: Mapping[str, Any]) -> dict[str, Any]:
+def stamp_execution_fact(fact: Mapping[str, Any], clock: Callable[[], str] | None = None) -> dict[str, Any]:
     """Stamp the declared execution-fact envelope members the producer holds.
 
     ``kind`` is the shared mapping's kind for the record's own declared type
@@ -187,7 +197,7 @@ def stamp_execution_fact(fact: Mapping[str, Any]) -> dict[str, Any]:
     if stamped.get("occurredAt") is None:
         observed_at = stamped.get("observedAt")
         stamped["occurredAt"] = (
-            observed_at if isinstance(observed_at, str) and observed_at else observation_timestamp()
+            observed_at if isinstance(observed_at, str) and observed_at else observation_timestamp(clock)
         )
     return stamped
 
@@ -488,6 +498,7 @@ def create_testimony_sink(
     plan_altitude_by_cell_id: dict[str, str | None],
     covers_all_altitudes: Callable[[], bool],
     observe: Callable[[dict[str, Any]], None],
+    clock: Callable[[], str] | None = None,
 ) -> Callable[[Mapping[str, Any]], None]:
     """The declared testimony filter.
 
@@ -516,7 +527,7 @@ def create_testimony_sink(
                     return
             else:
                 return
-            observe(stamp_execution_fact({**testimony, "observedAt": observation_timestamp()}))
+            observe(stamp_execution_fact({**testimony, "observedAt": observation_timestamp(clock)}, clock))
         except Exception:  # noqa: BLE001 - testimony is not execution authority
             return
 

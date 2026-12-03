@@ -5,7 +5,7 @@
   "files": [
     {
       "relativePath": "scenario_kernel_execution.generated.go",
-      "digest": "sha256:e825009cb97e79d9ad3f7cd0bc789ad9cf850a285fa990939ac9bb1b8b5e55bf",
+      "digest": "sha256:815c62847832bb65a6f53090bfcd6e0b997daa47b94bbf2419d05a07a0648292",
       "sourcePointers": [
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",

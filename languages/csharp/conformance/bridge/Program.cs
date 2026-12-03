@@ -194,6 +194,18 @@ public sealed class StubMap(Dictionary<string, Collaborator> stubs)
     public Dictionary<string, Collaborator> Stubs { get; } = stubs;
 }
 
+/// <summary>A typed value declared as data: it becomes the native value of the parameter's own type, member by member.</summary>
+public sealed class TypedSpec(JsonNode? value)
+{
+    public JsonNode? Value { get; } = value;
+}
+
+/// <summary>The members an options bag gives an interface parameter, reached by the interface's own member names.</summary>
+public sealed class ObjectMembers() : Collaborator("object", "object")
+{
+    public override object? Answer(object?[] arguments, Type returnType) => throw new StubRefusal("STUB_UNANSWERED: object");
+}
+
 /// <summary>An options bag of member arguments: it becomes an instance of the parameter's type.</summary>
 public sealed class ObjectSpec(Dictionary<string, object?> members)
 {
@@ -694,6 +706,14 @@ static class Bridge
             var memberArguments = declared is null
                 ? ArgumentsOf(operation["arguments"]?.AsArray(), request, "input", operation, collaborators)
                 : ArgumentsOf(declared["arguments"]?.AsArray() ?? [], request, null, operation, collaborators);
+            // A dotted member reads each segment but the last (a property, a field or a method that takes nothing) and calls the last.
+            var segments = member.Split('.');
+            foreach (var segment in segments[..^1])
+            {
+                if (memberTarget is null) throw new Fault("MEMBER_NOT_CALLABLE", $"{operationId}: {segment} of null");
+                memberTarget = CallOrRead(memberTarget.GetType(), memberTarget, segment, [], operationId, pure: false);
+            }
+            member = segments[^1];
             if (memberTarget is null) throw new Fault("MEMBER_NOT_CALLABLE", $"{operationId}: {member} of null");
             return CallOrRead(memberTarget.GetType(), memberTarget, member, memberArguments, operationId, pure);
         }
@@ -782,8 +802,31 @@ static class Bridge
         catch (Exception) { return argument.GetType().FullName ?? "native"; }
     }
 
+    // A typed value from its declared members: the public constructor whose parameter names cover them (case-insensitive);
+    // a parameter the value omits takes its default, each member converted to its parameter's type.
+    private static object TypedFor(JsonNode? declared, Type type, string operationId, int index)
+    {
+        var members = declared as JsonObject ?? throw new Fault("ARGUMENT_NOT_CONVERTIBLE", $"{operationId}: typed argument {index} is not an object");
+        foreach (var constructor in type.GetConstructors().OrderBy(candidate => candidate.GetParameters().Length))
+        {
+            var parameters = constructor.GetParameters();
+            if (!members.All(member => parameters.Any(parameter => string.Equals(parameter.Name, member.Key, StringComparison.OrdinalIgnoreCase)))) continue;
+            var arguments = parameters.Select(parameter =>
+            {
+                var given = members.FirstOrDefault(member => string.Equals(member.Key, parameter.Name, StringComparison.OrdinalIgnoreCase));
+                if (given.Key is null)
+                    return parameter.HasDefaultValue ? parameter.DefaultValue : parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType) : null;
+                return given.Value is null ? null : given.Value.Deserialize(parameter.ParameterType, Serializer);
+            }).ToArray();
+            return constructor.Invoke(arguments);
+        }
+        throw new Fault("ARGUMENT_NOT_CONVERTIBLE", $"{operationId}: typed argument {index} to {type.Name}");
+    }
+
     private static object? Construct(Type type, IReadOnlyList<object?> arguments, string operationId, bool pure)
     {
+        // A typed value as the only argument is the construction itself.
+        if (arguments is [TypedSpec sole]) return TypedFor(sole.Value, type, operationId, 0);
         Fault last = new("PROVIDER_NOT_RESOLVED", $"{operationId}: no constructor of {type.FullName} takes {arguments.Count} arguments");
         foreach (var constructor in type.GetConstructors().Where(candidate => candidate.GetParameters().Length == arguments.Count))
         {
@@ -829,6 +872,7 @@ static class Bridge
             if (argument is Collaborator collaborator) { converted[index] = CollaboratorFor(collaborator, parameterType, operationId, index); continue; }
             if (argument is StubMap map) { converted[index] = StubMapFor(map, parameterType, operationId, index); continue; }
             if (argument is ObjectSpec bag) { converted[index] = ObjectFor(bag, parameterType, operationId, index); continue; }
+            if (argument is TypedSpec typed) { converted[index] = TypedFor(typed.Value, parameterType, operationId, index); continue; }
             if (parameterType.IsInstanceOfType(argument)) { converted[index] = argument; continue; }
             // Bytes cross only through a declared encoding, never from a JSON value.
             if (argument is not JsonNode node || parameterType == typeof(byte[]))
@@ -907,6 +951,16 @@ static class Bridge
     // parameter names cover its members; the constructor's other parameters take their defaults.
     private static object ObjectFor(ObjectSpec bag, Type parameterType, string operationId, int index)
     {
+        // An interface parameter: a proxy whose members are the bag's, by the interface's own member names.
+        if (parameterType.IsInterface)
+        {
+            var members = new Dictionary<string, Collaborator>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, member) in bag.Members)
+                members[name] = member as Collaborator ?? throw new Fault("ARGUMENT_NOT_CONVERTIBLE", $"{operationId}: object member {name} as argument {index} to {parameterType.Name}");
+            var proxy = (CollaboratorProxy)DispatchProxy.Create(parameterType, typeof(CollaboratorProxy));
+            proxy.Collaborator = new ObjectMembers { Members = members };
+            return proxy;
+        }
         foreach (var constructor in parameterType.GetConstructors().OrderBy(candidate => candidate.GetParameters().Length))
         {
             var parameters = constructor.GetParameters();
@@ -987,6 +1041,18 @@ static class Bridge
         {
             var spec = argument!.AsObject();
             if (spec["stub"] is JsonObject stub) { values.Add(StubOf(stub, request, collaborators)); continue; }
+            if (spec["declared"] is JsonObject declaredSelection)
+            {
+                // A collaborator the suite declares as data: the selected member is itself an argument.
+                var chosen = Select(request[declaredSelection["from"]!.GetValue<string>()], declaredSelection["path"]?.GetValue<string>());
+                values.AddRange(ArgumentsOf(new JsonArray(chosen?.DeepClone()), request, null, operation, collaborators));
+                continue;
+            }
+            if (spec["typed"] is JsonObject typedSelection)
+            {
+                values.Add(new TypedSpec(Select(request[typedSelection["from"]!.GetValue<string>()], typedSelection["path"]?.GetValue<string>())?.DeepClone()));
+                continue;
+            }
             if (spec["object"] is JsonObject bag)
             {
                 values.Add(new ObjectSpec(bag.ToDictionary(entry => entry.Key,

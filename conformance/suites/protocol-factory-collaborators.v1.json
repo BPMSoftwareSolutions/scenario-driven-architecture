@@ -1,0 +1,227 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/protocol-factory-collaborators.v1",
+  "operation": "sda-conformance-protocol-factory-collaborators.v1",
+  "subject": {
+    "meaning": "A collaborator declared in the arguments that construct the vector's instance (a stub, a map of stubs, an observer) lives as long as the instance: its answers are indexed across steps, and each step reports only the calls and emissions it caused.",
+    "note": "A bridge-protocol suite: it holds every target's bridge to one piece of the protocol (conformance-bindings.v1, conformance-suite.v1, conformance-bridge-answer.v1) over a standard-library export each target already has: the instance is a two-argument comparator built over the declared collaborator (node and python the collaborator itself, csharp Comparer<object>.Create, java Comparator.nullsFirst), because no kernel entry takes that collaborator in every language."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "decisions": [
+    {
+      "id": "the-collaborator-is-spelled-in-the-configuration",
+      "question": "How does a vector declare a collaborator the binding's factoryArguments feed to the constructor?",
+      "ruling": "As the protocol already spells it, inside the vector's configuration: a member whose value is {stub} or {observer} (any collaborator form of the argument grammar). The binding passes {declared: {from: \"configuration\", path: \"collaborator\"}} in factoryArguments and the bridge builds the native collaborator from that declared value, as it does for an argument the binding spells itself.",
+      "rationale": "Declared data stays in the suite, so a bridge that learns the piece needs no suite change; the binding only says which constructor parameter it fills."
+    },
+    {
+      "id": "the-instance-calls-the-collaborator-with-two-arguments",
+      "question": "Which instance holds a collaborator in every target, and what does a step call?",
+      "ruling": "A comparator over the collaborator: a step presents {left, right} and the instance calls the collaborator with those two arguments in that order, answering the collaborator's answer (an integer where the language's comparator answers one). node and python bind the collaborator itself (Object, typing.cast), csharp Comparer<object>.Create (Compare) and java Comparator.nullsFirst (compare). The vectors answer integers and compare what each step reports (value, calls, observed, sequence, refusal).",
+      "rationale": "One call shape of two arguments and an integer answer is the shape typed targets already accept for a stub's parameter (Comparison<object>, Comparator), so one vector holds every language; the vector declares no language."
+    },
+    {
+      "id": "a-map-of-stubs-is-not-held-here",
+      "question": "The first draft also constructed an instance from a {stubs} map. Is it held?",
+      "ruling": "No: {declared} selects an argument of the whole grammar, so a map of stubs is built by the same code as a stub, and the targets' graph-collaborators suites (graph-collaborators bindings spell {stubs}) hold the map. No standard-library export of every target holds a map of callables callable by key, so a vector here would hold a language's collection, not the protocol.",
+      "rationale": "A vector no target can embody over a standard-library export is not conformance evidence."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-constructed-stub-answers-the-instance",
+      "purpose": "The instance, constructed with a stub, answers what the stub answers to the step's two arguments and the step reports the call.",
+      "configuration": {
+        "value": {
+          "collaborator": {
+            "stub": {
+              "id": "visit",
+              "answers": [
+                {
+                  "value": 7
+                }
+              ]
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "left": "a",
+            "right": "b"
+          },
+          "expected": {
+            "value": 7,
+            "calls": {
+              "visit": [
+                [
+                  "a",
+                  "b"
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "answers-are-indexed-across-the-instance-s-steps",
+      "purpose": "The stub lives as long as the instance: its second call, in the second step, takes the answer declared for call index 1, and each step reports only its own call.",
+      "configuration": {
+        "value": {
+          "collaborator": {
+            "stub": {
+              "id": "visit",
+              "answers": [
+                {
+                  "call": 0,
+                  "value": 1
+                },
+                {
+                  "call": 1,
+                  "value": 2
+                }
+              ]
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "left": "a",
+            "right": "b"
+          },
+          "expected": {
+            "value": 1,
+            "calls": {
+              "visit": [
+                [
+                  "a",
+                  "b"
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "left": "c",
+            "right": "d"
+          },
+          "expected": {
+            "value": 2,
+            "calls": {
+              "visit": [
+                [
+                  "c",
+                  "d"
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-unanswered-constructed-stub-refuses",
+      "purpose": "A call past every declared answer, with none open-ended, refuses STUB_UNANSWERED.",
+      "configuration": {
+        "value": {
+          "collaborator": {
+            "stub": {
+              "id": "visit",
+              "answers": [
+                {
+                  "call": 0,
+                  "value": 3
+                }
+              ]
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "left": "a",
+            "right": "b"
+          },
+          "expected": {
+            "value": 3
+          }
+        },
+        {
+          "input": {
+            "left": "c",
+            "right": "d"
+          },
+          "expected": {
+            "refusal": "STUB_UNANSWERED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-constructed-observer-records-each-emission",
+      "purpose": "An observer given to the constructor records every emission the instance makes, per step, and never answers.",
+      "configuration": {
+        "value": {
+          "collaborator": {
+            "observer": {
+              "id": "sink"
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "left": "a",
+            "right": "b"
+          },
+          "observe": [],
+          "expected": {
+            "value": {},
+            "observed": {
+              "sink": [
+                [
+                  "a",
+                  "b"
+                ]
+              ]
+            },
+            "sequence": [
+              "sink"
+            ]
+          }
+        },
+        {
+          "input": {
+            "left": "c",
+            "right": "d"
+          },
+          "observe": [],
+          "expected": {
+            "value": {},
+            "observed": {
+              "sink": [
+                [
+                  "c",
+                  "d"
+                ]
+              ]
+            },
+            "sequence": [
+              "sink"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

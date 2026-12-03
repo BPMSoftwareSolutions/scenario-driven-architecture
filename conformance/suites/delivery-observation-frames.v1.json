@@ -1,12 +1,7 @@
 {
   "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
-  "suiteId": "conformance/owed/delivery-observation-frames.v1",
+  "suiteId": "conformance/suites/delivery-observation-frames.v1",
   "operation": "sda-kernel-delivery-observation-frames.v1",
-  "owedBy": [
-    {
-      "document": "docs/request-contract-driven-conformance-suite.md"
-    }
-  ],
   "subject": {
     "meaning": "An admitted delivery observation (S2-S8): an explicitly sampled delivery frames its stream on the channel (one opening frame, its records on the channel, one closing frame that counts the records queued and the records the full queue refused); an unframed delivery writes no frame; a delivery that never opened never closes; opening and closing happen once.",
     "authority": [
@@ -25,7 +20,7 @@
     {
       "id": "the-channel-and-sinks-are-constructor-collaborators",
       "question": "admit takes the process sink and the channel's record and frame writers. How does a vector hold what they received?",
-      "ruling": "They are declared in the vector's configuration as collaborators of the factory that admits the delivery: the process sink and the channel's record and frame as stubs (the channel as an options bag of them). Each step names the admitted delivery's member (open, observe, close) and compares the calls the stubs received. This is protocol-factory-collaborators.v1's piece.",
+      "ruling": "They are declared in the vector's configuration as collaborators of the factory that admits the delivery: the process sink and the channel's record and frame as stubs (the channel as an options bag of them), each selected by {declared: {from: \"configuration\", path}} in the binding's factoryArguments. Each step names the admitted delivery's member (open, observe, close) and compares the calls the stubs received. This is protocol-factory-collaborators.v1's piece.",
       "rationale": "The admitted delivery carries callables that have no JSON form (delivery-observation-admission.v1, decision the-decision-is-its-members); what it does with them is observable only through collaborators that outlive the step that built them.",
       "evidence": "java DeliveryObservationConformanceSuite \"an unframed delivery writes no frame and a framed one opens and closes once\"; node admitDeliveryObservation and python DeliveryObservation.admit take the same sinks."
     },
@@ -34,6 +29,18 @@
       "question": "A frame carries observedAt, a clock reading.",
       "ruling": "The suite compares instants by form (comparison.instants): the declared frames write any well-formed instant.",
       "rationale": "The wall clock is the host's port (KV-006); the frame's shape and the counts are the rule."
+    },
+    {
+      "id": "the-admission-takes-the-process-sink-in-every-kernel",
+      "question": "csharp admitted a delivery with one channel for both the process default's records and a framed delivery's; node, python and java take the process sink beside the channel. Which shape?",
+      "ruling": "The three-sink shape (envelope, processObservation, processSink, channel): csharp gains the overload and its three-argument form passes the channel's record as the process sink, so every existing caller is unchanged; python's process_observation, process_sink and channel are positional-or-keyword so a binding can pass them by position.",
+      "rationale": "A collaborator the delivery records on is the host's; naming the process sink separately keeps the default's destination a declared parameter in every kernel."
+    },
+    {
+      "id": "go-has-no-delivery-observation",
+      "question": "Does go embody this?",
+      "ruling": "No: go has no delivery-observation admission, so no operation of the family exists to bind.",
+      "rationale": "The suite binds where the kernel has the family."
     }
   ],
   "vectors": [

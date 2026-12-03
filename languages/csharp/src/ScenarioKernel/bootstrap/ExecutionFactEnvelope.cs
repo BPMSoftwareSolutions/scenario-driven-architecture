@@ -58,14 +58,14 @@ public static class ExecutionFactEnvelope
     /// emission instant. The fact's own observationType/testimonyType is never
     /// replaced, an unmapped record type keeps no kind (a mapping finding), and
     /// the fact given is left unchanged.</summary>
-    public static JsonObject Stamp(JsonObject fact)
+    public static JsonObject Stamp(JsonObject fact, Func<DateTimeOffset>? wallClock = null)
     {
         var stamped = (JsonObject)fact.DeepClone();
         if (KindOf(RecordType(stamped)) is { } kind) stamped["kind"] = kind;
         if (stamped["occurredAt"] is null)
             stamped["occurredAt"] = StringMember(stamped, "observedAt") is { Length: > 0 } instant
                 ? instant
-                : KernelObservation.Timestamp();
+                : KernelObservation.Timestamp(wallClock);
         return stamped;
     }
 
@@ -79,7 +79,8 @@ public static class ExecutionFactEnvelope
     /// entry has no parent cell to link back to. The request-named provider of
     /// every kernel emits this record.</summary>
     public static JsonObject? NestedCapabilityAdmission(
-        string? capabilityId, string? namespaceId, string? scenarioId, JsonObject? invokingCell)
+        string? capabilityId, string? namespaceId, string? scenarioId, JsonObject? invokingCell,
+        Func<DateTimeOffset>? wallClock = null)
     {
         if (StringMember(invokingCell ?? new JsonObject(), "cellExecutionId") is not { Length: > 0 } cellExecutionId) return null;
         var admission = new JsonObject
@@ -90,11 +91,11 @@ public static class ExecutionFactEnvelope
             ["parentRootExecutionId"] = invokingCell!["rootExecutionId"]?.DeepClone(),
             ["invokingCellId"] = invokingCell["cellId"]?.DeepClone(),
             ["invokingCellExecutionId"] = cellExecutionId,
-            ["observedAt"] = KernelObservation.Timestamp()
+            ["observedAt"] = KernelObservation.Timestamp(wallClock)
         };
         if (namespaceId is not null) admission["namespaceId"] = namespaceId;
         if (scenarioId is not null) admission["scenarioId"] = scenarioId;
-        return Stamp(admission);
+        return Stamp(admission, wallClock);
     }
 
     /// <summary>The invocation's declared outcome resolved and captured: the
