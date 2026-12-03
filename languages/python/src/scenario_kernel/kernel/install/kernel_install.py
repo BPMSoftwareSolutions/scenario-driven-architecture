@@ -98,10 +98,10 @@ PYTHON_KERNEL_INPUTS = (
 )
 
 # The declared runtime dependencies per languages/python/pyproject.toml. The
-# installed entry cannot connect (pyodbc) or decrypt the vault (cryptography)
+# installed entry cannot decrypt the vault (cryptography)
 # without them, so the installer stages the installed distributions and their
 # transitive closure into the install root.
-PYTHON_RUNTIME_DEPENDENCIES = ("pyodbc", "cryptography")
+PYTHON_RUNTIME_DEPENDENCIES = ("cryptography",)
 PYTHON_SITE_PACKAGES = "languages/python/site-packages"
 DEFAULT_MAXIMUM_SECRET_BYTES = 8192
 

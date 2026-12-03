@@ -136,9 +136,8 @@ def test_install_verify_switch_and_fail_closed(tmp_path: Path) -> None:
     assert switched_direct["installRoot"] == str(result.install_dir)
 
     staged = {entry["name"].lower() for entry in result.manifest["stagedDependencies"]}
-    assert {"pyodbc", "cryptography"} <= staged
+    assert {"cryptography"} <= staged
     site_packages = result.install_dir / "languages/python/site-packages"
-    assert list(site_packages.glob("pyodbc*")), "the staged set carries the pyodbc driver"
     assert (site_packages / "cryptography").is_dir(), "the staged set carries cryptography"
     launcher = (result.install_dir / "KernelEntry.py").read_text(encoding="utf-8")
     assert "languages\", \"python\", \"site-packages" in launcher or "languages/python/site-packages" in launcher
@@ -169,9 +168,8 @@ def test_staged_python_dependencies_are_the_installed_runtime_closure(tmp_path: 
     staging.mkdir()
     records = contract._stage_python_dependencies(staging)
     names = {record["name"].lower() for record in records}
-    assert {"pyodbc", "cryptography"} <= names
+    assert {"cryptography"} <= names
     site_packages = staging / "languages/python/site-packages"
-    assert list(site_packages.glob("pyodbc*"))
     assert (site_packages / "cryptography").is_dir()
     assert all(record["kind"] == "python-distribution" for record in records)
 
@@ -277,7 +275,7 @@ def test_provision_against_an_install_root_reads_the_manifest_not_the_injected_r
         "a" * 40, "clean", "publish", artifact_digest,
         "KernelEntry.py", "python", ["{installRoot}/KernelEntry.py"],
         DECLARED_CREDENTIAL_REFERENCES, DECLARED_BOOT_REFERENCE,
-        [{"name": "pyodbc", "version": "0.0.0", "kind": "python-distribution"}])
+        [{"name": "cryptography", "version": "0.0.0", "kind": "python-distribution"}])
     (install_root / "kernel-install-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     locator = str(tmp_path / "root-vault")
     result = contract.provision_kernel(
