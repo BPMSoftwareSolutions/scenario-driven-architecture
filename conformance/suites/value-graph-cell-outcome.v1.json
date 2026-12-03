@@ -41,19 +41,6 @@
       "ruling": "Not ruled here. csharp, python, java and go pass the input through as the outcome (VALUE); node answers the identity only for a context that declares the identity authority (mechanic:identity.v1) and refuses any other with UNDECLARED_EXECUTION_MECHANIC, and the typed context carries no authority member in the others.",
       "rationale": "The kernels disagree and no declaration settles whether an undeclared non-expression mechanic is an identity or a refusal; ruling it changes the provider's authority handling, not the cell outcome this suite compares.",
       "evidence": "Measured on 2026-12-02 with each target's provider over a context whose configuration is null."
-    },
-    {
-      "id": "no-expression-identity-fallback",
-      "question": "Does a cell whose context carries no configuration expression answer its input?",
-      "ruling": "Open, so not a case here. csharp, java, python and go answer the input unchanged; node refuses UNDECLARED_EXECUTION_MECHANIC. A silent identity fallback is not a declared mechanic (AGENTS.md: fallback is forbidden platform behavior), so the java native case that held it was deleted rather than promoted.",
-      "rationale": "The kernels disagree and no declaration settles it; the law favors the refusal, which is a change to four mechanics, not a suite repair.",
-      "evidence": "Measured on 2026-12-02 with each target over a context whose configuration is null."
-    },
-    {
-      "id": "collection-recurrence-variants",
-      "question": "Is the collection recurrence (CONTINUE per member, then STOP) held here?",
-      "ruling": "No: it is the scheduler-observed variant sequence of a map over a collection, not the cell outcome this suite compares. The java native case that counted it was deleted; the sequence is held by no suite yet and is owed to a scheduler-level vector.",
-      "rationale": "A variant is the scheduler inference (see null-outcome-variant); the collection occurrence is stateful across calls on one context, which a single-step vector does not express."
     }
   ],
   "vectors": [
