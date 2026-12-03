@@ -322,6 +322,8 @@ static class Bridge
         }
         var collaborators = new List<Collaborator>();
         createdInstances = instances;
+        try { CompileVariants(request); }
+        catch (Fault fault) { return Report(requestId, "fault", fault.FaultCode, fault.Message); }
         lock (Sync)
         {
             currentRequest = request;
@@ -372,6 +374,52 @@ static class Bridge
             lock (Sync) Sequence.Clear();
             return Report(requestId, "fault", "VALUE_NOT_JSON", error.Message);
         }
+    }
+
+    // The sources compiled so far, by absolute source path: the assembly each compiled to.
+    private static readonly Dictionary<string, string> Compiled = new(StringComparer.Ordinal);
+
+    // The csharp variants of a vector's directories (files named csharp.<file>.cs) are compiled into an
+    // assembly beside the source, once; a string of the request's configuration or input that names
+    // one crosses as that assembly's path.
+    private static void CompileVariants(JsonObject request)
+    {
+        if (request["directories"] is not JsonObject directories) return;
+        foreach (var directory in directories.Select(entry => entry.Value!.GetValue<string>()).Where(Directory.Exists))
+            foreach (var source in Directory.EnumerateFiles(directory, "csharp.*.cs", SearchOption.AllDirectories).Where(file => !Compiled.ContainsKey(file)))
+            {
+                // Beside the bridge, not in the vector's directory: a loaded assembly holds its file until the process ends.
+                var assemblyPath = Path.Combine(Path.GetTempPath(), $"sda-conformance-variant-{Environment.ProcessId}-{Compiled.Count}-{Path.GetFileNameWithoutExtension(source)}.dll");
+                var name = Path.GetFileNameWithoutExtension(source).Replace('.', '_');
+                var references = AppDomain.CurrentDomain.GetAssemblies().Where(assembly => !assembly.IsDynamic && assembly.Location.Length > 0)
+                    .Select(assembly => Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(assembly.Location)).ToList();
+                var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(name,
+                    [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(File.ReadAllText(source), path: source)], references,
+                    new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary,
+                        nullableContextOptions: Microsoft.CodeAnalysis.NullableContextOptions.Enable));
+                Microsoft.CodeAnalysis.Emit.EmitResult emitted;
+                using (var output = File.Create(assemblyPath)) emitted = compilation.Emit(output);
+                if (!emitted.Success)
+                    throw new Fault("VARIANT_NOT_COMPILED", $"{source}: {string.Join("; ", emitted.Diagnostics.Where(item => item.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error).Select(item => item.ToString()))}");
+                Compiled[source] = assemblyPath;
+            }
+        JsonNode? Replacement(JsonNode? node)
+        {
+            if (node is JsonValue value && value.TryGetValue<string>(out var text) && Compiled.TryGetValue(text, out var assembly)) return JsonValue.Create(assembly);
+            Walk(node);
+            return null;
+        }
+        void Walk(JsonNode? node)
+        {
+            if (node is JsonObject members)
+                foreach (var member in members.ToList())
+                    if (Replacement(member.Value) is { } replaced) members[member.Key] = replaced;
+            if (node is JsonArray items)
+                for (var index = 0; index < items.Count; index++)
+                    if (Replacement(items[index]) is { } replaced) items[index] = replaced;
+        }
+        Walk(request["configuration"]);
+        Walk(request["input"]);
     }
 
     // A kept result answers its JSON form, or {"$native": true} when it has none.
@@ -715,7 +763,16 @@ static class Bridge
             }
             member = segments[^1];
             if (memberTarget is null) throw new Fault("MEMBER_NOT_CALLABLE", $"{operationId}: {member} of null");
-            return CallOrRead(memberTarget.GetType(), memberTarget, member, memberArguments, operationId, pure);
+            var answered = CallOrRead(memberTarget.GetType(), memberTarget, member, memberArguments, operationId, pure);
+            // A declared select reads a dotted path of the native result.
+            foreach (var segment in (declared?["select"]?.GetValue<string>() ?? "").Split('.', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (answered is null) break;
+                var answeredType = answered.GetType();
+                var reader = answeredType.GetProperty(segment) ?? answeredType.GetProperty(char.ToUpperInvariant(segment[0]) + segment[1..]);
+                answered = reader is null ? throw new Fault("MEMBER_NOT_CALLABLE", $"{operationId}: select {segment}") : reader.GetValue(answered);
+            }
+            return answered;
         }
         if (factory)
         {
@@ -1091,6 +1148,7 @@ static class Bridge
                         JsonObject node => node[member],
                         JsonArray items when int.TryParse(member, out var position) => items[position],
                         null => null,
+                        System.Collections.IDictionary map => map.Contains(member) ? map[member] : null,
                         _ => value.GetType().GetProperty(member)?.GetValue(value)
                     };
                 values.Add(value);

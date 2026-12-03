@@ -799,6 +799,63 @@ public final class ConformanceBridge {
     }
 
     @SuppressWarnings("unchecked")
+    // The sources compiled so far, by absolute source path: the class directory each compiled into.
+    private static final Map<String, String> COMPILED = new HashMap<>();
+
+    // The java variants of a vector's directories (files named java.<File>.java) are compiled, once, into
+    // their own directory (class directory, packages as directories); a string of the request's
+    // configuration or input that names one crosses as that class directory.
+    @SuppressWarnings("unchecked")
+    private static void compileVariants(Map<String, Object> request) throws Fault {
+        if (!(request.get("directories") instanceof Map<?, ?> directories)) return;
+        for (Object named : directories.values()) {
+            Path directory = Path.of((String) named);
+            if (!Files.isDirectory(directory)) continue;
+            List<Path> sources;
+            try (java.util.stream.Stream<Path> walk = Files.walk(directory)) {
+                sources = walk.filter(file -> file.getFileName().toString().startsWith("java.") && file.toString().endsWith(".java")
+                    && !COMPILED.containsKey(file.toString())).toList();
+            } catch (java.io.IOException unreadable) {
+                throw new Fault("VARIANT_NOT_COMPILED", directory + ": " + unreadable.getMessage());
+            }
+            for (Path source : sources) {
+                try {
+                    // A public class lives in a file of its own name: the variant is staged under it.
+                    Path staged = Files.createDirectories(directory.resolve(".variant-" + COMPILED.size()))
+                        .resolve(source.getFileName().toString().substring("java.".length()));
+                    Files.copy(source, staged, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    javax.tools.JavaCompiler compiler = javax.tools.ToolProvider.getSystemJavaCompiler();
+                    StringWriter diagnostics = new StringWriter();
+                    int status = compiler.getTask(diagnostics, null, null,
+                        List.of("--release", "17", "-encoding", "UTF-8", "-cp", System.getProperty("java.class.path"), "-d", directory.toString()),
+                        null, compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8).getJavaFileObjects(staged)).call() ? 0 : 1;
+                    if (status != 0) throw new Fault("VARIANT_NOT_COMPILED", source + ": " + diagnostics);
+                    COMPILED.put(source.toString(), directory.toString());
+                } catch (java.io.IOException unwritten) {
+                    throw new Fault("VARIANT_NOT_COMPILED", source + ": " + unwritten.getMessage());
+                }
+            }
+        }
+        for (String member : new String[] { "configuration", "input" }) {
+            if (request.get(member) != null) request.put(member, rewriteVariants(request.get(member)));
+        }
+    }
+
+    private static Object rewriteVariants(Object node) {
+        if (node instanceof String text) return COMPILED.getOrDefault(text, text);
+        if (node instanceof Map<?, ?> members) {
+            Map<String, Object> rewritten = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : members.entrySet()) rewritten.put((String) entry.getKey(), rewriteVariants(entry.getValue()));
+            return rewritten;
+        }
+        if (node instanceof List<?> items) {
+            List<Object> rewritten = new ArrayList<>();
+            for (Object item : items) rewritten.add(rewriteVariants(item));
+            return rewritten;
+        }
+        return node;
+    }
+
     private Map<String, Object> answer(Map<String, Object> request) {
         Object requestId = request.get("requestId");
         if (request.containsKey("release")) {
@@ -813,6 +870,14 @@ public final class ConformanceBridge {
         Object value;
         List<Collaborator> collaborators = new ArrayList<>();
         createdInstances = instances;
+        try {
+            compileVariants(request);
+        } catch (Fault fault) {
+            Map<String, Object> faulted = new LinkedHashMap<>();
+            faulted.put("requestId", requestId);
+            faulted.put("fault", new LinkedHashMap<>(Map.of("code", fault.code, "message", String.valueOf(fault.getMessage()))));
+            return faulted;
+        }
         synchronized (SYNC) {
             currentRequest = request;
             currentOperation = operations.get((String) request.get("operation"));
@@ -1009,7 +1074,15 @@ public final class ConformanceBridge {
             }
             member = segments[segments.length - 1];
             if (target == null) throw new Fault("MEMBER_NOT_CALLABLE", operationId + ": " + member + " of null");
-            return callOrRead(target.getClass(), target, member, arguments, operationId, pure);
+            Object answered = callOrRead(target.getClass(), target, member, arguments, operationId, pure);
+            // A declared select reads a dotted path of the native result.
+            if (declared != null && declared.get("select") instanceof String selected) {
+                for (String segment : selected.split("[.]")) {
+                    if (answered == null) break;
+                    answered = callOrRead(answered.getClass(), answered, segment, List.of(), operationId, false);
+                }
+            }
+            return answered;
         }
         if (factory) {
             Object created = created(request, operation, type, export, pure, construct);

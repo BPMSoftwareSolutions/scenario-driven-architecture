@@ -73,6 +73,43 @@
           "path": "host/provider-authority.json"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-fixture-module-variants.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario_kernel.adapters.declared_provider_operation",
+      "providerExport": "resolve_declared_providers",
+      "arguments": [
+        {
+          "from": "configuration",
+          "path": "python"
+        },
+        {
+          "literal": {}
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ],
+      "members": {
+        "echo": {
+          "providerModule": "operator",
+          "providerExport": "call",
+          "arguments": [
+            {
+              "from": "kept",
+              "path": "providers.fixture-module"
+            },
+            {
+              "from": "input",
+              "path": "value"
+            }
+          ]
+        }
+      }
     }
   ]
 }

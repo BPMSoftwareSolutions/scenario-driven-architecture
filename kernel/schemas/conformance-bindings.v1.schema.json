@@ -902,6 +902,11 @@
               "target": {
                 "$ref": "#/$defs/argument"
               },
+              "select": {
+                "description": "A dotted path read from the member's native result (a property, field or accessor of each segment, csharp and java also by the segment with its first letter upper case), the step's answer being what it selects: a resolved provider answers its outcome record, and the step compares the value member.",
+                "type": "string",
+                "minLength": 1
+              },
               "arguments": {
                 "type": "array",
                 "items": {

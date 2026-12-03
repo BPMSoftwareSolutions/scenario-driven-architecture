@@ -62,6 +62,46 @@
           "path": "host/provider-authority.json"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-conformance-protocol-fixture-module-variants.v1",
+      "effectClassification": "observation",
+      "providerModule": "ScenarioKernel.Adapters.Graph.DeclaredProviderResolver",
+      "providerExport": "ResolveDeclaredProviders",
+      "arguments": [
+        {
+          "from": "configuration",
+          "path": "csharp"
+        },
+        {
+          "literal": {}
+        },
+        {
+          "literal": null
+        }
+      ],
+      "members": {
+        "echo": {
+          "member": "Invoke",
+          "target": {
+            "from": "kept",
+            "path": "providers.fixture-module"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "value"
+            },
+            {
+              "literal": null
+            },
+            {
+              "cancellation": "live"
+            }
+          ],
+          "select": "outcomeValue"
+        }
+      }
     }
   ]
 }
