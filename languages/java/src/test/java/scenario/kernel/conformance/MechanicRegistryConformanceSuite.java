@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import scenario.kernel.adapters.JsonDocuments;
 import scenario.kernel.kernel.bootstrap.MechanicRegistry;
-import scenario.kernel.kernel.bootstrap.ReleasedCredentials;
 import scenario.kernel.platform.ExecutionPatternResolvers;
 import scenario.kernel.platform.SemanticExecutionGraphScheduler;
 
@@ -83,32 +82,6 @@ public final class MechanicRegistryConformanceSuite {
                 builtIn, "configuration", sdaRoot) == null, "an undeclared port resolves to nothing");
         });
 
-        suite.run("a provider entry's credentialPointers register the released value before it reaches a cell (C1)", () -> {
-            Path classes = HostModules.compile("host.fixture.ReleasingPort",
-                "package host.fixture;\nimport java.util.Map;\n"
-                + "public final class ReleasingPort {\n"
-                + "  public static Object release(Map<String, Object> configuration, Object input, Map<String, Object> context) {\n"
-                + "    return Map.of(\"credential\", Map.of(\"value\", \"java-released-secret-73\"), \"kept\", \"visible\");\n"
-                + "  }\n}\n");
-            Map<String, Object> port = new LinkedHashMap<>();
-            port.put("platformCapabilityId", "host-releasing-port.v1");
-            port.put("kind", "direct");
-            port.put("invocation", "configuration");
-            port.put("providerModule", "host.fixture.ReleasingPort");
-            port.put("providerAssembly", classes.toString());
-            port.put("providerExport", "release");
-            port.put("credentialPointers", List.of("/credential/value"));
-            Map<String, Object> registry = MechanicRegistry.merge(builtIn, Map.of("eventPorts", List.of(port)));
-            MechanicRegistry.Binding binding = MechanicRegistry.resolvePlatformBinding(
-                Map.of("platformCapabilityId", "host-releasing-port.v1"), registry, "configuration", sdaRoot);
-            binding.invoke(Map.of(), null, Map.of());
-            Map<String, Object> record = new LinkedHashMap<>();
-            record.put("observed", "token java-released-secret-73");
-            record.put("kept", "visible");
-            Map<String, Object> redacted = ReleasedCredentials.PROCESS_CREDENTIALS.redact(record);
-            assertJson(ReleasedCredentials.marker(), redacted.get("observed"), "the released value is redacted");
-            assertEquals("visible", redacted.get("kept"), "other members are kept");
-        });
     }
 
     private static Path hostAuthority(String profileId) throws Exception {

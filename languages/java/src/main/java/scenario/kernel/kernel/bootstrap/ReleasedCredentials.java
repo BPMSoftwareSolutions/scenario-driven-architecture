@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /**
@@ -69,6 +70,14 @@ public final class ReleasedCredentials {
             if (node == ABSENT) continue;
             for (String text : strings(node)) register(text);
         }
+    }
+
+    /**
+     * An observer that only ever sees redacted records: no record reaches it
+     * while it carries a registered credential (C3).
+     */
+    public Consumer<Map<String, Object>> sink(Consumer<? super Map<String, Object>> onObservation) {
+        return value -> onObservation.accept(redact(value));
     }
 
     /**

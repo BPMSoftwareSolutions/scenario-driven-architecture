@@ -100,7 +100,6 @@ def _load_export(
 def resolve_platform_mechanic(
     binding: Mapping[str, Any],
     sda_root: Path,
-    *,
     invocation: str = "configuration",
     provider_authority_path: object = None,
 ) -> Callable[..., object] | None:
@@ -113,7 +112,6 @@ def resolve_platform_mechanic(
 def resolve_platform_binding(
     binding: Mapping[str, Any],
     sda_root: Path,
-    *,
     invocation: str = "configuration",
     provider_authority_path: object = None,
 ) -> tuple[Callable[..., object], Mapping[str, Any]] | None:

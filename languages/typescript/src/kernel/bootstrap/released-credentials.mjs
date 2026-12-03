@@ -61,6 +61,11 @@ export function createReleasedCredentials() {
     redact(record) {
       if (needles.length === 0 || !carries(record)) return record;
       return replace(record);
+    },
+    // An observer that only ever sees redacted records: no record reaches it
+    // while it carries a registered credential (C3).
+    sink(onObservation) {
+      return observation => onObservation(this.redact(observation));
     }
   });
 }

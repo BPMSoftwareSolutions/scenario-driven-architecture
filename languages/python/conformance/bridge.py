@@ -659,8 +659,17 @@ def arguments_of(declared, request, fallback, operation, collaborators):
             continue
         if "call" in argument:
             call = argument["call"]
+            # A call that names a target and member calls that member of the target's value.
+            if "target" in call:
+                target = arguments_of([call["target"]], request, None, operation, collaborators)[0]
+                values.append(settle(getattr(target, call["member"])(*arguments_of(call.get("arguments", []), request, None, operation, collaborators))))
+                continue
             exported = export_of(operation["providerProfileId"], call.get("providerModule", operation["providerModule"]),
                                  call["providerExport"])
+            # An export that is not callable is read, as the operation's own export is, when it takes no arguments.
+            if not callable(exported) and not call.get("arguments"):
+                values.append(exported)
+                continue
             if not callable(exported):
                 raise Fault("MEMBER_NOT_CALLABLE", f"{operation['providerProfileId']}: {call['providerExport']}")
             values.append(settle(exported(*arguments_of(call.get("arguments", []), request, None, operation, collaborators))))

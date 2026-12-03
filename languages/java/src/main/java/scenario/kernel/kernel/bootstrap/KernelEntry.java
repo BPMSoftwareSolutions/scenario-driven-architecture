@@ -777,12 +777,12 @@ public final class KernelEntry {
         // is redacted before anything else reads it, the declared telemetry filter
         // included, so no payload digest covers a credential (C3).
         Consumer<Map<String, Object>> sink = onObservation == null
-            ? null : value -> onObservation.accept(ReleasedCredentials.PROCESS_CREDENTIALS.redact(value));
+            ? null : ReleasedCredentials.PROCESS_CREDENTIALS.sink(onObservation);
         boolean telemetryDeclared = declaredTelemetry != null
             ? declaredTelemetry : "1".equals(environment.get("SIDEFX_OBSERVE"));
         if (onObservation != null && telemetryDeclared) {
             UnaryOperator<Map<String, Object>> filter = readObservationTelemetry(delivery, boot, reads, operations, contract);
-            sink = value -> onObservation.accept(filter.apply(ReleasedCredentials.PROCESS_CREDENTIALS.redact(value)));
+            sink = ReleasedCredentials.PROCESS_CREDENTIALS.sink(value -> onObservation.accept(filter.apply(value)));
         }
         Map<String, Object> result = delivery.execute(delivered,
             new CommandDelivery.Request(boot.sdaRoot(), reads, operations, contract, sink, outputContext));

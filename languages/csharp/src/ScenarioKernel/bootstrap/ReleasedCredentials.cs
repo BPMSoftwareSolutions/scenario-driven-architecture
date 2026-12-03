@@ -61,6 +61,13 @@ public sealed class ReleasedCredentials
     }
 
     /// <summary>
+    /// An observer that only ever sees redacted records: no record reaches it
+    /// while it carries a registered credential (C3).
+    /// </summary>
+    public Action<JsonObject> Sink(Action<JsonObject> onObservation) =>
+        value => onObservation(Redact(value));
+
+    /// <summary>
     /// The record as it may be observed: the same instance when it carries no
     /// registered credential, otherwise a copy in which every string that
     /// carries one is the marker.

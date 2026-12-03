@@ -377,11 +377,11 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
       // record is redacted before anything else reads it, the declared telemetry
       // filter included, so no payload digest covers a credential (C3).
       let observationSink = typeof onObservation === 'function'
-        ? observation => onObservation(processCredentials.redact(observation)) : onObservation;
+        ? processCredentials.sink(onObservation) : onObservation;
       if (typeof onObservation === 'function' && (declaredTelemetry ?? process.env.SIDEFX_OBSERVE === '1')) {
         const filter = await readObservationTelemetry({ sdaRoot, credentialVault, readQuery,
           readAuthority: readSelectedAuthority, commandOperations, cliInvocationContract: cliContract });
-        observationSink = observation => onObservation(filter(processCredentials.redact(observation)));
+        observationSink = processCredentials.sink(observation => onObservation(filter(observation)));
       }
       const commandResult = await executeDatabaseCommand(envelope,
         { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority, spawnDeclared: processEvidence.spawnDeclared,
@@ -467,10 +467,10 @@ export async function executeResidentEnvelope(envelope, { session, hostSession, 
     bindDeclarations(readQuery, processDeclarationCache.begin(await declarationGeneration(readQuery)));
     const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
     let observationSink = typeof onObservation === 'function'
-      ? observation => onObservation(processCredentials.redact(observation)) : onObservation;
+      ? processCredentials.sink(onObservation) : onObservation;
     if (typeof onObservation === 'function' && (declaredTelemetry ?? process.env.SIDEFX_OBSERVE === '1')) {
       const filter = await readTelemetry({ sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority });
-      observationSink = observation => onObservation(filter(processCredentials.redact(observation)));
+      observationSink = processCredentials.sink(observation => onObservation(filter(observation)));
     }
     const commandResult = await executeDatabaseCommand(envelope,
       { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority,

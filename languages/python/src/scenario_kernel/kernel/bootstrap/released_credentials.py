@@ -17,7 +17,7 @@ import base64
 import json
 import re
 import threading
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
 
 MARKER: dict[str, str] = {"redacted": "vault-credential"}
@@ -89,6 +89,12 @@ class ReleasedCredentials:
         for pointer in pointers:
             for text in _strings(_resolve(result, pointer)):
                 self.register(text)
+
+    def sink(self, on_observation: Callable[[Any], Any]) -> Callable[[Any], Any]:
+        """An observer that only ever sees redacted records: no record reaches it
+        while it carries a registered credential (C3)."""
+
+        return lambda value: on_observation(self.redact(value))
 
     def redact(self, record: Mapping[str, Any]) -> Mapping[str, Any]:
         """The record as it may be observed: the same object when it carries no

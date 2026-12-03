@@ -1382,6 +1382,14 @@ public final class ConformanceBridge {
                 values.add(cancellationOf(spec.get("cancellation")));
                 continue;
             }
+            if (spec.get("call") instanceof Map<?, ?> targeted && targeted.get("target") != null) {
+                // A call that names a target and member calls that member of the target's value.
+                String targetOperation = (String) operation.get("providerProfileId");
+                Object targetValue = argumentsOf(List.of(targeted.get("target")), request, null, operation, collaborators).get(0);
+                List<Object> targetArguments = argumentsOf(targeted.get("arguments") == null ? List.of() : (List<Object>) targeted.get("arguments"), request, null, operation, collaborators);
+                values.add(call(targetValue.getClass(), targetValue, (String) targeted.get("member"), targetArguments, targetOperation, false));
+                continue;
+            }
             if (spec.get("call") instanceof Map<?, ?> nested) {
                 // The native result of another export of the same language; a throw inside it is the step's refusal.
                 String operationId = (String) operation.get("providerProfileId");
@@ -1393,7 +1401,13 @@ public final class ConformanceBridge {
                     throw new Fault("PROVIDER_NOT_RESOLVED", operationId + ": class " + module);
                 }
                 List<Object> nestedArguments = argumentsOf(nested.get("arguments") == null ? List.of() : (List<Object>) nested.get("arguments"), request, null, operation, collaborators);
-                values.add(call(type, null, (String) nested.get("providerExport"), nestedArguments, operationId, false));
+                // An export that is not callable (a static field) is read, as the operation's own export is, when it takes no arguments.
+                String nestedExport = (String) nested.get("providerExport");
+                if (nestedArguments.isEmpty() && methods(type, nestedExport).isEmpty() && staticField(type, nestedExport) != null) {
+                    values.add(staticField(type, nestedExport).get(null));
+                    continue;
+                }
+                values.add(call(type, null, nestedExport, nestedArguments, operationId, false));
                 continue;
             }
             if ("directory".equals(spec.get("from"))) {
