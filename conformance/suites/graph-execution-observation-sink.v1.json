@@ -22,7 +22,7 @@
     },
     "csharp-parity": {
       "text": [
-        "using System;\nusing System.Linq;\nusing System.Threading;\nusing System.Threading.Tasks;\nusing System.Text.Json.Nodes;\nusing ScenarioKernel.Adapters.Graph;\nnamespace Host.Parity;\npublic static class ParityGraphProviders\n{\n    public static ValueTask<GraphProviderOutcome> FoldBody(JsonNode? element, GraphExecutionContext context, CancellationToken cancellationToken) =>\n        ValueTask.FromResult(new GraphProviderOutcome(new JsonObject\n        {\n            [\"caseId\"] = element![\"caseId\"]!.DeepClone(),\n            [\"actual\"] = element[\"actual\"]!.DeepClone(),\n            [\"expected\"] = element[\"expected\"]!.DeepClone()\n        }));\n\n    public static ValueTask<GraphProviderOutcome> Compare(JsonNode? results, GraphExecutionContext context, CancellationToken cancellationToken) =>\n        ValueTask.FromResult(new GraphProviderOutcome(new JsonObject\n        {\n            [\"passed\"] = results!.AsArray().All(item => JsonNode.DeepEquals(item![\"actual\"], item[\"expected\"])),\n            [\"cases\"] = new JsonArray(results.AsArray().Select(item => JsonValue.Create(item![\"caseId\"]!.GetValue<string>())).ToArray())\n        }));\n}\n"
+        "using System;\nusing System.Linq;\nusing System.Threading;\nusing System.Threading.Tasks;\nusing System.Text.Json.Nodes;\nusing ScenarioKernel.Adapters.Graph;\nnamespace Host.Observed;\npublic static class ObservedGraphProviders\n{\n    public static ValueTask<GraphProviderOutcome> FoldBody(JsonNode? element, GraphExecutionContext context, CancellationToken cancellationToken) =>\n        ValueTask.FromResult(new GraphProviderOutcome(new JsonObject\n        {\n            [\"caseId\"] = element![\"caseId\"]!.DeepClone(),\n            [\"actual\"] = element[\"actual\"]!.DeepClone(),\n            [\"expected\"] = element[\"expected\"]!.DeepClone()\n        }));\n\n    public static ValueTask<GraphProviderOutcome> Compare(JsonNode? results, GraphExecutionContext context, CancellationToken cancellationToken) =>\n        ValueTask.FromResult(new GraphProviderOutcome(new JsonObject\n        {\n            [\"passed\"] = results!.AsArray().All(item => JsonNode.DeepEquals(item![\"actual\"], item[\"expected\"])),\n            [\"cases\"] = new JsonArray(results.AsArray().Select(item => JsonValue.Create(item![\"caseId\"]!.GetValue<string>())).ToArray())\n        }));\n}\n"
       ]
     }
   },
@@ -61,18 +61,18 @@
                 "providers": [
                   {
                     "providerProfileId": "provider:parity.fold:body",
-                    "type": "Host.Parity.ParityGraphProviders",
+                    "type": "Host.Observed.ObservedGraphProviders",
                     "method": "FoldBody",
                     "assembly": {
-                      "$directory": "host/csharp.ParityGraphProviders.cs"
+                      "$directory": "host/csharp.ObservedGraphProviders.cs"
                     }
                   },
                   {
                     "providerProfileId": "provider:parity.compare",
-                    "type": "Host.Parity.ParityGraphProviders",
+                    "type": "Host.Observed.ObservedGraphProviders",
                     "method": "Compare",
                     "assembly": {
-                      "$directory": "host/csharp.ParityGraphProviders.cs"
+                      "$directory": "host/csharp.ObservedGraphProviders.cs"
                     }
                   }
                 ]
@@ -133,7 +133,7 @@
       "directories": {
         "host": {
           "files": {
-            "csharp.ParityGraphProviders.cs": {
+            "csharp.ObservedGraphProviders.cs": {
               "text": {
                 "$document": "csharp-parity"
               }
