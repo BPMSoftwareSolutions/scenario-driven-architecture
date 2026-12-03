@@ -42,10 +42,7 @@
                 },
                 "resident": {
                   "concurrentEnvelopes": 8
-                },
-                "connectionCredentialReference": "DB_CONNECTION_STRING",
-                "queryRowLimit": 5,
-                "declaredChangeMode": "install"
+                }
               }
             }
           }

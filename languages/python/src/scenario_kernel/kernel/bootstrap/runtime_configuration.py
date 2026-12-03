@@ -16,11 +16,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .boot_credential import CredentialVaultConfiguration
+from .delivery_scope import admit_by_schema
 from .observation_channel import ObservationBounds, observation_bounds
 
 # languages/python/src/scenario_kernel/kernel/bootstrap/runtime_configuration.py
 #   bootstrap -> kernel -> scenario_kernel -> src -> python -> languages -> repo
 SDA_KERNEL_ROOT = Path(__file__).resolve().parents[6]
+_RETIRED_MEMBERS_SCHEMA = "kernel/schemas/sda-kernel-runtime-configuration-retired-members.v1.schema.json"
 
 DEFAULT_CONNECTION_CREDENTIAL_REFERENCE = "DB_CONNECTION_STRING"
 DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR = "%LOCALAPPDATA%\\sfx\\vault"
@@ -134,8 +136,9 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
     declared = json.loads(config_file.read_text(encoding="utf-8"))
     if not isinstance(declared, dict) or declared.get("configurationType") != RUNTIME_CONFIGURATION_TYPE:
         raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
-    if declared.get("connectionEnvironmentVariable") is not None:
-        raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
+    # The retired members (the connection environment variable, and every data
+    # source, credential, row limit and change mode: ADR-0020) refuse the file.
+    admit_by_schema(SDA_KERNEL_ROOT, _RETIRED_MEMBERS_SCHEMA, declared, "RUNTIME_CONFIGURATION_REJECTED")
     config = read_kernel_boot_configuration()
     sda_root = declared.get("sdaRoot")
     if isinstance(sda_root, str):
@@ -147,25 +150,16 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
             request_timeout_ms=config.request_timeout_ms,
             provider_authority_path=config.provider_authority_path,
         )
-    reference = declared.get("connectionCredentialReference", config.connection_credential_reference)
-    query_row_limit = declared.get("queryRowLimit", config.query_row_limit)
     request_timeout_ms = declared.get("requestTimeoutMs", config.request_timeout_ms)
-    if not isinstance(reference, str) or not reference:
-        raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
-    if not isinstance(query_row_limit, int) or isinstance(query_row_limit, bool):
-        raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
     if not isinstance(request_timeout_ms, int) or isinstance(request_timeout_ms, bool):
         raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
-    declared_change_mode = declared.get("declaredChangeMode", config.declared_change_mode)
-    if declared_change_mode not in ("preflight", "install"):
-        raise ValueError("DECLARED_CHANGE_RUNNER_MODE_INVALID")
     return KernelBootConfiguration(
         sda_root=config.sda_root,
-        connection_credential_reference=reference,
+        connection_credential_reference=config.connection_credential_reference,
         credential_vault=_credential_vault(declared),
-        query_row_limit=query_row_limit,
+        query_row_limit=config.query_row_limit,
         request_timeout_ms=request_timeout_ms,
-        declared_change_mode=declared_change_mode,
+        declared_change_mode=config.declared_change_mode,
         provider_authority_path=(
             (config_file.parent / declared["providerAuthorityPath"]).resolve()
             if isinstance(declared.get("providerAuthorityPath"), str) and declared["providerAuthorityPath"]

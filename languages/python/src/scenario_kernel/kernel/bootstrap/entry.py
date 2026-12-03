@@ -1033,6 +1033,7 @@ def run_resident_envelopes(
     session_factory: Callable[[], Any] | None = None,
     detached_deliveries: int | None = None,
     sda_root: object = None,
+    executor: Callable[[Mapping[str, Any], Any], Any] | None = None,
 ) -> int:
     """Serve envelopes from one long-lived process, one line in and out.
 
@@ -1142,6 +1143,9 @@ def run_resident_envelopes(
             session_state: ReadQuerySession,
             session_evidence: ReadSessionEvidence,
         ) -> dict[str, Any]:
+            if executor is not None:
+                # The delivery's work on a host session (host-session port S5).
+                return executor(envelope, session_state)
             return _execute_kernel_command_in_session(
                 envelope,
                 boot_configuration=boot_configuration,

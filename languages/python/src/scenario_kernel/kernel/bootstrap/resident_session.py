@@ -56,13 +56,7 @@ DECLARATION_GENERATION_COLUMN = "declaration_generation"
 _NO_REUSE_KEY = object()
 
 
-class ResidentSessionFatal(RuntimeError):
-    """A resident-session condition the process cannot continue past."""
-
-    def __init__(self, code: str, message: str, exit_code: int = 4) -> None:
-        super().__init__(message)
-        self.code = code
-        self.exit_code = exit_code
+from .host_session import ResidentSessionFatal  # noqa: E402,F401 - the loop's fatal refusal lives with the host session
 
 
 def reuse_generation_row(data_access: DataAccess) -> Mapping[str, Any] | None:
