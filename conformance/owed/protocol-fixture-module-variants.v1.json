@@ -49,6 +49,12 @@
       "question": "What does go embody?",
       "ruling": "Nothing: its bridge registers exports by name and a go provider is a registered func, so it declares no variant and is not embodied.",
       "rationale": "A suite binds where the language can resolve a module at run time."
+    },
+    {
+      "id": "what-remains-owed",
+      "question": "What does this suite still need before a target binds it?",
+      "ruling": "The driver now resolves {\"$directory\"} (conformance-suite.v1, directories) and node and python resolve an absolute module path, which graph-execution-declared-provider-modules.v1 holds for both. Two pieces remain: the csharp and java bridges compile a vector's own <language>.* source variants into an assembly or class directory and cross a string naming one as what it compiled to, and a binding reaches the resolved provider map's member by the profile's identity (a key that is data) for every language. The second vector repeats declared-provider-merge.v1's PROVIDER_LANGUAGE_UNAVAILABLE case and is dropped when the suite is promoted.",
+      "rationale": "Recorded where it can be closed: the bridges' compile step and a keyed member."
     }
   ],
   "vectors": [
