@@ -76,7 +76,13 @@
       "operationKind": "for-each",
       "cellAuthorityId": "operation:for-each",
       "implementation": "kernel-scheduler",
-      "requiredDeclarationFields": ["collectionContractId", "collectionValuePath", "elementContractId", "bodyCapabilityId", "maximumIterations"]
+      "requiredDeclarationFields": [
+        "collectionContractId",
+        "collectionValuePath",
+        "elementContractId",
+        "bodyCapabilityId",
+        "maximumIterations"
+      ]
     }
   ],
   "schedulerProviders": [
@@ -90,15 +96,15 @@
     {
       "providerProfileId": "sda-declared-read-graph-provider.v1",
       "effectClassification": "effect",
-      "providerModule": "semantic-execution-graph-declared-read-provider.mjs",
-      "providerExport": "createDeclaredReadProvider",
+      "providerModule": "semantic-execution-graph-declared-change-provider.mjs",
+      "providerExport": "createDeclaredChangeProvider",
       "factory": true
     },
     {
       "providerProfileId": "sda-declared-write-graph-provider.v1",
       "effectClassification": "effect",
-      "providerModule": "semantic-execution-graph-declared-write-provider.mjs",
-      "providerExport": "createDeclaredWriteProvider",
+      "providerModule": "semantic-execution-graph-declared-change-provider.mjs",
+      "providerExport": "createDeclaredChangeProvider",
       "factory": true
     },
     {
@@ -261,51 +267,6 @@
   ],
   "eventPorts": [
     {
-      "platformCapabilityId": "sda-json-authority-ingestion-port.v1",
-      "kind": "direct",
-      "providerModule": "json-authority-ingestion-provider.mjs",
-      "providerExport": "invokeJsonAuthorityIngestion",
-      "invocation": "url-context",
-      "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/json-authority-ingestion.registration.authority.json",
-      "registrationAuthorityDigest": "sha256:59bcd0c3ded497e48e89c6567abf5a4f9e569cfc0fa0216b28c410b37ccdafce"
-    },
-    {
-      "platformCapabilityId": "sda-proof-binding-evaluation-port.v1",
-      "kind": "direct",
-      "providerModule": "proof-binding-evaluation-provider.mjs",
-      "providerExport": "invokeProofBindingEvaluation",
-      "invocation": "url-context",
-      "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/proof-binding-evaluation.registration.authority.json",
-      "registrationAuthorityDigest": "sha256:3149812f05dec95a5a8db991b9834a263af0cfc6e4a6d42fb2aab1947fd2d4a0"
-    },
-    {
-      "platformCapabilityId": "sda-scenario-semantic-carrier-validation-port.v1",
-      "kind": "direct",
-      "providerModule": "semantic-carrier-validator/index.mjs",
-      "providerExport": "invokeScenarioSemanticCarrierValidation",
-      "invocation": "url-context",
-      "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/scenario-semantic-carrier-validation.registration.authority.json",
-      "registrationAuthorityDigest": "sha256:7e7a0944efef74a9599311403a647939406fcdfd278f8ba7954f8c398528ad41"
-    },
-    {
-      "platformCapabilityId": "sda-scenario-semantic-carrier-extraction-port.v1",
-      "kind": "direct",
-      "providerModule": "semantic-carrier-extractor-provider.mjs",
-      "providerExport": "invokeScenarioSemanticCarrierExtraction",
-      "invocation": "url-context",
-      "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/scenario-semantic-carrier-extraction.registration.authority.json",
-      "registrationAuthorityDigest": "sha256:6994bc9bfe799073d53eef94c41fe0630c1e39292b674f3f34fbf86f49246eeb"
-    },
-    {
-      "platformCapabilityId": "sda-scenario-semantic-carrier-evaluation-port.v1",
-      "kind": "direct",
-      "providerModule": "semantic-carrier-evaluator-provider.mjs",
-      "providerExport": "invokeScenarioSemanticCarrierCompilationEvaluation",
-      "invocation": "url-context",
-      "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/scenario-semantic-carrier-evaluation.registration.authority.json",
-      "registrationAuthorityDigest": "sha256:34864dd59c90989fd745d54bd9eda4ee2c6dc25a097c7afdf605535b1006bfa0"
-    },
-    {
       "platformCapabilityId": "sda-declarative-value-port.v1",
       "kind": "composed",
       "composition": "declarative-value",
@@ -354,26 +315,6 @@
       "invocation": "configuration"
     },
     {
-      "platformCapabilityId": "sda-bounded-base64-byte-digest-port.v1",
-      "kind": "direct",
-      "providerModule": "bounded-base64-byte-digest-provider.mjs",
-      "providerExport": "resolveBoundedBase64ByteDigests",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-governed-external-root-projected-application-execution-port.v1",
-      "kind": "composed",
-      "composition": "invoke-external-application-batch-v1",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-canonical-capability-feature-resolution-port.v1",
-      "kind": "direct",
-      "providerModule": "canonical-capability-feature-resolution-provider.mjs",
-      "providerExport": "resolveCanonicalCapabilityFeature",
-      "invocation": "url-context"
-    },
-    {
       "platformCapabilityId": "sda-projected-capability-invocation-port.v1",
       "kind": "composed",
       "composition": "invoke-binding-v1",
@@ -384,13 +325,6 @@
       "kind": "composed",
       "composition": "invoke-binding-v2",
       "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-governed-serial-execution-port.v1",
-      "kind": "direct",
-      "providerModule": "governed-serial-execution-provider.mjs",
-      "providerExport": "invokeGovernedSerialExecution",
-      "invocation": "serial"
     }
   ],
   "stateProjections": [

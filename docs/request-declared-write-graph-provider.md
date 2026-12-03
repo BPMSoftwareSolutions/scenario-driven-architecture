@@ -1,5 +1,16 @@
 # Request — `sda-declared-write-graph-provider.v1` three-language parity
 
+> **Superseded 2026-12-02.** KV-001 removed the kernels' own sessions, so no kernel
+> executes a statement. `sda-declared-write-graph-provider.v1` and
+> `sda-declared-read-graph-provider.v1` are now the declared change's one generic
+> operation under their own profile ids (host-session port rule S4,
+> `kernel/semantic-authority/execution/host-session-port.semantic-authority.json`): the
+> cell's binding configuration and input go to the host session's `change`, and the
+> host's result envelope is the outcome. The modules and the Node conformance test this
+> request names are deleted; `conformance/suites/declared-step-host-provider.v1.json`
+> holds the step on csharp, node, python and java. What follows is the record of the
+> earlier design.
+
 Date: 2026-10-08. Status: Node implementation and registry entry landed in the
 working tree; C#/Python parity, estate declaration and installed acceptance are
 pending. No database or estate change is proposed here.

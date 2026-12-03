@@ -1,0 +1,107 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "java",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-declared-step-host-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario.kernel.kernel.bootstrap.MechanicRegistry",
+      "providerExport": "resolveSchedulerProviders",
+      "arguments": [
+        {
+          "call": {
+            "providerModule": "scenario.kernel.kernel.bootstrap.MechanicRegistry",
+            "providerExport": "read",
+            "arguments": [
+              {
+                "literal": ".",
+                "encoding": "path"
+              },
+              {
+                "from": "directory",
+                "path": "host/java.provider-authority.json"
+              }
+            ]
+          }
+        },
+        {
+          "call": {
+            "providerModule": "java.util.Map",
+            "providerExport": "of",
+            "arguments": [
+              {
+                "literal": "sdaRoot"
+              },
+              {
+                "literal": "."
+              },
+              {
+                "literal": "providerAuthorityPath"
+              },
+              {
+                "from": "directory",
+                "path": "host/java.provider-authority.json"
+              }
+            ]
+          }
+        },
+        {
+          "literal": ".",
+          "encoding": "path"
+        }
+      ],
+      "members": {
+        "provider": {
+          "member": "get",
+          "target": {
+            "from": "kept",
+            "path": "providers"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "profileId"
+            }
+          ]
+        },
+        "call": {
+          "member": "execute",
+          "target": {
+            "from": "kept",
+            "path": "provider"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "input"
+            },
+            {
+              "object": {
+                "graphId": {
+                  "literal": "g"
+                },
+                "cellId": {
+                  "literal": "cell:step"
+                },
+                "cellExecutionId": {
+                  "literal": "e"
+                },
+                "rootExecutionId": {
+                  "literal": "re"
+                },
+                "providerProfileId": {
+                  "from": "input",
+                  "path": "profileId"
+                },
+                "configuration": {
+                  "from": "input",
+                  "path": "configuration"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

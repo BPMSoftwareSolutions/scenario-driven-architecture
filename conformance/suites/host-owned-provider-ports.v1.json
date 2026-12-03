@@ -670,6 +670,294 @@
           }
         }
       ]
+    },
+    {
+      "vectorId": "the-host-binds-json-authority-ingestion-port",
+      "purpose": "KV-007: sda-json-authority-ingestion-port.v1 is a node platform provider, so a host authority that declares its port adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-json-authority-ingestion-port.v1",
+                    "kind": "direct",
+                    "invocation": "url-context",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-proof-binding-evaluation-port",
+      "purpose": "KV-007: sda-proof-binding-evaluation-port.v1 is a node platform provider, so a host authority that declares its port adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-proof-binding-evaluation-port.v1",
+                    "kind": "direct",
+                    "invocation": "url-context",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-scenario-semantic-carrier-validation-port",
+      "purpose": "KV-007: sda-scenario-semantic-carrier-validation-port.v1 is a node platform provider, so a host authority that declares its port adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-scenario-semantic-carrier-validation-port.v1",
+                    "kind": "direct",
+                    "invocation": "url-context",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-scenario-semantic-carrier-extraction-port",
+      "purpose": "KV-007: sda-scenario-semantic-carrier-extraction-port.v1 is a node platform provider, so a host authority that declares its port adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-scenario-semantic-carrier-extraction-port.v1",
+                    "kind": "direct",
+                    "invocation": "url-context",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-scenario-semantic-carrier-evaluation-port",
+      "purpose": "KV-007: sda-scenario-semantic-carrier-evaluation-port.v1 is a node platform provider, so a host authority that declares its port adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-scenario-semantic-carrier-evaluation-port.v1",
+                    "kind": "direct",
+                    "invocation": "url-context",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-bounded-base64-byte-digest-port",
+      "purpose": "KV-007: sda-bounded-base64-byte-digest-port.v1 is a node platform provider, so a host authority that declares its port adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-bounded-base64-byte-digest-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-governed-external-root-projected-application-execution-port",
+      "purpose": "KV-007: sda-governed-external-root-projected-application-execution-port.v1 is a node platform provider, so a host authority that declares its port adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-external-root-projected-application-execution-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-canonical-capability-feature-resolution-port",
+      "purpose": "KV-007: sda-canonical-capability-feature-resolution-port.v1 is a node platform provider, so a host authority that declares its port adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-canonical-capability-feature-resolution-port.v1",
+                    "kind": "direct",
+                    "invocation": "url-context",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-host-binds-governed-serial-execution-port",
+      "purpose": "KV-007: sda-governed-serial-execution-port.v1 is a node platform provider, so a host authority that declares its port adds it to the registry; no built-in entry holds it to make the host's a duplicate.",
+      "directories": {
+        "host": {
+          "files": {
+            "provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-serial-execution-port.v1",
+                    "kind": "direct",
+                    "invocation": "serial",
+                    "providerModule": "host-provider",
+                    "providerExport": "invoke"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {},
+          "expected": {
+            "value": {}
+          }
+        }
+      ]
     }
   ]
 }

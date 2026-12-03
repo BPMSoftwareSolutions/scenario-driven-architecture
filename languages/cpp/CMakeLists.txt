@@ -35,7 +35,6 @@ set(SDA_CPP_GRAPH_PORTABLE_SOURCES
   graph/contract_catalog_admission.cpp
   graph/execution_graph_overlay_provider.cpp
   graph/execution_graph_mechanic_provider.cpp
-  graph/execution_graph_declared_read_provider.cpp
   graph/execution_graph_compilation_provider.cpp
   graph/execution_graph_execution_provider.cpp
   graph/execution_graph_effect_provider.cpp

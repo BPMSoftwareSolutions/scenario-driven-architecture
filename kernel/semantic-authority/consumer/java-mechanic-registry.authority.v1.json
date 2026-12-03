@@ -50,8 +50,15 @@
     {
       "providerProfileId": "sda-declared-read-graph-provider.v1",
       "effectClassification": "effect",
-      "providerModule": "platform/SemanticExecutionGraphDeclaredReadProvider.java",
-      "providerExport": "createDeclaredReadProvider",
+      "providerModule": "platform/SemanticExecutionGraphDeclaredChangeProvider.java",
+      "providerExport": "createDeclaredChangeProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-declared-write-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/SemanticExecutionGraphDeclaredChangeProvider.java",
+      "providerExport": "createDeclaredChangeProvider",
       "factory": true
     },
     {

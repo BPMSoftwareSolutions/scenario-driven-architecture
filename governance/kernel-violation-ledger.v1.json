@@ -260,7 +260,7 @@
       "disposition": "MOVE_TO_HOST",
       "estateTaskId": "knc-reference-host-service",
       "summary": "`ScenarioKernel.NodePlatform` (`languages/typescript/runtimes/node/admitted-consumer-platform.mjs`) is a bespoke Node platform implementation inside SDA. It implements platform behavior beyond the profile schema boundary in Node-specific code, so it is an architecture violation, not a host bridge, provider profile or generic resolver. `services/sda-api`, the C# consumer host/platform classes and the Node vector-index service are the same host/platform scope. ADR-0006 admitted one reference host; ADR-0017, ADR-0018 and ADR-0019 require host/platform code to live with the host/consumer, not in SDA.",
-      "notes": "`NodePlatform` is the pattern to eliminate: a per-language platform entry inside SDA. Do not treat it as precedent, wrap it as a resolver, or recreate it under another name. The host/consumer replacement must be a provider implementation selected by a declared provider profile outside SDA.",
+      "notes": "`NodePlatform` is the pattern to eliminate: a per-language platform entry inside SDA. Do not treat it as precedent, wrap it as a resolver, or recreate it under another name. The host/consumer replacement must be a provider implementation selected by a declared provider profile outside SDA. The node platform providers its loader (`node-mechanic-registry-loader.mjs`) composes - JSON authority ingestion, proof-binding evaluation, the scenario semantic-carrier validation, extraction and evaluation ports, bounded base64 byte digests, canonical capability feature resolution, governed serial execution and the external-root projected-application batch - are the same platform: since 2026-12-02 the built-in node registry holds none of them; they are entries of the node reference host authority, and they leave SDA with this entry.",
       "paths": [
         "services/sda-api/package.json",
         "services/sda-api/tsconfig.json",
@@ -272,7 +272,16 @@
         "languages/csharp/src/ScenarioKernel.Platform/**",
         "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
         "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
-        "languages/java/src/main/java/scenario/kernel/platform/AdmittedConsumerPlatform.java"
+        "languages/java/src/main/java/scenario/kernel/platform/AdmittedConsumerPlatform.java",
+        "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
+        "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
+        "languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs",
+        "languages/typescript/runtimes/node/semantic-carrier-validator/**",
+        "languages/typescript/runtimes/node/semantic-carrier-extractor-provider.mjs",
+        "languages/typescript/runtimes/node/semantic-carrier-evaluator-provider.mjs",
+        "languages/typescript/runtimes/node/bounded-base64-byte-digest-provider.mjs",
+        "languages/typescript/runtimes/node/canonical-capability-feature-resolution-provider.mjs",
+        "languages/typescript/runtimes/node/governed-serial-execution-provider.mjs"
       ],
       "lawRefs": [
         "ADR-0006",

@@ -6,7 +6,6 @@ from typing import Any
 
 from scenario_kernel.adapters import (
     canonical_graph_digest,
-    create_declared_read_provider,
     create_mechanic_provider,
     create_platform_effect_provider,
     execute_semantic_execution_graph,
@@ -32,26 +31,6 @@ def test_platform_effect_provider_dispatches_the_declared_effect_port() -> None:
         raise AssertionError("expected MISSING_SDA_PLATFORM_CAPABILITY")
     except RuntimeError as error:
         assert "MISSING_SDA_PLATFORM_CAPABILITY" in str(error)
-
-
-def test_declared_read_provider_executes_a_statement_declared_in_the_cell_binding() -> None:
-    provider = create_declared_read_provider({
-        "readQuery": lambda statement, options: {"truncated": False, "recordsets": [[{"graph_source": '{"answer":42}'}]]}
-    })
-    outcome = provider(
-        {"payload": {"name": "alpha"}},
-        GraphExecutionContext(
-            "g", "cell:read", "e", "re", None,
-            {"kind": "invoke-port", "portId": "p", "binding": {"configuration": {"statement": "SELECT graph_source", "resultColumn": "graph_source"}}},
-        ),
-    )
-    assert outcome["outcomeValue"] == {"answer": 42}  # type: ignore[index]
-
-    try:
-        provider({}, GraphExecutionContext("g", "cell:empty", "e", "re", None, {}))
-        raise AssertionError("expected DECLARED_READ_STATEMENT_MISSING")
-    except RuntimeError as error:
-        assert "DECLARED_READ_STATEMENT_MISSING" in str(error)
 
 
 def test_carrier_entry_forwards_the_observation_sink() -> None:

@@ -24,7 +24,6 @@ import scenario.kernel.platform.AdmittedConsumerPlatform;
 import scenario.kernel.platform.GovernedEffectContext;
 import scenario.kernel.platform.GovernedEffectPorts;
 import scenario.kernel.platform.SemanticExecutionGraphArtifactStoreProvider;
-import scenario.kernel.platform.SemanticExecutionGraphDeclaredReadProvider;
 import scenario.kernel.platform.SemanticExecutionGraphScheduler;
 
 /** Dependency-free runner used by the repository-wide behavioral harness. */
@@ -50,7 +49,6 @@ public final class ConformanceSuite {
                 run("durable artifact materialization", ConformanceSuite::durableArtifactMaterialization);
                 run("filesystem artifact store graph provider", ConformanceSuite::filesystemArtifactStoreGraphProvider);
                 run("zero-code consumer delivery", ConformanceSuite::zeroCodeConsumerDelivery);
-                run("semantic execution graph declared read provider", ConformanceSuite::semanticExecutionGraphDeclaredReadProvider);
                 run("governed credential reference binding", ConformanceSuite::governedCredentialBinding);
                 run("governed http exchange endpoint admission", ConformanceSuite::governedExchangeEndpointAdmission);
                 run("governed loopback http exchange", ConformanceSuite::governedLoopbackExchange);
@@ -60,29 +58,6 @@ public final class ConformanceSuite {
         }
         System.out.printf("%s: tests %d, pass %d, fail %d%n", summary, tests, passed, tests - passed);
         if (passed != tests) System.exit(1);
-    }
-
-    private static void semanticExecutionGraphDeclaredReadProvider() throws Exception {
-        Map<String, Object> host = new LinkedHashMap<>();
-        host.put("readQuery", (SemanticExecutionGraphDeclaredReadProvider.ReadQuery) (statement, options) ->
-            Map.of("truncated", false, "recordsets", List.of(List.of(Map.of("graph_source", "{\"answer\":42}")))));
-        SemanticExecutionGraphScheduler.Provider provider =
-            SemanticExecutionGraphDeclaredReadProvider.createDeclaredReadProvider(host);
-        Map<String, Object> bindingConfiguration = Map.of("statement", "SELECT graph_source", "resultColumn", "graph_source");
-        Map<String, Object> configuration = Map.of(
-            "kind", "invoke-port", "portId", "p", "binding", Map.of("configuration", bindingConfiguration));
-        Map<String, Object> readInput = Map.of("payload", Map.of("name", "alpha"));
-        SemanticExecutionGraphScheduler.ProviderOutcome outcome = provider.execute(readInput,
-            new SemanticExecutionGraphScheduler.ExecutionContext(
-                "g", "cell:read", "e", "re", null, configuration, null, readInput, null));
-        equal(Map.of("answer", 42L), outcome.outcomeValue(), "declared read parsed JSON column");
-        try {
-            provider.execute(Map.of(), new SemanticExecutionGraphScheduler.ExecutionContext(
-                "g", "cell:empty", "e", "re", null, Map.of(), null, Map.of(), null));
-            throw new AssertionError("a declared read without a statement must not execute");
-        } catch (IllegalStateException expected) {
-            check(expected.getMessage().contains("DECLARED_READ_STATEMENT_MISSING"), "declared read statement code");
-        }
     }
 
     private static void governedCredentialBinding() {
