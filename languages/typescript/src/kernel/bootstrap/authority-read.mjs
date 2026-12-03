@@ -1,4 +1,4 @@
-import { createDataAccess } from './data-access.mjs';
+import { createDeclaredReads } from './declared-read-port.mjs';
 import { declarationsFor } from './declaration-cache.mjs';
 
 // The loader's declaration read. It assembles a capability's executable
@@ -75,7 +75,7 @@ export function authoritiesSince(source, from) {
 async function readDeclaredAuthority(selection, options) {
   const { retainObjects = true, timings, resolution = 'closure', documents = true,
     query: suppliedQuery, mechanics: suppliedMechanics, dataAccess: suppliedDataAccess } = options;
-  const dataAccess = suppliedDataAccess ?? await createDataAccess({ query: suppliedQuery });
+  const dataAccess = suppliedDataAccess ?? createDeclaredReads({ query: suppliedQuery });
   const measure = async (name, work) => {
     const start = performance.now();
     try { return await work(); }

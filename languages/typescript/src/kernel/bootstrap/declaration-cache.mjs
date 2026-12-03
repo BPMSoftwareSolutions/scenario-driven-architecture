@@ -114,9 +114,8 @@ export function createDeclarationCache() {
 // The process's cache, shared by the resident delivery's envelopes.
 export const processDeclarationCache = createDeclarationCache();
 
-// The envelope's declarations ride its query runner identity, exactly as the
-// resolved ground authority does (`primeDataAccessAuthority`). A runner the
-// resident session never bound reads every resolution.
+// The envelope's declarations ride its delivery's reader identity. A reader the
+// resident loop never bound reads every resolution.
 const envelopes = new WeakMap();
 const scopes = new WeakMap();
 

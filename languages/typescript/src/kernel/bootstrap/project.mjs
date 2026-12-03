@@ -2,12 +2,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readKernelBootConfiguration } from './runtime-configuration.mjs';
-import { createDatabaseConnectBoundary, connectionString, sql } from './database-connect-boundary.mjs';
-import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
-import { createDataAccess } from './data-access.mjs';
+import { createDeclaredReads } from './declared-read-port.mjs';
 
 // Projection on the kernel ground. The declared documents are read through the
-// kernel's declared data-access read (capability-authority with documents), the
+// kernel's declared read (capability-authority with documents), the
 // workspace is staged, and the admitted consumer projector -- frozen by the M2
 // policy; no projector mechanic is added here -- writes the per-target carriers
 // under <workspace>/projected. A projection is review/publish output: nothing
@@ -41,7 +39,7 @@ export function validateProjectRequest(request) {
 // One declared read supplies the capability's retained declaration documents;
 // the read's identity is attached to the outcome as evidence.
 async function readDocuments({ sdaRoot, readQuery }, capabilityId) {
-  const dataAccess = await createDataAccess({ sdaRoot, query: readQuery });
+  const dataAccess = createDeclaredReads({ query: readQuery });
   const read = await dataAccess.read('capability-authority', { capabilityId, includeDocuments: 1 }, { retainObjects: false });
   const raw = read.recordsets?.[0]?.[0]?.documents;
   if (typeof raw !== 'string' || !raw.length) throw new Error('PROJECTION_DECLARATION_NOT_FOUND:' + capabilityId);
@@ -90,8 +88,8 @@ async function countFiles(root) {
   return { files, bytes };
 }
 
-async function project(request, { sdaRoot }, readQuery) {
-  void request; void sdaRoot; void readQuery;
+async function project(request, { sdaRoot }) {
+  void request; void sdaRoot;
   // The consumer projector was deleted with the tooling tree
   // (docs/tools-and-capabilities-disposition-2026-09-20.md). The projection
   // lifecycle refuses explicitly instead of importing it.
@@ -100,17 +98,13 @@ async function project(request, { sdaRoot }, readQuery) {
 
 // The projection lifecycle command on the kernel ground. The caller may supply
 // an already-open boot configuration; the default is the kernel's own boot
-// configuration. The declared documents come from the kernel's declared
-// data-access read; no database checkout or carried SQL is named here.
+// configuration. The declared documents come from the kernel's declared read;
+// no database checkout or carried SQL is named here.
 export async function runProject({ request, bootConfiguration } = {}) {
   const validated = validateProjectRequest(request);
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
-  const connect = createDatabaseConnectBoundary({ sql,
-    connectionString: await connectionString(config),
-    connectionName: connectionCredentialReference, requestTimeoutMs });
-  return withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    readQuery => project(validated, { sdaRoot }, readQuery));
+  const { sdaRoot } = config;
+  return project(validated, { sdaRoot });
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

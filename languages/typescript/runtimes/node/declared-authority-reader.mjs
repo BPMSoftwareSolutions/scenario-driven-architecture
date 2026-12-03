@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { createDataAccess } from "../../src/kernel/bootstrap/data-access.mjs";
+import { createDeclaredReads } from "../../src/kernel/bootstrap/declared-read-port.mjs";
 
 // One shared reader for a provider authority that is declared data. The
 // authority content is served by the kernel's declared data-access read
@@ -56,7 +56,7 @@ async function declaredAuthorityRead(context) {
     return (input) => context.dataAccess.read(PROVIDER_AUTHORITY_READ_ID, input, { retainObjects: false, rowLimit: 10 });
   }
   if (typeof context?.readQuery === "function") {
-    const dataAccess = await createDataAccess({ query: context.readQuery, sdaRoot: context.sdaRoot });
+    const dataAccess = createDeclaredReads({ query: context.readQuery });
     return (input) => dataAccess.read(PROVIDER_AUTHORITY_READ_ID, input, { retainObjects: false, rowLimit: 10 });
   }
   return null;

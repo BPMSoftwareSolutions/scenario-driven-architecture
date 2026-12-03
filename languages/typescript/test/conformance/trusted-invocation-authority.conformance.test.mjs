@@ -16,7 +16,7 @@ import {
 import { invokeDeclaredCapabilityInSession } from '../../src/kernel/bootstrap/invocation-boot.mjs';
 import { executeDatabaseCommand } from '../../src/kernel/bootstrap/command-carrier.mjs';
 import { readAuthority } from '../../src/kernel/bootstrap/authority-read.mjs';
-import { DATA_ACCESS_AUTHORITY_GROUND_READ } from '../../src/kernel/bootstrap/data-access.mjs';
+import { createDeliveryReader } from '../../src/kernel/bootstrap/declared-read-port.mjs';
 
 // The declared trusted invocation authority
 // (kernel/semantic-authority/execution/trusted-invocation-authority.semantic-authority.json):
@@ -291,14 +291,6 @@ async function withChannelEnvironment(material, work) {
   }
 }
 
-const WIRING_GROUND = { reads: [
-  { readId: 'execution-delivery', sourceKind: 'tsql', statement: 'SELECT execution-delivery' },
-  { readId: 'capability-authority', sourceKind: 'tsql', statement: 'SELECT capability-authority' },
-  { readId: 'capability-closure', sourceKind: 'tsql', statement: 'SELECT capability-closure' },
-  { readId: 'mechanic-definitions', sourceKind: 'tsql', statement: 'SELECT mechanic-definitions' }
-] };
-const WIRING_GROUND_BYTES = Buffer.from(JSON.stringify(WIRING_GROUND), 'utf8');
-
 function wiringAuthority(recordsets) {
   return { recordsets, snapshotId: WIRING_SNAPSHOT_ID,
     projectionDigest: WIRING_PROJECTION_DIGEST, viewDefinitionDigest: WIRING_VIEW_DIGEST };
@@ -327,26 +319,24 @@ function wiringDeliveryResult() {
 }
 
 function wiringReadQuery(readLog) {
-  return async (statement, options = {}) => {
-    if (statement === DATA_ACCESS_AUTHORITY_GROUND_READ)
-      return { recordsets: [[{ content_bytes: { base64: WIRING_GROUND_BYTES.toString('base64') } }]] };
-    if (statement === 'SELECT execution-delivery') return wiringDeliveryResult();
-    if (statement === 'SELECT capability-authority') {
-      readLog.push(options.input?.capabilityId);
-      const row = WIRING_ROWS.get(options.input?.capabilityId);
-      if (row === undefined) throw new Error('DATA_ACCESS_READ_NOT_DECLARED:' + statement);
+  return createDeliveryReader(async request => {
+    if (request.readId === 'execution-delivery') return wiringDeliveryResult();
+    if (request.readId === 'capability-authority') {
+      readLog.push(request.input?.capabilityId);
+      const row = WIRING_ROWS.get(request.input?.capabilityId);
+      if (row === undefined) throw new Error('DATA_ACCESS_READ_NOT_DECLARED:' + request.readId);
       return wiringAuthority([[row]]);
     }
-    if (statement === 'SELECT capability-closure' || statement === 'SELECT mechanic-definitions')
+    if (request.readId === 'capability-closure' || request.readId === 'mechanic-definitions')
       return wiringAuthority([[]]);
-    throw new Error('DATA_ACCESS_READ_NOT_DECLARED:' + statement);
-  };
+    throw new Error('DATA_ACCESS_READ_NOT_DECLARED:' + request.readId);
+  });
 }
 
 function wiringInvocation(request, readLog) {
   return invokeDeclaredCapabilityInSession({
     request, sdaRoot: repositoryRoot, credentialVault: { locatorBindings: {} },
-    readQuery: wiringReadQuery(readLog), sessionEvidence: { sessionId: 'trusted-invocation-wiring' }
+    readQuery: wiringReadQuery(readLog)
   });
 }
 
@@ -509,7 +499,6 @@ const DIRECT_SNAPSHOT_ID = 'snapshot:trusted-direct-invocation';
 const DIRECT_PROJECTION_DIGEST = `sha256:${'2'.repeat(64)}`;
 const DIRECT_VIEW_DIGEST = `sha256:${'3'.repeat(64)}`;
 const DIRECT_TARGET = 'trusted-direct-target';
-const DIRECT_GROUND_BYTES = Buffer.from(JSON.stringify(WIRING_GROUND), 'utf8');
 
 const DIRECT_OPERATIONS = {
   operations: { invoke: { object: 'capability', verb: 'invoke', subject: true, subjectField: 'capabilityId',
@@ -525,15 +514,11 @@ const DIRECT_GRAPH_SOURCE = Object.freeze({
 });
 
 function directCommandReadQuery() {
-  return async statement => {
-    if (statement === DATA_ACCESS_AUTHORITY_GROUND_READ)
-      return { recordsets: [[{ content_bytes: { base64: DIRECT_GROUND_BYTES.toString('base64') } }]] };
-    return { recordsets: [
-      [{ configuration: JSON.stringify({ capabilityId: RUN_DECLARED_GRAPH, requestExpression: 'request',
-        resultExpression: 'result' }), provider_id: 'trusted-direct-host' }],
-      [{ default_target: DIRECT_TARGET }]
-    ], snapshotId: DIRECT_SNAPSHOT_ID, projectionDigest: DIRECT_PROJECTION_DIGEST, viewDefinitionDigest: DIRECT_VIEW_DIGEST };
-  };
+  return createDeliveryReader(async () => ({ recordsets: [
+    [{ configuration: JSON.stringify({ capabilityId: RUN_DECLARED_GRAPH, requestExpression: 'request',
+      resultExpression: 'result' }), provider_id: 'trusted-direct-host' }],
+    [{ default_target: DIRECT_TARGET }]
+  ], snapshotId: DIRECT_SNAPSHOT_ID, projectionDigest: DIRECT_PROJECTION_DIGEST, viewDefinitionDigest: DIRECT_VIEW_DIGEST }));
 }
 
 function directCommandBundle() {

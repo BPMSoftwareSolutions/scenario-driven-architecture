@@ -1,4 +1,4 @@
-import { contentBytes, createDataAccess } from './data-access.mjs';
+import { contentBytes, createDeclaredReads } from './declared-read-port.mjs';
 
 // Same declared read seam as the C# and Python boots. The reference stays
 // opaque, and the consumer verifies its declared digest before composition.
@@ -7,7 +7,7 @@ export const PROJECTED_APPLICATION_DOCUMENT_READ_ID = 'projected-application-doc
 export function createDeclaredApplicationResolver({ dataAccess, readQuery } = {}) {
   let access;
   return async (ref, digest) => {
-    access ??= dataAccess ?? createDataAccess({ query: readQuery });
+    access ??= dataAccess ?? createDeclaredReads({ query: readQuery });
     const result = await (await access).read(PROJECTED_APPLICATION_DOCUMENT_READ_ID,
       { ref, digest }, { rowLimit: 1 });
     const record = result?.recordsets?.[0]?.[0];

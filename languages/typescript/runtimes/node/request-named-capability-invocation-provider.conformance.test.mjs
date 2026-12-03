@@ -10,7 +10,7 @@ import {
 import { resolvePlatformMechanic, resolveSchedulerProviders } from "../../src/kernel/bootstrap/mechanic-registry.mjs";
 import { sealTrustedInvocationContext, trustedInvocationRequestDigest, verifyTrustedInvocation }
   from "../../src/kernel/bootstrap/trusted-invocation-authority.mjs";
-import { DATA_ACCESS_AUTHORITY_GROUND_READ } from "../../src/kernel/bootstrap/data-access.mjs";
+import { createDeliveryReader } from "../../src/kernel/bootstrap/declared-read-port.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const corpus = JSON.parse(fs.readFileSync(path.join(repositoryRoot,
@@ -178,14 +178,6 @@ async function withChannelEnvironment(material, work) {
   }
 }
 
-const TRUSTED_GROUND = { reads: [
-  { readId: "execution-delivery", sourceKind: "tsql", statement: "SELECT execution-delivery" },
-  { readId: "capability-authority", sourceKind: "tsql", statement: "SELECT capability-authority" },
-  { readId: "capability-closure", sourceKind: "tsql", statement: "SELECT capability-closure" },
-  { readId: "mechanic-definitions", sourceKind: "tsql", statement: "SELECT mechanic-definitions" }
-] };
-const TRUSTED_GROUND_BYTES = Buffer.from(JSON.stringify(TRUSTED_GROUND), "utf8");
-
 function trustedAuthority(recordsets) {
   return { recordsets, snapshotId: TRUSTED_SNAPSHOT_ID,
     projectionDigest: TRUSTED_PROJECTION_DIGEST, viewDefinitionDigest: TRUSTED_VIEW_DIGEST };
@@ -212,25 +204,23 @@ function trustedDeliveryResult() {
 }
 
 function trustedReadQuery(readLog) {
-  return async (statement, options = {}) => {
-    if (statement === DATA_ACCESS_AUTHORITY_GROUND_READ)
-      return { recordsets: [[{ content_bytes: { base64: TRUSTED_GROUND_BYTES.toString("base64") } }]] };
-    if (statement === "SELECT execution-delivery") return trustedDeliveryResult();
-    if (statement === "SELECT capability-authority") {
-      readLog.push(options.input?.capabilityId);
-      const row = TRUSTED_ROWS.get(options.input?.capabilityId);
-      if (row === undefined) throw new Error("DATA_ACCESS_READ_NOT_DECLARED:" + statement);
+  return createDeliveryReader(async request => {
+    if (request.readId === "execution-delivery") return trustedDeliveryResult();
+    if (request.readId === "capability-authority") {
+      readLog.push(request.input?.capabilityId);
+      const row = TRUSTED_ROWS.get(request.input?.capabilityId);
+      if (row === undefined) throw new Error("DATA_ACCESS_READ_NOT_DECLARED:" + request.readId);
       return trustedAuthority([[row]]);
     }
-    if (statement === "SELECT capability-closure" || statement === "SELECT mechanic-definitions")
+    if (request.readId === "capability-closure" || request.readId === "mechanic-definitions")
       return trustedAuthority([[]]);
-    throw new Error("DATA_ACCESS_READ_NOT_DECLARED:" + statement);
-  };
+    throw new Error("DATA_ACCESS_READ_NOT_DECLARED:" + request.readId);
+  });
 }
 
 function trustedBootHost(readLog) {
   return { sdaRoot: repositoryRoot, credentialVault: { locatorBindings: {} },
-    readQuery: trustedReadQuery(readLog), sessionEvidence: { sessionId: "trusted-nested-narrowing" } };
+    readQuery: trustedReadQuery(readLog) };
 }
 
 function trustedParentClaim() {
@@ -323,16 +313,14 @@ const NESTED_COMPILE_SCENARIO = nestedCompileFixture.sources.rootScenarioId;
 const COMPILATION_PORT_ID = "sda-semantic-execution-graph-compilation-port.v1";
 
 function nestedCompileReadQuery() {
-  return async (statement, options = {}) => {
-    if (statement === DATA_ACCESS_AUTHORITY_GROUND_READ)
-      return { recordsets: [[{ content_bytes: { base64: TRUSTED_GROUND_BYTES.toString("base64") } }]] };
-    if (statement === "SELECT execution-delivery") return trustedDeliveryResult();
-    if (statement === "SELECT capability-authority") {
-      if (options.input?.capabilityId === NESTED_COMPILE_CAPABILITY) {
+  return createDeliveryReader(async request => {
+    if (request.readId === "execution-delivery") return trustedDeliveryResult();
+    if (request.readId === "capability-authority") {
+      if (request.input?.capabilityId === NESTED_COMPILE_CAPABILITY) {
         return trustedAuthority([[{ scenario_id: NESTED_COMPILE_SCENARIO,
           graph_source: JSON.stringify(nestedCompileFixture.sources) }]]);
       }
-      if (options.input?.capabilityId === TRUSTED_RUN_GRAPH) {
+      if (request.input?.capabilityId === TRUSTED_RUN_GRAPH) {
         return trustedAuthority([[{ scenario_id: NESTED_COMPILE_SCENARIO,
           graph_source: JSON.stringify({ rootScenarioId: NESTED_COMPILE_SCENARIO,
             executionAuthorities: [{ owningScenarioId: NESTED_COMPILE_SCENARIO,
@@ -340,17 +328,17 @@ function nestedCompileReadQuery() {
             interfaceAuthority: { portBindings: [{ portId: "compile-port",
               platformCapabilityId: COMPILATION_PORT_ID, configuration: {} }] } }) }]]);
       }
-      throw new Error("DATA_ACCESS_READ_NOT_DECLARED:" + statement);
+      throw new Error("DATA_ACCESS_READ_NOT_DECLARED:" + request.readId);
     }
-    if (statement === "SELECT capability-closure" || statement === "SELECT mechanic-definitions")
+    if (request.readId === "capability-closure" || request.readId === "mechanic-definitions")
       return trustedAuthority([[]]);
-    throw new Error("DATA_ACCESS_READ_NOT_DECLARED:" + statement);
-  };
+    throw new Error("DATA_ACCESS_READ_NOT_DECLARED:" + request.readId);
+  });
 }
 
 function nestedCompileHost(observed) {
   return { sdaRoot: repositoryRoot, credentialVault: { locatorBindings: {} },
-    readQuery: nestedCompileReadQuery(), sessionEvidence: { sessionId: "nested-ingress-exclusion" },
+    readQuery: nestedCompileReadQuery(),
     onObservation: event => observed.push(event) };
 }
 

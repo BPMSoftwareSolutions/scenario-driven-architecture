@@ -1,4 +1,4 @@
-import { createDataAccess } from './data-access.mjs';
+import { createDeclaredReads } from './declared-read-port.mjs';
 import { declarationsFor } from './declaration-cache.mjs';
 
 // The CLI provider declares the execution capability and its carrier mappings.
@@ -11,7 +11,7 @@ export function readExecutionDelivery(context) {
 }
 
 async function readDeclaredDelivery(context) {
-  const dataAccess = context.dataAccess ?? await createDataAccess({ query: context.readQuery });
+  const dataAccess = context.dataAccess ?? createDeclaredReads({ query: context.readQuery });
   const result = await dataAccess.read('execution-delivery', undefined, { retainObjects: false, rowLimit: 100 });
   if (result.truncated || result.recordsets[0].length !== 1 || result.recordsets[1].length !== 1)
     throw new Error('EXECUTION_DELIVERY_NOT_RESOLVED');

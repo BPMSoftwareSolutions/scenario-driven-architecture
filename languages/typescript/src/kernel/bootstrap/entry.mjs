@@ -6,24 +6,21 @@ import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { readKernelBootConfiguration, readRuntimeConfiguration } from './runtime-configuration.mjs';
-import { createDatabaseConnectBoundary, connectionString, sql } from './database-connect-boundary.mjs';
-import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
 import { readAuthority } from './authority-read.mjs';
-import { declarationsFor } from './declaration-cache.mjs';
+import { bindDeclarations, declarationsFor, processDeclarationCache } from './declaration-cache.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { executeDatabaseCommand, createObservationFilter, declaredOperation, loadCommandOperations } from './command-carrier.mjs';
-import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
 import { declaredIdentityAdmitted, declaredInputTypeOffered, declaredObservationAltitudesOffered, declaredTelemetryEnvelope,
   loadCliInvocationContract }
   from './cli-invocation-contract.mjs';
 import { emitDisplay, observationLine, createStreamClock } from './display-output.mjs';
 import { runProject } from './project.mjs';
-import { createResidentReadSession } from './resident-read-session.mjs';
 import { runResidentDelivery } from './resident-delivery.mjs';
+import { resolveHostSession } from './host-session.mjs';
 import { admitDeliveryObservation } from './delivery-observation.mjs';
 import { createObservationChannel, descriptorWriter } from './observation-channel.mjs';
 import { processCredentials } from './released-credentials.mjs';
-import { resolveDeclaredReadPort, withDeclaredReadProvider } from './declared-read-port.mjs';
+import { createDeclaredReads, resolveDeclaredReadPort, withDeclaredReads } from './declared-read-port.mjs';
 
 // The CLI invocation vocabulary and identity expressions are declared authority
 // (cli-invocation-contract.v1); the entry holds none of them.
@@ -120,13 +117,8 @@ export function renderHelp(commandOperations) {
 async function loadCommandOperationsForEntry(configPath) {
   return timed("command-vocabulary", async () => {
   const config = configPath === undefined ? readKernelBootConfiguration() : await readRuntimeConfiguration(path.resolve(configPath));
-  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs } = config;
-  const connect = createDatabaseConnectBoundary({ sql,
-    connectionString: await connectionString(config),
-    connectionName: connectionCredentialReference, requestTimeoutMs });
   const declaredRead = await resolveDeclaredReadPort(config);
-  return await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    withDeclaredReadProvider(declaredRead, readQuery => loadCommandOperations({ readQuery })));
+  return await withDeclaredReads(declaredRead, readQuery => loadCommandOperations({ readQuery }));
   });
 }
 
@@ -347,9 +339,9 @@ export async function readObservationTelemetry(context) {
   return createObservationFilter(telemetry?.outcome?.result?.outcome ?? telemetry?.outcome?.result);
 }
 
-// One command envelope on the kernel ground: the boot configuration's single
-// vault credential reference, one pinned read session, the kernel's declared
-// reads and its declared-graph carrier. The observation channel is the
+// One command envelope on the kernel ground: the kernel's declared reads, served
+// by the provider the host binds to the declared-read port, and its
+// declared-graph carrier. The observation channel is the
 // declared telemetry allowlist (read-observation-telemetry-authority); the
 // projection lifecycle command is routed here too. No meaning is selected.
 export async function executeKernelCommand(envelope, { bootConfiguration, onObservation, declaredTelemetry, commandOperations, cliInvocationContract, prepareEnvelope, outputContext }) {
@@ -358,20 +350,16 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
   }
   const started = performance.now();
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot, credentialVault } = config;
-  const connect = createDatabaseConnectBoundary({ sql,
-    connectionString: await connectionString(config),
-    connectionName: connectionCredentialReference, requestTimeoutMs });
+  const { sdaRoot, credentialVault } = config;
   let processEvidence;
   let projectionRequest;
   let cliContract = cliInvocationContract;
   // The provider the host binds to the declared-read port serves the
   // delivery's declared reads (D1), and the delivery's lifetime ends with its
-  // work on the session (D18).
+  // work (D18). With nothing bound each read is refused (D17).
   const declaredRead = await resolveDeclaredReadPort(config);
   const setupTime = performance.now() - started;
-  const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    withDeclaredReadProvider(declaredRead, async (readQuery, sessionEvidence) => {
+  const result = await withDeclaredReads(declaredRead, async readQuery => {
       if (prepareEnvelope) {
         await timed('command-vocabulary', async () => {
           commandOperations = await loadCommandOperations({ readQuery });
@@ -397,16 +385,14 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
       }
       const commandResult = await executeDatabaseCommand(envelope,
         { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority, spawnDeclared: processEvidence.spawnDeclared,
-          onObservation: observationSink, commandOperations, cliInvocationContract: cliContract, outputContext, sessionEvidence,
-          declaredChangeRunner: createDeclaredChangeRunner({ bootConfiguration: config }) });
+          onObservation: observationSink, commandOperations, cliInvocationContract: cliContract, outputContext });
       if (commandResult.outcome?.evidence) {
-        commandResult.outcome.evidence.readSession = sessionEvidence;
         commandResult.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
       }
       return commandResult;
-    }));
-  // Authoring owns its own session and file permissions. Release the grammar
-  // pin before starting that existing lifecycle.
+    });
+  // Authoring owns its own lifecycle and file permissions; the grammar's
+  // declared reads end first.
   if (projectionRequest) {
     return { disposition: 'terminated', outcome: await runProject({ request: projectionRequest, bootConfiguration }) };
   }
@@ -425,22 +411,60 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
   return result;
 }
 
-// One closed envelope on the resident session's per-envelope transaction and
-// declared reader identity. The carrier body is the same one the one-shot path
-// runs; the session owns the connection, applock, pin, impersonation cookie and
-// rollback.
-export async function executeResidentEnvelope(envelope, { session, bootConfiguration, onObservation, declaredTelemetry,
-  processEvidence, setupTime, outputContext, readTelemetry = readObservationTelemetry }) {
+// The estate's declared generation read: the declared `reuse-generation` read's
+// `declaration_generation`, joined with the pin the provider reports in the
+// result's identity fields (D6). No bound provider, an undeclared read or a row
+// without the declared column reports none, and the envelope resolves fresh; a
+// row without its `reuse_key` is a declaration defect and ends the process
+// rather than reusing. The read is the envelope's own (D18).
+export const REUSE_GENERATION_READ_ID = 'reuse-generation';
+export const DECLARATION_GENERATION_COLUMN = 'declaration_generation';
+
+export async function declarationGeneration(readQuery) {
+  let result;
+  try {
+    result = await createDeclaredReads({ query: readQuery })
+      .read(REUSE_GENERATION_READ_ID, {}, { retainObjects: false, rowLimit: 1 });
+  } catch (error) {
+    const message = String(error?.message);
+    if (message.startsWith('DECLARED_READ_PORT_NOT_BOUND:') || message.startsWith('DATA_ACCESS_READ_NOT_DECLARED:')) return null;
+    throw error;
+  }
+  const row = result?.recordsets?.[0]?.[0];
+  if (row === undefined || row === null || row.reuse_key === undefined || row.reuse_key === null)
+    throw Object.assign(new Error(`The declared ${REUSE_GENERATION_READ_ID} read returned no reuse_key.`),
+      { code: 'DATA_ACCESS_REUSE_GENERATION_MALFORMED:' + REUSE_GENERATION_READ_ID, exitCode: 4, fatal: true });
+  const declared = row[DECLARATION_GENERATION_COLUMN];
+  if (declared === undefined || declared === null) return null;
+  return { declarationGeneration: declared, snapshotId: result.snapshotId ?? null,
+    projectionDigest: result.projectionDigest ?? null, viewDefinitionDigest: result.viewDefinitionDigest ?? null };
+}
+
+// The provider that serves one resident envelope's declared reads: the one the
+// host binds to the declared-read port, else the host session the envelope runs
+// on (S3). With neither bound the envelope has no session at all.
+function residentReadProvider(declaredRead, hostSession, session) {
+  if (declaredRead !== null) return declaredRead;
+  return async request => hostSession.read(session, request);
+}
+
+// One closed envelope on the resident loop's session for it (S5). The carrier
+// body is the same one the one-shot path runs; the host owns the session's
+// connection, pin and revert, and the envelope's declarations are keyed on the
+// generation the provider reports for it (D11).
+export async function executeResidentEnvelope(envelope, { session, hostSession, bootConfiguration, onObservation,
+  declaredTelemetry, processEvidence, setupTime, outputContext, readTelemetry = readObservationTelemetry }) {
   if (envelope.operation === 'project') {
     return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
   }
   const config = bootConfiguration ?? readKernelBootConfiguration();
   const { sdaRoot, credentialVault } = config;
   const started = performance.now();
-  const declaredRead = await resolveDeclaredReadPort(config);
-  // The envelope's lifetime ends with its work, on the envelope's own session,
-  // even when that work finishes past the delivery's timeout (D18).
-  const result = await session.run(withDeclaredReadProvider(declaredRead, async (readQuery, sessionEvidence) => {
+  const declaredRead = residentReadProvider(await resolveDeclaredReadPort(config), hostSession, session);
+  // The envelope's lifetime ends with its work, even when that work finishes
+  // past the delivery's timeout (D18).
+  const result = await withDeclaredReads(declaredRead, async readQuery => {
+    bindDeclarations(readQuery, processDeclarationCache.begin(await declarationGeneration(readQuery)));
     const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
     let observationSink = typeof onObservation === 'function'
       ? observation => onObservation(processCredentials.redact(observation)) : onObservation;
@@ -450,14 +474,12 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
     }
     const commandResult = await executeDatabaseCommand(envelope,
       { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority,
-        spawnDeclared: processEvidence.spawnDeclared, onObservation: observationSink, outputContext, sessionEvidence,
-        declaredChangeRunner: createDeclaredChangeRunner({ bootConfiguration: config }) });
+        spawnDeclared: processEvidence.spawnDeclared, onObservation: observationSink, outputContext });
     if (commandResult.outcome?.evidence) {
-      commandResult.outcome.evidence.readSession = sessionEvidence;
       commandResult.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
     }
     return commandResult;
-  }));
+  });
   if (result.outcome?.evidence) {
     const evidence = result.outcome.evidence;
     if (evidence.timings === null || typeof evidence.timings !== 'object' || Array.isArray(evidence.timings))
@@ -471,22 +493,29 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
 
 async function runResidentEntry({ values, bootConfiguration, observation, timeoutMs, stdin, stdout }) {
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot, credentialVault } = config;
-  const connect = createDatabaseConnectBoundary({ sql,
-    connectionString: await connectionString(config),
-    connectionName: connectionCredentialReference, requestTimeoutMs });
-  // One session per envelope in flight (resident delivery R2).
-  const openSession = () => createResidentReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit });
+  const { sdaRoot, credentialVault } = config;
+  // The delivery's session is the provider the host binds to the host-session
+  // port (ADR-0020): one session per envelope in flight, opened around its work
+  // and settled when it ends; the loop's end releases the provider (S5).
+  const hostSession = await resolveHostSession(config);
   const restrictionStarted = performance.now();
   const processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
   const setupTime = performance.now() - restrictionStarted;
   const outputContext = { json: values.json === true, envelope: true, trace: values.trace === true,
     profile: process.env.SFX_OUTPUT_PROFILE ?? null, setting: process.env.SFX_TIMING ?? null,
     environment: process.env.SIDEFX_OBSERVE === '1' };
-  const executeEnvelope = (envelope, delivery, session) => executeResidentEnvelope(envelope,
-    { session, bootConfiguration, onObservation: delivery.observe, declaredTelemetry: delivery.sampled,
-      processEvidence, setupTime, outputContext });
-  return await runResidentDelivery({ stdin, stdout, timeoutMs, executeEnvelope, observation, openSession,
+  const executeEnvelope = async (envelope, delivery) => {
+    const session = await hostSession.open();
+    try {
+      return await executeResidentEnvelope(envelope, { session, hostSession, bootConfiguration, onObservation: delivery.observe,
+        declaredTelemetry: delivery.sampled, processEvidence, setupTime, outputContext });
+    } catch (error) {
+      if (Number.isInteger(error?.exitCode)) error.fatal = true;
+      throw error;
+    } finally { await hostSession.settle(session); }
+  };
+  return await runResidentDelivery({ stdin, stdout, timeoutMs, executeEnvelope, observation,
+    teardown: () => hostSession.close(),
     concurrentEnvelopes: config.resident?.concurrentEnvelopes, detachedDeliveries: config.resident?.detachedDeliveries,
     sdaRoot });
 }

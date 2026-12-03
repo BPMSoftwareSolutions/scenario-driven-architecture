@@ -1,18 +1,15 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readKernelBootConfiguration } from './runtime-configuration.mjs';
-import { createDatabaseConnectBoundary, connectionString, sql } from './database-connect-boundary.mjs';
-import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
 import { assembledAuthorityCount, authoritiesSince, readAuthority } from './authority-read.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { declarationsFor } from './declaration-cache.mjs';
 import { outcomeReturnedFact, stampExecutionFact } from './execution-fact-envelope.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { DECLARED_GRAPH_RUNNER, executeDeclaredCapability } from './declared-operation-carrier.mjs';
-import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
 import { trustedInvocationRefusal, trustedInvocationRequestDigest, verificationFromEnvironment, verifyTrustedInvocation } from './trusted-invocation-authority.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
-import { resolveDeclaredReadPort, withDeclaredReadProvider } from './declared-read-port.mjs';
+import { resolveDeclaredReadPort, withDeclaredReads } from './declared-read-port.mjs';
 import { executionGraphCapturedRecord } from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
 import { realizedGraphDigest } from '../../../runtimes/node/semantic-execution-graph/normalizer.js';
 import { realizeOverlay } from '../../../runtimes/node/semantic-execution-graph-execution-provider.mjs';
@@ -206,7 +203,7 @@ export function rootAdmissionFacts(canonicalGraph, { rootExecutionId, trustedDec
 // this function chooses none of it. A caller that runs an inner invocation -
 // never a process root - marks itself with `nestedInvocation`, so the process
 // admission capture stays with the root that owns the surface.
-export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, effectContextOverrides, invocationChain, declaredChangeRunner, bootConfiguration, rootExecutionId, nestedInvocation }) {
+export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, credentialVault, readQuery, processEvidence, effectContextOverrides, invocationChain, bootConfiguration, rootExecutionId, nestedInvocation }) {
   const authoritiesFrom = assembledAuthorityCount(readQuery);
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
@@ -290,11 +287,7 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
     deliveryTarget: delivery.defaultTarget,
     resolveDeclaredApplication: createDeclaredApplicationResolver({ readQuery }),
     spawnDeclared: processEvidence?.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
-    onState: capturePlan, sessionEvidence,
-    // The governed write execution class: a declared change resolves, admits
-    // and executes through the host runner (its own writer-identity
-    // transaction); the circuit observes the receipt, not a promise.
-    executeDeclaredChange: declaredChangeRunner ?? createDeclaredChangeRunner({ bootConfiguration }),
+    onState: capturePlan,
     // The invocation's own capability heads the request-named chain, so a
     // direct self-invocation is refused as the composition cycle it is even
     // before its request is read. A nested request-named invocation extends the
@@ -370,7 +363,6 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
       evidence: { timings, authoritySource: 'DATABASE', bodyStorage: 'NOT_REQUESTED', managedAdmission: 'NOT_REQUESTED',
         snapshotId: bundle.authority.snapshotId, projectionDigest: bundle.authority.projectionDigest,
         viewDefinitionDigest: bundle.authority.viewDefinitionDigest, authorities: authoritiesSince(readQuery, authoritiesFrom),
-        readSession: sessionEvidence,
         ...(await graphIdentity(plan, executionConfiguration, sdaRoot, bootConfiguration?.providerAuthorityPath)) } } };
 }
 
@@ -390,27 +382,24 @@ async function graphIdentity(plan, executionConfiguration, sdaRoot, providerAuth
 }
 
 // The Node bootstrap entry: one end-to-end invocation of a declared capability.
-// It owns the boot's irreducible mechanics -- runtime configuration read,
-// database connection, one pinned read session, the declared authority reads,
-// and the carrier that resolves the declared operations to platform mechanics.
+// It owns the boot's irreducible mechanics -- runtime configuration read, the
+// declared authority reads through the provider the host binds to the
+// declared-read port, and the carrier that resolves the declared operations to
+// platform mechanics. The kernel opens no session of its own.
 // The declared meaning lives in rows; this function chooses none of it.
 export async function invokeDeclaredCapability({ request, onObservation, bootConfiguration }) {
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot, credentialVault } = config;
-  const connect = createDatabaseConnectBoundary({ sql,
-    connectionString: await connectionString(config),
-    connectionName: connectionCredentialReference, requestTimeoutMs });
+  const { sdaRoot, credentialVault } = config;
   const processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
   const setupTime = performance.now();
   // The provider the host binds to the declared-read port serves the
   // invocation's declared reads (D1); its lifetime ends with the work (D18).
   const declaredRead = await resolveDeclaredReadPort(config);
-  const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    withDeclaredReadProvider(declaredRead, async (readQuery, sessionEvidence) => {
-      const invoked = await invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, bootConfiguration: config });
-      if (invoked.outcome?.evidence) invoked.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
-      return invoked;
-    }));
+  const result = await withDeclaredReads(declaredRead, async readQuery => {
+    const invoked = await invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, credentialVault, readQuery, processEvidence, bootConfiguration: config });
+    if (invoked.outcome?.evidence) invoked.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
+    return invoked;
+  });
   if (result.outcome?.evidence) {
     result.outcome.evidence.timings.processSetup = setupTime;
     result.outcome.evidence.timings.processTotal = performance.now();

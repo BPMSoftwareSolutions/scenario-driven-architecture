@@ -175,7 +175,6 @@ async function invokeAsync(configuration, input, host, invokingCell = null) {
       sdaRoot: host.sdaRoot,
       credentialVault: host.credentialVault,
       readQuery: host.readQuery,
-      sessionEvidence: host.sessionEvidence,
       effectContextOverrides: host.effectContextOverrides,
       invocationChain: nestedChain,
       // This invocation is a nested child, never a process root: the process
@@ -186,8 +185,7 @@ async function invokeAsync(configuration, input, host, invokingCell = null) {
       nestedInvocation: true,
       ...(nestedRootExecutionId !== null ? { rootExecutionId: nestedRootExecutionId } : {}),
       ...(typeof host.onObservation === "function" ? { onObservation: host.onObservation } : {}),
-      ...(typeof host.onTestimony === "function" ? { onTestimony: host.onTestimony } : {}),
-      ...(typeof host.executeDeclaredChange === "function" ? { declaredChangeRunner: host.executeDeclaredChange } : {})
+      ...(typeof host.onTestimony === "function" ? { onTestimony: host.onTestimony } : {})
     });
     outcome = scenarioOutput(delivery?.outcome);
   } else {
