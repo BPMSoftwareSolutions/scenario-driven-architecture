@@ -362,6 +362,10 @@ function plainArgument(argument, request, collaborators) {
   if ('stream' in argument) return streamOf(argument.stream, request, collaborators);
   if ('clock' in argument) return clockOf(argument.clock, request, collaborators);
   if ('cancellation' in argument) return cancellationOf(argument.cancellation);
+  // A collaborator the suite declares as data: the selected member is itself an argument, built as one.
+  if ('declared' in argument) return plainArgument(selected(argument.declared, request), request, collaborators);
+  // A typed value: the plain object of its declared members.
+  if ('typed' in argument) return structuredClone(selected(argument.typed, request));
   // An options bag: a plain object of its member arguments.
   if ('object' in argument) return Object.fromEntries(Object.entries(argument.object).map(([member, declared]) => [member, plainArgument(declared, request, collaborators)]));
   if ('call' in argument) throw faultInside('ARGUMENT_NOT_EMBODIED', 'a synchronous stub answer cannot make a nested call');

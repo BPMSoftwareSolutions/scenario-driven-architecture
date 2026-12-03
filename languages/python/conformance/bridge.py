@@ -575,11 +575,15 @@ def arguments_of(declared, request, fallback, operation, collaborators):
         if "stub" in argument:
             values.append(stub_of(argument["stub"], request, collaborators))
             continue
+        if "declared" in argument:
+            # A collaborator the suite declares as data: the selected member is itself an argument.
+            values.extend(arguments_of([selected(argument["declared"], request)], request, None, operation, collaborators))
+            continue
         if "object" in argument:
-            # An options bag: a dict of its member arguments.
+            # An options bag: a dict of its member arguments, its members also reachable as attributes.
             members = list(argument["object"].items())
             built = arguments_of([member for _, member in members], request, None, operation, collaborators)
-            values.append({name: value for (name, _), value in zip(members, built)})
+            values.append(CollaboratorObject({name: value for (name, _), value in zip(members, built)}))
             continue
         if "stubs" in argument:
             # A map of stubs by key: a dict of their callables.

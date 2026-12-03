@@ -185,29 +185,57 @@ export function vectorConfiguration(suite, vector, resolve) {
 
 /**
  * The files of a vector's fresh directories, documents resolved: by directory
- * name, each relative file path mapped to the exact text it holds (a json file
- * as its compact JSON text, a text file verbatim). None when the vector
- * declares no directories.
+ * name, each relative file path mapped to the content it holds ({json}, written
+ * as compact JSON text, or {text}, verbatim). None when the vector declares no
+ * directories.
  */
 export function vectorDirectories(vector, resolve) {
   return Object.fromEntries(Object.entries(vector.directories ?? {}).map(([name, directory]) => [name,
-    Object.fromEntries(Object.entries(directory.files).map(([file, content]) => {
-      const resolved = resolve(content);
-      return [file, 'json' in resolved ? JSON.stringify(resolved.json) : resolved.text];
-    }))]));
+    Object.fromEntries(Object.entries(directory.files).map(([file, content]) => [file, resolve(content)]))]));
 }
 
-/** Creates a vector's fresh directories under a temporary root; returns their absolute paths by name. */
+const isDirectoryReference = node => typeof node.$directory === 'string' && Object.keys(node).length === 1;
+
+/**
+ * Every {"$directory": "<name>[/<file>]"} in a value (a configuration, an
+ * input, a JSON file of a directory), replaced by the absolute path of the
+ * vector's fresh directory, or of the file inside it, that it names.
+ */
+export function resolveDirectories(node, directories) {
+  if (Array.isArray(node)) return node.map(item => resolveDirectories(item, directories));
+  if (node === null || typeof node !== 'object') return node;
+  if (isDirectoryReference(node)) {
+    const [name, ...inside] = node.$directory.split('/');
+    if (directories[name] === undefined) throw new Error(`DIRECTORY_NOT_DECLARED: ${node.$directory}`);
+    return path.join(directories[name], ...inside);
+  }
+  return Object.fromEntries(Object.entries(node).map(([member, value]) => [member, resolveDirectories(value, directories)]));
+}
+
+/** The {"$directory"} references of a value, each as its "<name>[/<file>]" text. */
+export function directoryReferences(node, found = []) {
+  if (Array.isArray(node)) { for (const item of node) directoryReferences(item, found); return found; }
+  if (node === null || typeof node !== 'object') return found;
+  if (isDirectoryReference(node)) { found.push(node.$directory); return found; }
+  for (const value of Object.values(node)) directoryReferences(value, found);
+  return found;
+}
+
+/**
+ * Creates a vector's fresh directories under a temporary root; returns their
+ * absolute paths by name. Every directory exists before any file is written, so
+ * a JSON file may name a directory or a file of the vector by {"$directory"}.
+ */
 export function createDirectories(declared, temporaryRoot) {
-  return Object.fromEntries(Object.entries(declared).map(([name, files]) => {
-    const directory = fs.mkdtempSync(path.join(temporaryRoot, `sda-conformance-${name}-`));
-    for (const [file, text] of Object.entries(files)) {
-      const target = path.join(directory, ...file.split('/'));
+  const directories = Object.fromEntries(Object.keys(declared).map(name => [name, fs.mkdtempSync(path.join(temporaryRoot, `sda-conformance-${name}-`))]));
+  for (const [name, files] of Object.entries(declared)) {
+    for (const [file, content] of Object.entries(files)) {
+      const target = path.join(directories[name], ...file.split('/'));
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, text, 'utf8');
+      fs.writeFileSync(target, 'json' in content ? JSON.stringify(resolveDirectories(content.json, directories)) : content.text, 'utf8');
     }
-    return [name, directory];
-  }));
+  }
+  return directories;
 }
 
 /**

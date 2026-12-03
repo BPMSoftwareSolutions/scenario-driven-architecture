@@ -313,7 +313,7 @@
           }
         },
         "directories": {
-          "description": "Fresh directories of the vector's instance, by name: the driver creates each as a new temporary directory holding the declared files before the vector's first step, passes their absolute paths with every request of the vector, and removes them when the instance is released. A binding reaches one as {\"from\": \"directory\", \"path\": \"<name>\"} or a file inside it as \"<name>/<relative path>\".",
+          "description": "Fresh directories of the vector's instance, by name: the driver creates each as a new temporary directory holding the declared files before the vector's first step, passes their absolute paths with every request of the vector, and removes them when the instance is released. A binding reaches one as {\"from\": \"directory\", \"path\": \"<name>\"} or a file inside it as \"<name>/<relative path>\". Anywhere in the vector's configuration, in a step's input or in a JSON file of a directory, {\"$directory\": \"<name>[/<file>]\"} stands for the absolute path of that directory or file (the driver resolves it as {\"$document\"} is resolved, once the directories exist), so a module or authority the vector writes can be named by the data that needs it. A file named <language>.<file> is the vector's variant of <file> for that target language: a bridge of a language that compiles its modules (csharp, java) compiles its own variants, and a string that names one crosses as what it compiled to.",
           "type": "object",
           "propertyNames": {
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"

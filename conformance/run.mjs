@@ -20,7 +20,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import {
   ROOT, readJson, loadManifest, suiteFiles, owedFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration,
-  vectorEnvironment, vectorDirectories, createDirectories, observedPaths, observe, unorderedPaths, unordered, emissionPaths, observeEmissions, instantsByForm, formatErrors
+  vectorEnvironment, vectorDirectories, createDirectories, resolveDirectories, observedPaths, observe, unorderedPaths, unordered, emissionPaths, observeEmissions, instantsByForm, formatErrors
 } from './lib.mjs';
 
 const ANSWER_TIMEOUT_MS = 120_000;
@@ -203,7 +203,6 @@ for (const { file, suite, owed } of suites) {
   const resolve = documentResolver(suite);
   for (const vector of suite.vectors) {
     const instance = `${suite.suiteId}#${vector.vectorId}`;
-    const configuration = vectorConfiguration(suite, vector, resolve);
     const { ask } = bridgeFor(vectorEnvironment(vector, resolve));
     const paths = observedPaths(suite, vector);
     const reordered = unorderedPaths(suite, vector);
@@ -212,6 +211,9 @@ for (const { file, suite, owed } of suites) {
     const declaredDirectories = vectorDirectories(vector, resolve);
     const directories = createDirectories(declaredDirectories, os.tmpdir());
     const located = Object.keys(directories).length ? { directories } : {};
+    // A {"$directory"} in the configuration or an input is the absolute path of the directory or file it names.
+    const declaredConfiguration = vectorConfiguration(suite, vector, resolve);
+    const configuration = declaredConfiguration === undefined ? undefined : resolveDirectories(declaredConfiguration, directories);
     const failures = [];
     for (const [index, step] of vector.steps.entries()) {
       let expected = resolve(step.expected);
@@ -219,7 +221,7 @@ for (const { file, suite, owed } of suites) {
       // A step's member call, kept result and gates cross with its request.
       const stepped = Object.fromEntries(['invoke', 'keep', 'gates'].filter(member => member in step).map(member => [member, step[member]]));
       try {
-        answer = await ask({ operation: suite.operation, instance, ...(configuration === undefined ? {} : { configuration }), input: resolve(step.input), ...located, ...stepped });
+        answer = await ask({ operation: suite.operation, instance, ...(configuration === undefined ? {} : { configuration }), input: resolveDirectories(resolve(step.input), directories), ...located, ...stepped });
       } catch (error) {
         answer = { fault: { code: 'DRIVER', message: error.message } };
       }
