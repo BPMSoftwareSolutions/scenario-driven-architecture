@@ -55,7 +55,7 @@ authored only to introduce a lane for the first specimen.
 | stdin | — | — | — | — | |
 | stdout | — | — | — | — | |
 | stderr | — | — | — | — | |
-| sql-data-access | — | K | K | K | kernel registry (`semantic-execution-graph-declared-read-provider.mjs`); estate lanes not started |
+| sql-data-access | — | — | — | — | host-owned since KV-001 closed (2026-12-02): the graph read and write steps are the declared change on the host session (`sda-kernel-host-session-port.v1`, S4); no kernel module executes a statement; estate lanes not started |
 | filesystem | — | K | K | K | kernel registry (artifact store); estate lanes not started |
 | vault/credential | — | K | K | K | kernel registry (+ estate provider profiles); estate lanes not started |
 | process | — | K | K | K | kernel registry (`execute-bounded-process`); estate lanes not started |
@@ -417,8 +417,10 @@ Owner ruling: the former "invocation path is read-only by law" sentence is
 retired; writers are legitimate execution effects under the Governed Read/Write
 Execution Law. Two Node profiles are declared, with Python/C# parity pending:
 
-- `sda-declared-write-graph-provider.v1` (statement-level write through the
-  pinned write-receipt seam) — `semantic-execution-graph-declared-write-provider.mjs`;
+- `sda-declared-write-graph-provider.v1` (statement-level write; since 2026-12-02 the
+  declared change's operation under its own profile id, with `sda-declared-read-graph-provider.v1`
+  — host-session port S4, `conformance/suites/declared-step-host-provider.v1.json`; the
+  statement modules are deleted);
 - `sda-declared-change-graph-provider.v1` (the estate's existing writers) —
   `semantic-execution-graph-declared-change-provider.mjs` (node),
   `Adapters/Graph/SemanticExecutionGraphDeclaredChangeProvider.cs` (csharp),
@@ -426,7 +428,9 @@ Execution Law. Two Node profiles are declared, with Python/C# parity pending:
   the governed host runners `declared-change-runner.mjs` /
   `DeclaredChange.cs`+`DeclaredChangeRunner.cs` / `declared_change_runner.py`
   (boot configuration `declaredChangeMode`, default `preflight`; `install`
-  opt-in; the circuit seat pins the model Shared).
+  opt-in; the circuit seat pins the model Shared). Superseded 2026-12-02: the runners and
+  `declaredChangeMode` left with KV-001; the change is one generic operation on the host
+  session (host-session port S4) and the four adapters hand it the cell's configuration unchanged.
 
 Live receipts 2026-10-11 (model 34): estate capability `apply-declared-change`
 installed by migration pair `declare-declared-change-writer-capability`;
