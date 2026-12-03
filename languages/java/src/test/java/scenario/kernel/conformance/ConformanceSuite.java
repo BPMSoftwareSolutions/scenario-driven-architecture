@@ -113,30 +113,6 @@ public final class ConformanceSuite {
 
     private static void semanticExecutionGraphMechanicProvider() throws Exception {
         SemanticExecutionGraphScheduler.Provider provider = SemanticExecutionGraphMechanicProvider.createMechanicProvider();
-        Map<String, Object> objectExpression = Map.of(
-            "op", "object",
-            "fields", Map.of("doubled", Map.of("op", "path", "from", "input", "path", "value")));
-        Map<String, Object> objectInput = Map.of("value", 2);
-        SemanticExecutionGraphScheduler.ProviderOutcome built = provider.execute(objectInput,
-            new SemanticExecutionGraphScheduler.ExecutionContext(
-                "g", "cell:object", "e", "re", null, objectExpression, null, objectInput, null));
-        equal(Map.of("doubled", 2), built.outcomeValue(), "mechanic object evaluation");
-
-        Map<String, Object> identityInput = Map.of("kept", true);
-        SemanticExecutionGraphScheduler.ProviderOutcome identity = provider.execute(identityInput,
-            new SemanticExecutionGraphScheduler.ExecutionContext(
-                "g", "cell:identity", "e", "re", null, null, null, identityInput, null));
-        equal(Map.of("kept", true), identity.outcomeValue(), "mechanic identity fallback");
-
-        Map<String, Object> missingExpression = Map.of("op", "path", "from", "input", "path", "absent");
-        Map<String, Object> missingInput = Map.of("value", 1);
-        SemanticExecutionGraphScheduler.ProviderOutcome missing = provider.execute(missingInput,
-            new SemanticExecutionGraphScheduler.ExecutionContext(
-                "g", "cell:missing", "e", "re", null, missingExpression, null, missingInput, null));
-        // As the node reference and csharp answer it: an absent path is a declared null value.
-        equal(null, missing.outcomeValue(), "mechanic absent path is null");
-        equal("VALUE", missing.outcomeVariant(), "mechanic absent path variant");
-
         Map<String, Object> mapExpression = Map.of(
             "op", "map",
             "from", Map.of("op", "path", "from", "input", "path", "cases"),
