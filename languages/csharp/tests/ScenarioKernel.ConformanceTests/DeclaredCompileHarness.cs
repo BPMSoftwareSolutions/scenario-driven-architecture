@@ -13,11 +13,11 @@ internal static class DeclaredCompileHarness
 {
     private const string RunDeclaredGraphCapabilityId = "run-declared-graph";
     private const string CompilationPlatformCapabilityId = "sda-semantic-execution-graph-compilation-port.v1";
-    private const string DeliveryStatement = "SELECT u3-conformance-execution-delivery";
-    private const string AuthorityStatement = "SELECT u3-conformance-capability-authority";
-    private const string ClosureStatement = "SELECT u3-conformance-capability-closure";
-    private const string MechanicStatement = "SELECT u3-conformance-mechanic-definitions";
-    private const string ProviderAuthorityStatement = "SELECT u3-conformance-provider-authority";
+    private const string DeliveryRead = "execution-delivery";
+    private const string AuthorityRead = "capability-authority";
+    private const string ClosureRead = "capability-closure";
+    private const string MechanicRead = "mechanic-definitions";
+    private const string ProviderAuthorityRead = "provider-authority";
     internal const string SessionSnapshotId = "snapshot:canonical-graph-host-invariance";
     private const string SessionProjectionDigest =
         "sha256:0000000000000000000000000000000000000000000000000000000000000000";
@@ -62,37 +62,22 @@ internal static class DeclaredCompileHarness
     // returns the fixture's sources as graph_source, and the run-declared-graph
     // row binds the compile port to the real compilation provider. The reads
     // are stubs; the compiler and the mechanic resolution are the kernel's own.
-    internal static async Task<DataAccess> DeclaredDataAccessAsync(JsonObject fixtureSources, JsonObject runDeclaredGraphSource,
-        DeclaredReadProvider? declaredRead = null, Action? onBuiltInRead = null, List<string>? authorityReads = null,
-        JsonObject? executionDelivery = null)
+    internal static Task<DeclaredReads> DeclaredReadsAsync(JsonObject fixtureSources, JsonObject runDeclaredGraphSource,
+        Action? onRead = null, List<string>? authorityReads = null, JsonObject? executionDelivery = null)
     {
-        var authority = new JsonObject
+        var provider = new DeclaredReadProvider(request =>
         {
-            ["reads"] = new JsonArray(
-                ReadDeclaration("execution-delivery", DeliveryStatement),
-                ReadDeclaration("capability-authority", AuthorityStatement),
-                ReadDeclaration("capability-closure", ClosureStatement),
-                ReadDeclaration("mechanic-definitions", MechanicStatement),
-                ReadDeclaration("provider-authority", ProviderAuthorityStatement))
-        };
-        var query = new DataAccessQuery((statement, input, _) =>
-        {
-            onBuiltInRead?.Invoke();
-            if (statement == AuthorityStatement) authorityReads?.Add(input?["capabilityId"]?.GetValue<string>() ?? string.Empty);
-            return Task.FromResult<JsonNode?>(StubRead(statement, input, fixtureSources, runDeclaredGraphSource, executionDelivery));
+            onRead?.Invoke();
+            var readId = request["readId"]!.GetValue<string>();
+            var input = request["input"];
+            if (readId == AuthorityRead) authorityReads?.Add(input?["capabilityId"]?.GetValue<string>() ?? string.Empty);
+            return Task.FromResult<JsonNode?>(StubRead(readId, input, fixtureSources, runDeclaredGraphSource, executionDelivery));
         });
-        return await DataAccess.CreateAsync(query, authority, declaredRead: declaredRead);
+        return Task.FromResult(new DeclaredReads(provider));
     }
 
-    private static JsonObject ReadDeclaration(string readId, string statement) => new()
-    {
-        ["readId"] = readId,
-        ["sourceKind"] = "tsql",
-        ["statement"] = statement
-    };
-
     private static JsonObject StubRead(
-        string statement, JsonNode? input, JsonObject fixtureSources, JsonObject runDeclaredGraphSource,
+        string readId, JsonNode? input, JsonObject fixtureSources, JsonObject runDeclaredGraphSource,
         JsonObject? executionDelivery)
     {
         var result = new JsonObject
@@ -101,9 +86,9 @@ internal static class DeclaredCompileHarness
             ["projectionDigest"] = SessionProjectionDigest,
             ["viewDefinitionDigest"] = SessionViewDefinitionDigest
         };
-        switch (statement)
+        switch (readId)
         {
-            case DeliveryStatement:
+            case DeliveryRead:
                 result["recordsets"] = new JsonArray(
                     new JsonArray(new JsonObject
                     {
@@ -117,7 +102,7 @@ internal static class DeclaredCompileHarness
                     }),
                     new JsonArray(new JsonObject { ["default_target"] = "u3-conformance-target" }));
                 return result;
-            case AuthorityStatement:
+            case AuthorityRead:
                 // A declared delivery wrapper is not a graph runner the estate
                 // serves as one.
                 if (executionDelivery?["capabilityId"]?.GetValue<string>() is { } wrapper
@@ -131,11 +116,11 @@ internal static class DeclaredCompileHarness
                     ["graph_source"] = graphSource.ToJsonString()
                 }));
                 return result;
-            case ClosureStatement:
-            case MechanicStatement:
+            case ClosureRead:
+            case MechanicRead:
                 result["recordsets"] = new JsonArray(new JsonArray());
                 return result;
-            case ProviderAuthorityStatement:
+            case ProviderAuthorityRead:
                 // The command vocabulary and the CLI invocation contract, as the estate retains them.
                 var retained = input?["authorityId"]?.GetValue<string>() switch
                 {
@@ -149,7 +134,7 @@ internal static class DeclaredCompileHarness
                 }));
                 return result;
             default:
-                throw new InvalidOperationException("CANONICAL_GRAPH_HOST_INVARIANCE_READ_NOT_DECLARED:" + statement);
+                throw new InvalidOperationException("CANONICAL_GRAPH_HOST_INVARIANCE_READ_NOT_DECLARED:" + readId);
         }
     }
 

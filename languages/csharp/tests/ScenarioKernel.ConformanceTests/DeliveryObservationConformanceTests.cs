@@ -93,9 +93,7 @@ public sealed class DeliveryObservationConformanceTests
             "graph-compilation.sources.json")))!;
         return new ResidentEnvelopeLease
         {
-            Query = new ReadQuerySession(null!, null!, new JsonObject(), 1000),
-            Evidence = new ReadSessionEvidence(),
-            DataAccess = await DeclaredCompileHarness.DeclaredDataAccessAsync(
+            Reads = await DeclaredCompileHarness.DeclaredReadsAsync(
                 fixture["sources"]!.AsObject(), DeclaredCompileHarness.RunDeclaredGraphSource()),
             SetupMs = 0,
             CompleteAsync = _ => Task.CompletedTask
@@ -104,9 +102,7 @@ public sealed class DeliveryObservationConformanceTests
 
     private static KernelBootConfiguration BootConfiguration() => new(
         RepositoryPaths.RepositoryRoot,
-        "DB_CONNECTION_STRING",
         new CredentialVaultConfiguration("%LOCALAPPDATA%\\sfx\\vault", 8192, "dpapi-credential-store-provider"),
-        1000,
         600000);
 
     private static Exception? BeginOutcome(string behavior) => behavior switch

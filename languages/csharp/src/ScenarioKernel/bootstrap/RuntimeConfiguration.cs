@@ -12,25 +12,19 @@ public sealed record CredentialVaultConfiguration(
     IReadOnlyDictionary<string, string>? LocatorBindings = null);
 
 /// <summary>
-/// Kernel boot configuration: the delivery's own database ground. This is
-/// resolver (0) boot config, not declared capability meaning. The kernel names
-/// one vault credential reference for the connection string; the secret itself
-/// resolves from the declared credential vault at boot through the host
-/// realization before the connect boundary opens. There is no connection
-/// environment variable and no environment fallback. The store locator and the
-/// read bounds are non-secret boot configuration. The kernel resolves its own
-/// root from its build location.
+/// Kernel boot configuration: the kernel root, the host's provider authority (which
+/// binds the declared-read port and the host-session port, ADR-0020), the request
+/// bound, the credential vault locator the host realizes and the delivery and
+/// observation bounds. This is resolver (0) boot config, not declared capability
+/// meaning. The kernel holds no connection, credential reference, data source,
+/// row limit or change mode for the estate: which source answers a read, with
+/// what credential, is the host provider's own configuration. The kernel
+/// resolves its own root from its build location.
 /// </summary>
 public sealed record KernelBootConfiguration(
     string SdaRoot,
-    string ConnectionCredentialReference,
     CredentialVaultConfiguration CredentialVault,
-    int QueryRowLimit,
     int RequestTimeoutMs,
-    string DeclaredChangeMode = "preflight",
-    string? MySqlConnectionCredentialReference = null,
-    string? JsonDataSourceRoot = null,
-    string? DataAccessAuthorityPath = null,
     string? ProviderAuthorityPath = null,
     ObservationBounds? Observation = null,
     ResidentBounds? Resident = null);
@@ -47,12 +41,10 @@ public sealed record ResidentBounds(int ConcurrentEnvelopes = 1, int DetachedDel
 
 public static class RuntimeConfiguration
 {
-    public const string DefaultConnectionCredentialReference = "DB_CONNECTION_STRING";
     /// <summary>The Windows profile defaults; the boot selects per host through <see cref="CredentialRealization"/>.</summary>
     public const string DefaultCredentialVaultStoreLocator = "%LOCALAPPDATA%\\sfx\\vault";
     public const int DefaultCredentialVaultMaximumSecretBytes = 8192;
     public const string DefaultCredentialStoreRealizationId = "dpapi-credential-store-provider";
-    public const int DefaultQueryRowLimit = 1000;
     public const int DefaultRequestTimeoutMs = 600000;
     public const string RuntimeConfigurationType = "sfx-database-memory-runtime.v1";
 
@@ -60,12 +52,10 @@ public static class RuntimeConfiguration
 
     public static KernelBootConfiguration ReadKernelBootConfiguration() => new(
         SdaKernelRoot,
-        DefaultConnectionCredentialReference,
         new CredentialVaultConfiguration(
             CredentialRealization.DefaultVaultStoreLocator(),
             DefaultCredentialVaultMaximumSecretBytes,
             CredentialRealization.DefaultRealizationIdForHost()),
-        DefaultQueryRowLimit,
         DefaultRequestTimeoutMs);
 
     /// <summary>
@@ -99,23 +89,12 @@ public static class RuntimeConfiguration
             : config.CredentialVault.RealizationId;
         return new KernelBootConfiguration(
             root,
-            config.ConnectionCredentialReference,
             new CredentialVaultConfiguration(
                 declared["credentialVaultStoreLocator"]?.GetValue<string>() ?? config.CredentialVault.StoreLocator,
                 declared["credentialVaultMaximumSecretBytes"]?.GetValue<int>() ?? config.CredentialVault.MaximumSecretBytes,
                 realizationId,
                 declared["credentialVaultLocatorBindings"]?.Deserialize<Dictionary<string, string>>() ?? config.CredentialVault.LocatorBindings),
-            config.QueryRowLimit,
             DeclaredInteger(declared["requestTimeoutMs"]) ?? config.RequestTimeoutMs,
-            DeclaredChangeMode: config.DeclaredChangeMode,
-            MySqlConnectionCredentialReference:
-                declared["mysqlConnectionCredentialReference"]?.GetValue<string>(),
-            JsonDataSourceRoot: declared["jsonDataSourceRoot"]?.GetValue<string>() is { } jsonRoot
-                ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, jsonRoot))
-                : null,
-            DataAccessAuthorityPath: declared["dataAccessAuthorityPath"]?.GetValue<string>() is { } authorityPath
-                ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, authorityPath))
-                : null,
             ProviderAuthorityPath: declared["providerAuthorityPath"]?.GetValue<string>() is { } providerAuthorityPath
                 ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, providerAuthorityPath))
                 : null,

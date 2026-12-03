@@ -184,12 +184,37 @@ public static class HostResidentSession
             return new ResidentEnvelopeLease
             {
                 Handle = handle,
-                Evidence = new ReadSessionEvidence(),
                 SetupMs = 0,
                 CompleteAsync = _ => host.SettleAsync(handle)
             };
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}
+
+/// <summary>
+/// The declared-change executor a delivery's graph cells use (S4): each change is
+/// sent on a host session as the generic {operation, input} envelope, and the
+/// provider's result envelope comes back unchanged. A change outside a resident
+/// envelope opens its own session and settles it; with nothing bound it refuses
+/// HOST_SESSION_PORT_NOT_BOUND:&lt;operation&gt;. The kernel interprets no change.
+/// </summary>
+public static class HostChanges
+{
+    public static DeclaredChangeExecution Create(string sdaRoot, string? providerAuthorityPath, string? session = null)
+    {
+        var host = new Lazy<HostSession>(() => HostSession.Resolve(sdaRoot, providerAuthorityPath));
+        return async (envelope, cancellationToken) =>
+        {
+            var operation = envelope["operation"]?.GetValue<string>() ?? throw new InvalidOperationException("DECLARED_CHANGE_OPERATION_MISSING");
+            var opened = session ?? await host.Value.OpenAsync();
+            try
+            {
+                return await DeclaredChangeDispatch.DispatchAsync(
+                    async (_, sent) => await host.Value.ChangeAsync(opened, sent), null, operation, envelope["input"]);
+            }
+            finally { if (session is null) await host.Value.SettleAsync(opened); }
+        };
     }
 }

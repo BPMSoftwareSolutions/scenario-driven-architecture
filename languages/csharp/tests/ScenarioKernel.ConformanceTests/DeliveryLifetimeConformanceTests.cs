@@ -103,9 +103,9 @@ public sealed class DeliveryLifetimeConformanceTests : IDisposable
         var path = Path.Combine(directory, "provider-authority-" + Guid.NewGuid().ToString("N") + ".json");
         File.WriteAllText(path, authority.ToJsonString());
         return new KernelBootConfiguration(
-            RepositoryPaths.RepositoryRoot, "DB_CONNECTION_STRING",
+            RepositoryPaths.RepositoryRoot,
             new CredentialVaultConfiguration("%LOCALAPPDATA%\\sfx\\vault", 8192, "dpapi-credential-store-provider"),
-            1000, 600000, ProviderAuthorityPath: path);
+            600000, ProviderAuthorityPath: path);
     }
 
     private static JsonObject PortEntry(string providerModule, string providerExport) => new()
@@ -142,11 +142,9 @@ public sealed class DeliveryLifetimeConformanceTests : IDisposable
         });
     }
 
-    // One delivery's reads: the port serves every one, and the delivery's own
-    // session is never reached.
-    private static Task<DataAccess> DeliveryAsync(DeclaredReadProvider? provider) => DataAccess.CreateAsync(
-        (_, _, _) => throw new InvalidOperationException("BUILT_IN_SOURCE_REACHED"),
-        new JsonObject { ["reads"] = new JsonArray() }, declaredRead: provider);
+    // One delivery's reads: the port serves every one.
+    private static Task<DeclaredReads> DeliveryAsync(DeclaredReadProvider? provider) =>
+        Task.FromResult(new DeclaredReads(provider));
 
     [Theory]
     [MemberData(nameof(DeliveryCases))]
@@ -196,7 +194,7 @@ public sealed class DeliveryLifetimeConformanceTests : IDisposable
         Assert.NotSame(first.Lifetime, second.Lifetime);
     }
 
-    // Each envelope a fresh data access, recording when the session completes it.
+    // Each envelope fresh declared reads, recording when the session completes it.
     private sealed class EnvelopeSession(List<string> events) : IResidentSession
     {
         public async Task<ResidentEnvelopeLease> BeginEnvelopeAsync(CancellationToken cancellationToken)
@@ -204,9 +202,7 @@ public sealed class DeliveryLifetimeConformanceTests : IDisposable
             var dataAccess = await DeliveryAsync(null);
             return new ResidentEnvelopeLease
             {
-                Query = new ReadQuerySession(null!, null!, new JsonObject(), 1000),
-                Evidence = new ReadSessionEvidence(),
-                DataAccess = dataAccess,
+                Reads = dataAccess,
                 SetupMs = 0,
                 CompleteAsync = _ =>
                 {
@@ -226,7 +222,7 @@ public sealed class DeliveryLifetimeConformanceTests : IDisposable
         var executor = new ResidentEnvelopeExecutor((envelope, lease, _, _) =>
         {
             var name = envelope["request"]!["subject"]!.GetValue<string>();
-            lease.DataAccess.Lifetime.Register(() =>
+            lease.Reads!.Lifetime.Register(() =>
             {
                 lock (events) events.Add("release:" + name);
                 return ValueTask.CompletedTask;
@@ -244,8 +240,8 @@ public sealed class DeliveryLifetimeConformanceTests : IDisposable
 
         var exit = await ResidentDelivery.RunAsync(new ResidentDeliveryRequest
         {
-            BootConfiguration = new KernelBootConfiguration(RepositoryPaths.RepositoryRoot, "DB_CONNECTION_STRING",
-                new CredentialVaultConfiguration("%LOCALAPPDATA%\\sfx\\vault", 8192, "dpapi-credential-store-provider"), 1000, 600000),
+            BootConfiguration = new KernelBootConfiguration(RepositoryPaths.RepositoryRoot,
+                new CredentialVaultConfiguration("%LOCALAPPDATA%\\sfx\\vault", 8192, "dpapi-credential-store-provider"), 600000),
             Input = new StringReader(Line("first") + Line("failing")),
             Output = output,
             Error = new StringWriter(),

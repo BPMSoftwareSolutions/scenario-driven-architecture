@@ -343,13 +343,13 @@ public static class KernelInstaller
     }
 
     /// <summary>
-    /// The published set the installed entry needs to start, connect and load
-    /// the adapter assemblies. An absent required file fails the install closed
+    /// The published set the installed entry needs to start and load the adapter
+    /// assemblies. The kernel carries no database client: the host's provider
+    /// assemblies come with the host's provider authority. An absent required file fails the install closed
     /// before any tree is admitted; the manifest then records what was staged.
     /// </summary>
     public static readonly IReadOnlyList<string> RequiredPublishedAssemblies = new[]
     {
-        "Microsoft.Data.SqlClient.dll",
         "ScenarioKernel.Adapters.dll"
     };
 
@@ -369,12 +369,6 @@ public static class KernelInstaller
         };
         required.AddRange(RequiredPublishedAssemblies.Select(assembly =>
             (assembly, new[] { Path.Combine(staging, assembly) }, false)));
-        if (profile.HostOs == "windows")
-            required.Add(("Microsoft.Data.SqlClient.SNI.dll",
-                [
-                    Path.Combine(staging, "runtimes", rid, "native", "Microsoft.Data.SqlClient.SNI.dll"),
-                    Path.Combine(staging, "Microsoft.Data.SqlClient.SNI.dll")
-                ], true));
         var records = new JsonArray();
         var missing = new JsonArray();
         foreach (var (name, candidates, native) in required)

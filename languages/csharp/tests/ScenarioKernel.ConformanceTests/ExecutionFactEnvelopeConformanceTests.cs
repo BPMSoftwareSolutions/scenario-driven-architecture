@@ -304,7 +304,7 @@ public sealed class ExecutionFactEnvelopeConformanceTests
     private static async Task RunCompileBootAsync(List<JsonObject> observed, string? rootExecutionId = null)
     {
         var sources = CompileFixture.Value["sources"]!.AsObject();
-        var dataAccess = await DeclaredCompileHarness.DeclaredDataAccessAsync(
+        var dataAccess = await DeclaredCompileHarness.DeclaredReadsAsync(
             sources, DeclaredCompileHarness.RunDeclaredGraphSource());
         await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
             new JsonObject
@@ -313,8 +313,6 @@ public sealed class ExecutionFactEnvelopeConformanceTests
                 ["verb"] = "compile",
                 ["subject"] = DeclaredCompileHarness.CapabilityId(sources)
             },
-            new ReadQuerySession(null!, null!, new JsonObject(), queryRowLimit: 1000),
-            new ReadSessionEvidence(),
             dataAccess,
             RepositoryPaths.RepositoryRoot,
             new JsonObject(),
@@ -388,7 +386,7 @@ public sealed class ExecutionFactEnvelopeConformanceTests
         JsonNode assembleExpression, List<JsonObject>? observed = null, string? rootExecutionId = null)
     {
         var sources = CompileFixture.Value["sources"]!.AsObject();
-        var dataAccess = await DeclaredCompileHarness.DeclaredDataAccessAsync(
+        var dataAccess = await DeclaredCompileHarness.DeclaredReadsAsync(
             sources, FullRunDeclaredGraphSource(assembleExpression));
         return await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
             new JsonObject
@@ -397,8 +395,6 @@ public sealed class ExecutionFactEnvelopeConformanceTests
                 ["verb"] = "invoke",
                 ["subject"] = DeclaredCompileHarness.CapabilityId(sources)
             },
-            new ReadQuerySession(null!, null!, new JsonObject(), queryRowLimit: 1000),
-            new ReadSessionEvidence(),
             dataAccess,
             RepositoryPaths.RepositoryRoot,
             new JsonObject(),

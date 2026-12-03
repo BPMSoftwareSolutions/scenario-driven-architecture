@@ -13,9 +13,9 @@ public sealed record AuthorityBundle(
 
 /// <summary>
 /// The loader's declaration read. It assembles a capability's executable
-/// authority by resolving declared data-access reads -- never by carrying a
-/// statement of its own. The query runner is injected by the caller that owns
-/// the session; this class never resolves a database checkout.
+/// authority by resolving declared reads through the declared-read port --
+/// never by carrying a statement of its own. The delivery's reads are supplied
+/// by the caller; this class holds no source of its own.
 /// </summary>
 public static class AuthorityRead
 {
@@ -29,7 +29,7 @@ public static class AuthorityRead
     /// assembled authority's identity is recorded on the data access.
     /// </summary>
     public static async Task<AuthorityBundle> ReadAuthorityAsync(
-        DataAccess dataAccess,
+        DeclaredReads reads,
         JsonObject selection,
         bool retainObjects = true,
         string resolution = "closure",
@@ -47,12 +47,12 @@ public static class AuthorityRead
             ["documents"] = documents,
             ["mechanicsSupplied"] = mechanics is not null
         };
-        var bundle = await dataAccess.Declarations.ResolveAsync(
+        var bundle = await reads.Declarations.ResolveAsync(
             entry,
-            () => ReadDeclaredAuthorityAsync(dataAccess, selection, retainObjects, resolution, documents, mechanics, timings),
+            () => ReadDeclaredAuthorityAsync(reads, selection, retainObjects, resolution, documents, mechanics, timings),
             Copy);
         if (mechanics is not null && SameSource(mechanics, bundle.Authority)) bundle = bundle with { Mechanics = mechanics };
-        dataAccess.AssembledAuthorities.Add(new JsonObject
+        reads.AssembledAuthorities.Add(new JsonObject
         {
             ["capabilityId"] = bundle.Selection["capabilityId"]?.DeepClone(),
             ["scenarioId"] = bundle.Selection["scenarioId"]?.DeepClone(),
@@ -68,11 +68,11 @@ public static class AuthorityRead
     /// from record <paramref name="from"/> on, in read order: a delivery's own
     /// and those of every capability it composed (D10).
     /// </summary>
-    public static JsonArray AuthoritiesSince(DataAccess dataAccess, int from)
+    public static JsonArray AuthoritiesSince(DeclaredReads reads, int from)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var authorities = new JsonArray();
-        foreach (var identity in dataAccess.AssembledAuthorities.Skip(from))
+        foreach (var identity in reads.AssembledAuthorities.Skip(from))
             if (seen.Add(identity.ToJsonString())) authorities.Add(identity.DeepClone());
         return authorities;
     }
@@ -91,7 +91,7 @@ public static class AuthorityRead
         (JsonObject)bundle.GraphSource.DeepClone());
 
     private static async Task<AuthorityBundle> ReadDeclaredAuthorityAsync(
-        DataAccess dataAccess,
+        DeclaredReads reads,
         JsonObject selection,
         bool retainObjects,
         string resolution,
@@ -104,7 +104,7 @@ public static class AuthorityRead
             var started = Stopwatch.GetTimestamp();
             try
             {
-                return await dataAccess.ReadAsync(readId, input, new JsonObject
+                return await reads.ReadAsync(readId, input, new JsonObject
                 {
                     ["rowLimit"] = rowLimit,
                     ["retainObjects"] = retainObjects

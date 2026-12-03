@@ -6,7 +6,7 @@ namespace ScenarioKernel.Bootstrap;
 public sealed class CarrierContext
 {
     public required string SdaRoot { get; init; }
-    public required DataAccess DataAccess { get; init; }
+    public required DeclaredReads Reads { get; init; }
     public string? DeliveryTarget { get; set; }
     public Action<JsonNode?, JsonObject, JsonObject?>? OnState { get; set; }
     public KernelHostBindings Host { get; init; } = KernelHostBindings.Empty;
@@ -21,16 +21,12 @@ public sealed class CarrierContext
     /// </summary>
     public IReadOnlyList<string> InvocationChain { get; init; } = [];
     /// <summary>
-    /// The invocation's pinned read session, its evidence counters and the
-    /// boot's declared credential-store realization. A request-named nested
-    /// invocation reuses these seams so it resolves and executes its target
-    /// through the same entry path a direct invocation uses: one pinned read
-    /// session, one governed effect context, one realized credential store. A
-    /// carrier that declares none (a reader or a fixture carrier) keeps the
-    /// declared-operations route.
+    /// The boot's declared credential-store realization and locator bindings. A
+    /// request-named nested invocation reuses them, with the carrier's declared
+    /// reads, so it resolves and executes its target through the same entry path
+    /// a direct invocation uses: one governed effect context, one realized
+    /// credential store.
     /// </summary>
-    public IReadSession? ReadQuery { get; set; }
-    public ReadSessionEvidence? SessionEvidence { get; set; }
     public string? CredentialStoreRealizationId { get; set; }
     public IReadOnlyDictionary<string, string>? VaultLocatorBindings { get; set; }
     /// <summary>The host/estate-owned provider authority merged into the resolver.</summary>
@@ -127,7 +123,7 @@ public static class DeclaredOperationCarrier
         if (!context.Declarations.TryGetValue(key, out var bundle))
         {
             bundle = await AuthorityRead.ReadAuthorityAsync(
-                context.DataAccess, selection, retainObjects: false, documents: false,
+                context.Reads, selection, retainObjects: false, documents: false,
                 mechanics: context.Mechanics, cancellationToken: cancellationToken);
             context.Declarations[key] = bundle;
         }
@@ -183,7 +179,7 @@ public static class DeclaredOperationCarrier
         if (!context.Declarations.TryGetValue(key, out var bundle))
         {
             bundle = await AuthorityRead.ReadAuthorityAsync(
-                context.DataAccess,
+                context.Reads,
                 selection,
                 retainObjects: false,
                 documents: false,

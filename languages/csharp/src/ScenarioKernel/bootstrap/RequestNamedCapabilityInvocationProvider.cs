@@ -9,8 +9,7 @@ namespace ScenarioKernel.Bootstrap;
 /// target's request at the declared <c>requestPath</c> executes through the same
 /// entry path a direct invocation uses: its declared input mapping, its
 /// authority read, its compiled graph and its scheduled cells, under the
-/// caller's pinned read session and governed effect seams. A carrier that owns
-/// no such session keeps the declared-operations route. The returned value is
+/// caller's declared reads and governed effect seams. The returned value is
 /// the declared invocation envelope: the named identity at the declared path,
 /// the canonical kernel disposition, and the nested outcome at the declared
 /// <c>resultPath</c>. No capability, scenario, contract or target is named
@@ -75,7 +74,7 @@ public static class RequestNamedCapabilityInvocationProvider
         }
         else
         {
-            var delivery = await DeliveryRead.ReadExecutionDeliveryAsync(carrier.DataAccess, cancellationToken);
+            var delivery = await DeliveryRead.ReadExecutionDeliveryAsync(carrier.Reads, cancellationToken);
             carrier.DeliveryTarget ??= delivery["defaultTarget"]?.GetValue<string>();
         }
         var graphSource = (JsonObject)declared.DeepClone();
@@ -86,10 +85,10 @@ public static class RequestNamedCapabilityInvocationProvider
     }
 
     /// <summary>
-    /// The nested session invocation seam: the live branch runs the named
+    /// The nested invocation seam: the live branch runs the named
     /// target through the same entry path a direct invocation uses. Tests bind
     /// this delegate to observe the host binding and child identity the nested
-    /// call receives without a database session.
+    /// call receives without a host.
     /// </summary>
     internal delegate Task<JsonObject> SessionInvocation(
         JsonObject request,
@@ -114,9 +113,7 @@ public static class RequestNamedCapabilityInvocationProvider
         CancellationToken cancellationToken) =>
         InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
             request,
-            carrier.ReadQuery!,
-            carrier.SessionEvidence!,
-            carrier.DataAccess,
+            carrier.Reads,
             carrier.SdaRoot,
             new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() },
             cancellationToken: cancellationToken,
@@ -213,25 +210,11 @@ public static class RequestNamedCapabilityInvocationProvider
         // path binds it through the target's declared input mapping and reads,
         // compiles and executes the target's graph, so every mechanic resolves
         // exactly as a direct invocation resolves it -- effect ports included.
-        // The nested request adopts the same pinned read session, governed
-        // effect seams and credential-store realization the carrier declares. A
-        // carrier that declares no pinned session (a reader or fixture carrier)
-        // keeps the declared-operations route.
+        // The nested request adopts the same declared reads, governed effect
+        // seams and credential-store realization the carrier declares: the child
+        // capability is read through the declared-read port like any other.
         var suppliedRequest = ValueAt(input, requestPath);
-        var nested = new CarrierContext
-        {
-            SdaRoot = carrier.SdaRoot,
-            DataAccess = carrier.DataAccess,
-            DeliveryTarget = carrier.DeliveryTarget,
-            Host = carrier.Host,
-            Mechanics = carrier.Mechanics,
-            InvocationChain = [.. carrier.InvocationChain, capabilityId],
-            OnObservation = carrier.OnObservation,
-            OnTestimony = carrier.OnTestimony,
-            RootExecutionId = nestedRootExecutionId
-        };
         JsonNode? outcome;
-        if (carrier.ReadQuery is not null && carrier.SessionEvidence is not null)
         {
             var request = new JsonObject { ["subject"] = capabilityId };
             if (suppliedRequest is not null) request["input"] = suppliedRequest.DeepClone();
@@ -264,13 +247,6 @@ public static class RequestNamedCapabilityInvocationProvider
             outcome = delivery["outcome"] is JsonObject nestedOutcome
                 ? KernelEntry.ScenarioOutput(nestedOutcome)
                 : null;
-        }
-        else
-        {
-            var request = suppliedRequest ?? input;
-            outcome = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
-                capabilityId, request?.DeepClone(), nested,
-                namespaceId: namespaceId, scenarioId: scenarioId, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         return Composed(capabilityIdPath, capabilityId, resultPath, outcome);
     }

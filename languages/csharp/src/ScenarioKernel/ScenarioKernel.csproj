@@ -7,12 +7,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.2" />
-    <PackageReference Include="MySqlConnector" Version="2.4.0" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="bootstrap\sda-kernel-boot-data-access-authority.v1.schema.json" />
     <EmbeddedResource Include="bootstrap\sfx-database-memory-runtime.v1.schema.json" />
     <EmbeddedResource Include="..\..\..\..\kernel\semantic-authority\consumer\kernel-acceptance.sej.v1.json" LogicalName="Sej.Acceptance.Authority" />
     <EmbeddedResource Include="..\..\..\..\kernel\semantic-authority\consumer\sej-pure-profile.v1.json" LogicalName="Sej.Acceptance.Profile" />

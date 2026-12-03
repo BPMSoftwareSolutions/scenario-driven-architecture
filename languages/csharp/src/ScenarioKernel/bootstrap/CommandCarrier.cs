@@ -29,15 +29,15 @@ public static class CommandCarrier
 
     // The vocabulary is a declaration like any other: a resident kernel reads
     // it once per generation and pin, through the envelope's declaration cache.
-    public static Task<JsonObject> ReadOperationsAsync(DataAccess dataAccess, CancellationToken cancellationToken = default) =>
-        dataAccess.Declarations.ResolveAsync(
+    public static Task<JsonObject> ReadOperationsAsync(DeclaredReads reads, CancellationToken cancellationToken = default) =>
+        reads.Declarations.ResolveAsync(
             new JsonObject { ["read"] = "command-operations", ["authorityId"] = CommandOperationsAuthorityId },
-            () => ReadDeclaredOperationsAsync(dataAccess),
+            () => ReadDeclaredOperationsAsync(reads),
             operations => (JsonObject)operations.DeepClone());
 
-    private static async Task<JsonObject> ReadDeclaredOperationsAsync(DataAccess dataAccess)
+    private static async Task<JsonObject> ReadDeclaredOperationsAsync(DeclaredReads reads)
     {
-        var result = await dataAccess.ReadAsync(
+        var result = await reads.ReadAsync(
             CommandOperationsReadId,
             new JsonObject { ["authorityId"] = CommandOperationsAuthorityId },
             new JsonObject { ["retainObjects"] = false, ["rowLimit"] = 10 });
@@ -47,7 +47,7 @@ public static class CommandCarrier
         try
         {
             document = JsonNode.Parse(Encoding.UTF8.GetString(
-                DataAccessAuthority.ContentBytes(record["content_bytes"]))) as JsonObject
+                DeclaredReads.ContentBytes(record["content_bytes"]))) as JsonObject
                 ?? throw new InvalidOperationException("COMMAND_OPERATIONS_AUTHORITY_MALFORMED:" + CommandOperationsAuthorityId);
         }
         catch (System.Text.Json.JsonException)
@@ -184,31 +184,15 @@ public static class CommandCarrier
         string? rootExecutionId = null,
         Func<DateTimeOffset>? wallClock = null)
     {
-        var dataAccess = await DataAccess.CreateAsync(
-            (_, _, _) => throw new InvalidOperationException("DECLARED_READ_SESSION_NOT_BOUND"),
-            new JsonObject { ["reads"] = new JsonArray() },
-            declaredRead: DeclaredReadProvider.Of(read));
-        return await ExecuteDatabaseCommandAsync(envelope, RuntimeConfiguration.SdaKernelRoot, dataAccess,
-            new ReadSessionEvidence(), new UnboundReadSession(), commandOperations, onObservation,
+        var reads = new DeclaredReads(DeclaredReadProvider.Of(read));
+        return await ExecuteDatabaseCommandAsync(envelope, RuntimeConfiguration.SdaKernelRoot, reads, commandOperations, onObservation,
             cliInvocationContract: cliInvocationContract, rootExecutionId: rootExecutionId, wallClock: wallClock);
-    }
-
-    // The session of a delivery whose reads the declared-read provider serves:
-    // nothing reaches it.
-    private sealed class UnboundReadSession : IReadSession
-    {
-        public JsonObject? Authority => null;
-
-        public Task<JsonObject> QueryAsync(string statement, JsonObject? options, CancellationToken cancellationToken = default) =>
-            throw new InvalidOperationException("DECLARED_READ_SESSION_NOT_BOUND");
     }
 
     public static async Task<JsonObject> ExecuteDatabaseCommandAsync(
         JsonObject envelope,
         string sdaRoot,
-        DataAccess dataAccess,
-        ReadSessionEvidence sessionEvidence,
-        IReadSession readQuery,
+        DeclaredReads reads,
         JsonObject? commandOperations = null,
         Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default,
@@ -222,8 +206,8 @@ public static class CommandCarrier
         string? rootExecutionId = null,
         Func<DateTimeOffset>? wallClock = null)
     {
-        var authority = commandOperations ?? await ReadOperationsAsync(dataAccess, cancellationToken);
-        var contract = cliInvocationContract ?? await CliInvocationContract.ReadAsync(dataAccess);
+        var authority = commandOperations ?? await ReadOperationsAsync(reads, cancellationToken);
+        var contract = cliInvocationContract ?? await CliInvocationContract.ReadAsync(reads);
         var request = Validate(envelope, authority, contract);
         var spec = ResolveOperation(authority, envelope["operation"]?.GetValue<string>(), request, contract)
             ?? throw new DatabaseCommandRejectedException("DATABASE_OPERATION_NOT_OFFERED");
@@ -248,7 +232,7 @@ public static class CommandCarrier
                 ? stopWhen["stateMember"]?.GetValue<string>()
                 : null;
             var result = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
-                request, readQuery, sessionEvidence, dataAccess, sdaRoot, timings, onObservation, cancellationToken,
+                request, reads, sdaRoot, timings, onObservation, cancellationToken,
                 credentialStoreRealizationId,
                 onPlan: capturesPlan ? graph => observedPlan ??= (JsonObject)graph.DeepClone() : null,
                 stopWhenStateMember: stopWhenStateMember,
@@ -258,12 +242,12 @@ public static class CommandCarrier
                 rootExecutionId: rootExecutionId, wallClock: wallClock);
             if (capturesPlan && request["format"] is not null)
                 return await ApplyObservationPresentationAsync(
-                    request, authority, contract, result, observedPlan, sdaRoot, dataAccess, sessionEvidence, readQuery,
+                    request, authority, contract, result, observedPlan, sdaRoot, reads,
                     cancellationToken, credentialStoreRealizationId, vaultLocatorBindings, executeDeclaredChange,
                     providerAuthorityPath);
             return result;
         }
-        return await ServeReaderOperationAsync(request, authority, contract, sdaRoot, dataAccess, sessionEvidence, readQuery,
+        return await ServeReaderOperationAsync(request, authority, contract, sdaRoot, reads,
             cancellationToken, credentialStoreRealizationId, circuitTestimony: null, circuitPlan: null,
             vaultLocatorBindings: vaultLocatorBindings, executeDeclaredChange: executeDeclaredChange,
             providerAuthorityPath: providerAuthorityPath);
@@ -286,9 +270,7 @@ public static class CommandCarrier
         JsonObject result,
         JsonObject? observedPlan,
         string sdaRoot,
-        DataAccess dataAccess,
-        ReadSessionEvidence sessionEvidence,
-        IReadSession readQuery,
+        DeclaredReads reads,
         CancellationToken cancellationToken,
         string? credentialStoreRealizationId,
         IReadOnlyDictionary<string, string>? vaultLocatorBindings,
@@ -314,8 +296,8 @@ public static class CommandCarrier
         };
         if (request["namespace"] is not null)
             presentationRequest["namespace"] = request["namespace"]!.DeepClone();
-        var served = await ServeReaderOperationAsync(presentationRequest, authority, contract, sdaRoot, dataAccess,
-            sessionEvidence, readQuery, cancellationToken, credentialStoreRealizationId,
+        var served = await ServeReaderOperationAsync(presentationRequest, authority, contract, sdaRoot, reads,
+            cancellationToken, credentialStoreRealizationId,
             circuitTestimony: observationResult, circuitPlan: observedPlan, vaultLocatorBindings: vaultLocatorBindings,
             executeDeclaredChange: executeDeclaredChange, providerAuthorityPath: providerAuthorityPath);
         if (served["outcome"] is not JsonObject servedOutcome)
@@ -342,9 +324,7 @@ public static class CommandCarrier
         JsonObject authority,
         JsonObject contract,
         string sdaRoot,
-        DataAccess dataAccess,
-        ReadSessionEvidence sessionEvidence,
-        IReadSession readQuery,
+        DeclaredReads reads,
         CancellationToken cancellationToken,
         string? credentialStoreRealizationId = null,
         JsonObject? circuitTestimony = null,
@@ -353,7 +333,7 @@ public static class CommandCarrier
         DeclaredChangeExecution? executeDeclaredChange = null,
         string? providerAuthorityPath = null)
     {
-        var authoritiesFrom = dataAccess.AssembledAuthorities.Count;
+        var authoritiesFrom = reads.AssembledAuthorities.Count;
         var verb = request["verb"]!.GetValue<string>();
         var spec = DeclaredOperation(authority, request, contract)
             ?? throw new InvalidOperationException("DATABASE_OPERATION_NOT_OFFERED");
@@ -367,7 +347,7 @@ public static class CommandCarrier
         var readerCapability = DeclaredReader(spec, view);
         if (readerCapability is null) throw new InvalidOperationException("CAPABILITY_READER_NOT_DECLARED:" + verb);
         var bundle = await AuthorityRead.ReadAuthorityAsync(
-            dataAccess, new JsonObject { ["capabilityId"] = readerCapability },
+            reads, new JsonObject { ["capabilityId"] = readerCapability },
             retainObjects: false, documents: false, cancellationToken: cancellationToken);
         var rootRows = (bundle.Authority["recordsets"] as JsonArray)?[0] as JsonArray;
         if (rootRows is null || rootRows.Count == 0 || rootRows[0] is not JsonObject selected)
@@ -410,7 +390,7 @@ public static class CommandCarrier
                     subjectRequest["trustedContext"] = request["trustedContext"]!.DeepClone();
                 var subjectTimings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
                 var subjectResult = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
-                    subjectRequest, readQuery, sessionEvidence, dataAccess, sdaRoot, subjectTimings,
+                    subjectRequest, reads, sdaRoot, subjectTimings,
                     onPlan: graph => subjectPlan = (JsonObject)graph.DeepClone(),
                     cancellationToken: cancellationToken, credentialStoreRealizationId: credentialStoreRealizationId,
                     vaultLocatorBindings: vaultLocatorBindings, providerAuthorityPath: providerAuthorityPath);
@@ -453,20 +433,18 @@ public static class CommandCarrier
         var graphSource = (JsonObject)bundle.GraphSource.DeepClone();
         graphSource["input"] = readerInput;
         // A reader operation executes its declared read under the same host
-        // bindings the invocation path adopts: the pinned read session's query
-        // seam and the boot's non-secret roots. Without it the declared read's
-        // SQL port has no executor and the read cannot dispatch.
+        // bindings the invocation path adopts: the delivery's declared reads and
+        // the boot's non-secret roots.
         var hostBindings = new KernelHostBindings
         {
             Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
-            ReadQuery = InvocationBoot.CreateReadQueryBinding(readQuery, sessionEvidence, cancellationToken),
-            ResolveDeclaredApplication = InvocationBoot.CreateDeclaredApplicationResolver(dataAccess),
+            ResolveDeclaredApplication = InvocationBoot.CreateDeclaredApplicationResolver(reads),
             ExecuteDeclaredChange = executeDeclaredChange
         };
         var context = new CarrierContext
         {
             SdaRoot = sdaRoot,
-            DataAccess = dataAccess,
+            Reads = reads,
             Host = hostBindings,
             Mechanics = bundle.Mechanics,
             VaultLocatorBindings = vaultLocatorBindings
@@ -541,8 +519,7 @@ public static class CommandCarrier
             ["snapshotId"] = bundle.Authority["snapshotId"]?.DeepClone(),
             ["projectionDigest"] = bundle.Authority["projectionDigest"]?.DeepClone(),
             ["viewDefinitionDigest"] = bundle.Authority["viewDefinitionDigest"]?.DeepClone(),
-            ["authorities"] = AuthorityRead.AuthoritiesSince(dataAccess, authoritiesFrom),
-            ["readSession"] = sessionEvidence.ToJson()
+            ["authorities"] = AuthorityRead.AuthoritiesSince(reads, authoritiesFrom)
         };
         var providerObject = spec["object"]?.GetValue<string>() == "provider";
         var outcomeEnvelope = new JsonObject

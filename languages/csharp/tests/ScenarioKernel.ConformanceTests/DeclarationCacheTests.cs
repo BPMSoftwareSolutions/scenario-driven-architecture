@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using ScenarioKernel.Bootstrap;
 using Xunit;
 
@@ -15,167 +14,47 @@ namespace ScenarioKernel.ConformanceTests;
 /// </summary>
 public sealed class DeclarationCacheTests
 {
-    private const string AuthorityStatement = "SELECT declaration-cache-capability-authority";
-    private const string ClosureStatement = "SELECT declaration-cache-capability-closure";
-    private const string MechanicStatement = "SELECT declaration-cache-mechanic-definitions";
-    private const string DeliveryStatement = "SELECT declaration-cache-execution-delivery";
-
-    // The counting source double: it answers the declared reads and counts the
-    // capability-authority and execution-delivery reads it actually serves.
-    private sealed class CountingSource
-    {
-        public int SourceReads { get; set; }
-
-        public async Task<DataAccess> DataAccessAsync()
-        {
-            var authority = new JsonObject
-            {
-                ["reads"] = new JsonArray(
-                    Read("capability-authority", AuthorityStatement),
-                    Read("capability-closure", ClosureStatement),
-                    Read("mechanic-definitions", MechanicStatement),
-                    Read("execution-delivery", DeliveryStatement))
-            };
-            return await DataAccess.CreateAsync((statement, input, _) => Task.FromResult<JsonNode?>(Answer(statement, input)), authority);
-        }
-
-        private static JsonObject Read(string readId, string statement) => new()
-        {
-            ["readId"] = readId,
-            ["sourceKind"] = "tsql",
-            ["statement"] = statement
-        };
-
-        private JsonObject Answer(string statement, JsonNode? input)
-        {
-            var result = new JsonObject
-            {
-                ["snapshotId"] = "snapshot:declaration-cache",
-                ["projectionDigest"] = "sha256:" + new string('0', 64),
-                ["viewDefinitionDigest"] = "sha256:" + new string('1', 64)
-            };
-            switch (statement)
-            {
-                case AuthorityStatement:
-                    SourceReads++;
-                    var capabilityId = input?["capabilityId"]?.GetValue<string>();
-                    result["recordsets"] = new JsonArray(new JsonArray(new JsonObject
-                    {
-                        ["scenario_id"] = capabilityId + ":root",
-                        ["graph_source"] = new JsonObject { ["capabilityId"] = capabilityId }.ToJsonString()
-                    }));
-                    return result;
-                case DeliveryStatement:
-                    SourceReads++;
-                    result["recordsets"] = new JsonArray(
-                        new JsonArray(new JsonObject
-                        {
-                            ["configuration"] = new JsonObject
-                            {
-                                ["capabilityId"] = "run-declared-graph",
-                                ["requestExpression"] = "request",
-                                ["resultExpression"] = "result"
-                            }.ToJsonString(),
-                            ["provider_id"] = "declaration-cache-provider"
-                        }),
-                        new JsonArray(new JsonObject { ["default_target"] = "declaration-cache-target" }));
-                    return result;
-                case ClosureStatement:
-                case MechanicStatement:
-                    result["recordsets"] = new JsonArray(new JsonArray());
-                    return result;
-                default:
-                    throw new InvalidOperationException("DECLARATION_CACHE_READ_NOT_DECLARED:" + statement);
-            }
-        }
-    }
-
     // ---- The resident session reports the generation from its reuse row. ----
 
-    private const string ReuseStatement = "SELECT declaration-cache-reuse-generation";
-
-    private sealed class GenerationGround(JsonObject authority) : IResidentSessionGround
+    private sealed class GenerationProvider
     {
         public JsonNode? DeclarationGeneration { get; set; } = "declaration-generation-1";
         public string SnapshotId { get; set; } = "sha256:" + new string('0', 64);
 
-        public Task ConnectAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public Task<ResidentPinnedEnvelope> BeginEnvelopeAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(new ResidentPinnedEnvelope
-            {
-                Pinned = new JsonObject
-                {
-                    ["estate_model_pk"] = 1L,
-                    ["snapshot_id"] = SnapshotId,
-                    ["projection_id"] = "sha256:" + new string('0', 64)
-                },
-                QuerySession = new ReadQuerySession(null!, null!, new JsonObject(), 1000)
-            });
-
-        public Task<JsonObject> ReadGroundAuthorityAsync(ResidentPinnedEnvelope envelope, CancellationToken cancellationToken) =>
-            Task.FromResult((JsonObject)authority.DeepClone());
-
-        public Task<JsonNode?> QueryAsync(
-            ResidentPinnedEnvelope envelope, string statement, JsonNode? input, JsonObject? options,
-            CancellationToken cancellationToken)
+        public DeclaredReadProvider Provider => new(request =>
         {
+            Assert.Equal(DeclaredReadsSession.ReuseGenerationReadId, request["readId"]!.GetValue<string>());
             var row = new JsonObject { ["reuse_key"] = "reuse-1" };
             if (DeclarationGeneration is not null)
-                row[DatabaseResidentSession.DeclarationGenerationColumn] = DeclarationGeneration.DeepClone();
-            return Task.FromResult<JsonNode?>(new JsonObject { ["recordsets"] = new JsonArray(new JsonArray(row)) });
-        }
-
-        public Task<JsonArray> ReadModelDefinitionsAsync(
-            ResidentPinnedEnvelope envelope, string statement, CancellationToken cancellationToken) =>
-            Task.FromResult(new JsonArray());
-
-        public Task<byte[]?> ImpersonateAsync(
-            ResidentPinnedEnvelope envelope, string statement, CancellationToken cancellationToken) =>
-            Task.FromResult<byte[]?>([1, 2, 3]);
-
-        public Task RevertAsync(ResidentPinnedEnvelope envelope, byte[] cookie, CancellationToken cancellationToken) =>
-            Task.CompletedTask;
-
-        public Task EndEnvelopeAsync(ResidentPinnedEnvelope envelope, CancellationToken cancellationToken) =>
-            Task.CompletedTask;
-
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+                row[DeclaredReadsSession.DeclarationGenerationColumn] = DeclarationGeneration.DeepClone();
+            return Task.FromResult<JsonNode?>(new JsonObject
+            {
+                ["snapshotId"] = SnapshotId,
+                ["projectionDigest"] = "sha256:" + new string('0', 64),
+                ["viewDefinitionDigest"] = "sha256:" + new string('1', 64),
+                ["recordsets"] = new JsonArray(new JsonArray(row))
+            });
+        });
     }
 
-    private static JsonObject ResidentAuthority() => new()
-    {
-        ["reads"] = new JsonArray(new JsonObject
-        {
-            ["readId"] = "reuse-generation",
-            ["sourceKind"] = "tsql",
-            ["statement"] = ReuseStatement
-        }),
-        ["sessionPolicy"] = new JsonObject
-        {
-            ["modelDefinitions"] = new JsonObject { ["statement"] = "SELECT declaration-cache-definitions" },
-            ["impersonation"] = new JsonObject { ["statement"] = "SELECT declaration-cache-impersonation" }
-        }
-    };
-
-    private static async Task<JsonObject> EnvelopeEvidenceAsync(DatabaseResidentSession session)
+    private static async Task<JsonObject> EnvelopeEvidenceAsync(DeclaredReadsSession session)
     {
         var lease = await session.BeginEnvelopeAsync(CancellationToken.None);
         await lease.CompleteAsync(CancellationToken.None);
-        return lease.DataAccess.Declarations.ToJson();
+        return lease.Reads!.Declarations.ToJson();
     }
 
     [Fact]
     public async Task Resident_session_reports_the_declared_generation_joined_with_the_pin()
     {
-        var ground = new GenerationGround(ResidentAuthority());
-        await using var session = new DatabaseResidentSession(ground, 1000, 600000, new DeclarationCache());
+        var source = new GenerationProvider();
+        await using var session = new DeclaredReadsSession(() => source.Provider, new DeclarationCache());
 
         var first = await EnvelopeEvidenceAsync(session);
         var second = await EnvelopeEvidenceAsync(session);
-        ground.SnapshotId = "sha256:" + new string('2', 64);
+        source.SnapshotId = "sha256:" + new string('2', 64);
         var repinned = await EnvelopeEvidenceAsync(session);
-        ground.DeclarationGeneration = "declaration-generation-2";
+        source.DeclarationGeneration = "declaration-generation-2";
         var regenerated = await EnvelopeEvidenceAsync(session);
 
         Assert.StartsWith("sha256:", first["generationDigest"]!.GetValue<string>());
@@ -190,8 +69,8 @@ public sealed class DeclarationCacheTests
     [Fact]
     public async Task A_reuse_row_without_the_declared_column_reports_no_generation()
     {
-        var ground = new GenerationGround(ResidentAuthority()) { DeclarationGeneration = null };
-        await using var session = new DatabaseResidentSession(ground, 1000, 600000, new DeclarationCache());
+        var source = new GenerationProvider { DeclarationGeneration = null };
+        await using var session = new DeclaredReadsSession(() => source.Provider, new DeclarationCache());
 
         foreach (var _ in new[] { 1, 2 })
         {
@@ -199,6 +78,17 @@ public sealed class DeclarationCacheTests
             Assert.Null(evidence["generationDigest"]);
             Assert.Null(evidence["generationReused"]);
         }
+    }
+
+    [Fact]
+    public async Task With_nothing_bound_an_envelope_resolves_fresh_and_its_first_read_refuses()
+    {
+        await using var session = new DeclaredReadsSession(() => null, new DeclarationCache());
+
+        var lease = await session.BeginEnvelopeAsync(CancellationToken.None);
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => lease.Reads!.ReadAsync("execution-delivery", null));
+
+        Assert.Equal("DECLARED_READ_PORT_NOT_BOUND:execution-delivery", refusal.Message);
     }
 
     // ---- Cached and uncached boots are equal (SLO-5). ----
@@ -262,8 +152,8 @@ public sealed class DeclarationCacheTests
         string verb, JsonObject runDeclaredGraph, DeclarationEnvelope declarations)
     {
         var sources = CompileFixture.Value["sources"]!.AsObject();
-        var dataAccess = await DeclaredCompileHarness.DeclaredDataAccessAsync(sources, runDeclaredGraph);
-        dataAccess.Declarations = declarations;
+        var reads = await DeclaredCompileHarness.DeclaredReadsAsync(sources, runDeclaredGraph);
+        reads.Declarations = declarations;
         var result = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
             new JsonObject
             {
@@ -271,9 +161,7 @@ public sealed class DeclarationCacheTests
                 ["verb"] = verb,
                 ["subject"] = DeclaredCompileHarness.CapabilityId(sources)
             },
-            new ReadQuerySession(null!, null!, new JsonObject(), queryRowLimit: 1000),
-            new ReadSessionEvidence(),
-            dataAccess,
+            reads,
             RepositoryPaths.RepositoryRoot,
             new JsonObject(),
             stopWhenStateMember: verb == "compile" ? "canonicalGraph" : null);

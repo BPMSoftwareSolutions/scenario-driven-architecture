@@ -189,7 +189,7 @@ public sealed class ResidentHostInvocationsConformanceTests
         var invoke = providers["sda-kernel-host-invocation.v1"];
         var fixture = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(
             RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json")))!;
-        var dataAccess = await DeclaredCompileHarness.DeclaredDataAccessAsync(
+        var dataAccess = await DeclaredCompileHarness.DeclaredReadsAsync(
             fixture["sources"]!.AsObject(), DeclaredCompileHarness.RunDeclaredGraphSource());
 
         var input = new HostInput();
@@ -286,7 +286,7 @@ public sealed class ResidentHostInvocationsConformanceTests
                         ["authoritySource"] = "DATABASE",
                         ["lineageMode"] = "retain-nested-execution"
                     };
-                    var carrier = new CarrierContext { SdaRoot = RepositoryPaths.RepositoryRoot, DataAccess = dataAccess };
+                    var carrier = new CarrierContext { SdaRoot = RepositoryPaths.RepositoryRoot, Reads = dataAccess };
                     value = await RequestNamedCapabilityInvocationProvider.InvokeRequestNamedCapability(configuration,
                         new JsonObject { ["capabilityId"] = cross["capability"]!.DeepClone(), ["request"] = cross["input"]?.DeepClone() },
                         null, carrier, cancellationToken);
@@ -304,8 +304,8 @@ public sealed class ResidentHostInvocationsConformanceTests
         {
             exit = await ResidentDelivery.RunAsync(new ResidentDeliveryRequest
             {
-                BootConfiguration = new KernelBootConfiguration(RepositoryPaths.RepositoryRoot, "DB_CONNECTION_STRING",
-                    new CredentialVaultConfiguration("%LOCALAPPDATA%\\sfx\\vault", 8192, "dpapi-credential-store-provider"), 1000, 600000),
+                BootConfiguration = new KernelBootConfiguration(RepositoryPaths.RepositoryRoot,
+                    new CredentialVaultConfiguration("%LOCALAPPDATA%\\sfx\\vault", 8192, "dpapi-credential-store-provider"), 600000),
                 Input = input,
                 Output = output,
                 Error = new StringWriter(),
@@ -314,9 +314,7 @@ public sealed class ResidentHostInvocationsConformanceTests
                 ConcurrentEnvelopes = vector["concurrentEnvelopes"]?.GetValue<int>() ?? 1,
                 SessionFactory = () => new LeasedSession(new ResidentEnvelopeLease
                 {
-                    Query = new ReadQuerySession(null!, null!, new JsonObject(), 1000),
-                    Evidence = new ReadSessionEvidence(),
-                    DataAccess = dataAccess,
+                    Reads = dataAccess,
                     SetupMs = 0,
                     CompleteAsync = _ => Task.CompletedTask
                 }),

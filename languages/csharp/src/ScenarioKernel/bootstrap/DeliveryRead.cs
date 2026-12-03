@@ -11,16 +11,16 @@ public static class DeliveryRead
 {
     /// <summary>Resolves through the envelope's declaration cache, like the authority read.</summary>
     public static Task<JsonObject> ReadExecutionDeliveryAsync(
-        DataAccess dataAccess,
+        DeclaredReads reads,
         CancellationToken cancellationToken = default) =>
-        dataAccess.Declarations.ResolveAsync<JsonObject>(
+        reads.Declarations.ResolveAsync<JsonObject>(
             new JsonObject { ["read"] = "execution-delivery" },
-            () => ReadDeclaredDeliveryAsync(dataAccess),
+            () => ReadDeclaredDeliveryAsync(reads),
             delivery => (JsonObject)delivery.DeepClone());
 
-    private static async Task<JsonObject> ReadDeclaredDeliveryAsync(DataAccess dataAccess)
+    private static async Task<JsonObject> ReadDeclaredDeliveryAsync(DeclaredReads reads)
     {
-        var result = await dataAccess.ReadAsync("execution-delivery", null, new JsonObject
+        var result = await reads.ReadAsync("execution-delivery", null, new JsonObject
         {
             ["retainObjects"] = false,
             ["rowLimit"] = 100

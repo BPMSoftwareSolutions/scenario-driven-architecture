@@ -108,7 +108,7 @@ public sealed class ResidentPartsAndDetachedConformanceTests
         var detach = providers["sda-kernel-detached-delivery.v1"];
         var fixture = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(
             RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json")))!;
-        var dataAccess = await DeclaredCompileHarness.DeclaredDataAccessAsync(
+        var dataAccess = await DeclaredCompileHarness.DeclaredReadsAsync(
             fixture["sources"]!.AsObject(), DeclaredCompileHarness.RunDeclaredGraphSource());
         var output = new LineOutput();
         var ran = new List<string>();
@@ -134,8 +134,8 @@ public sealed class ResidentPartsAndDetachedConformanceTests
 
         var exit = await ResidentDelivery.RunAsync(new ResidentDeliveryRequest
         {
-            BootConfiguration = new KernelBootConfiguration(RepositoryPaths.RepositoryRoot, "DB_CONNECTION_STRING",
-                new CredentialVaultConfiguration("%LOCALAPPDATA%\\sfx\\vault", 8192, "dpapi-credential-store-provider"), 1000, 600000),
+            BootConfiguration = new KernelBootConfiguration(RepositoryPaths.RepositoryRoot,
+                new CredentialVaultConfiguration("%LOCALAPPDATA%\\sfx\\vault", 8192, "dpapi-credential-store-provider"), 600000),
             Input = new StringReader(string.Concat(vector["input"]!.AsArray().OfType<JsonObject>().Select(Line))),
             Output = output,
             Error = new StringWriter(),
@@ -143,9 +143,7 @@ public sealed class ResidentPartsAndDetachedConformanceTests
             DetachedDeliveries = vector["detachedDeliveries"]!.GetValue<int>(),
             SessionFactory = () => new LeasedSession(new ResidentEnvelopeLease
             {
-                Query = new ReadQuerySession(null!, null!, new JsonObject(), 1000),
-                Evidence = new ReadSessionEvidence(),
-                DataAccess = dataAccess,
+                Reads = dataAccess,
                 SetupMs = 0,
                 CompleteAsync = _ => Task.CompletedTask
             }),

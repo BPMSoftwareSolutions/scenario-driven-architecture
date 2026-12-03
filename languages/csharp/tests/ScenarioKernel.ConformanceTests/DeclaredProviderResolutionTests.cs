@@ -228,11 +228,10 @@ public sealed class DeclaredProviderResolutionTests
                 },
                 new JsonObject
                 {
-                    ["providerProfileId"] = "sql-server-client",
+                    ["providerProfileId"] = "host-sample-client",
                     ["language"] = "csharp",
-                    ["type"] = "Microsoft.Data.SqlClient.SqlConnection",
+                    ["type"] = "System.Text.StringBuilder",
                     ["method"] = ".ctor",
-                    ["assembly"] = "Microsoft.Data.SqlClient",
                     ["factory"] = true,
                     ["operations"] = new JsonArray(new JsonObject
                     {
@@ -247,7 +246,7 @@ public sealed class DeclaredProviderResolutionTests
         var merged = DeclaredProviderResolver.ResolveDeclaredProviders(
             configuration, new JsonObject { ["sdaRoot"] = RepositoryPaths.RepositoryRoot }, baseProviders);
 
-        Assert.True(merged.ContainsKey("sql-server-client"));
+        Assert.True(merged.ContainsKey("host-sample-client"));
         Assert.Equal(baseProviders.Count + 1, merged.Count);
     }
     [Fact]
@@ -257,7 +256,7 @@ public sealed class DeclaredProviderResolutionTests
         var context = new CarrierContext
         {
             SdaRoot = RepositoryPaths.RepositoryRoot,
-            DataAccess = null!,
+            Reads = new DeclaredReads(null),
             Providers = new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
         };
         context.Declarations[selection.ToJsonString(new JsonSerializerOptions { WriteIndented = false })] =

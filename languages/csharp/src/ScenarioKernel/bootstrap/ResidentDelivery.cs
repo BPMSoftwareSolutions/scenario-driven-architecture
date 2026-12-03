@@ -34,7 +34,7 @@ public sealed class ResidentDeliveryRequest
     public JsonObject? CommandOperations { get; init; }
     /// <summary>
     /// The sessions beyond the first, one per envelope in flight (R2). Absent, the
-    /// boot's database session is created per slot.
+    /// kernel's declared-reads session is created per slot.
     /// </summary>
     public Func<IResidentSession>? SessionFactory { get; init; }
     /// <summary>The bound on tagged envelopes in flight; absent, the boot configuration's (R2).</summary>
@@ -284,7 +284,7 @@ public static class ResidentDelivery
     }
 
     /// <summary>
-    /// One envelope on its own session, pin and transaction. Its parts go to
+    /// One envelope on its own session. Its parts go to
     /// <paramref name="stream"/>; a detached delivery has none. An untagged
     /// envelope's timeout or protocol rejection ends the process, a tagged one's
     /// timeout fails it alone, and a detached one's failures are its answer.
@@ -428,28 +428,26 @@ public static class ResidentDelivery
         {
             // The envelope's lifetime ends with its work, after its last read
             // and even past a timeout; a failing release fails nothing (D18).
-            if (lease.DataAccess is not null) await lease.DataAccess.EndDeliveryAsync();
-            // finally reverts the cookie (when captured) and rolls the envelope
-            // back, so no transaction, lock or identity survives the envelope.
-            // A revert that fails is fatal and replaces the delivery cause; any
-            // other teardown failure must not.
+            if (lease.Reads is not null) await lease.Reads.EndDeliveryAsync();
+            // A teardown failure that is fatal replaces the delivery cause; any
+            // other must not.
             try { await lease.CompleteAsync(CancellationToken.None); }
             catch (ResidentSessionFatal) { throw; }
             catch { /* a teardown failure must not replace the delivery cause */ }
         }
-        if (lease.DataAccess is not null)
+        if (lease.Reads is not null)
             KernelEntry.ApplyProcessEvidence(
-                result, lease.Evidence, lease.SetupMs,
+                result, lease.SetupMs,
                 (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency,
-                lease.DataAccess.Declarations);
+                lease.Reads.Declarations);
         return result;
     }
 
     private static ResidentEnvelopeExecutor DefaultExecutor(ResidentDeliveryRequest request) =>
         async (envelope, lease, observation, cancellationToken) =>
         {
-            var executed = await KernelEntry.ExecuteKernelCommandInSessionAsync(
-                envelope, request.BootConfiguration, lease.Query!, lease.DataAccess!, lease.Evidence,
+            var executed = await KernelEntry.ExecuteKernelCommandOnReadsAsync(
+                envelope, request.BootConfiguration, lease.Reads!,
                 request.CommandOperations, observation.Observe, cancellationToken,
                 prepareEnvelope: null, outputContext: request.OutputContext,
                 onPresentation: request.OnPresentation, declaredTelemetry: observation.Sampled,
@@ -541,9 +539,9 @@ internal sealed class ResidentOutput(TextWriter output)
 }
 
 /// <summary>
-/// One pinned session per envelope in flight (R2). The first session is the
+/// One session per envelope in flight (R2). The first session is the
 /// request's own, as before; the rest come from its session factory, or are
-/// the boot's database sessions. A session an envelope abandoned is disposed
+/// the kernel's declared-reads sessions. A session an envelope abandoned is disposed
 /// and never served again.
 /// </summary>
 internal sealed class ResidentSessionPool(ResidentDeliveryRequest request) : IAsyncDisposable
@@ -560,7 +558,7 @@ internal sealed class ResidentSessionPool(ResidentDeliveryRequest request) : IAs
             if (idle.TryPop(out var session)) return session;
             session = !requestSessionServed && request.Session is not null
                 ? request.Session
-                : request.SessionFactory?.Invoke() ?? DatabaseResidentSession.Create(request.BootConfiguration);
+                : request.SessionFactory?.Invoke() ?? new DeclaredReadsSession(request.BootConfiguration);
             requestSessionServed = true;
             open.Add(session);
             return session;

@@ -10,18 +10,16 @@ namespace ScenarioKernel.Bootstrap;
 
 /// <summary>
 /// The C# bootstrap entry: one end-to-end invocation of a declared capability.
-/// It owns the boot's irreducible mechanics -- runtime configuration read,
-/// database connection, one pinned read session, the declared authority reads,
-/// and the carrier that resolves the declared operations to platform mechanics.
+/// It owns the boot's irreducible mechanics -- runtime configuration read, the
+/// declared authority reads through the declared-read port, and the carrier that
+/// resolves the declared operations to platform mechanics.
 /// The declared meaning lives in rows; this function chooses none of it.
 /// </summary>
 public static class InvocationBoot
 {
     public static async Task<JsonObject> InvokeDeclaredCapabilityInSessionAsync(
         JsonObject request,
-        IReadSession readQuery,
-        ReadSessionEvidence sessionEvidence,
-        DataAccess dataAccess,
+        DeclaredReads reads,
         string sdaRoot,
         JsonObject timings,
         Action<JsonObject>? onObservation = null,
@@ -39,7 +37,7 @@ public static class InvocationBoot
         string? providerAuthorityPath = null,
         Func<DateTimeOffset>? wallClock = null)
     {
-        var authoritiesFrom = dataAccess.AssembledAuthorities.Count;
+        var authoritiesFrom = reads.AssembledAuthorities.Count;
 
         void Observe(JsonObject value)
         {
@@ -88,7 +86,7 @@ public static class InvocationBoot
         }
 
         var delivery = await MeasureAsync("readExecutionDelivery",
-            () => DeliveryRead.ReadExecutionDeliveryAsync(dataAccess, cancellationToken));
+            () => DeliveryRead.ReadExecutionDeliveryAsync(reads, cancellationToken));
         var selection = new JsonObject
         {
             ["capabilityId"] = request["subject"]?.DeepClone(),
@@ -99,7 +97,7 @@ public static class InvocationBoot
         timings["queries"] = queries;
         var bundle = await MeasureAsync("readAuthority",
             () => AuthorityRead.ReadAuthorityAsync(
-                dataAccess, selection, retainObjects: false, documents: false, timings: queries,
+                reads, selection, retainObjects: false, documents: false, timings: queries,
                 cancellationToken: cancellationToken));
         var cli = ReadCliConfiguration(bundle);
         var rootRows = (bundle.Authority["recordsets"] as JsonArray)?[0] as JsonArray;
@@ -280,10 +278,9 @@ public static class InvocationBoot
         var hostBindings = new KernelHostBindings
         {
             Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
-            ReadQuery = CreateReadQueryBinding(readQuery, sessionEvidence, cancellationToken),
             InvokePlatformEffect = MechanicRegistry.CreateEffectDispatcher(sdaRoot, effectContext, providerAuthorityPath),
             ObservationSink = observationSink,
-            ResolveDeclaredApplication = CreateDeclaredApplicationResolver(dataAccess),
+            ResolveDeclaredApplication = CreateDeclaredApplicationResolver(reads),
             ExecuteDeclaredChange = executeDeclaredChange
         };
         // The declared stop (`stopWhen.stateMember` on the operation row): the
@@ -294,13 +291,11 @@ public static class InvocationBoot
         var context = new CarrierContext
         {
             SdaRoot = sdaRoot,
-            DataAccess = dataAccess,
+            Reads = reads,
             DeliveryTarget = delivery["defaultTarget"]?.GetValue<string>(),
             OnState = Capture,
             Host = hostBindings,
             Mechanics = bundle.Mechanics,
-            ReadQuery = readQuery,
-            SessionEvidence = sessionEvidence,
             CredentialStoreRealizationId = credentialStoreRealizationId,
             VaultLocatorBindings = vaultLocatorBindings,
             ProviderAuthorityPath = providerAuthorityPath,
@@ -356,7 +351,7 @@ public static class InvocationBoot
             var projectionStarted = Stopwatch.GetTimestamp();
             ObservePhase("observation-projection", "started");
             var projectionBundle = await AuthorityRead.ReadAuthorityAsync(
-                dataAccess, new JsonObject { ["capabilityId"] = "read-observation-projection" },
+                reads, new JsonObject { ["capabilityId"] = "read-observation-projection" },
                 retainObjects: false, documents: false, mechanics: bundle.Mechanics, cancellationToken: cancellationToken);
             var projectionSource = (JsonObject)projectionBundle.GraphSource.DeepClone();
             var projectionPlan = captured.GetValueOrDefault("plan") as JsonObject;
@@ -383,17 +378,16 @@ public static class InvocationBoot
             var projectionContext = new CarrierContext
             {
                 SdaRoot = sdaRoot,
-                DataAccess = dataAccess,
+                Reads = reads,
                 Mechanics = bundle.Mechanics,
                 Host = new KernelHostBindings
                 {
                     Metadata = hostBindings.Metadata,
-                    ReadQuery = hostBindings.ReadQuery,
                     InvokePlatformEffect = hostBindings.InvokePlatformEffect
                 },
                 ProviderAuthorityPath = providerAuthorityPath
             };
-            // Both graphs execute within this same pinned read session. Reuse
+            // Both graphs execute on the same declared reads. Reuse
             // its already resolved carrier declarations without reusing the
             // first graph's observation sink. Across envelopes only the
             // resolver's declaration cache, keyed by the declared generation,
@@ -478,8 +472,7 @@ public static class InvocationBoot
             ["snapshotId"] = bundle.Authority["snapshotId"]?.DeepClone(),
             ["projectionDigest"] = bundle.Authority["projectionDigest"]?.DeepClone(),
             ["viewDefinitionDigest"] = bundle.Authority["viewDefinitionDigest"]?.DeepClone(),
-            ["authorities"] = AuthorityRead.AuthoritiesSince(dataAccess, authoritiesFrom),
-            ["readSession"] = sessionEvidence.ToJson()
+            ["authorities"] = AuthorityRead.AuthoritiesSince(reads, authoritiesFrom)
         };
         var observedPathDigest = observing ? outcome?["observedPathDigest"]?.GetValue<string>() : null;
         if (observedPathDigest is not null) evidence["observedPathDigest"] = observedPathDigest;
@@ -530,62 +523,6 @@ public static class InvocationBoot
         };
     }
 
-    public static async Task<JsonObject> InvokeDeclaredCapabilityAsync(
-        JsonObject request,
-        KernelBootConfiguration bootConfiguration,
-        Func<CancellationToken, Task<Microsoft.Data.SqlClient.SqlConnection>>? connect = null,
-        Action<JsonObject>? onObservation = null,
-        CancellationToken cancellationToken = default,
-        Action<JsonObject>? onPresentation = null)
-    {
-        var started = Stopwatch.GetTimestamp();
-        connect ??= DatabaseConnectBoundary.Create(
-            DatabaseConnectBoundary.ConnectionString(bootConfiguration),
-            bootConfiguration.ConnectionCredentialReference,
-            bootConfiguration.RequestTimeoutMs);
-        var setupTime = Elapsed(started);
-        ReadSessionEvidence? captured = null;
-        DataAccess? capturedAccess = null;
-        var result = await DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
-            connect,
-            bootConfiguration.QueryRowLimit,
-            bootConfiguration.RequestTimeoutMs,
-            async (session, evidence) =>
-            {
-                captured = evidence;
-                var timings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
-                DataAccessQuery query = (statement, input, options) =>
-                    CountedQueryAsync(session, evidence, statement, input, options, cancellationToken);
-                var dataAccess = await DataAccess.CreateAsync(
-                    query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query),
-                    DeclaredReadPort.Resolve(bootConfiguration));
-                capturedAccess = dataAccess;
-                // The delivery's lifetime ends with it, whatever its disposition (D18).
-                try
-                {
-                    return await InvokeDeclaredCapabilityInSessionAsync(
-                        request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken,
-                        bootConfiguration.CredentialVault.RealizationId, onPresentation: onPresentation,
-                        vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings,
-                        executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration));
-                }
-                finally { await dataAccess.EndDeliveryAsync(); }
-            },
-            cancellationToken);
-        if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)
-        {
-            if (captured is not null) outcomeEvidence["readSession"] = captured.ToJson();
-            if (capturedAccess is not null) outcomeEvidence["declarations"] = capturedAccess.Declarations.ToJson();
-            if (outcomeEvidence["timings"] is JsonObject outcomeTimings)
-            {
-                outcomeTimings["processSetup"] = setupTime;
-                outcomeTimings["processTotal"] = Elapsed(started);
-            }
-            outcomeEvidence["process"] = new JsonObject { ["childCalls"] = new JsonArray() };
-        }
-        return result;
-    }
-
     /// <summary>
     /// The declared application reference seam: the projected capability
     /// invocation port's `configuration.applicationRef` resolves through the
@@ -595,67 +532,20 @@ public static class InvocationBoot
     /// </summary>
     public const string ProjectedApplicationDocumentReadId = "projected-application-document";
 
-    public static Func<string, string, CancellationToken, ValueTask<JsonObject?>> CreateDeclaredApplicationResolver(DataAccess dataAccess) =>
+    public static Func<string, string, CancellationToken, ValueTask<JsonObject?>> CreateDeclaredApplicationResolver(DeclaredReads reads) =>
         async (reference, digest, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var result = await dataAccess.ReadAsync(
+            var result = await reads.ReadAsync(
                 ProjectedApplicationDocumentReadId,
                 new JsonObject { ["ref"] = reference, ["digest"] = digest },
                 new JsonObject { ["rowLimit"] = 1 }).ConfigureAwait(false);
             var record = (result["recordsets"] as JsonArray)?[0]?[0] as JsonObject;
             if (record is null) return null;
-            var bytes = DataAccessAuthority.ContentBytes(record["content_bytes"]);
+            var bytes = DeclaredReads.ContentBytes(record["content_bytes"]);
             return JsonNode.Parse(Encoding.UTF8.GetString(bytes)) as JsonObject
                 ?? throw new InvalidOperationException("PROJECTED_APPLICATION_DOCUMENT_NOT_OBJECT");
         };
-
-    /// <summary>
-    /// The declared read runner every path adopts: the pinned read session's
-    /// query seam, bounded to one coherent recordset. The carrier's reader
-    /// operations and the invocation path bind the same delegate, so a
-    /// declared read executes under the same host authority on either path.
-    /// </summary>
-    public static Func<string, JsonNode?, DeclaredReadResult> CreateReadQueryBinding(
-        IReadSession readQuery,
-        ReadSessionEvidence sessionEvidence,
-        CancellationToken cancellationToken)
-    {
-        DeclaredReadResult ReadDeclared(string statement, JsonNode? readInput)
-        {
-            var result = CountedQueryAsync(session: readQuery, sessionEvidence, statement, readInput,
-                    new JsonObject { ["rowLimit"] = 1, ["retainObjects"] = false }, cancellationToken)
-                .GetAwaiter().GetResult();
-            var recordsets = new List<IReadOnlyList<JsonObject>>();
-            if (result?["recordsets"] is JsonArray sets)
-            {
-                foreach (var set in sets)
-                {
-                    var rows = new List<JsonObject>();
-                    if (set is JsonArray array)
-                        foreach (var row in array)
-                            if (row is JsonObject record) rows.Add(record);
-                    recordsets.Add(rows);
-                }
-            }
-            return new DeclaredReadResult(result?["truncated"]?.GetValue<bool>() == true, recordsets);
-        }
-        return ReadDeclared;
-    }
-
-    private static async Task<JsonNode?> CountedQueryAsync(
-        IReadSession session,
-        ReadSessionEvidence evidence,
-        string statement,
-        JsonNode? input,
-        JsonObject? options,
-        CancellationToken cancellationToken)
-    {
-        evidence.Queries++;
-        var effective = options?.DeepClone() as JsonObject ?? new JsonObject();
-        effective["input"] = input?.DeepClone();
-        return await session.QueryAsync(statement, effective, cancellationToken);
-    }
 
     public static JsonObject ReadCliConfiguration(AuthorityBundle bundle)
     {

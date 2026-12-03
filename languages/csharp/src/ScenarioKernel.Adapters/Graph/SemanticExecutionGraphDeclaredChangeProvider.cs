@@ -3,16 +3,15 @@ using System.Text.Json.Nodes;
 namespace ScenarioKernel.Adapters.Graph;
 
 /// <summary>
-/// Generic declared-change mechanic: the write counterpart of the declared-read
-/// factory. The change kind is declared data carried in the cell's port
-/// binding; the payload is declared inline or read from the running carrier at
-/// a declared path, so an upstream transformation constructs the change from
-/// the target state. The executor is the host's governed declared-change runner
-/// (authority-resolved kind and admission, explicit serializable transaction,
-/// guard suspension with restore-required, RPC-bound parameters, declared
-/// result-contract validation). It returns the mutation receipt carrying the
-/// admitted before-state and the installer's post-write recordsets. No writer,
-/// capability, scenario, contract or table is named here.
+/// The generic declared-change dispatch as a graph mechanic: the write
+/// counterpart of the declared-read factory. A declared change is one generic
+/// provider operation (host-session port S4): the cell's binding declares the
+/// operation's name and where its input is, and the host's provider receives
+/// exactly {operation, input} (the host's change executor, supplied as
+/// <see cref="KernelHostBindings.ExecuteDeclaredChange"/>). The provider's result
+/// envelope is the cell's outcome unchanged. The kernel interprets no change
+/// kind, receipt, transaction or grant, and names no writer, capability,
+/// scenario, contract or table.
 /// </summary>
 public static class SemanticExecutionGraphDeclaredChangeProvider
 {
@@ -27,37 +26,20 @@ public static class SemanticExecutionGraphDeclaredChangeProvider
     {
         var bindingConfiguration = context.Configuration?["binding"]?["configuration"] as JsonObject;
         var configuration = bindingConfiguration ?? context.Configuration ?? new JsonObject();
-        var changeKind = configuration["changeKind"]?.GetValue<string>();
-        if (string.IsNullOrEmpty(changeKind))
-            changeKind = DeclaredString(input, configuration["changeKindPath"]?.GetValue<string>());
-        if (string.IsNullOrEmpty(changeKind)) throw new InvalidOperationException("DECLARED_CHANGE_KIND_MISSING");
-        JsonNode? payload;
-        if (configuration["payload"] is not null) payload = configuration["payload"]!.DeepClone();
-        else if (configuration["payloadPath"]?.GetValue<string>() is { Length: > 0 } payloadPath)
-            payload = ValueAt(input, payloadPath)?.DeepClone();
-        else payload = input?.DeepClone();
-        if (payload is not JsonObject payloadObject) throw new InvalidOperationException("DECLARED_CHANGE_PAYLOAD_MISSING");
-        var grantDeclared = configuration.ContainsKey("grantExecuteOn");
-        JsonNode? grantTargets = grantDeclared ? configuration["grantExecuteOn"] : null;
-        if (!grantDeclared && configuration["grantExecuteOnPath"]?.GetValue<string>() is { Length: > 0 } grantExecuteOnPath)
-        {
-            grantDeclared = true;
-            grantTargets = ValueAt(input, grantExecuteOnPath);
-        }
-        if (grantDeclared && (grantTargets is not JsonArray grantArray || grantArray.Count == 0
-            || grantArray.Any(target => target is not JsonValue scalar || !scalar.TryGetValue<string>(out _))))
-            throw new InvalidOperationException("DECLARED_CHANGE_GRANT_TARGET_INVALID");
+        var operation = configuration["operation"]?.GetValue<string>();
+        if (string.IsNullOrEmpty(operation))
+            operation = DeclaredString(input, configuration["operationPath"]?.GetValue<string>());
+        if (string.IsNullOrEmpty(operation)) throw new InvalidOperationException("DECLARED_CHANGE_OPERATION_MISSING");
+        JsonNode? operationInput;
+        if (configuration.ContainsKey("input")) operationInput = configuration["input"]?.DeepClone();
+        else if (configuration["inputPath"]?.GetValue<string>() is { Length: > 0 } inputPath)
+            operationInput = ValueAt(input, inputPath)?.DeepClone();
+        else operationInput = input?.DeepClone();
         if (execute is null) throw new InvalidOperationException("DECLARED_CHANGE_EXECUTOR_MISSING");
-        var change = new JsonObject
-        {
-            ["contractId"] = "declared-change.v1",
-            ["changeKind"] = changeKind,
-            ["payload"] = payloadObject
-        };
-        if (grantDeclared) change["grantExecuteOn"] = grantTargets!.DeepClone();
-        var receipt = await execute(change, cancellationToken).ConfigureAwait(false);
-        if (receipt is null) throw new InvalidOperationException("DECLARED_CHANGE_RECEIPT_MISSING");
-        return new GraphProviderOutcome(receipt);
+        var envelope = new JsonObject { ["operation"] = operation, ["input"] = operationInput };
+        var result = await execute(envelope, cancellationToken).ConfigureAwait(false);
+        if (result is null) throw new InvalidOperationException("DECLARED_CHANGE_RESULT_INVALID");
+        return new GraphProviderOutcome(result);
     }
 
     private static string? DeclaredString(JsonNode? source, string? dottedPath)
