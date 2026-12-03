@@ -35,20 +35,8 @@
           "providerExport": "Reflect.apply",
           "arguments": [
             {
-              "call": {
-                "providerModule": "globalThis",
-                "providerExport": "Reflect.get",
-                "arguments": [
-                  {
-                    "from": "kept",
-                    "path": "providers"
-                  },
-                  {
-                    "from": "input",
-                    "path": "profileId"
-                  }
-                ]
-              }
+              "from": "kept",
+              "path": "provider"
             },
             {
               "literal": null
@@ -76,6 +64,20 @@
                   }
                 ]
               }
+            }
+          ]
+        },
+        "provider": {
+          "providerModule": "globalThis",
+          "providerExport": "Reflect.get",
+          "arguments": [
+            {
+              "from": "kept",
+              "path": "providers"
+            },
+            {
+              "from": "input",
+              "path": "profileId"
             }
           ]
         }

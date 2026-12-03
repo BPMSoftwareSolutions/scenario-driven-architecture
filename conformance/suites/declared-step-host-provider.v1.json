@@ -18,17 +18,22 @@
   "documents": {
     "node-host": {
       "text": [
-        "export function host(configuration, request) { return request; }\n"
+        "export function host(configuration, request) { return request.input; }\n"
       ]
     },
     "python-host": {
       "text": [
-        "def host(configuration, request, *args, **kwargs):\n    return request\n"
+        "def host(configuration, request, *args, **kwargs):\n    return request['input']\n"
       ]
     },
     "java-host": {
       "text": [
-        "package host.fixture;\nimport java.util.Map;\npublic final class SessionPort {\n  public static Object host(Map<String, Object> configuration, Object request, Map<String, Object> context) {\n    return request;\n  }\n}\n"
+        "package host.fixture;\nimport java.util.Map;\npublic final class SessionPort {\n  public static Object host(Map<String, Object> configuration, Map<String, Object> request, Map<String, Object> context) {\n    return request.get(\"input\");\n  }\n}\n"
+      ]
+    },
+    "csharp-host": {
+      "text": [
+        "using System.Text.Json.Nodes;\nnamespace Host.Fixture;\npublic static class SessionPort\n{\n    public static JsonNode? Host(JsonObject configuration, JsonNode? input) => input?[\"input\"]?.DeepClone();\n}\n"
       ]
     }
   },
@@ -42,7 +47,7 @@
     {
       "id": "the-host-answers-the-request-it-received",
       "question": "How does a vector observe what the host saw?",
-      "ruling": "The host module of each language, bound to sda-kernel-host-session-port.v1 in the vector's own provider authority, answers a request with the request it received; the cell's outcome therefore carries {operation: change, input: {operation: <profile id>, input}}, the session request and the generic envelope inside it.",
+      "ruling": "The host module of each language, bound to sda-kernel-host-session-port.v1 in the vector's own provider authority, answers a request with the operation input it received; the cell's outcome therefore carries {operation: <profile id>, input}, the generic envelope. csharp's change executor opens its own session unless one is named, so its binding names one; the session is the host's and not compared.",
       "rationale": "The envelope is the contract; the host's answer is its own."
     },
     {
@@ -122,6 +127,28 @@
                   }
                 ]
               }
+            },
+            "csharp.SessionPort.cs": {
+              "text": {
+                "$document": "csharp-host"
+              }
+            },
+            "csharp.provider-authority.json": {
+              "json": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-kernel-host-session-port.v1",
+                    "kind": "direct",
+                    "invocation": "configuration",
+                    "providerModule": "Host.Fixture.SessionPort",
+                    "providerAssembly": {
+                      "$directory": "host/csharp.SessionPort.cs"
+                    },
+                    "providerExport": "Host"
+                  }
+                ]
+              }
             }
           }
         }
@@ -133,6 +160,18 @@
           "observe": [],
           "expected": {
             "value": {}
+          }
+        },
+        {
+          "input": {
+            "profileId": "sda-declared-read-graph-provider.v1"
+          },
+          "invoke": "provider",
+          "keep": "provider",
+          "expected": {
+            "value": {
+              "$native": true
+            }
           }
         },
         {
@@ -158,16 +197,28 @@
           "expected": {
             "value": {
               "outcomeValue": {
-                "operation": "change",
+                "operation": "sda-declared-read-graph-provider.v1",
                 "input": {
-                  "operation": "sda-declared-read-graph-provider.v1",
-                  "input": {
-                    "payload": {
-                      "name": "alpha"
-                    }
+                  "payload": {
+                    "name": "alpha"
                   }
                 }
               }
+            }
+          },
+          "observe": [
+            "outcomeValue"
+          ]
+        },
+        {
+          "input": {
+            "profileId": "sda-declared-write-graph-provider.v1"
+          },
+          "invoke": "provider",
+          "keep": "provider",
+          "expected": {
+            "value": {
+              "$native": true
             }
           }
         },
@@ -194,16 +245,28 @@
           "expected": {
             "value": {
               "outcomeValue": {
-                "operation": "change",
+                "operation": "sda-declared-write-graph-provider.v1",
                 "input": {
-                  "operation": "sda-declared-write-graph-provider.v1",
-                  "input": {
-                    "payload": {
-                      "name": "alpha"
-                    }
+                  "payload": {
+                    "name": "alpha"
                   }
                 }
               }
+            }
+          },
+          "observe": [
+            "outcomeValue"
+          ]
+        },
+        {
+          "input": {
+            "profileId": "sda-declared-change-graph-provider.v1"
+          },
+          "invoke": "provider",
+          "keep": "provider",
+          "expected": {
+            "value": {
+              "$native": true
             }
           }
         },
@@ -230,18 +293,18 @@
           "expected": {
             "value": {
               "outcomeValue": {
-                "operation": "change",
+                "operation": "sda-declared-change-graph-provider.v1",
                 "input": {
-                  "operation": "sda-declared-change-graph-provider.v1",
-                  "input": {
-                    "payload": {
-                      "name": "alpha"
-                    }
+                  "payload": {
+                    "name": "alpha"
                   }
                 }
               }
             }
-          }
+          },
+          "observe": [
+            "outcomeValue"
+          ]
         }
       ]
     }

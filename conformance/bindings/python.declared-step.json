@@ -51,20 +51,8 @@
           "providerExport": "call",
           "arguments": [
             {
-              "call": {
-                "providerModule": "operator",
-                "providerExport": "getitem",
-                "arguments": [
-                  {
-                    "from": "kept",
-                    "path": "providers"
-                  },
-                  {
-                    "from": "input",
-                    "path": "profileId"
-                  }
-                ]
-              }
+              "from": "kept",
+              "path": "provider"
             },
             {
               "from": "input",
@@ -97,6 +85,20 @@
                   }
                 ]
               }
+            }
+          ]
+        },
+        "provider": {
+          "providerModule": "operator",
+          "providerExport": "getitem",
+          "arguments": [
+            {
+              "from": "kept",
+              "path": "providers"
+            },
+            {
+              "from": "input",
+              "path": "profileId"
             }
           ]
         }
