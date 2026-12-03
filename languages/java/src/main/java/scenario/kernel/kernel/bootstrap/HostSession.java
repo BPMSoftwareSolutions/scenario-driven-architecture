@@ -29,7 +29,7 @@ public final class HostSession {
     /** The generic provider call with the operation named: S2-S6. */
     @FunctionalInterface
     public interface Send {
-        Object send(String operation, String session, Object input) throws Exception;
+        Object send(String operation, String session, Object input, Map<String, Object> configuration) throws Exception;
     }
 
     private final Send send;
@@ -47,12 +47,13 @@ public final class HostSession {
         Map<String, Object> registry = MechanicRegistry.read(sdaRoot, providerAuthorityPath);
         MechanicRegistry.Binding binding = MechanicRegistry.resolvePlatformBinding(
             Map.of("platformCapabilityId", HOST_SESSION_PORT_ID), registry, "configuration", sdaRoot);
-        return new HostSession((operation, session, input) -> {
+        return new HostSession((operation, session, input, changeConfiguration) -> {
             if (binding == null) throw new IllegalStateException("HOST_SESSION_PORT_NOT_BOUND:" + operation);
             Map<String, Object> request = new LinkedHashMap<>();
             request.put("operation", operation);
             if (session != null) request.put("session", session);
             if (input != null) request.put("input", DeclarationCache.copyJson(input));
+            if (changeConfiguration != null) request.put("configuration", DeclarationCache.copyJson(changeConfiguration));
             Object declared = binding.entry().get("configuration");
             Map<String, Object> configuration = declared instanceof Map<?, ?> map ? AuthorityRead.cast(map) : Map.of();
             Map<String, Object> context = new LinkedHashMap<>();
@@ -64,33 +65,33 @@ public final class HostSession {
 
     /** One session for one envelope's work; the answer names it (S2). */
     public String open() throws Exception {
-        Object result = send.send("open", null, null);
+        Object result = send.send("open", null, null, null);
         if (result instanceof Map<?, ?> map && map.get("session") instanceof String name && !name.isEmpty()) return name;
         throw new IllegalStateException("HOST_SESSION_RESULT_INVALID:open");
     }
 
     /** A declared read on the session: declared-read-request.v1 in, declared-read-result.v1 out (S3). */
     public Map<String, Object> read(String session, Map<String, Object> request) throws Exception {
-        Object result = send.send("read", session, request);
+        Object result = send.send("read", session, request, null);
         if (result instanceof Map<?, ?> map && map.get("recordsets") instanceof List<?>) return AuthorityRead.cast(map);
         throw new IllegalStateException("DECLARED_READ_RESULT_INVALID:" + request.get("readId"));
     }
 
     /** A declared change on the session: the generic operation envelope in, the provider's result envelope out, unchanged (S4). */
-    public Map<String, Object> change(String session, Map<String, Object> envelope) throws Exception {
-        Object result = send.send("change", session, envelope);
+    public Map<String, Object> change(String session, Map<String, Object> envelope, Map<String, Object> configuration) throws Exception {
+        Object result = send.send("change", session, envelope, configuration);
         if (result instanceof Map<?, ?> map) return AuthorityRead.cast(map);
         throw new IllegalStateException("HOST_SESSION_RESULT_INVALID:change");
     }
 
     /** The envelope's work on the session is over: the host reverts whatever it holds for it (S5). */
     public void settle(String session) throws Exception {
-        send.send("settle", session, null);
+        send.send("settle", session, null, null);
     }
 
     /** The provider's own resources are released; the loop ends (S5). */
     public void close() throws Exception {
-        send.send("close", null, null);
+        send.send("close", null, null, null);
     }
 
     /**

@@ -44,9 +44,9 @@ public sealed class HostSession : IHostSession
 {
     public const string PlatformCapabilityId = "sda-kernel-host-session-port.v1";
 
-    private readonly Func<string, string?, JsonNode?, Task<JsonNode?>> send;
+    private readonly Func<string, string?, JsonNode?, JsonObject?, Task<JsonNode?>> send;
 
-    public HostSession(Func<string, string?, JsonNode?, Task<JsonNode?>> send) => this.send = send;
+    public HostSession(Func<string, string?, JsonNode?, JsonObject?, Task<JsonNode?>> send) => this.send = send;
 
     /// <summary>
     /// The session the host's provider authority binds to the port. With nothing
@@ -58,12 +58,13 @@ public sealed class HostSession : IHostSession
         var resolved = MechanicRegistry.ResolvePlatformBinding(
             new JsonObject { ["platformCapabilityId"] = PlatformCapabilityId },
             sdaRoot, new Dictionary<string, GraphProvider>(), providerAuthorityPath: providerAuthorityPath);
-        return new HostSession(async (operation, session, input) =>
+        return new HostSession(async (operation, session, input, changeConfiguration) =>
         {
             if (resolved is not { } bound) throw new InvalidOperationException("HOST_SESSION_PORT_NOT_BOUND:" + operation);
             var request = new JsonObject { ["operation"] = operation };
             if (session is not null) request["session"] = session;
             if (input is not null) request["input"] = input.DeepClone();
+            if (changeConfiguration is not null) request["configuration"] = changeConfiguration.DeepClone();
             var configuration = bound.Entry["configuration"] as JsonObject ?? new JsonObject();
             var context = new JsonObject { ["sdaRoot"] = sdaRoot };
             if (providerAuthorityPath is not null) context["providerAuthorityPath"] = providerAuthorityPath;
@@ -73,27 +74,27 @@ public sealed class HostSession : IHostSession
 
     /// <summary>One session for one envelope's work; the answer names it (S2).</summary>
     public async Task<string> OpenAsync() =>
-        await send("open", null, null) is JsonObject { } opened && opened["session"] is JsonValue name
+        await send("open", null, null, null) is JsonObject { } opened && opened["session"] is JsonValue name
             && name.TryGetValue<string>(out var session) && session.Length > 0
             ? session
             : throw new InvalidOperationException("HOST_SESSION_RESULT_INVALID:open");
 
     /// <summary>A declared read on the session: declared-read-request.v1 in, declared-read-result.v1 out (S3).</summary>
     public async Task<JsonObject> ReadAsync(string session, JsonObject request) =>
-        await send("read", session, request) is JsonObject { } read && read["recordsets"] is JsonArray
+        await send("read", session, request, null) is JsonObject { } read && read["recordsets"] is JsonArray
             ? read
             : throw new InvalidOperationException("DECLARED_READ_RESULT_INVALID:" + request["readId"]);
 
     /// <summary>A declared change on the session: the generic operation envelope in, the provider's result envelope out, unchanged (S4).</summary>
-    public async Task<JsonObject> ChangeAsync(string session, JsonObject envelope) =>
-        await send("change", session, envelope) as JsonObject
+    public async Task<JsonObject> ChangeAsync(string session, JsonObject envelope, JsonObject? configuration = null) =>
+        await send("change", session, envelope, configuration) as JsonObject
             ?? throw new InvalidOperationException("HOST_SESSION_RESULT_INVALID:change");
 
     /// <summary>The envelope's work on the session is over: the host reverts whatever it holds for it (S5).</summary>
-    public async Task SettleAsync(string session) => await send("settle", session, null);
+    public async Task SettleAsync(string session) => await send("settle", session, null, null);
 
     /// <summary>The provider's own resources are released; the loop ends (S5).</summary>
-    public async Task CloseAsync() => await send("close", null, null);
+    public async Task CloseAsync() => await send("close", null, null, null);
 }
 
 /// <summary>
@@ -212,7 +213,7 @@ public static class HostChanges
             try
             {
                 return await DeclaredChangeDispatch.DispatchAsync(
-                    async (_, sent) => await host.Value.ChangeAsync(opened, sent), configuration, operation, envelope["input"]);
+                    async (changeConfiguration, sent) => await host.Value.ChangeAsync(opened, sent, changeConfiguration), configuration, operation, envelope["input"]);
             }
             finally { if (session is null) await host.Value.SettleAsync(opened); }
         };

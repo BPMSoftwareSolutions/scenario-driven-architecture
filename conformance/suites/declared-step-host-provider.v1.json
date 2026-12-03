@@ -18,22 +18,22 @@
   "documents": {
     "node-host": {
       "text": [
-        "export function host(configuration, request) { return request.input; }\n"
+        "export function host(configuration, request) { return request; }\n"
       ]
     },
     "python-host": {
       "text": [
-        "def host(configuration, request, *args, **kwargs):\n    return request['input']\n"
+        "def host(configuration, request, *args, **kwargs):\n    return request\n"
       ]
     },
     "java-host": {
       "text": [
-        "package host.fixture;\nimport java.util.Map;\npublic final class SessionPort {\n  public static Object host(Map<String, Object> configuration, Map<String, Object> request, Map<String, Object> context) {\n    return request.get(\"input\");\n  }\n}\n"
+        "package host.fixture;\nimport java.util.Map;\npublic final class SessionPort {\n  public static Object host(Map<String, Object> configuration, Map<String, Object> request, Map<String, Object> context) {\n    return request;\n  }\n}\n"
       ]
     },
     "csharp-host": {
       "text": [
-        "using System.Text.Json.Nodes;\nnamespace Host.Fixture;\npublic static class SessionPort\n{\n    public static JsonNode? Host(JsonObject configuration, JsonNode? input) => input?[\"input\"]?.DeepClone();\n}\n"
+        "using System.Text.Json.Nodes;\nnamespace Host.Fixture;\npublic static class SessionPort\n{\n    public static JsonNode? Host(JsonObject configuration, JsonNode? input) => input?.DeepClone();\n}\n"
       ]
     }
   },
@@ -47,14 +47,14 @@
     {
       "id": "the-host-answers-the-request-it-received",
       "question": "How does a vector observe what the host saw?",
-      "ruling": "The host module of each language, bound to sda-kernel-host-session-port.v1 in the vector's own provider authority, answers a request with the operation input it received; the cell's outcome therefore carries {operation: <profile id>, input}, the generic envelope. csharp's change executor opens its own session unless one is named, so its binding names one; the session is the host's and not compared.",
+      "ruling": "The host module of each language, bound to sda-kernel-host-session-port.v1 in the vector's own provider authority, answers a request with the request it received. The vector compares the request's operation, input and configuration; the session is the host's and not compared (csharp's change executor opens its own session unless one is named).",
       "rationale": "The envelope is the contract; the host's answer is its own."
     },
     {
-      "id": "the-binding-configuration-is-the-hosts",
-      "question": "Does the cell's binding configuration reach the host module?",
-      "ruling": "The session sends the host entry's own configuration with each request; the cell's binding configuration is the dispatch's argument and the session request has no member for it, so the vector carries it in the cell's configuration and compares only the envelope.",
-      "rationale": "host-session-request.v1 carries operation, session and input only."
+      "id": "the-binding-configuration-travels-on-the-change-request",
+      "question": "Where does the cell binding's configuration reach the host?",
+      "ruling": "A change sent on a session carries the cell binding's configuration unchanged as the request's configuration member (S4; host-session-request.v1). Without it a host cannot run a statement-shaped step.",
+      "rationale": "The step's statement and result column are the binding's data; the kernel hands them over and reads none."
     }
   ],
   "vectors": [
@@ -188,26 +188,31 @@
               "portId": "p",
               "binding": {
                 "configuration": {
-                  "statement": "opaque to the kernel",
-                  "member": 1
+                  "statement": "probe",
+                  "resultColumn": "value"
                 }
               }
             }
           },
           "expected": {
             "value": {
-              "outcomeValue": {
+              "outcomeValue.input": {
                 "operation": "sda-declared-read-graph-provider.v1",
                 "input": {
                   "payload": {
                     "name": "alpha"
                   }
                 }
+              },
+              "outcomeValue.configuration": {
+                "statement": "probe",
+                "resultColumn": "value"
               }
             }
           },
           "observe": [
-            "outcomeValue"
+            "outcomeValue.input",
+            "outcomeValue.configuration"
           ]
         },
         {
@@ -236,26 +241,31 @@
               "portId": "p",
               "binding": {
                 "configuration": {
-                  "statement": "opaque to the kernel",
-                  "member": 1
+                  "statement": "probe",
+                  "resultColumn": "value"
                 }
               }
             }
           },
           "expected": {
             "value": {
-              "outcomeValue": {
+              "outcomeValue.input": {
                 "operation": "sda-declared-write-graph-provider.v1",
                 "input": {
                   "payload": {
                     "name": "alpha"
                   }
                 }
+              },
+              "outcomeValue.configuration": {
+                "statement": "probe",
+                "resultColumn": "value"
               }
             }
           },
           "observe": [
-            "outcomeValue"
+            "outcomeValue.input",
+            "outcomeValue.configuration"
           ]
         },
         {
@@ -284,26 +294,31 @@
               "portId": "p",
               "binding": {
                 "configuration": {
-                  "statement": "opaque to the kernel",
-                  "member": 1
+                  "statement": "probe",
+                  "resultColumn": "value"
                 }
               }
             }
           },
           "expected": {
             "value": {
-              "outcomeValue": {
+              "outcomeValue.input": {
                 "operation": "sda-declared-change-graph-provider.v1",
                 "input": {
                   "payload": {
                     "name": "alpha"
                   }
                 }
+              },
+              "outcomeValue.configuration": {
+                "statement": "probe",
+                "resultColumn": "value"
               }
             }
           },
           "observe": [
-            "outcomeValue"
+            "outcomeValue.input",
+            "outcomeValue.configuration"
           ]
         }
       ]
