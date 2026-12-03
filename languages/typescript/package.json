@@ -17,8 +17,6 @@
   "dependencies": {
     "@sda/semantic-execution-graph-resolver": "file:runtimes/node/semantic-execution-graph",
     "ajv": "^8.17.1",
-    "mssql": "12.7.0",
-    "mysql2": "^3.24.6",
     "typescript": "^5.9.3"
   },
   "optionalDependencies": {

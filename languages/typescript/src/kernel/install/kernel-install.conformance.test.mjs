@@ -219,12 +219,12 @@ test('verify fails closed on a digest mismatch and switch points the estate at t
 test('the staged runtime dependency set is present and recorded in the manifest', () => {
   const staged = collectStagedDependencies(NODE_DEPENDENCY_ROOT);
   const names = staged.map(entry => entry.name);
-  for (const required of ['mssql', 'ajv', 'typescript', '@sda/semantic-execution-graph-resolver']) {
+  for (const required of ['ajv', 'typescript', '@sda/semantic-execution-graph-resolver']) {
     assert.ok(names.includes(required), `${required} is a declared runtime dependency`);
   }
-  const mssql = staged.find(entry => entry.name === 'mssql');
-  assert.match(mssql.version, /^\d+\.\d+\.\d+/);
-  assert.equal(mssql.kind, 'npm-module');
+  const ajv = staged.find(entry => entry.name === 'ajv');
+  assert.match(ajv.version, /^\d+\.\d+\.\d+/);
+  assert.equal(ajv.kind, 'npm-module');
   assert.ok(staged.every(entry => entry.kind === 'npm-module' || entry.kind === 'npm-module-optional'));
   const manifest = buildManifest({
     rid: 'win-x64', language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
@@ -242,11 +242,11 @@ test('a missing required runtime dependency fails staging closed while an absent
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-install-deps-'));
   try {
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
-      dependencies: { mssql: '12.7.0' }, optionalDependencies: { '@primno/dpapi': '2.0.1' }
+      dependencies: { ajv: '8.17.1' }, optionalDependencies: { '@primno/dpapi': '2.0.1' }
     }));
     assert.throws(() => collectStagedDependencies(root),
       error => error instanceof KernelInstallError && error.code === 'KERNEL_RUNTIME_DEPENDENCY_MISSING'
-        && error.details.missing.includes('mssql'));
+        && error.details.missing.includes('ajv'));
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
       dependencies: {}, optionalDependencies: { '@primno/dpapi': '2.0.1' }
     }));
