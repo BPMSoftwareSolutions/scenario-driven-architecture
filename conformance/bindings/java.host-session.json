@@ -1,0 +1,83 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "java",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-resident-session.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario.kernel.kernel.bootstrap.HostSession",
+      "providerExport": "residentSessionReceipt",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "stdin"
+        },
+        {
+          "from": "input",
+          "path": "timeoutMs"
+        },
+        {
+          "stub": {
+            "id": "executor",
+            "answers": {
+              "from": "input",
+              "path": "executor"
+            }
+          }
+        },
+        {
+          "stub": {
+            "id": "open",
+            "answers": [
+              {
+                "value": "s"
+              }
+            ]
+          }
+        },
+        {
+          "observer": {
+            "id": "settle"
+          }
+        },
+        {
+          "stub": {
+            "id": "close",
+            "answers": [
+              {}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "providerProfileId": "sda-kernel-declared-change-dispatch.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario.kernel.kernel.bootstrap.HostSession",
+      "providerExport": "dispatchDeclaredChange",
+      "arguments": [
+        {
+          "stub": {
+            "id": "host",
+            "answers": {
+              "from": "input",
+              "path": "host"
+            }
+          }
+        },
+        {
+          "from": "input",
+          "path": "configuration"
+        },
+        {
+          "from": "input",
+          "path": "operation"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
+    }
+  ]
+}

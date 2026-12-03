@@ -28,6 +28,18 @@ public final class RuntimeConfiguration {
     /** The boot's request bound; the entry's default delivery bound is the same value. */
     public static final int DEFAULT_REQUEST_TIMEOUT_MS = 600000;
 
+    /**
+     * The members a boot file no longer carries: the retired connection
+     * environment variable, and every data source, credential, row limit and change
+     * mode, which are the host provider's own configuration (ADR-0020). A file that
+     * names one is refused whole. The list is the boot's own: the file is read
+     * before any declared root is trusted, and an installed closure carries no
+     * schema directory.
+     */
+    private static final java.util.List<String> RETIRED_BOOT_MEMBERS = java.util.List.of(
+        "connectionEnvironmentVariable", "connectionCredentialReference", "connectionString",
+        "dataSource", "queryRowLimit", "declaredChangeMode");
+
     private static volatile Path kernelRoot;
 
     private RuntimeConfiguration() {}
@@ -123,7 +135,9 @@ public final class RuntimeConfiguration {
             || !RUNTIME_CONFIGURATION_TYPE.equals(declared.get("configurationType"))) {
             throw rejected();
         }
-        if (declared.get("connectionEnvironmentVariable") != null) throw rejected();
+        for (String retired : RETIRED_BOOT_MEMBERS) {
+            if (declared.containsKey(retired)) throw rejected();
+        }
         KernelBootConfiguration defaults = readKernelBootConfiguration();
         Path directory = file.getParent();
         Path sdaRoot = declared.get("sdaRoot") instanceof String root
