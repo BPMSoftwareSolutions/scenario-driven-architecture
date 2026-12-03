@@ -653,8 +653,34 @@ public final class ConformanceBridge {
     }
 
     // Each component converted to its declared type (collaborators included); one the bag does not declare is null.
+    // A class that is not a record is built through the public constructor that takes the declared members
+    // positionally, in the order they are declared.
+    private static Object classFor(ObjectSpec spec, Class<?> parameter) {
+        List<Object> members = new ArrayList<>(spec.members.values());
+        for (Constructor<?> constructor : parameter.getConstructors()) {
+            Class<?>[] types = constructor.getParameterTypes();
+            if (types.length != members.size()) continue;
+            Object[] values = new Object[types.length];
+            boolean fits = true;
+            int index = 0;
+            for (Map.Entry<String, Object> member : spec.members.entrySet()) {
+                Object given = member.getValue();
+                Object value = given == null ? null : nativeFor(given, types[index], constructor.getGenericParameterTypes()[index]);
+                if (given != null && value == null) { fits = false; break; }
+                values[index++] = value;
+            }
+            if (!fits) continue;
+            try {
+                return constructor.newInstance(values);
+            } catch (ReflectiveOperationException unbuilt) {
+                // try the next constructor
+            }
+        }
+        return null;
+    }
+
     private static Object recordFor(ObjectSpec spec, Class<?> parameter) {
-        if (!parameter.isRecord()) return null;
+        if (!parameter.isRecord()) return classFor(spec, parameter);
         RecordComponent[] components = parameter.getRecordComponents();
         Class<?>[] types = new Class<?>[components.length];
         Object[] values = new Object[components.length];

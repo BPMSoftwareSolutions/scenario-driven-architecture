@@ -96,6 +96,9 @@ async function resolveBaseProviders(plan, configuration, context) {
       [binding.providerProfileId, await context.resolveProvider(binding, configuration)]));
     return Object.fromEntries(resolved);
   }
+  // A configuration that declares its providers declares them all: a profile the plan names and no entry
+  // supplies is the scheduler's PROVIDER_BINDING_DIVERGENCE, as in every other kernel.
+  if (Array.isArray(configuration?.providers)) return {};
   throw new Error("SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING");
 }
 async function resolveDeclaredProviders(plan, configuration, context) {

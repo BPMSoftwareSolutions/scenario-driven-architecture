@@ -62,8 +62,8 @@
     {
       "id": "a-missing-entry-is-a-binding-divergence",
       "question": "What does a plan do whose cells name a provider profile that nothing declares?",
-      "ruling": "It refuses PROVIDER_BINDING_DIVERGENCE naming the profile, in every target (compared by code). node declares one entry for an unrelated profile because its carrier entry resolves declared providers only when the configuration declares at least one; with none it refuses SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING before any profile is compared.",
-      "rationale": "The profile is the plan's and the entry the host's, so a missing entry is the binding's divergence, not a language failure (ADR-0019 4a). The csharp native Csharp_runtime_keeps_binding_divergence_for_a_provider_with_no_declared_entry is this vector."
+      "ruling": "It refuses PROVIDER_BINDING_DIVERGENCE naming the slot, in every target (compared by code), under the same declaration (an empty providers list): a cell naming a provider with no declared entry diverges (runtime-facts-mechanic-parity; the csharp and go validators).",
+      "rationale": "The profile is the plan's and the entry the host's, so a missing entry is the binding's divergence, not a language failure (ADR-0019 4a). node's carrier entry once refused SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING for an empty list; it now leaves the profile to the scheduler. The csharp native Csharp_runtime_keeps_binding_divergence_for_a_provider_with_no_declared_entry is this vector."
     }
   ],
   "vectors": [
@@ -217,20 +217,7 @@
                   "$document": "for-each-parity",
                   "path": "rootExecutionId"
                 },
-                "providers": [
-                  {
-                    "providerProfileId": "declared-for-another-cell",
-                    "language": "node",
-                    "module": "node:module",
-                    "export": "createRequire",
-                    "operations": [
-                      {
-                        "operationId": "read",
-                        "program": []
-                      }
-                    ]
-                  }
-                ]
+                "providers": []
               },
               "python": {
                 "rootExecutionId": {

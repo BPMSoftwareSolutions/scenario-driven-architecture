@@ -540,7 +540,7 @@ public static class InvocationBoot
                 ProjectedApplicationDocumentReadId,
                 new JsonObject { ["ref"] = reference, ["digest"] = digest },
                 new JsonObject { ["rowLimit"] = 1 }).ConfigureAwait(false);
-            var record = (result["recordsets"] as JsonArray)?[0]?[0] as JsonObject;
+            var record = (result["recordsets"] as JsonArray)?.FirstOrDefault() is JsonArray rows ? rows.FirstOrDefault() as JsonObject : null;
             if (record is null) return null;
             var bytes = DeclaredReads.ContentBytes(record["content_bytes"]);
             return JsonNode.Parse(Encoding.UTF8.GetString(bytes)) as JsonObject

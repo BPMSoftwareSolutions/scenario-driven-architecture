@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "python",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-declared-application-resolver.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario_kernel.kernel.bootstrap.invocation_boot",
+      "providerExport": "create_declared_application_resolver",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "stub": {
+            "id": "reads",
+            "members": {
+              "read": {
+                "answers": {
+                  "from": "input",
+                  "path": "answers.python"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "from": "input",
+          "path": "ref"
+        },
+        {
+          "from": "input",
+          "path": "digest"
+        }
+      ]
+    }
+  ]
+}

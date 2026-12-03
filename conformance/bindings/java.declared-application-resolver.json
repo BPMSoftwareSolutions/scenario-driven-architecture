@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "java",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-declared-application-resolver.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario.kernel.kernel.bootstrap.InvocationBoot",
+      "providerExport": "declaredApplicationResolver",
+      "factory": true,
+      "factoryArguments": [
+        {
+          "object": {
+            "provider": {
+              "stub": {
+                "id": "reads",
+                "answers": {
+                  "from": "input",
+                  "path": "answers.java"
+                }
+              }
+            },
+            "declarations": {
+              "literal": null
+            }
+          }
+        }
+      ],
+      "invoke": "resolve",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "ref"
+        },
+        {
+          "from": "input",
+          "path": "digest"
+        }
+      ]
+    }
+  ]
+}
