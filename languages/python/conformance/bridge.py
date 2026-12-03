@@ -661,6 +661,10 @@ def arguments_of(declared, request, fallback, operation, collaborators):
             call = argument["call"]
             exported = export_of(operation["providerProfileId"], call.get("providerModule", operation["providerModule"]),
                                  call["providerExport"])
+            # An export that is not callable is read, as the operation's own export is, when it takes no arguments.
+            if not callable(exported) and not call.get("arguments"):
+                values.append(exported)
+                continue
             if not callable(exported):
                 raise Fault("MEMBER_NOT_CALLABLE", f"{operation['providerProfileId']}: {call['providerExport']}")
             values.append(settle(exported(*arguments_of(call.get("arguments", []), request, None, operation, collaborators))))

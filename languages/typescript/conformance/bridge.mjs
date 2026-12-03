@@ -392,6 +392,8 @@ async function argumentsOf(declared, request, fallback, operation, collaborators
     if ('call' in argument) {
       const call = argument.call;
       const exported = await exportOf(operation.providerProfileId, call.providerModule ?? operation.providerModule, call.providerExport);
+      // An export that is not callable is read, as the operation's own export is, when it takes no arguments.
+      if (typeof exported !== 'function' && (call.arguments ?? []).length === 0) { values.push(exported); continue; }
       if (typeof exported !== 'function') throw new Fault('MEMBER_NOT_CALLABLE', `${operation.providerProfileId}: ${call.providerExport}`);
       values.push(await exported(...await argumentsOf(call.arguments ?? [], request, undefined, operation, collaborators)));
       continue;

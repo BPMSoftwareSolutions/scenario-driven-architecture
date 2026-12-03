@@ -160,7 +160,7 @@ public static class MechanicRegistry
     public static PortMechanic? ResolvePlatformMechanic(
         JsonObject binding,
         string sdaRoot,
-        IReadOnlyDictionary<string, GraphProvider> providers,
+        IReadOnlyDictionary<string, GraphProvider>? providers = null,
         KernelHostBindings? host = null,
         string invocation = "configuration",
         GraphExecutionContext? execution = null,
@@ -179,7 +179,7 @@ public static class MechanicRegistry
     public static (PortMechanic Mechanic, JsonObject Entry)? ResolvePlatformBinding(
         JsonObject binding,
         string sdaRoot,
-        IReadOnlyDictionary<string, GraphProvider> providers,
+        IReadOnlyDictionary<string, GraphProvider>? providers = null,
         KernelHostBindings? host = null,
         string invocation = "configuration",
         GraphExecutionContext? execution = null,
@@ -210,7 +210,8 @@ public static class MechanicRegistry
                 var method = PickPortMethod(type, providerExport, invocation);
                 if (method is null) continue;
                 PortMechanic mechanic = (configuration, input, context) =>
-                    InvokePortMethodAsync(method, configuration, input, context, providers, host, execution, effects, cancellationToken, carrier);
+                    InvokePortMethodAsync(method, configuration, input, context,
+                        providers ?? new Dictionary<string, GraphProvider>(StringComparer.Ordinal), host, execution, effects, cancellationToken, carrier);
                 // A provider whose entry declares credentialPointers returns released
                 // credentials at those pointers; they are registered before the
                 // result reaches any cell, so no observation can carry them (C1).
@@ -400,7 +401,7 @@ public static class MechanicRegistry
         JsonObject configuration,
         JsonNode? input,
         JsonObject? context,
-        IReadOnlyDictionary<string, GraphProvider> providers,
+        IReadOnlyDictionary<string, GraphProvider>? providers = null,
         KernelHostBindings? bindings = null,
         GraphExecutionContext? execution = null,
         GovernedEffectContext? effects = null,

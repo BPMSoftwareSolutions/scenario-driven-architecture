@@ -1132,6 +1132,8 @@ static class Bridge
                 var type = ResolveType(module) ?? throw new Fault("PROVIDER_NOT_RESOLVED", $"{operationId}: type {module}");
                 var export = call["providerExport"]!.GetValue<string>();
                 var nested = ArgumentsOf(call["arguments"]?.AsArray() ?? [], request, null, operation, collaborators);
+                // An export that is not callable (a static property or field) is read, as the operation's own export is, when it takes no arguments.
+                if (nested.Count == 0 && !Methods(type, export).Any() && StaticValue(type, export) is { } constant) { values.Add(constant()); continue; }
                 var target = StaticTarget(type, export) ? null : Activator.CreateInstance(type);
                 values.Add(Call(type, target, export, nested, operationId, pure: false));
                 continue;
