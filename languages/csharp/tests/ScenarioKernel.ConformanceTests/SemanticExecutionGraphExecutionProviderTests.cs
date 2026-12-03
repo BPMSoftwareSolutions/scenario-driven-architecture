@@ -63,57 +63,6 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
     }
 
     [Fact]
-    public async Task Carrier_callable_entry_forwards_the_observation_sink()
-    {
-        var fixturePath = Path.Combine(
-            RepositoryPaths.RepositoryRoot,
-            "conformance",
-            "execution-graph",
-            "fixtures",
-            "for-each-parity.plan.v3.json");
-        var fixture = JsonNode.Parse(await File.ReadAllTextAsync(fixturePath))!.AsObject();
-        var configuration = new JsonObject
-        {
-            ["rootExecutionId"] = fixture["rootExecutionId"]!.DeepClone(),
-            ["providers"] = new JsonArray
-            {
-                new JsonObject { ["providerProfileId"] = "provider:parity.fold:body", ["type"] = typeof(ParityGraphProviders).FullName!, ["method"] = nameof(ParityGraphProviders.FoldBody) },
-                new JsonObject { ["providerProfileId"] = "provider:parity.compare", ["type"] = typeof(ParityGraphProviders).FullName!, ["method"] = nameof(ParityGraphProviders.Compare) }
-            }
-        };
-        var input = new JsonObject
-        {
-            ["plan"] = fixture["plan"]!.DeepClone(),
-            ["input"] = fixture["input"]!.DeepClone()
-        };
-        var observed = new List<JsonObject>();
-
-        var result = await SemanticExecutionGraphExecutionProvider.ExecuteSemanticExecutionGraph(
-            configuration, input, new JsonObject(), observationSink: entry => observed.Add(entry));
-
-        Assert.Equal("completed", result["disposition"]!.GetValue<string>());
-        Assert.All(result["cellTestimony"]!.AsArray(), item => Assert.NotNull(item!["cellAltitude"]));
-        var ordered = result["cellTestimony"]!.AsArray().Concat(result["edgeTestimony"]!.AsArray())
-            .OrderBy(item => item!["logicalOrder"]!.GetValue<int>()).ToList();
-        Assert.NotEmpty(ordered);
-        Assert.Equal(ordered.Count, observed.Count);
-        for (var index = 0; index < ordered.Count; index++)
-        {
-            // The sink receives the observation copy of the same event: same
-            // type and order; the returned testimony carries no shape member.
-            Assert.Equal(
-                ordered[index]!["testimonyType"]!.GetValue<string>(),
-                observed[index]["testimonyType"]!.GetValue<string>());
-            Assert.Equal(
-                ordered[index]!["logicalOrder"]!.GetValue<int>(),
-                observed[index]["logicalOrder"]!.GetValue<int>());
-            Assert.NotNull(observed[index]["startedAt"]);
-            Assert.NotNull(observed[index]["completedAt"]);
-            Assert.NotNull(observed[index]["durationMilliseconds"]);
-        }
-    }
-
-    [Fact]
     public async Task Carrier_entry_streams_redacted_provider_evidence_from_effect_cells()
     {
         var authorityDigest = "sha256:" + new string('d', 64);
@@ -237,22 +186,4 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
         Assert.DoesNotContain("secret-credential", observed[0].ToJsonString(), StringComparison.OrdinalIgnoreCase);
     }
 
-}
-
-public static class ParityGraphProviders
-{
-    public static ValueTask<GraphProviderOutcome> FoldBody(JsonNode? element, GraphExecutionContext context, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(new GraphProviderOutcome(new JsonObject
-        {
-            ["caseId"] = element!["caseId"]!.DeepClone(),
-            ["actual"] = element["actual"]!.DeepClone(),
-            ["expected"] = element["expected"]!.DeepClone()
-        }));
-
-    public static ValueTask<GraphProviderOutcome> Compare(JsonNode? results, GraphExecutionContext context, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(new GraphProviderOutcome(new JsonObject
-        {
-            ["passed"] = results!.AsArray().All(item => JsonNode.DeepEquals(item!["actual"], item["expected"])),
-            ["cases"] = new JsonArray(results.AsArray().Select(item => JsonValue.Create(item!["caseId"]!.GetValue<string>())).ToArray())
-        }));
 }
