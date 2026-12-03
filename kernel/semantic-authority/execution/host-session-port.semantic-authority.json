@@ -35,7 +35,7 @@
       },
       {
         "ruleId": "S4.change",
-        "statement": "A declared change is one generic provider operation: the provider the cell's binding names receives exactly {operation, input} under the binding's own configuration, handed to it unchanged, and its result envelope is the call's result unchanged, whatever its outcomeValue; a provider failure is the call's refusal with its code and details. The kernel interprets no change kind, receipt shape, transaction, SQL grant or database identity. A change sent on a session is the same envelope as the operation input of a request with operation change."
+        "statement": "A declared change is one generic provider operation: the provider the cell's binding names receives exactly {operation, input} under the binding's own configuration, handed to it unchanged, and its result envelope is the call's result unchanged, whatever its outcomeValue; a provider failure is the call's refusal with its code and details. The kernel interprets no change kind, receipt shape, transaction, SQL grant or database identity. A change sent on a session is the same envelope as the operation input of a request with operation change. The statement-shaped graph steps (sda-declared-read-graph-provider.v1 and sda-declared-write-graph-provider.v1) are this operation under their own profile ids, beside sda-declared-change-graph-provider.v1: each sends {operation: <its profile id>, input} to the host's change, and the kernel reads no statement, result column or recordset."
       },
       {
         "ruleId": "S5.lifetime",
@@ -54,8 +54,8 @@
   "rationale": "A delivery's session is host provider semantics: how a source is connected, pinned, impersonated, read, changed and reverted is the host's. The kernel's declared-read port already makes the reads one generic operation; this port is the same boundary for the lifetime the resident loop needs and for the declared change, so no SQL session, lease, statement or grant exists in the kernel.",
   "enforcement": {
     "structural": "kernel/schemas/host-session-request.v1.schema.json and kernel/schemas/host-session-result.v1.schema.json are the operation's contracts.",
-    "semantic": "conformance/suites/resident-session-envelopes.v1.json holds S5 and S6 in every kernel; conformance/suites/declared-change-host-provider.v1.json holds S4."
+    "semantic": "conformance/suites/resident-session-envelopes.v1.json holds S5 and S6 in every kernel; conformance/suites/declared-change-host-provider.v1.json holds S4; conformance/suites/declared-step-host-provider.v1.json holds it through each target's registry-resolved graph step providers."
   },
   "request": "governance/kernel-violation-ledger.v1.json#KV-001",
-  "status": "admitted 2026-12-02 (KV-001 boot conversion); csharp, node, python and java embody the resident loop and the declared-change dispatch; the kernels' entries still run their own SQL session until the deletions of KV-001 land"
+  "status": "admitted 2026-12-02 (KV-001 boot conversion); csharp, node, python and java embody the resident loop and the declared-change dispatch; the kernels run no SQL session of their own: the graph read, write and change steps are the declared change's one operation under their own profile ids"
 }
