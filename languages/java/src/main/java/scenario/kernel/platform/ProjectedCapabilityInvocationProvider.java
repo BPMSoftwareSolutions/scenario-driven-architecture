@@ -315,6 +315,17 @@ public final class ProjectedCapabilityInvocationProvider {
      */
     public static Object invokeProjectedCapability(Map<String, Object> configuration, Object state, Map<String, Object> context)
         throws Exception {
+        return invokeProjectedCapability(configuration, state, context, null);
+    }
+
+    /**
+     * The same entry with the host's application resolver as an explicit seam, for a
+     * caller whose context is JSON and so cannot carry it; a resolver given here
+     * wins over the context's.
+     */
+    public static Object invokeProjectedCapability(Map<String, Object> configuration, Object state, Map<String, Object> context,
+        InvocationBoot.DeclaredApplicationResolver resolveDeclaredApplication)
+        throws Exception {
         Map<String, Object> resolved = context == null ? Map.of() : context;
         Map<String, Object> declared = declaredConfiguration(configuration);
         String root = resolved.get("rootExecutionId") instanceof String id && !id.isEmpty() ? id : DEFAULT_ROOT_EXECUTION_ID;
@@ -322,7 +333,8 @@ public final class ProjectedCapabilityInvocationProvider {
         if (resolved.get(PARENT_APPLICATION) instanceof Map<?, ?> parent) {
             return invokeBindingV2(declared, nestedProjectedApplication(cast(parent), declared), state, root, mechanics);
         }
-        return invokeConfigured(declared, state, resolved.get("resolveDeclaredApplication"), root, mechanics);
+        return invokeConfigured(declared, state,
+            resolveDeclaredApplication != null ? resolveDeclaredApplication : resolved.get("resolveDeclaredApplication"), root, mechanics);
     }
 
     private static Object invokeConfigured(
