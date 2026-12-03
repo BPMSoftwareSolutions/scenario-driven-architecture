@@ -1,0 +1,30 @@
+{
+  "registryType": "host-provider-authority.v1",
+  "authorityId": "go-reference-host-provider-authority.v1",
+  "authorityVersion": "1.0.0",
+  "language": "go",
+  "purpose": "The reference host's default provider authority: the ports and scheduler profiles whose provider modules the violation ledger records as host-owned (KV-003 to KV-008). A host supplies this document (or its own) as its provider authority; the kernel never merges it implicitly and its built-in registry holds none of these entries (ADR-0016, ADR-0018).",
+  "eventPorts": [
+    {
+      "platformCapabilityId": "sda-filesystem-artifact-store.v1",
+      "kind": "direct",
+      "providerModule": "platform/graph_artifact_store_provider.go",
+      "providerExport": "StoreArtifact",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
+      "kind": "direct",
+      "providerModule": "platform/graph_consumer_host.go",
+      "providerExport": "bindExternalCredentialReference",
+      "invocation": "effects"
+    },
+    {
+      "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+      "kind": "direct",
+      "providerModule": "platform/graph_consumer_host.go",
+      "providerExport": "observeGovernedHttpExchange",
+      "invocation": "effects"
+    }
+  ]
+}

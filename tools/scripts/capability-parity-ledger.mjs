@@ -15,6 +15,7 @@ const catalogRef = 'kernel/semantic-authority/consumer/sda-platform-capabilities
 const mandatoryRef = 'kernel/semantic-authority/consumer/sda-platform-mechanic-parity.semantic-authority.json';
 const ledgerRef = 'docs/capability-parity-ledger.md';
 const registryRef = target => `kernel/semantic-authority/consumer/${target}-mechanic-registry.authority.v1.json`;
+const hostAuthorityRef = target => `kernel/semantic-authority/consumer/${target}-reference-host-provider-authority.v1.json`;
 const registrySections = [
   ['contractAdmissions', 'contract-validator'],
   ['eventPorts', 'event-port'],
@@ -26,16 +27,22 @@ const exists = relative => fs.existsSync(path.join(repositoryRoot, relative));
 const sorted = values => [...values].sort((left, right) => left < right ? -1 : left > right ? 1 : 0);
 const list = values => values.length === 0 ? '-' : values.join('+');
 
+// A target realizes a capability through its built-in registry or through the
+// reference host's default provider authority, which holds the host-owned
+// provider entries (ADR-0018) beside it.
 function registryEvidence(target) {
-  const document = read(registryRef(target));
+  const documents = [read(registryRef(target))];
+  if (exists(hostAuthorityRef(target))) documents.push(read(hostAuthorityRef(target)));
   const entries = new Map();
-  for (const [section, kind] of registrySections) {
-    for (const entry of document[section] ?? []) {
-      const capabilityId = entry.platformCapabilityId;
-      if (typeof capabilityId !== 'string' || capabilityId.length === 0) continue;
-      const record = entries.get(capabilityId) ?? { kind, sections: [] };
-      record.sections.push(section);
-      entries.set(capabilityId, record);
+  for (const document of documents) {
+    for (const [section, kind] of registrySections) {
+      for (const entry of document[section] ?? []) {
+        const capabilityId = entry.platformCapabilityId;
+        if (typeof capabilityId !== 'string' || capabilityId.length === 0) continue;
+        const record = entries.get(capabilityId) ?? { kind, sections: [] };
+        record.sections.push(section);
+        entries.set(capabilityId, record);
+      }
     }
   }
   return entries;

@@ -333,74 +333,6 @@
       "invocation": "configuration"
     },
     {
-      "platformCapabilityId": "sda-filesystem-artifact-store.v1",
-      "kind": "direct",
-      "providerModule": "filesystem-artifact-store-provider.mjs",
-      "providerExport": "storeArtifact",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-external-observation-port.v1",
-      "kind": "composed",
-      "composition": "external-observation",
-      "providerModule": "external-observation-provider.mjs",
-      "providerExport": "observeExternalRepresentation",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
-      "kind": "direct",
-      "providerModule": "external-credential-reference-binding-provider.mjs",
-      "providerExport": "bindExternalCredentialReference",
-      "invocation": "effects"
-    },
-    {
-      "platformCapabilityId": "sda-governed-http-exchange-port.v1",
-      "kind": "direct",
-      "providerModule": "governed-http-exchange-provider.mjs",
-      "providerExport": "observeGovernedHttpExchange",
-      "invocation": "effects"
-    },
-    {
-      "platformCapabilityId": "sda-governed-filesystem-output-port.v1",
-      "kind": "direct",
-      "providerModule": "governed-filesystem-output-provider.mjs",
-      "providerExport": "observeGovernedFilesystemOutput",
-      "invocation": "effects"
-    },
-    {
-      "platformCapabilityId": "sda-credential-vault-port.v1",
-      "kind": "direct",
-      "providerModule": "secret-vault-provider.mjs",
-      "providerExport": "invokeSecretVault",
-      "invocation": "effects"
-    },
-    {
-      "platformCapabilityId": "sda-governed-repository-observation-port.v1",
-      "kind": "direct",
-      "providerModule": "governed-repository-observation-provider.mjs",
-      "providerExport": "observeGovernedRepository",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-governed-external-root-observation-port.v1",
-      "kind": "direct",
-      "providerModule": "governed-external-root-observation-provider.mjs",
-      "providerExport": "observeGovernedExternalRoot",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-generic-llm-connector-port.v1",
-      "kind": "direct",
-      "providerModule": "generic-llm-connector-provider.mjs",
-      "providerExport": "invokeGenericLlmConnector",
-      "invocation": "llm",
-      "defaultResponseProvider": {
-        "providerModule": "generic-llm-connector-provider.mjs",
-        "providerExport": "obtainGenericModelResponse"
-      }
-    },
-    {
       "platformCapabilityId": "sda-semantic-execution-graph-compilation-port.v1",
       "kind": "direct",
       "providerModule": "semantic-execution-graph-compilation-provider.mjs",
@@ -422,34 +354,6 @@
       "invocation": "configuration"
     },
     {
-      "platformCapabilityId": "sda-governed-tooling-binding-transaction-port.v1",
-      "kind": "direct",
-      "providerModule": "governed-tooling-binding-transaction-provider.mjs",
-      "providerExport": "transactGovernedToolingBinding",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-governed-tooling-migration-operation-port.v1",
-      "kind": "direct",
-      "providerModule": "governed-tooling-migration-operation-provider.mjs",
-      "providerExport": "invokeGovernedToolingMigrationOperation",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-governed-file-system-shaping-port.v2",
-      "kind": "direct",
-      "providerModule": "governed-file-system-shaping-provider.mjs",
-      "providerExport": "invokeGovernedFileSystemShaping",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-governed-external-root-batch-materialization-port.v1",
-      "kind": "direct",
-      "providerModule": "governed-external-root-batch-materialization-provider.mjs",
-      "providerExport": "invokeGovernedExternalRootBatchMaterialization",
-      "invocation": "configuration"
-    },
-    {
       "platformCapabilityId": "sda-bounded-base64-byte-digest-port.v1",
       "kind": "direct",
       "providerModule": "bounded-base64-byte-digest-provider.mjs",
@@ -460,27 +364,6 @@
       "platformCapabilityId": "sda-governed-external-root-projected-application-execution-port.v1",
       "kind": "composed",
       "composition": "invoke-external-application-batch-v1",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-governed-external-root-consumer-projection-port.v1",
-      "kind": "direct",
-      "providerModule": "governed-external-root-consumer-projection-provider.mjs",
-      "providerExport": "invokeGovernedExternalRootConsumerProjection",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-governed-disposable-root-lifecycle-port.v1",
-      "kind": "direct",
-      "providerModule": "governed-disposable-root-lifecycle-provider.mjs",
-      "providerExport": "invokeGovernedDisposableRootLifecycle",
-      "invocation": "effects"
-    },
-    {
-      "platformCapabilityId": "sda-governed-target-execution-observation-port.v1",
-      "kind": "direct",
-      "providerModule": "governed-target-execution-observation-provider.mjs",
-      "providerExport": "observeGovernedTargetExecution",
       "invocation": "configuration"
     },
     {
@@ -508,24 +391,6 @@
       "providerModule": "governed-serial-execution-provider.mjs",
       "providerExport": "invokeGovernedSerialExecution",
       "invocation": "serial"
-    },
-    {
-      "platformCapabilityId": "sda-semantic-vector-index.v1",
-      "kind": "direct",
-      "providerModule": "semantic-vector-index-provider.mjs",
-      "providerExport": "invokeSemanticVectorIndex",
-      "invocation": "configuration",
-      "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/semantic-vector-index.registration.authority.json",
-      "registrationAuthorityDigest": "sha256:2818484ebe55088b7924549fbc4ad2c2e070916efe0238f85254cf8fab80faba"
-    },
-    {
-      "platformCapabilityId": "sda-os-environment-credential-port.v1",
-      "kind": "direct",
-      "providerModule": "os-environment-credential-provider.mjs",
-      "providerExport": "bindOsEnvironmentCredential",
-      "invocation": "configuration",
-      "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/os-environment-credential.registration.authority.json",
-      "registrationAuthorityDigest": "sha256:bba0572b03b761dc48dc98ddcaf7fd7744b9bb097e4c738bd199b6b8522712ac"
     }
   ],
   "stateProjections": [

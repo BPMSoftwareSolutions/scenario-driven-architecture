@@ -102,27 +102,6 @@
       "providerModule": "platform/graph_overlay_provider.go",
       "providerExport": "BuildSemanticExecutionGraphOverlay",
       "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-filesystem-artifact-store.v1",
-      "kind": "direct",
-      "providerModule": "platform/graph_artifact_store_provider.go",
-      "providerExport": "StoreArtifact",
-      "invocation": "configuration"
-    },
-    {
-      "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
-      "kind": "direct",
-      "providerModule": "platform/graph_consumer_host.go",
-      "providerExport": "bindExternalCredentialReference",
-      "invocation": "effects"
-    },
-    {
-      "platformCapabilityId": "sda-governed-http-exchange-port.v1",
-      "kind": "direct",
-      "providerModule": "platform/graph_consumer_host.go",
-      "providerExport": "observeGovernedHttpExchange",
-      "invocation": "effects"
     }
   ],
   "stateProjections": [],

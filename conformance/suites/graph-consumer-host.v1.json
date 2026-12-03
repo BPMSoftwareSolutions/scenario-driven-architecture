@@ -207,7 +207,7 @@
   "vectors": [
     {
       "vectorId": "the-declared-effect-is-dispatched-once",
-      "purpose": "The effect cell's capability is dispatched once to its declared event port with the input and the run's root; the port's answer is the outcome.",
+      "purpose": "The effect cell's capability is dispatched once to its declared event port with the input and the run's root; the port's answer is the outcome. The host's registry declares the governed HTTP exchange port (a host-owned provider, KV-003); the built-in registry holds none.",
       "configuration": {
         "value": {
           "answers": [
@@ -218,7 +218,19 @@
                 }
               }
             }
-          ]
+          ],
+          "registry": {
+            "registryType": "host-provider-authority.v1",
+            "eventPorts": [
+              {
+                "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+                "kind": "direct",
+                "invocation": "effects",
+                "providerModule": "host-provider",
+                "providerExport": "observeGovernedHttpExchange"
+              }
+            ]
+          }
         }
       },
       "observe": [
@@ -240,7 +252,19 @@
               "path": "input"
             },
             "options": {
-              "rootExecutionId": "graph-host-effect.execution"
+              "rootExecutionId": "graph-host-effect.execution",
+              "mechanicRegistry": {
+                "registryType": "host-provider-authority.v1",
+                "eventPorts": [
+                  {
+                    "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+                    "kind": "direct",
+                    "invocation": "effects",
+                    "providerModule": "host-provider",
+                    "providerExport": "observeGovernedHttpExchange"
+                  }
+                ]
+              }
             }
           },
           "expected": {
