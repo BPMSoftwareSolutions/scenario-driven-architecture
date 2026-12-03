@@ -1,0 +1,95 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-bindings.v1.schema.json",
+  "language": "csharp",
+  "operations": [
+    {
+      "providerProfileId": "sda-kernel-scheduler-provider-resolver.v1",
+      "effectClassification": "effect",
+      "providerModule": "ScenarioKernel.Bootstrap.MechanicRegistry",
+      "providerExport": "ResolveSchedulerProviders",
+      "members": {
+        "provider": {
+          "member": "get_Item",
+          "arguments": [
+            {
+              "from": "input",
+              "path": "profileId"
+            }
+          ]
+        },
+        "call": {
+          "member": "Invoke",
+          "target": {
+            "from": "kept",
+            "path": "provider"
+          },
+          "arguments": [
+            {
+              "from": "input",
+              "path": "input"
+            },
+            {
+              "object": {
+                "graphId": {
+                  "literal": "g"
+                },
+                "cellId": {
+                  "literal": "cell:step"
+                },
+                "cellExecutionId": {
+                  "literal": "e"
+                },
+                "rootExecutionId": {
+                  "literal": "provider.test.execution"
+                },
+                "providerProfileId": {
+                  "literal": null
+                },
+                "configuration": {
+                  "from": "input",
+                  "path": "configuration"
+                },
+                "primitiveProfileId": {
+                  "literal": null
+                },
+                "decompositionInput": {
+                  "literal": null
+                }
+              }
+            },
+            {
+              "cancellation": "live"
+            }
+          ]
+        }
+      },
+      "factory": true,
+      "factoryArguments": [
+        {
+          "literal": ".",
+          "encoding": "path"
+        },
+        {
+          "object": {
+            "ResolveDeclaredApplication": {
+              "stub": {
+                "id": "resolver",
+                "answers": {
+                  "from": "input",
+                  "path": "answers"
+                }
+              }
+            }
+          }
+        },
+        {
+          "literal": null
+        },
+        {
+          "literal": null
+        }
+      ],
+      "arguments": []
+    }
+  ]
+}

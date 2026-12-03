@@ -12,7 +12,12 @@ export function createDeclaredApplicationResolver({ dataAccess, readQuery } = {}
       { ref, digest }, { rowLimit: 1 });
     const record = result?.recordsets?.[0]?.[0];
     if (record === undefined) return null;
-    const document = JSON.parse(contentBytes(record.content_bytes).toString('utf8'));
+    let document;
+    try {
+      document = JSON.parse(contentBytes(record.content_bytes).toString('utf8'));
+    } catch {
+      throw new Error('PROJECTED_APPLICATION_DOCUMENT_NOT_JSON');
+    }
     if (document === null || typeof document !== 'object' || Array.isArray(document))
       throw new Error('PROJECTED_APPLICATION_DOCUMENT_NOT_OBJECT');
     return document;

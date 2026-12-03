@@ -543,7 +543,10 @@ public static class InvocationBoot
             var record = (result["recordsets"] as JsonArray)?.FirstOrDefault() is JsonArray rows ? rows.FirstOrDefault() as JsonObject : null;
             if (record is null) return null;
             var bytes = DeclaredReads.ContentBytes(record["content_bytes"]);
-            return JsonNode.Parse(Encoding.UTF8.GetString(bytes)) as JsonObject
+            JsonNode? parsed;
+            try { parsed = JsonNode.Parse(Encoding.UTF8.GetString(bytes)); }
+            catch (JsonException malformed) { throw new InvalidOperationException("PROJECTED_APPLICATION_DOCUMENT_NOT_JSON", malformed); }
+            return parsed as JsonObject
                 ?? throw new InvalidOperationException("PROJECTED_APPLICATION_DOCUMENT_NOT_OBJECT");
         };
 

@@ -1,0 +1,134 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/scheduler-provider-resolver.v1",
+  "operation": "sda-kernel-scheduler-provider-resolver.v1",
+  "subject": {
+    "meaning": "The scheduler provider the registry resolves for the projected capability invocation port receives the host's declared-application resolver: a reference run through it reaches the resolver the host bindings carry, with the reference and digest, and yields the inline outcome. csharp is the kernel whose scheduler registry binds the port; node, python and java reach the resolver through their carrier entry (projected-capability-invocation.v1)."
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "corpus": {
+      "file": "conformance/corpus/projected-capability-invocation/application-reference.v1.json"
+    },
+    "child-plan": {
+      "text": [
+        "{\"executionEmbodimentPlanType\":\"consumer-execution-embodiment-plan.v2\",\"target\":\"node\",\"capabilityId\":\"child\",\"source\":{\"capabilityAuthorityDigest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"rootNodeId\":\"root\",\"nodes\":[{\"nodeId\":\"root\",\"scenario\":{\"scenarioId\":\"root\",\"input\":{\"inputId\":\"in\",\"contract\":{\"contractId\":\"test.v1\"}},\"event\":{\"eventId\":\"event\",\"executionAuthorityId\":\"root.v1\"},\"outcome\":{\"outcomeId\":\"out\",\"contract\":{\"contractId\":\"test.v1\"},\"terminal\":true}},\"operations\":[{\"operationId\":\"root.port:echo\",\"kind\":\"invoke-port\",\"mechanicBindingId\":\"port:echo\"}],\"transition\":null}],\"mechanicBindings\":[{\"bindingId\":\"contract-admission\",\"mechanicType\":\"contract-admission\",\"providerCapabilityId\":\"sda-schema-contract-admission.v1\",\"configuration\":{\"contractAuthorities\":{\"contracts\":{\"test.v1\":{\"schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"https://schemas.scenario-driven.dev/test.v1.schema.json\"}}}}}},{\"bindingId\":\"port:echo\",\"mechanicType\":\"event-port\",\"providerCapabilityId\":\"sda-authority-transformation-port.v1\",\"configuration\":{\"expression\":{\"op\":\"path\",\"from\":\"input\",\"path\":\"\"}}}]}"
+      ]
+    },
+    "child-binding": {
+      "text": [
+        "{\"bindingType\":\"projected-consumer-application-binding.v2\",\"executionPlan\":\"execution-plans/consumer-execution-plan.node.json\",\"executionPlanDigest\":\"sha256:69a196b3f4c5274c7ecc7d1e2630574a6b463654fe31b3ff5f4a7dca804b4c23\",\"fixtures\":\"fixtures/fixtures.json\",\"mechanicalSterility\":\"projection-conformance.json\"}"
+      ]
+    }
+  },
+  "decisions": [
+    {
+      "id": "the-host-bindings-carry-the-resolver",
+      "question": "How does the vector show the host's resolver reached the provider?",
+      "ruling": "The host bindings object carries a stub as its ResolveDeclaredApplication member; the provider the registry resolves is called for a cell whose configuration is a reference form, and the stub's calls (reference, digest) are compared with the outcome.",
+      "rationale": "The wiring from host bindings to provider is one pass-through; the call record is its evidence."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "a-reference-cell-reaches-the-host-resolver",
+      "purpose": "A cell bound to a reference form runs through the registry-resolved provider and the host's resolver answers it.",
+      "observeEmissions": {
+        "resolver": [
+          "0",
+          "1"
+        ]
+      },
+      "steps": [
+        {
+          "input": {
+            "profileId": "csharp:provider:sda-projected-capability-invocation-port.v2",
+            "answers": [
+              {
+                "value": {
+                  "bindingDocument": {
+                    "$document": "child-binding"
+                  },
+                  "executionPlanDocument": {
+                    "$document": "child-plan"
+                  },
+                  "fixturesDocument": "{}",
+                  "mechanicalSterilityDocument": "{}"
+                }
+              }
+            ]
+          },
+          "invoke": "provider",
+          "keep": "provider",
+          "expected": {
+            "value": {
+              "$native": true
+            }
+          }
+        },
+        {
+          "invoke": "call",
+          "input": {
+            "input": {
+              "request": {
+                "$document": "corpus",
+                "path": "request"
+              }
+            },
+            "configuration": {
+              "binding": {
+                "configuration": {
+                  "applicationRef": {
+                    "ref": "fixture:child",
+                    "digest": "sha256:b96a9297b016d70c532378fa55315a7f5f744ad271639ff49d88ddc98a0b15a0"
+                  },
+                  "bindingDigest": "sha256:326e935d48ecd622e81a0372bcffbcbfcb0bfc172c2c7bdcd7684264f8a9a797",
+                  "capabilityAuthorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "requestPath": "request",
+                  "resultPath": "result",
+                  "lineageMode": "retain-nested-execution"
+                }
+              }
+            },
+            "answers": [
+              {
+                "value": {
+                  "bindingDocument": {
+                    "$document": "child-binding"
+                  },
+                  "executionPlanDocument": {
+                    "$document": "child-plan"
+                  },
+                  "fixturesDocument": "{}",
+                  "mechanicalSterilityDocument": "{}"
+                }
+              }
+            ]
+          },
+          "observe": [
+            "outcomeValue"
+          ],
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "$document": "corpus",
+                "path": "inlineOutcome"
+              }
+            },
+            "calls": {
+              "resolver": [
+                {
+                  "0": "fixture:child",
+                  "1": "sha256:b96a9297b016d70c532378fa55315a7f5f744ad271639ff49d88ddc98a0b15a0"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
