@@ -434,46 +434,18 @@ public static class KernelEntry
         return new Failure(code, record, error is CarrierError carrierError ? carrierError.ExitCode : 4);
     }
 
+    /// <summary>
+    /// The declared vocabulary through the declared-read port; with nothing
+    /// bound it refuses DECLARED_READ_PORT_NOT_BOUND:&lt;readId&gt;.
+    /// </summary>
     public static async Task<JsonObject> LoadCommandOperationsForEntryAsync(
         KernelBootConfiguration bootConfiguration,
         CancellationToken cancellationToken = default)
     {
         using var timing = CommandTimeline.Begin("command-vocabulary");
-        return await WithReadSessionAsync(
-            bootConfiguration,
-            async (session, evidence) =>
-            {
-                DataAccessQuery query = (statement, input, options) =>
-                    CountedQueryAsync(session, evidence, statement, input, options, cancellationToken);
-                var dataAccess = await DataAccess.CreateAsync(
-                    query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query),
-                    DeclaredReadPort.Resolve(bootConfiguration));
-                try { return await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken); }
-                finally { await dataAccess.EndDeliveryAsync(); }
-            },
-            cancellationToken);
-    }
-
-    private static Task<T> WithReadSessionAsync<T>(
-        KernelBootConfiguration bootConfiguration,
-        Func<IReadSession, ReadSessionEvidence, Task<T>> invoke,
-        CancellationToken cancellationToken,
-        Action<JsonObject>? onObservation = null)
-    {
-        if (bootConfiguration.DataAccessAuthorityPath is { Length: > 0 } authorityPath)
-            return ProviderReadSessionRunner.WithProviderReadSessionAsync(
-                bootConfiguration, authorityPath, invoke, cancellationToken);
-        var connect = DatabaseConnectBoundary.Create(
-            DatabaseConnectBoundary.ConnectionString(bootConfiguration),
-            bootConfiguration.ConnectionCredentialReference,
-            bootConfiguration.RequestTimeoutMs);
-        return DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
-            connect,
-            bootConfiguration.QueryRowLimit,
-            bootConfiguration.RequestTimeoutMs,
-            invoke,
-            cancellationToken,
-            onObservation);
+        var reads = new DeclaredReads(DeclaredReadPort.Resolve(bootConfiguration));
+        try { return await CommandCarrier.ReadOperationsAsync(reads, cancellationToken); }
+        finally { await reads.EndDeliveryAsync(); }
     }
 
     public static async Task<JsonObject> ExecuteKernelCommandAsync(
@@ -494,56 +466,34 @@ public static class KernelEntry
         // operation absent from the declared vocabulary (the projection
         // lifecycle among them) is refused by that absence, never by a rule here.
         var setupTime = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        ReadSessionEvidence? captured = null;
-        DataAccess? capturedAccess = null;
-        // Teardown spans are emitted after the invocation callback returns, so
-        // the resolved (filtered) observation seam is captured here and always
-        // preferred over the raw carrier sink.
-        Action<JsonObject>? resolvedObservation = null;
-        var result = await WithReadSessionAsync(
-            bootConfiguration,
-            async (session, evidence) =>
-            {
-                captured = evidence;
-                DataAccessQuery query = (statement, input, options) =>
-                    CountedQueryAsync(session, evidence, statement, input, options, cancellationToken);
-                var dataAccess = await DataAccess.CreateAsync(
-                    query, session.Authority, PersistenceProviderBindings.Create(bootConfiguration, query),
-                    DeclaredReadPort.Resolve(bootConfiguration));
-                capturedAccess = dataAccess;
-                // The delivery's lifetime ends with it, whatever its disposition (D18).
-                try
-                {
-                    var executed = await ExecuteKernelCommandInSessionAsync(
-                        envelope, bootConfiguration, session, dataAccess, evidence, commandOperations,
-                        onObservation, cancellationToken, prepareEnvelope, outputContext, onPresentation,
-                        declaredTelemetry);
-                    resolvedObservation = executed.ResolvedObservation;
-                    return executed.Result;
-                }
-                finally { await dataAccess.EndDeliveryAsync(); }
-            },
-            cancellationToken,
-            onObservation: value => (resolvedObservation ?? onObservation)?.Invoke(value));
-        ApplyProcessEvidence(result, captured, setupTime, Stopwatch.GetElapsedTime(started).TotalMilliseconds,
-            capturedAccess?.Declarations);
+        var reads = new DeclaredReads(DeclaredReadPort.Resolve(bootConfiguration));
+        // The delivery's lifetime ends with it, whatever its disposition (D18).
+        JsonObject result;
+        try
+        {
+            var executed = await ExecuteKernelCommandOnReadsAsync(
+                envelope, bootConfiguration, reads, commandOperations, onObservation,
+                cancellationToken, prepareEnvelope, outputContext, onPresentation,
+                declaredTelemetry);
+            result = executed.Result;
+        }
+        finally { await reads.EndDeliveryAsync(); }
+        ApplyProcessEvidence(result, setupTime, Stopwatch.GetElapsedTime(started).TotalMilliseconds, reads.Declarations);
         return result;
     }
 
     internal sealed record SessionCommandExecution(JsonObject Result, Action<JsonObject>? ResolvedObservation);
 
     /// <summary>
-    /// One envelope through the command carrier on an already resolved session.
+    /// One envelope through the command carrier on a delivery's declared reads.
     /// The one-shot runner and the resident lease both call this body, so the
     /// reads, authority, mechanics and identity of an envelope are the same on
     /// either delivery.
     /// </summary>
-    internal static async Task<SessionCommandExecution> ExecuteKernelCommandInSessionAsync(
+    internal static async Task<SessionCommandExecution> ExecuteKernelCommandOnReadsAsync(
         JsonObject envelope,
         KernelBootConfiguration bootConfiguration,
-        IReadSession session,
-        DataAccess dataAccess,
-        ReadSessionEvidence evidence,
+        DeclaredReads reads,
         JsonObject? commandOperations,
         Action<JsonObject>? onObservation,
         CancellationToken cancellationToken,
@@ -555,11 +505,10 @@ public static class KernelEntry
     {
         if (prepareEnvelope is not null)
         {
-            // Grammar and execution share this connection, transaction,
-            // model pin, reader identity, and admitted data-access authority.
+            // Grammar and execution share the delivery's declared reads.
             using var vocabularyTiming = CommandTimeline.Begin("command-vocabulary");
-            commandOperations = await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken);
-            cliInvocationContract ??= await CliInvocationContract.ReadAsync(dataAccess);
+            commandOperations = await CommandCarrier.ReadOperationsAsync(reads, cancellationToken);
+            cliInvocationContract ??= await CliInvocationContract.ReadAsync(reads);
             envelope = prepareEnvelope(commandOperations, cliInvocationContract);
         }
         // Declared crossings execute through a resident kernel's host (resident
@@ -582,14 +531,14 @@ public static class KernelEntry
             // (read-observation-telemetry-authority), read once through the
             // same declared-invocation path; the seam applies it. A delivery
             // that is not sampled has no sink and resolves nothing.
-            cliInvocationContract ??= await CliInvocationContract.ReadAsync(dataAccess);
+            cliInvocationContract ??= await CliInvocationContract.ReadAsync(reads);
             var telemetry = await CommandCarrier.ExecuteDatabaseCommandAsync(
                 CliInvocationContract.TelemetryEnvelope(cliInvocationContract),
-                bootConfiguration.SdaRoot, dataAccess, evidence, session, commandOperations,
+                bootConfiguration.SdaRoot, reads, commandOperations,
                 cancellationToken: cancellationToken,
                 credentialStoreRealizationId: bootConfiguration.CredentialVault.RealizationId,
                 vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings,
-                executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration),
+                executeDeclaredChange: HostChanges.Create(bootConfiguration.SdaRoot, bootConfiguration.ProviderAuthorityPath),
                 providerAuthorityPath: bootConfiguration.ProviderAuthorityPath,
                 cliInvocationContract: cliInvocationContract);
             var telemetryDocument = telemetry["outcome"]?["result"]?["outcome"] ?? telemetry["outcome"]?["result"];
@@ -597,31 +546,28 @@ public static class KernelEntry
             observationSink = value => onObservation(filterObservation(ReleasedCredentials.Process.Redact(value)));
         }
         var result = await CommandCarrier.ExecuteDatabaseCommandAsync(
-            envelope, bootConfiguration.SdaRoot, dataAccess, evidence, session,
+            envelope, bootConfiguration.SdaRoot, reads,
             commandOperations, observationSink, cancellationToken,
             bootConfiguration.CredentialVault.RealizationId, outputContext,
             onPresentation: onPresentation, vaultLocatorBindings: bootConfiguration.CredentialVault.LocatorBindings,
-            executeDeclaredChange: DeclaredChangeRunner.Create(bootConfiguration),
+            executeDeclaredChange: HostChanges.Create(bootConfiguration.SdaRoot, bootConfiguration.ProviderAuthorityPath),
             providerAuthorityPath: bootConfiguration.ProviderAuthorityPath,
             cliInvocationContract: cliInvocationContract);
         return new SessionCommandExecution(result, observationSink);
     }
 
     /// <summary>
-    /// The one-shot process evidence (readSession, process timings and process
-    /// isolation). The resident delivery applies the same record per envelope
-    /// from its lease; the evidence values differ by design, the shape does not.
+    /// The process evidence (declarations, process timings and process
+    /// isolation). The resident delivery applies the same record per envelope.
     /// </summary>
     internal static void ApplyProcessEvidence(
         JsonObject result,
-        ReadSessionEvidence? captured,
         double setupMilliseconds,
         double totalMilliseconds,
         DeclarationEnvelope? declarations = null)
     {
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)
         {
-            if (captured is not null) outcomeEvidence["readSession"] = captured.ToJson();
             if (declarations is not null) outcomeEvidence["declarations"] = declarations.ToJson();
             if (outcomeEvidence["timings"] is not JsonObject timings)
             {
@@ -632,20 +578,6 @@ public static class KernelEntry
             timings["processTotal"] = totalMilliseconds;
             outcomeEvidence["process"] = ProcessIsolation.Evidence();
         }
-    }
-
-    private static async Task<JsonNode?> CountedQueryAsync(
-        IReadSession session,
-        ReadSessionEvidence evidence,
-        string statement,
-        JsonNode? input,
-        JsonObject? options,
-        CancellationToken cancellationToken)
-    {
-        evidence.Queries++;
-        var effective = options?.DeepClone() as JsonObject ?? new JsonObject();
-        effective["input"] = input?.DeepClone();
-        return await session.QueryAsync(statement, effective, cancellationToken);
     }
 
     public static async Task<int> RunKernelEntryAsync(
@@ -720,9 +652,8 @@ public static class KernelEntry
             var displayExplicit = preflight.Values.ContainsKey("display");
             if (preflight.Resident)
             {
-                // One long-lived process, one private connection: each envelope
-                // runs through the same carrier path the one-shot delivery uses,
-                // under one fresh transaction, applock, pin and impersonation.
+                // One long-lived process: each envelope runs through the same
+                // carrier path the one-shot delivery uses, on its own declared reads.
                 var residentExit = await ResidentDelivery.RunAsync(new ResidentDeliveryRequest
                 {
                     BootConfiguration = bootConfiguration,

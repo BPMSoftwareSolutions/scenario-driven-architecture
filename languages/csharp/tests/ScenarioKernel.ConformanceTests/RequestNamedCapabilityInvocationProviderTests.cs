@@ -48,7 +48,7 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
             new JsonObject { ["disposition"] = "COMMITTED" });
         DeclaredChangeExecution? forwarded = null;
         IReadOnlyList<string>? forwardedChain = null;
-        var carrier = Carrier(["caller"], new KernelHostBindings { ExecuteDeclaredChange = executor }, withSession: true);
+        var carrier = Carrier(["caller"], new KernelHostBindings { ExecuteDeclaredChange = executor });
         var envelope = await RequestNamedCapabilityInvocationProvider.InvokeRequestNamedCapability(
             Corpus.Value["configuration"]!.AsObject(),
             new JsonObject { ["capabilityId"] = "child", ["input"] = new JsonObject { ["greeting"] = "hello" } },
@@ -118,17 +118,15 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
         var invoking = vector["inputs"]!["invoking"]!.AsObject();
         var nested = vector["inputs"]!["nested"]!.AsObject();
         var observed = new List<JsonObject>();
-        var carrier = Carrier(withSession: true);
+        var carrier = Carrier();
         var observedCarrier = new CarrierContext
         {
             SdaRoot = carrier.SdaRoot,
-            DataAccess = carrier.DataAccess,
+            Reads = carrier.Reads,
             Host = carrier.Host,
             InvocationChain = carrier.InvocationChain,
             OnObservation = observed.Add
         };
-        observedCarrier.ReadQuery = carrier.ReadQuery;
-        observedCarrier.SessionEvidence = carrier.SessionEvidence;
         await RequestNamedCapabilityInvocationProvider.InvokeRequestNamedCapability(
             Corpus.Value["configuration"]!.AsObject(),
             new JsonObject
@@ -192,17 +190,15 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
     {
         var invoking = vector["invoking"]!.AsObject();
         var nested = vector["nested"]!.AsObject();
-        var carrier = Carrier(withSession: true);
+        var carrier = Carrier();
         var observedCarrier = new CarrierContext
         {
             SdaRoot = carrier.SdaRoot,
-            DataAccess = carrier.DataAccess,
+            Reads = carrier.Reads,
             Host = carrier.Host,
             InvocationChain = carrier.InvocationChain,
             OnObservation = observed.Add
         };
-        observedCarrier.ReadQuery = carrier.ReadQuery;
-        observedCarrier.SessionEvidence = carrier.SessionEvidence;
         var input = new JsonObject { ["capabilityId"] = nested["capabilityId"]!.GetValue<string>() };
         if (nested["namespaceId"] is JsonNode namespaceId) input["namespace"] = namespaceId.GetValue<string>();
         if (nested["scenarioId"] is JsonNode scenarioId) input["scenario"] = scenarioId.GetValue<string>();
@@ -237,25 +233,15 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
 
     private static CarrierContext Carrier(
         IEnumerable<string>? invocationChain = null,
-        KernelHostBindings? host = null,
-        bool withSession = false)
+        KernelHostBindings? host = null)
     {
-        var dataAccess = DataAccess.CreateAsync(
-            (statement, input, options) => Task.FromResult<JsonNode?>(new JsonObject { ["recordsets"] = new JsonArray() }),
-            new JsonObject { ["reads"] = new JsonArray() }).GetAwaiter().GetResult();
-        var carrier = new CarrierContext
+        return new CarrierContext
         {
             SdaRoot = RepositoryPaths.RepositoryRoot,
-            DataAccess = dataAccess,
+            Reads = new DeclaredReads(null),
             InvocationChain = invocationChain is null ? [] : [.. invocationChain],
             Host = host ?? KernelHostBindings.Empty
         };
-        if (withSession)
-        {
-            carrier.ReadQuery = new ReadQuerySession(null!, null!, new JsonObject(), queryRowLimit: 1000);
-            carrier.SessionEvidence = new ReadSessionEvidence();
-        }
-        return carrier;
     }
 
     private static readonly Lazy<JsonObject> Identities = new(() =>

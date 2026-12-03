@@ -27,7 +27,7 @@
       "hostSwitch": "monkeypatch.setenv for each environment member"
     },
     "csharp": {
-      "harness": "InvocationBoot.InvokeDeclaredCapabilityInSessionAsync with a DataAccess loaded from a stub DataAccessQuery, onPlan capturing the canonical graph, stopWhenStateMember = \"canonicalGraph\"; the compile port runs SemanticExecutionGraphCompilationProvider.CompileSemanticExecutionGraph.",
+      "harness": "InvocationBoot.InvokeDeclaredCapabilityInSessionAsync with DeclaredReads over a stub declared-read provider (DeclaredReadProvider), onPlan capturing the canonical graph, stopWhenStateMember = \"canonicalGraph\"; the compile port runs SemanticExecutionGraphCompilationProvider.CompileSemanticExecutionGraph.",
       "precedent": "languages/csharp/tests/ScenarioKernel.ConformanceTests/CompileOnlyPlanTests.cs (vocabulary) and ExecutionGraphCapturedProjectionTests.cs (fixture loading)",
       "hostSwitch": "Environment.SetEnvironmentVariable for each environment member (the C# expansion reads LOCALAPPDATA and the UserProfile special folder); restore after the run. Tests that mutate process environment must not run in parallel with other boot tests."
     }

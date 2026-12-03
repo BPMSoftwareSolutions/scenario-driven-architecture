@@ -52,15 +52,13 @@ public sealed class TrustedInvocationCarrierTests
         // fail-closed - possession alone proves nothing.
         Assert.True(TrustedInvocationAuthority.VerificationFromEnvironment() is null,
             "Precondition: SDA_TRUSTED_INVOCATION_CHANNEL_KEY must not be configured in the test process.");
-        var (dataAccess, request) = await CompileBootFixtureAsync(SealedParent());
+        var (reads, request) = await CompileBootFixtureAsync(SealedParent());
         JsonObject? plan = null;
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
                 request,
-                new ReadQuerySession(null!, null!, new JsonObject(), queryRowLimit: 1000),
-                new ReadSessionEvidence(),
-                dataAccess,
+                reads,
                 RepositoryPaths.RepositoryRoot,
                 new JsonObject(),
                 onPlan: graph => plan = graph,
@@ -255,11 +253,11 @@ public sealed class TrustedInvocationCarrierTests
         Assert.False(executed);
     }
 
-    private static async Task<(DataAccess DataAccess, JsonObject Request)> CompileBootFixtureAsync(
+    private static async Task<(DeclaredReads Reads, JsonObject Request)> CompileBootFixtureAsync(
         JsonObject? trustedContext = null)
     {
         var sources = CapabilityShapedFixture.Value["sources"]!.AsObject();
-        var dataAccess = await DeclaredCompileHarness.DeclaredDataAccessAsync(
+        var reads = await DeclaredCompileHarness.DeclaredReadsAsync(
             sources, DeclaredCompileHarness.RunDeclaredGraphSource());
         var request = new JsonObject
         {
@@ -268,22 +266,19 @@ public sealed class TrustedInvocationCarrierTests
             ["subject"] = DeclaredCompileHarness.CapabilityId(sources)
         };
         if (trustedContext is not null) request["trustedContext"] = trustedContext;
-        return (dataAccess, request);
+        return (reads, request);
     }
 
     private static CarrierContext Carrier(JsonObject? trustedContext = null, JsonObject? trustedDecision = null)
     {
-        var dataAccess = DataAccess.CreateAsync(
-            (statement, input, options) => Task.FromResult<JsonNode?>(new JsonObject { ["recordsets"] = new JsonArray() }),
-            new JsonObject { ["reads"] = new JsonArray() }).GetAwaiter().GetResult();
+        var reads = new DeclaredReads(DeclaredReadProvider.Of(
+            (_, _) => Task.FromResult<JsonNode?>(new JsonObject { ["recordsets"] = new JsonArray() })));
         return new CarrierContext
         {
             SdaRoot = RepositoryPaths.RepositoryRoot,
-            DataAccess = dataAccess,
+            Reads = reads,
             InvocationChain = [],
             Host = KernelHostBindings.Empty,
-            ReadQuery = new ReadQuerySession(null!, null!, new JsonObject(), queryRowLimit: 1000),
-            SessionEvidence = new ReadSessionEvidence(),
             TrustedContext = trustedContext,
             TrustedDecision = trustedDecision
         };

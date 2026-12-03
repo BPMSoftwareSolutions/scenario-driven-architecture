@@ -41,20 +41,20 @@ public static class CliInvocationContract
     private static readonly ConcurrentDictionary<string, JsonSchemaContractValidator> Validators = new(StringComparer.Ordinal);
 
     /// <summary>The declared contract, once per generation and pin through the envelope's declarations.</summary>
-    public static Task<JsonObject> ReadAsync(DataAccess dataAccess) =>
-        dataAccess.Declarations.ResolveAsync(
+    public static Task<JsonObject> ReadAsync(DeclaredReads reads) =>
+        reads.Declarations.ResolveAsync(
             new JsonObject { ["read"] = "cli-invocation-contract", ["authorityId"] = AuthorityId },
-            () => ReadDeclaredAsync(dataAccess),
+            () => ReadDeclaredAsync(reads),
             contract => Document((JsonObject)contract.DeepClone()));
 
-    private static async Task<JsonObject> ReadDeclaredAsync(DataAccess dataAccess)
+    private static async Task<JsonObject> ReadDeclaredAsync(DeclaredReads reads)
     {
-        var result = await dataAccess.ReadAsync(ReadId, new JsonObject { ["authorityId"] = AuthorityId },
+        var result = await reads.ReadAsync(ReadId, new JsonObject { ["authorityId"] = AuthorityId },
             new JsonObject { ["retainObjects"] = false, ["rowLimit"] = 10 });
         var record = (result["recordsets"] as JsonArray)?[0]?[0] as JsonObject
             ?? throw new InvalidOperationException("CLI_INVOCATION_CONTRACT_NOT_DECLARED:" + AuthorityId);
         JsonNode? document;
-        try { document = JsonNode.Parse(Encoding.UTF8.GetString(DataAccessAuthority.ContentBytes(record["content_bytes"]))); }
+        try { document = JsonNode.Parse(Encoding.UTF8.GetString(DeclaredReads.ContentBytes(record["content_bytes"]))); }
         catch (JsonException) { throw new InvalidOperationException("CLI_INVOCATION_CONTRACT_MALFORMED:" + AuthorityId); }
         return Document(document);
     }

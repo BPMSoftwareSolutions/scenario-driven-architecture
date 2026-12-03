@@ -3,16 +3,16 @@ using System.Text.Json.Nodes;
 namespace ScenarioKernel.Adapters.Graph;
 
 /// <summary>
-/// The governed write execution class: a declared change envelope resolves,
-/// admits and executes through the host's writer-identity transaction and
-/// returns the mutation receipt (admitted before-state, post-write recordsets).
+/// A declared change as one generic provider operation: the {operation, input}
+/// envelope goes to the host's provider and the provider's result envelope
+/// comes back unchanged (host-session port S4).
 /// </summary>
 public delegate ValueTask<JsonObject?> DeclaredChangeExecution(JsonObject change, CancellationToken cancellationToken);
 
 /// <summary>
 /// The declared-read port's pass-through (rule D9): the same
-/// declared-read-request.v1 answered by the kernel's built-in reads on the
-/// delivery's own session, pin and impersonation.
+/// declared-read-request.v1 answered by a built-in read the host supplies. The
+/// kernel serves none of its own, so the member is bound only by a host.
 /// </summary>
 public delegate Task<JsonObject> BuiltInDeclaredRead(JsonObject request);
 

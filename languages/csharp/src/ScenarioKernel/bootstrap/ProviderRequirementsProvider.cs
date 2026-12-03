@@ -8,7 +8,7 @@ namespace ScenarioKernel.Bootstrap;
 /// <c>sda-kernel-provider-requirements.v1</c> (provider requirements Q1): what a
 /// capability's plan binds, answered before anything executes it. The named
 /// capability compiles through the declared graph runner on the carrier's own
-/// session, generation and pin, and stops at the compiled plan as the
+/// declared reads, generation and pin, and stops at the compiled plan as the
 /// compile-only verb does, so no cell runs and no effect happens. Its overlay is
 /// realized with the rules a delivery realizes it with: the runner's execution
 /// configuration, read and not invoked, and the registry's rules (D15). Each
@@ -32,13 +32,13 @@ public static class ProviderRequirementsProvider
     {
         var capabilityId = request["capabilityId"]!.GetValue<string>();
         var namespaceId = request["namespaceId"]?.GetValue<string>();
-        var delivery = await DeliveryRead.ReadExecutionDeliveryAsync(carrier.DataAccess, cancellationToken);
+        var delivery = await DeliveryRead.ReadExecutionDeliveryAsync(carrier.Reads, cancellationToken);
         var target = carrier.DeliveryTarget ?? delivery["defaultTarget"]?.GetValue<string>();
         var selection = new JsonObject { ["capabilityId"] = capabilityId };
         if (target is not null) selection["target"] = target;
         if (namespaceId is not null) selection["namespaceId"] = namespaceId;
         var bundle = await AuthorityRead.ReadAuthorityAsync(
-            carrier.DataAccess, selection, retainObjects: false, documents: false,
+            carrier.Reads, selection, retainObjects: false, documents: false,
             mechanics: carrier.Mechanics, cancellationToken: cancellationToken);
         if ((bundle.Authority["recordsets"] as JsonArray)?[0] is not JsonArray { Count: > 0 })
             throw new InvalidOperationException("CAPABILITY_NOT_FOUND");
@@ -49,12 +49,10 @@ public static class ProviderRequirementsProvider
         var compiling = new CarrierContext
         {
             SdaRoot = carrier.SdaRoot,
-            DataAccess = carrier.DataAccess,
+            Reads = carrier.Reads,
             DeliveryTarget = target,
             Host = carrier.Host,
             Mechanics = bundle.Mechanics,
-            ReadQuery = carrier.ReadQuery,
-            SessionEvidence = carrier.SessionEvidence,
             CredentialStoreRealizationId = carrier.CredentialStoreRealizationId,
             VaultLocatorBindings = carrier.VaultLocatorBindings,
             ProviderAuthorityPath = carrier.ProviderAuthorityPath,
