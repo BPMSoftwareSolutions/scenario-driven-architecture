@@ -279,6 +279,30 @@
           "path": "context"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-execution-declared-providers.v1",
+      "effectClassification": "observation",
+      "providerModule": "runtimes/node/semantic-execution-graph-execution-provider.mjs",
+      "providerExport": "executeSemanticExecutionGraph",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration.node"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "object": {
+            "sdaRoot": {
+              "literal": ".",
+              "encoding": "path"
+            }
+          }
+        }
+      ]
     }
   ]
 }

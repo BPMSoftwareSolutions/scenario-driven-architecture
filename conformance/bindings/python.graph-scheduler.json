@@ -274,6 +274,30 @@
           "path": "context"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-graph-execution-declared-providers.v1",
+      "effectClassification": "observation",
+      "providerModule": "scenario_kernel.adapters.semantic_execution_graph_execution_provider",
+      "providerExport": "execute_semantic_execution_graph",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "configuration.python"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "object": {
+            "sdaRoot": {
+              "literal": ".",
+              "encoding": "path"
+            }
+          }
+        }
+      ]
     }
   ]
 }
