@@ -18,6 +18,7 @@ type ScenarioKernel struct {
 	executor          execution.SemanticExecutor
 	dispositions      execution.DispositionResolver
 	observer          execution.ExecutionObserver
+	now               func() time.Time
 }
 
 func New(
@@ -27,7 +28,16 @@ func New(
 	dispositions execution.DispositionResolver,
 	observer execution.ExecutionObserver,
 ) *ScenarioKernel {
-	return &ScenarioKernel{contracts, authorityResolver, executor, dispositions, observer}
+	return &ScenarioKernel{contracts, authorityResolver, executor, dispositions, observer, time.Now}
+}
+
+// WithClock answers the kernel reading every observation's instant from the
+// host's clock; a nil clock leaves the process's own wall clock (KV-006 debt).
+func (k *ScenarioKernel) WithClock(now func() time.Time) *ScenarioKernel {
+	if now != nil {
+		k.now = now
+	}
+	return k
 }
 
 func (k *ScenarioKernel) Execute(ctx context.Context, scenario generated.Scenario, options execution.ExecuteOptions) (generated.ScenarioExecution, error) {
@@ -97,6 +107,6 @@ func (k *ScenarioKernel) observe(scenario generated.Scenario, options execution.
 	k.observer.Observe(execution.ExecutionStepObservation{
 		ObservationType: "scenario-execution-observation.v1", ExecutionId: options.ExecutionId,
 		RootExecutionId: options.RootExecutionId, ParentExecutionId: options.ParentExecutionId,
-		ScenarioId: scenario.ScenarioId, StepId: stepId, Sequence: sequence, Status: status, ObservedAt: time.Now().UTC(),
+		ScenarioId: scenario.ScenarioId, StepId: stepId, Sequence: sequence, Status: status, ObservedAt: k.now().UTC(),
 	})
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"time"
 
 	"github.com/openai/scenario-driven-architecture/languages/go/execution"
 	"github.com/openai/scenario-driven-architecture/languages/go/generated"
@@ -34,16 +35,16 @@ var scenarioLeadingCode = regexp.MustCompile(`^[A-Z][A-Z0-9_]*`)
 // A contract reference crosses as {contractId, schemaId?, version?, digest?} and
 // an event as {eventId, executionAuthorityId, executionAuthorityVersion?,
 // executionAuthorityDigest?}: the members the scenario declares, nothing else.
-func ExecuteScenario(scenario, options any, admit func(any, any) (any, error), resolve func(any) (any, error), execute func(any, any) (any, error)) (any, error) {
-	return executeScenarioWith(scenario, options, admit, resolve, execute, func(ports scenarioPorts) scenarioExecutor {
-		return kernel.New(ports, ports, ports, kernel.CanonicalDispositionResolver{}, ports)
+func ExecuteScenario(scenario, options any, admit func(any, any) (any, error), resolve func(any) (any, error), execute func(any, any) (any, error), observe func(any), clock func() time.Time) (any, error) {
+	return executeScenarioWith(scenario, options, admit, resolve, execute, observe, func(ports scenarioPorts) scenarioExecutor {
+		return kernel.New(ports, ports, ports, kernel.CanonicalDispositionResolver{}, ports).WithClock(clock)
 	})
 }
 
 // ExecuteGeneratedScenario is ExecuteScenario through the projected kernel.
-func ExecuteGeneratedScenario(scenario, options any, admit func(any, any) (any, error), resolve func(any) (any, error), execute func(any, any) (any, error)) (any, error) {
-	return executeScenarioWith(scenario, options, admit, resolve, execute, func(ports scenarioPorts) scenarioExecutor {
-		return generatedexecution.New(ports, ports, ports, kernel.CanonicalDispositionResolver{}, ports)
+func ExecuteGeneratedScenario(scenario, options any, admit func(any, any) (any, error), resolve func(any) (any, error), execute func(any, any) (any, error), observe func(any), clock func() time.Time) (any, error) {
+	return executeScenarioWith(scenario, options, admit, resolve, execute, observe, func(ports scenarioPorts) scenarioExecutor {
+		return generatedexecution.New(ports, ports, ports, kernel.CanonicalDispositionResolver{}, ports).WithClock(clock)
 	})
 }
 
@@ -51,7 +52,7 @@ type scenarioExecutor interface {
 	Execute(context.Context, generated.Scenario, execution.ExecuteOptions) (generated.ScenarioExecution, error)
 }
 
-func executeScenarioWith(scenario, options any, admit func(any, any) (any, error), resolve func(any) (any, error), execute func(any, any) (any, error), kernelOf func(scenarioPorts) scenarioExecutor) (any, error) {
+func executeScenarioWith(scenario, options any, admit func(any, any) (any, error), resolve func(any) (any, error), execute func(any, any) (any, error), observe func(any), kernelOf func(scenarioPorts) scenarioExecutor) (any, error) {
 	var declared generated.Scenario
 	if err := scenarioDecode(scenario, &declared); err != nil {
 		return nil, fmt.Errorf("SCENARIO_NOT_DECLARED: %w", err)
@@ -64,7 +65,7 @@ func executeScenarioWith(scenario, options any, admit func(any, any) (any, error
 	if err := scenarioDecode(options, &declaredOptions); err != nil {
 		return nil, fmt.Errorf("SCENARIO_EXECUTION_OPTION_MISSING: %w", err)
 	}
-	result, err := kernelOf(scenarioPorts{admit, resolve, execute}).Execute(context.Background(), declared, execution.ExecuteOptions{
+	result, err := kernelOf(scenarioPorts{admit, resolve, execute, observe}).Execute(context.Background(), declared, execution.ExecuteOptions{
 		ExecutionId:       declaredOptions.ExecutionId,
 		RootExecutionId:   declaredOptions.RootExecutionId,
 		ParentExecutionId: declaredOptions.ParentExecutionId,
@@ -133,6 +134,7 @@ type scenarioPorts struct {
 	admit   func(any, any) (any, error)
 	resolve func(any) (any, error)
 	execute func(any, any) (any, error)
+	observe func(any)
 }
 
 func (p scenarioPorts) Admit(_ context.Context, contract generated.ContractReference, value any) (any, error) {
@@ -156,4 +158,25 @@ func (p scenarioPorts) Execute(_ context.Context, authority execution.ExecutionA
 	return p.execute(authority.Handler, admittedInput)
 }
 
-func (scenarioPorts) Observe(execution.ExecutionStepObservation) {}
+// Observe answers the host observer the observation as JSON: the members the
+// schema declares, observedAt in the canonical UTC millisecond form.
+func (p scenarioPorts) Observe(observation execution.ExecutionStepObservation) {
+	if p.observe == nil {
+		return
+	}
+	var parent any
+	if observation.ParentExecutionId != "" {
+		parent = observation.ParentExecutionId
+	}
+	p.observe(map[string]any{
+		"observationType":   observation.ObservationType,
+		"executionId":       observation.ExecutionId,
+		"rootExecutionId":   observation.RootExecutionId,
+		"parentExecutionId": parent,
+		"scenarioId":        observation.ScenarioId,
+		"stepId":            observation.StepId,
+		"sequence":          observation.Sequence,
+		"status":            string(observation.Status),
+		"observedAt":        observation.ObservedAt.UTC().Format("2006-01-02T15:04:05.000Z"),
+	})
+}

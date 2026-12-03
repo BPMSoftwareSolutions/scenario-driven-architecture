@@ -274,6 +274,15 @@ public final class KernelObservation {
         Set<String> selectedAltitudes,
         Map<String, String> planAltitudeByCellId,
         BooleanSupplier coversAllAltitudes,
+        Consumer<Map<String, Object>> observe) {
+        return createTestimonySink(selectedAltitudes, planAltitudeByCellId, coversAllAltitudes, observe, null);
+    }
+
+    /** The same sink reading the host's clock ({@code null}: the process's own wall clock, KV-006 debt). */
+    public static Consumer<Map<String, Object>> createTestimonySink(
+        Set<String> selectedAltitudes,
+        Map<String, String> planAltitudeByCellId,
+        BooleanSupplier coversAllAltitudes,
         Consumer<Map<String, Object>> observe,
         java.time.Clock clock) {
         return testimony -> {

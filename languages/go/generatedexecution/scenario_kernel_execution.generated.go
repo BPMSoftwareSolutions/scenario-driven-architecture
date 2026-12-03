@@ -4,6 +4,7 @@ package generatedexecution
 
 import (
 	"context"
+	"time"
 
 	"github.com/openai/scenario-driven-architecture/languages/go/execution"
 	"github.com/openai/scenario-driven-architecture/languages/go/generated"
@@ -21,6 +22,13 @@ func New(
 	observer execution.ExecutionObserver,
 ) *ScenarioKernelExecution {
 	return &ScenarioKernelExecution{inner: kernel.New(contracts, authorityResolver, executor, dispositions, observer)}
+}
+
+// WithClock answers the kernel reading every observation's instant from the
+// host's clock; a nil clock leaves the process's own wall clock (KV-006 debt).
+func (k *ScenarioKernelExecution) WithClock(now func() time.Time) *ScenarioKernelExecution {
+	k.inner.WithClock(now)
+	return k
 }
 
 func (k *ScenarioKernelExecution) Execute(ctx context.Context, scenario generated.Scenario, options execution.ExecuteOptions) (generated.ScenarioExecution, error) {

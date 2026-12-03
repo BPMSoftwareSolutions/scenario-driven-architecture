@@ -13,13 +13,6 @@
       "No producer-stamped fact carries the admitting host's stamps (runId, recordedAt, eventId) or the members the runtime does not hold (admissionRef, authorityRevision)."
     ]
   },
-  "comparison": {
-    "value": "json-value",
-    "refusal": "code",
-    "instants": [
-      "occurredAt"
-    ]
-  },
   "observe": [
     "disposition"
   ],
@@ -48,48 +41,9 @@
       "authorityRevision"
     ]
   },
-  "decisions": [
-    {
-      "id": "the-observer-is-the-delivery-s-sink",
-      "question": "deliverOnDeclaredReads took no observer and always minted its own root. How does a host receive the boot's facts?",
-      "ruling": "Every kernel's entry gained the same two optional trailing parameters, the delivery's observation sink and the root execution identity a nested child's delivery runs under (node deliverOnDeclaredReads, python deliver_on_declared_reads, csharp DeliverOnDeclaredReadsAsync, java deliverOnDeclaredReads); csharp, python and java thread the root through their carrier to the boot, as node's carrier already took it. The observer is a declared {observer}, and its emissions in order are the step's observed.",
-      "rationale": "The boot's facts are what a host receives on the observation channel; the entry is the host seam every kernel already shares."
-    },
-    {
-      "id": "instants-compare-by-form",
-      "question": "Every fact carries occurredAt, a reading of the kernel's own clock. How is it compared?",
-      "ruling": "By form (comparison.instants): it must be a well-formed RFC 3339 instant, whatever its value. observedAt is not projected.",
-      "rationale": "A wall-clock value is never compared; that the fact is stamped is the law."
-    },
-    {
-      "id": "emissions-are-projected",
-      "question": "The graph capture carries the whole compiled graph, and a phase carries its duration where the producer measures one. What of each emission is compared?",
-      "ruling": "Each emission is projected (observeEmissions) to its type, phase and status, kind, occurredAt, root, the graph's identity and digest, the admission's surface and classification, the correlation, the return fact's outcome members, the failure's phase, code, message and disposition, and the host's stamps. A member the record does not carry projects to null.",
-      "rationale": "The whole captured record is execution-graph-captured-record.v1's, the whole admission record root-admission-facts.v1's and the return fact's exact members execution-outcome-returned-fact.v1's; these vectors hold what the boot emits, in what order, under which root. A duration is a clock reading."
-    },
-    {
-      "id": "every-kernel-measures-the-same-phases",
-      "question": "csharp alone assembled its result under a delivery-finalization phase (and on the compile-only stop completed it without starting it), published failure testimony for a failed phase and stamped no occurredAt on its phases. Which is the law?",
-      "ruling": "The csharp lane's: node, python and java now assemble an invoked result under delivery-finalization (started before the evidence, completed before the return fact) and publish the failure testimony of a failed phase (each kernel gained the same record builder: node failureTestimonyRecord, python failure_testimony_record, java ExecutionFactEnvelope.failureTestimonyRecord), and csharp stamps its phases and no longer completes a finalization it never started on the stop.",
-      "rationale": "The shared kind mapping declares failure testimony a fact every sink admits, and the lane is the same lane in every kernel."
-    },
-    {
-      "id": "outcome-members-are-the-pure-suite-s",
-      "question": "The native cases resolved a scheduler-shaped outcome (contract, disposition, variant) through test mechanics or the authority-transformation port. How are the return fact's members held?",
-      "ruling": "The boot's seam calls the shared outcomeReturnedFact entry, whose members for every outcome shape are execution-outcome-returned-fact.v1's; these vectors hold the emission, its root and its absence. The compile runner's resolved state holds no contract, disposition or variant, so the emitted fact carries none.",
-      "rationale": "No assemble port resolves on every kernel's registry (node binds sda-authority-transformation-port.v1 for graph cells only and python declares none), and test mechanics are per-language modules; every check runs once."
-    },
-    {
-      "id": "the-correlation-capture-needs-the-host-channel",
-      "question": "A verified trusted context adds the correlation capture between the admission and the graph capture. Why is it not a vector here?",
-      "ruling": "It stays native in java and python: verifying the context needs the trusted channel's material, which the host supplies (java's Host, the process environment in csharp, node and python, KV-005), and the delivery entry carries no host channel. The correlation record and its order beside the admission are root-admission-facts.v1's, through the same entry the boot emits from.",
-      "rationale": "Credential custody is host-bound; the entry stays a declared-read seam."
-    }
-  ],
-  "documents": {
-    "contract": {
-      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
-    }
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
   },
   "configurations": {
     "compile-stop": {
@@ -195,7 +149,12 @@
             ]
           }
         }
-      ]
+      ],
+      "clock": {
+        "instants": [
+          "2026-01-01T00:00:00.000Z"
+        ]
+      }
     },
     "compile-runs": {
       "operations": {
@@ -297,7 +256,12 @@
             ]
           }
         }
-      ]
+      ],
+      "clock": {
+        "instants": [
+          "2026-01-01T00:00:00.000Z"
+        ]
+      }
     },
     "a-later-port-refuses": {
       "operations": {
@@ -399,9 +363,57 @@
             ]
           }
         }
-      ]
+      ],
+      "clock": {
+        "instants": [
+          "2026-01-01T00:00:00.000Z"
+        ]
+      }
     }
   },
+  "documents": {
+    "contract": {
+      "file": "kernel/contracts/cli/cli-invocation-contract.v1.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "the-observer-is-the-delivery-s-sink",
+      "question": "deliverOnDeclaredReads took no observer and always minted its own root. How does a host receive the boot's facts?",
+      "ruling": "Every kernel's entry gained the same two optional trailing parameters, the delivery's observation sink and the root execution identity a nested child's delivery runs under (node deliverOnDeclaredReads, python deliver_on_declared_reads, csharp DeliverOnDeclaredReadsAsync, java deliverOnDeclaredReads); csharp, python and java thread the root through their carrier to the boot, as node's carrier already took it. The observer is a declared {observer}, and its emissions in order are the step's observed.",
+      "rationale": "The boot's facts are what a host receives on the observation channel; the entry is the host seam every kernel already shares."
+    },
+    {
+      "id": "emissions-are-projected",
+      "question": "The graph capture carries the whole compiled graph, and a phase carries its duration where the producer measures one. What of each emission is compared?",
+      "ruling": "Each emission is projected (observeEmissions) to its type, phase and status, kind, occurredAt, root, the graph's identity and digest, the admission's surface and classification, the correlation, the return fact's outcome members, the failure's phase, code, message and disposition, and the host's stamps. A member the record does not carry projects to null.",
+      "rationale": "The whole captured record is execution-graph-captured-record.v1's, the whole admission record root-admission-facts.v1's and the return fact's exact members execution-outcome-returned-fact.v1's; these vectors hold what the boot emits, in what order, under which root. A duration is a clock reading."
+    },
+    {
+      "id": "every-kernel-measures-the-same-phases",
+      "question": "csharp alone assembled its result under a delivery-finalization phase (and on the compile-only stop completed it without starting it), published failure testimony for a failed phase and stamped no occurredAt on its phases. Which is the law?",
+      "ruling": "The csharp lane's: node, python and java now assemble an invoked result under delivery-finalization (started before the evidence, completed before the return fact) and publish the failure testimony of a failed phase (each kernel gained the same record builder: node failureTestimonyRecord, python failure_testimony_record, java ExecutionFactEnvelope.failureTestimonyRecord), and csharp stamps its phases and no longer completes a finalization it never started on the stop.",
+      "rationale": "The shared kind mapping declares failure testimony a fact every sink admits, and the lane is the same lane in every kernel."
+    },
+    {
+      "id": "outcome-members-are-the-pure-suite-s",
+      "question": "The native cases resolved a scheduler-shaped outcome (contract, disposition, variant) through test mechanics or the authority-transformation port. How are the return fact's members held?",
+      "ruling": "The boot's seam calls the shared outcomeReturnedFact entry, whose members for every outcome shape are execution-outcome-returned-fact.v1's; these vectors hold the emission, its root and its absence. The compile runner's resolved state holds no contract, disposition or variant, so the emitted fact carries none.",
+      "rationale": "No assemble port resolves on every kernel's registry (node binds sda-authority-transformation-port.v1 for graph cells only and python declares none), and test mechanics are per-language modules; every check runs once."
+    },
+    {
+      "id": "the-correlation-capture-needs-the-host-channel",
+      "question": "A verified trusted context adds the correlation capture between the admission and the graph capture. Why is it not a vector here?",
+      "ruling": "It stays native in java and python: verifying the context needs the trusted channel's material, which the host supplies (java's Host, the process environment in csharp, node and python, KV-005), and the delivery entry carries no host channel. The correlation record and its order beside the admission are root-admission-facts.v1's, through the same entry the boot emits from.",
+      "rationale": "Credential custody is host-bound; the entry stays a declared-read seam."
+    },
+    {
+      "id": "instants-are-the-host-clock-s",
+      "question": "Every emission carries occurredAt. Once the clock is a host provider (KV-006), what is compared?",
+      "ruling": "The value: the configuration declares the host clock's readings (a fixed reading, so the value does not depend on how often a kernel reads it), the binding passes it to the kernel's clock port, and occurredAt is that reading. The admitted suite compares by form only because each kernel reads its own wall clock today.",
+      "rationale": "An instant the host supplies is a value, not a form; comparing it is what makes the clock a host port."
+    }
+  ],
   "vectors": [
     {
       "vectorId": "a-root-compile-stop-emits-the-admission-before-the-graph-capture",
