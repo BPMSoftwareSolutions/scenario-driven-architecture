@@ -84,7 +84,8 @@
   },
   "summary": {
     "entries": 12,
-    "open": 12,
+    "open": 10,
+    "closed": 2,
     "confirmedViolations": 11,
     "ledgerIntegrityEntries": 1,
     "categories": [
@@ -106,27 +107,25 @@
     {
       "id": "KV-001",
       "category": "data-access-and-persistence",
-      "status": "OPEN",
+      "status": "CLOSED",
       "disposition": "MOVE_TO_HOST",
       "estateTaskId": "knc-data-access-and-persistence",
       "summary": "SDA implements data-access primitives, database sessions, persistence bindings, MySQL/JSON source providers and data-access authority inside the kernel runtime. ADR-0016 assigns all of this to the host/consumer. The resident sessions also report the estate's declared declaration generation (the reuse row's declaration_generation column) and carry the envelope's view of the resolver's declaration cache on the data access (docs/request-declaration-generation-cache.md); that reporting is interim surface inside these paths and moves to the host provider's result envelope at the boot conversion. The declaration cache modules themselves (DeclarationCache.cs, declaration-cache.mjs, declaration_cache.py) are resolver work, not KV-001.",
-      "paths": [
-        "languages/typescript/runtimes/node/request-named-capability-invocation-provider.mjs",
-        "languages/python/src/scenario_kernel/platform/request_named_capability_invocation_provider.py",
-        "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_declared_change_provider.py"
-      ],
+      "paths": [],
       "lawRefs": [
         "ADR-0016",
         "ADR-0017",
         "ADR-0018"
       ],
       "exitCriteria": "No data-access primitive, database session, persistence binding or MySQL/JSON source provider exists in SDA runtime code; all three language suites resolve data access through a host/consumer provider module; conformance covers the generic resolver path and refusal envelopes.",
-      "notes": "2026-12-02 boot conversion, first part: the delivery's session is the host provider bound to sda-kernel-host-session-port.v1 (kernel/semantic-authority/execution/host-session-port.semantic-authority.json, host-session-request/result.v1); every kernel embodies the generic resident loop over it, the generic declared-change dispatch and the boot's refusal of the data-access members (suites boot-authority-host-read, resident-session-envelopes, declared-change-host-provider). java's ResidentDelivery.java holds no SQL ground (a slot over the declared-read port) and leaves this list. Still open: rewiring the entries, command carriers, invocation boots and request-named provider of csharp, node and python from the SQL session to the host session, and deleting the paths above with their native tests."
+      "notes": "2026-12-02 boot conversion, first part: the delivery's session is the host provider bound to sda-kernel-host-session-port.v1 (kernel/semantic-authority/execution/host-session-port.semantic-authority.json, host-session-request/result.v1); every kernel embodies the generic resident loop over it, the generic declared-change dispatch and the boot's refusal of the data-access members (suites boot-authority-host-read, resident-session-envelopes, declared-change-host-provider). java's ResidentDelivery.java holds no SQL ground (a slot over the declared-read port) and leaves this list. Done 2026-12-02: rewired the entries, command carriers, invocation boots and request-named provider of csharp, node and python from the SQL session to the host session, and the paths and native tests deleted.",
+      "closedAt": "2026-12-02",
+      "closure": "Every kernel resolves its delivery's reads and changes through the host-session port, the declared-change adapters are one generic dispatch, and no SQL session, data access, connection or data source remains in runtime code (node's mssql and mysql2 package dependencies remain only because the lock cannot be regenerated here)."
     },
     {
       "id": "KV-002",
       "category": "persistence-authority",
-      "status": "OPEN",
+      "status": "CLOSED",
       "disposition": "MOVE_TO_HOST",
       "estateTaskId": "knc-persistence-authority",
       "summary": "SDA carries a persistence-provider authority and per-language data-access authority schemas. These are data, but they authorize a kernel data-access concern that ADR-0016 places with the host/consumer.",
@@ -135,7 +134,9 @@
         "ADR-0016",
         "ADR-0018"
       ],
-      "exitCriteria": "Persistence authority and data-access authority schemas are owned by the host/consumer; SDA retains only the generic provider-profile schema and generic resolver contracts."
+      "exitCriteria": "Persistence authority and data-access authority schemas are owned by the host/consumer; SDA retains only the generic provider-profile schema and generic resolver contracts.",
+      "closedAt": "2026-12-02",
+      "closure": "No persistence or data-access authority schema remains in SDA; the entry holds no paths."
     },
     {
       "id": "KV-003",
