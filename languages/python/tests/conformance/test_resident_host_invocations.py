@@ -285,11 +285,11 @@ def test_a_one_shot_delivery_that_declares_crossings_is_refused_before_it_runs()
                 "request": {"object": "capability", "verb": "invoke", "subject": "x",
                             "crossings": [{"capabilityId": "x", "language": _OTHER}]}}
     with pytest.raises(RuntimeError, match="^HOST_INVOCATION_NOT_BOUND$"):
-        bootstrap_entry._execute_kernel_command_in_session(
+        bootstrap_entry._execute_kernel_command_on_host(
             envelope,
             boot_configuration=None,  # type: ignore[arg-type]
-            session=None,  # type: ignore[arg-type]
-            session_evidence=None,  # type: ignore[arg-type]
+            host=None,  # type: ignore[arg-type]
+            session=None,
         )
 
 

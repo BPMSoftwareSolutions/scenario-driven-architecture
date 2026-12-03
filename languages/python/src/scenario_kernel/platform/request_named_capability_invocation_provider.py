@@ -3,8 +3,8 @@
 The target is named by the carrier at the declared ``capabilityIdPath``; the
 target's request at the declared ``requestPath`` executes through the same entry
 path a direct invocation uses: its declared input mapping, its authority read,
-its compiled graph and its scheduled cells, under the caller's pinned read
-session and governed effect seams. A carrier that owns no such session keeps the
+its compiled graph and its scheduled cells, on the caller's declared reads and
+governed effect seams. A carrier that holds no invocation boot keeps the
 declared-operations route. The returned value is the declared invocation
 envelope: the named identity at the declared path, the canonical kernel
 disposition, and the nested outcome at the declared ``resultPath``. No
@@ -181,10 +181,13 @@ def _invoke(
         except Exception:  # noqa: BLE001 - observation is not execution authority
             pass
     nested_chain = (*invocation_chain, capability_id)
-    read_query = host.get("readQuery")
-    data_access = host.get("dataAccess")
-    session_evidence = host.get("sessionEvidence")
-    if callable(read_query) and data_access is not None and session_evidence is not None:
+    reads = host.get("declaredReads")
+    if reads is None:
+        # A carrier with no reads reads through an unbound port (D17).
+        from scenario_kernel.kernel.bootstrap.declared_read_port import create_declared_reads
+
+        reads = create_declared_reads(provider=None)
+    if host.get("effectContext") is not None:
         # The declared request is the target's own CLI input: the direct entry
         # path binds it through the target's declared input mapping and reads,
         # compiles and executes the target's graph, so every mechanic resolves
@@ -225,10 +228,8 @@ def _invoke(
             )
         delivery = invoke_declared_capability_in_session(
             request=request,
-            read_query=read_query,
-            data_access=data_access,
+            reads=reads,
             sda_root=host.get("sdaRoot"),
-            session_evidence=session_evidence,
             invocation_chain=nested_chain,
             output_context={"json": True},
             on_observation=host.get("onObservation") if callable(host.get("onObservation")) else None,
@@ -239,9 +240,9 @@ def _invoke(
         )
         outcome = scenario_output(delivery.get("outcome") if isinstance(delivery, Mapping) else None)
     else:
-        # The declared-operations route: a carrier that owns no pinned read
-        # session re-enters the declared-operations carrier with the extended
-        # chain, exactly as the direct entry path would.
+        # The declared-operations route: a carrier that holds no invocation boot
+        # re-enters the declared-operations carrier with the extended chain, on
+        # the same reads.
         from scenario_kernel.kernel.bootstrap.declared_operation_carrier import CarrierContext, execute_declared_capability
 
         request_value = supplied_request if supplied_request is not None else input_value
@@ -249,12 +250,12 @@ def _invoke(
         # so every port its operations invoke carries it (D18).
         nested_host = {
             key: host[key]
-            for key in ("readQuery", "effects", "effectContext", "resolveDeclaredApplication", "deliveryLifetime")
+            for key in ("effects", "effectContext", "resolveDeclaredApplication", "deliveryLifetime")
             if key in host
         }
         nested = CarrierContext(
             sda_root=host.get("sdaRoot"),
-            data_access=data_access,
+            reads=reads,
             delivery_target=host.get("deliveryTarget"),
             host=nested_host,
             invocation_chain=nested_chain,
@@ -325,8 +326,8 @@ def invoke_configured_capability(
 
     The binding's configuration carries the target capability's graph source as
     data, and the target runs with the input as its own through the declared
-    graph runner every delivery runs through, read on the context's data access. Bound at the
-    declared-read port, that data access is the delivery's without the port, so
+    graph runner every delivery runs through, read on the context's declared reads. Bound at the
+    declared-read port, those reads are the delivery's without the port, so
     none of the target's own reads reach the port. A configuration that also
     carries the runner's graph source (``runnerGraphSource``) runs through that
     runner, which is never read, and reads no execution delivery: the
@@ -350,10 +351,10 @@ def invoke_configured_capability(
     from scenario_kernel.kernel.bootstrap.delivery_lifetime import DELIVERY_LIFETIME_MEMBER
     from scenario_kernel.kernel.bootstrap.delivery_read import read_execution_delivery
 
-    data_access = context["dataAccess"]
+    reads = context["declaredReads"]
     carrier = CarrierContext(
         sda_root=context.get("sdaRoot"),
-        data_access=data_access,
+        reads=reads,
         host={"builtInRead": context.get("builtInRead"), "sdaRoot": context.get("sdaRoot")},
         provider_authority_path=context.get("providerAuthorityPath"),
     )
@@ -362,7 +363,7 @@ def invoke_configured_capability(
     if lifetime is not None:
         carrier.host[DELIVERY_LIFETIME_MEMBER] = lifetime
     if runner is None:
-        carrier.delivery_target = read_execution_delivery(data_access)["defaultTarget"]
+        carrier.delivery_target = read_execution_delivery(reads)["defaultTarget"]
     else:
         carry_authority(carrier, DECLARED_GRAPH_RUNNER, copy.deepcopy(dict(runner)))
     graph_source = {**copy.deepcopy(dict(declared)), "input": copy.deepcopy(input_value)}

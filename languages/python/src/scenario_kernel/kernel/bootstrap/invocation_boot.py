@@ -1,8 +1,8 @@
 """The Python bootstrap entry: one end-to-end invocation of a declared capability.
 
-It owns the boot's irreducible mechanics -- runtime configuration read, database
-connection, one pinned read session, the declared authority reads, and the
-carrier that resolves the declared operations to platform mechanics. The
+It owns the boot's irreducible mechanics -- the declared authority reads the
+host's providers answer, and the carrier that resolves the declared operations
+to platform mechanics. The
 declared meaning lives in rows; this function chooses none of it.
 """
 
@@ -28,9 +28,7 @@ from .mechanic_registry import read_python_mechanic_registry, resolve_effect_por
 
 from .authority_read import AuthorityBundle, authorities_since, read_authority
 from .credential_realization import create_platform_credential_store_realization
-from .data_access import DataAccess, content_bytes, create_data_access
-from .database_connect_boundary import connection_string, create_database_connect_boundary
-from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
+from .declared_read_port import DeclaredReads, content_bytes
 from .declared_operation_carrier import DECLARED_GRAPH_RUNNER, CarrierContext, execute_declared_capability
 from .delivery_read import read_execution_delivery
 from .observation import (
@@ -55,12 +53,12 @@ PROJECTED_APPLICATION_DOCUMENT_READ_ID = "projected-application-document"
 
 
 def create_declared_application_resolver(
-    data_access: DataAccess,
+    reads: DeclaredReads,
 ) -> Callable[[str, str], dict[str, object] | None]:
     """The host seam the projected capability invocation port resolves through."""
 
     def resolve(reference: str, digest: str) -> dict[str, object] | None:
-        result = data_access.read(
+        result = reads.read(
             PROJECTED_APPLICATION_DOCUMENT_READ_ID,
             {"ref": reference, "digest": digest},
             {"rowLimit": 1},
@@ -442,26 +440,24 @@ def execution_outcome_returned_record(
 def invoke_declared_capability_in_session(
     *,
     request: Mapping[str, Any],
-    read_query: Callable[..., dict[str, Any]],
-    data_access: DataAccess,
+    reads: DeclaredReads,
     sda_root: Path,
-    session_evidence: ReadSessionEvidence,
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
     on_testimony: Callable[[Mapping[str, Any]], None] | None = None,
     on_plan: Callable[[Mapping[str, Any]], None] | None = None,
     stop_when_state_member: str | None = None,
     output_context: Mapping[str, Any] | None = None,
     invocation_chain: tuple[str, ...] | None = None,
-    execute_declared_change: Callable[..., Mapping[str, Any]] | None = None,
+    declared_change: Callable[[Mapping[str, Any], Mapping[str, Any]], object] | None = None,
     root_execution_id: str | None = None,
     vault_locator_bindings: Mapping[str, str] | None = None,
     provider_authority_path: object = None,
     clock: Callable[[], str] | None = None,
 ) -> dict[str, Any]:
-    """One invocation after the ground has opened its pinned read session."""
+    """One invocation on the delivery's declared reads."""
 
     stamp_fact: Callable[[Mapping[str, Any]], dict[str, Any]] = lambda fact: stamp_execution_fact(fact, clock)
-    authorities_from = len(data_access.assembled_authorities)
+    authorities_from = len(reads.assembled_authorities)
     timings: dict[str, Any] = {"unit": "milliseconds", "queries": {}}
 
     def observe(value: Mapping[str, Any]) -> None:
@@ -491,7 +487,7 @@ def invoke_declared_capability_in_session(
             timings[name] = (time.perf_counter() - started) * 1000.0
             return value
 
-    delivery = measure("readExecutionDelivery", lambda: read_execution_delivery(data_access))
+    delivery = measure("readExecutionDelivery", lambda: read_execution_delivery(reads))
     selection: dict[str, Any] = {"capabilityId": request.get("subject"), "target": delivery["defaultTarget"]}
     request_scenario_id = request.get("scenarioId") or request.get("scenario")
     if request_scenario_id is not None:
@@ -500,7 +496,7 @@ def invoke_declared_capability_in_session(
         selection["namespaceId"] = request["namespace"]
     bundle = measure(
         "readAuthority",
-        lambda: read_authority(data_access, selection, retain_objects=False, documents=False,
+        lambda: read_authority(reads, selection, retain_objects=False, documents=False,
                                timings=timings["queries"]),
     )
     cli = read_cli_configuration(bundle)
@@ -660,19 +656,13 @@ def invoke_declared_capability_in_session(
     # context, state, results or evidence.
     effect_context = create_governed_effect_context({"vaultLocatorBindings": vault_locator_bindings or {}})
     effect_context.credential_store_realization = create_platform_credential_store_realization()
-    if execute_declared_change is None:
-        from .declared_change_runner import create_declared_change_runner
-
-        execute_declared_change = create_declared_change_runner()
     host = {
-        "readQuery": read_query,
         "effects": resolve_effect_ports(sda_root, provider_authority_path),
         "effectContext": effect_context,
-        "resolveDeclaredApplication": create_declared_application_resolver(data_access),
-        "sessionEvidence": session_evidence,
-        "dataAccess": data_access,
+        "resolveDeclaredApplication": create_declared_application_resolver(reads),
+        "declaredReads": reads,
         "providerAuthorityPath": provider_authority_path,
-        "executeDeclaredChange": execute_declared_change,
+        "declaredChange": declared_change,
     }
     testimony_sink = on_testimony
     if observing and selected_altitudes is not None:
@@ -690,7 +680,7 @@ def invoke_declared_capability_in_session(
         stop_when = lambda state: isinstance(state, Mapping) and isinstance(state.get(stop_member), Mapping)
     context = CarrierContext(
         sda_root=sda_root,
-        data_access=data_access,
+        reads=reads,
         delivery_target=delivery["defaultTarget"],
         on_state=capture,
         on_testimony=testimony_sink,
@@ -736,7 +726,7 @@ def invoke_declared_capability_in_session(
     if observing and output_experience["materialize"]["observationProjection"]:
         with span("observation-projection"):
             projection_bundle = read_authority(
-                data_access, {"capabilityId": "read-observation-projection"}, retain_objects=False, documents=False
+                reads, {"capabilityId": "read-observation-projection"}, retain_objects=False, documents=False
             )
             projection_source: dict[str, Any] = copy.deepcopy(dict(projection_bundle.graph_source))
             projection_plan = captured.get("plan") if isinstance(captured.get("plan"), Mapping) else {}
@@ -763,11 +753,10 @@ def invoke_declared_capability_in_session(
             }
             projection_context = CarrierContext(
                 sda_root=sda_root,
-                data_access=data_access,
+                reads=reads,
                 host={
-                "readQuery": read_query,
         "effects": resolve_effect_ports(sda_root, provider_authority_path),
-                "resolveDeclaredApplication": create_declared_application_resolver(data_access),
+                "resolveDeclaredApplication": create_declared_application_resolver(reads),
             },
                 mechanics=projection_bundle.mechanics,
                 provider_authority_path=provider_authority_path,
@@ -819,8 +808,7 @@ def invoke_declared_capability_in_session(
         "snapshotId": bundle.authority.get("snapshotId"),
         "projectionDigest": bundle.authority.get("projectionDigest"),
         "viewDefinitionDigest": bundle.authority.get("viewDefinitionDigest"),
-        "authorities": authorities_since(data_access, authorities_from),
-        "readSession": session_evidence.as_dict(),
+        "authorities": authorities_since(reads, authorities_from),
     }
     graph_identity = _graph_identity(plan, captured.get("execution_configuration"),
                                      read_python_mechanic_registry(sda_root, provider_authority_path))
@@ -899,70 +887,3 @@ def _graph_identity(plan: object, execution_configuration: object, registry: Map
     if isinstance(overlay, Mapping):
         identity["realizedGraphDigest"] = realized_graph_digest(canonical, overlay)
     return identity
-
-
-def invoke_declared_capability(
-    request: Mapping[str, Any],
-    *,
-    boot_configuration: KernelBootConfiguration,
-    connect: Callable[[], Any] | None = None,
-) -> dict[str, Any]:
-    """One end-to-end invocation of a declared capability on the kernel ground."""
-
-    if connect is None:
-        connect = create_database_connect_boundary(
-            connection_string_value=connection_string(boot_configuration),
-            connection_name=boot_configuration.connection_credential_reference,
-            request_timeout_ms=boot_configuration.request_timeout_ms,
-        )
-    setup_time = time.perf_counter() * 1000.0
-    with with_database_read_session(
-        connect=connect,
-        query_row_limit=boot_configuration.query_row_limit,
-        request_timeout_ms=boot_configuration.request_timeout_ms,
-    ) as (session, session_evidence):
-        read_query = counting_query(session, session_evidence)
-        # The provider the host binds to the declared-read port serves the
-        # invocation's declared reads (D1).
-        from .declared_read_port import resolve_declared_read_port
-
-        data_access = create_data_access(
-            query=read_query, authority=session.authority,
-            declared_read=resolve_declared_read_port(boot_configuration),
-        )
-        from .declared_change_runner import create_declared_change_runner
-
-        try:
-            result = invoke_declared_capability_in_session(
-                request=request,
-                read_query=read_query,
-                data_access=data_access,
-                sda_root=boot_configuration.sda_root,
-                session_evidence=session_evidence,
-                execute_declared_change=create_declared_change_runner(boot_configuration=boot_configuration),
-                vault_locator_bindings=boot_configuration.credential_vault.locator_bindings,
-                provider_authority_path=boot_configuration.provider_authority_path,
-            )
-        finally:
-            # The invocation ends after its last read, whatever its disposition (D18).
-            data_access.end()
-    outcome = result.get("outcome")
-    if isinstance(outcome, dict):
-        evidence = outcome.get("evidence")
-        if isinstance(evidence, dict):
-            evidence["readSession"] = session_evidence.as_dict()
-            evidence["declarations"] = data_access.declarations.as_dict()
-            timings = evidence.get("timings")
-            if isinstance(timings, dict):
-                timings["processSetup"] = setup_time
-                timings["processTotal"] = time.perf_counter() * 1000.0
-            evidence["process"] = {"childCalls": []}
-    return result
-
-
-def counting_query(session: ReadQuerySession, evidence: ReadSessionEvidence) -> Callable[..., dict[str, Any]]:
-    def read(statement: str, options: Mapping[str, object] | None = None) -> dict[str, Any]:
-        evidence.queries += 1
-        return session(statement, options)
-
-    return read

@@ -35,7 +35,7 @@ from scenario_kernel.kernel.bootstrap.observation_channel import (
     ObservationChannel,
     ObservationSinks,
 )
-from scenario_kernel.kernel.bootstrap.resident_session import ResidentSessionFatal
+from scenario_kernel.kernel.bootstrap.host_session import ResidentSessionFatal
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 CORPUS = json.loads(
@@ -169,7 +169,7 @@ def _run_deliveries(
     vector: dict[str, Any], channel: ObservationChannel, process_observation: bool, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[int, list[str]]:
     steps = vector["envelopes"]
-    monkeypatch.setattr(bootstrap_entry, "_execute_kernel_command_in_session", _planned_executor(steps))
+    monkeypatch.setattr(bootstrap_entry, "_execute_kernel_command_on_host", _planned_executor(steps))
 
     def machine_line(value: Any) -> str:
         return "SFX_OBSERVATION " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n"
@@ -253,10 +253,9 @@ def test_channel_vectors_never_wait_on_a_stalled_writer(
 
 def test_only_a_sampled_delivery_resolves_the_telemetry_authority(monkeypatch: pytest.MonkeyPatch) -> None:
     resolutions: list[str] = []
-    monkeypatch.setattr(bootstrap_entry, "counting_query", lambda session, evidence: None)
     monkeypatch.setattr(
         bootstrap_entry,
-        "create_data_access",
+        "create_declared_reads",
         lambda **_: SimpleNamespace(declarations=SimpleNamespace(as_dict=lambda: {}), end=lambda: None),
     )
     monkeypatch.setattr(
@@ -276,11 +275,11 @@ def test_only_a_sampled_delivery_resolves_the_telemetry_authority(monkeypatch: p
             process_sink=lambda value: True,
             channel=TAKE_EVERYTHING,
         )
-        bootstrap_entry._execute_kernel_command_in_session(
+        bootstrap_entry._execute_kernel_command_on_host(
             envelope,
             boot_configuration=SimpleNamespace(sda_root=REPOSITORY_ROOT, provider_authority_path=None),  # type: ignore[arg-type]
-            session=SimpleNamespace(authority={}, declarations=None),  # type: ignore[arg-type]
-            session_evidence=bootstrap_entry.ReadSessionEvidence(),
+            host=None,  # type: ignore[arg-type]
+            session=None,
             on_observation=decision.observe,
             declared_telemetry=decision.sampled,
         )

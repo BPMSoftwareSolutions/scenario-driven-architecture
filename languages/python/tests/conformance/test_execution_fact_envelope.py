@@ -27,8 +27,7 @@ from typing import Any
 import pytest
 
 from scenario_kernel.kernel.bootstrap import declared_operation_carrier
-from scenario_kernel.kernel.bootstrap.data_access import DataAccess
-from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
+from scenario_kernel.kernel.bootstrap.declared_read_port import DeclaredReads
 from scenario_kernel.kernel.bootstrap.invocation_boot import (
     execution_correlation_capture_record,
     execution_ingress_capture_record,
@@ -92,7 +91,7 @@ def _nested_host(observed: list[dict[str, Any]]) -> dict[str, Any]:
 
     return {
         "sdaRoot": REPOSITORY_ROOT,
-        "dataAccess": DataAccess(authority={"reads": []}, read=read),
+        "declaredReads": DeclaredReads(read=read),
         "invocationChain": (),
         "onObservation": observed.append,
     }
@@ -210,7 +209,7 @@ _DECLARED_GRAPH_SOURCE: dict[str, Any] = {
 }
 
 
-def _graph_data_access() -> DataAccess:
+def _graph_data_access() -> DeclaredReads:
     def read(
         read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None
     ) -> object:
@@ -247,7 +246,7 @@ def _graph_data_access() -> DataAccess:
             }
         return {"recordsets": [[]], **_SESSION_IDENTITY}
 
-    return DataAccess(authority={}, read=read)
+    return DeclaredReads(read=read)
 
 
 def _observed_boot_facts(
@@ -280,10 +279,8 @@ def _observed_boot_facts(
         request=request
         if request is not None
         else {"object": "capability", "verb": "invoke", "subject": "say-hello-world"},
-        read_query=lambda statement, options=None: {},
-        data_access=_graph_data_access(),
+        reads=_graph_data_access(),
         sda_root=REPOSITORY_ROOT,
-        session_evidence=ReadSessionEvidence(),
         on_observation=observed.append,
         stop_when_state_member="canonicalGraph",
         root_execution_id=root_execution_id,
@@ -563,10 +560,8 @@ def _observed_invocation_facts(
     monkeypatch.setattr(declared_operation_carrier, "resolve_scheduler_providers", scheduler_providers)
     invoke_declared_capability_in_session(
         request={"object": "capability", "verb": "invoke", "subject": "say-hello-world"},
-        read_query=lambda statement, options=None: {},
-        data_access=_graph_data_access(),
+        reads=_graph_data_access(),
         sda_root=REPOSITORY_ROOT,
-        session_evidence=ReadSessionEvidence(),
         on_observation=facts.append,
         root_execution_id=root_execution_id,
         output_context={"json": True},

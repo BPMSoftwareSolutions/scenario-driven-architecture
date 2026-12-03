@@ -35,11 +35,9 @@ def _admit_boot_file(declared: object) -> None:
     if not _matches_schema(schema, declared):
         raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
 
-DEFAULT_CONNECTION_CREDENTIAL_REFERENCE = "DB_CONNECTION_STRING"
 DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR = "%LOCALAPPDATA%\\sfx\\vault"
 DEFAULT_CREDENTIAL_VAULT_MAXIMUM_SECRET_BYTES = 8192
 DEFAULT_CREDENTIAL_STORE_REALIZATION_ID = "dpapi-credential-store-provider"
-DEFAULT_QUERY_ROW_LIMIT = 1000
 DEFAULT_REQUEST_TIMEOUT_MS = 600000
 
 RUNTIME_CONFIGURATION_TYPE = "sfx-database-memory-runtime.v1"
@@ -47,16 +45,11 @@ RUNTIME_CONFIGURATION_TYPE = "sfx-database-memory-runtime.v1"
 
 @dataclass(frozen=True)
 class KernelBootConfiguration:
-    """The boot's database ground: root, vault reference, read bounds."""
+    """The boot's ground: root, credential vault, delivery bounds."""
 
     sda_root: Path
-    connection_credential_reference: str
     credential_vault: CredentialVaultConfiguration
-    query_row_limit: int
     request_timeout_ms: int
-    # The governed declared-change execution class defaults to the proof mode
-    # (execute and roll back); an operator opts a host into durable installs.
-    declared_change_mode: str = "preflight"
     provider_authority_path: Path | None = None
     # The observation channel's queue bounds (rule S12); None keeps the
     # declared defaults.
@@ -127,9 +120,7 @@ def _credential_vault(declared: dict[str, object]) -> CredentialVaultConfigurati
 def read_kernel_boot_configuration() -> KernelBootConfiguration:
     return KernelBootConfiguration(
         sda_root=SDA_KERNEL_ROOT,
-        connection_credential_reference=DEFAULT_CONNECTION_CREDENTIAL_REFERENCE,
         credential_vault=_credential_vault({}),
-        query_row_limit=DEFAULT_QUERY_ROW_LIMIT,
         request_timeout_ms=DEFAULT_REQUEST_TIMEOUT_MS,
     )
 
@@ -151,20 +142,15 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
     if isinstance(sda_root, str):
         config = KernelBootConfiguration(
             sda_root=(config_file.parent / sda_root).resolve(),
-            connection_credential_reference=config.connection_credential_reference,
             credential_vault=config.credential_vault,
-            query_row_limit=config.query_row_limit,
             request_timeout_ms=config.request_timeout_ms,
             provider_authority_path=config.provider_authority_path,
         )
     request_timeout_ms = declared.get("requestTimeoutMs", config.request_timeout_ms)
     return KernelBootConfiguration(
         sda_root=config.sda_root,
-        connection_credential_reference=config.connection_credential_reference,
         credential_vault=_credential_vault(declared),
-        query_row_limit=config.query_row_limit,
         request_timeout_ms=request_timeout_ms,
-        declared_change_mode=config.declared_change_mode,
         provider_authority_path=(
             (config_file.parent / declared["providerAuthorityPath"]).resolve()
             if isinstance(declared.get("providerAuthorityPath"), str) and declared["providerAuthorityPath"]

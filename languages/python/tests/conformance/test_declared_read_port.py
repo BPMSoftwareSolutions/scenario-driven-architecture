@@ -29,11 +29,13 @@ from scenario_kernel.kernel.bootstrap import declared_operation_carrier
 from scenario_kernel.kernel.bootstrap import entry as bootstrap_entry
 from scenario_kernel.kernel.bootstrap.authority_read import authorities_since, read_authority
 from scenario_kernel.kernel.bootstrap.command_carrier import read_command_operations
-from scenario_kernel.kernel.bootstrap.data_access import create_data_access
 from scenario_kernel.kernel.bootstrap.declaration_cache import DeclarationCache, DeclarationEnvelope
-from scenario_kernel.kernel.bootstrap.database_read_session import ReadSessionEvidence
-from scenario_kernel.kernel.bootstrap import resident_session
-from scenario_kernel.kernel.bootstrap.declared_read_port import DECLARED_READ_PORT_ID, resolve_declared_read_port
+from scenario_kernel.kernel.bootstrap.declared_read_port import (
+    DECLARED_READ_PORT_ID,
+    create_declared_reads,
+    resolve_declared_read_port,
+)
+from scenario_kernel.kernel.bootstrap.host_session import HostSession
 from scenario_kernel.kernel.bootstrap.delivery_lifetime import DELIVERY_LIFETIME_MEMBER, DeliveryLifetime
 from scenario_kernel.kernel.bootstrap.delivery_read import read_execution_delivery
 from scenario_kernel.kernel.bootstrap.mechanic_registry import resolve_platform_binding
@@ -41,7 +43,6 @@ from scenario_kernel.kernel.bootstrap.runtime_configuration import KernelBootCon
 from scenario_kernel.platform.request_named_capability_invocation_provider import invoke_request_named_capability
 
 from .repository_paths import REPOSITORY_ROOT, declared_cli_invocation_contract
-from .test_kernel_resident_delivery import ENVELOPE, _authority, _FakeDatabase
 
 _SOURCES: dict[str, Any] = json.loads(
     (REPOSITORY_ROOT / "conformance" / "execution-graph" / "fixtures" / "graph-compilation.sources.json").read_text(
@@ -56,13 +57,6 @@ _ESTATE_PIN = {
     "snapshotId": "snapshot:declared-read-port",
     "projectionDigest": "sha256:" + "0" * 64,
     "viewDefinitionDigest": "sha256:" + "1" * 64,
-}
-_GROUND = {
-    "reads": [
-        {"readId": read_id, "sourceKind": "tsql", "statement": "SELECT " + read_id}
-        for read_id in ("provider-authority", "execution-delivery", "capability-authority",
-                        "capability-closure", "mechanic-definitions")
-    ]
 }
 _OPERATIONS = {
     "operations": {
@@ -147,8 +141,6 @@ def _estate_read(
 
 
 class _Estate:
-    authority: Mapping[str, Any] = _GROUND
-    declarations = None
 
     def __call__(self, statement: str, options: Mapping[str, object] | None = None) -> dict[str, Any]:
         return _estate_read(statement, options)
@@ -175,19 +167,29 @@ class _RecordingEstate(_Estate):
 
 
 class _BuiltInUnreachable:
-    authority: Mapping[str, Any] = _GROUND
-    declarations = None
 
     def __call__(self, statement: str, options: Mapping[str, object] | None = None) -> dict[str, Any]:
         raise AssertionError("BUILT_IN_SOURCE_REACHED:" + statement)
 
 
+def _provider_of(state: Callable[..., dict[str, Any]]) -> Callable[..., object]:
+    """The stub estate as a host session's read: a declared-read-request answered from its fixture rows."""
+
+    def read(request: Mapping[str, Any], context: object = None) -> object:
+        return state("SELECT " + str(request["readId"]), {"input": request.get("input")})
+
+    return read
+
+
 class _Session:
-    def __init__(self, state: object) -> None:
-        self.state = state
+    """A resident session over a stub host session whose reads the state answers."""
+
+    def __init__(self, state: Callable[..., dict[str, Any]]) -> None:
+        provider = _provider_of(state)
+        self.host = HostSession(lambda operation, session, input_value: provider(input_value) if operation == "read" else None)
 
     def run_envelope(self, envelope: Mapping[str, Any], *, execute: Callable[..., dict[str, Any]]) -> dict[str, Any]:
-        return execute(self.state, ReadSessionEvidence())
+        return execute("session", None)
 
     def close(self) -> None:
         pass
@@ -245,7 +247,7 @@ def _bind(
 def _pinned_source(requests: list[dict[str, Any]] | None = None) -> None:
     """The host's provider answers from its own source: the built-in declarations, under the host's pin."""
 
-    source = create_data_access(query=_Estate(), authority=_GROUND)
+    source = create_declared_reads(provider=None, session_provider=_provider_of(_Estate()))
 
     def answer(request: dict[str, Any], built_in_read: object = None) -> dict[str, Any]:
         if requests is not None:
@@ -299,8 +301,7 @@ def test_every_declared_read_of_a_delivery_reaches_the_bound_provider(bound: Ker
 
 def test_the_provider_identity_is_the_capability_authority_identity(bound: KernelBootConfiguration) -> None:
     _pinned_source()
-    served = create_data_access(query=_BuiltInUnreachable(), authority=_GROUND,
-                                declared_read=resolve_declared_read_port(bound))
+    served = create_declared_reads(provider=resolve_declared_read_port(bound), session_provider=_provider_of(_BuiltInUnreachable()))
 
     bundle = read_authority(served, {"capabilityId": _CAPABILITY_ID})
 
@@ -343,7 +344,7 @@ def test_a_provider_that_passes_every_read_through_serves_the_delivery_from_its_
 def test_a_provider_routes_each_read_to_its_bundle_or_through_the_delivery_session(
     bound: KernelBootConfiguration,
 ) -> None:
-    source = create_data_access(query=_Estate(), authority=_GROUND)
+    source = create_declared_reads(provider=None, session_provider=_provider_of(_Estate()))
 
     def route(request: dict[str, Any], built_in_read: Callable[[Mapping[str, Any]], object]) -> object:
         if request["readId"] == "execution-delivery":
@@ -353,7 +354,7 @@ def test_a_provider_routes_each_read_to_its_bundle_or_through_the_delivery_sessi
 
     builtins.__sda_declared_read_fixture__ = route  # type: ignore[attr-defined]
     session = _CountedEstate()
-    served = create_data_access(query=session, authority=_GROUND, declared_read=resolve_declared_read_port(bound))
+    served = create_declared_reads(provider=resolve_declared_read_port(bound), session_provider=_provider_of(session))
 
     delivery = served.read("execution-delivery", None, None)
     bundle = read_authority(served, {"capabilityId": _CAPABILITY_ID})
@@ -363,24 +364,13 @@ def test_a_provider_routes_each_read_to_its_bundle_or_through_the_delivery_sessi
     assert bundle.authority["snapshotId"] == _PIN
 
 
-def test_the_pass_through_serves_only_reads_the_delivery_declares(bound: KernelBootConfiguration) -> None:
-    builtins.__sda_declared_read_fixture__ = (  # type: ignore[attr-defined]
-        lambda request, built_in_read: built_in_read({"readId": "undeclared-read"})
-    )
-    served = create_data_access(query=_CountedEstate(), authority=_GROUND, declared_read=resolve_declared_read_port(bound))
-
-    with pytest.raises(RuntimeError, match="^DATA_ACCESS_READ_NOT_DECLARED:undeclared-read$"):
-        served.read("execution-delivery", None, None)
-
-
 def test_nothing_bound_resolves_no_provider() -> None:
     assert resolve_declared_read_port(read_kernel_boot_configuration()) is None
 
 
 def test_a_result_without_recordsets_is_refused(bound: KernelBootConfiguration) -> None:
     builtins.__sda_declared_read_fixture__ = lambda request, built_in_read: {"snapshotId": _PIN}  # type: ignore[attr-defined]
-    served = create_data_access(query=_BuiltInUnreachable(), authority=_GROUND,
-                                declared_read=resolve_declared_read_port(bound))
+    served = create_declared_reads(provider=resolve_declared_read_port(bound), session_provider=_provider_of(_BuiltInUnreachable()))
 
     with pytest.raises(RuntimeError, match="^DECLARED_READ_RESULT_INVALID:execution-delivery$"):
         served.read("execution-delivery", None, None)
@@ -391,8 +381,7 @@ def test_a_provider_failure_fails_the_read(bound: KernelBootConfiguration) -> No
         raise RuntimeError("HOST_READ_FAILED")
 
     builtins.__sda_declared_read_fixture__ = fail  # type: ignore[attr-defined]
-    served = create_data_access(query=_BuiltInUnreachable(), authority=_GROUND,
-                                declared_read=resolve_declared_read_port(bound))
+    served = create_declared_reads(provider=resolve_declared_read_port(bound), session_provider=_provider_of(_BuiltInUnreachable()))
 
     with pytest.raises(RuntimeError, match="^HOST_READ_FAILED$"):
         served.read("capability-authority", {"capabilityId": _CAPABILITY_ID}, None)
@@ -402,7 +391,7 @@ def _pin_owned(owned: str, reads: list[str] | None = None) -> None:
     """The host's routing (request section 6): one capability answered from its
     pinned source, every other read through the delivery's own session."""
 
-    source = create_data_access(query=_Estate(), authority=_GROUND)
+    source = create_declared_reads(provider=None, session_provider=_provider_of(_Estate()))
 
     def answer(request: dict[str, Any], built_in_read: Callable[[Mapping[str, Any]], object]) -> object:
         input_value = request.get("input")
@@ -441,7 +430,7 @@ def test_mechanics_stand_in_only_for_a_capability_of_the_same_source(bound: Kern
     # its authority identity; same-source mechanics still save the read.
     reads: list[str] = []
     _pin_owned(_CAPABILITY_ID, reads)
-    served = create_data_access(query=_CountedEstate(), authority=_GROUND, declared_read=resolve_declared_read_port(bound))
+    served = create_declared_reads(provider=resolve_declared_read_port(bound), session_provider=_provider_of(_CountedEstate()))
     pinned = read_authority(served, {"capabilityId": _CAPABILITY_ID})
 
     reads.clear()
@@ -460,9 +449,9 @@ def test_a_request_named_dispatch_assembles_its_capability_from_its_own_source(b
     # capability the delivery's session serves. The dispatched capability is
     # assembled from its own reads and runs.
     _pin_owned(_CAPABILITY_ID)
-    served = create_data_access(query=_CountedEstate(), authority=_GROUND, declared_read=resolve_declared_read_port(bound))
+    served = create_declared_reads(provider=resolve_declared_read_port(bound), session_provider=_provider_of(_CountedEstate()))
     pinned = read_authority(served, {"capabilityId": _CAPABILITY_ID}, retain_objects=False, documents=False)
-    carrier = {"sdaRoot": REPOSITORY_ROOT, "dataAccess": served, "invocationChain": [_CAPABILITY_ID]}
+    carrier = {"sdaRoot": REPOSITORY_ROOT, "declaredReads": served, "invocationChain": [_CAPABILITY_ID]}
 
     envelope = invoke_request_named_capability(
         _REQUEST_NAMED_CONFIGURATION,
@@ -482,8 +471,7 @@ def test_the_binding_configuration_reaches_the_provider(tmp_path: Path, bound: K
     # it to the provider unchanged.
     builtins.__sda_declared_read_fixture__ = lambda request, built_in_read: built_in_read(request)  # type: ignore[attr-defined]
     configuration = {"declared": {"by": "the host binding"}}
-    served = create_data_access(query=_CountedEstate(), authority=_GROUND,
-                                declared_read=resolve_declared_read_port(_bind(tmp_path, configuration)))
+    served = create_declared_reads(provider=resolve_declared_read_port(_bind(tmp_path, configuration)), session_provider=_provider_of(_CountedEstate()))
 
     served.read("execution-delivery", None, None)
 
@@ -566,11 +554,8 @@ def test_a_declared_capability_bound_at_the_port_answers_every_read(tmp_path: Pa
     builtins.__sda_host_request_calls__ = 0  # type: ignore[attr-defined]
     provider = resolve_declared_read_port(_host_boot(tmp_path, fixture, fixture["hostCapability"]))
     authority_reads: list[str] = []
-    served = create_data_access(
-        query=_RecordingEstate(fixture["runDeclaredGraph"], authority_reads, fixture["executionDelivery"]),
-        authority=_GROUND, declared_read=provider)
-    built_in = create_data_access(query=_RecordingEstate(fixture["runDeclaredGraph"], None, fixture["executionDelivery"]),
-                                  authority=_GROUND)
+    served = create_declared_reads(provider=provider, session_provider=_provider_of(_RecordingEstate(fixture["runDeclaredGraph"], authority_reads, fixture["executionDelivery"])))
+    built_in = create_declared_reads(provider=None, session_provider=_provider_of(_RecordingEstate(fixture["runDeclaredGraph"], None, fixture["executionDelivery"])))
 
     assert served.read("execution-delivery", None, None) == built_in.read("execution-delivery", None, None)
     selection = {"capabilityId": _CAPABILITY_ID}
@@ -587,8 +572,7 @@ def test_a_mechanic_the_runner_and_the_registry_both_bind_is_refused(tmp_path: P
     fixture = _at_the_port()
     _execute_configuration(fixture["runDeclaredGraph"])["overlayBindings"].append(copy.deepcopy(fixture["hostOverlayBindings"][0]))
     provider = resolve_declared_read_port(_host_boot(tmp_path, fixture, fixture["hostCapability"]))
-    served = create_data_access(query=_RecordingEstate(fixture["runDeclaredGraph"], None, fixture["executionDelivery"]),
-                                authority=_GROUND, declared_read=provider)
+    served = create_declared_reads(provider=provider, session_provider=_provider_of(_RecordingEstate(fixture["runDeclaredGraph"], None, fixture["executionDelivery"])))
 
     with pytest.raises(RuntimeError,
                        match="^SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_DUPLICATE:conformance-host-request-port.v1$"):
@@ -601,8 +585,7 @@ def test_a_provider_the_runner_and_the_registry_both_declare_is_refused(tmp_path
     fixture = _at_the_port()
     _execute_configuration(fixture["runDeclaredGraph"])["providers"].append(_host_provider(tmp_path, fixture))
     provider = resolve_declared_read_port(_host_boot(tmp_path, fixture, fixture["hostCapability"]))
-    served = create_data_access(query=_RecordingEstate(fixture["runDeclaredGraph"], None, fixture["executionDelivery"]),
-                                authority=_GROUND, declared_read=provider)
+    served = create_declared_reads(provider=provider, session_provider=_provider_of(_RecordingEstate(fixture["runDeclaredGraph"], None, fixture["executionDelivery"])))
 
     with pytest.raises(RuntimeError, match="^PROVIDER_AUTHORITY_DUPLICATE:conformance-host-request$"):
         served.read("execution-delivery", None, None)
@@ -611,8 +594,7 @@ def test_a_provider_the_runner_and_the_registry_both_declare_is_refused(tmp_path
 def test_a_configured_capability_without_a_graph_source_is_refused(tmp_path: Path, bound: KernelBootConfiguration) -> None:
     fixture = _at_the_port()
     provider = resolve_declared_read_port(_host_boot(tmp_path, fixture, None))
-    served = create_data_access(query=_RecordingEstate(fixture["runDeclaredGraph"], None, fixture["executionDelivery"]),
-                                authority=_GROUND, declared_read=provider)
+    served = create_declared_reads(provider=provider, session_provider=_provider_of(_RecordingEstate(fixture["runDeclaredGraph"], None, fixture["executionDelivery"])))
 
     with pytest.raises(RuntimeError, match="^CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED$"):
         served.read("execution-delivery", None, None)
@@ -653,8 +635,7 @@ def _carried_boot(tmp_path: Path, fixture: Mapping[str, Any], *, capability: Map
 
 
 def _no_session(boot: KernelBootConfiguration) -> Any:
-    return create_data_access(query=_BuiltInUnreachable(), authority=_GROUND,
-                              declared_read=resolve_declared_read_port(boot))
+    return create_declared_reads(provider=resolve_declared_read_port(boot), session_provider=_provider_of(_BuiltInUnreachable()))
 
 
 def test_a_configured_capability_that_carries_its_runner_answers_from_a_pinned_document(tmp_path: Path) -> None:
@@ -747,7 +728,7 @@ def test_each_delivery_s_lifetime_reaches_the_configured_capability_s_providers(
     try:
         provider = resolve_declared_read_port(_probed_boot(tmp_path, fixture))
         for reads in case["reads"]:
-            delivery = create_data_access(query=_BuiltInUnreachable(), authority=_GROUND, declared_read=provider)
+            delivery = create_declared_reads(provider=provider, session_provider=_provider_of(_BuiltInUnreachable()))
             for _ in range(reads):
                 assert delivery.read("execution-delivery", None, None) == document
             delivery.end()
@@ -763,13 +744,13 @@ def test_the_port_provider_s_context_carries_one_lifetime_per_delivery() -> None
     seen: list[tuple[object, object]] = []
 
     def provider(request: Mapping[str, Any], context: Mapping[str, Any]) -> dict[str, Any]:
-        seen.append((context[DELIVERY_LIFETIME_MEMBER], context["dataAccess"].lifetime))
+        seen.append((context[DELIVERY_LIFETIME_MEMBER], context["declaredReads"].lifetime))
         return {"recordsets": []}
 
-    first = create_data_access(query=_BuiltInUnreachable(), authority=_GROUND, declared_read=provider)
+    first = create_declared_reads(provider=provider, session_provider=_provider_of(_BuiltInUnreachable()))
     first.read("execution-delivery", None, None)
     first.read("capability-authority", {"capabilityId": _CAPABILITY_ID}, None)
-    second = create_data_access(query=_BuiltInUnreachable(), authority=_GROUND, declared_read=provider)
+    second = create_declared_reads(provider=provider, session_provider=_provider_of(_BuiltInUnreachable()))
     second.read("execution-delivery", None, None)
 
     assert all(lifetime is first.lifetime and session is first.lifetime for lifetime, session in seen[:2])
@@ -803,8 +784,8 @@ def test_a_request_named_child_on_the_parent_s_reads_shares_the_parent_s_lifetim
                                                  "configuration": {}}]},
     }
     parent = DeliveryLifetime()
-    reads = create_data_access(query=_RecordingEstate(child), authority=_GROUND, lifetime=parent)
-    host = {"sdaRoot": REPOSITORY_ROOT, "dataAccess": reads, "providerAuthorityPath": authority,
+    reads = create_declared_reads(provider=None, session_provider=_provider_of(_RecordingEstate(child)), lifetime=parent)
+    host = {"sdaRoot": REPOSITORY_ROOT, "declaredReads": reads, "providerAuthorityPath": authority,
             "invocationChain": [_CAPABILITY_ID], DELIVERY_LIFETIME_MEMBER: parent}
     builtins.__sda_child_port_lifetimes__ = []  # type: ignore[attr-defined]
     try:
@@ -863,58 +844,12 @@ def test_a_delivery_ends_its_lifetime_after_its_last_read_also_when_it_fails(tmp
         delattr(builtins, "__sda_lifetime_deliveries__")
 
 
-def test_a_resident_generation_read_is_made_within_the_lifetime_of_the_envelope_it_keys(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # D18/D11: the envelope's lifetime begins before its generation read, the
-    # delivery on the envelope carries the same lifetime, and its releases run
-    # before the envelope's transaction reverts and rolls back, also when the
-    # envelope's work fails.
-    database = _FakeDatabase(_authority())
-    session = resident_session.ResidentReadSession(
-        connect=database.connect, query_row_limit=1000, request_timeout_ms=600000
-    )
-    generation_reads: list[DeliveryLifetime] = []
-    reuse_generation_row = resident_session.reuse_generation_row
-
-    def generation_read(data_access: Any) -> Any:
-        generation_reads.append(data_access.lifetime)
-        return reuse_generation_row(data_access)
-
-    monkeypatch.setattr(resident_session, "reuse_generation_row", generation_read)
-    envelopes: list[DeliveryLifetime] = []
-
-    def work(failing: bool) -> Callable[..., dict[str, Any]]:
-        def execute(state: Any, evidence: Any) -> dict[str, Any]:
-            delivery = create_data_access(query=_BuiltInUnreachable(), authority=_GROUND,
-                                          lifetime=state.lifetime)
-            envelopes.append(delivery.lifetime)
-            delivery.lifetime(lambda: database.events.append("release"))
-            if failing:
-                raise RuntimeError("WORK_FAILED")
-            return {"disposition": "terminated"}
-
-        return execute
-
-    session.run_envelope(ENVELOPE, execute=work(False))
-    with pytest.raises(RuntimeError, match="^WORK_FAILED$"):
-        session.run_envelope(ENVELOPE, execute=work(True))
-    session.close()
-
-    assert len(envelopes) == 2 and envelopes[0] is not envelopes[1]
-    assert generation_reads == envelopes
-    assert all(generation is envelope for generation, envelope in zip(generation_reads, envelopes))
-    assert database.events == ["release", "revert", "rollback", "release", "revert", "rollback", "close"]
-
-
-# ---- A warm envelope pays no extra round trips for a provider at the port. ----
-
 _WARM = {"declarationGeneration": "g1", "snapshotId": _PIN}
 
 
 class _CountingEnvelope(_Estate):
-    """One envelope of a resident session on the stub estate: the declaration
-    generation and pin the test holds, counting the queries it serves."""
+    """One envelope on the stub estate: the declaration generation and pin the
+    test holds, counting the queries it serves."""
 
     def __init__(self, fixture: Mapping[str, Any], declarations: DeclarationEnvelope) -> None:
         self.fixture = fixture
@@ -927,82 +862,21 @@ class _CountingEnvelope(_Estate):
                             execution_delivery=self.fixture["executionDelivery"])
 
 
-class _CountingSession:
-    """A resident session's envelopes: each one a fresh envelope on the same stub estate."""
-
-    def __init__(self, fixture: Mapping[str, Any], cache: DeclarationCache) -> None:
-        self.fixture = fixture
-        self.cache = cache
-        self.envelopes: list[_CountingEnvelope] = []
-
-    def run_envelope(self, envelope: Mapping[str, Any], *, execute: Callable[..., dict[str, Any]]) -> dict[str, Any]:
-        state = _CountingEnvelope(self.fixture, self.cache.begin(copy.deepcopy(_WARM)))
-        self.envelopes.append(state)
-        return execute(state, ReadSessionEvidence())
-
-    def close(self) -> None:
-        pass
-
-
-def _warm_delivery(tmp_path: Path, bound: bool, envelopes: int = 3) -> tuple[list[int], list[dict[str, Any]]]:
-    fixture = _at_the_port()
-    boot = _host_boot(tmp_path, fixture, fixture["hostCapability"]) if bound else read_kernel_boot_configuration()
-    session = _CountingSession(fixture, DeclarationCache())
-    line = json.dumps({
-        "deliveryType": "sfx-command-delivery.v1",
-        "operation": "capability compile",
-        "request": {"object": "capability", "verb": "compile", "subject": _CAPABILITY_ID},
-    }) + "\n"
-    stdout = io.StringIO()
-    # No vocabulary is supplied: the resident loop reads it, as the host's does.
-    exit_code = bootstrap_entry.run_resident_envelopes(
-        boot_configuration=boot,
-        timeout_ms=60000,
-        stdin=io.StringIO(line * envelopes),
-        stdout=stdout,
-        session=session,  # type: ignore[arg-type]
-        output_context={"json": False, "envelope": True, "developerEvidence": True},
-    )
-    assert exit_code == 0
-    return [state.reads for state in session.envelopes], [json.loads(text) for text in stdout.getvalue().splitlines() if text]
-
-
-def test_a_warm_envelope_makes_the_same_queries_bound_or_unbound(tmp_path: Path, bound: KernelBootConfiguration) -> None:
-    # A warm envelope makes no read the declaration cache could serve, with or
-    # without a provider at the port: the command vocabulary, and the configured
-    # capability's execution delivery and runner, resolve once per generation and
-    # pin. Its answer is the cold envelope's.
-    unbound_queries, unbound_lines = _warm_delivery(tmp_path, False)
-    builtins.__sda_host_request_calls__ = 0  # type: ignore[attr-defined]
-    bound_queries, bound_lines = _warm_delivery(tmp_path, True)
-
-    assert unbound_queries[0] > 0
-    assert unbound_queries[1:] == [0, 0]
-    assert bound_queries[1:] == unbound_queries[1:]
-    for line in unbound_lines + bound_lines:
-        assert _without_evidence(line) == _without_evidence(unbound_lines[0])
-    for line in bound_lines[1:]:
-        assert line["outcome"]["evidence"]["declarations"]["read"] == 0
-    assert builtins.__sda_host_request_calls__ > 0  # type: ignore[attr-defined]
-    delattr(builtins, "__sda_host_request_calls__")
-
-
 def test_a_changed_generation_reads_the_vocabulary_again() -> None:
     # Once per generation, not once per process: a new pin reads again.
     cache = DeclarationCache()
-    reads: list[int] = []
+    counts: list[int] = []
 
     def envelope_read(snapshot_id: str) -> int:
-        data_access = create_data_access(query=_Estate(), authority=_GROUND,
-                                         declarations=cache.begin({"declarationGeneration": "g1", "snapshotId": snapshot_id}))
-        read_command_operations(data_access)
-        reads.append(data_access.declarations.as_dict()["read"])
-        return reads[-1]
+        reads = create_declared_reads(provider=None, session_provider=_provider_of(_Estate()), declarations=cache.begin({"declarationGeneration": "g1", "snapshotId": snapshot_id}))
+        read_command_operations(reads)
+        counts.append(reads.declarations.as_dict()["read"])
+        return counts[-1]
 
     assert envelope_read(_PIN) == 1
     assert envelope_read(_PIN) == 0
     assert envelope_read("sha256:" + "3" * 64) == 1
-    assert sum(reads) == 2
+    assert sum(counts) == 2
 
 
 def test_a_port_read_on_a_warm_envelope_queries_only_what_it_answers(tmp_path: Path, bound: KernelBootConfiguration) -> None:
@@ -1015,9 +889,8 @@ def test_a_port_read_on_a_warm_envelope_queries_only_what_it_answers(tmp_path: P
 
     def raw_read(declared_read: Callable[..., object] | None) -> int:
         state = _CountingEnvelope(fixture, cache.begin(copy.deepcopy(_WARM)))
-        data_access = create_data_access(query=state, authority=_GROUND, declarations=state.declarations,
-                                         declared_read=declared_read)
-        data_access.read("capability-authority", {"capabilityId": _CAPABILITY_ID}, None)
+        reads = create_declared_reads(provider=declared_read, session_provider=_provider_of(state), declarations=state.declarations)
+        reads.read("capability-authority", {"capabilityId": _CAPABILITY_ID}, None)
         return state.reads
 
     assert raw_read(provider) > 1
@@ -1034,15 +907,14 @@ def test_a_built_in_answer_is_never_served_for_the_port(tmp_path: Path, bound: K
     fixture = _at_the_port()
     provider = resolve_declared_read_port(_host_boot(tmp_path, fixture, fixture["hostCapability"]))
     state = _CountingEnvelope(fixture, DeclarationCache().begin(copy.deepcopy(_WARM)))
-    data_access = create_data_access(query=state, authority=_GROUND, declarations=state.declarations,
-                                     declared_read=provider)
+    reads = create_declared_reads(provider=provider, session_provider=_provider_of(state), declarations=state.declarations)
     builtins.__sda_host_request_calls__ = 0  # type: ignore[attr-defined]
 
-    data_access.read("capability-authority", {"capabilityId": _CAPABILITY_ID}, None)
+    reads.read("capability-authority", {"capabilityId": _CAPABILITY_ID}, None)
     after_raw = builtins.__sda_host_request_calls__  # type: ignore[attr-defined]
-    read_execution_delivery(data_access)
+    read_execution_delivery(reads)
     assert builtins.__sda_host_request_calls__ == after_raw + 1  # type: ignore[attr-defined]
-    read_execution_delivery(data_access)
+    read_execution_delivery(reads)
     assert builtins.__sda_host_request_calls__ == after_raw + 1  # type: ignore[attr-defined]
     delattr(builtins, "__sda_host_request_calls__")
 
