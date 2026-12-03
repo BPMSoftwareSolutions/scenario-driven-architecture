@@ -17,9 +17,9 @@ work and leave with their ledger entries.
 
 - Every declared read goes through the provider the host binds to
   `sda-kernel-declared-read-port.v1`; with nothing bound the kernel refuses
-  `DECLARED_READ_PORT_NOT_BOUND` (rule D17). The trusted channel's material and the
-  declared-change runner come from providers the host binds to
-  `sda-kernel-trusted-channel-port.v1` and `sda-kernel-declared-change-runner-port.v1`.
+  `DECLARED_READ_PORT_NOT_BOUND` (rule D17). The trusted channel's material comes from
+  a provider the host binds to `sda-kernel-trusted-channel-port.v1`; declared changes go
+  through the host-session port.
 - Running against the live estate therefore needs host-owned java providers for
   those ports (for example the java entry of `sfx-sqlserver-read-provider.v1`),
   which live with the host, not here.
