@@ -351,9 +351,6 @@
         "languages/csharp/src/ScenarioKernel/bootstrap/CliInvocationContract.cs",
         "languages/csharp/src/ScenarioKernel/bootstrap/CredentialRealization.cs",
         "languages/csharp/src/ScenarioKernel/bootstrap/CredentialStore.cs",
-        "languages/csharp/src/ScenarioKernel/bootstrap/DataAccess.cs",
-        "languages/csharp/src/ScenarioKernel/bootstrap/DatabaseConnectBoundary.cs",
-        "languages/csharp/src/ScenarioKernel/bootstrap/DatabaseReadSession.cs",
         "languages/csharp/src/ScenarioKernel/bootstrap/MechanicRegistry.cs",
         "languages/csharp/src/ScenarioKernel/bootstrap/ProcessIsolation.cs",
         "languages/csharp/src/ScenarioKernel/DispositionResolver.cs",
@@ -388,14 +385,6 @@
           "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
           "disposition": "OPEN",
           "revisitTrigger": "sej-slice-2-envelope-construction"
-        },
-        {
-          "file": "languages/csharp/src/ScenarioKernel/bootstrap/DataAccessAuthoritySchema.cs",
-          "lines": 64,
-          "classification": "validation",
-          "successor": "admitted sda-kernel-boot-data-access-authority.v1 schema admission",
-          "disposition": "OPEN",
-          "revisitTrigger": "sej-slice-4-declared-change-workflow"
         },
         {
           "file": "languages/csharp/src/ScenarioKernel/bootstrap/DeclaredOperationCarrier.cs",
@@ -482,14 +471,6 @@
           "lines": 146,
           "classification": "orchestration",
           "successor": "declared provision lifecycle over the native credential effects",
-          "disposition": "OPEN",
-          "revisitTrigger": "sej-slice-4-declared-change-workflow"
-        },
-        {
-          "file": "languages/csharp/src/ScenarioKernel/Install/ProviderAddCommand.cs",
-          "lines": 450,
-          "classification": "admission-chain",
-          "successor": "declared provider-add lifecycle graph over the declared-change conveyor",
           "disposition": "OPEN",
           "revisitTrigger": "sej-slice-4-declared-change-workflow"
         }
@@ -868,9 +849,6 @@
         "languages/python/src/scenario_kernel/kernel/bootstrap/cli_invocation_contract.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/credential_realization.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/credential_store.py",
-        "languages/python/src/scenario_kernel/kernel/bootstrap/data_access.py",
-        "languages/python/src/scenario_kernel/kernel/bootstrap/database_connect_boundary.py",
-        "languages/python/src/scenario_kernel/kernel/bootstrap/database_read_session.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/mechanic_registry.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/process_isolation.py",
         "languages/python/src/scenario_kernel/kernel/disposition_resolver.py",
@@ -901,14 +879,6 @@
           "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
           "disposition": "OPEN",
           "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
-        },
-        {
-          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/data_access_authority_schema.py",
-          "lines": 61,
-          "classification": "validation",
-          "successor": "admitted sda-kernel-boot-data-access-authority.v1 schema admission",
-          "disposition": "OPEN",
-          "revisitTrigger": "sej-slice-4-declared-change-workflow"
         },
         {
           "file": "languages/python/src/scenario_kernel/kernel/bootstrap/declared_operation_carrier.py",
@@ -1226,9 +1196,6 @@
       "primitiveSurface": [
         "languages/typescript/src/kernel/bootstrap/cli-invocation-contract.mjs",
         "languages/typescript/src/kernel/bootstrap/credential-realization.mjs",
-        "languages/typescript/src/kernel/bootstrap/data-access.mjs",
-        "languages/typescript/src/kernel/bootstrap/database-connect-boundary.mjs",
-        "languages/typescript/src/kernel/bootstrap/database-read-session.mjs",
         "languages/typescript/src/kernel/bootstrap/mechanic-registry.mjs",
         "languages/typescript/src/kernel/bootstrap/process-restriction.mjs",
         "languages/typescript/src/kernel/disposition-resolver.ts",
@@ -1257,36 +1224,12 @@
           "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
         },
         {
-          "file": "languages/typescript/src/kernel/bootstrap/change-verification.mjs",
-          "lines": 79,
-          "classification": "validation",
-          "successor": "declared verification recipe evaluated by the shared transformation engine",
-          "disposition": "OPEN",
-          "revisitTrigger": "sej-slice-4-declared-change-workflow"
-        },
-        {
           "file": "languages/typescript/src/kernel/bootstrap/command-carrier.mjs",
           "lines": 619,
           "classification": "dto-stitching",
           "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
           "disposition": "OPEN",
           "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
-        },
-        {
-          "file": "languages/typescript/src/kernel/bootstrap/data-access-authority-schema.mjs",
-          "lines": 44,
-          "classification": "validation",
-          "successor": "admitted sda-kernel-boot-data-access-authority.v1 schema admission",
-          "disposition": "OPEN",
-          "revisitTrigger": "sej-slice-4-declared-change-workflow"
-        },
-        {
-          "file": "languages/typescript/src/kernel/bootstrap/declared-change.mjs",
-          "lines": 202,
-          "classification": "admission-chain",
-          "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
-          "disposition": "OPEN",
-          "revisitTrigger": "sej-slice-4-declared-change-workflow"
         },
         {
           "file": "languages/typescript/src/kernel/bootstrap/declared-operation-carrier.mjs",
@@ -1321,22 +1264,6 @@
           "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
         },
         {
-          "file": "languages/typescript/src/kernel/bootstrap/execute-declared-change.mjs",
-          "lines": 59,
-          "classification": "admission-chain",
-          "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
-          "disposition": "OPEN",
-          "revisitTrigger": "sej-slice-4-declared-change-workflow"
-        },
-        {
-          "file": "languages/typescript/src/kernel/bootstrap/inflight-bundle.mjs",
-          "lines": 69,
-          "classification": "admission-chain",
-          "successor": "declared bundle extraction transformation",
-          "disposition": "OPEN",
-          "revisitTrigger": "sej-slice-4-declared-change-workflow"
-        },
-        {
           "file": "languages/typescript/src/kernel/bootstrap/invocation-boot.mjs",
           "lines": 184,
           "classification": "dto-stitching",
@@ -1345,36 +1272,12 @@
           "revisitTrigger": "sej-slice-2-envelope-construction"
         },
         {
-          "file": "languages/typescript/src/kernel/bootstrap/invoke-from-transaction.mjs",
-          "lines": 164,
-          "classification": "orchestration",
-          "successor": "declared invocation lifecycle graph over the native transaction scope",
-          "disposition": "OPEN",
-          "revisitTrigger": "sej-slice-4-declared-change-workflow"
-        },
-        {
           "file": "languages/typescript/src/kernel/bootstrap/project.mjs",
           "lines": 154,
           "classification": "orchestration",
           "successor": "declared projection lifecycle rows resolved by the capability host",
           "disposition": "OPEN",
           "revisitTrigger": "sej-slice-6-tooling-and-projector-retirement"
-        },
-        {
-          "file": "languages/typescript/src/kernel/bootstrap/run-declared-change.mjs",
-          "lines": 50,
-          "classification": "admission-chain",
-          "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
-          "disposition": "OPEN",
-          "revisitTrigger": "sej-slice-4-declared-change-workflow"
-        },
-        {
-          "file": "languages/typescript/src/kernel/bootstrap/run-migration.mjs",
-          "lines": 72,
-          "classification": "orchestration",
-          "successor": "declared migration runner steps resolved from authority",
-          "disposition": "OPEN",
-          "revisitTrigger": "sej-slice-4-declared-change-workflow"
         },
         {
           "file": "languages/typescript/src/kernel/bootstrap/runtime-configuration.mjs",
