@@ -205,14 +205,14 @@ public static class HostChanges
     public static DeclaredChangeExecution Create(string sdaRoot, string? providerAuthorityPath, string? session = null)
     {
         var host = new Lazy<HostSession>(() => HostSession.Resolve(sdaRoot, providerAuthorityPath));
-        return async (envelope, cancellationToken) =>
+        return async (configuration, envelope, cancellationToken) =>
         {
             var operation = envelope["operation"]?.GetValue<string>() ?? throw new InvalidOperationException("DECLARED_CHANGE_OPERATION_MISSING");
             var opened = session ?? await host.Value.OpenAsync();
             try
             {
                 return await DeclaredChangeDispatch.DispatchAsync(
-                    async (_, sent) => await host.Value.ChangeAsync(opened, sent), null, operation, envelope["input"]);
+                    async (_, sent) => await host.Value.ChangeAsync(opened, sent), configuration, operation, envelope["input"]);
             }
             finally { if (session is null) await host.Value.SettleAsync(opened); }
         };

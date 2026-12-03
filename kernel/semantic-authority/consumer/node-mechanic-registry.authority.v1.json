@@ -102,6 +102,13 @@
       "factory": true
     },
     {
+      "providerProfileId": "sda-declared-change-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "semantic-execution-graph-declared-change-provider.mjs",
+      "providerExport": "createDeclaredChangeProvider",
+      "factory": true
+    },
+    {
       "providerProfileId": "sda-platform-effect-graph-provider.v1",
       "effectClassification": "effect",
       "providerModule": "semantic-execution-graph-effect-provider.mjs",

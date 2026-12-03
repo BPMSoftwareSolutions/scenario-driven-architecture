@@ -120,15 +120,6 @@ def session_read_provider(host: HostSession, session: str | None) -> Callable[..
     return lambda request, _context=None: host.read(session, request)
 
 
-def session_change_provider(host: HostSession, session: str | None) -> Callable[..., object] | None:
-    """The delivery's declared changes on its host session (S4): the request
-    {operation, input} is the session's change envelope."""
-
-    if session is None:
-        return None
-    return lambda _configuration, request: host.change(session, request)
-
-
 @contextmanager
 def host_delivery(sda_root: object, provider_authority_path: object = None) -> Iterator[tuple[HostSession, str | None]]:
     """One delivery's host session (S2, S5): opened when the host binds the port,

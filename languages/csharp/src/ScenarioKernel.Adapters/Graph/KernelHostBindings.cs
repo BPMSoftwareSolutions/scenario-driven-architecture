@@ -4,10 +4,10 @@ namespace ScenarioKernel.Adapters.Graph;
 
 /// <summary>
 /// A declared change as one generic provider operation: the {operation, input}
-/// envelope goes to the host's provider and the provider's result envelope
+/// configuration and the {operation, input} envelope go to the host's provider and the provider's result envelope
 /// comes back unchanged (host-session port S4).
 /// </summary>
-public delegate ValueTask<JsonObject?> DeclaredChangeExecution(JsonObject change, CancellationToken cancellationToken);
+public delegate ValueTask<JsonObject?> DeclaredChangeExecution(JsonObject configuration, JsonObject change, CancellationToken cancellationToken);
 
 /// <summary>
 /// The declared-read port's pass-through (rule D9): the same

@@ -50,7 +50,6 @@ from .host_session import (
     ResidentSessionFatal,
     host_delivery,
     resolve_host_session,
-    session_change_provider,
     session_read_provider,
 )
 from .delivery_observation import DELIVERY_OBSERVATION_MEMBER, DeliveryObservation
@@ -563,7 +562,6 @@ def _execute_kernel_command_on_host(
             on_observation=observation_sink,
             output_context=output_context,
             cli_invocation_contract=cli_invocation_contract,
-            declared_change=session_change_provider(host, session),
         )
         outcome = result.get("outcome")
         if isinstance(outcome, dict):

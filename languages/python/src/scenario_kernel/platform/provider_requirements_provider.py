@@ -25,7 +25,7 @@ PROVIDER_REQUIREMENTS_REQUEST_SCHEMA = "kernel/schemas/provider-requirements-req
 _STOP_MEMBER = "canonicalGraph"
 # What the compile reaches of the carrier's host: its declared reads, effect seams and authorities.
 _CARRIED_HOST = ("effects", "effectContext", "resolveDeclaredApplication",
-                 "declaredReads", "providerAuthorityPath", "builtInRead", "declaredChange")
+                 "declaredReads", "providerAuthorityPath", "builtInRead", "sdaRoot")
 
 
 def _admit(sda_root: object, request: object) -> Mapping[str, Any]:

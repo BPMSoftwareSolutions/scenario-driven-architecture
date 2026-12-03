@@ -448,7 +448,6 @@ def invoke_declared_capability_in_session(
     stop_when_state_member: str | None = None,
     output_context: Mapping[str, Any] | None = None,
     invocation_chain: tuple[str, ...] | None = None,
-    declared_change: Callable[[Mapping[str, Any], Mapping[str, Any]], object] | None = None,
     root_execution_id: str | None = None,
     vault_locator_bindings: Mapping[str, str] | None = None,
     provider_authority_path: object = None,
@@ -662,7 +661,7 @@ def invoke_declared_capability_in_session(
         "resolveDeclaredApplication": create_declared_application_resolver(reads),
         "declaredReads": reads,
         "providerAuthorityPath": provider_authority_path,
-        "declaredChange": declared_change,
+        "sdaRoot": sda_root,
     }
     testimony_sink = on_testimony
     if observing and selected_altitudes is not None:

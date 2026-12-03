@@ -44,7 +44,7 @@ public sealed class RequestNamedCapabilityInvocationProviderTests
     [Fact]
     public async Task The_nested_session_invocation_forwards_the_declared_change_host_binding()
     {
-        DeclaredChangeExecution executor = (_, _) => ValueTask.FromResult<JsonObject?>(
+        DeclaredChangeExecution executor = (_, _, _) => ValueTask.FromResult<JsonObject?>(
             new JsonObject { ["disposition"] = "COMMITTED" });
         DeclaredChangeExecution? forwarded = null;
         IReadOnlyList<string>? forwardedChain = null;

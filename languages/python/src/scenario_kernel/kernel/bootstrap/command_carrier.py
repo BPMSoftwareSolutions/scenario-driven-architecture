@@ -225,7 +225,6 @@ def execute_database_command(
     cli_invocation_contract: Mapping[str, Any] | None = None,
     root_execution_id: str | None = None,
     clock: Callable[[], str] | None = None,
-    declared_change: Callable[[Mapping[str, Any], Mapping[str, Any]], object] | None = None,
 ) -> dict[str, Any]:
     """Execute one closed command envelope through declared reads and the carrier.
 
@@ -272,7 +271,6 @@ def execute_database_command(
             output_context=output_context,
             root_execution_id=root_execution_id,
             clock=clock,
-            declared_change=declared_change,
         )
         if captures_plan and request.get("format") is not None:
             return _apply_observation_presentation(
@@ -291,7 +289,6 @@ def execute_database_command(
         contract=contract,
         sda_root=sda_root,
         reads=reads,
-        declared_change=declared_change,
     )
 
 
@@ -365,7 +362,6 @@ def _serve_reader_operation(
     reads: DeclaredReads,
     testimony: Mapping[str, Any] | None = None,
     plan: Mapping[str, Any] | None = None,
-    declared_change: Callable[[Mapping[str, Any], Mapping[str, Any]], object] | None = None,
 ) -> dict[str, Any]:
     authorities_from = len(reads.assembled_authorities)
     spec = _declared_operation(authority, request, contract)
@@ -440,7 +436,6 @@ def _serve_reader_operation(
                 reads=reads,
                 sda_root=sda_root,
                 on_plan=capture_plan,
-                declared_change=declared_change,
             )
             subject_outcome = subject_result.get("outcome", {}).get("result")
             subject_plan = plan_holder.get("graph")
