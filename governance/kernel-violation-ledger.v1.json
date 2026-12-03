@@ -124,13 +124,6 @@
         "languages/csharp/src/ScenarioKernel/bootstrap/SqlResidentSessionGround.cs",
         "languages/csharp/src/ScenarioKernel/bootstrap/JsonDataSourceProvider.cs",
         "languages/csharp/src/ScenarioKernel/bootstrap/MySqlDataSourceProvider.cs",
-        "languages/typescript/src/kernel/bootstrap/data-access.mjs",
-        "languages/typescript/src/kernel/bootstrap/data-access-authority-schema.mjs",
-        "languages/typescript/src/kernel/bootstrap/database-connect-boundary.mjs",
-        "languages/typescript/src/kernel/bootstrap/database-read-session.mjs",
-        "languages/typescript/src/kernel/bootstrap/resident-delivery.mjs",
-        "languages/typescript/src/kernel/bootstrap/resident-read-session.mjs",
-        "languages/typescript/runtimes/node/mysql-data-source-provider.mjs",
         "languages/python/src/scenario_kernel/kernel/bootstrap/data_access.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/data_access_authority_schema.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/database_connect_boundary.py",
@@ -142,20 +135,16 @@
         "languages/python/src/scenario_kernel/platform/request_named_capability_invocation_provider.py",
         "languages/java/src/main/java/scenario/kernel/platform/RequestNamedCapabilityInvocationProvider.java",
         "languages/csharp/src/ScenarioKernel/bootstrap/DeclaredChange.cs",
-        "languages/typescript/src/kernel/bootstrap/declared-change.mjs",
         "languages/python/src/scenario_kernel/kernel/bootstrap/declared_change.py",
         "languages/csharp/src/ScenarioKernel/bootstrap/DeclaredChangeRunner.cs",
-        "languages/typescript/src/kernel/bootstrap/declared-change-runner.mjs",
         "languages/python/src/scenario_kernel/kernel/bootstrap/declared_change_runner.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/run_declared_change.py",
         "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/DeclaredChange.java",
         "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/ExecuteDeclaredChange.java",
         "languages/python/src/scenario_kernel/kernel/bootstrap/execute_declared_change.py",
-        "languages/typescript/src/kernel/bootstrap/execute-declared-change.mjs",
         "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphDeclaredChangeProvider.cs",
         "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphDeclaredChangeProvider.java",
-        "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_declared_change_provider.py",
-        "languages/typescript/runtimes/node/semantic-execution-graph-declared-change-provider.mjs"
+        "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_declared_change_provider.py"
       ],
       "lawRefs": [
         "ADR-0016",
@@ -173,9 +162,7 @@
       "estateTaskId": "knc-persistence-authority",
       "summary": "SDA carries a persistence-provider authority and per-language data-access authority schemas. These are data, but they authorize a kernel data-access concern that ADR-0016 places with the host/consumer.",
       "paths": [
-        "kernel/semantic-authority/consumer/persistence-providers.authority.v1.json",
         "languages/csharp/src/ScenarioKernel/bootstrap/sda-kernel-boot-data-access-authority.v1.schema.json",
-        "languages/typescript/src/kernel/bootstrap/sda-kernel-boot-data-access-authority.v1.schema.json",
         "languages/python/src/scenario_kernel/kernel/bootstrap/sda-kernel-boot-data-access-authority.v1.schema.json"
       ],
       "lawRefs": [
@@ -448,9 +435,6 @@
         "languages/python/src/scenario_kernel/kernel/bootstrap/database_read_session.py",
         "languages/python/src/scenario_kernel/kernel/bootstrap/process_isolation.py",
         "languages/typescript/src/kernel/bootstrap/credential-realization.mjs",
-        "languages/typescript/src/kernel/bootstrap/data-access.mjs",
-        "languages/typescript/src/kernel/bootstrap/database-connect-boundary.mjs",
-        "languages/typescript/src/kernel/bootstrap/database-read-session.mjs",
         "languages/typescript/src/kernel/bootstrap/process-restriction.mjs"
       ],
       "lawRefs": [

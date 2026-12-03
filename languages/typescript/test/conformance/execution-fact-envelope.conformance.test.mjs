@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createObservationFilter, executeDatabaseCommand } from '../../src/kernel/bootstrap/command-carrier.mjs';
 import { stampExecutionFact } from '../../src/kernel/bootstrap/execution-fact-envelope.mjs';
-import { DATA_ACCESS_AUTHORITY_GROUND_READ } from '../../src/kernel/bootstrap/data-access.mjs';
+import { createDeliveryReader } from '../../src/kernel/bootstrap/declared-read-port.mjs';
 
 // The declared execution-fact envelope
 // (kernel/semantic-authority/execution/execution-fact-envelope.semantic-authority.json),
@@ -74,9 +74,6 @@ const DECLARED_GRAPH_SOURCE = Object.freeze({
   interfaceAuthority: { portBindings: [
     { portId: 'compile', configuration: { platformCapabilityId: 'test-compile' } } ]}
 });
-const GROUND_AUTHORITY_BYTES = Buffer.from(JSON.stringify({ reads: [
-  { readId: 'execution-delivery', sourceKind: 'tsql', statement: 'SELECT execution-delivery' }
-]}), 'utf8');
 const COMPILE_OPERATIONS = {
   operations: { compile: { object: 'capability', verb: 'compile', subject: true, execution: 'invocation',
     subjectField: 'capabilityId', stopWhen: { stateMember: 'canonicalGraph' } } },
@@ -89,16 +86,15 @@ function declaredGraphFacts() {
     snapshotId: SNAPSHOT_ID, projectionDigest: PROJECTION_DIGEST, viewDefinitionDigest: VIEW_DEFINITION_DIGEST
   };
   const bundle = { authority, closure: { recordsets: [[]] }, mechanics: {}, graphSource: DECLARED_GRAPH_SOURCE };
-  const readQuery = statement => statement === DATA_ACCESS_AUTHORITY_GROUND_READ
-    ? { recordsets: [[{ content_bytes: { base64: GROUND_AUTHORITY_BYTES.toString('base64') } }]] }
-    : {
-        recordsets: [
-          [{ configuration: JSON.stringify({ capabilityId: 'run-declared-graph',
-            requestExpression: 'request', resultExpression: 'result' }), provider_id: 'test-provider' }],
-          [{ default_target: 'test-target' }]
-        ],
-        snapshotId: SNAPSHOT_ID, projectionDigest: PROJECTION_DIGEST, viewDefinitionDigest: VIEW_DEFINITION_DIGEST
-      };
+  // The provider the host binds to the declared-read port answers the delivery read.
+  const readQuery = createDeliveryReader(async () => ({
+    recordsets: [
+      [{ configuration: JSON.stringify({ capabilityId: 'run-declared-graph',
+        requestExpression: 'request', resultExpression: 'result' }), provider_id: 'test-provider' }],
+      [{ default_target: 'test-target' }]
+    ],
+    snapshotId: SNAPSHOT_ID, projectionDigest: PROJECTION_DIGEST, viewDefinitionDigest: VIEW_DEFINITION_DIGEST
+  }));
   const resolveMechanic = async () => (configuration, state) => ({
     ...state, canonicalGraph: structuredClone(CANONICAL_GRAPH), canonicalGraphDigest: CANONICAL_DIGEST });
   return { bundle, readQuery, resolveMechanic };

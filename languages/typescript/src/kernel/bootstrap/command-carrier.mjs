@@ -3,14 +3,12 @@ import { resolveOutput } from './command-output.mjs';
 import { failureTestimonyRecord, outcomeReturnedFact, stampExecutionFact } from './execution-fact-envelope.mjs';
 import { createHash } from 'node:crypto';
 import { DECLARED_GRAPH_RUNNER, executeDeclaredCapability } from './declared-operation-carrier.mjs';
-import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
 import { canonicalInputValue, deriveReading, invokeDeclaredCapabilityInSession, loadExpressionEvaluator, readCliConfiguration, rootAdmissionFacts } from './invocation-boot.mjs';
 import { trustedInvocationRefusal, trustedInvocationRequestDigest, verificationFromEnvironment, verifyTrustedInvocation } from './trusted-invocation-authority.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
-import { contentBytes, createDataAccess, primeDataAccessAuthority } from './data-access.mjs';
+import { contentBytes, createDeclaredReads, createDeliveryReader } from './declared-read-port.mjs';
 import { declarationsFor } from './declaration-cache.mjs';
 import { assembledAuthorityCount, authoritiesSince, readAuthority } from './authority-read.mjs';
-import { bindDeclaredReadProvider } from './declared-read-port.mjs';
 import { SDA_KERNEL_ROOT } from './runtime-configuration.mjs';
 import { createDeclaredApplicationResolver } from './declared-application-resolver.mjs';
 import { EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE, executionGraphCapturedRecord }
@@ -59,7 +57,7 @@ export async function loadCommandOperations(context = {}) {
   if (dataAccess === undefined && typeof context.readQuery !== 'function') throw new Error('COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED');
   return declarationsFor(context.readQuery ?? dataAccess).resolve(
     { read: 'command-operations', authorityId: COMMAND_OPERATIONS_AUTHORITY_ID },
-    async () => readCommandOperations(dataAccess ?? await createDataAccess({ query: context.readQuery })),
+    async () => readCommandOperations(dataAccess ?? createDeclaredReads({ query: context.readQuery })),
     operations => commandOperationsDocument(structuredClone(operations)));
 }
 
@@ -350,9 +348,9 @@ export function createObservationFilter(authority) {
 // that owns the pinned session (`readQuery`, `readAuthority`); this function
 // never opens a connection, names a repository or selects meaning.
 export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVault, onObservation, spawnDeclared, outputContext,
-  readAuthority: suppliedAuthorityReader, readQuery, sessionEvidence, rootExecutionId, signal, collectProviderExecution, effectContextOverrides,
+  readAuthority: suppliedAuthorityReader, readQuery, rootExecutionId, signal, collectProviderExecution, effectContextOverrides,
   evaluateExpression: suppliedEvaluateExpression, resolveMechanic, dataAccess: suppliedDataAccess, commandOperations: suppliedCommandOperations,
-  cliInvocationContract: suppliedCliInvocationContract, declaredChangeRunner,
+  cliInvocationContract: suppliedCliInvocationContract,
   clock = () => new Date().toISOString() }) {
   const authoritiesFrom = assembledAuthorityCount(readQuery);
   const timings = { unit: 'milliseconds', queries: {} };
@@ -436,10 +434,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // as declared and the carrier never rewrites it before compile.
   const config = { sdaRoot, credentialVault, spawnDeclared, onObservation: observe, readAuthority: readSelectedAuthority, readQuery,
     resolveDeclaredApplication: createDeclaredApplicationResolver({ dataAccess: suppliedDataAccess, readQuery }),
-    rootExecutionId, signal, collectProviderExecution, sessionEvidence,
-    // The governed write execution class travels every invocation context; a
-    // graph cell bound to the declared-change provider consumes it.
-    executeDeclaredChange: declaredChangeRunner ?? createDeclaredChangeRunner(),
+    rootExecutionId, signal, collectProviderExecution,
     // The invoked capability heads the request-named chain; a nested
     // request-named invocation extends it so direct and indirect composition
     // cycles refuse deterministically.
@@ -517,7 +512,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
       // verifies the context before any operation runs. A carrier that owns no
       // pinned session cannot verify, so it fails closed.
       if (request.trustedContext !== undefined && request.trustedContext !== null) {
-        if (typeof readQuery !== 'function' || sessionEvidence === undefined || sessionEvidence === null)
+        if (typeof readQuery !== 'function')
           throw trustedInvocationRefusal({ disposition: 'deny', reason: 'TRUSTED_CONTEXT_INVALID' });
         const subjectRequest = {};
         if (executionTemplate.object !== undefined) subjectRequest.object = structuredClone(executionTemplate.object);
@@ -530,9 +525,8 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
         subjectRequest.trustedContext = structuredClone(request.trustedContext);
         const capturedRecords = [];
         const delivery = await measure('executeCircuitSubject', () => invokeDeclaredCapabilityInSession({
-          request: subjectRequest, sdaRoot, credentialVault, readQuery, sessionEvidence,
+          request: subjectRequest, sdaRoot, credentialVault, readQuery,
           effectContextOverrides: config.effectContextOverrides,
-          declaredChangeRunner: config.executeDeclaredChange,
           onObservation: value => capturedRecords.push(value)
         }));
         subjectPlan = capturedRecords.find(value =>
@@ -854,10 +848,8 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
 // identity a nested child's delivery runs under; absent, the delivery observes
 // nothing and mints its own root.
 export async function deliverOnDeclaredReads(envelope, commandOperations, cliInvocationContract, read, onObservation, rootExecutionId, clock) {
-  const readQuery = async () => { throw new Error('DECLARED_READ_SESSION_NOT_BOUND'); };
-  primeDataAccessAuthority(readQuery, { reads: [] });
-  bindDeclaredReadProvider(readQuery, async request => read(request.readId, request.input ?? null));
-  return executeDatabaseCommand(envelope, { sdaRoot: SDA_KERNEL_ROOT, readQuery, sessionEvidence: {},
+  const readQuery = createDeliveryReader(async request => read(request.readId, request.input ?? null));
+  return executeDatabaseCommand(envelope, { sdaRoot: SDA_KERNEL_ROOT, readQuery,
     readAuthority: (selection, options) => readAuthority(selection, { ...options, query: readQuery }),
     commandOperations, cliInvocationContract,
     ...(typeof onObservation === 'function' ? { onObservation } : {}),

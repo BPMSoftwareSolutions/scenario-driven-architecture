@@ -2,20 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { readAuthority } from './authority-read.mjs';
-import { readExecutionDelivery } from './delivery-read.mjs';
-import { DATA_ACCESS_AUTHORITY_GROUND_READ, primeDataAccessAuthority } from './data-access.mjs';
+import { createDeliveryReader } from './declared-read-port.mjs';
 import { bindDeclarations, createDeclarationCache, declarationsFor } from './declaration-cache.mjs';
-import { digest, hash, normalizeSql, stable } from './database-read-session.mjs';
-import { createResidentReadSession, DECLARATION_GENERATION_COLUMN, REVERT_IMPERSONATION_STATEMENT } from './resident-read-session.mjs';
+import { DECLARATION_GENERATION_COLUMN, declarationGeneration } from './entry.mjs';
 import { invokeDeclaredCapabilityInSession } from './invocation-boot.mjs';
 
 // The resolver's declaration cache (docs/request-declaration-generation-cache.md,
 // section 5). The corpus and the cache's own rules are
 // conformance/suites/declaration-cache.v1.json; what stays here is the declared
-// service level's references, the resident session's generation source (KV-001)
+// service level's references, the resident envelope's generation source
 // and cached-versus-uncached equivalence through the declared invocation boot.
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
@@ -25,55 +21,8 @@ const corpus = readJson('conformance/corpus/declaration-cache/vectors.v1.json');
 const SNAPSHOT_ID = 'snapshot:declaration-cache';
 const PROJECTION_DIGEST = `sha256:${'0'.repeat(64)}`;
 const VIEW_DEFINITION_DIGEST = `sha256:${'1'.repeat(64)}`;
-const SOURCE_AUTHORITY = {
-  reads: [
-    { readId: 'capability-authority', sourceKind: 'tsql', statement: 'SELECT declaration-cache-capability-authority' },
-    { readId: 'capability-closure', sourceKind: 'tsql', statement: 'SELECT declaration-cache-capability-closure' },
-    { readId: 'mechanic-definitions', sourceKind: 'tsql', statement: 'SELECT declaration-cache-mechanic-definitions' },
-    { readId: 'execution-delivery', sourceKind: 'tsql', statement: 'SELECT declaration-cache-execution-delivery' }
-  ]
-};
-
 const coherent = recordsets => ({ recordsets, snapshotId: SNAPSHOT_ID, projectionDigest: PROJECTION_DIGEST,
   viewDefinitionDigest: VIEW_DEFINITION_DIGEST });
-
-// The counting source double: one query runner per envelope (the envelope's
-// identity), answering the declared reads and counting the capability-authority
-// and execution-delivery reads it actually serves.
-function countingSource() {
-  const source = { sourceReads: 0 };
-  source.envelopeQuery = () => {
-    const query = async (statement, options = {}) => {
-      switch (statement) {
-        case 'SELECT declaration-cache-capability-authority': {
-          source.sourceReads++;
-          const capabilityId = options.input?.capabilityId;
-          return coherent([[{ scenario_id: `${capabilityId}:root`, graph_source: JSON.stringify({ capabilityId }) }]]);
-        }
-        case 'SELECT declaration-cache-execution-delivery':
-          source.sourceReads++;
-          return coherent([
-            [{ configuration: JSON.stringify({ capabilityId: 'run-declared-graph', requestExpression: 'request',
-              resultExpression: 'result' }), provider_id: 'declaration-cache-provider' }],
-            [{ default_target: 'declaration-cache-target' }]]);
-        case 'SELECT declaration-cache-capability-closure':
-        case 'SELECT declaration-cache-mechanic-definitions':
-          return coherent([[]]);
-        default:
-          throw new Error('DECLARATION_CACHE_READ_NOT_DECLARED:' + statement);
-      }
-    };
-    primeDataAccessAuthority(query, SOURCE_AUTHORITY);
-    return query;
-  };
-  return source;
-}
-
-async function resolveStep(query, step) {
-  if (step.read === 'execution-delivery') return readExecutionDelivery({ readQuery: query });
-  const { documents = false, retainObjects = false, resolution = 'closure' } = step.options ?? {};
-  return readAuthority(structuredClone(step.selection), { query, documents, retainObjects, resolution });
-}
 
 // The declared service level (section 3) references only what it declares, and
 // every declarations member it measures is in the evidence shape.
@@ -96,78 +45,27 @@ test('the declared service level references only declared indicators, population
   for (const member of measured) assert.ok(member in corpus.evidenceShape, `declarations.${member}`);
 });
 
-// ---- The resident session reports the generation from its reuse row. ----
+// ---- The resident envelope reports the generation from its reuse row. ----
 
-const REUSE_STATEMENT = 'SELECT declaration-cache-reuse-generation';
-const DEFINITIONS_STATEMENT = 'SELECT declaration-cache-definitions';
-const IMPERSONATION_STATEMENT = 'SELECT declaration-cache-impersonation';
-
-function residentAuthority() {
-  return {
-    $schema: 'https://schemas.scenario-driven.dev/kernel/sda-kernel-boot-data-access-authority.v1.schema.json',
-    dataAccessType: 'kernel-boot-data-access-authority.v1',
-    authorityId: 'sda-kernel-boot-data-access.v1',
-    authorityVersion: '1.0.0',
-    lifecycle: 'ADMITTED',
-    family: 'declaration-cache-conformance',
-    runtimeResolution: {
-      authorityRef: 'kernel/semantic-authority/consumer/sda-kernel-boot-data-access.authority.v1.json',
-      resolutionKind: 'declared-constant', resolverConstant: 'declaration-cache-conformance',
-      resolvedBy: 'declaration-cache-conformance', base: 'declaration-cache-conformance'
-    },
-    sourceKinds: [{ sourceKind: 'tsql', meaning: 'declared reads', realization: 'query runner', executorParameter: 'query' }],
-    reads: [{ readId: 'reuse-generation', sourceKind: 'tsql', statement: REUSE_STATEMENT }],
-    digestAlgorithm: 'sha256 of canonical recursive-key-order JSON excluding authorityDigest',
-    sessionPolicy: {
-      modelDefinitions: { statement: DEFINITIONS_STATEMENT, purpose: 'model definition identity' },
-      impersonation: { statement: IMPERSONATION_STATEMENT, purpose: 'declared reader identity' }
-    },
-    guardSuspensions: [],
-    changeContracts: {},
-    changeOperations: [],
-    changeKinds: [],
-    changeAdmissions: [],
-    authorityDigest: `sha256:${'a'.repeat(64)}`
-  };
-}
-
+// The provider the host binds: it answers the declared reuse read with a row
+// and reports the pin its result carries.
 function residentDatabase() {
   const state = { declarationGeneration: 'declaration-generation-1', snapshotId: `sha256:${'1'.repeat(64)}` };
-  const groundBytes = Buffer.from(JSON.stringify(residentAuthority()));
-  const pool = { close: async () => {} };
-  class FakeTransaction {
-    constructor() { this.listeners = new Map(); }
-    on(event, callback) { this.listeners.set(event, callback); }
-    async begin() {}
-    async rollback() { this.listeners.get('rollback')?.(); }
-  }
-  class FakeRequest {
-    input() { return this; }
-    async query(statement) {
-      if (statement === DATA_ACCESS_AUTHORITY_GROUND_READ)
-        return { recordsets: [[{ byte_length: groundBytes.length,
-          content_digest: createHash('sha256').update(groundBytes).digest('hex'), content_bytes: groundBytes }]] };
-      if (statement === REUSE_STATEMENT) {
-        const row = { reuse_key: 'reuse-1' };
-        if (state.declarationGeneration !== undefined) row[DECLARATION_GENERATION_COLUMN] = state.declarationGeneration;
-        return { recordsets: [[row]] };
-      }
-      if (statement === DEFINITIONS_STATEMENT) return { recordsets: [[{ define_id: 1 }]], recordset: [{ define_id: 1 }] };
-      if (statement === REVERT_IMPERSONATION_STATEMENT) return { recordsets: [] };
-      throw new Error(`UNEXPECTED_STATEMENT:${statement}`);
-    }
-    async batch() { return { recordsets: [[{ cookie: Buffer.from('declaration-cache-cookie') }]] }; }
-  }
-  const sql = { Transaction: FakeTransaction, Request: FakeRequest, VarChar: () => ({}), NVarChar: () => ({}),
-    VarBinary: () => ({}), BigInt: {}, MAX: 4000 };
-  const session = createResidentReadSession({ connect: async () => pool, sql,
-    pinModel: async () => ({ estate_model_pk: 1, snapshot_id: state.snapshotId, projection_id: `sha256:${'2'.repeat(64)}` }),
-    normalizeSql, stable, hash, digest, queryRowLimit: 1000, declarationCache: createDeclarationCache() });
-  const envelope = () => session.run(async readQuery => declarationsFor(readQuery).evidence());
+  const cache = createDeclarationCache();
+  const envelope = async () => {
+    const readQuery = createDeliveryReader(async () => {
+      const row = { reuse_key: 'reuse-1' };
+      if (state.declarationGeneration !== undefined) row[DECLARATION_GENERATION_COLUMN] = state.declarationGeneration;
+      return { recordsets: [[row]], snapshotId: state.snapshotId, projectionDigest: `sha256:${'2'.repeat(64)}`,
+        viewDefinitionDigest: null };
+    });
+    bindDeclarations(readQuery, cache.begin(await declarationGeneration(readQuery)));
+    return declarationsFor(readQuery).evidence();
+  };
   return { state, envelope };
 }
 
-test('the resident session reports the declared generation joined with the pin', async () => {
+test('the resident envelope reports the declared generation joined with the pin', async () => {
   const database = residentDatabase();
   const first = await database.envelope();
   const second = await database.envelope();
@@ -199,15 +97,6 @@ test('a reuse row without the declared column reports no generation', async () =
 const compileFixture = readJson('conformance/execution-graph/fixtures/graph-compilation-capability-shaped.sources.json');
 const fixtureCapabilityId = sources => sources.capability?.capabilityId ?? sources.capabilityId;
 const fixtureRootScenarioId = sources => sources.capability?.rootScenarioId ?? sources.rootScenarioId;
-const BOOT_GROUND = {
-  reads: [
-    { readId: 'execution-delivery', sourceKind: 'tsql', statement: 'SELECT execution-delivery' },
-    { readId: 'capability-authority', sourceKind: 'tsql', statement: 'SELECT capability-authority' },
-    { readId: 'capability-closure', sourceKind: 'tsql', statement: 'SELECT capability-closure' },
-    { readId: 'mechanic-definitions', sourceKind: 'tsql', statement: 'SELECT mechanic-definitions' }
-  ]
-};
-
 // The declared invocation boot's ground (as canonical-graph-host-invariance
 // declares it): the capability-authority read serves the fixture or the
 // run-declared-graph declaration whose one operation invokes the real
@@ -220,19 +109,17 @@ function bootQuery() {
     interfaceAuthority: { portBindings: [{ portId: 'compile-port',
       platformCapabilityId: 'sda-semantic-execution-graph-compilation-port.v1', configuration: {} }] } };
   const byCapability = { [fixtureCapabilityId(sources)]: sources, 'run-declared-graph': runDeclaredGraph };
-  const query = async (statement, options = {}) => {
-    if (statement === 'SELECT execution-delivery') return coherent([
+  return createDeliveryReader(async request => {
+    if (request.readId === 'execution-delivery') return coherent([
       [{ configuration: JSON.stringify({ capabilityId: 'run-declared-graph', requestExpression: 'request',
         resultExpression: 'result' }), provider_id: 'conformance-provider' }],
       [{ default_target: 'conformance-target' }]]);
-    const declared = byCapability[options.input?.capabilityId];
-    if (declared === undefined) throw new Error(`DATA_ACCESS_READ_NOT_DECLARED:${statement}`);
-    if (statement === 'SELECT capability-authority')
+    const declared = byCapability[request.input?.capabilityId];
+    if (declared === undefined) throw new Error(`DATA_ACCESS_READ_NOT_DECLARED:${request.readId}`);
+    if (request.readId === 'capability-authority')
       return coherent([[{ scenario_id: fixtureRootScenarioId(declared), graph_source: JSON.stringify(declared) }]]);
     return coherent([[]]);
-  };
-  primeDataAccessAuthority(query, BOOT_GROUND);
-  return query;
+  });
 }
 
 async function boot(declarations) {
@@ -242,8 +129,7 @@ async function boot(declarations) {
     request: { subject: fixtureCapabilityId(compileFixture.sources), input: {}, inputType: 'json' },
     sdaRoot: REPOSITORY_ROOT,
     credentialVault: { locatorBindings: {} },
-    readQuery,
-    sessionEvidence: { sessionId: 'declaration-cache' }
+    readQuery
   });
   return { result, declarations: declarationsFor(readQuery).evidence() };
 }

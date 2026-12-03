@@ -171,9 +171,14 @@ test('delivery observation: only a sampled resident delivery resolves the teleme
   const envelope = observeEnvelope('resident-conformance', {});
   const run = async ({ onObservation, declaredTelemetry }) => {
     let resolutions = 0;
-    const session = { run: async invoke => invoke(async () => { throw new Error('RESIDENT_READ_RUNNER_REACHED'); }, {}, {}) };
+    // The host session answers the envelope's generation read and refuses every
+    // other read, so the envelope runs as far as its first declaration.
+    const hostSession = { read: async (_session, request) => {
+      if (request.readId === 'reuse-generation') return { recordsets: [[{ reuse_key: 'k' }]] };
+      throw new Error('RESIDENT_READ_RUNNER_REACHED');
+    } };
     await assert.rejects(executeResidentEnvelope(envelope, {
-      session, onObservation, declaredTelemetry, processEvidence: { spawnDeclared: undefined }, setupTime: 0,
+      session: 'resident', hostSession, onObservation, declaredTelemetry, processEvidence: { spawnDeclared: undefined }, setupTime: 0,
       outputContext: {}, readTelemetry: async () => { resolutions += 1; return value => value; }
     }), error => error.message === 'RESIDENT_READ_RUNNER_REACHED');
     return resolutions;

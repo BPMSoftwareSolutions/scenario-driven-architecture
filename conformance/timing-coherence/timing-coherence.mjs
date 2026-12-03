@@ -42,8 +42,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readKernelBootConfiguration } from '../../languages/typescript/src/kernel/bootstrap/runtime-configuration.mjs';
-import { createDatabaseConnectBoundary, connectionString, sql } from '../../languages/typescript/src/kernel/bootstrap/database-connect-boundary.mjs';
-import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from '../../languages/typescript/src/kernel/bootstrap/database-read-session.mjs';
+import { resolveDeclaredReadPort, withDeclaredReads } from '../../languages/typescript/src/kernel/bootstrap/declared-read-port.mjs';
 import { invokeDeclaredCapabilityInSession } from '../../languages/typescript/src/kernel/bootstrap/invocation-boot.mjs';
 
 // ============================== THE INDEPENDENT ORACLE ==============================
@@ -279,7 +278,7 @@ async function invokeObserve(session, capabilityId, input, label) {
   const observations = [];
   const execution = await invokeDeclaredCapabilityInSession({ request: { subject: capabilityId, input,
     observationAltitudes: OBSERVATION_ALTITUDES },
-  sdaRoot: session.sdaRoot, credentialVault: session.credentialVault, readQuery: session.readQuery, sessionEvidence: session.sessionEvidence,
+  sdaRoot: session.sdaRoot, credentialVault: session.credentialVault, readQuery: session.readQuery,
   onObservation: value => observations.push(value),
   onTestimony: value => observations.push({ ...value, observedAt: new Date().toISOString() }) });
   const result = execution.outcome.result;
@@ -296,14 +295,14 @@ async function readTiming(session, label, testimony, analysis) {
       measured: { wallSpanMilliseconds: analysis.wallSpanMilliseconds,
         deliveryPhaseMilliseconds: analysis.declaredDeliveryPhaseMilliseconds },
       noiseMilliseconds: analysis.gapClosure.noiseMilliseconds, topCount: 12 } } },
-  sdaRoot: session.sdaRoot, credentialVault: session.credentialVault, readQuery: session.readQuery, sessionEvidence: session.sessionEvidence });
+  sdaRoot: session.sdaRoot, credentialVault: session.credentialVault, readQuery: session.readQuery });
   return { payload: execution.outcome.result.outcome,
     document: execution.outcome.display?.document ?? null };
 }
 
 export async function runTimingCoherenceAcceptance({ receiptDir, bootConfiguration, note = console.log } = {}) {
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
+  const { sdaRoot } = config;
   const directory = path.resolve(receiptDir ?? path.join(process.cwd(), 'evidence', 'vault-20260916', 'u5c'));
   const startedAt = new Date().toISOString();
   const report = {
@@ -327,14 +326,11 @@ export async function runTimingCoherenceAcceptance({ receiptDir, bootConfigurati
   await fs.mkdir(directory, { recursive: true });
   for (const reference of REFERENCES) delete process.env[reference];
 
-  const connect = createDatabaseConnectBoundary({ sql,
-    connectionString: await connectionString(config),
-    connectionName: connectionCredentialReference, requestTimeoutMs });
-
-  await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    async (readQuery, sessionEvidence) => {
-      report.session = sessionEvidence;
-      const session = { sdaRoot, credentialVault: config.credentialVault, readQuery, sessionEvidence };
+  // The declared reads are served by the provider the host binds to the
+  // declared-read port; the harness opens no session of its own.
+  await withDeclaredReads(await resolveDeclaredReadPort(config),
+    async readQuery => {
+      const session = { sdaRoot, credentialVault: config.credentialVault, readQuery };
 
       note('agent lane: observe request-capability-from-objective with the credential names absent');
       const agent = await invokeObserve(session, 'request-capability-from-objective',

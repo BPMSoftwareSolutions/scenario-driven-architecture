@@ -1,5 +1,5 @@
 import Ajv2020 from 'ajv/dist/2020.js';
-import { contentBytes, createDataAccess } from './data-access.mjs';
+import { contentBytes, createDeclaredReads } from './declared-read-port.mjs';
 import { declarationsFor } from './declaration-cache.mjs';
 import { evaluateExpression } from '../../../runtimes/node/semantic-transformation-evaluator.mjs';
 
@@ -74,7 +74,7 @@ export async function loadCliInvocationContract(context = {}) {
   // A declaration like the vocabulary: once per generation and pin.
   return declarationsFor(context.readQuery ?? dataAccess).resolve(
     { read: 'cli-invocation-contract', authorityId: CLI_INVOCATION_CONTRACT_AUTHORITY_ID },
-    async () => readCliInvocationContract(dataAccess ?? await createDataAccess({ query: context.readQuery })),
+    async () => readCliInvocationContract(dataAccess ?? createDeclaredReads({ query: context.readQuery })),
     contract => contractDocument(structuredClone(contract)));
 }
 
