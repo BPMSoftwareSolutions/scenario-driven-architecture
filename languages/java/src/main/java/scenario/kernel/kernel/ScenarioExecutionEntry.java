@@ -56,10 +56,12 @@ public final class ScenarioExecutionEntry {
         Map<String, Object> options,
         BiFunction<Object, Object, Object> admit,
         Function<Object, Object> resolve,
-        BiFunction<Object, Object, Object> execute
+        BiFunction<Object, Object, Object> execute,
+        Consumer<Object> observe,
+        java.time.Clock clock
     ) {
-        Ports ports = new Ports(admit, resolve, execute, null);
-        return settled(new ScenarioKernel(ports, ports, ports, new DispositionResolver(), ports)
+        Ports ports = new Ports(admit, resolve, execute, observe);
+        return settled(new ScenarioKernel(ports, ports, ports, new DispositionResolver(), ports, clock)
             .execute(scenario(scenario), options(options)));
     }
 
@@ -68,10 +70,12 @@ public final class ScenarioExecutionEntry {
         Map<String, Object> options,
         BiFunction<Object, Object, Object> admit,
         Function<Object, Object> resolve,
-        BiFunction<Object, Object, Object> execute
+        BiFunction<Object, Object, Object> execute,
+        Consumer<Object> observe,
+        java.time.Clock clock
     ) {
-        Ports ports = new Ports(admit, resolve, execute, null);
-        return settled(new ScenarioKernelExecution(ports, ports, ports, new DispositionResolver(), ports)
+        Ports ports = new Ports(admit, resolve, execute, observe);
+        return settled(new ScenarioKernelExecution(ports, ports, ports, new DispositionResolver(), ports, clock)
             .execute(scenario(scenario), options(options)));
     }
 
@@ -206,7 +210,18 @@ public final class ScenarioExecutionEntry {
 
         @Override
         public void observe(scenario.kernel.execution.ExecutionStepObservation observation) {
-            if (observe != null) observe.accept(observation);
+            if (observe == null) return;
+            Map<String, Object> json = new LinkedHashMap<>();
+            json.put("observationType", scenario.kernel.execution.ExecutionStepObservation.OBSERVATION_TYPE);
+            json.put("executionId", observation.executionId());
+            json.put("rootExecutionId", observation.rootExecutionId());
+            json.put("parentExecutionId", observation.parentExecutionId());
+            json.put("scenarioId", observation.scenarioId());
+            json.put("stepId", observation.stepId());
+            json.put("sequence", observation.sequence());
+            json.put("status", observation.status().wireValue());
+            json.put("observedAt", scenario.kernel.kernel.bootstrap.KernelObservation.timestamp(observation.observedAt()));
+            observe.accept(json);
         }
     }
 }

@@ -56,7 +56,20 @@ public final class KernelObservation {
 
     /** The emission time in the kernel's canonical UTC millisecond form. */
     public static String timestamp() {
-        return TIMESTAMP.format(Instant.now().truncatedTo(ChronoUnit.MILLIS));
+        return timestamp((java.time.Clock) null);
+    }
+
+    /**
+     * The emission time read from the host's clock, or from the process's own wall
+     * clock where the host supplied none (KV-006 debt), in the canonical form.
+     */
+    public static String timestamp(java.time.Clock clock) {
+        return timestamp(clock == null ? Instant.now() : clock.instant());
+    }
+
+    /** One instant in the canonical UTC millisecond form. */
+    public static String timestamp(Instant instant) {
+        return TIMESTAMP.format(instant.truncatedTo(ChronoUnit.MILLIS));
     }
 
     // ------------------------------------------------------------------ filter
@@ -261,7 +274,8 @@ public final class KernelObservation {
         Set<String> selectedAltitudes,
         Map<String, String> planAltitudeByCellId,
         BooleanSupplier coversAllAltitudes,
-        Consumer<Map<String, Object>> observe) {
+        Consumer<Map<String, Object>> observe,
+        java.time.Clock clock) {
         return testimony -> {
             try {
                 Object testimonyType = testimony.get("testimonyType");
@@ -280,8 +294,8 @@ public final class KernelObservation {
                     }
                 }
                 Map<String, Object> record = new LinkedHashMap<>(testimony);
-                record.put("observedAt", timestamp());
-                observe.accept(ExecutionFactEnvelope.stamp(record));
+                record.put("observedAt", timestamp(clock));
+                observe.accept(ExecutionFactEnvelope.stamp(record, clock));
             } catch (RuntimeException ignored) {
                 // Testimony is not execution authority.
             }

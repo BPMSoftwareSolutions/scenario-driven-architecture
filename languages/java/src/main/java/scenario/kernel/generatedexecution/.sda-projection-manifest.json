@@ -5,7 +5,7 @@
   "files": [
     {
       "relativePath": "ScenarioKernelExecution.java",
-      "digest": "sha256:c828de4b2a901db66790110fbc0e5f2bec34ec14701838496ea91f2476d58fcf",
+      "digest": "sha256:1d1d2233d27b0ee5bed74a861d0e51855746eff1b5c4eeefbe633848ee250a4c",
       "sourcePointers": [
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",

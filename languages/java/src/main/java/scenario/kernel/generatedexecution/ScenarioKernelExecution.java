@@ -34,6 +34,7 @@ public final class ScenarioKernelExecution {
     private final SemanticExecutor executor;
     private final DispositionResolver dispositions;
     private final ExecutionObserver observer;
+    private final java.time.Clock clock;
 
     public ScenarioKernelExecution(
         ContractValidator contracts,
@@ -42,11 +43,24 @@ public final class ScenarioKernelExecution {
         DispositionResolver dispositions,
         ExecutionObserver observer
     ) {
+        this(contracts, authorityResolver, executor, dispositions, observer, null);
+    }
+
+    /** The kernel reading the host's clock for every observedAt; null reads the process's own wall clock (KV-006 debt). */
+    public ScenarioKernelExecution(
+        ContractValidator contracts,
+        ExecutionAuthorityResolver authorityResolver,
+        SemanticExecutor executor,
+        DispositionResolver dispositions,
+        ExecutionObserver observer,
+        java.time.Clock clock
+    ) {
         this.contracts = Objects.requireNonNull(contracts);
         this.authorityResolver = Objects.requireNonNull(authorityResolver);
         this.executor = Objects.requireNonNull(executor);
         this.dispositions = Objects.requireNonNull(dispositions);
         this.observer = Objects.requireNonNull(observer);
+        this.clock = clock == null ? java.time.Clock.systemUTC() : clock;
     }
 
     public CompletableFuture<ScenarioExecution> execute(Scenario scenario, ExecuteOptions options) {
@@ -156,7 +170,7 @@ public final class ScenarioKernelExecution {
     ) {
         observer.observe(new ExecutionStepObservation(
             options.executionId(), options.rootExecutionId(), options.parentExecutionId(), scenario.scenarioId(),
-            stepId, sequence, status, Instant.now()
+            stepId, sequence, status, clock.instant()
         ));
     }
 

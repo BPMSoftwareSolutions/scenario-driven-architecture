@@ -93,24 +93,35 @@ public final class CommandCarrier {
         Map<String, Object> envelope, Map<String, Object> commandOperations, Map<String, Object> cliInvocationContract,
         java.util.function.BiFunction<String, Object, Object> read
     ) throws Exception {
-        return deliverOnDeclaredReads(envelope, commandOperations, cliInvocationContract, read, null, null);
+        return deliverOnDeclaredReads(envelope, commandOperations, cliInvocationContract, read, null, null, null);
     }
 
-    /**
-     * The same delivery with the host's observation sink and the root execution
-     * identity a nested child's delivery runs under; either may be null, and the
-     * delivery then observes nothing or mints its own root.
-     */
+    /** The same delivery with the host's observation sink and root, reading the process's own clock. */
     public static Map<String, Object> deliverOnDeclaredReads(
         Map<String, Object> envelope, Map<String, Object> commandOperations, Map<String, Object> cliInvocationContract,
         java.util.function.BiFunction<String, Object, Object> read, java.util.function.Consumer<Map<String, Object>> onObservation,
         String rootExecutionId
     ) throws Exception {
+        return deliverOnDeclaredReads(envelope, commandOperations, cliInvocationContract, read, onObservation, rootExecutionId, null);
+    }
+
+    /**
+     * The same delivery with the host's observation sink and the root execution
+     * identity a nested child's delivery runs under; either may be null, and the
+     * delivery then observes nothing or mints its own root. The host's clock, where
+     * supplied, is every instant the delivery stamps (null: the process's own wall
+     * clock, KV-006 debt).
+     */
+    public static Map<String, Object> deliverOnDeclaredReads(
+        Map<String, Object> envelope, Map<String, Object> commandOperations, Map<String, Object> cliInvocationContract,
+        java.util.function.BiFunction<String, Object, Object> read, java.util.function.Consumer<Map<String, Object>> onObservation,
+        String rootExecutionId, java.time.Clock clock
+    ) throws Exception {
         DeclaredReadPort.DeclaredReads reads = new DeclaredReadPort.DeclaredReads(
             (request, context) -> read.apply((String) request.get("readId"), request.get("input")), null);
         return DELIVERY.execute(envelope, new CommandDelivery.Request(
             RuntimeConfiguration.sdaKernelRoot(), reads, commandOperations, cliInvocationContract, onObservation, null,
-            rootExecutionId));
+            rootExecutionId, clock));
     }
 
     /**
@@ -281,6 +292,7 @@ public final class CommandCarrier {
             .stopWhenStateMember(stopWhenStateMember)
             .outputContext(request.outputContext());
         if (request.rootExecutionId() != null) invocation.rootExecutionId(request.rootExecutionId());
+        if (request.clock() != null) invocation.clock(request.clock());
         if (capturesPlan) {
             invocation.onPlan(state -> observedPlan.putIfAbsent("plan", DeclarationCache.copyJson(state)));
         }
