@@ -52,6 +52,17 @@ public static class RuntimeConfiguration
     public const string DefaultCredentialStoreRealizationId = "dpapi-credential-store-provider";
     public const int DefaultQueryRowLimit = 1000;
     public const int DefaultRequestTimeoutMs = 600000;
+    // The members a boot file no longer carries: the retired connection environment
+    // variable, and every data source, credential, row limit and change mode, which
+    // are the host provider's own configuration (ADR-0020). A file that names one is
+    // refused whole. The list is the boot's own: the file is read before any declared
+    // root is trusted, and an installed closure carries no schema directory.
+    private static readonly string[] RetiredBootMembers =
+    [
+        "connectionEnvironmentVariable", "connectionCredentialReference", "connectionString",
+        "dataSource", "queryRowLimit", "declaredChangeMode"
+    ];
+
     public const string RuntimeConfigurationType = "sfx-database-memory-runtime.v1";
 
     public static readonly string SdaKernelRoot = FindRepositoryRoot(AppContext.BaseDirectory);
@@ -80,7 +91,9 @@ public static class RuntimeConfiguration
             ?? throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
         if (declared["configurationType"]?.GetValue<string>() != RuntimeConfigurationType)
             throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
-        if (declared["connectionEnvironmentVariable"] is not null)
+        // The retired members (the connection environment variable, and every data
+        // source, credential, row limit and change mode: ADR-0020) refuse the file.
+        if (RetiredBootMembers.Any(declared.ContainsKey))
             throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
         var config = ReadKernelBootConfiguration();
         var sdaRoot = declared["sdaRoot"]?.GetValue<string>();
@@ -98,21 +111,15 @@ public static class RuntimeConfiguration
             : config.CredentialVault.RealizationId;
         return new KernelBootConfiguration(
             root,
-            declared["connectionCredentialReference"]?.GetValue<string>() ?? config.ConnectionCredentialReference,
+            config.ConnectionCredentialReference,
             new CredentialVaultConfiguration(
                 declared["credentialVaultStoreLocator"]?.GetValue<string>() ?? config.CredentialVault.StoreLocator,
                 declared["credentialVaultMaximumSecretBytes"]?.GetValue<int>() ?? config.CredentialVault.MaximumSecretBytes,
                 realizationId,
                 declared["credentialVaultLocatorBindings"]?.Deserialize<Dictionary<string, string>>() ?? config.CredentialVault.LocatorBindings),
-            DeclaredInteger(declared["queryRowLimit"]) ?? config.QueryRowLimit,
+            config.QueryRowLimit,
             DeclaredInteger(declared["requestTimeoutMs"]) ?? config.RequestTimeoutMs,
-            DeclaredChangeMode: declared["declaredChangeMode"]?.GetValue<string>() switch
-            {
-                null => config.DeclaredChangeMode,
-                "preflight" => "preflight",
-                "install" => "install",
-                _ => throw new InvalidOperationException("DECLARED_CHANGE_RUNNER_MODE_INVALID")
-            },
+            DeclaredChangeMode: config.DeclaredChangeMode,
             MySqlConnectionCredentialReference:
                 declared["mysqlConnectionCredentialReference"]?.GetValue<string>(),
             JsonDataSourceRoot: declared["jsonDataSourceRoot"]?.GetValue<string>() is { } jsonRoot

@@ -63,14 +63,6 @@ def _admitted(sda_root: object, schema_path: str, declared: object) -> bool:
         return False
 
 
-def admit_by_schema(sda_root: object, schema_path: str, declared: object, code: str) -> object:
-    """A declared document admitted by its schema, or the declared code."""
-
-    if not _admitted(sda_root, schema_path, declared):
-        raise ValueError(code)
-    return declared
-
-
 def admit_detached_request(sda_root: object, declared: object) -> dict[str, Any]:
     """The declared shape of a detached-delivery request, admitted by the schema engine."""
 

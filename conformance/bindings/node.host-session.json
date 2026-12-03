@@ -28,29 +28,27 @@
         },
         {
           "stub": {
-            "id": "session",
-            "members": {
-              "open": {
-                "async": true,
-                "answers": [
-                  {
-                    "value": "s"
-                  }
-                ]
-              },
-              "settle": {
-                "async": true,
-                "answers": [
-                  {}
-                ]
-              },
-              "close": {
-                "async": true,
-                "answers": [
-                  {}
-                ]
+            "id": "open",
+            "answers": [
+              {
+                "value": "s"
               }
-            }
+            ],
+            "async": true
+          }
+        },
+        {
+          "observer": {
+            "id": "settle"
+          }
+        },
+        {
+          "stub": {
+            "id": "close",
+            "answers": [
+              {}
+            ],
+            "async": true
           }
         }
       ]

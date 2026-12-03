@@ -501,7 +501,8 @@ export function serveResidentSession({ stdin, stdout, timeoutMs = 600000, execut
 
 // The loop's receipt at the JSON boundary: its exit, everything it wrote, and
 // each written line parsed.
-export async function residentSessionReceipt(stdinText, timeoutMs, executor, session) {
+export async function residentSessionReceipt(stdinText, timeoutMs, executor, open, settle, close) {
+  const session = { open, settle, close };
   const written = [];
   const exit = await serveResidentSession({ stdin: Readable.from([Buffer.from(stdinText ?? '', 'utf8')]),
     stdout: { write: text => { written.push(text); return true; } }, timeoutMs: timeoutMs ?? undefined, executor, session });

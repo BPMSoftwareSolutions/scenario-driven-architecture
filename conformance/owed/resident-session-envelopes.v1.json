@@ -105,20 +105,18 @@
                   "0.request.subject": "second"
                 }
               ],
-              "session.open": [
+              "open": [
                 [],
                 []
               ],
-              "session.settle": [
-                [
-                  "s"
-                ],
-                [
-                  "s"
-                ]
-              ],
-              "session.close": [
+              "close": [
                 []
+              ]
+            },
+            "observed": {
+              "settle": [
+                "s",
+                "s"
               ]
             }
           }
@@ -159,16 +157,16 @@
                   "0.request.subject": "only"
                 }
               ],
-              "session.open": [
+              "open": [
                 []
               ],
-              "session.settle": [
-                [
-                  "s"
-                ]
-              ],
-              "session.close": [
+              "close": [
                 []
+              ]
+            },
+            "observed": {
+              "settle": [
+                "s"
               ]
             }
           }
@@ -188,7 +186,7 @@
               "stdout": ""
             },
             "calls": {
-              "session.close": [
+              "close": [
                 []
               ]
             }
@@ -219,7 +217,7 @@
               "lines.0.error.code": "DELIVERY_PROTOCOL_REJECTED"
             },
             "calls": {
-              "session.close": [
+              "close": [
                 []
               ]
             }
@@ -244,7 +242,7 @@
               "lines.0.error.code": "DELIVERY_PROTOCOL_REJECTED"
             },
             "calls": {
-              "session.close": [
+              "close": [
                 []
               ]
             }
@@ -269,7 +267,7 @@
               "lines.0.error.code": "DELIVERY_PROTOCOL_REJECTED"
             },
             "calls": {
-              "session.close": [
+              "close": [
                 []
               ]
             }
@@ -331,20 +329,18 @@
                   "0.request.subject": "next"
                 }
               ],
-              "session.open": [
+              "open": [
                 [],
                 []
               ],
-              "session.settle": [
-                [
-                  "s"
-                ],
-                [
-                  "s"
-                ]
-              ],
-              "session.close": [
+              "close": [
                 []
+              ]
+            },
+            "observed": {
+              "settle": [
+                "s",
+                "s"
               ]
             }
           }
@@ -396,16 +392,16 @@
                   "0.request.subject": "fatal"
                 }
               ],
-              "session.open": [
+              "open": [
                 []
               ],
-              "session.settle": [
-                [
-                  "s"
-                ]
-              ],
-              "session.close": [
+              "close": [
                 []
+              ]
+            },
+            "observed": {
+              "settle": [
+                "s"
               ]
             }
           }
@@ -446,10 +442,10 @@
                   "0.request.subject": "slow"
                 }
               ],
-              "session.open": [
+              "open": [
                 []
               ],
-              "session.close": [
+              "close": [
                 []
               ]
             }
@@ -485,7 +481,7 @@
               "lines.0.error.code": "INPUT_TOO_LARGE"
             },
             "calls": {
-              "session.close": [
+              "close": [
                 []
               ]
             }
@@ -527,16 +523,16 @@
                   "0.request.subject": "a"
                 }
               ],
-              "session.open": [
+              "open": [
                 []
               ],
-              "session.settle": [
-                [
-                  "s"
-                ]
-              ],
-              "session.close": [
+              "close": [
                 []
+              ]
+            },
+            "observed": {
+              "settle": [
+                "s"
               ]
             }
           }
@@ -570,7 +566,7 @@
               "lines.0.error.code": "DELIVERY_PROTOCOL_REJECTED"
             },
             "calls": {
-              "session.close": [
+              "close": [
                 []
               ]
             }

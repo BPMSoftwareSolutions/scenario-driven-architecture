@@ -16,13 +16,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .boot_credential import CredentialVaultConfiguration
-from .delivery_scope import admit_by_schema
 from .observation_channel import ObservationBounds, observation_bounds
 
 # languages/python/src/scenario_kernel/kernel/bootstrap/runtime_configuration.py
 #   bootstrap -> kernel -> scenario_kernel -> src -> python -> languages -> repo
 SDA_KERNEL_ROOT = Path(__file__).resolve().parents[6]
-_RETIRED_MEMBERS_SCHEMA = "kernel/schemas/sda-kernel-runtime-configuration-retired-members.v1.schema.json"
+# The members a boot file no longer carries: the retired connection environment
+# variable, and every data source, credential, row limit and change mode, which are
+# the host provider's own configuration (ADR-0020). A file that names one is refused
+# whole. The list is the boot's own: the file is read before any declared root is
+# trusted, and an installed closure carries no schema directory.
+_RETIRED_BOOT_MEMBERS = ("connectionEnvironmentVariable", "connectionCredentialReference", "connectionString",
+                         "dataSource", "queryRowLimit", "declaredChangeMode")
 
 DEFAULT_CONNECTION_CREDENTIAL_REFERENCE = "DB_CONNECTION_STRING"
 DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR = "%LOCALAPPDATA%\\sfx\\vault"
@@ -138,7 +143,8 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
         raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
     # The retired members (the connection environment variable, and every data
     # source, credential, row limit and change mode: ADR-0020) refuse the file.
-    admit_by_schema(SDA_KERNEL_ROOT, _RETIRED_MEMBERS_SCHEMA, declared, "RUNTIME_CONFIGURATION_REJECTED")
+    if any(member in declared for member in _RETIRED_BOOT_MEMBERS):
+        raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
     config = read_kernel_boot_configuration()
     sda_root = declared.get("sdaRoot")
     if isinstance(sda_root, str):

@@ -123,6 +123,23 @@ def dispatch_declared_change(
     return copy.deepcopy(result)
 
 
+class HostSessionOf(HostSession):
+    """A session over the three calls the resident loop uses (S2, S5): the caller's own, not a bound provider."""
+
+    def __init__(self, open_session: Callable[[], str], settle: Callable[[str], object], close: Callable[[], object]) -> None:
+        super().__init__(lambda *_: None)
+        self._open, self._settle, self._close = open_session, settle, close
+
+    def open(self) -> str:
+        return self._open()
+
+    def settle(self, session: str) -> None:
+        self._settle(session)
+
+    def close(self) -> None:
+        self._close()
+
+
 class HostEnvelopeSession:
     """A pool session of the resident loop over a host session: one envelope's work is
     opened and settled around the executor (S5)."""
@@ -180,13 +197,15 @@ def resident_session_receipt(
     stdin_text: str | None,
     timeout_ms: int | None,
     executor: Callable[[Mapping[str, Any], Any], Any],
-    host: HostSession,
+    open_session: Callable[[], str],
+    settle: Callable[[str], object],
+    close: Callable[[], object],
 ) -> dict[str, Any]:
     """The loop's receipt at the JSON boundary: its exit, everything it wrote, and each written line parsed."""
 
     out = io.StringIO()
     exit_code = serve_resident_session(
         stdin=io.StringIO(stdin_text or ""), stdout=out, timeout_ms=timeout_ms if timeout_ms is not None else 600000,
-        executor=executor, host=host)
+        executor=executor, host=HostSessionOf(open_session, settle, close))
     text = out.getvalue()
     return {"exit": exit_code, "stdout": text, "lines": [json.loads(line) for line in text.split("\n") if line]}

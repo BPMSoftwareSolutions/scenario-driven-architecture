@@ -34,9 +34,6 @@ public static class KernelInstallCommand
           --source-root DIR       SDA checkout (default: the repository above the binary)
           --kernel-language NAME  csharp (default)
           --allow-dirty           admit a working tree; the source state is recorded
-          --declared-change-mode MODE  preflight (default) or install: the installed
-                                  kernel-host.json mode for the governed declared-change
-                                  execution class
           --reference-name NAME   provision: credential reference (default: the estate's declared boot credential reference)
           --replace               provision: explicitly overwrite an existing vault entry
           --store-locator LOC     provision: declared vault locator (default: the host profile location)
@@ -200,11 +197,6 @@ public static class KernelInstallCommand
                     break;
                 case "--allow-dirty": values["allowDirty"] = true; break;
                 case "--replace": values["replace"] = true; break;
-                case "--declared-change-mode":
-                    if (value is not ("preflight" or "install"))
-                        throw new KernelInstallException("USAGE_ERROR", "--declared-change-mode must be preflight or install.", 2);
-                    values["declaredChangeMode"] = value;
-                    break;
                 default: throw new KernelInstallException("USAGE_ERROR", $"Unknown option {option}. Run --help.", 2);
             }
         }

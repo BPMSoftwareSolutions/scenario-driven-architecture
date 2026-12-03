@@ -239,10 +239,6 @@ public static class KernelInstaller
         if (dirty is null)
             throw new KernelInstallException("KERNEL_SOURCE_NOT_A_REPOSITORY", $"{sourceRoot} is not a git checkout.");
         var allowDirty = options["allowDirty"]?.GetValue<bool>() == true;
-        var declaredChangeMode = OptionalText(options, "declaredChangeMode") ?? "preflight";
-        if (declaredChangeMode is not ("preflight" or "install"))
-            throw new KernelInstallException("DECLARED_CHANGE_RUNNER_MODE_INVALID",
-                "--declared-change-mode must be preflight or install.", 2);
         if (dirty.Length > 0 && !allowDirty)
             throw new KernelInstallException("KERNEL_SOURCE_DIRTY", $"The published inputs are dirty:\n{dirty}", 4,
                 new JsonObject { ["dirtyScope"] = new JsonArray(dirtyScope.Select(item => (JsonNode?)item).ToArray()) });
@@ -257,7 +253,7 @@ public static class KernelInstaller
         try
         {
             var publish = Publish(sourceRoot, rid, staging, artifactsDir, profile.EntryPoint);
-            Assemble(sourceRoot, staging, profile.HostOs, declaredChangeMode);
+            Assemble(sourceRoot, staging, profile.HostOs);
             var stagedDependencies = InspectStagedDependencies(staging, rid, profile.EntryPoint);
             var artifactDigest = ArtifactDigestOf(staging);
             var digestHex = artifactDigest["sha256:".Length..];
@@ -419,7 +415,7 @@ public static class KernelInstaller
         }
     }
 
-    private static void Assemble(string sourceRoot, string staging, string hostOs, string declaredChangeMode)
+    private static void Assemble(string sourceRoot, string staging, string hostOs)
     {
         var authoritySource = Path.Combine(sourceRoot, MechanicAuthorityRoot.Replace('/', Path.DirectorySeparatorChar));
         if (!Directory.Exists(authoritySource))
@@ -431,7 +427,6 @@ public static class KernelInstaller
         {
             ["configurationType"] = "sfx-database-memory-runtime.v1",
             ["sdaRoot"] = ".",
-            ["declaredChangeMode"] = declaredChangeMode,
             ["credentialVaultStoreLocator"] = VaultRealizations[hostOs]["storeLocator"]!.DeepClone(),
             ["credentialVaultLocatorBindings"] = new JsonObject
             {

@@ -2,7 +2,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { observationBounds } from './observation-channel.mjs';
-import { admitBySchema } from './delivery-scope.mjs';
 
 // Boot configuration: the delivery's own database ground. This is resolver (0)
 // boot config (docs/transistor-model.md corollary 2), not declared capability
@@ -16,7 +15,13 @@ import { admitBySchema } from './delivery-scope.mjs';
 // configuration; the key stays in the OS keystore. The kernel resolves its own
 // root from this module's location.
 export const SDA_KERNEL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
-const RETIRED_MEMBERS_SCHEMA = 'kernel/schemas/sda-kernel-runtime-configuration-retired-members.v1.schema.json';
+// The members a boot file no longer carries: the retired connection environment
+// variable, and every data source, credential, row limit and change mode, which
+// are the host provider's own configuration (ADR-0020). A file that names one is
+// refused whole. The list is the boot's own: the file is read before any declared
+// root is trusted, and an installed closure carries no schema directory.
+const RETIRED_BOOT_MEMBERS = Object.freeze(['connectionEnvironmentVariable', 'connectionCredentialReference',
+  'connectionString', 'dataSource', 'queryRowLimit', 'declaredChangeMode']);
 export const DEFAULT_CONNECTION_CREDENTIAL_REFERENCE = 'DB_CONNECTION_STRING';
 export const DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR = '%LOCALAPPDATA%\\sfx\\vault';
 export const DEFAULT_CREDENTIAL_VAULT_MAXIMUM_SECRET_BYTES = 8192;
@@ -72,7 +77,7 @@ export async function readRuntimeConfiguration(configurationFile) {
   if (declared.configurationType !== 'sfx-database-memory-runtime.v1') throw new Error('RUNTIME_CONFIGURATION_REJECTED');
   // The retired members (the connection environment variable, and every data
   // source, credential, row limit and change mode: ADR-0020) refuse the file.
-  admitBySchema(SDA_KERNEL_ROOT, RETIRED_MEMBERS_SCHEMA, declared, 'RUNTIME_CONFIGURATION_REJECTED');
+  if (RETIRED_BOOT_MEMBERS.some(member => Object.hasOwn(declared, member))) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
   const config = readKernelBootConfiguration();
   if (typeof declared.sdaRoot === 'string') config.sdaRoot = path.resolve(path.dirname(configFile), declared.sdaRoot);
   config.credentialVault = credentialVaultConfiguration(declared);

@@ -27,26 +27,25 @@
         },
         {
           "stub": {
-            "id": "session",
-            "members": {
-              "open": {
-                "answers": [
-                  {
-                    "value": "s"
-                  }
-                ]
-              },
-              "settle": {
-                "answers": [
-                  {}
-                ]
-              },
-              "close": {
-                "answers": [
-                  {}
-                ]
+            "id": "open",
+            "answers": [
+              {
+                "value": "s"
               }
-            }
+            ]
+          }
+        },
+        {
+          "observer": {
+            "id": "settle"
+          }
+        },
+        {
+          "stub": {
+            "id": "close",
+            "answers": [
+              {}
+            ]
           }
         }
       ]

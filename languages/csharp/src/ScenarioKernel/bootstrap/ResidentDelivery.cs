@@ -428,7 +428,7 @@ public static class ResidentDelivery
         {
             // The envelope's lifetime ends with its work, after its last read
             // and even past a timeout; a failing release fails nothing (D18).
-            await lease.DataAccess.EndDeliveryAsync();
+            if (lease.DataAccess is not null) await lease.DataAccess.EndDeliveryAsync();
             // finally reverts the cookie (when captured) and rolls the envelope
             // back, so no transaction, lock or identity survives the envelope.
             // A revert that fails is fatal and replaces the delivery cause; any
@@ -437,10 +437,11 @@ public static class ResidentDelivery
             catch (ResidentSessionFatal) { throw; }
             catch { /* a teardown failure must not replace the delivery cause */ }
         }
-        KernelEntry.ApplyProcessEvidence(
-            result, lease.Evidence, lease.SetupMs,
-            (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency,
-            lease.DataAccess.Declarations);
+        if (lease.DataAccess is not null)
+            KernelEntry.ApplyProcessEvidence(
+                result, lease.Evidence, lease.SetupMs,
+                (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency,
+                lease.DataAccess.Declarations);
         return result;
     }
 
@@ -448,7 +449,7 @@ public static class ResidentDelivery
         async (envelope, lease, observation, cancellationToken) =>
         {
             var executed = await KernelEntry.ExecuteKernelCommandInSessionAsync(
-                envelope, request.BootConfiguration, lease.Query, lease.DataAccess, lease.Evidence,
+                envelope, request.BootConfiguration, lease.Query!, lease.DataAccess!, lease.Evidence,
                 request.CommandOperations, observation.Observe, cancellationToken,
                 prepareEnvelope: null, outputContext: request.OutputContext,
                 onPresentation: request.OnPresentation, declaredTelemetry: observation.Sampled,

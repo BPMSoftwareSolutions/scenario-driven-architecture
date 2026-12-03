@@ -1080,12 +1080,6 @@
           ]
         },
         {
-          "schema": "https://schemas.scenario-driven.dev/kernel/sda-kernel-runtime-configuration-retired-members.v1.schema.json",
-          "enforcedBy": [
-            "ledger"
-          ]
-        },
-        {
           "schema": "model-tool-catalog.v1",
           "enforcedBy": [
             "ledger"

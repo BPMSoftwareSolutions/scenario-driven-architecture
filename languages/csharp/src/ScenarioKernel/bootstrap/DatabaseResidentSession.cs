@@ -58,28 +58,16 @@ public interface IResidentSession : IAsyncDisposable
     Task<ResidentEnvelopeLease> BeginEnvelopeAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>
-/// A resident-session condition the process cannot continue past, as in the
-/// Node and Python resident sessions: the session is never reused at an
-/// unknown security context or with an envelope still open. The resident loop
-/// writes its failure line and exits; any other envelope failure fails that
-/// envelope alone.
-/// </summary>
-public sealed class ResidentSessionFatal : Exception
-{
-    public ResidentSessionFatal(string code, string message, Exception? cause = null)
-        : base(message, cause) => Code = code;
-
-    public string Code { get; }
-    public int ExitCode => 4;
-}
-
 /// <summary>The per-envelope surface the command carrier runs against.</summary>
 public sealed class ResidentEnvelopeLease
 {
-    public required IReadSession Query { get; init; }
+    /// <summary>The session's own read surface; absent on a host session's lease, whose reads the host answers.</summary>
+    public IReadSession? Query { get; init; }
     public required ReadSessionEvidence Evidence { get; init; }
-    public required DataAccess DataAccess { get; init; }
+    /// <summary>The envelope's data access; absent on a host session's lease.</summary>
+    public DataAccess? DataAccess { get; init; }
+    /// <summary>The name a host session's provider gave this envelope's work (host-session port S2).</summary>
+    public string? Handle { get; init; }
     public required double SetupMs { get; init; }
 
     /// <summary>Reverts the captured cookie (when any) and rolls the envelope back.</summary>
