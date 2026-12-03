@@ -1,16 +1,17 @@
 {
   "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
-  "suiteId": "conformance/owed/resident-session-envelopes.v1",
+  "suiteId": "conformance/suites/resident-session-envelopes.v1",
   "operation": "sda-kernel-resident-session.v1",
   "subject": {
-    "meaning": "The resident loop's generic transport as one session contract (R1-R6 framing): one closed sfx-command-delivery.v1 envelope per UTF-8 line in, one compact result line out per envelope, in order, with the declared admission and refusal envelopes. The session the loop serves is a host collaborator (a stub that answers each envelope by its subject), never a database session: how a host opens, pins and reverts its own session is host provider semantics, not the kernel's.",
+    "meaning": "The resident loop's generic transport over a host session (host-session port S5 and S6, kernel/semantic-authority/execution/host-session-port.semantic-authority.json): one closed sfx-command-delivery.v1 envelope per UTF-8 line in, one compact result line out per envelope, in order, with the declared admission and refusal envelopes. Each envelope's work runs on a session the host's provider opens and settles around it, and the provider is closed once when the loop ends. The provider and the delivery's executor are stubs: how a host opens, pins and reverts its own session is host provider semantics, not the kernel's.",
     "rules": [
       "A line ends at LF; a CR before it, a first-line byte-order mark and a line of only whitespace are not part of an envelope, and blank lines are skipped.",
       "A trailing line without a newline is served; the end of the input exits 0 and writes nothing of its own.",
-      "A line that is not JSON, not an object, or not a closed envelope of the declared delivery type is DELIVERY_PROTOCOL_REJECTED: one failed line, exit 2, no envelope executed.",
+      "A line that is not JSON, not an object, or not a closed envelope of the declared delivery type is DELIVERY_PROTOCOL_REJECTED: one failed line, exit 2, no session opened and no envelope executed.",
       "A line over 8 MiB is INPUT_TOO_LARGE: one failed line, exit 2.",
-      "An envelope the host session refuses writes one failed line carrying the refusal's code and the loop serves the next envelope (exit 0); a refusal the host marks fatal writes its failed line and ends the loop with the host's exit code.",
-      "An envelope that exceeds the declared timeout writes DELIVERY_TIMEOUT, tears the session down and exits 4.",
+      "Each envelope's work is opened on the host session before the executor runs and settled when the work ends; the session's close is sent once, when the loop ends, whatever its exit.",
+      "A refusal the executor raises fails that envelope alone, with the refusal's code, and the loop serves the next envelope (exit 0); a refusal that carries an exit code ends the loop with that code after its failed line.",
+      "An envelope that exceeds the declared timeout writes DELIVERY_TIMEOUT, ends the loop and exits 4; its work is settled whenever it ends, which a timeout vector never waits for.",
       "An envelope that carries the transport's envelope id is answered with that id first; an id outside the transport's id shape is DELIVERY_PROTOCOL_REJECTED."
     ],
     "authority": [
@@ -20,7 +21,7 @@
       "docs/request-resident-kernel-delivery.md",
       "docs/testing.md#3"
     ],
-    "operationInput": "{stdin: text | {repeat, times, then}, host: {<subject>: {answer} | {refusal: {code, message}} | {refusal, fatal: true, exitCode} | {never: true}}, timeoutMs?}; the answer is {exit, stdout, lines (stdout's lines parsed), executed (subjects the host session was given, in order), tornDown}."
+    "operationInput": "{stdin: text, executor: [the executor stub's answers by call: {call, value} | {call, refusal: {message, exitCode?}} | {call, hold}], timeoutMs?, gates for a hold}; the stubs are the executor (envelope, session) -> the delivery line, the host session's open (the session name), settle (observed) and close; the answer is {exit, stdout, lines (stdout's lines parsed)}."
   },
   "comparison": {
     "value": "json-value",
@@ -30,32 +31,38 @@
     {
       "id": "the-session-is-a-host-stub",
       "question": "What serves the envelopes the loop reads?",
-      "ruling": "A host collaborator the operation declares as data (host): each envelope's subject selects its answer, refusal, fatal refusal or never-answers. No SQL session, lease or connection exists in the operation.",
-      "rationale": "KV-001's exit criterion moves the database session to the host provider; what SDA keeps is the loop's generic envelopes."
+      "ruling": "Two collaborators the operation declares as data: the delivery's executor, a stub whose answers are given by call order (a value, a refusal that may carry an exit code, or a hold on a gate), and the host session's three calls (open, settle, close), each its own stub so a call's identity is the same in every kernel. No SQL session, lease or connection exists in the operation.",
+      "rationale": "KV-001's exit criterion moves the database session to the host provider; what SDA keeps is the loop's generic envelopes and the session's lifetime around each envelope."
+    },
+    {
+      "id": "fatal-is-an-exit-code",
+      "question": "How does the host mark a refusal fatal?",
+      "ruling": "By the exit code the refusal carries (host-session-result.v1's failure envelope). The earlier drafts' separate fatal marker is dropped: a refusal that names the code the loop ends with is exactly a fatal one, and a refusal without one fails its envelope alone.",
+      "rationale": "One member decides the disposition in every kernel; the refusal's code is the stub's message's leading code."
+    },
+    {
+      "id": "settle-is-observed-not-called-for-comparison",
+      "question": "Why is settle an observer, and why does the timeout vector not compare it?",
+      "ruling": "settle is observed (its arguments are the sessions the loop settled). In the timeout vector the held executor never answers inside the step, so whether its work is settled before the step ends is the kernel's own timing (csharp waits for the cancelled work; node and python do not). The vector declares the exit, the written line, the executor's and the session's open and close calls, and not settle.",
+      "rationale": "The rule is that work is settled whenever it ends (the host-session port's S5, with the declaration-lifetime rule D18); asserting the instant would assert a race."
     },
     {
       "id": "failure-message-text-is-not-compared",
       "question": "Node, csharp, python and java word protocol-rejection messages differently (for example the JSON parser's own error text). Compared?",
       "ruling": "No. A failure line compares by disposition, errorCode and error.code; a vector that needs the whole line states it in stdout.",
-      "rationale": "The parser's message belongs to each language's JSON parser; the code is the contract (every native test asserts the code only)."
+      "rationale": "The parser's message belongs to each language's JSON parser; the code is the contract."
     },
     {
       "id": "values-from-the-native-tests",
       "question": "Where do the expected values come from?",
-      "ruling": "The native resident delivery tests that pass in every kernel that embodies them: node resident-envelopes.conformance.test.mjs, csharp ResidentDeliveryTests, python test_kernel_resident_delivery.py and java ResidentDeliveryConformanceSuite. They agree on exits (0, 2, 4), codes and the compact line shape; no kernel disagreement needed a ruling beyond the message text above.",
-      "rationale": "A rule four passing suites already assert is declared once as data."
+      "ruling": "The native resident delivery tests that passed in every kernel that embodied them (node resident-envelopes.conformance.test.mjs, csharp ResidentDeliveryTests, python test_kernel_resident_delivery.py, java ResidentDeliveryConformanceSuite). They agreed on exits (0, 2, 4), codes and the compact line shape.",
+      "rationale": "A rule four passing suites already asserted is declared once as data."
     },
     {
       "id": "r2-r6-beyond-framing",
       "question": "Does this suite carry concurrent envelopes (R2), detached deliveries (R4), host invocations (R5) and crossings (R6)?",
       "ruling": "Only the tagged answer's id (R2). The others stay in conformance/corpus/resident-delivery until the session operation embodies them.",
       "rationale": "Each needs gates and a stand-in host answering lines; it is owed after this suite's operation is bound."
-    },
-    {
-      "id": "unbound-operation",
-      "question": "Why is sda-kernel-resident-session.v1 bound by no target?",
-      "ruling": "Today the loop is a ledgered KV-001 surface wired to a SQL ground (ResidentDelivery, DatabaseResidentSession); a kernel binds this operation when the loop takes its session through a host provider.",
-      "rationale": "Binding it to the ledgered surface would make the violation part of conformance (docs/testing.md section 3)."
     }
   ],
   "vectors": [
@@ -573,15 +580,6 @@
           }
         }
       ]
-    }
-  ],
-  "owedBy": [
-    {
-      "document": "governance/kernel-violation-ledger.v1.json",
-      "entry": "KV-001"
-    },
-    {
-      "document": "docs/request-contract-driven-conformance-suite.md"
     }
   ],
   "documents": {

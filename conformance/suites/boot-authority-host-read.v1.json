@@ -1,13 +1,14 @@
 {
   "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
-  "suiteId": "conformance/owed/boot-authority-host-read.v1",
+  "suiteId": "conformance/suites/boot-authority-host-read.v1",
   "operation": "sda-kernel-runtime-configuration.v1",
   "subject": {
     "meaning": "The kernel's boot takes its authority and declared reads from the provider the host binds to the declared-read port (ADR-0020); the boot configuration carries no data-access authority. A boot configuration that names a data source, a connection credential or a SQL read or change setting is refused RUNTIME_CONFIGURATION_REJECTED, never honored or defaulted: which source answers a read, with what credential, row limit or change mode, is the host provider's own configuration. A delivery's authority identity reports the host provider's pin (ADR-0020 point 5).",
     "rules": [
       "The boot configuration names no connection credential reference, connection string or data source.",
       "The boot configuration names no query row limit or declared-change mode: those are SQL read and change semantics of a host provider.",
-      "A refused member refuses the whole file, as every other undeclared member of a retired contract does (runtime-configuration.v1)."
+      "A refused member refuses the whole file, as every other undeclared member of a retired contract does (runtime-configuration.v1).",
+      "The refusal is the boot's own: the file is read before any declared root is trusted and an installed closure carries no schema directory, so each kernel holds the retired members as its own list (connectionEnvironmentVariable, connectionCredentialReference, connectionString, dataSource, queryRowLimit, declaredChangeMode) and a member's presence refuses the file, whatever its value."
     ],
     "authority": [
       "docs/decisions/0020-host-authority-is-served-by-a-host-selected-provider.md",
@@ -22,10 +23,10 @@
   },
   "decisions": [
     {
-      "id": "what-passes-today",
-      "question": "What does conformance/suites/runtime-configuration.v1 and command-delivery.v1 already hold?",
-      "ruling": "runtime-configuration holds the admitted file (it still admits connectionCredentialReference, queryRowLimit and declaredChangeMode: the vector a-declared-configuration-is-admitted changes when this suite is promoted), the retired connectionEnvironmentVariable and the resident and observation bounds; command-delivery holds a delivery whose every read is a declared-read request a host stub answers. Neither is repeated here.",
-      "rationale": "Only what the kernels do not yet do is owed; each vector below is accepted by every kernel today (observed: the member is read into the boot record, with DB_CONNECTION_STRING defaulted when absent)."
+      "id": "extends-runtime-configuration",
+      "question": "How does this suite relate to conformance/suites/runtime-configuration.v1.json?",
+      "ruling": "Both hold the operation sda-kernel-runtime-configuration.v1. runtime-configuration.v1 holds the admitted file (its admitted vector no longer names the retired members), the retired connectionEnvironmentVariable and the resident and observation bounds; this suite holds the data-access members the boot no longer carries. Each check is held once.",
+      "rationale": "The two suites stated the same refusal for two retired contracts; the data-access members were admitted by the kernels until KV-001's boot conversion, so they are the part this suite adds."
     },
     {
       "id": "physical-boot-is-not-exercised",
@@ -38,6 +39,12 @@
       "question": "Where is the delivery's reported pin held?",
       "ruling": "In the host provider's result identity, which command-delivery's host stub already answers (snapshotId, projectionDigest, viewDefinitionDigest); nothing in the boot configuration may select or pin a source.",
       "rationale": "ADR-0020 point 3: the pin, the bundle and the source are provider semantics, never kernel configuration."
+    },
+    {
+      "id": "no-schema-for-the-retired-members",
+      "question": "Why is the retired list not a declared schema every kernel admits the file against, as the delivery's other declared shapes are?",
+      "ruling": "The boot configuration is read before any declared root is trusted, and an installed closure carries kernel/semantic-authority but no kernel/schemas, so a schema read at boot would fail every installed boot. The list is each kernel's own constant, held identical by these vectors.",
+      "rationale": "A vector per member holds the list in every kernel; a fifth declaration would be a second authority."
     }
   ],
   "vectors": [
@@ -163,15 +170,6 @@
           }
         }
       ]
-    }
-  ],
-  "owedBy": [
-    {
-      "document": "governance/kernel-violation-ledger.v1.json",
-      "entry": "KV-001"
-    },
-    {
-      "document": "docs/request-contract-driven-conformance-suite.md"
     }
   ]
 }

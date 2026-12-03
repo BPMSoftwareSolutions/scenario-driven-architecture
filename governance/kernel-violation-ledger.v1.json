@@ -155,15 +155,15 @@
         "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphDeclaredChangeProvider.cs",
         "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphDeclaredChangeProvider.java",
         "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_declared_change_provider.py",
-        "languages/typescript/runtimes/node/semantic-execution-graph-declared-change-provider.mjs",
-        "languages/java/src/main/java/scenario/kernel/kernel/bootstrap/ResidentDelivery.java"
+        "languages/typescript/runtimes/node/semantic-execution-graph-declared-change-provider.mjs"
       ],
       "lawRefs": [
         "ADR-0016",
         "ADR-0017",
         "ADR-0018"
       ],
-      "exitCriteria": "No data-access primitive, database session, persistence binding or MySQL/JSON source provider exists in SDA runtime code; all three language suites resolve data access through a host/consumer provider module; conformance covers the generic resolver path and refusal envelopes."
+      "exitCriteria": "No data-access primitive, database session, persistence binding or MySQL/JSON source provider exists in SDA runtime code; all three language suites resolve data access through a host/consumer provider module; conformance covers the generic resolver path and refusal envelopes.",
+      "notes": "2026-12-02 boot conversion, first part: the delivery's session is the host provider bound to sda-kernel-host-session-port.v1 (kernel/semantic-authority/execution/host-session-port.semantic-authority.json, host-session-request/result.v1); every kernel embodies the generic resident loop over it, the generic declared-change dispatch and the boot's refusal of the data-access members (suites boot-authority-host-read, resident-session-envelopes, declared-change-host-provider). java's ResidentDelivery.java holds no SQL ground (a slot over the declared-read port) and leaves this list. Still open: rewiring the entries, command carriers, invocation boots and request-named provider of csharp, node and python from the SQL session to the host session, and deleting the paths above with their native tests."
     },
     {
       "id": "KV-002",

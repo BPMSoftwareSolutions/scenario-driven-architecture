@@ -93,7 +93,6 @@ def _unreachable_configuration(tmp_path: Path) -> str:
     configuration = tmp_path / "unreachable-runtime.json"
     configuration.write_text(json.dumps({
         "configurationType": "sfx-database-memory-runtime.v1",
-        "connectionCredentialReference": "SDA_TEST_UNRELEASED_CREDENTIAL",
         "credentialVaultStoreLocator": str(tmp_path / "vault"),
     }), encoding="utf-8")
     return str(configuration)

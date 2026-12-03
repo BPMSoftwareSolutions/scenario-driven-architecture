@@ -100,8 +100,7 @@ public final class KernelEntryConformanceSuite {
             Path config = directory.resolve("kernel-host.json");
             Files.writeString(config, """
                 {"configurationType":"sfx-database-memory-runtime.v1","sdaRoot":"root","providerAuthorityPath":"host/provider.json",
-                 "requestTimeoutMs":1200,"observation":{"queueEvents":7},"resident":{"concurrentEnvelopes":8},
-                 "connectionCredentialReference":"DB_CONNECTION_STRING","queryRowLimit":5,"declaredChangeMode":"install"}""");
+                 "requestTimeoutMs":1200,"observation":{"queueEvents":7},"resident":{"concurrentEnvelopes":8}}""");
             RuntimeConfiguration.KernelBootConfiguration boot = RuntimeConfiguration.readRuntimeConfiguration(config);
             assertEquals(directory.resolve("root").toAbsolutePath().normalize(), boot.sdaRoot(), "a relative root");
             assertEquals(directory.resolve("host/provider.json").toAbsolutePath().normalize(), boot.providerAuthorityPath(),
