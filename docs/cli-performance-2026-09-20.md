@@ -121,12 +121,11 @@ duration. A separate `STATISTICS TIME` run reported about 687 ms summed SQL
 elapsed time across its messages against 2,067.5 ms for the native read;
 server statistics and client intervals are different measurements.
 
-The checked-in [compressed fixture](../conformance/corpus/performance/equity-observation.v1.json.gz),
-[digest metadata](../conformance/corpus/performance/equity-observation.v1.metadata.json)
-and [replay tool](../languages/csharp/conformance/observation-benchmark/README.md)
-make this investigation repeatable without provider calls during replay. The
-tool uses a real pinned SQL reader; it is not offline. Every iteration compares
-the complete overlay/story, and the retained gzip workload passed three replays.
+The checked-in [compressed fixture](../conformance/corpus/performance/equity-observation.v1.json.gz)
+and [digest metadata](../conformance/corpus/performance/equity-observation.v1.metadata.json)
+are kept; the replay tool built on them was removed with the SQL session (KV-001).
+The replay compared the complete overlay/story on every iteration, and the retained
+gzip workload passed three replays while the tool existed.
 
 The next optimization should reduce repeated JSON/SQL transfer and construction
 using declared input/output semantics, with this complete-output comparison as
