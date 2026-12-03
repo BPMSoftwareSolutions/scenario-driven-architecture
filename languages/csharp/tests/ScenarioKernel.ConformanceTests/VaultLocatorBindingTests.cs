@@ -118,7 +118,11 @@ public sealed class VaultLocatorBindingTests
                     ["keyBytes"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(CredentialStore.MasterKeyBytes))
                 }
             };
-            var dispatcher = MechanicRegistry.CreateEffectDispatcher(RuntimeConfiguration.SdaKernelRoot, effectContext);
+            // The credential vault port is host-owned (ADR-0018): the host declares it through
+            // its provider authority, here the reference host's default one.
+            var referenceHost = Path.Combine(RuntimeConfiguration.SdaKernelRoot, "kernel", "semantic-authority", "consumer",
+                "csharp-reference-host-provider-authority.v1.json");
+            var dispatcher = MechanicRegistry.CreateEffectDispatcher(RuntimeConfiguration.SdaKernelRoot, effectContext, referenceHost);
             var execution = new GraphExecutionContext("test-graph", "test-cell", "test-cell-execution", "test-root",
                 null, null, null, null);
             var stored = await dispatcher("sda-credential-vault-port.v1", new JsonObject

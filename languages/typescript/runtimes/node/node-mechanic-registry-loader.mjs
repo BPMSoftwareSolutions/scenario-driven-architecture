@@ -25,6 +25,14 @@ const authorityUrl = new URL(authorityRef, import.meta.url);
 const repositoryRootUrl = new URL("../../../../", import.meta.url);
 
 const authority = JSON.parse(fs.readFileSync(authorityUrl, "utf8"));
+// This reference host platform (KV-007) is itself the host of the host-owned
+// provider modules (KV-003 to KV-008): their entries come from the reference
+// host's default provider authority, which the built-in registry no longer holds.
+const hostAuthorityUrl = new URL("../../../../kernel/semantic-authority/consumer/node-reference-host-provider-authority.v1.json", import.meta.url);
+const hostAuthority = JSON.parse(fs.readFileSync(hostAuthorityUrl, "utf8"));
+for (const section of ["contractAdmissions", "eventPorts", "stateProjections"]) {
+  authority[section] = [...(authority[section] ?? []), ...(hostAuthority[section] ?? [])];
+}
 
 function sourceDigest(bytes) {
   return `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;

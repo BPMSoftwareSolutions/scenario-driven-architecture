@@ -24,12 +24,18 @@
       "question": "Which targets embody this entry?",
       "ruling": "java alone (MechanicRegistry.resolveEffectPorts).",
       "rationale": "A suite binds where the entry exists."
+    },
+    {
+      "id": "host-owned-ports-are-not-built-in",
+      "question": "The governed HTTP exchange port was a built-in effect port. Does the built-in registry still bind it?",
+      "ruling": "No: it is a host provider module, so a host that does not declare it has no such effect port; a host that declares it binds it (host-owned-provider-ports).",
+      "rationale": "The built-in registry holds only SDA's generic mechanics (ADR-0018)."
     }
   ],
   "vectors": [
     {
-      "vectorId": "a-host-effect-port-joins-the-built-in-ones",
-      "purpose": "A host effect port bound to a standard-library export resolves beside the built-in effect ports.",
+      "vectorId": "a-host-effect-port-joins-the-registry-and-no-host-port-is-built-in",
+      "purpose": "A host effect port bound to a standard-library export resolves; a host-owned port the host does not declare (the governed HTTP exchange) is not held by the built-in registry (KV-003, ADR-0018).",
       "directories": {
         "host": {
           "files": {
@@ -74,7 +80,7 @@
           },
           "invoke": "binds",
           "expected": {
-            "value": true
+            "value": false
           }
         },
         {

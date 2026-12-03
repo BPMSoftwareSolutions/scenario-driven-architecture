@@ -80,6 +80,14 @@ func (h *GraphConsumerHost) ExecuteGraphPlan(application map[string]any, input a
 	if options == nil {
 		options = map[string]any{}
 	}
+	// A host registry carried in the options replaces the declarations the host
+	// was built with, as the package-level entry reads it.
+	if registry := hostOptionRegistry(options); registry != nil {
+		declared := *h
+		declared.declaredEventPorts = hostDeclarations(registry, "eventPorts")
+		declared.declaredStateProjections = hostDeclarations(registry, "stateProjections")
+		h = &declared
+	}
 	plan := objectValue(application["plan"])
 	if plan == nil {
 		return nil, fmt.Errorf("CONSUMER_EXECUTION_PLAN_REQUIRED")

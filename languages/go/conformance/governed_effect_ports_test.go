@@ -385,7 +385,7 @@ func TestPlatformEffectProviderResolvesBuiltInGovernedPort(t *testing.T) {
 
 func TestGraphConsumerHostResolvesDeclaredGovernedEffectPortWithoutInjection(t *testing.T) {
 	fixture, plan := loadGraphHostEffectFixture(t)
-	host := platform.NewGraphConsumerHost(nil, nil)
+	host := platform.NewGraphConsumerHostWithRegistry(nil, nil, nil, referenceHostRegistry(t))
 	result, err := host.ExecuteGraphPlan(
 		map[string]any{"plan": plan},
 		fixture["input"],
