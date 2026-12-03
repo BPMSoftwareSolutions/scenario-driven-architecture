@@ -541,7 +541,7 @@ def _execute_kernel_command_on_host(
         # is redacted before anything else reads it, the declared telemetry filter
         # included, so no payload digest covers a credential (C3).
         observation_sink = (
-            (lambda value: on_observation(PROCESS_CREDENTIALS.redact(value))) if on_observation is not None else None
+            PROCESS_CREDENTIALS.sink(on_observation) if on_observation is not None else None
         )
         telemetry_declared = (
             declared_telemetry if declared_telemetry is not None else os.environ.get("SIDEFX_OBSERVE") == "1"
@@ -553,7 +553,7 @@ def _execute_kernel_command_on_host(
                 command_operations=command_operations,
                 cli_invocation_contract=cli_invocation_contract,
             )
-            observation_sink = lambda value: on_observation(filter_observation(PROCESS_CREDENTIALS.redact(value)))
+            observation_sink = PROCESS_CREDENTIALS.sink(lambda value: on_observation(filter_observation(value)))
         result = execute_database_command(
             envelope,
             sda_root=boot_configuration.sda_root,

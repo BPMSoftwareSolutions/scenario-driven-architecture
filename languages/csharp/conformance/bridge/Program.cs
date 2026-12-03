@@ -1125,6 +1125,14 @@ static class Bridge
             if (spec["stream"] is JsonObject stream) { values.Add(StreamOf(stream, request, collaborators)); continue; }
             if (spec["clock"] is JsonObject clock) { values.Add(ClockOf(clock, request, collaborators)); continue; }
             if (spec["cancellation"] is JsonNode cancellation) { values.Add(CancellationOf(cancellation)); continue; }
+            if (spec["call"] is JsonObject targeted && targeted["target"] is JsonObject callTarget)
+            {
+                // A call that names a target and member calls that member of the target's value.
+                var targetValue = ArgumentsOf(new JsonArray(callTarget.DeepClone()), request, null, operation, collaborators)[0];
+                var targetArguments = ArgumentsOf(targeted["arguments"]?.AsArray() ?? [], request, null, operation, collaborators);
+                values.Add(CallOrRead(targetValue!.GetType(), targetValue, targeted["member"]!.GetValue<string>(), targetArguments, operation["providerProfileId"]!.GetValue<string>(), pure: false));
+                continue;
+            }
             if (spec["call"] is JsonObject call)
             {
                 var operationId = operation["providerProfileId"]!.GetValue<string>();

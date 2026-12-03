@@ -290,8 +290,18 @@
             "call": {
               "description": "The native result of another export of the same language, evaluated for each step before the call it feeds, so a native value (a parsed record, a declarations object) crosses without a JSON form. providerModule defaults to the operation's own module; providerExport is addressed as an operation's is (python may name a class member, dotted). Its arguments are arguments in this same grammar, so calls nest; absent, it takes none. A refusal inside it is the step's refusal.",
               "type": "object",
-              "required": [
-                "providerExport"
+              "anyOf": [
+                {
+                  "required": [
+                    "providerExport"
+                  ]
+                },
+                {
+                  "required": [
+                    "target",
+                    "member"
+                  ]
+                }
               ],
               "additionalProperties": false,
               "properties": {
@@ -300,6 +310,14 @@
                   "minLength": 1
                 },
                 "providerExport": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "target": {
+                  "description": "With member, in place of providerExport: an argument in this same grammar whose value the call's member is called on.",
+                  "$ref": "#/$defs/argument"
+                },
+                "member": {
                   "type": "string",
                   "minLength": 1
                 },

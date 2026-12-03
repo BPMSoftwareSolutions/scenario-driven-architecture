@@ -522,7 +522,7 @@ public static class KernelEntry
         // telemetry filter included, so no payload digest covers a credential (C3).
         Action<JsonObject>? observationSink = onObservation is null
             ? null
-            : value => onObservation(ReleasedCredentials.Process.Redact(value));
+            : ReleasedCredentials.Process.Sink(onObservation);
         if (onObservation is not null
             && (declaredTelemetry ?? Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1"))
         {
@@ -543,7 +543,7 @@ public static class KernelEntry
                 cliInvocationContract: cliInvocationContract);
             var telemetryDocument = telemetry["outcome"]?["result"]?["outcome"] ?? telemetry["outcome"]?["result"];
             var filterObservation = KernelObservation.CreateObservationFilter(telemetryDocument);
-            observationSink = value => onObservation(filterObservation(ReleasedCredentials.Process.Redact(value)));
+            observationSink = ReleasedCredentials.Process.Sink(value => onObservation(filterObservation(value)));
         }
         var result = await CommandCarrier.ExecuteDatabaseCommandAsync(
             envelope, bootConfiguration.SdaRoot, reads,
