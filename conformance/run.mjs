@@ -2,7 +2,7 @@
 // target, through that target's bridge, and judges every target by the same
 // rule. The suites are the authority; this only reports.
 //
-//   node conformance/run.mjs --target <language> [--suite <text>]
+//   node conformance/run.mjs --target <language> [--suite <text>] [--consumer <directory>]
 //
 // It reads the target's bindings, runs their build commands, starts the bridge,
 // sends each vector's steps as conformance-bridge-request.v1 lines, holds each
@@ -18,16 +18,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
+<<<<<<< Updated upstream
 import {
   ROOT, readJson, loadManifest, suiteFiles, owedFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration,
   vectorEnvironment, vectorDirectories, createDirectories, resolveDirectories, observedPaths, observe, unorderedPaths, unordered, emissionPaths, observeEmissions, instantsByForm, formatErrors
 } from './lib.mjs';
+=======
+import { ROOT, readJson, loadManifest, filesOf, suiteFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration, formatErrors } from './lib.mjs';
+>>>>>>> Stashed changes
 
 const ANSWER_TIMEOUT_MS = 120_000;
 
-const { values: options } = parseArgs({ options: { target: { type: 'string' }, suite: { type: 'string' } } });
+const { values: options } = parseArgs({ options: { target: { type: 'string' }, suite: { type: 'string' }, consumer: { type: 'string' } } });
 if (!options.target) {
-  console.error('usage: node conformance/run.mjs --target <language> [--suite <text>]');
+  console.error('usage: node conformance/run.mjs --target <language> [--suite <text>] [--consumer <directory>]');
   process.exit(2);
 }
 
@@ -35,20 +39,77 @@ const manifest = loadManifest();
 const { ajv } = createValidator(manifest);
 const answerHolds = ajv.getSchema(manifest.protocol.answer);
 const requestHolds = ajv.getSchema(manifest.protocol.request);
+
+// A consumer runs its own suites through this driver and this repository's
+// bridges: every suite in <consumer>/conformance/suites and every operation
+// bindings document in <consumer>/conformance/bindings. The authority suite does
+// not govern them, so each is held here to its protocol contract and to the
+// contracts a suite declares. A consumer binds operations only; it declares no
+// bridge, and an operation bound twice is a conflict.
+const CONSUMER_SUITES = { dir: 'conformance/suites', match: '\\.v\\d+\\.json$' };
+const CONSUMER_BINDINGS = { dir: 'conformance/bindings', match: '\\.json$' };
+const consumer = options.consumer === undefined ? null : path.resolve(options.consumer);
+const consumerFailures = [];
+function consumerHolds(schema, value, label) {
+  const validate = ajv.getSchema(schema);
+  if (!validate) consumerFailures.push(`${label}: names contract ${schema}, which no schema set declares`);
+  else if (!validate(value)) consumerFailures.push(`${label} violates ${schema}\n${formatErrors(validate.errors)}`);
+}
+// A consumer's documents are named by its directory, so --suite <directory name>/ selects its suites alone.
+const consumerLabel = file => `${path.basename(consumer)}/${file}`;
+const consumerBindings = consumer === null ? [] : filesOf(CONSUMER_BINDINGS, consumer).map(file => {
+  const document = readJson(file, consumer);
+  consumerHolds(manifest.protocol.bindings, document, consumerLabel(file));
+  if (document.bridge) consumerFailures.push(`${consumerLabel(file)}: a consumer binds operations only; the bridge of ${document.language} is this repository's`);
+  return document;
+});
+const consumerSuites = consumer === null ? [] : filesOf(CONSUMER_SUITES, consumer).map(file => {
+  const suite = readJson(file, consumer);
+  const label = consumerLabel(file);
+  consumerHolds(manifest.protocol.suite, suite, label);
+  const declared = suite.contracts ?? {};
+  const resolve = documentResolver(suite, consumer);
+  for (const vector of suite.vectors ?? []) {
+    if (declared.configuration && vector.configuration) {
+      consumerHolds(declared.configuration, vectorConfiguration(suite, vector, resolve), `${label}#${vector.vectorId} configuration`);
+    }
+    (vector.steps ?? []).forEach((step, index) => {
+      const expected = resolve(step.expected);
+      if (declared.input) consumerHolds(declared.input, resolve(step.input), `${label}#${vector.vectorId} step ${index} input`);
+      if (declared.output && 'value' in expected) consumerHolds(declared.output, expected.value, `${label}#${vector.vectorId} step ${index} expected value`);
+    });
+  }
+  return { file: label, suite, root: consumer };
+});
+
 // A language's bindings are its bridge document and every operation document
 // of the same language, merged.
-const documents = bindingFiles(manifest).map(readJson).filter(document => document.language === options.target);
+const documents = [...bindingFiles(manifest).map(file => readJson(file)), ...consumerBindings]
+  .filter(document => document.language === options.target);
 const bridgeDocument = documents.find(document => document.bridge);
 if (!bridgeDocument) {
   console.error(`TARGET_NOT_BOUND: no bindings document declares the bridge of language '${options.target}'`);
   process.exit(2);
 }
 const bindings = { ...bridgeDocument, operations: documents.flatMap(document => document.operations) };
+const profiles = bindings.operations.map(operation => operation.providerProfileId);
+for (const duplicate of new Set(profiles.filter((profile, index) => profiles.indexOf(profile) !== index))) {
+  consumerFailures.push(`${options.target} binds ${duplicate} more than once`);
+}
+if (consumerFailures.length) {
+  console.error(`CONSUMER_CONFORMANCE_INVALID\n${consumerFailures.join('\n')}`);
+  process.exit(2);
+}
 const bindingsFile = path.join(os.tmpdir(), `sda-conformance-bindings-${options.target}-${process.pid}.json`);
 fs.writeFileSync(bindingsFile, JSON.stringify(bindings));
+<<<<<<< Updated upstream
 const bound = new Set(bindings.operations.map(operation => operation.providerProfileId));
 const suites = [...suiteFiles(manifest).map(file => ({ file, owed: false })), ...owedFiles(manifest).map(file => ({ file, owed: true }))]
   .map(({ file, owed }) => ({ file, owed, suite: readJson(file) }))
+=======
+const bound = new Set(profiles);
+const suites = [...suiteFiles(manifest).map(file => ({ file, suite: readJson(file), root: ROOT })), ...consumerSuites]
+>>>>>>> Stashed changes
   .filter(({ file }) => options.suite === undefined || file.includes(options.suite));
 
 function words(command) {
@@ -193,6 +254,7 @@ const declared = expected => withAccompaniments('value' in expected ? JSON.strin
   : `refuse ${typeof expected.refusal === 'string' ? expected.refusal : JSON.stringify(expected.refusal)}`, expected, expected);
 const clipped = text => text.length > 2000 ? `${text.slice(0, 2000)}... (${text.length} characters)` : text;
 
+<<<<<<< Updated upstream
 const tally = () => ({ suites: 0, notEmbodied: [], vectorsPassed: 0, vectorsFailed: 0, failures: [] });
 const report = { target: options.target, ...tally(), owed: { ...tally(), met: [] } };
 for (const { file, suite, owed } of suites) {
@@ -201,6 +263,13 @@ for (const { file, suite, owed } of suites) {
   record.suites++;
   const failedBefore = record.vectorsFailed;
   const resolve = documentResolver(suite);
+=======
+const report = { target: options.target, suites: 0, notEmbodied: [], vectorsPassed: 0, vectorsFailed: 0, failures: [] };
+for (const { file, suite, root } of suites) {
+  if (!bound.has(suite.operation)) { report.notEmbodied.push(file); continue; }
+  report.suites++;
+  const resolve = documentResolver(suite, root);
+>>>>>>> Stashed changes
   for (const vector of suite.vectors) {
     const instance = `${suite.suiteId}#${vector.vectorId}`;
     const { ask } = bridgeFor(vectorEnvironment(vector, resolve));

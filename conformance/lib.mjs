@@ -16,15 +16,15 @@ const require = createRequire(path.join(ROOT, 'languages', 'typescript', 'packag
 const Ajv2020 = require('ajv/dist/2020').default;
 
 export const toPosix = file => file.split(path.sep).join('/');
-export const readJson = rel => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+export const readJson = (rel, root = ROOT) => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
 
 export function loadManifest() {
   return readJson(MANIFEST);
 }
 
 /** Repository-relative files directly in dir whose names match, sorted. */
-export function filesOf({ dir, match }) {
-  const absolute = path.join(ROOT, dir);
+export function filesOf({ dir, match }, root = ROOT) {
+  const absolute = path.join(root, dir);
   if (!fs.existsSync(absolute)) return [];
   const pattern = new RegExp(match, 'u');
   return fs.readdirSync(absolute, { withFileTypes: true })
@@ -44,7 +44,7 @@ export function expandSources(manifest) {
 }
 
 export function suiteFiles(manifest) {
-  return [...new Set(manifest.suites.flatMap(filesOf))].sort();
+  return [...new Set(manifest.suites.flatMap(location => filesOf(location)))].sort();
 }
 
 /** The owed suites: behavior the kernels owe, run and reported until promoted. */
@@ -139,10 +139,10 @@ export function mergePatch(target, patch) {
 
 /**
  * Resolves a suite's {"$document": name, "path"?} references against its
- * declared documents: a repository file (gunzipped when it ends in .gz), text
- * fragments, or a merge-patch variant of another document.
+ * declared documents: a file of the suite's repository (gunzipped when it ends
+ * in .gz), text fragments, or a merge-patch variant of another document.
  */
-export function documentResolver(suite) {
+export function documentResolver(suite, root = ROOT) {
   const loaded = new Map();
   const load = name => {
     if (loaded.has(name)) return loaded.get(name);
@@ -150,7 +150,7 @@ export function documentResolver(suite) {
     if (declared === undefined) throw new Error(`DOCUMENT_NOT_DECLARED: ${name}`);
     let value;
     if ('file' in declared) {
-      const bytes = fs.readFileSync(path.join(ROOT, declared.file));
+      const bytes = fs.readFileSync(path.join(root, declared.file));
       value = declared.as === 'base64' ? bytes.toString('base64')
         : JSON.parse((declared.file.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString('utf8'));
     } else if ('text' in declared) {

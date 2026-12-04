@@ -25,7 +25,10 @@
       "java",
       "-ea",
       "-cp",
-      "languages/java/target/conformance-bridge-classes",
+      {
+        "env": "SDA_CONFORMANCE_JAVA_CLASSPATH",
+        "default": "languages/java/target/conformance-bridge-classes"
+      },
       "ConformanceBridge"
     ]
   },

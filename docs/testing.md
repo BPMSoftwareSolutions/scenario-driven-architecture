@@ -39,6 +39,15 @@ protocol changes.
   `--suite <text>` narrows to suite files whose path contains the text. Python
   reads `SDA_PYTHON` for its interpreter (`languages/python/.venv/Scripts/python.exe`
   on Windows).
+- A consumer's suites: `--consumer <directory>` also runs every suite in
+  `<directory>/conformance/suites` and merges the operation documents in
+  `<directory>/conformance/bindings` with the target's bridge document. The
+  driver holds each consumer document to its protocol contract and to the
+  contracts a suite declares, since the authority suite does not govern it. A
+  consumer declares no bridge, and an operation bound twice is refused. Its
+  suites are named `<directory name>/conformance/suites/...`, so `--suite
+  <directory name>/` runs them alone. Java reads `SDA_CONFORMANCE_JAVA_CLASSPATH`
+  for the bridge's classpath, so a consumer can add its compiled providers.
 
 ## 2. Rules for every test
 

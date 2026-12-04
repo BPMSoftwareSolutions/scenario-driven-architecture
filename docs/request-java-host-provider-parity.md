@@ -140,12 +140,22 @@ Where each kernel keeps the lifetime:
       mssql-jdbc 13.6.2.jre11 by SHA-256, and Java kernels get the estate credential. Verified locally:
       `read-api-host-configuration`, `probe-hosted-execution-java` and H2. The image stages only a clean
       SDA install, so it waits on SDA committing the value-graph null-outcome fix.
-- [x] Host (sfx-api, uncommitted, reported 2026-12-02): the Java change runner on H3,
+- [ ] Host (sfx-api `8d59907`): the Java change runner on H3,
       `sfx.hosted.estate.ChangeRunner.execute`, bound in preflight mode as the C# kernels run. It
       mirrors `DeclaredChangeRunner.cs` over SDA's Java declared-change law and runs on a fresh
       connection of its own. The estate connection now issues its own `BEGIN TRANSACTION` and
       rollback, as C#'s `SqlTransaction` does, because mssql-jdbc's auto-commit off is
-      `implicit_transactions`, under which a transaction-owned applock is refused. Provider tests: 67/67.
+      `implicit_transactions`, under which a transaction-owned applock is refused.
+      Not done (ruled 2026-12-02): hand-written provider tests are not the evidence. The
+      contract-driven suites `sfx-api/conformance/suites/sqlserver-read-envelope.v1.json` and
+      `sqlserver-declared-change-runner.v1.json` state both behaviors as data, with the estate
+      a declared conversation. Through SDA's driver (`sfx-api/tools/test-conformance.sh`), 3 of
+      10 vectors pass (the refusals before connecting) and 7 fail. These go green when SDA's
+      declared collaborators land
+      ([request-contract-driven-conformance-suite.md](request-contract-driven-conformance-suite.md)
+      §10 unit 5) and the host binds a JDBC adapter for the declared conversation. On the
+      provider before the fix (`576dbb4`), the read vectors stop at `autoCommit false` where the
+      conversation declares `BEGIN TRANSACTION;`.
 - [x] Java trace encoding exposed a difference in the existing `json-text` parameter. For an
       input array holding `1e-05` and `-0`, C# passed the original number tokens to the provider.
       Java passed `0.00001` and `0`, changing the content digest. Java's parser now retains those

@@ -442,6 +442,7 @@ csharp, go value-graph cells, catalog admission and memory loader, install
 delivery-type parsing, built-in read on csharp and java, the join settlement
 envelope, the operations one kernel alone bound).
 
+<<<<<<< Updated upstream
 **What was owed is done (2026-12-02).** Every owed suite is promoted and passes on
 every target that binds it, the last being `released-credentials-classified-provider`
 once the platform-mechanic resolvers took one call shape; KV-001 and KV-002 are
@@ -455,3 +456,32 @@ Ledgered-surface tests (KV-001 data access and sessions, KV-003/004/005
 effects and credential custody, KV-006 process, KV-008 tooling) remain native
 by ruling, and leave with their surfaces, when the owed suite naming their
 entry is promoted.
+=======
+1. **CLI invocation contract.** Landed 2026-12-02 as three suites that name the
+   corpus and the contract file by reference (the corpus still serves java
+   `EntryHarness` and the delivery runners). Remaining in the runners: cross-member
+   agreement, transport constants and identity patterns.
+2. **Graph symbol table and graph compilation.** Bindable on four and five
+   targets; needs an `observe` list of compared members (the compile result
+   carries incidental members) and, for the host-invariance vectors, a per-vector
+   `environment`.
+3. **Canonical encoding.** Needs a byte `result` decoding (`utf-8-text`, `hex`) and
+   nested calls, or one JSON-boundary entry per kernel (a cross-language request).
+4. **Observed emissions.** A bindings member naming the observer argument, so a
+   bridge passes a native sink and answers with what was emitted; then
+   `manifest.observed` (testimony, execution facts, nested admission) has
+   observations. Emission instants need the clock as a host port.
+5. **Declared stub collaborators.** A callable that answers from a declared table
+   and records its calls, for the declared-read port, resident delivery, execution
+   patterns and the scenario kernel corpus. A consumer already waits on it:
+   sfx-api's estate suites (`conformance/suites/sqlserver-*.v1.json`, run with
+   `--consumer`, landed 2026-12-02) declare the estate as a strictly ordered
+   conversation in each vector's configuration. Their 7 estate vectors fail until
+   a bridge can put a declared collaborator behind a provider's connection,
+   release it when the vector ends, fail a vector whose conversation is
+   incomplete, and hand a read provider its graph context and delivery lifetime.
+6. **No guards.** Every candidate is decided in testing.md §3: the harness,
+   timeline and credential-channel cases become vectors through units 4 and 5;
+   wall-clock budgets are dropped; K030 and the launcher drain stay where the law
+   puts them.
+>>>>>>> Stashed changes
