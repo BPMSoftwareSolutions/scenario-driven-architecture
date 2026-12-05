@@ -347,7 +347,7 @@ export function createObservationFilter(authority) {
 // the kernel's declared-graph carrier. The ground is supplied by the caller
 // that owns the pinned session (`readQuery`, `readAuthority`); this function
 // never opens a connection, names a repository or selects meaning.
-export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVault, onObservation, spawnDeclared, outputContext,
+export async function executeDatabaseCommand(envelope, { bootConfiguration, sdaRoot, credentialVault, onObservation, spawnDeclared, outputContext,
   readAuthority: suppliedAuthorityReader, readQuery, rootExecutionId, signal, collectProviderExecution, effectContextOverrides,
   evaluateExpression: suppliedEvaluateExpression, resolveMechanic, dataAccess: suppliedDataAccess, commandOperations: suppliedCommandOperations,
   cliInvocationContract: suppliedCliInvocationContract,
@@ -432,7 +432,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // The host's vault locator bindings ride the effect context to the
   // realization, so the canonical graph carries declared configuration exactly
   // as declared and the carrier never rewrites it before compile.
-  const config = { sdaRoot, credentialVault, spawnDeclared, onObservation: observe, readAuthority: readSelectedAuthority, readQuery,
+  const config = { sdaRoot, providerAuthorityPath: bootConfiguration?.providerAuthorityPath, credentialVault, spawnDeclared, onObservation: observe, readAuthority: readSelectedAuthority, readQuery,
     resolveDeclaredApplication: createDeclaredApplicationResolver({ dataAccess: suppliedDataAccess, readQuery }),
     rootExecutionId, signal, collectProviderExecution,
     // The invoked capability heads the request-named chain; a nested
@@ -525,7 +525,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
         subjectRequest.trustedContext = structuredClone(request.trustedContext);
         const capturedRecords = [];
         const delivery = await measure('executeCircuitSubject', () => invokeDeclaredCapabilityInSession({
-          request: subjectRequest, sdaRoot, credentialVault, readQuery,
+          request: subjectRequest, bootConfiguration, sdaRoot, credentialVault, readQuery,
           effectContextOverrides: config.effectContextOverrides,
           onObservation: value => capturedRecords.push(value)
         }));

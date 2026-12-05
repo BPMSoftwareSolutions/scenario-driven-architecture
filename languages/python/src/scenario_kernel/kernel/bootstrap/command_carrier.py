@@ -217,6 +217,7 @@ def validate_database_command(envelope: object, command_operations: Mapping[str,
 def execute_database_command(
     envelope: Mapping[str, Any],
     *,
+    provider_authority_path: Path | None = None,
     sda_root: Path,
     reads: DeclaredReads,
     command_operations: Mapping[str, Any] | None = None,
@@ -265,6 +266,7 @@ def execute_database_command(
             request=request,
             reads=reads,
             sda_root=sda_root,
+            provider_authority_path=provider_authority_path,
             on_observation=on_observation,
             on_plan=capture_plan if captures_plan else None,
             stop_when_state_member=stop_when_state_member,
@@ -279,6 +281,7 @@ def execute_database_command(
                 result,
                 observed_plan.get("plan"),
                 contract=contract,
+                provider_authority_path=provider_authority_path,
                 sda_root=sda_root,
                 reads=reads,
             )
@@ -288,6 +291,7 @@ def execute_database_command(
         authority,
         contract=contract,
         sda_root=sda_root,
+        provider_authority_path=provider_authority_path,
         reads=reads,
     )
 
@@ -299,6 +303,7 @@ def _apply_observation_presentation(
     plan: Mapping[str, Any] | None,
     *,
     contract: Mapping[str, Any],
+    provider_authority_path: Path | None = None,
     sda_root: Path,
     reads: DeclaredReads,
 ) -> dict[str, Any]:
@@ -337,6 +342,7 @@ def _apply_observation_presentation(
         authority,
         contract=contract,
         sda_root=sda_root,
+        provider_authority_path=provider_authority_path,
         reads=reads,
         testimony=observation_result if isinstance(observation_result, Mapping) else None,
         plan=plan,
@@ -358,6 +364,7 @@ def _serve_reader_operation(
     authority: Mapping[str, Any],
     *,
     contract: Mapping[str, Any],
+    provider_authority_path: Path | None = None,
     sda_root: Path,
     reads: DeclaredReads,
     testimony: Mapping[str, Any] | None = None,
@@ -435,6 +442,7 @@ def _serve_reader_operation(
                 request=subject_request,
                 reads=reads,
                 sda_root=sda_root,
+                provider_authority_path=provider_authority_path,
                 on_plan=capture_plan,
             )
             subject_outcome = subject_result.get("outcome", {}).get("result")
@@ -475,7 +483,7 @@ def _serve_reader_operation(
             _apply_input_projection(reader_input, view_projections.get(view))
     graph_source: dict[str, Any] = copy.deepcopy(dict(bundle.graph_source))
     graph_source["input"] = reader_input
-    context = CarrierContext(sda_root=sda_root, reads=reads, host={})
+    context = CarrierContext(sda_root=sda_root, provider_authority_path=provider_authority_path, reads=reads, host={})
     outcome = execute_declared_capability(DECLARED_GRAPH_RUNNER, graph_source, context)
     if isinstance(outcome, Mapping) and (
         outcome.get("disposition") == "failed" or outcome.get("code") == "CELL_EXECUTION_FAILED"
