@@ -484,6 +484,7 @@ def _read_observation_telemetry(
     telemetry = execute_database_command(
         telemetry_envelope(contract),
         sda_root=boot_configuration.sda_root,
+        provider_authority_path=getattr(boot_configuration, "provider_authority_path", None),
         data_access=data_access,
         session_evidence=session_evidence,
         read_query=read_query,
@@ -570,6 +571,7 @@ def _execute_kernel_command_in_session(
         result = execute_database_command(
             envelope,
             sda_root=boot_configuration.sda_root,
+            provider_authority_path=getattr(boot_configuration, "provider_authority_path", None),
             data_access=data_access,
             session_evidence=session_evidence,
             read_query=read_query,

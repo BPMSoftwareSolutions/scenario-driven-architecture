@@ -31,7 +31,7 @@ public final class MechanicRegistry {
         "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json";
     private static final List<String> SECTIONS = List.of(
         "graphProviderProfiles", "schedulerProviders", "contractAdmissions", "eventPorts", "stateProjections",
-        "executionPatterns", "overlayBindings", "declaredProviders");
+        "executionPatterns", "overlayBindings", "declaredProviders", "schedulerHostFactories");
     private static final Map<String, Map<String, Object>> REGISTRIES = new ConcurrentHashMap<>();
 
     /** A resolved mechanic with the registry entry that binds it. */
@@ -138,6 +138,21 @@ public final class MechanicRegistry {
         Map<String, Object> registry, Map<String, Object> host, Path sdaRoot
     ) throws Exception {
         Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        // Only the admitted host registry can supply a missing factory dependency.
+        // Keep the original delivery lifetime and never override a carrier binding.
+        Map<String, Object> supplied = new LinkedHashMap<>(host == null ? Map.of() : host);
+        for (Object raw : list(registry.get("schedulerHostFactories"))) {
+            if (!(raw instanceof Map<?, ?> map) || !(map.get("member") instanceof String member)
+                    || member.isBlank() || supplied.containsKey(member)) {
+                throw new IllegalStateException("SCHEDULER_HOST_BINDING_INVALID");
+            }
+            Map<String, Object> entry = cast(map);
+            ProviderModules.Export factory = ProviderModules.export(entry, moduleRoot(registry), sdaRoot);
+            if (factory == null) throw new IllegalStateException("SCHEDULER_HOST_FACTORY_MISSING:" + member);
+            Object value = factory.invoke(new LinkedHashMap<>(supplied), entry.get("configuration"));
+            if (value == null) throw new IllegalStateException("SCHEDULER_HOST_FACTORY_INVALID:" + member);
+            supplied.put(member, value);
+        }
         for (Object raw : list(registry.get("schedulerProviders"))) {
             if (!(raw instanceof Map<?, ?> map)) continue;
             Map<String, Object> entry = cast(map);
@@ -149,7 +164,7 @@ public final class MechanicRegistry {
             if (export == null) throw new IllegalStateException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING:" + exportName);
             SemanticExecutionGraphScheduler.Provider provider;
             if (Boolean.TRUE.equals(entry.get("factory"))) {
-                Object created = export.invoke(host == null ? Map.of() : host);
+                Object created = export.invoke(supplied);
                 if (!(created instanceof SemanticExecutionGraphScheduler.Provider factoryProvider)) {
                     throw new IllegalStateException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_FACTORY_INVALID:" + profileId);
                 }
@@ -201,6 +216,7 @@ public final class MechanicRegistry {
     private static String identity(String section) {
         return switch (section) {
             case "schedulerProviders", "declaredProviders" -> "providerProfileId";
+            case "schedulerHostFactories" -> "member";
             case "overlayBindings" -> "mechanicId";
             case "graphProviderProfiles" -> "profileId";
             case "executionPatterns" -> "patternType";
