@@ -63,7 +63,7 @@
       },
       {
         "ruleId": "D11.cache",
-        "statement": "The declaration cache that spans a resident kernel's deliveries is keyed by the estate's declared generation and the envelope's pin, and serves a bound provider's earlier answers under that key. A provider answers the same request the same way while the kernel process runs and that key is unchanged; a host that changes what its provider serves restarts the kernels it serves."
+        "statement": "A resident declaration cache separates answers by estate generation, envelope pin and the immutable revision of any versioned host authority. Resolve that revision before cache lookup and retain it throughout delivery, including nested calls. A queued delivery keeps its admitted revision. A provider answers consistently under one key. A new revision may serve new admissions without a restart. Refuse an unavailable pinned revision. A host changing unversioned answers under an unchanged key must still restart its kernels."
       },
       {
         "ruleId": "D12.binding-configuration",
