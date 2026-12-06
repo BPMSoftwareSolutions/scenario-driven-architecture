@@ -226,7 +226,18 @@ public final class CommandCarrier {
             ? request.commandOperations() : readCommandOperations(reads);
         Map<String, Object> contract = request.cliInvocationContract() != null
             ? request.cliInvocationContract() : CliInvocationContract.readCliInvocationContract(reads);
-        Map<String, Object> admitted = validateDatabaseCommand(envelope, authority, contract);
+        // Validate command options separately from the resolved, signed transport pin.
+        String revision = reads == null ? null : reads.authorityRevision();
+        Map<String, Object> command = envelope;
+        if (revision != null && envelope.get("request") instanceof Map<?, ?> body
+                && revision.equals(body.get("authorityRevision"))) {
+            Map<String, Object> options = new LinkedHashMap<>(AuthorityRead.cast(body));
+            options.remove("authorityRevision");
+            command = new LinkedHashMap<>(envelope);
+            command.put("request", options);
+        }
+        Map<String, Object> admitted = validateDatabaseCommand(command, authority, contract);
+        if (command != envelope) admitted.put("authorityRevision", revision);
         Map<String, Object> spec = resolvedOperation(authority, envelope.get("operation"), admitted, contract);
         if (spec == null) throw new DatabaseCommandRejected("DATABASE_OPERATION_NOT_OFFERED");
         Carrier carrier = new Carrier(request.sdaRoot(), reads, resolved, contract);

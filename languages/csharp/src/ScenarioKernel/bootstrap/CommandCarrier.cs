@@ -181,7 +181,16 @@ public static class CommandCarrier
     {
         var authority = commandOperations ?? await ReadOperationsAsync(dataAccess, cancellationToken);
         var contract = cliInvocationContract ?? await CliInvocationContract.ReadAsync(dataAccess);
-        var request = Validate(envelope, authority, contract);
+        // Validate command options separately from the resolved, signed transport pin.
+        var command = envelope;
+        if (dataAccess.AuthorityRevision is string revision && envelope["request"] is JsonObject body
+            && JsonNode.DeepEquals(body["authorityRevision"], JsonValue.Create(revision)))
+        {
+            command = (JsonObject)envelope.DeepClone();
+            command["request"]!.AsObject().Remove("authorityRevision");
+        }
+        var request = Validate(command, authority, contract);
+        if (command != envelope) request["authorityRevision"] = dataAccess.AuthorityRevision;
         var spec = ResolveOperation(authority, envelope["operation"]?.GetValue<string>(), request, contract)
             ?? throw new DatabaseCommandRejectedException("DATABASE_OPERATION_NOT_OFFERED");
         // The operation's declared execution class selects the carrier mechanism:

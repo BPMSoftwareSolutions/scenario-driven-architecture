@@ -402,7 +402,13 @@ export async function executeDatabaseCommand(envelope, { bootConfiguration, sdaR
     ?? await measure('readCommandOperations', () => loadCommandOperations({ readQuery, dataAccess: suppliedDataAccess }));
   const cliInvocationContract = suppliedCliInvocationContract
     ?? await measure('readCliInvocationContract', () => loadCliInvocationContract({ readQuery, dataAccess: suppliedDataAccess }));
-  const request = structuredClone(validateDatabaseCommand(envelope, commandOperations, cliInvocationContract));
+  // Validate command options separately from the resolved, signed transport pin.
+  const revision = suppliedDataAccess?.authorityRevision;
+  const pinned = revision && envelope?.request?.authorityRevision === revision;
+  const command = pinned ? { ...envelope, request: { ...envelope.request } } : envelope;
+  if (pinned) delete command.request.authorityRevision;
+  const request = structuredClone(validateDatabaseCommand(command, commandOperations, cliInvocationContract));
+  if (pinned) request.authorityRevision = revision;
   const requestSpec = declaredOperation(commandOperations, request, cliInvocationContract)?.value;
   if (requestSpec === undefined) throw new Error('DATABASE_OPERATION_NOT_OFFERED');
   // The operation's declared execution class selects the carrier mechanism: an

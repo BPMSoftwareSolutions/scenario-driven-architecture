@@ -233,7 +233,17 @@ def execute_database_command(
     authority = command_operations if command_operations is not None else read_command_operations(data_access)
     contract = (cli_invocation_contract if cli_invocation_contract is not None
                 else read_cli_invocation_contract(data_access))
-    request = validate_database_command(envelope, authority, contract)
+    # Validate command options separately from the resolved, signed transport pin.
+    revision = getattr(data_access, "authority_revision", None)
+    body = envelope.get("request") if isinstance(envelope, Mapping) else None
+    command = envelope
+    if revision and isinstance(body, Mapping) and body.get("authorityRevision") == revision:
+        options = dict(body)
+        del options["authorityRevision"]
+        command = {**envelope, "request": options}
+    request = validate_database_command(command, authority, contract)
+    if command is not envelope:
+        request["authorityRevision"] = revision
     spec = _resolved_operation(authority, envelope.get("operation"), request, contract)
     if not isinstance(spec, Mapping):
         raise DatabaseCommandRejected("DATABASE_OPERATION_NOT_OFFERED")
