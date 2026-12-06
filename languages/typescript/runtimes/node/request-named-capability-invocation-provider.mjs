@@ -1,3 +1,4 @@
+import { declaredReadProviderFor } from "../../src/kernel/bootstrap/declared-read-port.mjs";
 import { bindValueAt, valueAt } from "./native-mechanic-primitives.mjs";
 import { scenarioOutput } from "./scenario-output.mjs";
 import { KERNEL_LANGUAGE, deliveryScope } from "../../src/kernel/bootstrap/delivery-scope.mjs";
@@ -109,7 +110,8 @@ async function invokeAsync(configuration, input, host, invokingCell = null) {
     if (namespaceId !== null) request.namespace = namespaceId;
     if (scenarioId !== null) request.scenario = scenarioId;
     request.crossings = structuredClone(scope.crossings);
-    if (host.dataAccess?.authorityRevision) request.authorityRevision = host.dataAccess.authorityRevision;
+    const revision = host.dataAccess?.authorityRevision ?? declaredReadProviderFor(host.readQuery)?.authorityRevision;
+    if (revision) request.authorityRevision = revision;
     // Under a verified trusted context the crossed request inherits it narrowed
     // to the crossed framing, exactly as the in-process nested request below
     // does, its digest taken over every other member, crossings included; the

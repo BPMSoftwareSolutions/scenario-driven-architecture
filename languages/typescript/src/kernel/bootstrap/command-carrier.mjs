@@ -7,6 +7,7 @@ import { createDeclaredChangeRunner } from './declared-change-runner.mjs';
 import { canonicalInputValue, deriveReading, invokeDeclaredCapabilityInSession, loadExpressionEvaluator, readCliConfiguration, rootAdmissionFacts } from './invocation-boot.mjs';
 import { trustedInvocationRefusal, trustedInvocationRequestDigest, verificationFromEnvironment, verifyTrustedInvocation } from './trusted-invocation-authority.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
+import { declaredReadProviderFor } from './declared-read-port.mjs';
 import { contentBytes, createDataAccess } from './data-access.mjs';
 import { declarationsFor } from './declaration-cache.mjs';
 import { assembledAuthorityCount, authoritiesSince } from './authority-read.mjs';
@@ -403,7 +404,7 @@ export async function executeDatabaseCommand(envelope, { bootConfiguration, sdaR
   const cliInvocationContract = suppliedCliInvocationContract
     ?? await measure('readCliInvocationContract', () => loadCliInvocationContract({ readQuery, dataAccess: suppliedDataAccess }));
   // Validate command options separately from the resolved, signed transport pin.
-  const revision = suppliedDataAccess?.authorityRevision;
+  const revision = suppliedDataAccess?.authorityRevision ?? declaredReadProviderFor(readQuery)?.authorityRevision;
   const pinned = revision && envelope?.request?.authorityRevision === revision;
   const command = pinned ? { ...envelope, request: { ...envelope.request } } : envelope;
   if (pinned) delete command.request.authorityRevision;
