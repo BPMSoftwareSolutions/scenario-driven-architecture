@@ -4,9 +4,11 @@ using ScenarioKernel.Adapters.Consumer;
 namespace ScenarioKernel.Adapters.Graph;
 
 /// <summary>
-/// Scheduler-shaped provider for the pure semantic-value mechanics. Exposed as
-/// a factory so the collection recurrence's occurrence state cannot leak
-/// between invocations.
+/// Scheduler-shaped provider for the pure semantic-value mechanics. A
+/// collection operation (map, flat-map, filter, find, some, every) is evaluated
+/// whole in its cell's first occurrence, so that occurrence answers STOP: its
+/// outcome is the complete collection result, and the declared recurrence is
+/// never re-entered to carry the same result once per item.
 /// </summary>
 public static class SemanticExecutionGraphMechanicProvider
 {
@@ -15,17 +17,10 @@ public static class SemanticExecutionGraphMechanicProvider
         "map", "flat-map", "filter", "find", "some", "every"
     };
 
-    public static GraphProvider CreateMechanicProvider(JsonObject? host = null)
-    {
-        var occurrenceByCell = new Dictionary<string, int>(StringComparer.Ordinal);
-        return (input, context, cancellationToken) =>
-            ValueTask.FromResult(Evaluate(input, context, occurrenceByCell));
-    }
+    public static GraphProvider CreateMechanicProvider(JsonObject? host = null) =>
+        (input, context, cancellationToken) => ValueTask.FromResult(Evaluate(input, context));
 
-    private static GraphProviderOutcome Evaluate(
-        JsonNode? input,
-        GraphExecutionContext context,
-        Dictionary<string, int> occurrenceByCell)
+    private static GraphProviderOutcome Evaluate(JsonNode? input, GraphExecutionContext context)
     {
         var expression = context.Configuration;
         if (context.Configuration?["binding"]?["configuration"]?["expression"] is JsonObject nestedExpression)
@@ -60,13 +55,7 @@ public static class SemanticExecutionGraphMechanicProvider
                 return new GraphProviderOutcome(null, "VALUE");
             }
             if (CollectionOperators.Contains(operation))
-            {
-                var occurrence = occurrenceByCell.GetValueOrDefault(context.CellId);
-                occurrenceByCell[context.CellId] = occurrence + 1;
-                var source = expressionObject["from"] is JsonObject from
-                    ? new SemanticTransformationEngine().Transform(from, transformationInput, root) as JsonArray : null;
-                return new GraphProviderOutcome(outcome, occurrence < (source?.Count ?? 0) ? "CONTINUE" : "STOP");
-            }
+                return new GraphProviderOutcome(outcome, "STOP");
             return new GraphProviderOutcome(outcome);
         }
         // Identity and any other non-expression mechanic passes the carrier through.

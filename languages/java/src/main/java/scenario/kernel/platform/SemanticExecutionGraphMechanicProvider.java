@@ -1,7 +1,5 @@
 package scenario.kernel.platform;
 
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import scenario.kernel.adapters.SemanticTransformationEngine;
@@ -13,7 +11,6 @@ public final class SemanticExecutionGraphMechanicProvider {
     private SemanticExecutionGraphMechanicProvider() {}
 
     public static SemanticExecutionGraphScheduler.Provider createMechanicProvider() {
-        Map<String, Integer> occurrenceByCell = new LinkedHashMap<>();
         return (input, context) -> {
             Map<String, Object> configuration = context.configuration();
             Object expression = configuration;
@@ -43,13 +40,9 @@ public final class SemanticExecutionGraphMechanicProvider {
                     return new SemanticExecutionGraphScheduler.ProviderOutcome(null, "VALUE", null);
                 }
                 if (COLLECTION_OPERATORS.contains(operation)) {
-                    int occurrence = occurrenceByCell.getOrDefault(context.cellId(), 0);
-                    occurrenceByCell.put(context.cellId(), occurrence + 1);
-                    Object source = expressionMap.get("from") != null
-                        ? ENGINE.evaluateExpression(expressionMap.get("from"), transformationInput, root) : List.of();
-                    int iterations = source instanceof List<?> list ? list.size() : 0;
-                    return new SemanticExecutionGraphScheduler.ProviderOutcome(
-                        outcomeValue, occurrence < iterations ? "CONTINUE" : "STOP", null);
+                    // Evaluated whole in its first occurrence, so that occurrence answers STOP: the outcome is the
+                    // complete collection result and the recurrence is never re-entered to carry it once per item.
+                    return new SemanticExecutionGraphScheduler.ProviderOutcome(outcomeValue, "STOP", null);
                 }
                 return new SemanticExecutionGraphScheduler.ProviderOutcome(outcomeValue, null, null);
             }

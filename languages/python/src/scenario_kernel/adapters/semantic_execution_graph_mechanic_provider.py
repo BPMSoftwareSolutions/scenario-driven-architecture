@@ -16,8 +16,6 @@ _COLLECTION_OPERATORS = {"map", "flat-map", "filter", "find", "some", "every"}
 
 
 def create_mechanic_provider(_host: object = None) -> Provider:
-    occurrence: dict[str, int] = {}
-
     def evaluate_mechanic(input_value: JsonValue, context: GraphExecutionContext) -> JsonValue | Mapping[str, Any]:
         configuration = context.configuration
         expression: Any = configuration
@@ -43,11 +41,9 @@ def create_mechanic_provider(_host: object = None) -> Provider:
                     raise RuntimeError("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
                 return {"outcomeValue": None}
             if expression["op"] in _COLLECTION_OPERATORS:
-                count = occurrence.get(context.cell_id, 0)
-                occurrence[context.cell_id] = count + 1
-                source = evaluate(expression.get("from", {}), {"input": transformation_input, "root": root}) if expression.get("from") else []
-                iterations = len(source) if isinstance(source, list) else 0
-                return {"outcomeValue": outcome, "outcomeVariant": "CONTINUE" if count < iterations else "STOP"}
+                # Evaluated whole in its first occurrence, so that occurrence answers STOP: the outcome is the complete
+                # collection result and the recurrence is never re-entered to carry it once per item.
+                return {"outcomeValue": outcome, "outcomeVariant": "STOP"}
             return {"outcomeValue": outcome}
         # Identity and any other non-expression mechanic passes the carrier through.
         return {"outcomeValue": input_value, "outcomeVariant": "VALUE"}

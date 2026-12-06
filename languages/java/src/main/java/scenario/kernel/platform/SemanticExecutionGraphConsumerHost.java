@@ -193,7 +193,6 @@ public final class SemanticExecutionGraphConsumerHost {
         Map<String, Object> graphOutcomeCatalog = objectOrEmpty(options.get("graphOutcomeCatalog"));
         Map<String, Object> portOutcomes = objectOrEmpty(options.get("portOutcomes"));
         Map<String, Integer> occurrenceByKey = new LinkedHashMap<>();
-        Map<String, Integer> collectionOccurrenceByCell = new LinkedHashMap<>();
         return (admittedInput, context) -> {
             String scenarioId = terminalCells.get(context.cellId());
             Map<String, Object> configuration = context.configuration();
@@ -300,14 +299,9 @@ public final class SemanticExecutionGraphConsumerHost {
                         throw new IllegalStateException("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
                     }
                     if (COLLECTION_OPERATORS.contains(operation)) {
-                        int occurrence = collectionOccurrenceByCell.getOrDefault(context.cellId(), 0);
-                        collectionOccurrenceByCell.put(context.cellId(), occurrence + 1);
-                        Object source = expressionMap.get("from") != null
-                            ? ENGINE.evaluateExpression(expressionMap.get("from"), transformationInput, root)
-                            : List.of();
-                        int iterations = source instanceof List<?> items ? items.size() : 0;
-                        return new SemanticExecutionGraphScheduler.ProviderOutcome(
-                            outcomeValue, occurrence < iterations ? "CONTINUE" : "STOP", null);
+                        // Evaluated whole in its first occurrence, which answers STOP
+                        // (SemanticExecutionGraphMechanicProvider.java).
+                        return new SemanticExecutionGraphScheduler.ProviderOutcome(outcomeValue, "STOP", null);
                     }
                     return new SemanticExecutionGraphScheduler.ProviderOutcome(outcomeValue);
                 } catch (RuntimeException lexicalFallback) {

@@ -531,7 +531,6 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
   const terminalCells = fixtureTerminalCells(plan.canonicalGraph);
   const cellById = new Map(plan.canonicalGraph.cells.map((cell) => [cell.cellId, cell]));
   const occurrenceByScenario = new Map();
-  const collectionOccurrenceByCell = new Map();
   const nestedExecutions = [];
   const nativeEffectContext = options.nativeEffectContext ?? createGovernedEffectContext();
   const invokeBinding = async (bindingRef, nestedInput, nestedOptions = {}, deferred = false) => {
@@ -644,12 +643,9 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
           if (pathScope === "input" || pathScope === "root") return { outcomeValue: false, outcomeVariant: "FALSE" };
           throw new Error("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
         }
+        // Evaluated whole in its first occurrence, which answers STOP (semantic-execution-graph-mechanic-provider.mjs).
         if (["map", "flat-map", "filter", "find", "some", "every"].includes(expression.op)) {
-          const occurrence = collectionOccurrenceByCell.get(context.cellId) ?? 0;
-          collectionOccurrenceByCell.set(context.cellId, occurrence + 1);
-          const source = expression.from ? evaluateExpression(expression.from, { input: transformationInput, root: context.rootInput ?? rootInput }) : [];
-          const iterations = Array.isArray(source) ? source.length : 0;
-          return { outcomeValue, outcomeVariant: occurrence < iterations ? "CONTINUE" : "STOP" };
+          return { outcomeValue, outcomeVariant: "STOP" };
         }
         return { outcomeValue };
       } catch {

@@ -197,7 +197,6 @@ public static class AdmittedConsumerPlatform
         var cells = graph["cells"]!.AsArray().Select(node => node!.AsObject())
             .ToDictionary(node => node["cellId"]!.GetValue<string>(), StringComparer.Ordinal);
         var scenarioOccurrences = new Dictionary<string, int>(StringComparer.Ordinal);
-        var collectionOccurrences = new Dictionary<string, int>(StringComparer.Ordinal);
 
         var governedEffectContext = new GovernedEffectContext();
         var platformEffectProvider = SemanticExecutionGraphEffectProvider.CreatePlatformEffectProvider(
@@ -258,14 +257,10 @@ public static class AdmittedConsumerPlatform
                     var outcome = new SemanticTransformationEngine().Transform(expression, transformationInput, context.RootInput ?? input);
                     if (outcome is null) throw new InvalidOperationException("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
                     var operation = operationValue.GetValue<string>();
+                    // A collection operation is evaluated whole in its first occurrence, which answers STOP
+                    // (SemanticExecutionGraphMechanicProvider.cs).
                     if (new[] { "map", "flat-map", "filter", "find", "some", "every" }.Contains(operation, StringComparer.Ordinal))
-                    {
-                        var occurrence = collectionOccurrences.GetValueOrDefault(context.CellId);
-                        collectionOccurrences[context.CellId] = occurrence + 1;
-                        var source = expression["from"] is JsonObject from
-                            ? new SemanticTransformationEngine().Transform(from, transformationInput, context.RootInput ?? input) as JsonArray : null;
-                        return new GraphProviderOutcome(outcome, occurrence < (source?.Count ?? 0) ? "CONTINUE" : "STOP");
-                    }
+                        return new GraphProviderOutcome(outcome, "STOP");
                     return new GraphProviderOutcome(outcome);
                 }
                 catch (InvalidOperationException)

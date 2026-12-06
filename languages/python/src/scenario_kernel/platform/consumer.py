@@ -171,7 +171,6 @@ def _graph_providers(
         raise TypeError("Projected graph realization is invalid")
     cells = {str(item["cellId"]): item for item in cells_value if isinstance(item, dict)}
     scenario_occurrences: dict[str, int] = {}
-    collection_occurrences: dict[str, int] = {}
     # Imported lazily: the adapter package reaches the platform package through
     # the graph execution provider, so a top-level import here is circular.
     from ..adapters.semantic_execution_graph_effect_provider import create_platform_effect_provider
@@ -243,11 +242,9 @@ def _graph_providers(
                 if outcome is None:
                     raise ValueError("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
                 if expression["op"] in {"map", "flat-map", "filter", "find", "some", "every"}:
-                    occurrence = collection_occurrences.get(context.cell_id, 0)
-                    collection_occurrences[context.cell_id] = occurrence + 1
-                    source = SemanticTransformationEngine().transform(expression.get("from", {}), transformation_input, context.root_input)
-                    iterations = len(source) if isinstance(source, list) else 0
-                    return {"outcomeValue": outcome, "outcomeVariant": "CONTINUE" if occurrence < iterations else "STOP"}
+                    # Evaluated whole in its first occurrence, which answers STOP
+                    # (adapters/semantic_execution_graph_mechanic_provider.py).
+                    return {"outcomeValue": outcome, "outcomeVariant": "STOP"}
                 return {"outcomeValue": outcome}
             except (KeyError, TypeError, ValueError):
                 return {"outcomeValue": copy.deepcopy(input_value), "outcomeVariant": "VALUE"}

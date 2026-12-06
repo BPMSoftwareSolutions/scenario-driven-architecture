@@ -363,15 +363,16 @@ public sealed class ExecutionGraphCapturedProjectionTests
 
         // The compiled record really carries camelCase in cells, edges and both
         // testimony streams: fragment cell ids, their ports and slots, the
-        // collection recurrence's edge, group, iteration and execution ids.
+        // collection recurrence's edge and group, and execution ids.
         Assert.Contains(graph["cells"]!.AsArray(), cell => cell!["cellId"]!.GetValue<string>().Any(char.IsUpper));
         Assert.Contains(graph["edges"]!.AsArray(), edge => edge!["edgeId"]!.GetValue<string>().Any(char.IsUpper));
         Assert.Contains(result["cellTestimony"]!.AsArray(), entry =>
             entry!["cellExecutionId"]!.GetValue<string>().Any(char.IsUpper));
         Assert.Contains(result["cellTestimony"]!.AsArray(), entry =>
             entry!["selectedEdgeIds"]!.AsArray().Any(edgeId => edgeId!.GetValue<string>().Any(char.IsUpper)));
-        Assert.Contains(result["cellTestimony"]!.AsArray(), entry =>
-            entry!["iterationId"]?.GetValue<string>().Any(char.IsUpper) == true);
+        // A collection cell is evaluated whole and answers STOP in its first
+        // occurrence, so its recurrence never opens an iteration.
+        Assert.DoesNotContain(result["cellTestimony"]!.AsArray(), entry => entry!["iterationId"] is not null);
         Assert.Contains(result["edgeTestimony"]!.AsArray(), entry =>
             entry!["destinationCellId"]!.GetValue<string>().Any(char.IsUpper));
 
