@@ -879,10 +879,6 @@ public final class KernelEntry {
         };
     }
 
-    private static String machineLine(Object value) {
-        return "SFX_OBSERVATION " + JsonDocuments.compact(value) + "\n";
-    }
-
     // The channel is the last guard: a record that carries a released credential
     // is redacted, and one that cannot be redacted is refused, never written (C3, C6).
     @SuppressWarnings("unchecked")
@@ -961,10 +957,11 @@ public final class KernelEntry {
             ObservationChannel.ObservationSinks sinks = new ObservationChannel.ObservationSinks(
                 value -> {
                     Map<String, Object> observed = guarded(value);
-                    return channel != null && observed != null && channel.record(machineLine(observed));
+                    // A record another kernel could not carry is written as its identifying members (R7).
+                    return channel != null && observed != null && channel.record(observed);
                 },
                 value -> {
-                    if (channel != null) channel.frame(machineLine(value));
+                    if (channel != null) channel.frame(ObservationChannel.machineLine(value));
                 });
             Predicate<Object> observe = null;
             if (processObservation) {

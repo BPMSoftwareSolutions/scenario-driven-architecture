@@ -13,8 +13,10 @@ import { admitDeliveryObservation } from './delivery-observation.mjs';
 import { HOST_INVOCATION_REQUEST_SCHEMA, admitBySchema, admitDeliveryCrossings, admitDetachedRequest, deliveryScope }
   from './delivery-scope.mjs';
 import { scenarioOutput } from '../../../runtimes/node/scenario-output.mjs';
+import { MAXIMUM_RESIDENT_LINE_BYTES, answerText } from './carried-line-fit.mjs';
 
-export const MAXIMUM_RESIDENT_LINE_BYTES = 8 * 1024 * 1024;
+// The resident line is carried-line-fit's ground (R7), so both read one value.
+export { MAXIMUM_RESIDENT_LINE_BYTES };
 
 export class ResidentDeliveryError extends Error {
   constructor(code, message, exitCode = 2) {
@@ -387,7 +389,9 @@ export async function runResidentDelivery({ stdin, stdout, executeEnvelope, time
       const outcome = await step(current, stream, envelopeId === undefined ? 'untagged' : 'tagged');
       if (outcome.line === undefined) return outcome.exit;
       const continuation = outcome.line.disposition !== 'failed' ? outcome.continuation : undefined;
-      if (continuation === undefined) write(tagged(envelopeId, JSON.stringify(outcome.line)));
+      // R7: an answer another kernel could not carry is written without its
+      // execution record; it is measured as written, tagged or not.
+      if (continuation === undefined) write(answerText(tagged(envelopeId, JSON.stringify(outcome.line))));
       detached.start(outcome.admitted);
       if (outcome.exit !== undefined || continuation === undefined) return outcome.exit;
       if (continuation.afterMs > 0) await new Promise(done => setTimeout(done, continuation.afterMs));

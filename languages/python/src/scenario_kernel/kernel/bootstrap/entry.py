@@ -33,6 +33,7 @@ from .cli_invocation_contract import (
     resolve_operation,
     telemetry_envelope,
 )
+from .carried_line_fit import RESIDENT_LINE_BYTES, compact, fit_answer, over
 from .command_carrier import execute_database_command, read_command_operations
 from .delivery_scope import (
     DELIVERY_SCOPE,
@@ -51,7 +52,7 @@ from .delivery_observation import DELIVERY_OBSERVATION_MEMBER, DeliveryObservati
 from .display_output import StreamClock, emit_display, observation_line
 from .invocation_boot import counting_query
 from .observation import create_observation_filter
-from .observation_channel import ObservationChannel, ObservationSinks, descriptor_writer
+from .observation_channel import ObservationChannel, ObservationSinks, descriptor_writer, machine_line
 from .released_credentials import PROCESS_CREDENTIALS
 from .process_isolation import restrict_memory_process
 from .resident_session import ResidentReadSession, ResidentSessionFatal
@@ -68,7 +69,7 @@ _PROCESS_EVIDENCE: dict[str, Any] | None = None
 # acceptance's agent-lane invocation is a live governed model exchange and must
 # not be bounded more tightly than the boot's own request timeout.
 _DEFAULT_TIMEOUT_MS = 600_000
-_MAXIMUM_STANDARD_INPUT_BYTES = 8 * 1024 * 1024
+_MAXIMUM_STANDARD_INPUT_BYTES = RESIDENT_LINE_BYTES
 _ERROR_CODE_PREFIX = re.compile(r"^([A-Z][A-Z0-9_]+)(?=:|$)")
 _ERROR_CODE = re.compile(r"\b([A-Z][A-Z0-9]*_[A-Z0-9_]+)\b")
 
@@ -746,10 +747,26 @@ class _ResidentOutput:
         self._stream = stream
         self._lock = threading.Lock()
 
+    def answer(self, envelope_id: str | None, line: Mapping[str, Any]) -> None:
+        """A delivery's answer. One another kernel could not carry is written
+        without its execution record (R7); parts, invocations and failures are
+        written as they are."""
+
+        tagged = self._tagged(envelope_id, line)
+        text = compact(tagged)
+        if over(text):
+            text = compact(fit_answer(tagged))
+        self._write_text(text + "\n")
+
     def write(self, envelope_id: str | None, line: Mapping[str, Any]) -> None:
-        tagged = dict(line) if envelope_id is None else {
+        self._write_text(compact(self._tagged(envelope_id, line)) + "\n")
+
+    @staticmethod
+    def _tagged(envelope_id: str | None, line: Mapping[str, Any]) -> dict[str, Any]:
+        return dict(line) if envelope_id is None else {
             ENVELOPE_ID_MEMBER: envelope_id, **{key: value for key, value in line.items() if key != ENVELOPE_ID_MEMBER}}
-        text = json.dumps(tagged, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+    def _write_text(self, text: str) -> None:
         with self._lock:
             self._stream.write(text)
             self._stream.flush()
@@ -1202,7 +1219,7 @@ def run_resident_envelopes(
             line = outcome["line"]
             continuation = outcome.get("continuation") if line.get("disposition") != "failed" else None
             if continuation is None:
-                output.write(envelope_id, line)
+                output.answer(envelope_id, line)
             detached.start(outcome["admitted"])
             if outcome["exit"] is not None or continuation is None:
                 return outcome["exit"]
@@ -1373,12 +1390,10 @@ def run_kernel_entry(
                 boot_configuration.observation,
             )
 
-        def machine_line(value: Mapping[str, Any]) -> str:
-            return "SFX_OBSERVATION " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n"
-
         # The channel is the last guard: a record that carries a released
         # credential is redacted, and one that cannot be redacted is refused,
-        # never written (C3, C6).
+        # never written (C3, C6). A redacted record another kernel could not
+        # carry is written as its identifying members (R7); frames as they are.
         def guarded(value: Mapping[str, Any]) -> Mapping[str, Any] | None:
             try:
                 return PROCESS_CREDENTIALS.redact(value)
@@ -1387,7 +1402,7 @@ def run_kernel_entry(
 
         def record_machine_line(value: Mapping[str, Any]) -> bool:
             observed = guarded(value)
-            return observed is not None and observation_channel.record(machine_line(observed))
+            return observed is not None and observation_channel.record_machine(observed)
 
         channel = ObservationSinks(
             record=record_machine_line,

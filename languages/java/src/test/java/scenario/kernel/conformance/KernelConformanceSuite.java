@@ -44,6 +44,7 @@ public final class KernelConformanceSuite {
         new Entry("KERNEL ENTRY", KernelEntryConformanceSuite::register),
         new Entry("RESIDENT DELIVERY", ResidentDeliveryConformanceSuite::register),
         new Entry("RESIDENT PARTS AND DETACHED", ResidentPartsAndDetachedConformanceSuite::register),
+        new Entry("RESIDENT CARRIED LINE FIT", ResidentCarriedLineFitConformanceSuite::register),
         new Entry("RESIDENT HOST INVOCATIONS", ResidentHostInvocationsConformanceSuite::register),
         new Entry("PROVIDER REQUIREMENTS", ProviderRequirementsConformanceSuite::register),
         new Entry("RESIDENT GENERATION", ResidentGenerationConformanceSuite::register),

@@ -1,0 +1,1006 @@
+{
+  "conformanceType": "kernel-resident-delivery-conformance.v1",
+  "corpusId": "resident-delivery-carried-line-fit.v1",
+  "status": "admitted 2026-12-06 with resident delivery R7; C#, Node, Python and Java satisfy it.",
+  "meaning": "Each vector gives one value and a bound in bytes. answers are delivery answers as a resident kernel would write them, observations are observation records as its channel would write them. size is the UTF-8 byte count of the value's compact JSON, members in order, no whitespace; each value is ASCII and its size is given. expect is what the kernel writes for that value under that bound, compared member by member: the value itself when its size is within the bound, otherwise the value as rule R7 shortens it. The production bound is carriedLineBytes.",
+  "authority": [
+    "kernel/semantic-authority/execution/resident-delivery.semantic-authority.json R7"
+  ],
+  "carriedLineBytes": 4194304,
+  "answers": [
+    {
+      "vectorId": "an-answer-within-the-bound-is-written-as-it-is",
+      "bound": 1297,
+      "size": 1297,
+      "value": {
+        "disposition": "terminated",
+        "outcome": {
+          "capabilityId": "verify-example",
+          "scenarioId": "verify-example-judge",
+          "result": {
+            "disposition": "completed",
+            "outcome": {
+              "status": "VERIFIED",
+              "steps": 4
+            },
+            "outcomeVariant": "RETURNED",
+            "cellTestimony": [
+              {
+                "cellId": "c0",
+                "occurrenceId": "o0",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c1",
+                "occurrenceId": "o1",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c2",
+                "occurrenceId": "o2",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c3",
+                "occurrenceId": "o3",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              }
+            ],
+            "edgeTestimony": [
+              {
+                "edgeId": "e0",
+                "admissionDisposition": "admitted"
+              },
+              {
+                "edgeId": "e1",
+                "admissionDisposition": "admitted"
+              },
+              {
+                "edgeId": "e2",
+                "admissionDisposition": "admitted"
+              }
+            ],
+            "observedPathDigest": "sha256:path"
+          },
+          "executions": [],
+          "observations": [],
+          "evidence": {
+            "authoritySource": "DATABASE",
+            "snapshotId": "s1"
+          },
+          "display": {
+            "document": {
+              "status": "VERIFIED",
+              "steps": 4
+            },
+            "as": "json"
+          },
+          "overlay": {
+            "cells": [
+              "c0",
+              "c1"
+            ]
+          },
+          "story": {
+            "lines": [
+              "one",
+              "two",
+              "three"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "disposition": "terminated",
+        "outcome": {
+          "capabilityId": "verify-example",
+          "scenarioId": "verify-example-judge",
+          "result": {
+            "disposition": "completed",
+            "outcome": {
+              "status": "VERIFIED",
+              "steps": 4
+            },
+            "outcomeVariant": "RETURNED",
+            "cellTestimony": [
+              {
+                "cellId": "c0",
+                "occurrenceId": "o0",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c1",
+                "occurrenceId": "o1",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c2",
+                "occurrenceId": "o2",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c3",
+                "occurrenceId": "o3",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              }
+            ],
+            "edgeTestimony": [
+              {
+                "edgeId": "e0",
+                "admissionDisposition": "admitted"
+              },
+              {
+                "edgeId": "e1",
+                "admissionDisposition": "admitted"
+              },
+              {
+                "edgeId": "e2",
+                "admissionDisposition": "admitted"
+              }
+            ],
+            "observedPathDigest": "sha256:path"
+          },
+          "executions": [],
+          "observations": [],
+          "evidence": {
+            "authoritySource": "DATABASE",
+            "snapshotId": "s1"
+          },
+          "display": {
+            "document": {
+              "status": "VERIFIED",
+              "steps": 4
+            },
+            "as": "json"
+          },
+          "overlay": {
+            "cells": [
+              "c0",
+              "c1"
+            ]
+          },
+          "story": {
+            "lines": [
+              "one",
+              "two",
+              "three"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "vectorId": "an-answer-over-the-bound-is-written-without-its-execution-record",
+      "bound": 300,
+      "size": 1297,
+      "value": {
+        "disposition": "terminated",
+        "outcome": {
+          "capabilityId": "verify-example",
+          "scenarioId": "verify-example-judge",
+          "result": {
+            "disposition": "completed",
+            "outcome": {
+              "status": "VERIFIED",
+              "steps": 4
+            },
+            "outcomeVariant": "RETURNED",
+            "cellTestimony": [
+              {
+                "cellId": "c0",
+                "occurrenceId": "o0",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c1",
+                "occurrenceId": "o1",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c2",
+                "occurrenceId": "o2",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c3",
+                "occurrenceId": "o3",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              }
+            ],
+            "edgeTestimony": [
+              {
+                "edgeId": "e0",
+                "admissionDisposition": "admitted"
+              },
+              {
+                "edgeId": "e1",
+                "admissionDisposition": "admitted"
+              },
+              {
+                "edgeId": "e2",
+                "admissionDisposition": "admitted"
+              }
+            ],
+            "observedPathDigest": "sha256:path"
+          },
+          "executions": [],
+          "observations": [],
+          "evidence": {
+            "authoritySource": "DATABASE",
+            "snapshotId": "s1"
+          },
+          "display": {
+            "document": {
+              "status": "VERIFIED",
+              "steps": 4
+            },
+            "as": "json"
+          },
+          "overlay": {
+            "cells": [
+              "c0",
+              "c1"
+            ]
+          },
+          "story": {
+            "lines": [
+              "one",
+              "two",
+              "three"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "disposition": "terminated",
+        "outcome": {
+          "capabilityId": "verify-example",
+          "scenarioId": "verify-example-judge",
+          "result": {
+            "disposition": "completed",
+            "outcome": {
+              "status": "VERIFIED",
+              "steps": 4
+            },
+            "outcomeVariant": "RETURNED",
+            "observedPathDigest": "sha256:path"
+          },
+          "evidence": {
+            "authoritySource": "DATABASE",
+            "snapshotId": "s1"
+          }
+        },
+        "truncated": true,
+        "byteLength": 1297
+      }
+    },
+    {
+      "vectorId": "a-failed-result-keeps-its-failure",
+      "bound": 300,
+      "size": 936,
+      "value": {
+        "disposition": "terminated",
+        "outcome": {
+          "capabilityId": "verify-example",
+          "scenarioId": "verify-example",
+          "result": {
+            "disposition": "failed",
+            "outcome": null,
+            "outcomeVariant": null,
+            "failure": {
+              "code": "STEP_FAILED",
+              "message": "a step failed"
+            },
+            "cellTestimony": [
+              {
+                "cellId": "c0",
+                "occurrenceId": "o0",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c1",
+                "occurrenceId": "o1",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c2",
+                "occurrenceId": "o2",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c3",
+                "occurrenceId": "o3",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              }
+            ]
+          },
+          "executions": [],
+          "evidence": {
+            "authoritySource": "DATABASE"
+          }
+        }
+      },
+      "expect": {
+        "disposition": "terminated",
+        "outcome": {
+          "capabilityId": "verify-example",
+          "scenarioId": "verify-example",
+          "result": {
+            "disposition": "failed",
+            "outcome": null,
+            "outcomeVariant": null,
+            "failure": {
+              "code": "STEP_FAILED",
+              "message": "a step failed"
+            }
+          },
+          "evidence": {
+            "authoritySource": "DATABASE"
+          }
+        },
+        "truncated": true,
+        "byteLength": 936
+      }
+    },
+    {
+      "vectorId": "a-tagged-answer-keeps-its-envelope-id",
+      "bound": 300,
+      "size": 1318,
+      "value": {
+        "envelopeId": "env-1",
+        "disposition": "terminated",
+        "outcome": {
+          "capabilityId": "verify-example",
+          "scenarioId": "verify-example-judge",
+          "result": {
+            "disposition": "completed",
+            "outcome": {
+              "status": "VERIFIED",
+              "steps": 4
+            },
+            "outcomeVariant": "RETURNED",
+            "cellTestimony": [
+              {
+                "cellId": "c0",
+                "occurrenceId": "o0",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c1",
+                "occurrenceId": "o1",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c2",
+                "occurrenceId": "o2",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              },
+              {
+                "cellId": "c3",
+                "occurrenceId": "o3",
+                "outcomeVariant": "RETURNED",
+                "disposition": "completed",
+                "input": {
+                  "rows": [
+                    "row-0",
+                    "row-1",
+                    "row-2",
+                    "row-3",
+                    "row-4",
+                    "row-5"
+                  ]
+                }
+              }
+            ],
+            "edgeTestimony": [
+              {
+                "edgeId": "e0",
+                "admissionDisposition": "admitted"
+              },
+              {
+                "edgeId": "e1",
+                "admissionDisposition": "admitted"
+              },
+              {
+                "edgeId": "e2",
+                "admissionDisposition": "admitted"
+              }
+            ],
+            "observedPathDigest": "sha256:path"
+          },
+          "executions": [],
+          "observations": [],
+          "evidence": {
+            "authoritySource": "DATABASE",
+            "snapshotId": "s1"
+          },
+          "display": {
+            "document": {
+              "status": "VERIFIED",
+              "steps": 4
+            },
+            "as": "json"
+          },
+          "overlay": {
+            "cells": [
+              "c0",
+              "c1"
+            ]
+          },
+          "story": {
+            "lines": [
+              "one",
+              "two",
+              "three"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "envelopeId": "env-1",
+        "disposition": "terminated",
+        "outcome": {
+          "capabilityId": "verify-example",
+          "scenarioId": "verify-example-judge",
+          "result": {
+            "disposition": "completed",
+            "outcome": {
+              "status": "VERIFIED",
+              "steps": 4
+            },
+            "outcomeVariant": "RETURNED",
+            "observedPathDigest": "sha256:path"
+          },
+          "evidence": {
+            "authoritySource": "DATABASE",
+            "snapshotId": "s1"
+          }
+        },
+        "truncated": true,
+        "byteLength": 1318
+      }
+    },
+    {
+      "vectorId": "an-answer-with-no-execution-record-is-written-whole",
+      "bound": 100,
+      "size": 510,
+      "value": {
+        "disposition": "terminated",
+        "outcome": {
+          "capabilityId": "read-example",
+          "scenarioId": "read-example",
+          "result": {
+            "rows": [
+              "row-0",
+              "row-1",
+              "row-2",
+              "row-3",
+              "row-4",
+              "row-5",
+              "row-6",
+              "row-7",
+              "row-8",
+              "row-9",
+              "row-10",
+              "row-11",
+              "row-12",
+              "row-13",
+              "row-14",
+              "row-15",
+              "row-16",
+              "row-17",
+              "row-18",
+              "row-19",
+              "row-20",
+              "row-21",
+              "row-22",
+              "row-23",
+              "row-24",
+              "row-25",
+              "row-26",
+              "row-27",
+              "row-28",
+              "row-29",
+              "row-30",
+              "row-31",
+              "row-32",
+              "row-33",
+              "row-34",
+              "row-35",
+              "row-36",
+              "row-37",
+              "row-38",
+              "row-39"
+            ]
+          },
+          "evidence": {
+            "authoritySource": "DATABASE"
+          }
+        }
+      },
+      "expect": {
+        "disposition": "terminated",
+        "outcome": {
+          "capabilityId": "read-example",
+          "scenarioId": "read-example",
+          "result": {
+            "rows": [
+              "row-0",
+              "row-1",
+              "row-2",
+              "row-3",
+              "row-4",
+              "row-5",
+              "row-6",
+              "row-7",
+              "row-8",
+              "row-9",
+              "row-10",
+              "row-11",
+              "row-12",
+              "row-13",
+              "row-14",
+              "row-15",
+              "row-16",
+              "row-17",
+              "row-18",
+              "row-19",
+              "row-20",
+              "row-21",
+              "row-22",
+              "row-23",
+              "row-24",
+              "row-25",
+              "row-26",
+              "row-27",
+              "row-28",
+              "row-29",
+              "row-30",
+              "row-31",
+              "row-32",
+              "row-33",
+              "row-34",
+              "row-35",
+              "row-36",
+              "row-37",
+              "row-38",
+              "row-39"
+            ]
+          },
+          "evidence": {
+            "authoritySource": "DATABASE"
+          }
+        }
+      }
+    },
+    {
+      "vectorId": "a-failure-answer-is-written-whole",
+      "bound": 100,
+      "size": 508,
+      "value": {
+        "disposition": "failed",
+        "errorCode": "CAPABILITY_REFUSED",
+        "error": {
+          "code": "CAPABILITY_REFUSED",
+          "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      },
+      "expect": {
+        "disposition": "failed",
+        "errorCode": "CAPABILITY_REFUSED",
+        "error": {
+          "code": "CAPABILITY_REFUSED",
+          "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      }
+    }
+  ],
+  "observations": [
+    {
+      "vectorId": "a-record-within-the-bound-is-written-as-it-is",
+      "bound": 454,
+      "size": 454,
+      "value": {
+        "observationType": "cell.completed",
+        "testimonyType": "cell",
+        "graphId": "g1",
+        "rootExecutionId": "execution:g1",
+        "cellId": "c3",
+        "phase": "completed",
+        "status": null,
+        "scenarioId": "s1",
+        "payload": {
+          "rows": [
+            "row-0",
+            "row-1",
+            "row-2",
+            "row-3",
+            "row-4",
+            "row-5",
+            "row-6",
+            "row-7",
+            "row-8",
+            "row-9",
+            "row-10",
+            "row-11",
+            "row-12",
+            "row-13",
+            "row-14",
+            "row-15",
+            "row-16",
+            "row-17",
+            "row-18",
+            "row-19",
+            "row-20",
+            "row-21",
+            "row-22",
+            "row-23",
+            "row-24",
+            "row-25",
+            "row-26",
+            "row-27",
+            "row-28",
+            "row-29"
+          ]
+        }
+      },
+      "expect": {
+        "observationType": "cell.completed",
+        "testimonyType": "cell",
+        "graphId": "g1",
+        "rootExecutionId": "execution:g1",
+        "cellId": "c3",
+        "phase": "completed",
+        "status": null,
+        "scenarioId": "s1",
+        "payload": {
+          "rows": [
+            "row-0",
+            "row-1",
+            "row-2",
+            "row-3",
+            "row-4",
+            "row-5",
+            "row-6",
+            "row-7",
+            "row-8",
+            "row-9",
+            "row-10",
+            "row-11",
+            "row-12",
+            "row-13",
+            "row-14",
+            "row-15",
+            "row-16",
+            "row-17",
+            "row-18",
+            "row-19",
+            "row-20",
+            "row-21",
+            "row-22",
+            "row-23",
+            "row-24",
+            "row-25",
+            "row-26",
+            "row-27",
+            "row-28",
+            "row-29"
+          ]
+        }
+      }
+    },
+    {
+      "vectorId": "a-record-over-the-bound-keeps-its-seven-identifying-members",
+      "bound": 200,
+      "size": 454,
+      "value": {
+        "observationType": "cell.completed",
+        "testimonyType": "cell",
+        "graphId": "g1",
+        "rootExecutionId": "execution:g1",
+        "cellId": "c3",
+        "phase": "completed",
+        "status": null,
+        "scenarioId": "s1",
+        "payload": {
+          "rows": [
+            "row-0",
+            "row-1",
+            "row-2",
+            "row-3",
+            "row-4",
+            "row-5",
+            "row-6",
+            "row-7",
+            "row-8",
+            "row-9",
+            "row-10",
+            "row-11",
+            "row-12",
+            "row-13",
+            "row-14",
+            "row-15",
+            "row-16",
+            "row-17",
+            "row-18",
+            "row-19",
+            "row-20",
+            "row-21",
+            "row-22",
+            "row-23",
+            "row-24",
+            "row-25",
+            "row-26",
+            "row-27",
+            "row-28",
+            "row-29"
+          ]
+        }
+      },
+      "expect": {
+        "observationType": "cell.completed",
+        "testimonyType": "cell",
+        "graphId": "g1",
+        "rootExecutionId": "execution:g1",
+        "cellId": "c3",
+        "phase": "completed",
+        "truncated": true,
+        "byteLength": 454
+      }
+    },
+    {
+      "vectorId": "a-record-with-none-of-them-keeps-only-its-size",
+      "bound": 200,
+      "size": 282,
+      "value": {
+        "payload": {
+          "rows": [
+            "row-0",
+            "row-1",
+            "row-2",
+            "row-3",
+            "row-4",
+            "row-5",
+            "row-6",
+            "row-7",
+            "row-8",
+            "row-9",
+            "row-10",
+            "row-11",
+            "row-12",
+            "row-13",
+            "row-14",
+            "row-15",
+            "row-16",
+            "row-17",
+            "row-18",
+            "row-19",
+            "row-20",
+            "row-21",
+            "row-22",
+            "row-23",
+            "row-24",
+            "row-25",
+            "row-26",
+            "row-27",
+            "row-28",
+            "row-29"
+          ]
+        }
+      },
+      "expect": {
+        "truncated": true,
+        "byteLength": 282
+      }
+    }
+  ]
+}

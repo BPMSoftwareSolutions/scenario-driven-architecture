@@ -5,6 +5,7 @@ import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import scenario.kernel.adapters.JsonDocuments;
 
 /**
  * The kernel's observation channel.
@@ -71,6 +72,8 @@ public final class ObservationChannel {
 
     private record Line(String text, long size) {}
 
+    private static final String PREFIX = "SFX_OBSERVATION ";
+
     private final Consumer<String> write;
     private final ObservationBounds bounds;
     private final ArrayDeque<Line> lines = new ArrayDeque<>();
@@ -97,9 +100,24 @@ public final class ObservationChannel {
         return enqueue(line, false);
     }
 
+    /**
+     * Queues an observation record, already redacted, as its SFX_OBSERVATION
+     * line; false when the full queue refused it. A record another kernel could
+     * not carry is written as its identifying members (R7) and counts against
+     * the bounds as written.
+     */
+    public boolean record(Map<String, Object> observed) {
+        return record(PREFIX + CarriedLineFit.observationText(observed, JsonDocuments.compact(observed)) + "\n");
+    }
+
     /** Queues a frame; frames are always admitted. */
     public void frame(String line) {
         enqueue(line, true);
+    }
+
+    /** A value's SFX_OBSERVATION line as it is, as a frame is written. */
+    public static String machineLine(Object value) {
+        return PREFIX + JsonDocuments.compact(value) + "\n";
     }
 
     /**

@@ -6,7 +6,9 @@ one bounded FIFO queue per process and one independent writer that drains it to
 the channel in order. Recording appends and returns; execution, results and
 the next envelope never wait for the writer. A record the full queue cannot
 take is refused and frames are always admitted. A line counts against the
-bounds from the moment it is queued until it has been written.
+bounds from the moment it is queued until it has been written. A record
+another kernel could not carry is written as its identifying members
+(resident delivery R7).
 """
 
 from __future__ import annotations
@@ -16,6 +18,8 @@ import threading
 from collections import deque
 from dataclasses import dataclass
 from typing import Any, Callable, NamedTuple
+
+from .carried_line_fit import compact, fit_observation, over
 
 _BOUND_RANGES = {
     "queueEvents": ("queue_events", 1, 100000),
@@ -58,6 +62,15 @@ class ObservationSinks(NamedTuple):
     frame: Callable[[Any], None]
 
 
+OBSERVATION_PREFIX = "SFX_OBSERVATION "
+
+
+def machine_line(value: Any) -> str:
+    """One machine line of the channel: the prefix, the value's compact JSON and a newline."""
+
+    return OBSERVATION_PREFIX + compact(value) + "\n"
+
+
 def descriptor_writer(fd: int) -> Callable[[str], None]:
     """A writer on a raw file descriptor: a full pipe holds the channel's thread,
     never a text stream's lock."""
@@ -86,6 +99,16 @@ class ObservationChannel:
         """Queues a record; False when the full queue refused it."""
 
         return self._enqueue(line, frame=False)
+
+    def record_machine(self, value: Any) -> bool:
+        """Queues a record as its machine line; False when the full queue refused
+        it. A record over the carried line is written as its identifying members
+        and counts against the bounds as written (R7)."""
+
+        text = compact(value)
+        if over(text):
+            text = compact(fit_observation(value))
+        return self._enqueue(OBSERVATION_PREFIX + text + "\n", frame=False)
 
     def frame(self, line: str) -> None:
         """Queues a frame; frames are always admitted."""

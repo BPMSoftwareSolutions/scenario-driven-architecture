@@ -495,9 +495,9 @@ internal sealed class ResidentOutput(TextWriter output)
 {
     private readonly object gate = new();
 
-    public void Answer(string? envelopeId, JsonObject result) => Write(Tagged(envelopeId, result));
+    public void Answer(string? envelopeId, JsonObject result) => WriteAnswer(Tagged(envelopeId, result));
 
-    public void Line(string? envelopeId, JsonObject line) => Write(Tagged(envelopeId, line));
+    public void Line(string? envelopeId, JsonObject line) => WriteAnswer(Tagged(envelopeId, line));
 
     /// <summary>One part of a delivery (delivery-part.v1), written at once.</summary>
     public void Part(string? envelopeId, int sequence, JsonNode? part) =>
@@ -532,9 +532,18 @@ internal sealed class ResidentOutput(TextWriter output)
         return tagged;
     }
 
-    private void Write(JsonObject line)
+    // R7: an answer another kernel could not carry is written without its execution record.
+    private void WriteAnswer(JsonObject line)
     {
-        var text = ResidentDelivery.Compact(line) + "\n";
+        var text = ResidentDelivery.Compact(line);
+        if (CarriedLineFit.Over(text)) text = ResidentDelivery.Compact(CarriedLineFit.Answer(line));
+        WriteText(text + "\n");
+    }
+
+    private void Write(JsonObject line) => WriteText(ResidentDelivery.Compact(line) + "\n");
+
+    private void WriteText(string text)
+    {
         lock (gate)
         {
             output.Write(text);

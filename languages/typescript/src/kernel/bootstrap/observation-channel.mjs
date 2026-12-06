@@ -6,6 +6,17 @@
 // cannot take is refused and frames are always admitted. A line counts against
 // the bounds from the moment it is queued until it has been written.
 import fs from 'node:fs';
+import { observationText } from './carried-line-fit.mjs';
+
+const MACHINE_PREFIX = 'SFX_OBSERVATION ';
+
+// A frame's machine line, written as it is.
+export const machineLine = value => `${MACHINE_PREFIX}${JSON.stringify(value)}\n`;
+
+// A record's machine line (resident delivery R7): a record another kernel
+// could not carry is written as its identifying members, measured without the
+// prefix; it then counts against the queue's bounds as written.
+export const machineRecordLine = value => `${MACHINE_PREFIX}${observationText(JSON.stringify(value))}\n`;
 
 export const DEFAULT_OBSERVATION_BOUNDS = Object.freeze({ queueEvents: 512, queueBytes: 1048576, drainDeadlineMs: 2000 });
 

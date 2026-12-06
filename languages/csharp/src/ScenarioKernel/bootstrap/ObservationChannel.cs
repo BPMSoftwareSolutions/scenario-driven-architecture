@@ -64,7 +64,10 @@ public sealed class ObservationChannel : IObservationChannel
         JsonObject observed;
         try { observed = ReleasedCredentials.Process.Redact(value); }
         catch { return false; }
-        return Enqueue(Line(observed), frame: false);
+        // R7: a record another kernel could not carry is written as its identifying members.
+        var json = observed.ToJsonString(Compact);
+        if (CarriedLineFit.Over(json)) json = CarriedLineFit.Observation(observed).ToJsonString(Compact);
+        return Enqueue("SFX_OBSERVATION " + json + "\n", frame: false);
     }
 
     public void Frame(JsonObject value) => Enqueue(Line(value), frame: true);

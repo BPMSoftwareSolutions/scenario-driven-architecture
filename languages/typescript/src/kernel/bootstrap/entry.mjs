@@ -21,7 +21,7 @@ import { runProject } from './project.mjs';
 import { createResidentReadSession } from './resident-read-session.mjs';
 import { runResidentDelivery } from './resident-delivery.mjs';
 import { admitDeliveryObservation } from './delivery-observation.mjs';
-import { createObservationChannel, descriptorWriter } from './observation-channel.mjs';
+import { createObservationChannel, descriptorWriter, machineLine, machineRecordLine } from './observation-channel.mjs';
 import { processCredentials } from './released-credentials.mjs';
 import { resolveDeclaredReadPort, withDeclaredReadProvider } from './declared-read-port.mjs';
 
@@ -504,15 +504,16 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
       observationChannel = createObservationChannel({ bounds: bootConfiguration?.observation,
         write: stderr === process.stderr && !process.stderr.isTTY ? descriptorWriter(2) : async line => { stderr.write(line); } });
     }
-    const machineLine = value => 'SFX_OBSERVATION ' + JSON.stringify(value) + '\n';
     // The channel is the last guard: a record that carries a released credential
     // is redacted, and one that cannot be redacted is refused, never written
-    // (C3, C6).
+    // (C3, C6). A redacted record another kernel could not carry is written as
+    // its identifying members (resident delivery R7); frames are written as
+    // they are.
     const guarded = value => { try { return processCredentials.redact(value); } catch { return undefined; } };
     const channel = {
       record: value => {
         const observed = guarded(value);
-        return observed !== undefined && observationChannel.record(machineLine(observed));
+        return observed !== undefined && observationChannel.record(machineRecordLine(observed));
       },
       frame: value => observationChannel.frame(machineLine(value))
     };

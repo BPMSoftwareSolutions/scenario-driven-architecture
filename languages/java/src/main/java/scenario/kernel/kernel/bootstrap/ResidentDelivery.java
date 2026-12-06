@@ -330,7 +330,7 @@ public final class ResidentDelivery {
             while (true) {
                 Step outcome = step(current, stream, envelopeId == null ? Kind.UNTAGGED : Kind.TAGGED);
                 Map<String, Object> continuation = failed(outcome.line()) ? null : outcome.continuation();
-                if (continuation == null) output.write(envelopeId, outcome.line());
+                if (continuation == null) output.answer(envelopeId, outcome.line());
                 detached.start(outcome.admitted());
                 if (outcome.exit() != null || continuation == null) return outcome.exit();
                 long after = afterMilliseconds(continuation);
@@ -763,7 +763,9 @@ public final class ResidentDelivery {
     /**
      * One compact line per answer, part or invocation, written whole and
      * flushed, whichever envelope in flight writes first. A tagged line carries
-     * its envelope id first (R2).
+     * its envelope id first (R2). A final answer another kernel could not carry
+     * is written without its execution record (R7); parts, invocations and
+     * failures are written as they are.
      */
     private static final class Output {
         private final Writer stream;
@@ -772,20 +774,30 @@ public final class ResidentDelivery {
             this.stream = stream;
         }
 
+        /** A delivery's final answer, fitted to the carried line (R7). */
+        void answer(String envelopeId, Map<String, Object> line) {
+            Map<String, Object> tagged = tagged(envelopeId, line);
+            text(CarriedLineFit.answerText(tagged, JsonDocuments.compact(tagged)));
+        }
+
         void write(String envelopeId, Map<String, Object> line) {
-            Map<String, Object> tagged;
-            if (envelopeId == null) {
-                tagged = line;
-            } else {
-                tagged = new LinkedHashMap<>();
-                tagged.put(DeliveryTransport.ENVELOPE_ID_MEMBER, envelopeId);
-                for (Map.Entry<String, Object> member : line.entrySet()) {
-                    if (!DeliveryTransport.ENVELOPE_ID_MEMBER.equals(member.getKey())) {
-                        tagged.put(member.getKey(), member.getValue());
-                    }
+            text(JsonDocuments.compact(tagged(envelopeId, line)));
+        }
+
+        private static Map<String, Object> tagged(String envelopeId, Map<String, Object> line) {
+            if (envelopeId == null) return line;
+            Map<String, Object> tagged = new LinkedHashMap<>();
+            tagged.put(DeliveryTransport.ENVELOPE_ID_MEMBER, envelopeId);
+            for (Map.Entry<String, Object> member : line.entrySet()) {
+                if (!DeliveryTransport.ENVELOPE_ID_MEMBER.equals(member.getKey())) {
+                    tagged.put(member.getKey(), member.getValue());
                 }
             }
-            String text = JsonDocuments.compact(tagged) + "\n";
+            return tagged;
+        }
+
+        private void text(String json) {
+            String text = json + "\n";
             synchronized (this) {
                 KernelEntry.writeLine(stream, text);
             }
