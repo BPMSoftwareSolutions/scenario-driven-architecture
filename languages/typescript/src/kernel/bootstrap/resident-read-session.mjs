@@ -168,7 +168,7 @@ export function createResidentReadSession({ connect, sql, pinModel, normalizeSql
         generation = await reuseGeneration(readQuery, authority);
         reuseKey = generation.key;
       }
-      bindDeclarations(readQuery, declarationCache.begin(declarationGeneration(generation.declared, pinned)));
+      const key = declarationGeneration(generation.declared, pinned);
       const policy = authority?.sessionPolicy;
       if (policy === null || typeof policy !== 'object' || Array.isArray(policy))
         throw new ResidentSessionFatal('DATA_ACCESS_SESSION_POLICY_NOT_DECLARED',
@@ -180,6 +180,11 @@ export function createResidentReadSession({ connect, sql, pinModel, normalizeSql
       evidence.readerSwitches++;
       evidence.setupMs = performance.now() - started;
       setupSpan?.close();
+      if (invoke.resolveRevision) {
+        const revision = await invoke.resolveRevision(readQuery);
+        if (key) key.authorityRevision = revision;
+      }
+      bindDeclarations(readQuery, declarationCache.begin(key));
       result = await invoke(readQuery, evidence, authority);
     } catch (error) {
       failure = error;

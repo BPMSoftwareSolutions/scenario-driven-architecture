@@ -56,6 +56,9 @@ public sealed class ResidentPinnedEnvelope
 public interface IResidentSession : IAsyncDisposable
 {
     Task<ResidentEnvelopeLease> BeginEnvelopeAsync(CancellationToken cancellationToken);
+    Task<ResidentEnvelopeLease> BeginEnvelopeAsync(string? revision, CancellationToken cancellationToken) =>
+        revision is null ? BeginEnvelopeAsync(cancellationToken)
+            : throw new InvalidOperationException("DECLARED_READ_REVISION_UNAVAILABLE");
 }
 
 /// <summary>
@@ -123,7 +126,10 @@ public sealed class DatabaseResidentSession : IResidentSession
             bootConfiguration.QueryRowLimit, bootConfiguration.RequestTimeoutMs,
             declaredRead: DeclaredReadPort.Resolve(bootConfiguration));
 
-    public async Task<ResidentEnvelopeLease> BeginEnvelopeAsync(CancellationToken cancellationToken)
+    public Task<ResidentEnvelopeLease> BeginEnvelopeAsync(CancellationToken cancellationToken) =>
+        BeginEnvelopeAsync(null, cancellationToken);
+
+    public async Task<ResidentEnvelopeLease> BeginEnvelopeAsync(string? requestedRevision, CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
         var evidence = new ReadSessionEvidence();
@@ -186,7 +192,10 @@ public sealed class DatabaseResidentSession : IResidentSession
             evidence.SetupMs = Elapsed(started);
             var dataAccess = await DataAccess.CreateAsync(CarrierQuery(envelope, evidence, cancellationToken), authority,
                 declaredRead: declaredRead, lifetime: lifetime);
-            dataAccess.Declarations = declarations.Begin(DeclarationGeneration(reuseRow, envelope.Pinned));
+            var generation = DeclarationGeneration(reuseRow, envelope.Pinned);
+            var revision = await dataAccess.ResolveRevisionAsync(requestedRevision);
+            if (generation is not null && revision is not null) generation["authorityRevision"] = revision;
+            dataAccess.Declarations = declarations.Begin(generation);
             var capturedEnvelope = envelope;
             byte[] capturedCookie = cookie;
             return new ResidentEnvelopeLease

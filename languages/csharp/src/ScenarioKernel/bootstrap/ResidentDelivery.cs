@@ -359,7 +359,11 @@ public static class ResidentDelivery
         };
         var session = sessions.Rent();
         ResidentEnvelopeLease lease;
-        try { lease = await session.BeginEnvelopeAsync(cancellationToken); }
+        try
+        {
+            var revision = (envelope["request"] as JsonObject)?["authorityRevision"]?.GetValue<string>();
+            lease = await session.BeginEnvelopeAsync(revision, cancellationToken);
+        }
         catch (ResidentSessionFatal fatal)
         {
             await sessions.DiscardAsync(session);

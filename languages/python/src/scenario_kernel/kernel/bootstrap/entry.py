@@ -539,6 +539,7 @@ def _execute_kernel_command_in_session(
         query=read_query, authority=session.authority, declarations=session.declarations,
         declared_read=resolve_declared_read_port(boot_configuration),
         lifetime=getattr(session, "lifetime", None),
+        authority_revision=getattr(session, "authority_revision", None),
     )
     try:
         cli_invocation_contract: Mapping[str, Any] | None = None
@@ -730,6 +731,7 @@ def _resident_envelope(line: str) -> dict[str, Any]:
 
 def _resident_session(*, boot_configuration: KernelBootConfiguration) -> ResidentReadSession:
     return ResidentReadSession(
+        declared_read=resolve_declared_read_port(boot_configuration),
         connect=_connect_boundary(boot_configuration),
         query_row_limit=boot_configuration.query_row_limit,
         request_timeout_ms=boot_configuration.request_timeout_ms,

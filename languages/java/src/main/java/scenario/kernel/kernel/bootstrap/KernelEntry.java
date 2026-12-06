@@ -624,17 +624,22 @@ public final class KernelEntry {
      * envelope reuses the declarations an earlier one resolved.
      */
     public static ResidentDelivery.Slot declaredReadSlot(KernelBootConfiguration boot) {
-        return () -> {
-            DeclaredReadPort.Provider provider = DeclaredReadPort.resolve(boot.sdaRoot(), boot.providerAuthorityPath());
-            // The generation read is the envelope's own (D18): it is sent within
-            // the lifetime of the envelope it keys, and a failed begin ends it.
-            DeliveryLifetime lifetime = new DeliveryLifetime();
-            try {
-                return new DeclaredReadPort.DeclaredReads(provider,
-                    DeclarationCache.PROCESS.begin(declarationGeneration(provider, lifetime)), lifetime);
-            } catch (Exception failure) {
-                lifetime.end();
-                throw failure;
+        return new ResidentDelivery.Slot() {
+            public DeclaredReadPort.DeclaredReads begin() throws Exception { return begin(null); }
+
+            public DeclaredReadPort.DeclaredReads begin(String requested) throws Exception {
+                var provider = DeclaredReadPort.resolve(boot.sdaRoot(), boot.providerAuthorityPath());
+                DeliveryLifetime lifetime = new DeliveryLifetime();
+                try {
+                    var pinned = DeclaredReadPort.pin(provider, requested, lifetime);
+                    var generation = declarationGeneration(pinned, lifetime);
+                    if (generation != null && pinned != null && pinned.authorityRevision() != null)
+                        generation.put("authorityRevision", pinned.authorityRevision());
+                    return new DeclaredReadPort.DeclaredReads(pinned, DeclarationCache.PROCESS.begin(generation), lifetime);
+                } catch (Exception failure) {
+                    lifetime.end();
+                    throw failure;
+                }
             }
         };
     }

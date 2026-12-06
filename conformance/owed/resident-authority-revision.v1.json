@@ -1,0 +1,126 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/resident-authority-revision.v1",
+  "operation": "sda-kernel-resident-authority-revision.v1",
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "vectors": [
+    {
+      "vectorId": "change-rollback-queue-and-missing-pin",
+      "purpose": "One resident provider serves two revisions of the same declaration. Resolve before reuse, retain through nested reads, honor queued pins after rollback and refuse unavailable pins even on a warm cache.",
+      "steps": [
+        {
+          "input": {
+            "estateGeneration": "unchanged",
+            "available": [
+              "a",
+              "b"
+            ],
+            "active": "a",
+            "activeDuringNestedRead": "b"
+          },
+          "expected": {
+            "value": {
+              "outer": "a",
+              "nested": "a",
+              "revisionResolutions": 1,
+              "reused": false
+            }
+          }
+        },
+        {
+          "input": {
+            "estateGeneration": "unchanged",
+            "available": [
+              "a",
+              "b"
+            ],
+            "active": "a",
+            "activeDuringNestedRead": "a"
+          },
+          "expected": {
+            "value": {
+              "outer": "a",
+              "nested": "a",
+              "revisionResolutions": 1,
+              "reused": true
+            }
+          }
+        },
+        {
+          "input": {
+            "estateGeneration": "unchanged",
+            "available": [
+              "a",
+              "b"
+            ],
+            "active": "b",
+            "activeDuringNestedRead": "b"
+          },
+          "expected": {
+            "value": {
+              "outer": "b",
+              "nested": "b",
+              "revisionResolutions": 1,
+              "reused": false
+            }
+          }
+        },
+        {
+          "input": {
+            "estateGeneration": "unchanged",
+            "available": [
+              "a",
+              "b"
+            ],
+            "active": "a",
+            "activeDuringNestedRead": "a",
+            "authorityRevision": "b"
+          },
+          "expected": {
+            "value": {
+              "outer": "b",
+              "nested": "b",
+              "revisionResolutions": 1,
+              "reused": true
+            }
+          }
+        },
+        {
+          "input": {
+            "estateGeneration": "unchanged",
+            "available": [
+              "a",
+              "b"
+            ],
+            "active": "a",
+            "activeDuringNestedRead": "a"
+          },
+          "expected": {
+            "value": {
+              "outer": "a",
+              "nested": "a",
+              "revisionResolutions": 1,
+              "reused": false
+            }
+          }
+        },
+        {
+          "input": {
+            "estateGeneration": "unchanged",
+            "available": [
+              "a"
+            ],
+            "active": "a",
+            "authorityRevision": "b"
+          },
+          "expected": {
+            "refusal": "DECLARED_READ_REVISION_UNAVAILABLE"
+          }
+        }
+      ]
+    }
+  ]
+}

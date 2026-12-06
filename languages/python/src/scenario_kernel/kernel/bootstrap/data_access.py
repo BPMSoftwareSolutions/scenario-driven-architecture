@@ -120,6 +120,7 @@ class DataAccess:
     # that reports the envelope's generation (the resident session) supplies
     # one that caches; every other data access reads every resolution.
     declarations: DeclarationEnvelope = field(default_factory=uncached_declarations)
+    authority_revision: str | None = None
     # The identity of every capability authority assembled through this data
     # access, in read order (D10); a delivery reports the ones it read.
     assembled_authorities: list[Mapping[str, Any]] = field(default_factory=list)
@@ -139,6 +140,7 @@ def create_data_access(
     authority: Mapping[str, Any] | None = None,
     declarations: DeclarationEnvelope | None = None,
     declared_read: Callable[..., object] | None = None,
+    authority_revision: str | None = None,
     lifetime: DeliveryLifetime | None = None,
 ) -> DataAccess:
     """``declared_read`` is the provider the host binds to the declared-read port;
@@ -183,6 +185,13 @@ def create_data_access(
     # the port (D9, D13). Its declarations are this delivery's envelope under
     # the built-in scope. The port's provider and the data access it runs on
     # share the delivery's lifetime (D18).
+    if declared_read is not None and authority_revision is not None:
+        provider = declared_read
+
+        def pinned(request: Mapping[str, Any], context: dict[str, Any]) -> object:
+            return provider({**request, "authorityRevision": authority_revision}, context)
+
+        declared_read = pinned
     port_context: dict[str, Any] = {}
     envelope = declarations if declarations is not None else uncached_declarations()
     delivery_lifetime = lifetime if lifetime is not None else DeliveryLifetime()
@@ -205,5 +214,6 @@ def create_data_access(
         authority=resolved,
         read=read,
         declarations=envelope,
+        authority_revision=authority_revision,
         lifetime=delivery_lifetime,
     )

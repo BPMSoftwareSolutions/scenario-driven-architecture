@@ -148,7 +148,109 @@
           "expect": { "generationReused": false, "resolved": 1, "reused": 0, "read": 1, "sourceReads": 1 }
         }
       ]
+    },
+    {
+      "vectorId": "host-revision-partitions-an-unchanged-estate",
+      "conformanceCase": 10,
+      "envelopes": [
+        {
+          "generation": {
+            "declarationGeneration": "g1",
+            "snapshotId": "s1",
+            "projectionDigest": "p1",
+            "viewDefinitionDigest": "v1",
+            "authorityRevision": "a"
+          },
+          "resolve": [
+            {
+              "read": "capability-authority",
+              "selection": {
+                "capabilityId": "alpha"
+              }
+            }
+          ],
+          "expect": {
+            "generationReused": false,
+            "resolved": 1,
+            "reused": 0,
+            "read": 1,
+            "sourceReads": 1
+          }
+        },
+        {
+          "generation": {
+            "declarationGeneration": "g1",
+            "snapshotId": "s1",
+            "projectionDigest": "p1",
+            "viewDefinitionDigest": "v1",
+            "authorityRevision": "a"
+          },
+          "resolve": [
+            {
+              "read": "capability-authority",
+              "selection": {
+                "capabilityId": "alpha"
+              }
+            }
+          ],
+          "expect": {
+            "generationReused": true,
+            "resolved": 1,
+            "reused": 1,
+            "read": 0,
+            "sourceReads": 0
+          }
+        },
+        {
+          "generation": {
+            "declarationGeneration": "g1",
+            "snapshotId": "s1",
+            "projectionDigest": "p1",
+            "viewDefinitionDigest": "v1",
+            "authorityRevision": "b"
+          },
+          "resolve": [
+            {
+              "read": "capability-authority",
+              "selection": {
+                "capabilityId": "alpha"
+              }
+            }
+          ],
+          "expect": {
+            "generationReused": false,
+            "resolved": 1,
+            "reused": 0,
+            "read": 1,
+            "sourceReads": 1
+          }
+        },
+        {
+          "generation": {
+            "declarationGeneration": "g1",
+            "snapshotId": "s1",
+            "projectionDigest": "p1",
+            "viewDefinitionDigest": "v1",
+            "authorityRevision": "a"
+          },
+          "resolve": [
+            {
+              "read": "capability-authority",
+              "selection": {
+                "capabilityId": "alpha"
+              }
+            }
+          ],
+          "expect": {
+            "generationReused": false,
+            "resolved": 1,
+            "reused": 0,
+            "read": 1,
+            "sourceReads": 1
+          }
+        }
+      ]
     }
   ],
-  "counts": { "total": 7 }
+  "counts": { "total": 8 }
 }

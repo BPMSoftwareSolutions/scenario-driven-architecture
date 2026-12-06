@@ -25,7 +25,7 @@ export async function resolveDeclaredReadPort({ sdaRoot, providerAuthorityPath }
   if (resolved === null) return null;
   const configuration = resolved.entry.configuration ?? {};
   const carriers = new WeakMap();
-  return async (request, { builtInRead, withoutPort, deliveryLifetime }) => {
+  const provide = async (request, { builtInRead, withoutPort, deliveryLifetime }) => {
     if (!carriers.has(withoutPort)) {
       const { readAuthority } = await import('./authority-read.mjs');
       carriers.set(withoutPort, { ...context, builtInRead, dataAccess: withoutPort, deliveryLifetime,
@@ -33,6 +33,8 @@ export async function resolveDeclaredReadPort({ sdaRoot, providerAuthorityPath }
     }
     return resolved.mechanic(structuredClone(configuration), request, carriers.get(withoutPort));
   };
+  provide.revisionReadId = configuration.revisionReadId;
+  return provide;
 }
 
 // One declared read through the bound provider (D2-D4), within the lifetime
@@ -118,10 +120,37 @@ export const endDeliveryLifetime = delivery => endLifetime(deliveryLifetimeFor(d
 // declared reads (D1). Its lifetime ends when the work does, after its last
 // read, whatever its disposition, and before the session it ran on closes
 // (D18).
-export function withDeclaredReadProvider(provider, work) {
-  return async (query, ...session) => {
-    bindDeclaredReadProvider(query, provider);
-    try { return await work(query, ...session); }
-    finally { await endDeliveryLifetime(query); }
+export function withDeclaredReadProvider(provider, work, requested) {
+  const invoke = async (query, ...session) => {
+    try {
+      if (!declaredReadProviderFor(query)) {
+        if (invoke.resolveRevision) await invoke.resolveRevision(query);
+        else bindDeclaredReadProvider(query, provider);
+      }
+      return await work(query, ...session);
+    } finally { await endDeliveryLifetime(query); }
   };
+  if (provider?.revisionReadId !== undefined || requested !== undefined) {
+    invoke.resolveRevision = async query => {
+      try {
+        if (!provider?.revisionReadId) throw new Error('DECLARED_READ_REVISION_UNAVAILABLE');
+        const { createDataAccess } = await import('./data-access.mjs');
+        const access = await createDataAccess({ query, declaredRead: provider });
+        const input = requested === undefined ? {} : { authorityRevision: requested };
+        const { recordsets } = await access.read(provider.revisionReadId, input);
+        const revision = recordsets[0]?.[0]?.authorityRevision;
+        if (recordsets.length !== 1 || recordsets[0]?.length !== 1 || typeof revision !== 'string' ||
+            !revision.trim() || (requested !== undefined && requested !== revision))
+          throw new Error('DECLARED_READ_REVISION_UNAVAILABLE');
+        const pinned = (request, context) => provider({ ...request, authorityRevision: revision }, context);
+        pinned.authorityRevision = revision;
+        bindDeclaredReadProvider(query, pinned);
+        return revision;
+      } catch (error) {
+        await endDeliveryLifetime(query);
+        throw error;
+      }
+    };
+  }
+  return invoke;
 }

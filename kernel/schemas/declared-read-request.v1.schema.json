@@ -8,6 +8,7 @@
   "required": ["readId"],
   "properties": {
     "readId": { "type": "string", "minLength": 1 },
+    "authorityRevision": { "type": "string", "minLength": 1 },
     "authorityId": { "type": "string", "minLength": 1 },
     "input": { "type": "object" },
     "options": {

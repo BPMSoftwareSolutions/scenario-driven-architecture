@@ -169,5 +169,6 @@ export async function createDataAccess(context = {}) {
   // Ends the delivery this data access serves: its lifetime's releases run (D18).
   const end = () => endDeliveryLifetime(delivery());
   const dataAccess = { authority, read, prepareChange, admitChange, executeChange, end };
+  if (declaredRead?.authorityRevision) dataAccess.authorityRevision = declaredRead.authorityRevision;
   return dataAccess;
 }

@@ -143,6 +143,9 @@ def _invoke(
         if scope is None:
             raise RuntimeError("HOST_INVOCATION_NOT_BOUND")
         crossed["crossings"] = copy.deepcopy([dict(item) for item in scope.crossings])
+        revision = getattr(host.get("dataAccess"), "authority_revision", None)
+        if revision is not None:
+            crossed["authorityRevision"] = revision
         # Under a verified trusted context the crossed request carries it narrowed
         # to the crossed framing, exactly as an in-process nested request inherits
         # it, over every other member of the crossed request; the executing

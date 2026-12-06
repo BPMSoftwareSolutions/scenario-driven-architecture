@@ -18,10 +18,13 @@ public static class DeclaredReadPort
     public const string PlatformCapabilityId = "sda-kernel-declared-read-port.v1";
 
     /// <summary>The provider the host's provider authority binds to the port, or null when nothing binds it (D1).</summary>
-    public static DeclaredReadProvider? Resolve(KernelBootConfiguration configuration) =>
-        Binding(configuration.SdaRoot, configuration.ProviderAuthorityPath, null) is null
-            ? null
-            : new DeclaredReadProvider(configuration.SdaRoot, configuration.ProviderAuthorityPath);
+    public static DeclaredReadProvider? Resolve(KernelBootConfiguration configuration)
+    {
+        var binding = Binding(configuration.SdaRoot, configuration.ProviderAuthorityPath, null);
+        if (binding is null) return null;
+        var revisionReadId = (binding.Value.Entry["configuration"] as JsonObject)?["revisionReadId"]?.GetValue<string>();
+        return new DeclaredReadProvider(configuration.SdaRoot, configuration.ProviderAuthorityPath, revisionReadId);
+    }
 
     internal static (PortMechanic Mechanic, JsonObject Entry)? Binding(
         string sdaRoot, string? providerAuthorityPath, CarrierContext? carrier) =>
@@ -41,8 +44,11 @@ public sealed class DeclaredReadProvider
     private readonly string? providerAuthorityPath;
     private readonly ConditionalWeakTable<DataAccess, CarrierContext> carriers = new();
 
-    internal DeclaredReadProvider(string sdaRoot, string? providerAuthorityPath)
+    private readonly string? revisionReadId;
+
+    internal DeclaredReadProvider(string sdaRoot, string? providerAuthorityPath, string? revisionReadId = null)
     {
+        this.revisionReadId = revisionReadId;
         this.sdaRoot = sdaRoot;
         this.providerAuthorityPath = providerAuthorityPath;
     }
@@ -57,9 +63,24 @@ public sealed class DeclaredReadProvider
     /// delivery's lifetime (D18); the configured form's graphs run on this
     /// carrier, so every port and provider they realize receives that lifetime.
     /// </summary>
+    internal async Task<string?> ResolveRevisionAsync(string? requested, DataAccess withoutPort)
+    {
+        if (revisionReadId is null) return null;
+        var input = new JsonObject();
+        if (requested is not null) input["authorityRevision"] = requested;
+        var result = await ReadAsync(revisionReadId, input, null, withoutPort);
+        if (result["recordsets"] is not JsonArray { Count: 1 } sets ||
+            sets[0] is not JsonArray { Count: 1 } rows ||
+            rows[0]?["authorityRevision"] is not JsonValue value ||
+            !value.TryGetValue<string>(out var revision) || string.IsNullOrWhiteSpace(revision))
+            throw new InvalidOperationException("DECLARED_READ_REVISION_UNAVAILABLE");
+        return revision;
+    }
+
     public async Task<JsonObject> ReadAsync(string readId, JsonNode? input, JsonObject? options, DataAccess withoutPort)
     {
         var request = new JsonObject { ["readId"] = readId };
+        if (withoutPort.AuthorityRevision is string revision) request["authorityRevision"] = revision;
         if (input is not null) request["input"] = input.DeepClone();
         var bounds = new JsonObject();
         foreach (var member in new[] { "rowLimit", "retainObjects" })

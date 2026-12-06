@@ -619,7 +619,16 @@ public final class InvocationBoot {
         SemanticContractCatalogAdmission admission =
             new SemanticContractCatalogAdmission(catalog == null ? new LinkedHashMap<>() : catalog);
         if (!admission.admits(contractId, value)) {
-            throw new CapabilityInputError("CAPABILITY_INPUT_JSON_REJECTED: '" + contractId + "'");
+            String message = "CAPABILITY_INPUT_JSON_REJECTED: '" + contractId + "'";
+            if (value instanceof Map<?, ?> input && catalog != null
+                && catalog.get("contracts") instanceof Map<?, ?> contracts
+                && contracts.get(contractId) instanceof Map<?, ?> contract
+                && contract.get("schema") instanceof Map<?, ?> schema
+                && schema.get("required") instanceof List<?> required) {
+                var missing = required.stream().filter(key -> !input.containsKey(key)).map(Object::toString).toList();
+                if (!missing.isEmpty()) message += " missing " + String.join(", ", missing);
+            }
+            throw new CapabilityInputError(message);
         }
     }
 

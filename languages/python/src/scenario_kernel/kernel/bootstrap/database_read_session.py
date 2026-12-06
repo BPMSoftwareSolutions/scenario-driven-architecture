@@ -216,6 +216,7 @@ class ReadQuerySession:
     # resident session that reports the envelope's generation; every other
     # session reads every resolution.
     declarations: DeclarationEnvelope | None = None
+    authority_revision: str | None = None
     # The envelope's lifetime, set by the resident session that begins it
     # before the envelope's generation read; the delivery on this session ends
     # it. Every other session's delivery begins its own (D18).

@@ -423,7 +423,7 @@ export async function executeResidentEnvelope(envelope, { session, bootConfigura
       commandResult.outcome.evidence.declarations = declarationsFor(readQuery).evidence();
     }
     return commandResult;
-  }));
+  }, envelope.request?.authorityRevision));
   if (result.outcome?.evidence) {
     const evidence = result.outcome.evidence;
     if (evidence.timings === null || typeof evidence.timings !== 'object' || Array.isArray(evidence.timings))

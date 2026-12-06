@@ -109,6 +109,7 @@ async function invokeAsync(configuration, input, host, invokingCell = null) {
     if (namespaceId !== null) request.namespace = namespaceId;
     if (scenarioId !== null) request.scenario = scenarioId;
     request.crossings = structuredClone(scope.crossings);
+    if (host.dataAccess?.authorityRevision) request.authorityRevision = host.dataAccess.authorityRevision;
     // Under a verified trusted context the crossed request inherits it narrowed
     // to the crossed framing, exactly as the in-process nested request below
     // does, its digest taken over every other member, crossings included; the

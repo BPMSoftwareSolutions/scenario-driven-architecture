@@ -133,10 +133,12 @@ class ResidentReadSession:
         query_row_limit: int,
         request_timeout_ms: int,
         declaration_cache: DeclarationCache | None = None,
+        declared_read: Callable[..., object] | None = None,
     ) -> None:
         self._connect = connect
         self._query_row_limit = query_row_limit
         self._request_timeout_ms = request_timeout_ms
+        self._declared_read = declared_read
         self._declaration_cache = declaration_cache if declaration_cache is not None else PROCESS_DECLARATION_CACHE
         self._connection: Any = None
         self._authority: Mapping[str, Any] | None = None
@@ -236,7 +238,7 @@ class ResidentReadSession:
                 pinned["view_definition_digest"] = view_definition_digest
                 session.authority = authority
                 session.lifetime = lifetime
-                session.declarations = self._declaration_cache.begin(declaration_generation(reuse_row, pinned))
+                generation = declaration_generation(reuse_row, pinned)
                 policy = authority.get("sessionPolicy")
                 if not isinstance(policy, Mapping):
                     raise ResidentSessionFatal(
@@ -253,6 +255,23 @@ class ResidentReadSession:
                     )
                 evidence.reader_switches = 1
                 evidence.setup_ms = (time.perf_counter() - started) * 1000.0
+            request = envelope.get("request")
+            requested = request.get("authorityRevision") if isinstance(request, Mapping) else None
+            read_id = getattr(self._declared_read, "revision_read_id", None)
+            if read_id is not None:
+                access = create_data_access(query=read_query, authority=authority,
+                                            declared_read=self._declared_read, lifetime=lifetime)
+                selection = {} if requested is None else {"authorityRevision": requested}
+                sets = access.read(read_id, selection, None)["recordsets"]
+                revision = sets[0][0].get("authorityRevision") if len(sets) == 1 and len(sets[0]) == 1 else None
+                if not isinstance(revision, str) or not revision.strip() or (requested is not None and requested != revision):
+                    raise RuntimeError("DECLARED_READ_REVISION_UNAVAILABLE")
+                session.authority_revision = revision
+                if generation is not None:
+                    generation["authorityRevision"] = revision
+            elif requested is not None:
+                raise RuntimeError("DECLARED_READ_REVISION_UNAVAILABLE")
+            session.declarations = self._declaration_cache.begin(generation)
             return execute(session, evidence)
         finally:
             # Releases run before the envelope's transaction is reverted and

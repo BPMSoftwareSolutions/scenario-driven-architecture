@@ -208,7 +208,14 @@ def _admit_canonical_input(graph_source: object, contract_id: str, value: object
         {"contractCatalog": catalog if isinstance(catalog, Mapping) else {}}
     )
     if admits is None or not admits(contract_id, value):
-        raise CapabilityInputError("CAPABILITY_INPUT_JSON_REJECTED: '" + contract_id + "'")
+        message = "CAPABILITY_INPUT_JSON_REJECTED: '" + contract_id + "'"
+        if isinstance(catalog, Mapping) and isinstance(value, Mapping):
+            schema = catalog["contracts"].get(contract_id, {}).get("schema")
+            if isinstance(schema, Mapping):
+                missing = [key for key in schema.get("required", []) if key not in value]
+                if missing:
+                    message += " missing " + ", ".join(missing)
+        raise CapabilityInputError(message)
 
 
 def _bind_json_input(declared: object, value: object, graph_source: object) -> dict[str, Any]:

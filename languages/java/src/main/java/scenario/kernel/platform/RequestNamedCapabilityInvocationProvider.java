@@ -304,6 +304,8 @@ public final class RequestNamedCapabilityInvocationProvider {
         if (namespaceId != null) request.put("namespace", namespaceId);
         if (scenarioId != null) request.put("scenario", scenarioId);
         request.put("crossings", DeclarationCache.copyJson(scope.crossings()));
+        String revision = declaredReads(host).authorityRevision();
+        if (revision != null) request.put("authorityRevision", revision);
         Object trustedContext = host.get("trustedContext");
         Object trustedDecision = host.get("trustedDecision");
         if (trustedContext != null && trustedDecision != null) {

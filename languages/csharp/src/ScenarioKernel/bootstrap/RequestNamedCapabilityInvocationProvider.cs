@@ -182,6 +182,7 @@ public static class RequestNamedCapabilityInvocationProvider
             if (namespaceId is not null) crossedRequest["namespace"] = namespaceId;
             if (scenarioId is not null) crossedRequest["scenario"] = scenarioId;
             crossedRequest["crossings"] = scope.Crossings!.DeepClone();
+            if (carrier.DataAccess.AuthorityRevision is string revision) crossedRequest["authorityRevision"] = revision;
             if (carrier.TrustedContext is not null && carrier.TrustedDecision is not null)
                 crossedRequest["trustedContext"] = TrustedInvocationAuthority.NarrowTrustedInvocation(
                     carrier.TrustedContext,

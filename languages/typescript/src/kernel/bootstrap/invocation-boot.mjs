@@ -102,8 +102,14 @@ function contractCatalog(graphSource) {
 // by the same scheduler-native schema-contract capability the graph path
 // enforces; a value the contract refuses never reaches a cell.
 function admitCanonicalInput(graphSource, contractId, value) {
-  const admission = createSynchronousSchemaAdmission(contractCatalog(graphSource) ?? { contracts: {} });
-  if (!admission.admits(contractId, value)) throw new Error(`CAPABILITY_INPUT_JSON_REJECTED: '${contractId}'`);
+  const catalog = contractCatalog(graphSource) ?? { contracts: {} };
+  const admission = createSynchronousSchemaAdmission(catalog);
+  if (admission.admits(contractId, value)) return;
+  const required = catalog.contracts[contractId]?.schema?.required ?? [];
+  const missing = value && typeof value === 'object' && !Array.isArray(value)
+    ? required.filter(key => !Object.hasOwn(value, key)) : [];
+  const detail = missing.length ? ' missing ' + missing.join(', ') : '';
+  throw new Error("CAPABILITY_INPUT_JSON_REJECTED: '" + contractId + "'" + detail);
 }
 
 // The host-style JSON input: the declared CLI input mapping (contract, path,

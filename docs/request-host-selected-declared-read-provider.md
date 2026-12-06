@@ -102,7 +102,7 @@ The rules are declared in
 | D8 parity | D1–D7 and D9–D15 hold in csharp, node and python. |
 | D9 pass-through | The provider's context carries `builtInRead`: the same request, answered by the kernel's built-in reads on the delivery's own session, pin and impersonation. Calling it is how a provider sends a read to the estate; the kernel still chooses no source. It serves only reads the boot data-access authority declares (`DATA_ACCESS_READ_NOT_DECLARED:<readId>` otherwise). |
 | D10 coherence per capability | The reads that assemble one capability (authority, closure, resolver map, mechanics) share one set of identity fields, or the kernel refuses with `DATABASE_AUTHORITY_NOT_COHERENT`. One delivery may read capabilities whose identities differ. Mechanics carried from one capability stand in for another's mechanics read only when they share its identity; otherwise that capability reads its own. A delivery that runs reports `outcome.evidence.authorities`: the identity of every capability authority it read, its own first, once each in read order, including those of the capabilities it composed. |
-| D11 cache | The declaration cache that spans a resident kernel's deliveries is keyed by the estate's declared generation and the envelope's pin, and serves a bound provider's earlier answers under that key. A provider answers the same request the same way while the kernel process runs and that key is unchanged; a host that changes what its provider serves restarts the kernels it serves. |
+| D11 cache | A resident declaration cache separates answers by estate generation, envelope pin and the immutable revision of any versioned host authority. Resolve that revision before cache lookup and retain it throughout delivery, including nested calls. A queued delivery keeps its admitted revision. A provider answers consistently under one key. A new revision may serve new admissions without a restart. Refuse an unavailable pinned revision. A host changing unversioned answers under an unchanged key must still restart its kernels. |
 | D12 binding configuration | The port's binding entry may declare a `configuration`; the kernel passes it to the provider unchanged, and `{}` when it declares none. |
 | D13 provider on the delivery's session | The port's provider runs on the delivery's data access without the port: its context carries that data access and `builtInRead`, so none of its own reads reach the port. The generic capability-invocation provider's configured form takes the target capability's graph source in its configuration and runs it, with the read request as its input, through the declared graph runner every delivery runs through (`run-declared-graph`), never through the capability the `execution-delivery` read names. Its scenario output is the result; a configuration without a graph source is refused with `CONFIGURED_CAPABILITY_GRAPH_SOURCE_NOT_DECLARED`. The kernel reads no document and checks no digest. |
 | D14 built-in read step | The scheduler provider profile `sda-kernel-built-in-read.v1` sends a cell's input, a `declared-read-request.v1`, to `builtInRead`. The built-in registry declares its overlay rule, so a graph runner that declares none still realizes it. It is bound only while a graph runs as the port's provider; anywhere else it refuses with `BUILT_IN_READ_NOT_BOUND`. It is KV-001 debt with `builtInRead`. |
@@ -242,9 +242,31 @@ sources. Carried mechanics are an optimisation, not authority: they stand in for
 mechanics read only when they share its identity. The delivery's evidence names every capability
 authority it read, with that capability's identity.
 
-**Rule D11.** The declaration cache keys on the estate's generation and the envelope's pin. It cannot
-know a provider's source before reading it, so a provider's answers must not change while a kernel
-process runs under one key. That is part of the port's contract.
+**Rule D11.** The original implementation covers unversioned providers. The versioned extension
+requires conformance in C#, Node, Python and Java before a host enables it. Exercise two overlapping
+deliveries with identical estate generation and envelope pin but distinct host revisions. Warm both
+caches, roll back, and finish the queued delivery against its admitted revision. Check nested reads,
+missing revisions and isolation of cached misses. Keep the process alive throughout.
+
+A bound provider opts in with `configuration.revisionReadId`. Before a resident
+delivery looks in the declaration cache, it invokes that read once on the delivery
+lifetime. Its input is an empty object for current resolution, or the request's
+opaque, nonempty `authorityRevision` string for pinned resolution. Exactly one
+recordset containing one row must return that string as `authorityRevision`.
+Refuse a mismatch or unavailable pin. Only a trusted host supplies a pin on a
+delivery request. Business input cannot select the revision.
+
+Include the resolved string in the cache generation when the estate supplies a
+generation. Without an estate generation, keep the delivery uncached. Send the
+resolved string on subsequent declared reads and inherit it across request-named
+crossings before computing the trusted request digest. A provider can reserve a
+revision for its recovery surface during an outage. It must keep answers for
+that revision stable. Unversioned providers keep their existing request shape.
+
+The shared cache corpus exercises changes of host revision with fixed estate
+facts. The resident delivery scenarios in
+`conformance/owed/resident-authority-revision.v1.json` still require execution
+through the four bindings before promotion.
 
 **A nested request-named invocation.** The session route reads the dispatched capability's
 authority afresh in all three kernels (`InvokeDeclaredCapabilityInSessionAsync`,

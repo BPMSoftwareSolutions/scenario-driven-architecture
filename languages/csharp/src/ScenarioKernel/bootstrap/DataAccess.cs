@@ -228,6 +228,24 @@ public sealed class DataAccess
     /// delivery's envelope under the built-in scope, and its lifetime is this
     /// delivery's (D18).
     /// </summary>
+    public string? AuthorityRevision { get; private set; }
+
+    public async Task<string?> ResolveRevisionAsync(string? requested)
+    {
+        if (AuthorityRevision != null)
+        {
+            if (requested != null && requested != AuthorityRevision)
+                throw new InvalidOperationException("DECLARED_READ_REVISION_UNAVAILABLE");
+            return AuthorityRevision;
+        }
+        var revision = declaredRead is null ? null : await declaredRead.ResolveRevisionAsync(requested, WithoutPort);
+        if (requested is not null && requested != revision)
+            throw new InvalidOperationException("DECLARED_READ_REVISION_UNAVAILABLE");
+        AuthorityRevision = revision;
+        WithoutPort.AuthorityRevision = revision;
+        return revision;
+    }
+
     internal DataAccess WithoutPort => withoutPort ??= declaredRead is null
         ? this
         : new DataAccess(Authority, query, sources, lifetime: Lifetime) { Declarations = Declarations.Scoped("built-in") };

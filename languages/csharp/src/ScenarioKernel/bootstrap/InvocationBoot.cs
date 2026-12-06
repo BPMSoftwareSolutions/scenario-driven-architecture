@@ -864,9 +864,17 @@ public static class InvocationBoot
 
     private static void AdmitCanonicalInput(JsonObject? graphSource, string contractId, JsonNode? value)
     {
-        using var admission = new SemanticContractCatalogAdmission(ContractCatalog(graphSource) ?? new JsonObject());
-        if (!admission.AdmitsAsync(contractId, value).GetAwaiter().GetResult())
-            throw new InvalidOperationException($"CAPABILITY_INPUT_JSON_REJECTED: '{contractId}'");
+        var catalog = ContractCatalog(graphSource) ?? new JsonObject();
+        using var admission = new SemanticContractCatalogAdmission(catalog);
+        if (admission.AdmitsAsync(contractId, value).GetAwaiter().GetResult()) return;
+        var message = $"CAPABILITY_INPUT_JSON_REJECTED: '{contractId}'";
+        if (value is JsonObject input && catalog["contracts"]?[contractId]?["schema"] is JsonObject schema
+            && schema["required"] is JsonArray required)
+        {
+            var missing = required.Select(key => key!.GetValue<string>()).Where(key => !input.ContainsKey(key)).ToArray();
+            if (missing.Length > 0) message += " missing " + string.Join(", ", missing);
+        }
+        throw new InvalidOperationException(message);
     }
 
     private static JsonNode BindJsonInput(JsonObject declared, JsonNode? value, JsonObject? graphSource)

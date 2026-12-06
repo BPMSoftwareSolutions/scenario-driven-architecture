@@ -32,6 +32,8 @@ public final class DeclaredReadPort {
     @FunctionalInterface
     public interface Provider {
         Object read(Map<String, Object> request, Map<String, Object> context) throws Exception;
+        default String revisionReadId() { return null; }
+        default String authorityRevision() { return null; }
     }
 
     // One resolution per registry, as the registry itself is read once: a resident
@@ -57,11 +59,38 @@ public final class DeclaredReadPort {
     public static Provider bound(MechanicRegistry.Binding binding, Path sdaRoot, Object providerAuthorityPath) {
         Object declared = binding.entry().get("configuration");
         Map<String, Object> configuration = declared instanceof Map<?, ?> map ? cast(map) : Map.of();
-        return (request, context) -> {
-            Map<String, Object> resolved = context == null ? new LinkedHashMap<>() : context;
-            if (sdaRoot != null) resolved.putIfAbsent("sdaRoot", sdaRoot.toString());
-            if (providerAuthorityPath != null) resolved.putIfAbsent("providerAuthorityPath", String.valueOf(providerAuthorityPath));
-            return binding.invoke(DeclarationCache.copyJson(configuration), request, resolved);
+        return new Provider() {
+            public String revisionReadId() { return (String) configuration.get("revisionReadId"); }
+            public Object read(Map<String, Object> request, Map<String, Object> context) throws Exception {
+                Map<String, Object> resolved = context == null ? new LinkedHashMap<>() : context;
+                if (sdaRoot != null) resolved.putIfAbsent("sdaRoot", sdaRoot.toString());
+                if (providerAuthorityPath != null) resolved.putIfAbsent("providerAuthorityPath", String.valueOf(providerAuthorityPath));
+                return binding.invoke(DeclarationCache.copyJson(configuration), request, resolved);
+            }
+        };
+    }
+
+    static Provider pin(Provider provider, String requested, DeliveryLifetime lifetime) throws Exception {
+        if (provider == null || provider.revisionReadId() == null) {
+            if (requested != null) throw new IllegalStateException("DECLARED_READ_REVISION_UNAVAILABLE");
+            return provider;
+        }
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put(DeliveryLifetime.CONTEXT_MEMBER, lifetime);
+        var result = read(provider, provider.revisionReadId(),
+            requested == null ? Map.of() : Map.of("authorityRevision", requested), Map.of(), context);
+        if (!(result.get("recordsets") instanceof List<?> sets) || sets.size() != 1 ||
+            !(sets.get(0) instanceof List<?> rows) || rows.size() != 1 ||
+            !(rows.get(0) instanceof Map<?, ?> row) ||
+            !(row.get("authorityRevision") instanceof String revision) || revision.isBlank() ||
+            (requested != null && !requested.equals(revision)))
+            throw new IllegalStateException("DECLARED_READ_REVISION_UNAVAILABLE");
+        return new Provider() {
+            public String authorityRevision() { return revision; }
+            public Object read(Map<String, Object> request, Map<String, Object> context) throws Exception {
+                request.put("authorityRevision", revision);
+                return provider.read(request, context);
+            }
         };
     }
 
@@ -112,6 +141,8 @@ public final class DeclaredReadPort {
             this.lifetime = lifetime == null ? new DeliveryLifetime() : lifetime;
             context.put(DeliveryLifetime.CONTEXT_MEMBER, this.lifetime);
         }
+
+        public String authorityRevision() { return provider == null ? null : provider.authorityRevision(); }
 
         public DeliveryLifetime lifetime() {
             return lifetime;

@@ -67,6 +67,11 @@ public final class ResidentDelivery {
     public interface Slot {
         DeclaredReadPort.DeclaredReads begin() throws Exception;
 
+        default DeclaredReadPort.DeclaredReads begin(String revision) throws Exception {
+            if (revision != null) throw new IllegalStateException("DECLARED_READ_REVISION_UNAVAILABLE");
+            return begin();
+        }
+
         default void close() {}
     }
 
@@ -407,7 +412,9 @@ public final class ResidentDelivery {
             Map<String, Object> result;
             try {
                 result = DeliveryScope.within(scope, () -> KernelEntry.withTimeout(request.timeoutMs(), () -> {
-                    DeclaredReadPort.DeclaredReads reads = active.begin();
+                    String revision = envelope.get("request") instanceof Map<?, ?> command
+                        ? (String) command.get("authorityRevision") : null;
+                    DeclaredReadPort.DeclaredReads reads = active.begin(revision);
                     try {
                         double setup = (System.nanoTime() - started) / 1_000_000.0;
                         return request.executor().execute(envelope, reads, delivery, setup, started);

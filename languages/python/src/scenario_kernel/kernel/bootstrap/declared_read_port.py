@@ -58,6 +58,7 @@ def _bound_provider(
             context.setdefault("providerAuthorityPath", provider_authority_path)
         return mechanic(copy.deepcopy(dict(configuration)), request, context)
 
+    setattr(provide, "revision_read_id", configuration.get("revisionReadId"))
     return provide
 
 
