@@ -3,7 +3,8 @@
 The loop framing tests drive the entry with a fake resident session and no
 database; the session tests drive ``ResidentReadSession`` through a fake
 pyodbc-shaped seam that records connects, declares the model, the ground
-authority, the declared reads and the impersonation cookie.
+authority, the declared reads and the impersonation cookie, and loses a
+connection the way the driver reports it (SQLSTATE first).
 """
 
 from __future__ import annotations
@@ -94,15 +95,25 @@ def _resultset(columns: list[str], rows: list[tuple[object, ...]]) -> dict[str, 
     return {"columns": columns, "rows": rows}
 
 
+class _DriverError(Exception):
+    """A pyodbc-shaped driver error: its SQLSTATE comes first, as pyodbc raises it."""
+
+
+def _link_failure() -> _DriverError:
+    return _DriverError("08S01", "[08S01] [Microsoft][ODBC Driver 18 for SQL Server]Communication link failure")
+
+
 class _FakeCursor:
-    def __init__(self, database: "_FakeDatabase") -> None:
+    def __init__(self, database: "_FakeDatabase", connection: "_FakeConnection") -> None:
         self.database = database
+        self.connection = connection
         self.description: list[tuple[str]] | None = None
         self._sets: list[dict[str, Any]] = []
         self._rows: list[tuple[object, ...]] = []
         self._index = 0
 
     def execute(self, statement: str, *parameters: object) -> None:
+        self.connection.execute(statement)
         self.database.statements.append(statement)
         self._sets = list(self.database.result_sets(statement))
         self._advance()
@@ -138,14 +149,30 @@ class _FakeCursor:
 
 
 class _FakeConnection:
-    def __init__(self, database: "_FakeDatabase") -> None:
+    def __init__(self, database: "_FakeDatabase", *, lost: bool = False) -> None:
         self.database = database
         self.timeout = 0
+        self.lost = lost
 
     def cursor(self) -> _FakeCursor:
-        return _FakeCursor(self.database)
+        return _FakeCursor(self.database, self)
+
+    def execute(self, statement: str) -> None:
+        """A lost connection answers every statement with the driver's link
+        failure. ``fail_at`` fails the first statement that names it, once; a
+        connection exception (SQLSTATE class 08) also loses the connection."""
+
+        if self.lost:
+            raise _link_failure()
+        fail_at = self.database.fail_at
+        if fail_at is not None and fail_at[0] in statement:
+            self.database.fail_at = None
+            self.lost = fail_at[1].args[0].startswith("08")
+            raise fail_at[1]
 
     def rollback(self) -> None:
+        if self.lost:
+            raise _link_failure()
         self.database.events.append("rollback")
 
     def close(self) -> None:
@@ -166,10 +193,22 @@ class _FakeDatabase:
         self.impersonations = 0
         self.events: list[str] = []
         self.statements: list[str] = []
+        self.connections: list[_FakeConnection] = []
+        self.fail_at: tuple[str, _DriverError] | None = None
+        self.connect_lost = False
 
     def connect(self) -> _FakeConnection:
         self.connect_calls += 1
-        return _FakeConnection(self)
+        connection = _FakeConnection(self, lost=self.connect_lost)
+        self.connections.append(connection)
+        return connection
+
+    def drop_connections(self) -> None:
+        """The network drops every open connection while it idles; the driver
+        learns of it on the connection's next statement."""
+
+        for connection in self.connections:
+            connection.lost = True
 
     def result_sets(self, statement: str) -> list[dict[str, object]]:
         if "sp_getapplock" in statement:
@@ -207,9 +246,11 @@ class _FakeDatabase:
         return []
 
 
-def _run(session: ResidentReadSession) -> dict[str, Any]:
+def _run(session: ResidentReadSession, evidence_seen: list[Any] | None = None) -> dict[str, Any]:
     def execute(session_state: Any, evidence: Any) -> dict[str, Any]:
         assert session_state.authority is not None
+        if evidence_seen is not None:
+            evidence_seen.append(evidence)
         return {"disposition": "terminated", "outcome": {"result": {}}}
 
     return session.run_envelope(ENVELOPE, execute=execute)
@@ -323,6 +364,77 @@ def test_resident_session_fails_closed_when_the_declared_impersonation_has_no_co
     assert refusal.value.code == "SESSION_POLICY_IMPERSONATION_NOT_REVERTIBLE"
     # No revert without a cookie; rollback still leaves no transaction behind.
     assert database.events == ["rollback"]
+
+
+def test_a_connection_lost_while_idle_is_reopened_before_the_envelope_begins() -> None:
+    database = _FakeDatabase(_authority())
+    session = ResidentReadSession(
+        connect=database.connect, query_row_limit=1000, request_timeout_ms=600000
+    )
+    _run(session)
+    database.drop_connections()
+
+    evidence: list[Any] = []
+    result = _run(session, evidence)
+    session.close()
+
+    assert result["disposition"] == "terminated"
+    assert database.connect_calls == 2
+    assert evidence[0].connections == 1
+    # The lost connection is closed before the envelope begins on the fresh one.
+    assert database.events == ["revert", "rollback", "close", "revert", "rollback", "close"]
+
+
+def test_a_connection_an_envelope_lost_is_not_served_again() -> None:
+    database = _FakeDatabase(_authority())
+    session = ResidentReadSession(
+        connect=database.connect, query_row_limit=1000, request_timeout_ms=600000
+    )
+    _run(session)
+    database.fail_at = ("current_model", _link_failure())
+
+    with pytest.raises(_DriverError) as lost:
+        _run(session)
+    result = _run(session)
+    session.close()
+
+    assert lost.value.args[0] == "08S01"
+    assert result["disposition"] == "terminated"
+    assert database.connect_calls == 2
+
+
+def test_a_connection_that_survives_an_envelope_failure_is_kept() -> None:
+    database = _FakeDatabase(_authority())
+    session = ResidentReadSession(
+        connect=database.connect, query_row_limit=1000, request_timeout_ms=600000
+    )
+    _run(session)
+    database.fail_at = ("current_model", _DriverError("HYT00", "[HYT00] Query timeout expired"))
+
+    with pytest.raises(_DriverError):
+        _run(session)
+    _run(session)
+    session.close()
+
+    assert database.connect_calls == 1
+
+
+def test_a_lost_connection_is_reopened_once() -> None:
+    database = _FakeDatabase(_authority())
+    session = ResidentReadSession(
+        connect=database.connect, query_row_limit=1000, request_timeout_ms=600000
+    )
+    _run(session)
+    database.drop_connections()
+    database.connect_lost = True
+
+    with pytest.raises(_DriverError):
+        _run(session)
+    assert database.connect_calls == 2
+
+    database.connect_lost = False
+    assert _run(session)["disposition"] == "terminated"
+    assert database.connect_calls == 3
 
 
 class _FakeResidentSession:

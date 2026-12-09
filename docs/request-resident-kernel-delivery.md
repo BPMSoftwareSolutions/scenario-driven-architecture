@@ -232,3 +232,26 @@ start-up out of scope; this request is that part. The estate's
   [evidence-sda-cli-dispatch-preflight-parity.md](evidence-sda-cli-dispatch-preflight-parity.md)
   (request-named invocation registered and implemented for Node and Python;
   live uncommitted-state preflight receipts recorded).
+
+## Lost connection (2026-12-09)
+
+Found on sfx-api's GKE staging host: the Python resident kernel's connection was
+dropped while it idled, and the driver answered the next envelope's
+`BEGIN TRANSACTION` with `08S01` (communication link failure). `run_envelope`
+swallowed the failed rollback and kept the connection, so every later envelope
+on that session failed the same way until the process was replaced. Its failure
+line is well formed, so the host never replaced it.
+
+Ruling, amending "owns one private connection" above for the Python session
+(`resident_session.py`): a lost connection is never served again. A connection
+the driver reports lost (an ODBC connection exception, SQLSTATE class 08, as the
+failure or one of its causes) or that cannot roll back at the envelope's end is
+closed, and the session's next envelope opens a fresh one. A reused connection
+reported lost as the envelope's transaction begins was lost while it idled:
+nothing of the envelope has run on it, so that envelope begins once more on a
+fresh connection, once, and a second loss is the envelope's failure. A connect
+that fails stays fatal. The C# session already ends a session whose connection
+does not survive a failed begin (`SqlResidentSessionGround.BeginEnvelopeAsync`).
+Tests: `languages/python/tests/conformance/test_kernel_resident_delivery.py`,
+`test_a_connection_lost_while_idle_is_reopened_before_the_envelope_begins` and
+the three tests after it.

@@ -13,6 +13,13 @@ cache unchanged. An authority that predates the read never proves it, so the
 ground is re-read; the kernel never reuses on an unproven generation. A
 declared impersonation that returns no cookie fails closed: without the cookie
 the connection can never return to the boot login.
+
+A lost connection is never served again. One the driver reports lost (an ODBC
+connection exception, SQLSTATE class 08) or that cannot roll back is closed,
+and the session's next envelope opens a fresh one. A reused connection lost
+while it idled is found as the envelope's transaction begins, before anything
+of the envelope has run, so that envelope begins once more on a fresh
+connection; a second loss is the envelope's failure.
 """
 
 from __future__ import annotations
@@ -54,6 +61,25 @@ DECLARATION_GENERATION_COLUMN = "declaration_generation"
 # The sentinel for "the loaded authority declares no reuse key": it never
 # compares equal to a captured key, so the cache is never reused unproven.
 _NO_REUSE_KEY = object()
+
+# An ODBC connection exception (SQLSTATE class 08), such as 08S01 when the
+# network dropped the connection. The driver raises it with the SQLSTATE first.
+_CONNECTION_EXCEPTION = re.compile(r"08[0-9A-Z]{3}")
+
+
+def connection_lost(error: BaseException) -> bool:
+    """Whether a failure lost its connection: an ODBC connection exception is the
+    failure or one of its causes."""
+
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        state = current.args[0] if current.args else None
+        if isinstance(state, str) and _CONNECTION_EXCEPTION.fullmatch(state):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
 
 
 class ResidentSessionFatal(RuntimeError):
@@ -161,6 +187,29 @@ class ResidentReadSession:
                 raise ResidentSessionFatal(_fatal_code(error), str(error)) from error
         return self._connection
 
+    def _begin(self, connection: Any, *, reused: bool, evidence: ReadSessionEvidence) -> Any:
+        """Begin the envelope's transaction and return its cursor.
+
+        A reused connection the driver reports lost as the transaction begins was
+        lost while it idled. Nothing of the envelope has run on it, so it is
+        closed and the envelope begins once more on a fresh connection.
+        """
+
+        try:
+            return self._begin_transaction(connection)
+        except Exception as error:
+            if not (reused and connection_lost(error)):
+                raise
+        self.close()
+        evidence.connections = 1
+        return self._begin_transaction(self._open())
+
+    def _begin_transaction(self, connection: Any) -> Any:
+        connection.timeout = max(1, self._request_timeout_ms // 1000)
+        cursor = connection.cursor()
+        cursor.execute("BEGIN TRANSACTION")
+        return cursor
+
     def _resolve_authority(
         self,
         cursor: Any,
@@ -215,16 +264,16 @@ class ResidentReadSession:
         opening = self._connection is None
         connection = self._open()
         evidence.connections = 1 if opening else 0
-        cursor = connection.cursor()
+        cursor: Any = None
         cookie: object | None = None
+        lost = False
         # The envelope's lifetime begins before its generation read, so that
         # read is made within it, and the delivery on this envelope ends it
         # after its last read; an envelope whose setup fails ends it here (D18).
         lifetime = DeliveryLifetime()
         try:
             with span("session-setup-pin-and-reader"):
-                connection.timeout = max(1, self._request_timeout_ms // 1000)
-                cursor.execute("BEGIN TRANSACTION")
+                cursor = self._begin(connection, reused=not opening, evidence=evidence)
                 pinned = pin_model(cursor)
                 evidence.pins = 1
                 pinned["view_definition_digest"] = None
@@ -273,6 +322,9 @@ class ResidentReadSession:
                 raise RuntimeError("DECLARED_READ_REVISION_UNAVAILABLE")
             session.declarations = self._declaration_cache.begin(generation)
             return execute(session, evidence)
+        except BaseException as error:
+            lost = connection_lost(error)
+            raise
         finally:
             # Releases run before the envelope's transaction is reverted and
             # rolled back; after a delivery that ran, this end does nothing.
@@ -288,8 +340,13 @@ class ResidentReadSession:
                                 "The resident session could not revert the declared impersonation.",
                             ) from error
                 finally:
-                    try:
-                        connection.rollback()
-                    except BaseException:  # noqa: BLE001 - teardown cannot change the disposition
-                        pass
+                    # The envelope's connection: a fresh one if it began on one.
+                    connection = self._connection
+                    if connection is not None:
+                        try:
+                            connection.rollback()
+                        except BaseException:  # noqa: BLE001 - teardown cannot change the disposition
+                            lost = True
+                        if lost:
+                            self.close()
                     evidence.total_ms = (time.perf_counter() - started) * 1000.0
