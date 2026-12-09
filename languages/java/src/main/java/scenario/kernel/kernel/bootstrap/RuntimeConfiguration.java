@@ -40,17 +40,27 @@ public final class RuntimeConfiguration {
 
     /**
      * How many tagged envelopes a resident kernel serves at once (resident
-     * delivery R2), and how many detached deliveries it holds (R4).
+     * delivery R2), how many detached deliveries it holds (R4), and the longest
+     * envelope line it reads, in UTF-8 bytes: 8 MiB unless the host declares its
+     * own; null when the host declares none, so that its own declarations, not
+     * the transport, bound a request.
      */
-    public record ResidentBounds(int concurrentEnvelopes, int detachedDeliveries) {
-        public static final ResidentBounds DEFAULT = new ResidentBounds(1, 0);
+    public record ResidentBounds(int concurrentEnvelopes, int detachedDeliveries, Long maximumEnvelopeLineBytes) {
+        public static final ResidentBounds DEFAULT =
+            new ResidentBounds(1, 0, (long) KernelEntry.MAXIMUM_STANDARD_INPUT_BYTES);
 
         /** The bounds as the runtime configuration declares them (the node and C# shape). */
         public Map<String, Object> asDocument() {
             Map<String, Object> document = new java.util.LinkedHashMap<>();
             document.put("concurrentEnvelopes", concurrentEnvelopes);
             document.put("detachedDeliveries", detachedDeliveries);
+            document.put("maximumEnvelopeLineBytes", maximumEnvelopeLineBytes);
             return document;
+        }
+
+        /** The line bound the reader applies: no bound reads as the longest line a long can count. */
+        public long lineBound() {
+            return maximumEnvelopeLineBytes == null ? Long.MAX_VALUE : maximumEnvelopeLineBytes;
         }
     }
 
@@ -69,16 +79,33 @@ public final class RuntimeConfiguration {
      * The {@code resident} object of the runtime configuration is host data: an
      * absent member keeps its default; an unknown member, or one that is not an
      * integer within its range, rejects the configuration: concurrentEnvelopes
-     * from 1 to 64 (R2), detachedDeliveries from 0 to 256 (R4).
+     * from 1 to 64 (R2), detachedDeliveries from 0 to 256 (R4),
+     * maximumEnvelopeLineBytes from 1, or null for no bound.
      */
     public static ResidentBounds residentBounds(Object declared) {
         if (!(declared instanceof Map<?, ?> members)) throw rejected();
         for (Object key : members.keySet()) {
-            if (!"concurrentEnvelopes".equals(key) && !"detachedDeliveries".equals(key)) throw rejected();
+            if (!"concurrentEnvelopes".equals(key) && !"detachedDeliveries".equals(key)
+                && !"maximumEnvelopeLineBytes".equals(key)) throw rejected();
+        }
+        Long line = ResidentBounds.DEFAULT.maximumEnvelopeLineBytes();
+        if (members.containsKey("maximumEnvelopeLineBytes")) {
+            Object value = members.get("maximumEnvelopeLineBytes");
+            line = value == null ? null : boundLong(value, 1, Long.MAX_VALUE);
         }
         return new ResidentBounds(
             bound(members, "concurrentEnvelopes", 1, 64, ResidentBounds.DEFAULT.concurrentEnvelopes()),
-            bound(members, "detachedDeliveries", 0, 256, ResidentBounds.DEFAULT.detachedDeliveries()));
+            bound(members, "detachedDeliveries", 0, 256, ResidentBounds.DEFAULT.detachedDeliveries()),
+            line);
+    }
+
+    private static long boundLong(Object value, long minimum, long maximum) {
+        if (!(value instanceof Long || value instanceof Integer || value instanceof Short || value instanceof Byte)) {
+            throw rejected();
+        }
+        long bound = ((Number) value).longValue();
+        if (bound < minimum || bound > maximum) throw rejected();
+        return bound;
     }
 
     private static int bound(Map<?, ?> members, String member, long minimum, long maximum, int absent) {

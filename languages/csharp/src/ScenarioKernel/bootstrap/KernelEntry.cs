@@ -658,6 +658,8 @@ public static class KernelEntry
                 {
                     BootConfiguration = bootConfiguration,
                     Input = inputReader,
+                    // The physical process owns its standard input: lines are read as bytes from it.
+                    InputStream = physicalEntry ? Console.OpenStandardInput() : null,
                     Output = outWriter,
                     Error = errorWriter,
                     TimeoutMs = timeoutMs,

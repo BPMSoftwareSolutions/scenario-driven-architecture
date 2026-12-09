@@ -98,17 +98,29 @@ export async function readRuntimeConfiguration(configurationFile) {
 
 // The resident delivery's bounds are host data: how many tagged envelopes a
 // resident kernel serves at once (R2), and how many detached deliveries it
-// holds, pending or running (R4; none unless the host declares them). An absent
-// member keeps its default; an unknown member, or one that is not an integer
-// within its range, rejects the configuration.
+// holds, pending or running (R4; none unless the host declares them), and the
+// longest envelope line it reads, in UTF-8 bytes: 8 MiB unless the host declares
+// its own; null when the host declares none, so that its own declarations, not
+// the transport, bound a request. An absent member keeps its default; an unknown
+// member, or one that is not an integer within its range, rejects the
+// configuration.
+// The longest envelope line a resident kernel reads, in UTF-8 bytes, unless its host declares another bound or
+// none (resident delivery R8).
+export const MAXIMUM_RESIDENT_LINE_BYTES = 8 * 1024 * 1024;
 const RESIDENT_BOUND_RANGES = Object.freeze({ concurrentEnvelopes: [1, 64], detachedDeliveries: [0, 256] });
-export const DEFAULT_RESIDENT_BOUNDS = Object.freeze({ concurrentEnvelopes: 1, detachedDeliveries: 0 });
+export const DEFAULT_RESIDENT_BOUNDS = Object.freeze({ concurrentEnvelopes: 1, detachedDeliveries: 0,
+  maximumEnvelopeLineBytes: MAXIMUM_RESIDENT_LINE_BYTES });
 
 export function residentBounds(declared) {
   if (declared === null || typeof declared !== 'object' || Array.isArray(declared)
-    || !Object.keys(declared).every(key => Object.hasOwn(RESIDENT_BOUND_RANGES, key)))
+    || !Object.keys(declared).every(key => Object.hasOwn(RESIDENT_BOUND_RANGES, key) || key === 'maximumEnvelopeLineBytes'))
     throw new Error('RUNTIME_CONFIGURATION_REJECTED');
   const bounds = { ...DEFAULT_RESIDENT_BOUNDS };
+  const line = declared.maximumEnvelopeLineBytes;
+  if (line !== undefined) {
+    if (line !== null && (!Number.isSafeInteger(line) || line < 1)) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
+    bounds.maximumEnvelopeLineBytes = line;
+  }
   for (const [key, [minimum, maximum]] of Object.entries(RESIDENT_BOUND_RANGES)) {
     if (declared[key] === undefined) continue;
     if (!Number.isInteger(declared[key]) || declared[key] < minimum || declared[key] > maximum)

@@ -26,6 +26,12 @@ public sealed class ResidentDeliveryRequest
 {
     public required KernelBootConfiguration BootConfiguration { get; init; }
     public required TextReader Input { get; init; }
+    /// <summary>
+    /// The kernel's own standard input as bytes, when the kernel process owns it.
+    /// Envelope lines are then read from it and never past a line's end;
+    /// otherwise from <see cref="Input"/>.
+    /// </summary>
+    public Stream? InputStream { get; init; }
     public required TextWriter Output { get; init; }
     public required TextWriter Error { get; init; }
     public required int TimeoutMs { get; init; }
@@ -53,6 +59,7 @@ public sealed class ResidentDeliveryRequest
 
 public static class ResidentDelivery
 {
+    /// <summary>The longest envelope line, in UTF-8 bytes, a kernel reads unless its host declares another bound or none.</summary>
     public const int MaximumEnvelopeLineBytes = 8 * 1024 * 1024;
 
     private static readonly JsonSerializerOptions CompactOptions = new() { WriteIndented = false };
@@ -95,7 +102,12 @@ public static class ResidentDelivery
         CancellationToken cancellationToken)
     {
         var lines = Channel.CreateUnbounded<InputLine>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
-        _ = Task.Factory.StartNew(() => ReadInput(new EnvelopeLineReader(request.Input), lines.Writer, invocations),
+        var reader = request.InputStream is { } raw ? new EnvelopeLineReader(raw) : new EnvelopeLineReader(request.Input);
+        // An absent resident member keeps the default bound; a declared null bounds no line.
+        var lineBound = request.BootConfiguration.Resident is { } resident
+            ? resident.MaximumEnvelopeLineBytes
+            : ResidentBounds.Default.MaximumEnvelopeLineBytes;
+        _ = Task.Factory.StartNew(() => ReadInput(reader, lineBound, lines.Writer, invocations),
             CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         var inFlight = new Dictionary<string, Task<int?>>(StringComparer.Ordinal);
         int? exit = null;
@@ -153,14 +165,15 @@ public static class ResidentDelivery
     // invocation that waits or ended abandons the waiting ones and ends the input
     // as a protocol rejection; at the end of the input every waiting invocation is
     // abandoned, since no answer can come (R5).
-    private static void ReadInput(EnvelopeLineReader input, ChannelWriter<InputLine> lines, HostInvocations invocations)
+    private static void ReadInput(EnvelopeLineReader input, long? lineBound, ChannelWriter<InputLine> lines,
+        HostInvocations invocations)
     {
         try
         {
             while (true)
             {
                 string? line;
-                try { line = input.ReadLine(MaximumEnvelopeLineBytes); }
+                try { line = input.ReadLine(lineBound); }
                 catch (KernelEntry.CarrierError error)
                 {
                     invocations.Abandon();
@@ -591,51 +604,86 @@ internal sealed class ResidentSessionPool(ResidentDeliveryRequest request) : IAs
 }
 
 /// <summary>
-/// One bounded UTF-8 line reader for the resident transport. Reads at most
-/// <see cref="ResidentDelivery.MaximumEnvelopeLineBytes"/> bytes per line,
-/// strips a trailing carriage return, and drops a leading BOM on the first
-/// line; block buffering keeps characters after a newline for the next line.
+/// The resident transport's line reader: one UTF-8 line at a time, ended by LF,
+/// a trailing carriage return stripped and a first-line BOM dropped. A line
+/// longer than the bound is INPUT_TOO_LARGE; a null bound bounds no line.
+/// It never asks its input for more once it holds a line's LF, so a line is
+/// served as soon as its LF arrives. A block-filling TextReader.Read can ask
+/// again: a StreamReader that decoded past the caller's buffer keeps the rest,
+/// LF included, and reads on as if the stream had more, so a kernel whose host
+/// waits for the answer before writing again holds the whole line and waits
+/// forever. Over the kernel's own standard input this reads bytes and splits on
+/// LF, which no other UTF-8 sequence contains; over another reader it reads one
+/// character at a time. Bytes after an LF stay for the next line.
 /// </summary>
 internal sealed class EnvelopeLineReader
 {
-    private readonly TextReader reader;
-    private readonly char[] buffer = new char[65536];
+    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false);
+    private readonly Stream? stream;
+    private readonly TextReader? reader;
+    private readonly byte[] block = new byte[65536];
     private int start;
     private int count;
     private bool firstLine = true;
 
+    public EnvelopeLineReader(Stream stream) => this.stream = stream;
+
     public EnvelopeLineReader(TextReader reader) => this.reader = reader;
 
-    public string? ReadLine(int maximumBytes)
+    public string? ReadLine(long? maximumBytes) =>
+        Finish(stream is not null ? ReadBytes(maximumBytes) : ReadCharacters(maximumBytes));
+
+    private string? ReadBytes(long? maximumBytes)
     {
-        var builder = new StringBuilder();
-        var bytes = 0;
+        var line = new MemoryStream();
         while (true)
         {
             if (start >= count)
             {
-                count = reader.Read(buffer, 0, buffer.Length);
+                count = stream!.Read(block, 0, block.Length);
                 start = 0;
                 if (count <= 0)
-                    return builder.Length == 0 ? null : Finish(builder);
+                {
+                    count = 0;
+                    return line.Length == 0 ? null : Utf8.GetString(line.GetBuffer(), 0, (int)line.Length);
+                }
             }
-            while (start < count)
-            {
-                var character = buffer[start++];
-                if (character == '\n') return Finish(builder);
-                builder.Append(character);
-                bytes += Utf8Bytes(character);
-                if (bytes > maximumBytes)
-                    throw new KernelEntry.CarrierError("INPUT_TOO_LARGE",
-                        "Envelope line exceeds 8 MiB.", 2);
-            }
+            var available = block.AsSpan(start, count - start);
+            var end = available.IndexOf((byte)'\n');
+            var taken = end < 0 ? available : available[..end];
+            if (maximumBytes is { } bound && line.Length + taken.Length > bound) throw TooLarge(bound);
+            line.Write(taken);
+            start += end < 0 ? taken.Length : end + 1;
+            if (end >= 0) return Utf8.GetString(line.GetBuffer(), 0, (int)line.Length);
         }
     }
 
-    private string Finish(StringBuilder builder)
+    private string? ReadCharacters(long? maximumBytes)
     {
-        if (builder.Length > 0 && builder[^1] == '\r') builder.Length--;
-        var line = builder.ToString();
+        // One character per call through the block read every reader serves (a
+        // reader may override only that one); asked for one, a StreamReader
+        // answers from what it holds and reads only when it holds nothing.
+        var builder = new StringBuilder();
+        var single = new char[1];
+        long bytes = 0;
+        while (true)
+        {
+            if (reader!.Read(single, 0, 1) <= 0) return builder.Length == 0 ? null : builder.ToString();
+            var character = single[0];
+            if (character == '\n') return builder.ToString();
+            builder.Append(character);
+            bytes += Utf8Bytes(character);
+            if (maximumBytes is { } bound && bytes > bound) throw TooLarge(bound);
+        }
+    }
+
+    private static KernelEntry.CarrierError TooLarge(long bound) =>
+        new("INPUT_TOO_LARGE", $"Envelope line exceeds {bound} bytes.", 2);
+
+    private string? Finish(string? line)
+    {
+        if (line is null) return null;
+        if (line.EndsWith('\r')) line = line[..^1];
         if (firstLine)
         {
             firstLine = false;

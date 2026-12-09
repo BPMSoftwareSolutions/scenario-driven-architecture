@@ -3,10 +3,11 @@
   "suiteId": "conformance/suites/resident-bounds.v1",
   "operation": "sda-kernel-resident-bounds.v1",
   "subject": {
-    "meaning": "The resident delivery's bounds (R2, R4) read from the runtime configuration's resident object: host data, each step one declared object.",
+    "meaning": "The resident delivery's bounds (R2, R4, R8) read from the runtime configuration's resident object: host data, each step one declared object.",
     "rules": [
-      "An absent member keeps its default: concurrentEnvelopes 1, detachedDeliveries 0.",
+      "An absent member keeps its default: concurrentEnvelopes 1, detachedDeliveries 0, maximumEnvelopeLineBytes 8388608.",
       "concurrentEnvelopes is an integer from 1 to 64 and detachedDeliveries from 0 to 256.",
+      "maximumEnvelopeLineBytes is an integer from 1, or null: the host bounds no envelope line (R8).",
       "An unknown member, a member that is not an integer within its range, or a declaration that is not an object is RUNTIME_CONFIGURATION_REJECTED."
     ]
   },
@@ -44,7 +45,8 @@
           "expected": {
             "value": {
               "concurrentEnvelopes": 1,
-              "detachedDeliveries": 0
+              "detachedDeliveries": 0,
+              "maximumEnvelopeLineBytes": 8388608
             }
           }
         }
@@ -61,7 +63,8 @@
           "expected": {
             "value": {
               "concurrentEnvelopes": 8,
-              "detachedDeliveries": 0
+              "detachedDeliveries": 0,
+              "maximumEnvelopeLineBytes": 8388608
             }
           }
         }
@@ -78,7 +81,8 @@
           "expected": {
             "value": {
               "concurrentEnvelopes": 1,
-              "detachedDeliveries": 16
+              "detachedDeliveries": 16,
+              "maximumEnvelopeLineBytes": 8388608
             }
           }
         }
@@ -96,7 +100,8 @@
           "expected": {
             "value": {
               "concurrentEnvelopes": 64,
-              "detachedDeliveries": 256
+              "detachedDeliveries": 256,
+              "maximumEnvelopeLineBytes": 8388608
             }
           }
         }
@@ -114,7 +119,45 @@
           "expected": {
             "value": {
               "concurrentEnvelopes": 1,
-              "detachedDeliveries": 0
+              "detachedDeliveries": 0,
+              "maximumEnvelopeLineBytes": 8388608
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-declared-line-bound-is-read",
+      "purpose": "a declared envelope line bound replaces 8 MiB (R8)",
+      "steps": [
+        {
+          "input": {
+            "maximumEnvelopeLineBytes": 16777216
+          },
+          "expected": {
+            "value": {
+              "concurrentEnvelopes": 1,
+              "detachedDeliveries": 0,
+              "maximumEnvelopeLineBytes": 16777216
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-null-line-bound-bounds-no-line",
+      "purpose": "a host that declares the line bound null bounds no line (R8)",
+      "steps": [
+        {
+          "input": {
+            "concurrentEnvelopes": 2,
+            "maximumEnvelopeLineBytes": null
+          },
+          "expected": {
+            "value": {
+              "concurrentEnvelopes": 2,
+              "detachedDeliveries": 0,
+              "maximumEnvelopeLineBytes": null
             }
           }
         }
@@ -239,6 +282,62 @@
         {
           "input": {
             "detachedDeliveries": true
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-line-bound-that-is-not-a-positive-integer-is-refused-1",
+      "purpose": "maximumEnvelopeLineBytes is an integer from 1, or null",
+      "steps": [
+        {
+          "input": {
+            "maximumEnvelopeLineBytes": 0
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-line-bound-that-is-not-a-positive-integer-is-refused-2",
+      "purpose": "maximumEnvelopeLineBytes is an integer from 1, or null",
+      "steps": [
+        {
+          "input": {
+            "maximumEnvelopeLineBytes": "8388608"
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-line-bound-that-is-not-a-positive-integer-is-refused-3",
+      "purpose": "maximumEnvelopeLineBytes is an integer from 1, or null",
+      "steps": [
+        {
+          "input": {
+            "maximumEnvelopeLineBytes": 1.5
+          },
+          "expected": {
+            "refusal": "RUNTIME_CONFIGURATION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-line-bound-that-is-not-a-positive-integer-is-refused-4",
+      "purpose": "maximumEnvelopeLineBytes is an integer from 1, or null",
+      "steps": [
+        {
+          "input": {
+            "maximumEnvelopeLineBytes": true
           },
           "expected": {
             "refusal": "RUNTIME_CONFIGURATION_REJECTED"

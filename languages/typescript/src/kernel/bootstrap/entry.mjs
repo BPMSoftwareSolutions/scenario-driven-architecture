@@ -517,7 +517,7 @@ async function runResidentEntry({ values, bootConfiguration, observation, timeou
   return await runResidentDelivery({ stdin, stdout, timeoutMs, executeEnvelope, observation,
     teardown: () => hostSession.close(),
     concurrentEnvelopes: config.resident?.concurrentEnvelopes, detachedDeliveries: config.resident?.detachedDeliveries,
-    sdaRoot });
+    maximumEnvelopeLineBytes: config.resident?.maximumEnvelopeLineBytes, sdaRoot });
 }
 
 // The entry over the process's three streams, given in the order every kernel's

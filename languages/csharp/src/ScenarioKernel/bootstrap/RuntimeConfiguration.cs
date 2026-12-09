@@ -31,10 +31,16 @@ public sealed record KernelBootConfiguration(
 
 /// <summary>
 /// The resident delivery's bounds are host data: how many tagged envelopes a
-/// resident kernel serves at once (R2), and how many detached deliveries it
-/// holds, pending or running (R4; none unless the host declares them).
+/// resident kernel serves at once (R2), how many detached deliveries it holds,
+/// pending or running (R4; none unless the host declares them), and the longest
+/// envelope line it reads, in UTF-8 bytes (8 MiB unless the host declares
+/// another; null when the host declares none, so its own declarations bound a
+/// request and the transport does not).
 /// </summary>
-public sealed record ResidentBounds(int ConcurrentEnvelopes = 1, int DetachedDeliveries = 0)
+public sealed record ResidentBounds(
+    int ConcurrentEnvelopes = 1,
+    int DetachedDeliveries = 0,
+    long? MaximumEnvelopeLineBytes = ResidentDelivery.MaximumEnvelopeLineBytes)
 {
     public static ResidentBounds Default { get; } = new();
 }
@@ -115,14 +121,20 @@ public static class RuntimeConfiguration
     /// range, rejects the configuration. The public pure entry the other
     /// kernels carry (node <c>residentBounds</c>, python <c>resident_bounds</c>,
     /// java <c>residentBounds</c>); a declared null is not an object and is refused.
+    /// maximumEnvelopeLineBytes is an integer from 1, or null: the host bounds no line.
     /// </summary>
     public static ResidentBounds ReadResidentBounds(JsonNode? declared)
     {
-        if (declared is not JsonObject bounds || bounds.Any(item => item.Key is not ("concurrentEnvelopes" or "detachedDeliveries")))
+        if (declared is not JsonObject bounds || bounds.Any(item => item.Key is not
+                ("concurrentEnvelopes" or "detachedDeliveries" or "maximumEnvelopeLineBytes")))
             throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
+        var line = bounds.TryGetPropertyValue("maximumEnvelopeLineBytes", out var declaredLine) && declaredLine is null
+            ? null
+            : (long?)Bound(bounds, "maximumEnvelopeLineBytes", ResidentDelivery.MaximumEnvelopeLineBytes, 1, long.MaxValue);
         return new ResidentBounds(
             (int)Bound(bounds, "concurrentEnvelopes", ResidentBounds.Default.ConcurrentEnvelopes, 1, 64),
-            (int)Bound(bounds, "detachedDeliveries", ResidentBounds.Default.DetachedDeliveries, 0, 256));
+            (int)Bound(bounds, "detachedDeliveries", ResidentBounds.Default.DetachedDeliveries, 0, 256),
+            line);
     }
 
     /// <summary>
