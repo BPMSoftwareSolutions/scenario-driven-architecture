@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .boot_credential import CredentialVaultConfiguration
+from .carried_line_fit import RESIDENT_LINE_BYTES
 from .observation_channel import ObservationBounds, observation_bounds
 
 # languages/python/src/scenario_kernel/kernel/bootstrap/runtime_configuration.py
@@ -55,12 +56,15 @@ class KernelBootConfiguration:
 
 @dataclass(frozen=True)
 class ResidentBounds:
-    """How many tagged envelopes a resident kernel serves at once (R2), and how
+    """How many tagged envelopes a resident kernel serves at once (R2), how
     many detached deliveries it holds, pending or running (R4; none unless the
-    host declares them)."""
+    host declares them), and the longest envelope line it reads, in UTF-8 bytes:
+    8 MiB unless the host declares its own; None when the host declares none, so
+    that its own declarations, not the transport, bound a request."""
 
     concurrent_envelopes: int = 1
     detached_deliveries: int = 0
+    maximum_envelope_line_bytes: int | None = RESIDENT_LINE_BYTES
 
 
 _RESIDENT_BOUND_RANGES = {
@@ -72,11 +76,18 @@ _RESIDENT_BOUND_RANGES = {
 def resident_bounds(declared: object) -> ResidentBounds:
     """The ``resident`` object of the runtime configuration is host data: an absent
     member keeps its default; an unknown member, or one that is not an integer
-    within its range, rejects the configuration."""
+    within its range, rejects the configuration. ``maximumEnvelopeLineBytes`` is
+    an integer from 1, or null for no bound."""
 
-    if not isinstance(declared, dict) or not all(key in _RESIDENT_BOUND_RANGES for key in declared):
+    if not isinstance(declared, dict) or not all(
+            key in _RESIDENT_BOUND_RANGES or key == "maximumEnvelopeLineBytes" for key in declared):
         raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
-    values: dict[str, int] = {}
+    values: dict[str, int | None] = {}
+    if "maximumEnvelopeLineBytes" in declared:
+        line = declared["maximumEnvelopeLineBytes"]
+        if line is not None and (not isinstance(line, int) or isinstance(line, bool) or line < 1):
+            raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
+        values["maximum_envelope_line_bytes"] = line
     for key, (field_name, minimum, maximum) in _RESIDENT_BOUND_RANGES.items():
         if key not in declared:
             continue

@@ -472,6 +472,34 @@ def test_resident_loop_oversized_line_writes_a_failure_line_and_exits_two(
     assert session.closed is True
 
 
+def test_a_hosts_declared_line_bound_replaces_8_mib_and_a_null_bound_reads_any_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from scenario_kernel.kernel.bootstrap.runtime_configuration import resident_bounds
+
+    assert resident_bounds({"concurrentEnvelopes": 2}).maximum_envelope_line_bytes == 8 * 1024 * 1024
+    assert resident_bounds({"maximumEnvelopeLineBytes": 16777216}).maximum_envelope_line_bytes == 16777216
+    assert resident_bounds({"maximumEnvelopeLineBytes": None}).maximum_envelope_line_bytes is None
+    for refused in (0, "8", 1.5, True):
+        with pytest.raises(ValueError):
+            resident_bounds({"maximumEnvelopeLineBytes": refused})
+
+    line = "x" * (8 * 1024 * 1024 + 4096)
+    assert next(iter(bootstrap_entry._ResidentLineReader(io.StringIO(line + "\n"), None))) == line
+
+    session = _FakeResidentSession()
+    _install_fake_session(monkeypatch, session)
+    monkeypatch.setattr(bootstrap_entry, "_MAXIMUM_STANDARD_INPUT_BYTES", 32)
+    read: list[str] = []
+    monkeypatch.setattr(bootstrap_entry, "_invocation_answer", lambda value: read.append(value))
+    stdout = io.StringIO()
+    bootstrap_entry.run_resident_envelopes(
+        boot_configuration=type("Boot", (), {"resident": resident_bounds({"maximumEnvelopeLineBytes": None}),
+                                             "sda_root": None})(),
+        timeout_ms=5000, stdin=io.StringIO("x" * 64 + "\n"), stdout=stdout, session=session)
+    assert read == ["x" * 64], "a host that declares no bound has its line read whole"
+
+
 def test_resident_line_reader_refuses_an_oversized_line_without_touching_it() -> None:
     reader = bootstrap_entry._ResidentLineReader(io.StringIO("x" * 32 + "\n"), 16)
     with pytest.raises(bootstrap_entry.KernelCarrierError) as refusal:

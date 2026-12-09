@@ -986,7 +986,8 @@ public final class KernelEntry {
                 Map<String, Object> residentOutput = outputContext(jsonOutput, true, trace);
                 return ResidentDelivery.run(new ResidentDelivery.Request(
                     stdin, stdout, timeoutMs, resident.concurrentEnvelopes(), resident.detachedDeliveries(),
-                    maximumInputBytes, bootConfiguration.sdaRoot(),
+                    bootConfiguration.resident() == null ? maximumInputBytes : resident.lineBound(),
+                    bootConfiguration.sdaRoot(),
                     () -> residentSlots.apply(bootConfiguration),
                     residentExecutor(bootConfiguration, residentOutput),
                     processObservation, observe, sinks));

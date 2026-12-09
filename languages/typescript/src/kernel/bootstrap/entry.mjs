@@ -454,7 +454,7 @@ async function runResidentEntry({ values, bootConfiguration, observation, timeou
       processEvidence, setupTime, outputContext });
   return await runResidentDelivery({ stdin, stdout, timeoutMs, executeEnvelope, observation, openSession,
     concurrentEnvelopes: config.resident?.concurrentEnvelopes, detachedDeliveries: config.resident?.detachedDeliveries,
-    sdaRoot });
+    maximumEnvelopeLineBytes: config.resident?.maximumEnvelopeLineBytes, sdaRoot });
 }
 
 export async function runKernelEntry(argv, { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin,

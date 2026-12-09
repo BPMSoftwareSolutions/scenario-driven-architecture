@@ -141,6 +141,27 @@ public final class ResidentDeliveryConformanceSuite {
             assertEquals(2, refused.exitCode(), "exit");
         });
 
+        suite.run("a host's declared line bound replaces 8 MiB, and a null bound reads any line", () -> {
+            assertEquals((long) KernelEntry.MAXIMUM_STANDARD_INPUT_BYTES,
+                RuntimeConfiguration.residentBounds(Map.of("concurrentEnvelopes", 2L)).maximumEnvelopeLineBytes(),
+                "an absent member keeps 8 MiB");
+            assertEquals(16_777_216L,
+                RuntimeConfiguration.residentBounds(Map.of("maximumEnvelopeLineBytes", 16_777_216L)).maximumEnvelopeLineBytes(),
+                "a declared bound");
+            Map<String, Object> none = new LinkedHashMap<>();
+            none.put("maximumEnvelopeLineBytes", null);
+            RuntimeConfiguration.ResidentBounds unbounded = RuntimeConfiguration.residentBounds(none);
+            check(unbounded.maximumEnvelopeLineBytes() == null, "null declares no bound");
+            for (Object refused : List.of(0L, "8", 1.5)) {
+                Conformance.expectThrows(IllegalArgumentException.class,
+                    () -> RuntimeConfiguration.residentBounds(Map.of("maximumEnvelopeLineBytes", refused)), "refused " + refused);
+            }
+            String line = "x".repeat(KernelEntry.MAXIMUM_STANDARD_INPUT_BYTES + 4096);
+            ResidentDelivery.LineReader reader = new ResidentDelivery.LineReader(
+                new StringReader(line + "\n"), unbounded.lineBound());
+            assertEquals(line.length(), reader.next().length(), "the whole line is read");
+        });
+
         suite.run("the line reader strips the first line's mark and trailing returns and skips blank lines", () -> {
             ResidentDelivery.LineReader reader = new ResidentDelivery.LineReader(
                 new StringReader("﻿a\r\r\n \t\n\n﻿b\nc"), 1024);

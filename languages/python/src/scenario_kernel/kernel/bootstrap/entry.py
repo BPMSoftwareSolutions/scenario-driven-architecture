@@ -675,11 +675,12 @@ class _ResidentLineReader:
     """One bounded UTF-8 envelope line at a time.
 
     A line over the bound is refused with ``INPUT_TOO_LARGE`` before the JSON is
-    touched; blank and whitespace-only lines are skipped; the first line's BOM
-    is stripped; a trailing carriage return is stripped.
+    touched; a None bound reads any line; blank and whitespace-only lines are
+    skipped; the first line's BOM is stripped; a trailing carriage return is
+    stripped.
     """
 
-    def __init__(self, stream: TextIO, maximum_bytes: int) -> None:
+    def __init__(self, stream: TextIO, maximum_bytes: int | None) -> None:
         self._stream = stream
         self._maximum = maximum_bytes
         self._first = True
@@ -689,22 +690,25 @@ class _ResidentLineReader:
 
     def __next__(self) -> str:
         while True:
-            line = self._stream.readline(self._maximum + 1)
+            limit = -1 if self._maximum is None else self._maximum + 1
+            line = self._stream.readline(limit)
             if line == "":
                 raise StopIteration
             if self._first:
                 self._first = False
                 if line.startswith("\ufeff"):
                     line = line[1:]
-            size = len(line.encode("utf-8"))
-            while size <= self._maximum and not line.endswith(("\n", "\r")):
-                more = self._stream.readline(self._maximum + 1)
-                if more == "":
-                    break
-                line += more
+            if self._maximum is not None:
                 size = len(line.encode("utf-8"))
-            if size > self._maximum:
-                raise KernelCarrierError("INPUT_TOO_LARGE", "Envelope line exceeds 8 MiB.", 2)
+                while size <= self._maximum and not line.endswith(("\n", "\r")):
+                    more = self._stream.readline(limit)
+                    if more == "":
+                        break
+                    line += more
+                    size = len(line.encode("utf-8"))
+                if size > self._maximum:
+                    raise KernelCarrierError(
+                        "INPUT_TOO_LARGE", f"Envelope line exceeds {self._maximum} bytes.", 2)
             stripped = line.rstrip("\r\n")
             if stripped.strip():
                 return stripped
@@ -1083,6 +1087,8 @@ def run_resident_envelopes(
         resident.concurrent_envelopes if resident is not None else 1))
     detached_bound = detached_deliveries if detached_deliveries is not None else (
         resident.detached_deliveries if resident is not None else 0)
+    line_bound = _MAXIMUM_STANDARD_INPUT_BYTES if resident is None else getattr(
+        resident, "maximum_envelope_line_bytes", _MAXIMUM_STANDARD_INPUT_BYTES)
     root = sda_root if sda_root is not None else getattr(boot_configuration, "sda_root", None)
     sessions = _ResidentSessionPool(
         session if session is not None else (session_factory() if session_factory is not None
@@ -1260,7 +1266,7 @@ def run_resident_envelopes(
 
     def read_input() -> None:
         try:
-            for read_line in _ResidentLineReader(stdin, _MAXIMUM_STANDARD_INPUT_BYTES):
+            for read_line in _ResidentLineReader(stdin, line_bound):
                 try:
                     answer = _invocation_answer(read_line)
                     if answer is not None and not invocations.answer(*answer):

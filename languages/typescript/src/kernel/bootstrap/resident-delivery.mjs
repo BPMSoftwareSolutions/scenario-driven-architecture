@@ -60,7 +60,7 @@ export async function* readResidentLines(input, { maximumBytes = MAXIMUM_RESIDEN
     const bounded = first ? stripByteOrderMark(content) : content;
     first = false;
     if (bounded.length > maximumBytes)
-      throw new ResidentDeliveryError('INPUT_TOO_LARGE', 'A resident envelope line exceeds 8 MiB.', 2);
+      throw new ResidentDeliveryError('INPUT_TOO_LARGE', `A resident envelope line exceeds ${maximumBytes} bytes.`, 2);
     return bounded.toString('utf8');
   };
   for await (const chunk of input) {
@@ -73,7 +73,7 @@ export async function* readResidentLines(input, { maximumBytes = MAXIMUM_RESIDEN
       yield take(line);
     }
     if (buffer.length > maximumBytes)
-      throw new ResidentDeliveryError('INPUT_TOO_LARGE', 'A resident envelope line exceeds 8 MiB.', 2);
+      throw new ResidentDeliveryError('INPUT_TOO_LARGE', `A resident envelope line exceeds ${maximumBytes} bytes.`, 2);
   }
   if (buffer.length > 0) yield take(buffer);
 }
@@ -233,7 +233,8 @@ function cancellableDelay(ms, waits) {
 }
 
 export async function runResidentDelivery({ stdin, stdout, executeEnvelope, timeoutMs, teardown, observation = {},
-  concurrentEnvelopes = 1, openSession, detachedDeliveries = 0, sdaRoot }) {
+  concurrentEnvelopes = 1, openSession, detachedDeliveries = 0, sdaRoot,
+  maximumEnvelopeLineBytes = MAXIMUM_RESIDENT_LINE_BYTES }) {
   const bound = Math.max(1, concurrentEnvelopes);
   const idle = [];
   const open = new Set();
@@ -408,7 +409,9 @@ export async function runResidentDelivery({ stdin, stdout, executeEnvelope, time
   let stopped = false;
   (async () => {
     try {
-      for await (const line of readResidentLines(stdin)) {
+      // A host that declares no line bound (null) bounds its requests by its own declarations.
+      for await (const line of readResidentLines(stdin,
+        { maximumBytes: maximumEnvelopeLineBytes === null ? Infinity : maximumEnvelopeLineBytes })) {
         if (stopped) return;
         const answer = invocationAnswerOf(line);
         if (answer === undefined) { input.push({ line }); continue; }

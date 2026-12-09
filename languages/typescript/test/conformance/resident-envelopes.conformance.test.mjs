@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { executeResidentEnvelope } from '../../src/kernel/bootstrap/entry.mjs';
-import { MAXIMUM_RESIDENT_LINE_BYTES, runResidentDelivery } from '../../src/kernel/bootstrap/resident-delivery.mjs';
+import { MAXIMUM_RESIDENT_LINE_BYTES, readResidentLines, runResidentDelivery } from '../../src/kernel/bootstrap/resident-delivery.mjs';
+import { residentBounds } from '../../src/kernel/bootstrap/runtime-configuration.mjs';
 
 function envelope(subject) {
   return JSON.stringify({
@@ -147,4 +148,26 @@ test('a line over 8 MiB writes INPUT_TOO_LARGE and exits 2', async () => {
   assert.equal(code, 2);
   const failure = JSON.parse(chunks[0]);
   assert.equal(failure.errorCode, 'INPUT_TOO_LARGE');
+});
+
+test("a host's declared line bound replaces 8 MiB, and a null bound reads any line", async () => {
+  assert.equal(residentBounds({ concurrentEnvelopes: 2 }).maximumEnvelopeLineBytes, MAXIMUM_RESIDENT_LINE_BYTES);
+  assert.equal(residentBounds({ maximumEnvelopeLineBytes: 16_777_216 }).maximumEnvelopeLineBytes, 16_777_216);
+  assert.equal(residentBounds({ maximumEnvelopeLineBytes: null }).maximumEnvelopeLineBytes, null);
+  for (const refused of [0, '8', 1.5, true])
+    assert.throws(() => residentBounds({ maximumEnvelopeLineBytes: refused }),
+      error => error.message === 'RUNTIME_CONFIGURATION_REJECTED');
+
+  const { chunks, stdout } = collectingOutput();
+  await runResidentDelivery({
+    stdin: Readable.from(['x'.repeat(MAXIMUM_RESIDENT_LINE_BYTES + 1) + '\n']), stdout, timeoutMs: 5_000,
+    maximumEnvelopeLineBytes: null, executeEnvelope: async () => ({ exit: 0 })
+  });
+  assert.notEqual(JSON.parse(chunks[0]).errorCode, 'INPUT_TOO_LARGE', 'a host that declares no bound has its line read whole');
+
+  const line = 'y'.repeat(MAXIMUM_RESIDENT_LINE_BYTES + 4096);
+  const lines = [];
+  for await (const read of readResidentLines(Readable.from([line + '\n']), { maximumBytes: Infinity })) lines.push(read);
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].length, line.length);
 });

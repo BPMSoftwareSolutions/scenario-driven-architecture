@@ -122,7 +122,7 @@ public final class ResidentDelivery {
         int timeoutMs,
         int concurrentEnvelopes,
         int detachedDeliveries,
-        int maximumLineBytes,
+        long maximumLineBytes,
         Path sdaRoot,
         Supplier<Slot> slots,
         Executor executor,
@@ -866,14 +866,14 @@ public final class ResidentDelivery {
      */
     public static final class LineReader {
         private final Reader reader;
-        private final int maximumBytes;
+        private final long maximumBytes;
         private final char[] buffer = new char[65536];
         private int start;
         private int count;
         private boolean first = true;
         private boolean ended;
 
-        public LineReader(Reader reader, int maximumBytes) {
+        public LineReader(Reader reader, long maximumBytes) {
             this.reader = reader;
             this.maximumBytes = maximumBytes;
         }
@@ -914,7 +914,8 @@ public final class ResidentDelivery {
                     read = true;
                     bytes += utf8Bytes(character);
                     if (bytes > maximumBytes) {
-                        throw new KernelEntry.KernelCarrierError("INPUT_TOO_LARGE", "Envelope line exceeds 8 MiB.", 2);
+                        throw new KernelEntry.KernelCarrierError(
+                            "INPUT_TOO_LARGE", "Envelope line exceeds " + maximumBytes + " bytes.", 2);
                     }
                     if (character == '\n') return line.toString();
                     line.append(character);
