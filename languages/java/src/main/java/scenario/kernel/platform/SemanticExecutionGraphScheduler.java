@@ -230,6 +230,22 @@ public final class SemanticExecutionGraphScheduler {
 
     private record Executed(ProviderOutcome outcome, String providerProfileId) {}
 
+    // A composite transformation's recorded entering input that is JSON null, told
+    // apart from no recorded input: a port whose input is null is re-entered on null,
+    // never on its decomposition's result (conformance/suites/consumer-graph-execution.v1.json).
+    private static final Object NULL_ENTERING_INPUT = new Object();
+
+    private static Object recordedEnteringInput(List<Object> decompositionInputs) {
+        Object entering = decompositionInputs.get(decompositionInputs.size() - 1);
+        return entering == null ? NULL_ENTERING_INPUT : entering;
+    }
+
+    private static Object enteringInput(Token token) {
+        Object recorded = token.resumeInput();
+        if (recorded == null) return token.input();
+        return recorded == NULL_ENTERING_INPUT ? null : recorded;
+    }
+
     private record PlanParts(Map<String, Object> graph, Map<String, Object> overlay, String planType, Map<String, Object> plan) {}
 
     // Per-invocation graph-v2 state. Port input, broadcast ordinals and join
@@ -560,7 +576,7 @@ public final class SemanticExecutionGraphScheduler {
                 completed = new ProviderOutcome(token.input(), "CANCELLED", "cancelled");
             } else if (token.resumeExecutionId() != null
                 && "operation:sda-authority-transformation-port.v1".equals(text(object(cell.get("execution")).get("authorityId")))) {
-                Object enteringInput = token.resumeInput() != null ? token.resumeInput() : token.input();
+                Object enteringInput = enteringInput(token);
                 List<Object> decompositionInputs = new ArrayList<>(
                     token.decompositionInputs() == null ? List.of() : token.decompositionInputs());
                 decompositionInputs.add(enteringInput);
@@ -686,7 +702,7 @@ public final class SemanticExecutionGraphScheduler {
                     "return".equals(text(edge.get("kind")))
                         ? (token.parentExecutionId() != null ? token.parentExecutionId() : rootExecutionId + ":" + target.get("cellId") + ":1") : null,
                     "return".equals(text(edge.get("kind"))) && !decompositionInputs.isEmpty()
-                        ? decompositionInputs.get(decompositionInputs.size() - 1) : null,
+                        ? recordedEnteringInput(decompositionInputs) : null,
                     destinationIterationId, destinationReturnIterationIds, destinationDecompositionInputs,
                     "cancellation".equals(text(edge.get("kind")))));
             }
@@ -879,7 +895,7 @@ public final class SemanticExecutionGraphScheduler {
         PreparedCell prepared;
         if (token.resumeExecutionId() != null
             && "operation:sda-authority-transformation-port.v1".equals(text(object(cell.get("execution")).get("authorityId")))) {
-            Object enteringInput = token.resumeInput() != null ? token.resumeInput() : token.input();
+            Object enteringInput = enteringInput(token);
             prepared = prepareCell(invocation, cell, token, enteringInput, enteringInput, executionId, rootExecutionId,
                 scenarioRootInput(token.cellId(), token.parentExecutionId()));
         } else if (token.resumeExecutionId() != null) {
@@ -1255,7 +1271,7 @@ public final class SemanticExecutionGraphScheduler {
                     ? (token.parentExecutionId() != null ? token.parentExecutionId() : rootExecutionId + ":" + destination + ":1")
                     : null,
                 "return".equals(text(edge.get("kind"))) && !decompositionInputs.isEmpty()
-                    ? decompositionInputs.get(decompositionInputs.size() - 1) : null,
+                    ? recordedEnteringInput(decompositionInputs) : null,
                 destinationIterationId, destinationReturnIterationIds, destinationDecompositionInputs,
                 "cancellation".equals(text(edge.get("kind"))),
                 broadcastActivationKey, dispatchAuthorityId, branchOrdinal, activationOrder, providerActivationKey));

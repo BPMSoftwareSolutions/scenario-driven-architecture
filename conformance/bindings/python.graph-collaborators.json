@@ -66,6 +66,22 @@
           "from": "input"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-consumer-graph-execution.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario_kernel.platform.consumer",
+      "providerExport": "_execute_graph",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "application"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
     }
   ]
 }

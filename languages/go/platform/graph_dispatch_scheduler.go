@@ -33,6 +33,9 @@ type dispatchToken struct {
 	// input this physical cell consumes; it replaces graph-v1's static-cell
 	// lookup.
 	providerActivationKey string
+	// enteringInputRecorded tells a recorded JSON null enteringInput apart from
+	// none (conformance/suites/consumer-graph-execution.v1.json).
+	enteringInputRecorded bool
 }
 
 // dispatchPrepared is everything before the provider call, resolved once by
@@ -292,7 +295,7 @@ func (s *SemanticExecutionGraphScheduler) processDispatchToken(
 	switch {
 	case token.resumeExecutionID != "" && textValue(objectValue(cell["execution"])["authorityId"]) == "operation:sda-authority-transformation-port.v1":
 		enteringInput := token.enteringInput
-		if enteringInput == nil {
+		if !token.enteringInputRecorded {
 			enteringInput = token.input
 		}
 		var err error
@@ -769,6 +772,7 @@ func (s *SemanticExecutionGraphScheduler) commitDispatchCell(
 			}
 			if len(decompositionInputs) > 0 {
 				next.enteringInput = decompositionInputs[len(decompositionInputs)-1]
+				next.enteringInputRecorded = true
 			}
 			next.returnSourceCellID = token.cellID
 		}

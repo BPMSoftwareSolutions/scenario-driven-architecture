@@ -99,6 +99,26 @@
           "from": "input"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-consumer-graph-execution.v1",
+      "effectClassification": "effect",
+      "providerModule": "runtimes/node/admitted-consumer-platform.mjs",
+      "providerExport": "platformMechanics.invokeScenario",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "application"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "options"
+        }
+      ]
     }
   ]
 }

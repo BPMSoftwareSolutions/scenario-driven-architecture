@@ -1,0 +1,220 @@
+{
+  "fixtureType": "sda-graph-compilation.fixture.v1",
+  "fixtureId": "consumer-host-check",
+  "sources": {
+    "capability": {
+      "capabilityId": "consumer-host-check",
+      "rootScenarioId": "admit-readings"
+    },
+    "scenarios": [
+      {
+        "scenarioId": "admit-readings",
+        "input": {
+          "inputId": "admit-readings-input",
+          "contract": {
+            "contractId": "semantic-value.v1"
+          }
+        },
+        "event": {
+          "eventId": "admit-readings-event",
+          "executionAuthorityId": "admit-readings.v1"
+        },
+        "outcome": {
+          "outcomeId": "admit-readings-outcome",
+          "contract": {
+            "contractId": "semantic-value.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "admit-readings.v1",
+        "owningScenarioId": "admit-readings",
+        "operations": [
+          {
+            "operationId": "admit-readings.check",
+            "cellId": "cell:mechanic:admit-readings.check",
+            "kind": "invoke-port",
+            "portId": "check-readings-port",
+            "inputContractId": "semantic-value.v1",
+            "outcomeContractId": "semantic-value.v1",
+            "dependsOnOperationIds": [],
+            "sourcePointer": "executionAuthorities/admit-readings/operations/0"
+          },
+          {
+            "operationId": "admit-readings.double",
+            "cellId": "cell:mechanic:admit-readings.double",
+            "kind": "invoke-port",
+            "portId": "double-readings-port",
+            "inputContractId": "semantic-value.v1",
+            "outcomeContractId": "semantic-value.v1",
+            "dependsOnOperationIds": [],
+            "sourcePointer": "executionAuthorities/admit-readings/operations/1"
+          },
+          {
+            "operationId": "admit-readings.total",
+            "cellId": "cell:mechanic:admit-readings.total",
+            "kind": "invoke-port",
+            "portId": "total-readings-port",
+            "inputContractId": "semantic-value.v1",
+            "outcomeContractId": "semantic-value.v1",
+            "dependsOnOperationIds": [],
+            "sourcePointer": "executionAuthorities/admit-readings/operations/2"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-fixture-contract-validator.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "check-readings-port",
+          "platformCapabilityId": "sda-authority-transformation-port.v1",
+          "configuration": {
+            "expression": {
+              "op": "let",
+              "bindings": {
+                "readings": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "readings"
+                }
+              },
+              "value": {
+                "op": "if",
+                "when": {
+                  "op": "equals",
+                  "left": {
+                    "op": "type",
+                    "value": {
+                      "op": "path",
+                      "from": "readings",
+                      "path": ""
+                    }
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": "array"
+                  }
+                },
+                "then": {
+                  "op": "object",
+                  "fields": {
+                    "label": {
+                      "op": "path",
+                      "from": "input",
+                      "path": "label"
+                    },
+                    "admitted": {
+                      "op": "path",
+                      "from": "readings",
+                      "path": ""
+                    }
+                  }
+                },
+                "else": {
+                  "op": "refuse",
+                  "code": "READINGS_NOT_AN_ARRAY"
+                }
+              }
+            }
+          }
+        },
+        {
+          "portId": "double-readings-port",
+          "platformCapabilityId": "sda-authority-transformation-port.v1",
+          "configuration": {
+            "expression": {
+              "op": "object",
+              "fields": {
+                "label": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "label"
+                },
+                "doubled": {
+                  "op": "map",
+                  "from": {
+                    "op": "path",
+                    "from": "input",
+                    "path": "admitted"
+                  },
+                  "as": "reading",
+                  "value": {
+                    "op": "if",
+                    "when": {
+                      "op": "equals",
+                      "left": {
+                        "op": "type",
+                        "value": {
+                          "op": "path",
+                          "from": "reading",
+                          "path": ""
+                        }
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "number"
+                      }
+                    },
+                    "then": {
+                      "op": "multiply",
+                      "left": {
+                        "op": "path",
+                        "from": "reading",
+                        "path": ""
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": 2
+                      }
+                    },
+                    "else": {
+                      "op": "refuse",
+                      "code": "READING_NOT_A_NUMBER"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "portId": "total-readings-port",
+          "platformCapabilityId": "sda-authority-transformation-port.v1",
+          "configuration": {
+            "expression": {
+              "op": "object",
+              "fields": {
+                "label": {
+                  "op": "path",
+                  "from": "root",
+                  "path": "label"
+                },
+                "doubled": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "doubled"
+                },
+                "count": {
+                  "op": "length",
+                  "value": {
+                    "op": "path",
+                    "from": "input",
+                    "path": "doubled"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "projectionBindings": []
+    }
+  }
+}

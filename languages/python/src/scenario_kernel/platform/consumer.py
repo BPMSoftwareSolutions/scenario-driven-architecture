@@ -205,12 +205,20 @@ def _graph_providers(
             binding = configuration.get("binding")
             if isinstance(binding, dict) and isinstance(binding.get("configuration"), dict):
                 expression = binding["configuration"].get("expression", configuration)
+        port_cell = expression is not configuration
         if isinstance(expression, dict) and isinstance(expression.get("op"), str):
             try:
                 transformation_input = context.decomposition_input if context.decomposition_input is not None else input_value
                 outcome = SemanticTransformationEngine().transform(expression, transformation_input, context.root_input)
                 if outcome is None:
-                    raise ValueError("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
+                    # Absence is one value, as the mechanic provider rules it: a null, declared
+                    # or an absent path, is the cell's outcome, so a port whose evaluation is
+                    # null answers null, not its input. Only a literal with no value member at
+                    # all is the lexical-binding refusal
+                    # (conformance/suites/consumer-graph-execution.v1.json).
+                    if expression["op"] == "literal" and "value" not in expression:
+                        raise ValueError("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
+                    return {"outcomeValue": None}
                 if expression["op"] in {"map", "flat-map", "filter", "find", "some", "every"}:
                     occurrence = collection_occurrences.get(context.cell_id, 0)
                     collection_occurrences[context.cell_id] = occurrence + 1
@@ -219,6 +227,16 @@ def _graph_providers(
                     return {"outcomeValue": outcome, "outcomeVariant": "CONTINUE" if occurrence < iterations else "STOP"}
                 return {"outcomeValue": outcome}
             except (KeyError, TypeError, ValueError):
+                return {"outcomeValue": copy.deepcopy(input_value), "outcomeVariant": "VALUE"}
+            except Exception:
+                # A port's cell evaluates its whole expression in context, so what its
+                # evaluation refuses fails the cell. A mechanic cell of its decomposition
+                # evaluates one node apart from its enclosing bindings and branch
+                # selections: a refuse it reaches is not its refusal, so it answers its
+                # input, as the mechanic provider's cells do
+                # (conformance/suites/consumer-graph-execution.v1.json).
+                if port_cell:
+                    raise
                 return {"outcomeValue": copy.deepcopy(input_value), "outcomeVariant": "VALUE"}
         return copy.deepcopy(input_value)
 

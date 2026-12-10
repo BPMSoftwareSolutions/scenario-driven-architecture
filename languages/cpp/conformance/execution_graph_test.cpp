@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "graph/consumer_host.hpp"
 #include "graph/execution_graph_compiler.hpp"
 #include "graph/execution_graph_execution_provider.hpp"
 #include "graph/execution_graph_mechanic_provider.hpp"
@@ -22,10 +23,12 @@ namespace {
 using sda::graph::BindingContext;
 using sda::graph::canonical_graph_digest;
 using sda::graph::create_mechanic_provider;
+using sda::graph::execute_graph_plan;
 using sda::graph::execute_semantic_execution_graph;
 using sda::graph::ExecutionContext;
 using sda::graph::ExecutionGraphCompilation;
 using sda::graph::ExecutionProviderContext;
+using sda::graph::GraphConsumerOptions;
 using sda::graph::GraphProvider;
 using sda::graph::JsonObject;
 using sda::graph::JsonValue;
@@ -1305,41 +1308,33 @@ void case_native_contract_admission() {
         "native contract admission: rejected variant");
 }
 
-// A declared refuse fails the port's cell with its code; a mechanic cell of the
-// decomposition answers its input (conformance/suites/value-graph-cell-outcome.v1.json).
-// C++ replays these six vectors only: its bridge binds the evaluator, not the suite.
-void case_declared_refuse_cell_outcome(const std::filesystem::path& root) {
+// Every vector of conformance/suites/value-graph-cell-outcome.v1.json: what a cell
+// answers with its evaluated expression. Absence is one value, a declared refuse
+// fails the port's cell, and a mechanic cell answers its input. C++'s bridge binds
+// the evaluator, not the mechanic provider, so this replays the whole suite against
+// create_mechanic_provider(), one provider per vector as the driver binds it.
+void case_value_graph_cell_outcome(const std::filesystem::path& root) {
   const JsonValue suite =
       read_json_file(root / "conformance/suites/value-graph-cell-outcome.v1.json");
   const JsonValue* vectors = member_ptr(suite, "vectors");
-  check(vectors != nullptr && vectors->is_array(), "declared refuse: suite vectors");
+  check(vectors != nullptr && vectors->is_array(), "cell outcome: suite vectors");
   if (vectors == nullptr || !vectors->is_array()) return;
-  const std::vector<std::string> replayed{
-      "a-declared-refuse-refuses-the-port-cell",
-      "a-refuse-in-a-branch-not-taken-is-never-evaluated",
-      "a-check-step-refuses-an-input-it-does-not-admit",
-      "the-same-check-step-answers-an-input-it-admits",
-      "a-refuse-in-a-collections-body-refuses-the-port-cell",
-      "a-mechanic-cell-that-reaches-a-refuse-answers-its-input"};
-  for (const std::string& vector_id : replayed) {
-    const JsonValue* vector = nullptr;
-    for (const JsonValue& candidate : vectors->as_array()) {
-      if (text_of(candidate, "vectorId") == vector_id) vector = &candidate;
-    }
-    check(vector != nullptr, "declared refuse: " + vector_id + " is in the suite");
-    if (vector == nullptr) continue;
-    const JsonValue* steps = member_ptr(*vector, "steps");
+  for (const JsonValue& vector : vectors->as_array()) {
+    const std::string vector_id = text_of(vector, "vectorId");
+    const JsonValue* steps = member_ptr(vector, "steps");
     if (steps == nullptr || !steps->is_array()) {
-      check(false, "declared refuse: " + vector_id + " has steps");
+      check(false, "cell outcome: " + vector_id + " has steps");
       continue;
     }
+    // One provider per vector: a collection's occurrences are counted per cell across its steps.
+    const GraphProvider provider = create_mechanic_provider();
     for (const JsonValue& step : steps->as_array()) {
       const JsonValue* step_input = member_ptr(step, "input");
       const JsonValue* expected = member_ptr(step, "expected");
       const JsonValue* input = step_input != nullptr ? member_ptr(*step_input, "input") : nullptr;
       const JsonValue* declared = step_input != nullptr ? member_ptr(*step_input, "context") : nullptr;
       check(input != nullptr && declared != nullptr && expected != nullptr,
-            "declared refuse: " + vector_id + " step shape");
+            "cell outcome: " + vector_id + " step shape");
       if (input == nullptr || declared == nullptr || expected == nullptr) continue;
       ExecutionContext context;
       context.graphId = text_of(*declared, "graphId");
@@ -1347,10 +1342,10 @@ void case_declared_refuse_cell_outcome(const std::filesystem::path& root) {
       context.cellExecutionId = text_of(*declared, "cellExecutionId");
       context.rootExecutionId = text_of(*declared, "rootExecutionId");
       context.providerProfileId = text_of(*declared, "providerProfileId");
+      context.authorityId = text_of(*declared, "authorityId");
       context.configuration = member_ptr(*declared, "configuration");
       context.decompositionInput = member_ptr(*declared, "decompositionInput");
       context.rootInput = member_ptr(*declared, "rootInput");
-      const GraphProvider provider = create_mechanic_provider();
       if (const JsonValue* refusal = member_ptr(*expected, "refusal")) {
         bool refused = false;
         std::string message;
@@ -1364,21 +1359,117 @@ void case_declared_refuse_cell_outcome(const std::filesystem::path& root) {
           message = "(not a std::exception)";
         }
         check(refused && refusal->is_string() && message == refusal->as_string(),
-              "declared refuse: " + vector_id + ": refusal '" + message + "'");
+              "cell outcome: " + vector_id + ": refusal '" + message + "'");
       } else {
         const JsonValue* value = member_ptr(*expected, "value");
         const JsonValue* wanted = value != nullptr ? member_ptr(*value, "outcomeValue") : nullptr;
-        check(wanted != nullptr, "declared refuse: " + vector_id + " expected value");
+        check(wanted != nullptr, "cell outcome: " + vector_id + " expected value");
         if (wanted == nullptr) continue;
         try {
           const ProviderOutcome answered = provider(*input, context);
-          check(answered.outcomeValue == *wanted, "declared refuse: " + vector_id + ": outcome value");
-        } catch (...) {
-          check(false, "declared refuse: " + vector_id + ": answered, did not throw");
+          check(answered.outcomeValue == *wanted,
+                "cell outcome: " + vector_id + ": outcome value " +
+                    sda::graph::stringify_ordered_json(answered.outcomeValue));
+          if (const JsonValue* variant = member_ptr(*value, "outcomeVariant")) {
+            check(variant->is_string() && answered.outcomeVariant == variant->as_string(),
+                  "cell outcome: " + vector_id + ": outcome variant " +
+                      answered.outcomeVariant.value_or("(none)"));
+          }
+        } catch (const std::exception& error) {
+          check(false, "cell outcome: " + vector_id + ": answered, did not throw " + error.what());
         }
       }
     }
   }
+}
+
+// A consumer host runs a compiled plan whose first port checks its input: an
+// admitted input runs every step to the value the steps compute, and a declared
+// refuse that a port's evaluation reaches fails the run with its code
+// (conformance/suites/consumer-graph-execution.v1.json). C++'s bridge binds no
+// consumer host, so this replays every step of the suite through execute_graph_plan.
+void case_consumer_graph_execution(const std::filesystem::path& root) {
+  const JsonValue suite =
+      read_json_file(root / "conformance/suites/consumer-graph-execution.v1.json");
+  const JsonValue* vectors = member_ptr(suite, "vectors");
+  const JsonValue* documents = member_ptr(suite, "documents");
+  check(vectors != nullptr && vectors->is_array() && documents != nullptr && documents->is_object(),
+        "consumer graph execution: suite vectors and documents");
+  if (vectors == nullptr || !vectors->is_array() || documents == nullptr || !documents->is_object()) return;
+  // Each declared document is a plan fixture file; a step names its plan as {"$document": name, "path": "plan"}.
+  std::map<std::string, JsonValue> fixtures;
+  const auto plan_of = [&](const JsonValue* reference) -> const JsonValue* {
+    const std::string name = reference != nullptr ? text_of(*reference, "$document") : std::string();
+    const JsonValue* declared = name.empty() ? nullptr : member_ptr(*documents, name);
+    if (declared == nullptr || text_of(*reference, "path") != "plan") return nullptr;
+    auto found = fixtures.find(name);
+    if (found == fixtures.end()) {
+      found = fixtures.emplace(name, read_json_file(root / text_of(*declared, "file"))).first;
+    }
+    return member_ptr(found->second, "plan");
+  };
+  // A dotted observe path of the result, as the driver projects it.
+  const auto observed = [](const JsonValue& result, const std::string& path) {
+    const JsonValue* value = &result;
+    std::size_t start = 0;
+    while (value != nullptr) {
+      const std::size_t dot = path.find('.', start);
+      const std::string member =
+          path.substr(start, dot == std::string::npos ? std::string::npos : dot - start);
+      value = value->is_object() ? member_ptr(*value, member) : nullptr;
+      if (dot == std::string::npos) break;
+      start = dot + 1;
+    }
+    return value != nullptr ? *value : JsonValue();
+  };
+  std::size_t declared_steps = 0;
+  std::size_t replayed = 0;
+  for (const JsonValue& vector : vectors->as_array()) {
+    const std::string vector_id = text_of(vector, "vectorId");
+    const JsonValue* vector_observe = member_ptr(vector, "observe");
+    const JsonValue* steps = member_ptr(vector, "steps");
+    check(steps != nullptr && steps->is_array(), "consumer graph execution: " + vector_id + " has steps");
+    if (steps == nullptr || !steps->is_array()) continue;
+    for (const JsonValue& step : steps->as_array()) {
+      ++declared_steps;
+      const JsonValue* step_observe = member_ptr(step, "observe");
+      const JsonValue* paths = step_observe != nullptr ? step_observe : vector_observe;
+      const JsonValue* step_input = member_ptr(step, "input");
+      const JsonValue* input = step_input != nullptr ? member_ptr(*step_input, "input") : nullptr;
+      const JsonValue* application = step_input != nullptr ? member_ptr(*step_input, "application") : nullptr;
+      const JsonValue* plan = application != nullptr ? plan_of(member_ptr(*application, "plan")) : nullptr;
+      const JsonValue* step_options = step_input != nullptr ? member_ptr(*step_input, "options") : nullptr;
+      const JsonValue* expected = member_ptr(step, "expected");
+      const JsonValue* wanted = expected != nullptr ? member_ptr(*expected, "value") : nullptr;
+      check(paths != nullptr && paths->is_array() && input != nullptr && plan != nullptr &&
+                step_options != nullptr && wanted != nullptr,
+            "consumer graph execution: " + vector_id + " step shape");
+      if (paths == nullptr || !paths->is_array() || input == nullptr || plan == nullptr ||
+          step_options == nullptr || wanted == nullptr) {
+        continue;
+      }
+      GraphConsumerOptions options;
+      options.rootExecutionId = text_of(*step_options, "rootExecutionId");
+      JsonValue result;
+      try {
+        result = execute_graph_plan(object({{"plan", *plan}}), *input, options);
+      } catch (const std::exception& error) {
+        check(false, "consumer graph execution: " + vector_id + ": threw " + error.what());
+        continue;
+      }
+      for (const JsonValue& path : paths->as_array()) {
+        const JsonValue* declared = member_ptr(*wanted, path.as_string());
+        const JsonValue answered = observed(result, path.as_string());
+        check(declared != nullptr && answered == *declared,
+              "consumer graph execution: " + vector_id + ": " + path.as_string() + " observed " +
+                  sda::graph::stringify_ordered_json(answered));
+      }
+      ++replayed;
+    }
+  }
+  check(declared_steps > 0 && replayed == declared_steps,
+        "consumer graph execution: every step replayed (" + std::to_string(replayed) + " of " +
+            std::to_string(declared_steps) + ")");
 }
 
 }  // namespace
@@ -1418,7 +1509,8 @@ int main(int argc, char* argv[]) {
     case_observational_effect_descent();
     case_executable_physical_descent();
     case_native_contract_admission();
-    case_declared_refuse_cell_outcome(root);
+    case_value_graph_cell_outcome(root);
+    case_consumer_graph_execution(root);
 
     std::cout << "CPP EXECUTION GRAPH: tests " << g_checks << ", pass " << (g_checks - g_failures)
               << ", fail " << g_failures << "\n";

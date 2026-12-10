@@ -465,6 +465,17 @@ func (h *GraphConsumerHost) builtinEventPorts() map[string]GraphEventPort {
 			}
 			return ObserveGovernedHTTPExchange(configuration, input, effectGraphExecutionContext(context), h.effectContext)
 		},
+		// The binding's declared transformation of the value its port receives, with the
+		// run's root input as root: what the evaluation refuses fails the port's cell, as
+		// java's DeclarativeMechanics.authorityTransformation and node's evaluateExpression
+		// do (conformance/suites/consumer-graph-execution.v1.json).
+		"authorityTransformation": func(binding map[string]any, input any, context map[string]any) (any, error) {
+			expression := hostObjectMap(hostObjectMap(binding["configuration"])["expression"])
+			if expression == nil {
+				return nil, fmt.Errorf("Transformation expression is invalid")
+			}
+			return safeTransformScoped(expression, input, context["rootInput"])
+		},
 	}
 }
 

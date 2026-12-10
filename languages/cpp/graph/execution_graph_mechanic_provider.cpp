@@ -67,12 +67,14 @@ GraphProvider create_mechanic_provider() {
           return ProviderOutcome{input, std::string("VALUE"), std::nullopt};
         }
         if (outcome_value.is_null()) {
-          const std::string path_scope =
-              operation == "path" ? text_of(expression, "from", "input") : std::string();
-          if (path_scope == "input" || path_scope == "root") {
-            return ProviderOutcome{JsonValue(false), std::string("FALSE"), std::nullopt};
+          // Absence is one value: a null, declared or an absent path (a mechanic cell's
+          // name read apart from its binding included), is the cell's outcome. Only a
+          // literal with no value member at all is the lexical-binding refusal
+          // (conformance/suites/value-graph-cell-outcome.v1.json).
+          if (operation == "literal" && member(*expression, "value") == nullptr) {
+            throw std::runtime_error("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
           }
-          throw std::runtime_error("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
+          return ProviderOutcome{JsonValue(), std::string("VALUE"), std::nullopt};
         }
         if (collection_operator(operation)) {
           int occurrence = (*occurrences)[context.cellId];
@@ -94,7 +96,7 @@ GraphProvider create_mechanic_provider() {
     if (context.authorityId == "mechanic:identity.v1") {
       return ProviderOutcome{input, std::string("VALUE"), std::nullopt};
     }
-    throw std::runtime_error("UNDECLARED_EXECUTION_MECHANIC: '" + context.cellId + "'.");
+    throw std::runtime_error("UNDECLARED_EXECUTION_MECHANIC: '" + context.cellId + "'");
   };
 }
 

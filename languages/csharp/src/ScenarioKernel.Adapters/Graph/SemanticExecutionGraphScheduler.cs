@@ -107,7 +107,10 @@ public sealed class SemanticExecutionGraphScheduler
         // requested before it runs, and whether the token entered by a
         // declared cancellation route (it runs whatever is requested).
         string? RecurrenceAuthorityId = null,
-        bool CancellationRouted = false);
+        bool CancellationRouted = false,
+        // Whether a return recorded EnteringInput, so a recorded JSON null is told apart
+        // from none (conformance/suites/consumer-graph-execution.v1.json).
+        bool HasEnteringInput = false);
 
     // Per-invocation graph-v2 state. Port input, broadcast ordinals and join
     // settlements are keyed by activation identity, never by a static cell id,
@@ -428,7 +431,7 @@ public sealed class SemanticExecutionGraphScheduler
             else if (token.ReturnExecutionId is not null &&
                 string.Equals(cell["execution"]?["authorityId"]?.GetValue<string>(), "operation:sda-authority-transformation-port.v1", StringComparison.Ordinal))
             {
-                var enteringInput = token.EnteringInput?.DeepClone() ?? token.Input?.DeepClone();
+                var enteringInput = token.HasEnteringInput ? token.EnteringInput?.DeepClone() : token.Input?.DeepClone();
                 (outcome, profile) = await ExecuteCellAsync(
                     cell,
                     enteringInput,
@@ -626,7 +629,8 @@ public sealed class SemanticExecutionGraphScheduler
                         : null,
                     Text(edge, "kind") == "return" ? token.CellId : null,
                     RecurrenceAuthorityId: Text(edge, "kind") == "recurrence" ? Text(edge, "recurrenceAuthorityId") : null,
-                    CancellationRouted: Text(edge, "kind") == "cancellation"));
+                    CancellationRouted: Text(edge, "kind") == "cancellation",
+                    HasEnteringInput: Text(edge, "kind") == "return" && decompositionInputs.Count > 0));
             }
         }
         if (terminal is null) throw new InvalidOperationException("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME");
@@ -930,7 +934,7 @@ public sealed class SemanticExecutionGraphScheduler
         if (token.ReturnExecutionId is not null &&
             string.Equals(cell["execution"]?["authorityId"]?.GetValue<string>(), "operation:sda-authority-transformation-port.v1", StringComparison.Ordinal))
         {
-            var enteringInput = token.EnteringInput?.DeepClone() ?? token.Input?.DeepClone();
+            var enteringInput = token.HasEnteringInput ? token.EnteringInput?.DeepClone() : token.Input?.DeepClone();
             prepared = await PrepareCellAsync(
                 cell,
                 enteringInput,
@@ -1257,7 +1261,8 @@ public sealed class SemanticExecutionGraphScheduler
                 dispatchAuthorityId,
                 branchOrdinal,
                 activationOrder,
-                providerActivationKey));
+                providerActivationKey,
+                HasEnteringInput: Text(edge, "kind") == "return" && decompositionInputs.Count > 0));
         }
     }
 

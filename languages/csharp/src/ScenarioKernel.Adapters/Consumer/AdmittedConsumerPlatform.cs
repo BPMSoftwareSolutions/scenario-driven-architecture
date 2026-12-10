@@ -256,8 +256,18 @@ public static class AdmittedConsumerPlatform
                 {
                     var transformationInput = context.DecompositionInput ?? admittedInput;
                     var outcome = new SemanticTransformationEngine().Transform(expression, transformationInput, context.RootInput ?? input);
-                    if (outcome is null) throw new InvalidOperationException("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
                     var operation = operationValue.GetValue<string>();
+                    if (outcome is null)
+                    {
+                        // Absence is one value, as the mechanic provider rules it: a null,
+                        // declared or an absent path, is the cell's outcome, so a port whose
+                        // evaluation is null answers null, not its input. Only a literal or let
+                        // whose operand is absent entirely is the lexical-binding refusal
+                        // (conformance/suites/consumer-graph-execution.v1.json).
+                        if ((operation is "literal" or "let") && !expression.ContainsKey("value"))
+                            throw new InvalidOperationException("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
+                        return new GraphProviderOutcome(null, "VALUE");
+                    }
                     if (new[] { "map", "flat-map", "filter", "find", "some", "every" }.Contains(operation, StringComparer.Ordinal))
                     {
                         var occurrence = collectionOccurrences.GetValueOrDefault(context.CellId);
@@ -267,6 +277,15 @@ public static class AdmittedConsumerPlatform
                         return new GraphProviderOutcome(outcome, occurrence < (source?.Count ?? 0) ? "CONTINUE" : "STOP");
                     }
                     return new GraphProviderOutcome(outcome);
+                }
+                catch (SemanticTransformationRefusalException refusal) when (refusal.Declared && !ReferenceEquals(expression, context.Configuration))
+                {
+                    // A declared refuse that a port's expression reaches fails the port's
+                    // cell with the refusal's code. A mechanic cell of its decomposition
+                    // is configured with one node and evaluates it apart from its enclosing
+                    // bindings, so a refuse it reaches answers its input below
+                    // (conformance/suites/consumer-graph-execution.v1.json).
+                    throw;
                 }
                 catch (InvalidOperationException)
                 {

@@ -316,6 +316,9 @@ type graphToken struct {
 	returnIterations   []string
 	decompositionInput []any
 	cancellationRouted bool
+	// resumeInputRecorded tells a recorded JSON null resumeInput apart from none
+	// (conformance/suites/consumer-graph-execution.v1.json).
+	resumeInputRecorded bool
 }
 
 func (s *SemanticExecutionGraphScheduler) Execute(input any, rootExecutionID string) (map[string]any, error) {
@@ -437,7 +440,7 @@ func (s *SemanticExecutionGraphScheduler) executeSerialV1(input any, rootExecuti
 			completed = GraphProviderOutcome{OutcomeValue: token.input, OutcomeVariant: "CANCELLED", Disposition: "cancelled"}
 		case token.resume != "" && textValue(objectValue(cell["execution"])["authorityId"]) == "operation:sda-authority-transformation-port.v1":
 			enteringInput := token.resumeInput
-			if enteringInput == nil {
+			if !token.resumeInputRecorded {
 				enteringInput = token.input
 			}
 			reentered := token
@@ -616,6 +619,7 @@ func (s *SemanticExecutionGraphScheduler) executeSerialV1(input any, rootExecuti
 				}
 				if len(decompositionInputs) > 0 {
 					next.resumeInput = decompositionInputs[len(decompositionInputs)-1]
+					next.resumeInputRecorded = true
 				}
 			}
 			if destinationIterationID != "" {

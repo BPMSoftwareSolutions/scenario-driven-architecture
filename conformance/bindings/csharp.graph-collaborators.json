@@ -69,6 +69,22 @@
           }
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-consumer-graph-execution.v1",
+      "effectClassification": "effect",
+      "providerModule": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
+      "providerExport": "ExecuteAsync",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "binding"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        }
+      ]
     }
   ]
 }

@@ -20,7 +20,7 @@ A capability is not a supplier identity. `PARITY` means every obligation target 
 | TARGET_BOUND | 5 |
 | failures | 0 |
 | evidence debt | 64 |
-| recorded outside the obligation | 16 |
+| recorded outside the obligation | 17 |
 
 ## Mandatory mechanics
 
@@ -52,7 +52,7 @@ The 13-mechanic profile in `sda-platform-mechanic-parity.semantic-authority.json
 | generic-capability-invocation.v1 | event-port | csharp+java+node+python | csharp+java+node+python | PARITY | - |
 | sda-argv-reading-port.v1 | event-port | - | csharp | INTERNAL | csharp boot resolver detail for process arguments; every target reads its own argv natively and no port parity is owed. |
 | sda-authority-state-projection.v1 | state-projection | csharp+java+node+python | java+node | PARITY | - |
-| sda-authority-transformation-port.v1 | event-port | csharp+java+node+python | csharp+java+node | CLASS_MEMBER | semantic-transformation |
+| sda-authority-transformation-port.v1 | event-port | csharp+java+node+python | csharp+go+java+node | CLASS_MEMBER | semantic-transformation |
 | sda-bounded-base64-byte-digest-port.v1 | event-port | node | node | PARITY_OWED | Node-only bounded base64 byte digest. |
 | sda-canonical-capability-feature-resolution-port.v1 | event-port | node | node | PARITY_OWED | Node-only canonical capability feature resolution. |
 | sda-cpp-consumer-platform.v1 | consumer-runtime | cpp | - | CLASS_MEMBER | consumer-runtime |
@@ -240,6 +240,7 @@ Registry suppliers for `go`, `java` and `cpp` are recorded here; they never sati
 
 | Capability | Target | Registry |
 | --- | --- | --- |
+| sda-authority-transformation-port.v1 | go | kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json |
 | sda-external-credential-reference-binding-port.v1 | go | kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json |
 | sda-external-credential-reference-binding-port.v1 | cpp | kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json |
 | sda-filesystem-artifact-store.v1 | go | kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json |

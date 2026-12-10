@@ -95,6 +95,13 @@
       "providerModule": "platform/graph_overlay_provider.go",
       "providerExport": "BuildSemanticExecutionGraphOverlay",
       "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-authority-transformation-port.v1",
+      "kind": "direct",
+      "providerModule": "platform/graph_consumer_host.go",
+      "providerExport": "authorityTransformation",
+      "invocation": "configuration"
     }
   ],
   "stateProjections": [],

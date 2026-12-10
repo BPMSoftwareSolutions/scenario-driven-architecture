@@ -147,6 +147,37 @@
           "path": "options"
         }
       ]
+    },
+    {
+      "providerProfileId": "sda-kernel-consumer-graph-execution.v1",
+      "effectClassification": "effect",
+      "providerModule": "scenario.kernel.platform.SemanticExecutionGraphConsumerHost",
+      "providerExport": "SemanticExecutionGraphConsumerHost",
+      "factory": true,
+      "construct": true,
+      "factoryArguments": [
+        {
+          "literal": {}
+        },
+        {
+          "literal": {}
+        }
+      ],
+      "invoke": "executeGraphPlan",
+      "arguments": [
+        {
+          "from": "input",
+          "path": "application"
+        },
+        {
+          "from": "input",
+          "path": "input"
+        },
+        {
+          "from": "input",
+          "path": "options"
+        }
+      ]
     }
   ]
 }

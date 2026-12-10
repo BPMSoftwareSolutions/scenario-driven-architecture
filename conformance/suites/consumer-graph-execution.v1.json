@@ -1,0 +1,742 @@
+{
+  "$schema": "https://schemas.scenario-driven.dev/kernel/conformance-suite.v1.schema.json",
+  "suiteId": "conformance/suites/consumer-graph-execution.v1",
+  "operation": "sda-kernel-consumer-graph-execution.v1",
+  "subject": {
+    "meaning": "A kernel's consumer host executes a graph-native consumer plan (consumer-execution-embodiment-plan.v3) with its own provider, and what it answers is held to the rule value-graph-cell-outcome.v1 holds the mechanic provider to. An input the plan's checks admit runs every step to the value those steps compute, null included. A declared refuse that a port's expression reaches fails that port's cell, so the run fails with the refuse's code as its message. A mechanic cell of the port's decomposition evaluates its node apart from its enclosing bindings and branch selections: a refuse it reaches is not a refusal, and it answers its input.",
+    "rules": [
+      "An input the checks admit runs every step: the outcome is the value the steps compute from it, never the input passed through.",
+      "A port whose evaluation is null answers null, not its input, and the next step receives null: absence is a value.",
+      "A mechanic cell that reaches a refuse while it evaluates its node apart from its bindings answers its input, so it never fails a run the port's own evaluation admits.",
+      "A declared refuse that the evaluation of a port's whole expression reaches fails that port's cell: the run fails with CELL_EXECUTION_FAILED and the refuse's code as its message.",
+      "A refuse in a branch the port's evaluation does not take is never evaluated by the port's cell.",
+      "A host answers each run it is given with that run's own value: nothing one run leaves behind reaches the next."
+    ]
+  },
+  "comparison": {
+    "value": "json-value",
+    "refusal": "code"
+  },
+  "documents": {
+    "check": {
+      "file": "conformance/execution-graph/fixtures/consumer-host-check.plan.v3.json"
+    },
+    "optional": {
+      "file": "conformance/execution-graph/fixtures/consumer-host-optional.plan.v3.json"
+    }
+  },
+  "decisions": [
+    {
+      "id": "the-plans-are-the-compilers",
+      "question": "Where do the plans come from, and what do they hold?",
+      "ruling": "conformance/execution-graph/fixtures/consumer-host-check.sources.json and consumer-host-optional.sources.json, each compiled by the node compiler (SemanticExecutionGraphCompiler), realized with one provider profile for every slot (buildSemanticExecutionGraphOverlay) and planned by createPlanV3; each contract catalog declares semantic-value.v1 with its schema's members in sorted order and its schemaDigest over those bytes, as graph-consumer-host.v1 rules. The check plan's scenario runs three sda-authority-transformation-port.v1 ports in turn. The first checks its input: a let binds the readings, an if refuses READINGS_NOT_AN_ARRAY unless they are an array, and the port answers them under admitted. The second doubles each admitted reading in a map whose body refuses READING_NOT_A_NUMBER unless the reading is a number. The third takes the label from the run's root input and counts what the second answered. The compiler decomposes every if into a selection junction and every node into its own mechanic cell (35 cells). The optional plan's first port reads input.note and its second wraps what the first answered as {note}.",
+      "rationale": "The decompositions are the compiler's, so the cells a host evaluates apart from their bindings are the cells every compiled plan has."
+    },
+    {
+      "id": "an-admitted-run-reaches-both-refuses-out-of-context",
+      "question": "Which refuses does a run the checks admit reach in cells evaluated apart from their bindings?",
+      "ruling": "Both. The first port's cells read the let's readings as null, so their selection takes the else and its refuse cell runs. The second port's map reads the readings from its input, and its body's cells read the item, which only the map binds, as null, so the body's selection takes the else and its refuse cell runs. Measured on node's host for {label: batch-7, readings: [1, 2, 3]} and for {label: empty, readings: []}: cell:mechanic:admit-readings.check:expression.value.else and cell:mechanic:admit-readings.double:expression.fields.doubled.value.else both completed with VALUE, and the run terminated with the computed value.",
+      "rationale": "A success vector holds a host to admitting what its checks admit only when the run's out-of-context cells reach the refuses: a host that fails a run on either refuse fails every success step of the check plan."
+    },
+    {
+      "id": "success-is-a-computed-value",
+      "question": "How does a vector tell a value the steps computed from an input passed through?",
+      "ruling": "Each port's answer differs from its input, so the outcome tells evaluation from pass-through at every step: the first answers the readings under admitted, which the second reads; the second doubles them; the third takes the label from the root input and counts. On the optional plan, the first answers the note, or null, never its input object, and the second wraps it. A host whose port answered its input instead of its evaluation fails the vector, as does one that drops the root input or fails a run its checks admit.",
+      "rationale": "A success vector whose outcome equals its input would pass on a host that swallowed every evaluation."
+    },
+    {
+      "id": "embodied-where-the-copies-are",
+      "question": "Which entries hold it?",
+      "ruling": "Each kernel's consumer host, at the entry that consumer applications and projected capability invocations reach: go GraphConsumerHost.ExecuteGraphPlan; java SemanticExecutionGraphConsumerHost.executeGraphPlan; python platform/consumer _execute_graph, which projected capability invocation calls for a v3 plan; node admitted-consumer-platform platformMechanics.invokeScenario; csharp AdmittedConsumerPlatform.ExecuteAsync, given the application's binding document in a fresh directory. cpp's bridge binds no consumer host, so its graph test replays every step of these vectors through execute_graph_plan. csharp's ProjectedConsumerPlatform executes a v3 plan with the mechanic provider, which value-graph-cell-outcome.v1 holds.",
+      "rationale": "These are the copies value-graph-cell-outcome.v1's consumer-host-copies decision named."
+    },
+    {
+      "id": "a-null-input-re-enters-a-composite-port-as-null",
+      "question": "What input does a decomposed transformation port evaluate on when the step before it answered null?",
+      "ruling": "Null. A scheduler re-enters a decomposed transformation port, once its decomposition returns, on the input it recorded on the way in. node's, go's, java's and csharp's schedulers took a recorded null for no recorded input and re-entered on the decomposition's result instead; python's and cpp's kept the null. Each now keeps it.",
+      "rationale": "Absence is a value (value-graph-cell-outcome.v1): a port whose input is null is held to what it computes from null, and a check that refuses a null input refuses it.",
+      "evidence": "a-port-whose-expression-reads-nothing-answers-null, measured on 2026-12-10 with the consumer hosts fixed and the schedulers not yet: node, go and csharp answered {note: {note: null}}, and java, whose mechanic cells answer false for an absent path, {note: {note: false}}. The re-entry in each: node scheduler.js (resumeInput ?? input), go execution_graph.go and graph_dispatch_scheduler.go (a nil check), java SemanticExecutionGraphScheduler (resumeInput != null), csharp SemanticExecutionGraphScheduler (EnteringInput ?? Input); python execution_graph.py reads the recorded member and cpp execution_graph_scheduler.cpp an optional."
+    },
+    {
+      "id": "what-the-hosts-still-answer-their-own-way",
+      "question": "Which answers does this suite leave to each host?",
+      "ruling": "The ones value-graph-cell-outcome.v1 does not rule. An operand ruling the evaluator raises while a port's expression evaluates (OPERAND_NOT_ARRAY and the rest): python's host and the hosts that dispatch the port to a declared transformation port (go, java, node) fail the cell, and csharp's and cpp's answer its input. A literal with no value member: the hosts disagree, and no compiled plan here declares one. A run's root execution id: python's and csharp's hosts name it themselves, so it is not observed.",
+      "rationale": "Ruling either changes graphs that rely on today's answers; each is its own change.",
+      "evidence": "python platform/consumer.py (a port's cell re-raises what its evaluation refuses), go graph_consumer_host.go authorityTransformation, java DeclarativeMechanics.authorityTransformation and node's evaluateExpression event port (none catches), csharp AdmittedConsumerPlatform.cs (rethrows only a declared refusal), cpp execution_graph_mechanic_provider.cpp (rethrows only a declared refusal at a port's cell)."
+    },
+    {
+      "id": "a-failed-run-is-observed-by-code-and-message",
+      "question": "How is a failed run compared across hosts?",
+      "ruling": "By its disposition and its outcome's code and message: each host's failed outcome carries both, and some carry more.",
+      "rationale": "graph-consumer-host.v1 observes a failed run the same way."
+    }
+  ],
+  "vectors": [
+    {
+      "vectorId": "an-admitted-input-runs-every-step-to-the-value-they-compute",
+      "purpose": "The check admits the readings, the second step doubles each one and the third counts them: the run terminates with the value the three steps computed. On the way, the out-of-context cells of both ports reach their refuses and answer their inputs, so nothing fails a run the checks admit.",
+      "directories": {
+        "application": {
+          "files": {
+            "binding.json": {
+              "json": {
+                "bindingType": "projected-consumer-application-binding.v3",
+                "executionPlan": "plan.json",
+                "fixtures": "fixtures.json",
+                "mechanicalSterility": "sterility.json"
+              }
+            },
+            "plan.json": {
+              "json": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "fixtures.json": {
+              "json": {
+                "fixtures": []
+              }
+            },
+            "sterility.json": {
+              "json": {}
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "observe": [
+            "disposition",
+            "outcome"
+          ],
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "binding": {
+              "$directory": "application/binding.json"
+            },
+            "input": {
+              "label": "batch-7",
+              "readings": [
+                1,
+                2,
+                3
+              ]
+            },
+            "options": {
+              "rootExecutionId": "execution:consumer-host-check"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome": {
+                "label": "batch-7",
+                "doubled": [
+                  2,
+                  4,
+                  6
+                ],
+                "count": 3
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "an-empty-collection-is-admitted-and-every-step-completes",
+      "purpose": "An empty array is an array: the check admits it, the map's body never runs in context, and the run terminates with nothing doubled and a count of zero.",
+      "directories": {
+        "application": {
+          "files": {
+            "binding.json": {
+              "json": {
+                "bindingType": "projected-consumer-application-binding.v3",
+                "executionPlan": "plan.json",
+                "fixtures": "fixtures.json",
+                "mechanicalSterility": "sterility.json"
+              }
+            },
+            "plan.json": {
+              "json": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "fixtures.json": {
+              "json": {
+                "fixtures": []
+              }
+            },
+            "sterility.json": {
+              "json": {}
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "observe": [
+            "disposition",
+            "outcome"
+          ],
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "binding": {
+              "$directory": "application/binding.json"
+            },
+            "input": {
+              "label": "empty",
+              "readings": []
+            },
+            "options": {
+              "rootExecutionId": "execution:consumer-host-check"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome": {
+                "label": "empty",
+                "doubled": [],
+                "count": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "one-host-answers-each-run-it-is-given-with-that-runs-value",
+      "purpose": "One host is given six runs in turn, each with its own label and readings: two admitted runs, two refused runs, then two more admitted runs. Each admitted run terminates with the value its own steps compute, zero and negative readings included, and each refused run fails with its own check's code. Nothing one run leaves behind, an outcome, a collection's occurrences or a refusal, reaches the next.",
+      "directories": {
+        "application": {
+          "files": {
+            "binding.json": {
+              "json": {
+                "bindingType": "projected-consumer-application-binding.v3",
+                "executionPlan": "plan.json",
+                "fixtures": "fixtures.json",
+                "mechanicalSterility": "sterility.json"
+              }
+            },
+            "plan.json": {
+              "json": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "fixtures.json": {
+              "json": {
+                "fixtures": []
+              }
+            },
+            "sterility.json": {
+              "json": {}
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "observe": [
+            "disposition",
+            "outcome"
+          ],
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "binding": {
+              "$directory": "application/binding.json"
+            },
+            "input": {
+              "label": "first",
+              "readings": [
+                1,
+                2,
+                3
+              ]
+            },
+            "options": {
+              "rootExecutionId": "execution:consumer-host-check"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome": {
+                "label": "first",
+                "doubled": [
+                  2,
+                  4,
+                  6
+                ],
+                "count": 3
+              }
+            }
+          }
+        },
+        {
+          "observe": [
+            "disposition",
+            "outcome"
+          ],
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "binding": {
+              "$directory": "application/binding.json"
+            },
+            "input": {
+              "label": "single",
+              "readings": [
+                4
+              ]
+            },
+            "options": {
+              "rootExecutionId": "execution:consumer-host-check"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome": {
+                "label": "single",
+                "doubled": [
+                  8
+                ],
+                "count": 1
+              }
+            }
+          }
+        },
+        {
+          "observe": [
+            "disposition",
+            "outcome.code",
+            "outcome.message"
+          ],
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "binding": {
+              "$directory": "application/binding.json"
+            },
+            "input": {
+              "label": "late",
+              "readings": "none"
+            },
+            "options": {
+              "rootExecutionId": "execution:consumer-host-check"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "failed",
+              "outcome.code": "CELL_EXECUTION_FAILED",
+              "outcome.message": "READINGS_NOT_AN_ARRAY"
+            }
+          }
+        },
+        {
+          "observe": [
+            "disposition",
+            "outcome.code",
+            "outcome.message"
+          ],
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "binding": {
+              "$directory": "application/binding.json"
+            },
+            "input": {
+              "label": "mixed",
+              "readings": [
+                1,
+                "2"
+              ]
+            },
+            "options": {
+              "rootExecutionId": "execution:consumer-host-check"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "failed",
+              "outcome.code": "CELL_EXECUTION_FAILED",
+              "outcome.message": "READING_NOT_A_NUMBER"
+            }
+          }
+        },
+        {
+          "observe": [
+            "disposition",
+            "outcome"
+          ],
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "binding": {
+              "$directory": "application/binding.json"
+            },
+            "input": {
+              "label": "empty",
+              "readings": []
+            },
+            "options": {
+              "rootExecutionId": "execution:consumer-host-check"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome": {
+                "label": "empty",
+                "doubled": [],
+                "count": 0
+              }
+            }
+          }
+        },
+        {
+          "observe": [
+            "disposition",
+            "outcome"
+          ],
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "binding": {
+              "$directory": "application/binding.json"
+            },
+            "input": {
+              "label": "signed",
+              "readings": [
+                5,
+                0,
+                -2
+              ]
+            },
+            "options": {
+              "rootExecutionId": "execution:consumer-host-check"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome": {
+                "label": "signed",
+                "doubled": [
+                  10,
+                  0,
+                  -4
+                ],
+                "count": 3
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-check-refuses-an-input-it-does-not-admit",
+      "purpose": "Readings that are not an array take the check's else while the first port evaluates its whole expression: the port's cell refuses with READINGS_NOT_AN_ARRAY, and the run fails with that code as its message.",
+      "directories": {
+        "application": {
+          "files": {
+            "binding.json": {
+              "json": {
+                "bindingType": "projected-consumer-application-binding.v3",
+                "executionPlan": "plan.json",
+                "fixtures": "fixtures.json",
+                "mechanicalSterility": "sterility.json"
+              }
+            },
+            "plan.json": {
+              "json": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "fixtures.json": {
+              "json": {
+                "fixtures": []
+              }
+            },
+            "sterility.json": {
+              "json": {}
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "observe": [
+            "disposition",
+            "outcome.code",
+            "outcome.message"
+          ],
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "binding": {
+              "$directory": "application/binding.json"
+            },
+            "input": {
+              "label": "bad",
+              "readings": "none"
+            },
+            "options": {
+              "rootExecutionId": "execution:consumer-host-check"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "failed",
+              "outcome.code": "CELL_EXECUTION_FAILED",
+              "outcome.message": "READINGS_NOT_AN_ARRAY"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-refuse-in-a-collections-body-fails-the-run",
+      "purpose": "The check admits an array, and the second port's map reaches its body's else for the reading that is not a number while the port evaluates its whole expression: the run fails with READING_NOT_A_NUMBER.",
+      "directories": {
+        "application": {
+          "files": {
+            "binding.json": {
+              "json": {
+                "bindingType": "projected-consumer-application-binding.v3",
+                "executionPlan": "plan.json",
+                "fixtures": "fixtures.json",
+                "mechanicalSterility": "sterility.json"
+              }
+            },
+            "plan.json": {
+              "json": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "fixtures.json": {
+              "json": {
+                "fixtures": []
+              }
+            },
+            "sterility.json": {
+              "json": {}
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "observe": [
+            "disposition",
+            "outcome.code",
+            "outcome.message"
+          ],
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "check",
+                "path": "plan"
+              }
+            },
+            "binding": {
+              "$directory": "application/binding.json"
+            },
+            "input": {
+              "label": "mixed",
+              "readings": [
+                1,
+                "2"
+              ]
+            },
+            "options": {
+              "rootExecutionId": "execution:consumer-host-check"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "failed",
+              "outcome.code": "CELL_EXECUTION_FAILED",
+              "outcome.message": "READING_NOT_A_NUMBER"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-port-answers-the-value-its-expression-reads",
+      "purpose": "A port whose expression reads a member of its input answers that member's value, not the input object, and the next step receives it: the run terminates with the note wrapped by the second step.",
+      "directories": {
+        "application": {
+          "files": {
+            "binding.json": {
+              "json": {
+                "bindingType": "projected-consumer-application-binding.v3",
+                "executionPlan": "plan.json",
+                "fixtures": "fixtures.json",
+                "mechanicalSterility": "sterility.json"
+              }
+            },
+            "plan.json": {
+              "json": {
+                "$document": "optional",
+                "path": "plan"
+              }
+            },
+            "fixtures.json": {
+              "json": {
+                "fixtures": []
+              }
+            },
+            "sterility.json": {
+              "json": {}
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "observe": [
+            "disposition",
+            "outcome"
+          ],
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "optional",
+                "path": "plan"
+              }
+            },
+            "binding": {
+              "$directory": "application/binding.json"
+            },
+            "input": {
+              "note": "kept"
+            },
+            "options": {
+              "rootExecutionId": "execution:consumer-host-optional"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome": {
+                "note": "kept"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-port-whose-expression-reads-nothing-answers-null",
+      "purpose": "Absence is a value: a port whose expression reads a member its input does not have answers null, not its input, and the next step receives null: the run terminates with the second step's wrapping of null.",
+      "directories": {
+        "application": {
+          "files": {
+            "binding.json": {
+              "json": {
+                "bindingType": "projected-consumer-application-binding.v3",
+                "executionPlan": "plan.json",
+                "fixtures": "fixtures.json",
+                "mechanicalSterility": "sterility.json"
+              }
+            },
+            "plan.json": {
+              "json": {
+                "$document": "optional",
+                "path": "plan"
+              }
+            },
+            "fixtures.json": {
+              "json": {
+                "fixtures": []
+              }
+            },
+            "sterility.json": {
+              "json": {}
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "observe": [
+            "disposition",
+            "outcome"
+          ],
+          "input": {
+            "application": {
+              "plan": {
+                "$document": "optional",
+                "path": "plan"
+              }
+            },
+            "binding": {
+              "$directory": "application/binding.json"
+            },
+            "input": {
+              "other": "present"
+            },
+            "options": {
+              "rootExecutionId": "execution:consumer-host-optional"
+            }
+          },
+          "expected": {
+            "value": {
+              "disposition": "terminated",
+              "outcome": {
+                "note": null
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

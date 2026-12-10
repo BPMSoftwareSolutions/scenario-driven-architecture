@@ -279,6 +279,13 @@ JsonValue execute_graph_plan(const JsonValue& application, const JsonValue& inpu
                                                    : JsonValue(JsonObject{})),
               std::nullopt, std::nullopt};
         }
+        // A bound transformation declares the expression its port evaluates: the
+        // mechanic provider evaluates it as the port's cell, so an admitted input
+        // answers the value it computes and a declared refuse it reaches fails the
+        // cell (conformance/suites/consumer-graph-execution.v1.json).
+        if (text_of(source_binding, "platformCapabilityId") == "sda-authority-transformation-port.v1") {
+          return mechanic_provider(admitted_input, context);
+        }
         return effect_provider(admitted_input, context);
       }
     }

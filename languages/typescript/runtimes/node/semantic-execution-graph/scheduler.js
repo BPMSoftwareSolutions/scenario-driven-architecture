@@ -342,8 +342,10 @@ export class GraphTokenScheduler {
                 // A composite transformation is re-entered on its own incoming sequence
                 // input. The return path dropped that input from `decompositionInputs`,
                 // so append it back or the provider resolves `from: "input"` against the
-                // ancestor scope instead of the cell's input.
-                const enteringInput = token.resumeInput ?? token.input;
+                // ancestor scope instead of the cell's input. A recorded null is that
+                // input; a token with no recorded input enters on the input it carries
+                // (conformance/suites/consumer-graph-execution.v1.json).
+                const enteringInput = token.resumeInput !== undefined ? token.resumeInput : token.input;
                 completed = await this.executeCell(cell, cellExecutionId, rootExecutionId, {
                     ...token, input: enteringInput,
                     decompositionInputs: [...(token.decompositionInputs ?? []), enteringInput]
@@ -747,8 +749,9 @@ export class GraphTokenScheduler {
         let prepared;
         if (token.resumeCellExecutionId && cell.execution.authorityId === "operation:sda-authority-transformation-port.v1") {
             // A composite transformation is re-entered on its own incoming
-            // sequence input, exactly as the graph-v1 token loop does.
-            const enteringInput = token.resumeInput ?? token.input;
+            // sequence input, exactly as the graph-v1 token loop does, a recorded
+            // null included.
+            const enteringInput = token.resumeInput !== undefined ? token.resumeInput : token.input;
             prepared = await this.#prepareCell(invocation, cell, enteringInput, enteringInput, cellExecutionId, rootExecutionId,
                 this.#scenarioRootInput(cell.cellId, token.parentCellExecutionId), token.providerActivationKey, token);
         }

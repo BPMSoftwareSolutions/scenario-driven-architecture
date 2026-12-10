@@ -1,0 +1,96 @@
+{
+  "fixtureType": "sda-graph-compilation.fixture.v1",
+  "fixtureId": "consumer-host-optional",
+  "sources": {
+    "capability": {
+      "capabilityId": "consumer-host-optional",
+      "rootScenarioId": "read-note"
+    },
+    "scenarios": [
+      {
+        "scenarioId": "read-note",
+        "input": {
+          "inputId": "read-note-input",
+          "contract": {
+            "contractId": "semantic-value.v1"
+          }
+        },
+        "event": {
+          "eventId": "read-note-event",
+          "executionAuthorityId": "read-note.v1"
+        },
+        "outcome": {
+          "outcomeId": "read-note-outcome",
+          "contract": {
+            "contractId": "semantic-value.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "read-note.v1",
+        "owningScenarioId": "read-note",
+        "operations": [
+          {
+            "operationId": "read-note.read",
+            "cellId": "cell:mechanic:read-note.read",
+            "kind": "invoke-port",
+            "portId": "read-note-port",
+            "inputContractId": "semantic-value.v1",
+            "outcomeContractId": "semantic-value.v1",
+            "dependsOnOperationIds": [],
+            "sourcePointer": "executionAuthorities/read-note/operations/0"
+          },
+          {
+            "operationId": "read-note.wrap",
+            "cellId": "cell:mechanic:read-note.wrap",
+            "kind": "invoke-port",
+            "portId": "wrap-note-port",
+            "inputContractId": "semantic-value.v1",
+            "outcomeContractId": "semantic-value.v1",
+            "dependsOnOperationIds": [],
+            "sourcePointer": "executionAuthorities/read-note/operations/1"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-fixture-contract-validator.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "read-note-port",
+          "platformCapabilityId": "sda-authority-transformation-port.v1",
+          "configuration": {
+            "expression": {
+              "op": "path",
+              "from": "input",
+              "path": "note"
+            }
+          }
+        },
+        {
+          "portId": "wrap-note-port",
+          "platformCapabilityId": "sda-authority-transformation-port.v1",
+          "configuration": {
+            "expression": {
+              "op": "object",
+              "fields": {
+                "note": {
+                  "op": "path",
+                  "from": "input",
+                  "path": ""
+                }
+              }
+            }
+          }
+        }
+      ],
+      "projectionBindings": []
+    }
+  }
+}
