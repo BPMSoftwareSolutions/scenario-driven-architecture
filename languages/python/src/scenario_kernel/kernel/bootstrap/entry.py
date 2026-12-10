@@ -45,7 +45,6 @@ from .delivery_scope import (
 )
 from .delivery_transport import DELIVERY_TYPE, ENVELOPE_ID_MEMBER, ENVELOPE_ID_PATTERN
 from .data_access import create_data_access
-from .declared_dependencies import entry_delivers, realize_admitted_dependencies
 from .declared_read_port import resolve_declared_read_port
 from .database_connect_boundary import connection_string, create_database_connect_boundary
 from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
@@ -1566,36 +1565,6 @@ def run_kernel_entry(
             command_span.close()
 
 
-def realize_declared_dependencies_for_entry(argv: Sequence[str]) -> dict[str, Any] | None:
-    """Realize the dependencies the estate admits for this language, before the write boundary.
-
-    The boot's own read, on one pinned read session of its own and the built-in
-    reads the boot data-access authority declares, before any delivery. Nothing
-    here stops the kernel: what cannot be realized is the process evidence's to
-    report, and a run that imports it fails as it would have.
-    """
-
-    if not entry_delivers(argv):
-        return None
-    try:
-        boot_configuration = read_kernel_boot_configuration()
-        values = _parse_argv(argv)
-        if values.get("config") is not None:
-            boot_configuration = read_runtime_configuration(Path(str(values["config"])))
-        with with_database_read_session(
-            connect=_connect_boundary(boot_configuration),
-            query_row_limit=boot_configuration.query_row_limit,
-            request_timeout_ms=boot_configuration.request_timeout_ms,
-        ) as (session, session_evidence):
-            data_access = create_data_access(query=counting_query(session, session_evidence), authority=session.authority)
-            try:
-                return realize_admitted_dependencies(data_access.read)
-            finally:
-                data_access.end()
-    except Exception as error:  # noqa: BLE001 - the kernel starts; the evidence says why nothing was realized
-        return {"language": "python", "realized": [], "unrealized": [], "code": _error_code(error)}
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     global _PROCESS_EVIDENCE
     arguments = list(sys.argv[1:] if argv is None else argv)
@@ -1608,13 +1577,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     for stream in streams:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
-    # A declared dependency is realized when the kernel starts, before the
-    # boundary that refuses every write (product contract, declared dependency
-    # realization); a run imports it and changes nothing.
-    dependencies = realize_declared_dependencies_for_entry(arguments)
     _PROCESS_EVIDENCE = restrict_memory_process(SDA_KERNEL_ROOT)
-    if dependencies is not None:
-        _PROCESS_EVIDENCE["dependencies"] = dependencies
     return run_kernel_entry(arguments)
 
 
