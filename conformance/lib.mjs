@@ -49,7 +49,7 @@ export function suiteFiles(manifest) {
 
 /** The owed suites: behavior the kernels owe, run and reported until promoted. */
 export function owedFiles(manifest) {
-  return [...new Set((manifest.owed ?? []).flatMap(filesOf))].sort();
+  return [...new Set((manifest.owed ?? []).flatMap(location => filesOf(location)))].sort();
 }
 
 export function bindingFiles(manifest) {

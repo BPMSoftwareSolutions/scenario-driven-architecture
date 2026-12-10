@@ -18,14 +18,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
-<<<<<<< Updated upstream
 import {
-  ROOT, readJson, loadManifest, suiteFiles, owedFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration,
+  ROOT, readJson, loadManifest, filesOf, suiteFiles, owedFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration,
   vectorEnvironment, vectorDirectories, createDirectories, resolveDirectories, observedPaths, observe, unorderedPaths, unordered, emissionPaths, observeEmissions, instantsByForm, formatErrors
 } from './lib.mjs';
-=======
-import { ROOT, readJson, loadManifest, filesOf, suiteFiles, bindingFiles, createValidator, documentResolver, vectorConfiguration, formatErrors } from './lib.mjs';
->>>>>>> Stashed changes
 
 const ANSWER_TIMEOUT_MS = 120_000;
 
@@ -102,15 +98,13 @@ if (consumerFailures.length) {
 }
 const bindingsFile = path.join(os.tmpdir(), `sda-conformance-bindings-${options.target}-${process.pid}.json`);
 fs.writeFileSync(bindingsFile, JSON.stringify(bindings));
-<<<<<<< Updated upstream
-const bound = new Set(bindings.operations.map(operation => operation.providerProfileId));
-const suites = [...suiteFiles(manifest).map(file => ({ file, owed: false })), ...owedFiles(manifest).map(file => ({ file, owed: true }))]
-  .map(({ file, owed }) => ({ file, owed, suite: readJson(file) }))
-=======
 const bound = new Set(profiles);
-const suites = [...suiteFiles(manifest).map(file => ({ file, suite: readJson(file), root: ROOT })), ...consumerSuites]
->>>>>>> Stashed changes
-  .filter(({ file }) => options.suite === undefined || file.includes(options.suite));
+// This repository's suites and owed suites, then a consumer's suites, which are never owed.
+const suites = [
+  ...suiteFiles(manifest).map(file => ({ file, owed: false, suite: readJson(file), root: ROOT })),
+  ...owedFiles(manifest).map(file => ({ file, owed: true, suite: readJson(file), root: ROOT })),
+  ...consumerSuites.map(entry => ({ ...entry, owed: false }))
+].filter(({ file }) => options.suite === undefined || file.includes(options.suite));
 
 function words(command) {
   return command.map(word => {
@@ -254,22 +248,14 @@ const declared = expected => withAccompaniments('value' in expected ? JSON.strin
   : `refuse ${typeof expected.refusal === 'string' ? expected.refusal : JSON.stringify(expected.refusal)}`, expected, expected);
 const clipped = text => text.length > 2000 ? `${text.slice(0, 2000)}... (${text.length} characters)` : text;
 
-<<<<<<< Updated upstream
 const tally = () => ({ suites: 0, notEmbodied: [], vectorsPassed: 0, vectorsFailed: 0, failures: [] });
 const report = { target: options.target, ...tally(), owed: { ...tally(), met: [] } };
-for (const { file, suite, owed } of suites) {
+for (const { file, suite, owed, root } of suites) {
   const record = owed ? report.owed : report;
   if (!bound.has(suite.operation)) { record.notEmbodied.push(file); continue; }
   record.suites++;
   const failedBefore = record.vectorsFailed;
-  const resolve = documentResolver(suite);
-=======
-const report = { target: options.target, suites: 0, notEmbodied: [], vectorsPassed: 0, vectorsFailed: 0, failures: [] };
-for (const { file, suite, root } of suites) {
-  if (!bound.has(suite.operation)) { report.notEmbodied.push(file); continue; }
-  report.suites++;
   const resolve = documentResolver(suite, root);
->>>>>>> Stashed changes
   for (const vector of suite.vectors) {
     const instance = `${suite.suiteId}#${vector.vectorId}`;
     const { ask } = bridgeFor(vectorEnvironment(vector, resolve));
