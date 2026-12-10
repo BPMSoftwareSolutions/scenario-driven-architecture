@@ -34,13 +34,17 @@ GraphProvider create_mechanic_provider() {
   return [occurrences](const JsonValue& input, const ExecutionContext& context) -> ProviderOutcome {
     const JsonValue* configuration = context.configuration;
     const JsonValue* expression = configuration;
+    bool port_cell = false;
     if (configuration != nullptr && configuration->is_object()) {
       const JsonValue* binding = member(*configuration, "binding");
       const JsonValue* binding_configuration = binding != nullptr ? member(*binding, "configuration")
                                                                   : nullptr;
       if (binding_configuration != nullptr && binding_configuration->is_object()) {
         const JsonValue* declared = member(*binding_configuration, "expression");
-        if (declared != nullptr) expression = declared;
+        if (declared != nullptr) {
+          expression = declared;
+          port_cell = true;
+        }
       }
     }
     if (expression != nullptr && expression->is_object()) {
@@ -53,6 +57,12 @@ GraphProvider create_mechanic_provider() {
         JsonValue outcome_value;
         try {
           outcome_value = evaluate_expression(*expression, transformation_input, root);
+        } catch (const Refusal& refusal) {
+          // A declared refuse fails the port's cell with its code; a mechanic cell is
+          // evaluated without its enclosing bindings and still answers its input
+          // (conformance/suites/value-graph-cell-outcome.v1.json).
+          if (refusal.declared && port_cell) throw std::runtime_error(refusal.code);
+          return ProviderOutcome{input, std::string("VALUE"), std::nullopt};
         } catch (...) {
           return ProviderOutcome{input, std::string("VALUE"), std::nullopt};
         }

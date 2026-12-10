@@ -97,7 +97,7 @@ public final class SemanticTransformationEngine {
             case "call" -> requireExecution(execution).call(
                 string(require(authority, "target")),
                 evaluate(require(authority, "value"), scope, execution));
-            case "refuse" -> throw refuse(string(require(authority, "code")));
+            case "refuse" -> throw new SemanticTransformationRefusalException(string(require(authority, "code")), true);
             case "type" -> valueType(evaluate(require(authority, "value"), scope, execution));
             case "lookup" -> lookup(
                 evaluate(require(authority, "value"), scope, execution),

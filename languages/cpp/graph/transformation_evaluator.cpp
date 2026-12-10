@@ -886,6 +886,22 @@ JsonValue evaluate(const JsonValue& expression, const Scope& scope) {
     const JsonValue* branch = field(object, condition ? "then" : "else");
     return branch != nullptr ? evaluate(*branch, scope) : JsonValue();
   }
+  if (operation == "refuse") {
+    // The expression's own refuse, marked declared (value-graph-cell-outcome.v1).
+    const JsonValue* code = field(object, "code");
+    throw Refusal{code != nullptr && code->is_string() ? code->as_string() : std::string(), true};
+  }
+  if (operation == "type") {
+    // The declared type name of a value, as the other kernels name it.
+    const JsonValue* value_expression = field(object, "value");
+    const JsonValue value = value_expression != nullptr ? evaluate(*value_expression, scope) : JsonValue();
+    return JsonValue(std::string(value.is_null()      ? "null"
+                                 : value.is_boolean() ? "boolean"
+                                 : value.is_number()  ? "number"
+                                 : value.is_string()  ? "string"
+                                 : value.is_array()   ? "array"
+                                                      : "object"));
+  }
   if (operation == "unique") {
     const JsonValue* value_expression = field(object, "value");
     JsonValue value = value_expression != nullptr ? evaluate(*value_expression, scope) : JsonValue();

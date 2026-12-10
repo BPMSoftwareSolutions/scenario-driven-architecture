@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import scenario.kernel.adapters.SemanticTransformationEngine;
+import scenario.kernel.adapters.SemanticTransformationRefusalException;
 
 public final class SemanticExecutionGraphMechanicProvider {
     private static final Set<String> COLLECTION_OPERATORS = Set.of("map", "flat-map", "filter", "find", "some", "every");
@@ -30,6 +31,12 @@ public final class SemanticExecutionGraphMechanicProvider {
                 Object outcomeValue;
                 try {
                     outcomeValue = ENGINE.transform(expressionMap, transformationInput, root);
+                } catch (SemanticTransformationRefusalException refusal) {
+                    // A declared refuse fails the port's cell with its code; a mechanic cell (configured with one
+                    // node, evaluated without its enclosing bindings) and any operand ruling answer the input
+                    // (conformance/suites/value-graph-cell-outcome.v1.json).
+                    if (refusal.isDeclared() && expression != configuration) throw refusal;
+                    return new SemanticExecutionGraphScheduler.ProviderOutcome(input, "VALUE", null);
                 } catch (Exception failure) {
                     return new SemanticExecutionGraphScheduler.ProviderOutcome(input, "VALUE", null);
                 }

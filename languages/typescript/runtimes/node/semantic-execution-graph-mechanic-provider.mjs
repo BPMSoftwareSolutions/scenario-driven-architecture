@@ -16,7 +16,11 @@ export function createMechanicProvider() {
       let outcomeValue;
       try {
         outcomeValue = evaluateExpression(expression, { input: transformationInput, root });
-      } catch {
+      } catch (error) {
+        // A declared refuse fails the port's cell (the one binding the expression);
+        // a mechanic cell evaluates a node without its bindings and passes through
+        // (conformance/suites/value-graph-cell-outcome.v1.json).
+        if (error?.declared === true && expression !== configuration) throw error;
         // A nested AST cell may reference a lexical binding owned by an ancestor.
         return { outcomeValue: input, outcomeVariant: "VALUE" };
       }

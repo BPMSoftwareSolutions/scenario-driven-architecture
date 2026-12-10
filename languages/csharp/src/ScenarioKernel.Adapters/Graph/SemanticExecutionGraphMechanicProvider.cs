@@ -41,6 +41,14 @@ public static class SemanticExecutionGraphMechanicProvider
             {
                 outcome = new SemanticTransformationEngine().Transform(expressionObject, transformationInput, root);
             }
+            catch (SemanticTransformationRefusalException refusal) when (refusal.Declared && !ReferenceEquals(expression, context.Configuration))
+            {
+                // The port's own refuse fails the port's cell with the refusal's code
+                // (conformance/suites/value-graph-cell-outcome.v1.json). A mechanic cell
+                // is configured with the node itself and evaluates without its enclosing
+                // bindings, so its refuse still answers its input below.
+                throw;
+            }
             catch (Exception)
             {
                 // A nested AST cell may reference a lexical binding owned by an ancestor.

@@ -28,6 +28,11 @@ class _Refusal(Exception):
         self.code = code
 
 
+class DeclaredRefusal(_Refusal):
+    """The expression's own refuse op, as opposed to an operand ruling
+    (conformance/suites/value-graph-cell-outcome.v1.json)."""
+
+
 def _refuse(code: str) -> None:
     raise _Refusal(code)
 
@@ -440,7 +445,7 @@ def _evaluate(expression: Any, scope: dict, execution) -> Any:
             _refuse("SEJ_PROGRAM_REQUIRED")
         return execution.call(expression["target"], ev(expression["value"]))
     if op == "refuse":
-        _refuse(expression["code"])
+        raise DeclaredRefusal(expression["code"])
     if op == "type":
         value = ev(expression["value"])
         return "null" if value is None else "boolean" if isinstance(value, bool) else "number" if _is_number(value) else "string" if isinstance(value, str) else "array" if isinstance(value, list) else "object"

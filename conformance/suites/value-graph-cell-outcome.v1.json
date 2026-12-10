@@ -3,11 +3,13 @@
   "suiteId": "conformance/suites/value-graph-cell-outcome.v1",
   "operation": "sda-kernel-value-graph-cell-outcome.v1",
   "subject": {
-    "meaning": "How sda-semantic-value-graph-provider.v1 turns one cell's evaluated expression into the cell's outcome. The mechanics corpus (conformance/execution-graph/mechanics) rules what an expression evaluates to; this fixture rules what the cell answers with that value. Absence is one value: a null, whether declared or an absent path, is the cell's outcome value and never a refusal. Only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE.",
+    "meaning": "How sda-semantic-value-graph-provider.v1 turns one cell's evaluated expression into the cell's outcome. The mechanics corpus (conformance/execution-graph/mechanics) rules what an expression evaluates to; this fixture rules what the cell answers with that value. Absence is one value: a null, whether declared or an absent path, is the cell's outcome value and never a refusal. Of the absences, only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE. A declared refuse that the evaluation of a port's expression reaches refuses the port's cell (the cell configured {binding: {configuration: {expression}}}, which evaluates the whole expression) with its code, so the scheduler fails that cell; a refuse in a branch not taken is never evaluated. A mechanic cell of a port expression's decomposition, configured with one of its nodes, evaluates that node apart from its enclosing bindings and branch selections: a refuse it reaches is not its refusal, and it answers its input.",
     "rules": [
       "Each kernel's scheduler-shaped mechanic provider is called once on a fresh cell with the context a scheduler would hand it, built from the declared value (protocol-typed-context.v1): the expression is the context's configuration (as a realized graph binds it, under binding.configuration.expression, or directly), the input is the call's, and the root input and the decomposition input are the context's.",
       "Absence is one value: a null, whether declared or an absent path, is the cell's outcome value and never a refusal.",
-      "Only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE.",
+      "Of the absences, only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE.",
+      "A declared refuse that the evaluation of a port's expression reaches refuses the port's cell (the cell configured {binding: {configuration: {expression}}}, which evaluates the whole expression) with its code, so the scheduler fails that cell; a refuse in a branch not taken is never evaluated.",
+      "A mechanic cell of a port expression's decomposition, configured with one of its nodes, evaluates that node apart from its enclosing bindings and branch selections: a refuse it reaches is not its refusal, and it answers its input.",
       "A cell with no expression passes its input through only when its context declares the identity authority; otherwise it is refused UNDECLARED_EXECUTION_MECHANIC."
     ]
   },
@@ -42,6 +44,20 @@
       "ruling": "Only the declared identity authority (mechanic:identity.v1, the authority every compiler emits for an identity cell) passes the input through; a context declaring no authority is an undeclared mechanic, refused UNDECLARED_EXECUTION_MECHANIC. The context carries the cell's authority as authorityId (set by each scheduler from the cell's execution).",
       "rationale": "A mechanic no authority declares is not a rule to infer an identity for (ADR-0019); node already refused it, and csharp, python, java and go now do.",
       "evidence": "the identity cell the csharp and node compilers emit declares authorityId mechanic:identity.v1."
+    },
+    {
+      "id": "evaluator-operand-rulings",
+      "question": "Does an operand the evaluator does not admit (OPERAND_NOT_ARRAY, OPERAND_NOT_MEASURABLE and the rest) refuse the cell?",
+      "ruling": "Not ruled here: only a declared refuse is. Every target still answers the cell's input when one of the evaluator's own rulings is raised, as it did for every refusal before this suite ruled the declared one.",
+      "rationale": "Failing a cell on an operand ruling changes every graph that relies on today's answer; it is its own change.",
+      "evidence": "The catch in each kernel's mechanic provider (csharp SemanticExecutionGraphMechanicProvider.cs, java SemanticExecutionGraphMechanicProvider.java, node semantic-execution-graph-mechanic-provider.mjs, python semantic_execution_graph_mechanic_provider.py, go graph_mechanic_provider.go, cpp execution_graph_mechanic_provider.cpp). sfx-api staging run e0305249 (2026-12-09): a declared refuse answered its input, and the run failed two cells later. The release line ruled the declared refuse in fix/resident-line-reader-release 41205b51."
+    },
+    {
+      "id": "consumer-host-copies",
+      "question": "Does the rule hold where a kernel's admitted-consumer host evaluates a port's expression with its own copy of this provider?",
+      "ruling": "Not ruled here: this suite binds each kernel's mechanic provider. The copies keep their own answers, and today they differ. cpp's consumer host uses the mechanic provider, so it follows this suite. python's (platform/consumer.py) catches only KeyError, TypeError and ValueError, so every refusal, declared or not and in any cell, fails the cell. csharp's AdmittedConsumerPlatform, java's SemanticExecutionGraphConsumerHost, go's GraphConsumerHost and node's admitted-consumer-platform.mjs answer the cell's input for every refusal.",
+      "rationale": "Bringing the copies to this rule needs vectors that reach them through a consumer host; it is its own change.",
+      "evidence": "The catch in each copy: csharp AdmittedConsumerPlatform.cs (the graph provider's InvalidOperationException catch), java SemanticExecutionGraphConsumerHost.java (the graph provider's RuntimeException catch), go graph_consumer_host.go (graphProvider), node admitted-consumer-platform.mjs (the expression provider's catch), python platform/consumer.py (except (KeyError, TypeError, ValueError)); cpp consumer_host.cpp binds create_mechanic_provider()."
     }
   ],
   "vectors": [
@@ -667,6 +683,496 @@
                 1,
                 1
               ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-declared-refuse-refuses-the-port-cell",
+      "purpose": "A declared refuse is the port cell's refusal, with its code.",
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "a": 1
+            },
+            "context": {
+              "graphId": "value-cell",
+              "cellId": "value-cell",
+              "cellExecutionId": "value-cell",
+              "rootExecutionId": "value-cell",
+              "providerProfileId": null,
+              "configuration": {
+                "binding": {
+                  "configuration": {
+                    "expression": {
+                      "op": "refuse",
+                      "code": "FIXTURE_REFUSED"
+                    }
+                  }
+                }
+              },
+              "rootInput": {
+                "a": 1
+              }
+            }
+          },
+          "expected": {
+            "refusal": "FIXTURE_REFUSED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-refuse-in-a-branch-not-taken-is-never-evaluated",
+      "purpose": "A refuse in a branch the if does not take is never evaluated.",
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "a": 1
+            },
+            "context": {
+              "graphId": "value-cell",
+              "cellId": "value-cell",
+              "cellExecutionId": "value-cell",
+              "rootExecutionId": "value-cell",
+              "providerProfileId": null,
+              "configuration": {
+                "binding": {
+                  "configuration": {
+                    "expression": {
+                      "op": "if",
+                      "when": {
+                        "op": "literal",
+                        "value": true
+                      },
+                      "then": {
+                        "op": "literal",
+                        "value": 1
+                      },
+                      "else": {
+                        "op": "refuse",
+                        "code": "FIXTURE_REFUSED"
+                      }
+                    }
+                  }
+                }
+              },
+              "rootInput": {
+                "a": 1
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-check-step-refuses-an-input-it-does-not-admit",
+      "purpose": "A host's check for two or more numbers refuses one number with its declared code (sfx-api staging run e0305249).",
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "values": [
+                3
+              ]
+            },
+            "context": {
+              "graphId": "value-cell",
+              "cellId": "value-cell",
+              "cellExecutionId": "value-cell",
+              "rootExecutionId": "value-cell",
+              "providerProfileId": null,
+              "configuration": {
+                "binding": {
+                  "configuration": {
+                    "expression": {
+                      "op": "if",
+                      "when": {
+                        "op": "if",
+                        "when": {
+                          "op": "equals",
+                          "left": {
+                            "op": "type",
+                            "value": {
+                              "op": "path",
+                              "path": "values"
+                            }
+                          },
+                          "right": {
+                            "op": "literal",
+                            "value": "array"
+                          }
+                        },
+                        "then": {
+                          "op": "if",
+                          "when": {
+                            "op": "greater-than",
+                            "left": {
+                              "op": "length",
+                              "value": {
+                                "op": "path",
+                                "path": "values"
+                              }
+                            },
+                            "right": {
+                              "op": "literal",
+                              "value": 1
+                            }
+                          },
+                          "then": {
+                            "op": "every",
+                            "from": {
+                              "op": "path",
+                              "path": "values"
+                            },
+                            "as": "n",
+                            "where": {
+                              "op": "equals",
+                              "left": {
+                                "op": "type",
+                                "value": {
+                                  "op": "path",
+                                  "path": "",
+                                  "from": "n"
+                                }
+                              },
+                              "right": {
+                                "op": "literal",
+                                "value": "number"
+                              }
+                            }
+                          },
+                          "else": {
+                            "op": "literal",
+                            "value": false
+                          }
+                        },
+                        "else": {
+                          "op": "literal",
+                          "value": false
+                        }
+                      },
+                      "then": {
+                        "op": "object",
+                        "fields": {
+                          "values": {
+                            "op": "path",
+                            "path": "values"
+                          }
+                        }
+                      },
+                      "else": {
+                        "op": "refuse",
+                        "code": "TWO_OR_MORE_NUMBERS_REQUIRED"
+                      }
+                    }
+                  }
+                }
+              },
+              "rootInput": {
+                "values": [
+                  3
+                ]
+              }
+            }
+          },
+          "expected": {
+            "refusal": "TWO_OR_MORE_NUMBERS_REQUIRED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-same-check-step-answers-an-input-it-admits",
+      "purpose": "The same check answers an input it admits.",
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "values": [
+                2,
+                4,
+                4,
+                4,
+                5,
+                5,
+                7,
+                9
+              ]
+            },
+            "context": {
+              "graphId": "value-cell",
+              "cellId": "value-cell",
+              "cellExecutionId": "value-cell",
+              "rootExecutionId": "value-cell",
+              "providerProfileId": null,
+              "configuration": {
+                "binding": {
+                  "configuration": {
+                    "expression": {
+                      "op": "if",
+                      "when": {
+                        "op": "if",
+                        "when": {
+                          "op": "equals",
+                          "left": {
+                            "op": "type",
+                            "value": {
+                              "op": "path",
+                              "path": "values"
+                            }
+                          },
+                          "right": {
+                            "op": "literal",
+                            "value": "array"
+                          }
+                        },
+                        "then": {
+                          "op": "if",
+                          "when": {
+                            "op": "greater-than",
+                            "left": {
+                              "op": "length",
+                              "value": {
+                                "op": "path",
+                                "path": "values"
+                              }
+                            },
+                            "right": {
+                              "op": "literal",
+                              "value": 1
+                            }
+                          },
+                          "then": {
+                            "op": "every",
+                            "from": {
+                              "op": "path",
+                              "path": "values"
+                            },
+                            "as": "n",
+                            "where": {
+                              "op": "equals",
+                              "left": {
+                                "op": "type",
+                                "value": {
+                                  "op": "path",
+                                  "path": "",
+                                  "from": "n"
+                                }
+                              },
+                              "right": {
+                                "op": "literal",
+                                "value": "number"
+                              }
+                            }
+                          },
+                          "else": {
+                            "op": "literal",
+                            "value": false
+                          }
+                        },
+                        "else": {
+                          "op": "literal",
+                          "value": false
+                        }
+                      },
+                      "then": {
+                        "op": "object",
+                        "fields": {
+                          "values": {
+                            "op": "path",
+                            "path": "values"
+                          }
+                        }
+                      },
+                      "else": {
+                        "op": "refuse",
+                        "code": "TWO_OR_MORE_NUMBERS_REQUIRED"
+                      }
+                    }
+                  }
+                }
+              },
+              "rootInput": {
+                "values": [
+                  2,
+                  4,
+                  4,
+                  4,
+                  5,
+                  5,
+                  7,
+                  9
+                ]
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "values": [
+                  2,
+                  4,
+                  4,
+                  4,
+                  5,
+                  5,
+                  7,
+                  9
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-refuse-in-a-collections-body-refuses-the-port-cell",
+      "purpose": "A refuse reached in a collection's body, in its binding's context, refuses the port's cell.",
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "values": [
+                1,
+                "2"
+              ]
+            },
+            "context": {
+              "graphId": "value-cell",
+              "cellId": "value-cell",
+              "cellExecutionId": "value-cell",
+              "rootExecutionId": "value-cell",
+              "providerProfileId": null,
+              "configuration": {
+                "binding": {
+                  "configuration": {
+                    "expression": {
+                      "op": "every",
+                      "from": {
+                        "op": "path",
+                        "from": "input",
+                        "path": "values"
+                      },
+                      "as": "n",
+                      "where": {
+                        "op": "if",
+                        "when": {
+                          "op": "equals",
+                          "left": {
+                            "op": "type",
+                            "value": {
+                              "op": "path",
+                              "from": "n",
+                              "path": ""
+                            }
+                          },
+                          "right": {
+                            "op": "literal",
+                            "value": "number"
+                          }
+                        },
+                        "then": {
+                          "op": "literal",
+                          "value": true
+                        },
+                        "else": {
+                          "op": "refuse",
+                          "code": "NOT_A_NUMBER"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "rootInput": {
+                "values": [
+                  1,
+                  "2"
+                ]
+              }
+            }
+          },
+          "expected": {
+            "refusal": "NOT_A_NUMBER"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-mechanic-cell-that-reaches-a-refuse-answers-its-input",
+      "purpose": "A mechanic cell configured with one node (a collection's body evaluated as its own cell, out of its binding's context) answers its input when it reaches a refuse.",
+      "steps": [
+        {
+          "input": {
+            "input": {
+              "values": [
+                1,
+                2
+              ]
+            },
+            "context": {
+              "graphId": "g",
+              "cellId": "cell:mechanic:fixture",
+              "cellExecutionId": "e",
+              "rootExecutionId": "re",
+              "providerProfileId": null,
+              "configuration": {
+                "op": "if",
+                "when": {
+                  "op": "equals",
+                  "left": {
+                    "op": "type",
+                    "value": {
+                      "op": "path",
+                      "from": "n",
+                      "path": ""
+                    }
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": "number"
+                  }
+                },
+                "then": {
+                  "op": "literal",
+                  "value": true
+                },
+                "else": {
+                  "op": "refuse",
+                  "code": "NOT_A_NUMBER"
+                }
+              },
+              "decompositionInput": {
+                "values": [
+                  1,
+                  2
+                ]
+              },
+              "rootInput": {
+                "values": [
+                  1,
+                  2
+                ]
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "outcomeValue": {
+                "values": [
+                  1,
+                  2
+                ]
+              }
             }
           }
         }

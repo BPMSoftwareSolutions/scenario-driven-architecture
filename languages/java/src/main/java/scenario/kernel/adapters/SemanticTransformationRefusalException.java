@@ -8,13 +8,25 @@ package scenario.kernel.adapters;
  */
 public final class SemanticTransformationRefusalException extends IllegalStateException {
     private final String code;
+    private final boolean declared;
 
     public SemanticTransformationRefusalException(String code) {
+        this(code, false);
+    }
+
+    // declared: the expression's own refuse, not an operand ruling of the evaluator
+    // (conformance/suites/value-graph-cell-outcome.v1.json).
+    public SemanticTransformationRefusalException(String code, boolean declared) {
         super(code);
         this.code = code;
+        this.declared = declared;
     }
 
     public String getCode() {
         return code;
+    }
+
+    public boolean isDeclared() {
+        return declared;
     }
 }

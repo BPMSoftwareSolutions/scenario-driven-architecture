@@ -17,7 +17,12 @@ import (
 )
 
 // Refusal carries the neutral code a declared ruling did not admit an operand.
-type Refusal struct{ Code string }
+// Declared marks the expression's own refuse operation, as against the
+// evaluator's operand rulings (conformance/suites/value-graph-cell-outcome.v1.json).
+type Refusal struct {
+	Code     string
+	Declared bool
+}
 
 func (r *Refusal) Error() string { return r.Code }
 
@@ -209,7 +214,7 @@ func transformValueCore(expression any, scope map[string]any) (any, error) {
 		}
 		return execution.call(objectText(object, "target"), value)
 	case "refuse":
-		return nil, refuse(objectText(object, "code"))
+		return nil, &Refusal{Code: objectText(object, "code"), Declared: true}
 	case "type":
 		value, err := transformValue(objectField(object, "value"), scope)
 		if err != nil {

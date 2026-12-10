@@ -1305,6 +1305,82 @@ void case_native_contract_admission() {
         "native contract admission: rejected variant");
 }
 
+// A declared refuse fails the port's cell with its code; a mechanic cell of the
+// decomposition answers its input (conformance/suites/value-graph-cell-outcome.v1.json).
+// C++ replays these six vectors only: its bridge binds the evaluator, not the suite.
+void case_declared_refuse_cell_outcome(const std::filesystem::path& root) {
+  const JsonValue suite =
+      read_json_file(root / "conformance/suites/value-graph-cell-outcome.v1.json");
+  const JsonValue* vectors = member_ptr(suite, "vectors");
+  check(vectors != nullptr && vectors->is_array(), "declared refuse: suite vectors");
+  if (vectors == nullptr || !vectors->is_array()) return;
+  const std::vector<std::string> replayed{
+      "a-declared-refuse-refuses-the-port-cell",
+      "a-refuse-in-a-branch-not-taken-is-never-evaluated",
+      "a-check-step-refuses-an-input-it-does-not-admit",
+      "the-same-check-step-answers-an-input-it-admits",
+      "a-refuse-in-a-collections-body-refuses-the-port-cell",
+      "a-mechanic-cell-that-reaches-a-refuse-answers-its-input"};
+  for (const std::string& vector_id : replayed) {
+    const JsonValue* vector = nullptr;
+    for (const JsonValue& candidate : vectors->as_array()) {
+      if (text_of(candidate, "vectorId") == vector_id) vector = &candidate;
+    }
+    check(vector != nullptr, "declared refuse: " + vector_id + " is in the suite");
+    if (vector == nullptr) continue;
+    const JsonValue* steps = member_ptr(*vector, "steps");
+    if (steps == nullptr || !steps->is_array()) {
+      check(false, "declared refuse: " + vector_id + " has steps");
+      continue;
+    }
+    for (const JsonValue& step : steps->as_array()) {
+      const JsonValue* step_input = member_ptr(step, "input");
+      const JsonValue* expected = member_ptr(step, "expected");
+      const JsonValue* input = step_input != nullptr ? member_ptr(*step_input, "input") : nullptr;
+      const JsonValue* declared = step_input != nullptr ? member_ptr(*step_input, "context") : nullptr;
+      check(input != nullptr && declared != nullptr && expected != nullptr,
+            "declared refuse: " + vector_id + " step shape");
+      if (input == nullptr || declared == nullptr || expected == nullptr) continue;
+      ExecutionContext context;
+      context.graphId = text_of(*declared, "graphId");
+      context.cellId = text_of(*declared, "cellId");
+      context.cellExecutionId = text_of(*declared, "cellExecutionId");
+      context.rootExecutionId = text_of(*declared, "rootExecutionId");
+      context.providerProfileId = text_of(*declared, "providerProfileId");
+      context.configuration = member_ptr(*declared, "configuration");
+      context.decompositionInput = member_ptr(*declared, "decompositionInput");
+      context.rootInput = member_ptr(*declared, "rootInput");
+      const GraphProvider provider = create_mechanic_provider();
+      if (const JsonValue* refusal = member_ptr(*expected, "refusal")) {
+        bool refused = false;
+        std::string message;
+        try {
+          provider(*input, context);
+        } catch (const std::exception& error) {
+          refused = true;
+          message = error.what();
+        } catch (...) {
+          refused = true;
+          message = "(not a std::exception)";
+        }
+        check(refused && refusal->is_string() && message == refusal->as_string(),
+              "declared refuse: " + vector_id + ": refusal '" + message + "'");
+      } else {
+        const JsonValue* value = member_ptr(*expected, "value");
+        const JsonValue* wanted = value != nullptr ? member_ptr(*value, "outcomeValue") : nullptr;
+        check(wanted != nullptr, "declared refuse: " + vector_id + " expected value");
+        if (wanted == nullptr) continue;
+        try {
+          const ProviderOutcome answered = provider(*input, context);
+          check(answered.outcomeValue == *wanted, "declared refuse: " + vector_id + ": outcome value");
+        } catch (...) {
+          check(false, "declared refuse: " + vector_id + ": answered, did not throw");
+        }
+      }
+    }
+  }
+}
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -1342,6 +1418,7 @@ int main(int argc, char* argv[]) {
     case_observational_effect_descent();
     case_executable_physical_descent();
     case_native_contract_admission();
+    case_declared_refuse_cell_outcome(root);
 
     std::cout << "CPP EXECUTION GRAPH: tests " << g_checks << ", pass " << (g_checks - g_failures)
               << ", fail " << g_failures << "\n";

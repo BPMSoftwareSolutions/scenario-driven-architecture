@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from typing import Any, cast
 
 from ..platform.execution_graph import GraphExecutionContext, JsonValue, Provider
-from .semantic_transformation_evaluator import evaluate
+from .semantic_transformation_evaluator import DeclaredRefusal, evaluate
 
 _COLLECTION_OPERATORS = {"map", "flat-map", "filter", "find", "some", "every"}
 
@@ -21,15 +21,24 @@ def create_mechanic_provider(_host: object = None) -> Provider:
     def evaluate_mechanic(input_value: JsonValue, context: GraphExecutionContext) -> JsonValue | Mapping[str, Any]:
         configuration = context.configuration
         expression: Any = configuration
+        port_cell = False
         if isinstance(configuration, Mapping):
             binding = configuration.get("binding")
             if isinstance(binding, Mapping) and isinstance(binding.get("configuration"), Mapping):
                 expression = binding["configuration"].get("expression", configuration)
+                port_cell = expression is not configuration
         if isinstance(expression, Mapping) and isinstance(expression.get("op"), str):
             transformation_input = context.decomposition_input if context.decomposition_input is not None else input_value
             root = context.root_input if context.root_input is not None else transformation_input
             try:
                 outcome = evaluate(expression, {"input": transformation_input, "root": root})
+            except DeclaredRefusal:
+                # A declared refuse fails the port's own cell; a mechanic cell of the
+                # decomposition is evaluated without its enclosing bindings, so it
+                # keeps answering its input (conformance/suites/value-graph-cell-outcome.v1.json).
+                if port_cell:
+                    raise
+                return {"outcomeValue": input_value, "outcomeVariant": "VALUE"}
             except Exception:
                 return {"outcomeValue": input_value, "outcomeVariant": "VALUE"}
             if outcome is None:

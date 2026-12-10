@@ -1,15 +1,20 @@
 package platform
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 func CreateMechanicProvider(_ any) GraphProvider {
 	occurrences := map[string]int{}
 	return func(input any, context GraphExecutionContext) (GraphProviderOutcome, error) {
 		expression := context.Configuration
+		portCell := false
 		if binding := objectValue(context.Configuration["binding"]); binding != nil {
 			if bindingConfiguration := objectValue(binding["configuration"]); bindingConfiguration != nil {
 				if nested := objectValue(bindingConfiguration["expression"]); nested != nil {
 					expression = nested
+					portCell = true
 				}
 			}
 		}
@@ -31,6 +36,9 @@ func CreateMechanicProvider(_ any) GraphProvider {
 		}
 		outcome, err := safeTransformScoped(expression, transformationInput, root)
 		if err != nil {
+			if portCell && declaredRefusal(err) {
+				return GraphProviderOutcome{}, err
+			}
 			return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: "VALUE"}, nil
 		}
 		if outcome == nil {
@@ -60,6 +68,16 @@ func CreateMechanicProvider(_ any) GraphProvider {
 		}
 		return GraphProviderOutcome{OutcomeValue: outcome}, nil
 	}
+}
+
+// A declared refuse (the expression's own) fails the port's cell, whose
+// configuration binds the expression; the refusal's code is the failure message.
+// A mechanic cell of the decomposition evaluates a node without its enclosing
+// bindings, so it keeps answering its input, as does every operand ruling
+// (conformance/suites/value-graph-cell-outcome.v1.json).
+func declaredRefusal(err error) bool {
+	var refusal *Refusal
+	return errors.As(err, &refusal) && refusal.Declared
 }
 
 // Absence is one value: a null, whether declared or an absent path, is the

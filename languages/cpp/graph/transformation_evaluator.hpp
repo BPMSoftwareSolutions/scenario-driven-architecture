@@ -7,9 +7,12 @@
 namespace sda::graph {
 
 // A declared ruling did not admit an operand. A refusal is a result: it is
-// thrown so the host can emit a neutral code instead of a value.
+// thrown so the host can emit a neutral code instead of a value. declared marks
+// the expression's own refuse, apart from the evaluator's operand rulings
+// (conformance/suites/value-graph-cell-outcome.v1.json).
 struct Refusal {
   std::string code;
+  bool declared = false;
 };
 
 // Evaluate one declared transformation expression with scope.input and
