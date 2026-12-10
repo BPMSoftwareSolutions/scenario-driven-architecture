@@ -3,6 +3,7 @@ package scenario.kernel.platform;
 import java.util.Map;
 import java.util.Set;
 import scenario.kernel.adapters.SemanticTransformationEngine;
+import scenario.kernel.adapters.SemanticTransformationRefusalException;
 
 public final class SemanticExecutionGraphMechanicProvider {
     private static final Set<String> COLLECTION_OPERATORS = Set.of("map", "flat-map", "filter", "find", "some", "every");
@@ -20,6 +21,8 @@ public final class SemanticExecutionGraphMechanicProvider {
                 Object declared = bindingConfiguration.get("expression");
                 expression = declared != null ? declared : configuration;
             }
+            // The port's cell binds the port's whole expression; a mechanic cell of its decomposition is configured with one node.
+            boolean port = expression != configuration;
             if (expression instanceof Map<?, ?> rawExpression && rawExpression.get("op") instanceof String operation) {
                 Map<String, Object> expressionMap = cast(rawExpression);
                 Object transformationInput = context.decompositionInput() != null ? context.decompositionInput() : input;
@@ -27,6 +30,12 @@ public final class SemanticExecutionGraphMechanicProvider {
                 Object outcomeValue;
                 try {
                     outcomeValue = ENGINE.transform(expressionMap, transformationInput, root);
+                } catch (SemanticTransformationRefusalException refusal) {
+                    // A declared refuse refuses the port's cell, which evaluates the whole expression, and the scheduler
+                    // fails it. A mechanic cell evaluates its node apart from its enclosing bindings and branch selections,
+                    // so a refuse it reaches is not its refusal (conformance/execution-graph/value-graph-cell-outcomes.v1.json).
+                    if (refusal.isDeclared() && port) throw refusal;
+                    return new SemanticExecutionGraphScheduler.ProviderOutcome(input, "VALUE", null);
                 } catch (Exception failure) {
                     return new SemanticExecutionGraphScheduler.ProviderOutcome(input, "VALUE", null);
                 }

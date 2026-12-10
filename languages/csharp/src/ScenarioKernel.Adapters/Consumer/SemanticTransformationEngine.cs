@@ -15,9 +15,17 @@ public sealed class SemanticTransformationRefusalException : InvalidOperationExc
 {
     public string Code { get; }
 
-    public SemanticTransformationRefusalException(string code) : base(code)
+    /// <summary>The expression's own refuse, as against a ruling on an operand.</summary>
+    public bool Declared { get; }
+
+    public SemanticTransformationRefusalException(string code) : this(code, false)
+    {
+    }
+
+    public SemanticTransformationRefusalException(string code, bool declared) : base(code)
     {
         Code = code;
+        Declared = declared;
     }
 }
 
@@ -84,7 +92,7 @@ public sealed class SemanticTransformationEngine
         {
             "document-select" => (_execution ?? throw Refuse("SEJ_PROGRAM_REQUIRED")).Select(authority["document"]!.GetValue<string>(), Eval("selections"), authority["stripBom"]?.GetValue<bool>() == true),
             "call" => (_execution ?? throw Refuse("SEJ_PROGRAM_REQUIRED")).Call(authority["target"]!.GetValue<string>(), Eval("value")),
-            "refuse" => throw Refuse(authority["code"]!.GetValue<string>()),
+            "refuse" => throw new SemanticTransformationRefusalException(authority["code"]!.GetValue<string>(), declared: true),
             "type" => JsonValue.Create(Eval("value")?.GetValueKind().ToString().ToLowerInvariant() switch { "true" or "false" => "boolean", null => "null", var kind => kind }),
             "lookup" => Lookup(Eval("value"), Eval("path")),
             "bind-path" => BindPath(authority, scope),

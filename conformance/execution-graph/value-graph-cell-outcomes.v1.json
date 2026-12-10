@@ -1,7 +1,7 @@
 {
   "fixtureType": "sda-value-graph-cell-outcome-fixture.v1",
   "fixtureId": "value-graph-cell-outcomes",
-  "meaning": "How sda-semantic-value-graph-provider.v1 turns one cell's evaluated expression into the cell's outcome. The mechanics corpus (conformance/execution-graph/mechanics) rules what an expression evaluates to; this fixture rules what the cell answers with that value. Absence is one value: a null, whether declared or an absent path, is the cell's outcome value and never a refusal. Only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE. Each case binds the expression as a realized graph binds sda-authority-transformation-port.v1 ({binding: {configuration: {expression}}}) and invokes the provider with the case's input as the cell input and the root.",
+  "meaning": "How sda-semantic-value-graph-provider.v1 turns one cell's evaluated expression into the cell's outcome. The mechanics corpus (conformance/execution-graph/mechanics) rules what an expression evaluates to; this fixture rules what the cell answers with that value. Absence is one value: a null, whether declared or an absent path, is the cell's outcome value and never a refusal. Only a literal whose value member is absent entirely is refused, with LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE. A declared refuse that the evaluation of a port's expression reaches refuses the port's cell with its code, so the scheduler fails it; a refuse in a branch not taken is never evaluated. A mechanic cell of the expression's decomposition, configured with one of its nodes, evaluates that node apart from its enclosing bindings and branch selections: a refuse it reaches is not its refusal, and it answers its input. Each case binds the expression as a realized graph binds sda-authority-transformation-port.v1 ({binding: {configuration: {expression}}}) and invokes the provider with the case's input as the cell input and the root. A case whose cell is mechanic configures the cell with the expression itself, as the compiler configures a mechanic cell of a port's expression, and gives the case's input as its decomposition carrier too.",
   "decisions": [
     {
       "question": "Which variant does a null outcome carry?",
@@ -12,7 +12,8 @@
       "question": "Does a find with no match answer the collection recurrence?",
       "ruling": "Open, so not a case here. csharp and java answer null with VALUE before the collection recurrence. node answers null and continues the recurrence (CONTINUE until the source's length is reached).",
       "evidence": "Measured on 2026-12-02 with each target's provider over {op: find, from: [1, 2], where: false}."
-    }
+    },
+    {"question": "Does an operand the evaluator does not admit (OPERAND_NOT_ARRAY, OPERAND_NOT_MEASURABLE and the rest) refuse the cell?", "ruling": "Not ruled here: only a declared refuse is. Every target still answers the cell's input when one of the evaluator's own rulings is raised, as it did for every refusal before this fixture ruled the declared one.", "evidence": "The catch in csharp SemanticExecutionGraphMechanicProvider.cs, java SemanticExecutionGraphMechanicProvider.java, node semantic-execution-graph-mechanic-provider.mjs and python semantic_execution_graph_mechanic_provider.py. sfx-api staging run e0305249 (2026-12-09): a declared refuse answered its input, and the run failed two cells later."}
   ],
   "cases": [
     {
@@ -67,6 +68,53 @@
       "expression": { "op": "literal" },
       "input": { "a": 1 },
       "outcome": { "notAdmitted": "LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE" }
+    },
+    {
+      "label": "a declared refuse is refused with its code",
+      "expression": { "op": "refuse", "code": "FIXTURE_REFUSED" },
+      "input": { "a": 1 },
+      "outcome": { "notAdmitted": "FIXTURE_REFUSED" }
+    },
+    {
+      "label": "a refuse in a branch not taken is never evaluated",
+      "expression": {
+        "op": "if",
+        "when": { "op": "literal", "value": true },
+        "then": { "op": "literal", "value": 1 },
+        "else": { "op": "refuse", "code": "FIXTURE_REFUSED" }
+      },
+      "input": { "a": 1 },
+      "outcome": { "value": 1 }
+    },
+    {
+      "label": "a check step refuses an input it does not admit (a host's check for two or more numbers)",
+      "expression": { "op": "if", "when": { "op": "if", "when": { "op": "equals", "left": { "op": "type", "value": { "op": "path", "path": "values" } }, "right": { "op": "literal", "value": "array" } }, "then": { "op": "if", "when": { "op": "greater-than", "left": { "op": "length", "value": { "op": "path", "path": "values" } }, "right": { "op": "literal", "value": 1 } }, "then": { "op": "every", "from": { "op": "path", "path": "values" }, "as": "n", "where": { "op": "equals", "left": { "op": "type", "value": { "op": "path", "path": "", "from": "n" } }, "right": { "op": "literal", "value": "number" } } }, "else": { "op": "literal", "value": false } }, "else": { "op": "literal", "value": false } }, "then": { "op": "object", "fields": { "values": { "op": "path", "path": "values" } } }, "else": { "op": "refuse", "code": "TWO_OR_MORE_NUMBERS_REQUIRED" } },
+      "input": { "values": [3] },
+      "outcome": { "notAdmitted": "TWO_OR_MORE_NUMBERS_REQUIRED" }
+    },
+    {
+      "label": "the same check step answers an input it admits",
+      "expression": { "op": "if", "when": { "op": "if", "when": { "op": "equals", "left": { "op": "type", "value": { "op": "path", "path": "values" } }, "right": { "op": "literal", "value": "array" } }, "then": { "op": "if", "when": { "op": "greater-than", "left": { "op": "length", "value": { "op": "path", "path": "values" } }, "right": { "op": "literal", "value": 1 } }, "then": { "op": "every", "from": { "op": "path", "path": "values" }, "as": "n", "where": { "op": "equals", "left": { "op": "type", "value": { "op": "path", "path": "", "from": "n" } }, "right": { "op": "literal", "value": "number" } } }, "else": { "op": "literal", "value": false } }, "else": { "op": "literal", "value": false } }, "then": { "op": "object", "fields": { "values": { "op": "path", "path": "values" } } }, "else": { "op": "refuse", "code": "TWO_OR_MORE_NUMBERS_REQUIRED" } },
+      "input": { "values": [2, 4, 4, 4, 5, 5, 7, 9] },
+      "outcome": { "value": { "values": [2, 4, 4, 4, 5, 5, 7, 9] } }
+    },
+    {
+      "label": "a refuse in a collection's body refuses the collection",
+      "expression": {
+        "op": "every",
+        "from": { "op": "path", "from": "input", "path": "values" },
+        "as": "n",
+        "where": { "op": "if", "when": { "op": "equals", "left": { "op": "type", "value": { "op": "path", "from": "n", "path": "" } }, "right": { "op": "literal", "value": "number" } }, "then": { "op": "literal", "value": true }, "else": { "op": "refuse", "code": "NOT_A_NUMBER" } }
+      },
+      "input": { "values": [1, "2"] },
+      "outcome": { "notAdmitted": "NOT_A_NUMBER" }
+    },
+    {
+      "label": "a mechanic cell that reaches a refuse answers its input (a collection's body evaluated as its own cell, out of its binding's context)",
+      "cell": "mechanic",
+      "expression": { "op": "if", "when": { "op": "equals", "left": { "op": "type", "value": { "op": "path", "from": "n", "path": "" } }, "right": { "op": "literal", "value": "number" } }, "then": { "op": "literal", "value": true }, "else": { "op": "refuse", "code": "NOT_A_NUMBER" } },
+      "input": { "values": [1, 2] },
+      "outcome": { "value": { "values": [1, 2] } }
     }
   ]
 }

@@ -25,6 +25,8 @@ public static class SemanticExecutionGraphMechanicProvider
         var expression = context.Configuration;
         if (context.Configuration?["binding"]?["configuration"]?["expression"] is JsonObject nestedExpression)
             expression = nestedExpression;
+        // The port's cell binds the port's whole expression; a mechanic cell of its decomposition is configured with one node.
+        var port = !ReferenceEquals(expression, context.Configuration);
         if (expression is JsonObject expressionObject
             && expressionObject["op"] is JsonValue operationValue
             && operationValue.TryGetValue<string>(out var operation))
@@ -35,6 +37,13 @@ public static class SemanticExecutionGraphMechanicProvider
             try
             {
                 outcome = new SemanticTransformationEngine().Transform(expressionObject, transformationInput, root);
+            }
+            catch (SemanticTransformationRefusalException refusal) when (refusal.Declared && port)
+            {
+                // A declared refuse refuses the port's cell, which evaluates the whole expression, and the scheduler
+                // fails it. A mechanic cell evaluates its node apart from its enclosing bindings and branch selections,
+                // so a refuse it reaches is not its refusal (conformance/execution-graph/value-graph-cell-outcomes.v1.json).
+                throw;
             }
             catch (Exception)
             {

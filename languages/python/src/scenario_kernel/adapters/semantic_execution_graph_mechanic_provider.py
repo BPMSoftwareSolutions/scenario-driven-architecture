@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from typing import Any, cast
 
 from ..platform.execution_graph import GraphExecutionContext, JsonValue, Provider
-from .semantic_transformation_evaluator import evaluate
+from .semantic_transformation_evaluator import DeclaredRefusal, evaluate
 
 _COLLECTION_OPERATORS = {"map", "flat-map", "filter", "find", "some", "every"}
 
@@ -23,11 +23,20 @@ def create_mechanic_provider(_host: object = None) -> Provider:
             binding = configuration.get("binding")
             if isinstance(binding, Mapping) and isinstance(binding.get("configuration"), Mapping):
                 expression = binding["configuration"].get("expression", configuration)
+        # The port's cell binds the port's whole expression; a mechanic cell of its decomposition is configured with one node.
+        port = expression is not configuration
         if isinstance(expression, Mapping) and isinstance(expression.get("op"), str):
             transformation_input = context.decomposition_input if context.decomposition_input is not None else input_value
             root = context.root_input if context.root_input is not None else transformation_input
             try:
                 outcome = evaluate(expression, {"input": transformation_input, "root": root})
+            except DeclaredRefusal:
+                # A declared refuse refuses the port's cell, which evaluates the whole expression, and the scheduler
+                # fails it. A mechanic cell evaluates its node apart from its enclosing bindings and branch selections,
+                # so a refuse it reaches is not its refusal (conformance/execution-graph/value-graph-cell-outcomes.v1.json).
+                if port:
+                    raise
+                return {"outcomeValue": input_value, "outcomeVariant": "VALUE"}
             except Exception:
                 return {"outcomeValue": input_value, "outcomeVariant": "VALUE"}
             if outcome is None:

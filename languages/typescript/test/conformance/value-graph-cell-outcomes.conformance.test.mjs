@@ -15,8 +15,10 @@ const fixture = JSON.parse(fs.readFileSync(
 
 for (const declared of fixture.cases) {
   test(`value-graph cell: ${declared.label}`, () => {
+    const mechanic = declared.cell === 'mechanic';
     const context = { cellId: 'cell:fixture', rootInput: declared.input,
-      configuration: { binding: { configuration: { expression: declared.expression } } } };
+      ...(mechanic ? { decompositionInput: declared.input } : {}),
+      configuration: mechanic ? declared.expression : { binding: { configuration: { expression: declared.expression } } } };
     const provider = createMechanicProvider();
     if (declared.outcome.notAdmitted !== undefined) {
       assert.throws(() => provider(declared.input, context), error => error.message === declared.outcome.notAdmitted);

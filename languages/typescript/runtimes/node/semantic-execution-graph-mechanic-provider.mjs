@@ -11,13 +11,19 @@ export function createMechanicProvider() {
   return function evaluateMechanic(input, context) {
     const configuration = context?.configuration;
     const expression = configuration?.binding?.configuration?.expression ?? configuration;
+    // The port's cell binds the port's whole expression; a mechanic cell of its decomposition is configured with one node.
+    const port = expression !== configuration;
     if (expression !== null && typeof expression === "object" && typeof expression.op === "string") {
       const transformationInput = context?.decompositionInput ?? input;
       const root = context?.rootInput ?? transformationInput;
       let outcomeValue;
       try {
         outcomeValue = evaluateExpression(expression, { input: transformationInput, root });
-      } catch {
+      } catch (error) {
+        // A declared refuse refuses the port's cell, which evaluates the whole expression, and the scheduler fails it.
+        // A mechanic cell evaluates its node apart from its enclosing bindings and branch selections, so a refuse it
+        // reaches is not its refusal (conformance/execution-graph/value-graph-cell-outcomes.v1.json).
+        if (error?.declared === true && port) throw error;
         // A nested AST cell may reference a lexical binding owned by an ancestor.
         return { outcomeValue: input, outcomeVariant: "VALUE" };
       }

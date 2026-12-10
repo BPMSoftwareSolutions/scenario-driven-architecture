@@ -218,9 +218,11 @@ function sfxTruthy(value) {
 // A refusal is a result. Where a declared ruling does not admit an operand, the
 // evaluator throws an error carrying the neutral code; every target surfaces the
 // same code however its language surfaces errors.
-function sfxNotAdmitted(code) {
+function sfxNotAdmitted(code, declared = false) {
   const error = new Error(code);
   error.code = code;
+  // The expression's own refuse, as against a ruling on an operand.
+  if (declared) error.declared = true;
   throw error;
 }
 
@@ -402,7 +404,7 @@ function evaluateExpressionCore(expression, scope, execution) {
     case "call":
       if (!execution) sfxNotAdmitted('SEJ_PROGRAM_REQUIRED');
       return execution.call(expression.target, evaluate(expression.value));
-    case "refuse": return sfxNotAdmitted(expression.code);
+    case "refuse": return sfxNotAdmitted(expression.code, true);
     case "type": { const value = evaluate(expression.value); return value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value; }
     case "lookup": {
       let value = evaluate(expression.value);

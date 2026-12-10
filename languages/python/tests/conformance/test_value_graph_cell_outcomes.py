@@ -24,9 +24,12 @@ _FIXTURE: dict[str, Any] = json.loads(
 
 @pytest.mark.parametrize("case", _FIXTURE["cases"], ids=[case["label"] for case in _FIXTURE["cases"]])
 def test_a_value_graph_cell_answers_its_expression(case: dict[str, Any]) -> None:
+    mechanic = case.get("cell") == "mechanic"
     context = GraphExecutionContext(
         "graph:fixture", "cell:fixture", "cell-execution:fixture", "execution:fixture",
-        "sda-semantic-value-graph-provider.v1", {"binding": {"configuration": {"expression": case["expression"]}}},
+        "sda-semantic-value-graph-provider.v1",
+        case["expression"] if mechanic else {"binding": {"configuration": {"expression": case["expression"]}}},
+        decomposition_input=case["input"] if mechanic else None,
         root_input=case["input"],
     )
     provider = create_mechanic_provider()

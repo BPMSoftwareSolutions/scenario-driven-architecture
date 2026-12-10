@@ -24,15 +24,20 @@ public sealed class ValueGraphCellOutcomeConformanceTests
     {
         var declared = Fixture()["cases"]!.AsArray().OfType<JsonObject>().Single(item => item["label"]!.GetValue<string>() == label);
         var input = declared["input"]?.DeepClone();
+        // A mechanic cell is configured with the expression itself and carries its input as the decomposition input.
+        var mechanic = declared["cell"]?.GetValue<string>() == "mechanic";
         var context = new GraphExecutionContext(
             "graph:fixture", "cell:fixture", "cell-execution:fixture", "execution:fixture",
             "sda-semantic-value-graph-provider.v1",
-            new JsonObject { ["binding"] = new JsonObject { ["configuration"] = new JsonObject { ["expression"] = declared["expression"]!.DeepClone() } } },
-            null, null, RootInput: input?.DeepClone());
+            mechanic
+                ? declared["expression"]!.DeepClone().AsObject()
+                : new JsonObject { ["binding"] = new JsonObject { ["configuration"] = new JsonObject { ["expression"] = declared["expression"]!.DeepClone() } } },
+            null, mechanic ? input?.DeepClone() : null, RootInput: input?.DeepClone());
         var provider = SemanticExecutionGraphMechanicProvider.CreateMechanicProvider();
         if (declared["outcome"]!["notAdmitted"] is JsonValue code)
         {
-            var refused = await Assert.ThrowsAsync<InvalidOperationException>(async () => await provider(input, context, CancellationToken.None));
+            // A refusal is the evaluator's refusal or the provider's own: any InvalidOperationException whose message is the code.
+            var refused = await Assert.ThrowsAnyAsync<InvalidOperationException>(async () => await provider(input, context, CancellationToken.None));
             Assert.Equal(code.GetValue<string>(), refused.Message);
             return;
         }

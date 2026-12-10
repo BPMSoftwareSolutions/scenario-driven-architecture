@@ -49,6 +49,23 @@ public final class DeclarativeMechanicsConformanceSuite {
                 "execution:fixture", "sda-semantic-value-graph-provider.v1", configuration, null, null, null));
     }
 
+    /** One mechanic cell of a port's expression: configured with the expression itself, its input the decomposition carrier. */
+    private static SemanticExecutionGraphScheduler.ProviderOutcome mechanicCell(Map<String, Object> expression, Object input)
+        throws Exception {
+        return SemanticExecutionGraphMechanicProvider.createMechanicProvider().execute(input,
+            new SemanticExecutionGraphScheduler.ExecutionContext("graph:fixture", "cell:fixture", "cell-execution:fixture",
+                "execution:fixture", "sda-semantic-value-graph-provider.v1", expression, null, null, null, "mechanic",
+                "mechanic", input, null, null));
+    }
+
+    /** The fixture case's cell: a mechanic cell when the case says so, otherwise the port's cell. */
+    private static SemanticExecutionGraphScheduler.ProviderOutcome caseCell(Map<String, Object> declared,
+        Map<String, Object> expression) throws Exception {
+        return "mechanic".equals(declared.get("cell"))
+            ? mechanicCell(expression, declared.get("input"))
+            : valueCell(expression, declared.get("input"));
+    }
+
     public static void register(Conformance suite) throws Exception {
         // conformance/execution-graph/value-graph-cell-outcomes.v1.json, replayed by every kernel.
         for (Object raw : Conformance.array(Conformance.object(Conformance.json(
@@ -59,10 +76,10 @@ public final class DeclarativeMechanicsConformanceSuite {
                 Map<String, Object> expression = Conformance.object(Conformance.copy(declared.get("expression")));
                 if (outcome.get("notAdmitted") instanceof String code) {
                     assertEquals(code, expectThrows(IllegalStateException.class,
-                        () -> valueCell(expression, declared.get("input")), "refused").getMessage(), "refusal");
+                        () -> caseCell(declared, expression), "refused").getMessage(), "refusal");
                     return;
                 }
-                assertJson(outcome.get("value"), valueCell(expression, declared.get("input")).outcomeValue(), "value");
+                assertJson(outcome.get("value"), caseCell(declared, expression).outcomeValue(), "value");
             });
         }
 
